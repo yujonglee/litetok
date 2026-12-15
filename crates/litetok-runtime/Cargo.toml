@@ -1,0 +1,43 @@
+[package]
+name = "litetok-runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Runtime behind the litetok crate: estimator, exact encoding and embedded model data"
+keywords = ["tokenizer", "tokens", "llm", "tiktoken", "estimate"]
+categories = ["text-processing"]
+
+[features]
+default = ["std", "estimate", "all-tokenizers"]
+# Off for `no_std` targets, which still need `alloc`. The bindings and `exact` need it.
+std = ["litetok-core?/std", "litetok-registry/std", "thiserror/std"]
+# `Tokenizer::count_estimate`: the learned estimator and its weights.
+estimate = ["dep:litetok-core"]
+# `Tokenizer::encode` and `Tokenizer::count_exact`: the tokenizer's real vocabulary.
+exact = ["std", "dep:tiktoken-rs"]
+# Every tokenizer in the registry. Without it, only the tokenizers named below are compiled in.
+all-tokenizers = []
+cl100k_base = []
+"claude-4.7-5.x" = []
+claude-sonnet-5-5 = ["claude-4.7-5.x"]
+llama3 = []
+o200k_base = []
+
+[dependencies]
+litetok-core = { workspace = true, optional = true }
+litetok-registry.workspace = true
+tiktoken-rs = { workspace = true, optional = true }
+thiserror.workspace = true
+
+[build-dependencies]
+envy.workspace = true
+litetok-core = { workspace = true, features = ["std"] }
+litetok-registry = { workspace = true, features = ["catalog"] }
+serde.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+litetok-registry = { workspace = true, features = ["catalog"] }
+toml.workspace = true

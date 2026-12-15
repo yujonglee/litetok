@@ -1,0 +1,28 @@
+[package]
+name = "litetok-napi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "napi-rs classes for litetok. Use the `napi` feature of the `litetok` crate."
+keywords = ["tokenizer", "tokens", "llm", "napi", "node"]
+categories = ["text-processing"]
+
+# Node-API symbols resolve only inside a running Node process, so a test binary cannot link.
+[lib]
+test = false
+doctest = false
+
+# Set through the `litetok` crate's features of the same name; not meant to be chosen directly.
+[features]
+default = []
+estimate = ["litetok-runtime/estimate"]
+exact = ["litetok-runtime/exact"]
+
+[dependencies]
+litetok-runtime = { workspace = true, features = ["std"] }
+# No Node-API version feature here: the addon that links this crate chooses it.
+napi.workspace = true
+napi-derive.workspace = true
+thiserror = { workspace = true, features = ["std"] }

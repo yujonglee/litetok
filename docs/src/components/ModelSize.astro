@@ -1,0 +1,36 @@
+---
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { root } from 'astro:config/server';
+import { parse } from 'smol-toml';
+
+interface Props { tokenizers: string[] }
+const modelDir = fileURLToPath(new URL('../crates/litetok-registry/tokenizers/', root));
+const models = Astro.props.tokenizers.map(name => {
+  const { weights } = parse(readFileSync(join(modelDir, name, 'generated', 'model.toml'), 'utf8'));
+  if (typeof weights !== 'object' || Array.isArray(weights)) throw new Error(`Missing model weights for ${name}`);
+  const bytes = Object.keys(weights).length * Float32Array.BYTES_PER_ELEMENT;
+  return { name, bytes };
+});
+const total = models.reduce((sum, model) => sum + model.bytes, 0);
+const size = (bytes: number) => bytes.toLocaleString('en-US') + ' B';
+---
+<section id="model-size" aria-labelledby="model-size-title" class="panel mt-5">
+  <h2 id="model-size-title">Model size</h2>
+  <p class="subtitle">Uncompressed inference data: 26 weights per tokenizer, with no shared lookup table.</p>
+  <table aria-labelledby="model-size-title" class="my-5 w-full text-right text-sm tabular-nums">
+    <thead class="text-muted-foreground">
+      <tr class="border-b border-border"><th scope="col" class="py-2 text-left">Tokenizer</th><th scope="col">Model</th></tr>
+    </thead>
+    <tbody>
+      {models.map(({ name, bytes }) => (
+        <tr class="border-b border-border">
+          <th scope="row" class="py-2 text-left font-mono font-normal">{name}</th>
+          <td>{size(bytes)}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <p class="subtitle">All {models.length} models together use <strong class="text-foreground">{size(total)}</strong> for weights. Runtime code and binary overhead are excluded.</p>
+</section>

@@ -1,0 +1,8 @@
+# OpenAI encoding used by GPT-3.5 Turbo, GPT-4 and text-embedding-3.
+family = "bpe"
+
+[source]
+type = "tiktoken"
+encoding = "cl100k_base"
+url = "https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken"
+sha256 = "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7"

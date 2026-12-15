@@ -1,0 +1,8 @@
+# Claude tokenizer family introduced with Opus 4.7. Labels include Sonnet 5.5 message framing.
+# One nonempty user text message, default settings, no system prompt or tools.
+family = "unknown"
+
+[source]
+type = "single_user_counts"
+model = "claude-sonnet-5-5"
+sha256 = "d0d2aed461e12c4b2fe78b77a0d1171c3f7f4a87b8918249dc5c63b49615b885"

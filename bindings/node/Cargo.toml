@@ -1,0 +1,23 @@
+[package]
+name = "litetok-node"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+litetok = { workspace = true, features = ["napi"] }
+# dyn-symbols: Node-API symbols are looked up at load time, so workspace test binaries that
+# link napi through feature unification still link.
+napi = { workspace = true, features = ["napi4", "dyn-symbols"] }
+napi-derive.workspace = true
+
+[build-dependencies]
+napi-build.workspace = true

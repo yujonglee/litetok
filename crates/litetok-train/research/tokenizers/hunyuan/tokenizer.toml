@@ -1,0 +1,7 @@
+family = "bpe"
+[source]
+type = "huggingface"
+repo = "tencent/Hunyuan-A13B-Instruct"
+revision = "290ddb9a56ed23c2c83a1c8081533e58925df952"
+file = "tokenizer.json"
+sha256 = "4185389a69284fdd3ebf737c6120bbeee36cbed9763151fa5bac5986a39e05d4"

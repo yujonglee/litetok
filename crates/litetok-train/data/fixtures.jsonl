@@ -1,0 +1,54 @@
+{"split": "train", "tag": "en", "text": "a"}
+{"split": "train", "tag": "en", "text": "Hello"}
+{"split": "train", "tag": "en", "text": "The cat sat on the mat."}
+{"split": "train", "tag": "digits", "text": "0"}
+{"split": "train", "tag": "digits", "text": "42"}
+{"split": "train", "tag": "digits", "text": "3.14159"}
+{"split": "train", "tag": "zh", "text": "你"}
+{"split": "train", "tag": "zh", "text": "你好"}
+{"split": "train", "tag": "ja", "text": "猫"}
+{"split": "train", "tag": "ko", "text": "안"}
+{"split": "train", "tag": "ko", "text": "안녕"}
+{"split": "train", "tag": "ru", "text": "да"}
+{"split": "train", "tag": "emoji", "text": "🎉"}
+{"split": "train", "tag": "code", "text": "x = 1"}
+{"split": "train", "tag": "code", "text": "return 0;"}
+{"split": "train", "tag": "json", "text": "{}"}
+{"split": "train", "tag": "json", "text": "{\"a\": 1}"}
+{"split": "train", "tag": "ar", "text": "مرحبا"}
+{"split": "train", "tag": "en", "text": "The token estimator does not run a tokenizer. It counts a few ki"}
+{"split": "train", "tag": "en", "text": "nds of characters and multiplies each count by a weight learned "}
+{"split": "train", "tag": "en", "text": "from real token totals. English prose is mostly letters, spaces,"}
+{"split": "train", "tag": "en", "text": " and punctuation, and a typica"}
+{"split": "train", "tag": "code", "text": "def estimate(text: str, model: str = 'cl100k') -> int:\n    raw ="}
+{"split": "train", "tag": "code", "text": " text.encode('utf-8')\n    if not raw:\n        return 0\n    count"}
+{"split": "train", "tag": "code", "text": "s = buckets(raw)\n    return int"}
+{"split": "train", "tag": "json", "text": "{\"id\": 1042, \"user\": \"ada\", \"ok\": true, \"tags\": [\"rust\", \"python"}
+{"split": "train", "tag": "json", "text": "\", \"js"}
+{"split": "train", "tag": "zh", "text": "标记数量估计器不运行分词器。它统计几类字符，再乘以从真实标记总数学到的权重。中"}
+{"split": "train", "tag": "ja", "text": "トークン数の推定器はトークナイザを実行しない。文字の種類を数えて、学習した重み"}
+{"split": "train", "tag": "ko", "text": "토큰 수 추정기는 토크나이저를 실행하지 않는다. 문자 종류를 세고 학습된 가중치"}
+{"split": "train", "tag": "ru", "text": "Оценщик числа токенов не запускает токенизатор. Он считает неско"}
+{"split": "train", "tag": "ru", "text": "лько видов символов и умнож"}
+{"split": "train", "tag": "ar", "text": "هذا نص عربي قصير لاختبار الحروف التي لا تدخل في"}
+{"split": "train", "tag": "emoji", "text": "Ship it. 🎉🔥✨🚀 ✅❌ 👍 🎯 🌟"}
+{"split": "train", "tag": "digits", "text": "order 004281 id 550e8400-e29b-41d4-a716-446655440"}
+{"split": "legacy_short", "tag": "en", "text": "Hello, world!"}
+{"split": "legacy_short", "tag": "en", "text": " "}
+{"split": "legacy_short", "tag": "en", "text": "https://example.com/docs/v1"}
+{"split": "legacy_short", "tag": "zh", "text": "你好世界"}
+{"split": "legacy_short", "tag": "ja", "text": "こんにちは"}
+{"split": "legacy_short", "tag": "ko", "text": "안녕하세요"}
+{"split": "legacy_short", "tag": "ru", "text": "Привет"}
+{"split": "legacy_short", "tag": "emoji", "text": "🔥🚀"}
+{"split": "legacy_short", "tag": "digits", "text": "2026"}
+{"split": "legacy_long", "tag": "en", "text": "l word becomes one token or two. Short words such as the, of, and to are often a single token, while an unusual compound like tokenizer-free is split. A paragraph of ordinary writing is the case this model should get right."}
+{"split": "legacy_long", "tag": "code", "text": "(sum(c * w for c, w in zip(counts, WEIGHTS[model])) + 0.5)\nclass Parser:\n    def __init__(self, src: str) -> None:\n        self.pos = 0\n        self.src = src\n"}
+{"split": "legacy_long", "tag": "json", "text": "\"], \"score\": 0.125, \"note\": \"preflight only\", \"items\": [1, 2, 3, 4, 5]}"}
+{"split": "legacy_long", "tag": "zh", "text": "文里每个汉字通常接近一个标记，标点和空格则便宜得多。这段话用来拟合汉字的单价。"}
+{"split": "legacy_long", "tag": "ja", "text": "を掛ける。漢字は高く、ひらがなとカタカナは別の扱いになる。今日は良い天気です。"}
+{"split": "legacy_long", "tag": "ko", "text": "를 곱한다. 한글 음절은 보통 한 토큰에 가깝다. 안녕하세요, 만나서 반갑습니다."}
+{"split": "legacy_long", "tag": "ru", "text": "ает их на веса. Кириллица стоит иначе, чем латиница. Привет, как дела? Это проверка оценки."}
+{"split": "legacy_long", "tag": "ar", "text": " الدلاء المعروفة. العد يكون بالبايت وليس بالحرف."}
+{"split": "legacy_long", "tag": "emoji", "text": " 😀😁😂 🇺🇸 🇯🇵 🇰🇷 🇨🇳 done."}
+{"split": "legacy_long", "tag": "digits", "text": "000 port 443 total 1234567.89 ratio 1/4 year 2026"}

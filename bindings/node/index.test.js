@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+
+import * as main from 'litetok'
+import * as native from './native.js'
+import * as node from 'litetok/node'
+import * as wasm from 'litetok/wasm'
+
+const invalid = { code: 'InvalidArg' }
+const texts = [
+  '',
+  'Hello, world!',
+  '123456789012AbcdefghijkLLL  \n。你好🐾한글Привет!!',
+  'function foo(bar) { return bar + 1; }\n'.repeat(4000),
+  // Too long to encode in place, so the string is encoded first.
+  'The quick brown fox, 12345 times! こんにちは世界。\n'.repeat(40000),
+]
+
+for (const [entry, litetok] of Object.entries({ node, wasm })) {
+  test(`${entry}: tokenizer`, () => {
+    const tokenizer = new litetok.Tokenizer('o200k_base')
+    assert.equal(tokenizer.name, 'o200k_base')
+    assert.equal(tokenizer.family, 'bpe')
+    assert.ok(tokenizer.countEstimate('Hello, world!') > 0)
+    assert.equal(tokenizer.countEstimate(''), 0)
+    assert.equal(String(tokenizer), 'Tokenizer("o200k_base")')
+    assert.equal(litetok.Tokenizer.fromName('llama3').name, 'llama3')
+    assert.ok(litetok.tokenizers().includes('o200k_base'))
+  })
+
+  test(`${entry}: prefix matches a full rescan`, () => {
+    const tokenizer = new litetok.Tokenizer('llama3')
+    const prefix = tokenizer.prefix()
+    assert.equal(prefix.estimate(), 0)
+    prefix.append('Hello, ')
+    const fork = prefix.fork()
+    prefix.append('world!')
+    assert.equal(prefix.estimate(), tokenizer.countEstimate('Hello, world!'))
+    assert.equal(fork.estimate(), tokenizer.countEstimate('Hello, '))
+  })
+
+  test(`${entry}: text as UTF-8 bytes`, () => {
+    const tokenizer = new litetok.Tokenizer('o200k_base')
+    const encoder = new TextEncoder()
+    for (const text of texts) {
+      const bytes = encoder.encode(text)
+      assert.equal(tokenizer.countEstimate(bytes), tokenizer.countEstimate(text))
+      const [a, b] = [tokenizer.prefix(), tokenizer.prefix()]
+      a.append(bytes)
+      b.append(text)
+      assert.equal(a.estimate(), b.estimate())
+    }
+    const [model] = litetok.requestModels()
+    assert.equal(
+      litetok.estimateSingleUser(model, encoder.encode('Summarize this.')),
+      litetok.estimateSingleUser(model, 'Summarize this.'),
+    )
+    // Invalid sequences are counted byte by byte.
+    assert.ok(tokenizer.countEstimate(new Uint8Array([0xff, 0xfe, 0x41, 0xc3])) > 0)
+    assert.throws(() => litetok.estimateSingleUser(model, new Uint8Array()), invalid)
+  })
+
+  test(`${entry}: single user message`, () => {
+    const [model] = litetok.requestModels()
+    assert.ok(litetok.estimateSingleUser(model, 'Summarize this paragraph.') > 0)
+  })
+
+  test(`${entry}: errors carry InvalidArg`, () => {
+    assert.throws(() => new litetok.Tokenizer('nope'), invalid)
+    assert.throws(() => litetok.estimateSingleUser('nope', 'x'), invalid)
+    assert.throws(() => litetok.estimateSingleUser(litetok.requestModels()[0], ''), invalid)
+  })
+}
+
+// A string handed to the addon is transcoded by Node, slowly and silently. With no string
+// parameter for text, an entry that forgets to encode fails instead.
+test('the addon takes text as bytes only', () => {
+  const declarations = readFileSync(new URL('native.d.ts', import.meta.url), 'utf8')
+  const strings = new Set([...declarations.matchAll(/(\w+): string\b/g)].map((match) => match[1]))
+  assert.deepEqual([...strings].sort(), ['model', 'name'])
+  assert.throws(() => native.estimateSingleUser(native.requestModels()[0], 'a string'))
+})
+
+test('the bare import is the wasm entry', () => {
+  assert.equal(main.Tokenizer, wasm.Tokenizer)
+})
+
+test('wasm and node agree', () => {
+  assert.deepEqual(wasm.tokenizers(), node.tokenizers())
+  assert.deepEqual(wasm.requestModels(), node.requestModels())
+  for (const name of node.tokenizers()) {
+    const [a, b] = [new wasm.Tokenizer(name), new node.Tokenizer(name)]
+    assert.equal(a.family, b.family)
+    assert.equal(String(a), String(b))
+    const [prefixA, prefixB] = [a.prefix(), b.prefix()]
+    for (const text of texts) {
+      assert.equal(a.countEstimate(text), b.countEstimate(text))
+      prefixA.append(text)
+      prefixB.append(text)
+      assert.equal(prefixA.estimate(), prefixB.estimate())
+      assert.equal(prefixA.fork().estimate(), prefixB.estimate())
+    }
+    const garbage = new Uint8Array([0xff, 0xfe, 0x41, 0xc3, 0xe3, 0x81])
+    assert.equal(a.countEstimate(garbage), b.countEstimate(garbage))
+  }
+  for (const model of node.requestModels()) {
+    for (const text of texts.slice(1)) {
+      assert.equal(wasm.estimateSingleUser(model, text), node.estimateSingleUser(model, text))
+    }
+  }
+  const message = (call) => {
+    try {
+      call()
+    } catch (error) {
+      return error.message
+    }
+  }
+  // The wasm entry writes these messages in JavaScript, quoting the name as Rust does.
+  for (const name of ['nope', '', 'o200k base', 'a"b\\c', 'tab\there\nand\r\0', '\x01\x7f\x9f', 'héllo 世界 🐾']) {
+    assert.equal(
+      message(() => new wasm.Tokenizer(name)),
+      message(() => new node.Tokenizer(name)),
+    )
+    assert.equal(
+      message(() => wasm.estimateSingleUser(name, 'x')),
+      message(() => node.estimateSingleUser(name, 'x')),
+    )
+  }
+  const [model] = node.requestModels()
+  assert.equal(
+    message(() => wasm.estimateSingleUser(model, '')),
+    message(() => node.estimateSingleUser(model, '')),
+  )
+})

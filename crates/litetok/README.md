@@ -1,0 +1,159 @@
+# litetok
+
+Token counts selected by tokenizer name, such as `cl100k_base`, `o200k_base` or `llama3`.
+Grab a tokenizer, then ask it for a
+fast estimate or for the exact encoding.
+
+```rust
+use litetok::Tokenizer;
+
+let tokenizer = Tokenizer::from_name("o200k_base")?;
+let n = tokenizer.count_estimate("Hello, world!");   // feature `estimate`, on by default
+let ids = tokenizer.encode("Hello, world!")?;        // feature `exact`: [13225, 11, 2375, 0]
+let n = tokenizer.count_exact("Hello, world!")?;     // feature `exact`: 4
+```
+
+An unknown name is an error; litetok does not map model names or fall back to another tokenizer.
+
+## What can be counted
+
+`count_estimate` and `count_exact` take any `Countable`: a text, several texts, or chat messages
+with the framing you choose. Each text is counted on its own and the counts are added, which is
+not the count of the texts joined together.
+
+```rust
+use litetok::{Framing, Message, Messages};
+
+tokenizer.count_exact(["part one", "part two"])?;
+
+let messages = [
+    Message { role: "system", name: None, content: "You are helpful." },
+    Message { role: "user", name: Some("ana"), content: "Hello, world!" },
+];
+// Role, content and name of every message, plus 3 per message, 1 per name and 3 for the reply.
+tokenizer.count_exact(Messages { messages: &messages, framing: Framing::OPENAI })?;
+tokenizer.count_estimate(Messages { messages: &messages, framing: Framing::OPENAI });
+```
+
+litetok does not know which framing a model uses, so the caller passes it. To count your own
+request type in one call, implement `Countable` on it:
+
+```rust
+impl litetok::Countable for MyRequest {
+    fn texts(&self, each: &mut dyn FnMut(&str)) {
+        each(&self.system);
+        self.turns.iter().for_each(|turn| each(&turn.text));
+    }
+    fn overhead(&self) -> usize { 3 * self.turns.len() + 3 }
+}
+```
+
+`encode` takes one text only.
+
+## Features
+
+| Feature | Adds |
+|---|---|
+| `std` (default) | The standard library. Without it the crate is `no_std` and needs `alloc`; `exact`, `pyo3` and `napi` turn it on |
+| `estimate` (default) | `count_estimate`, `prefix` and the estimator weights, 104 bytes per tokenizer |
+| `exact` | `encode` and `count_exact`, through `tiktoken-rs` for now |
+| `all-tokenizers` (default) | every tokenizer in the registry |
+| `cl100k_base`, `o200k_base`, `llama3`, `claude-4.7-5.x` | that tokenizer alone, when `all-tokenizers` is off |
+| `pyo3` | `litetok::pyo3`: the Python classes, to register in your own PyO3 extension |
+| `napi` | `litetok::napi`: the JavaScript classes, to export from your own napi-rs addon |
+
+```toml
+litetok = { version = "0.3", default-features = false, features = ["estimate", "exact", "o200k_base"] }
+```
+
+`encode` and `count_exact` return `Error::ExactUnavailable` for a tokenizer with no bundled vocabulary.
+Today `cl100k_base` and `o200k_base` have one. Check once with `supports_exact()`. `count_exact`
+is `encode(text).len()` for each text, and special-token strings such as `<|endoftext|>` are encoded as plain
+text, the same rule the estimate uses.
+
+Use `Tokenizer::all()` for raw-text models. For one nonempty Claude user message with default settings, the provider estimator includes message overhead:
+
+```rust
+let model = litetok::request_estimator("claude-sonnet-5-5").unwrap();
+let input_tokens = model.estimate("Summarize this paragraph.").unwrap();
+```
+
+Building the Rust library requires Rust 1.89 or newer. On x86-64, `fearless_simd` selects 32-byte ASCII blocks when it detects its AVX2 or AVX-512 level and 16-byte blocks otherwise. AArch64 NEON uses 16 bytes. The scalar path handles mixed UTF-8 blocks and short inputs.
+
+## Growing conversations
+
+Keep a checkpoint for the exact text prefix your gateway has already serialized. Append each new suffix, including the same separators you use for a full request.
+
+```rust
+let tokenizer = litetok::Tokenizer::from_name("llama3")?;
+let mut history = tokenizer.prefix();
+history.append("System instructions\n");
+let mut branch = history.clone();
+branch.append("User: hello\nAssistant:");
+assert_eq!(branch.estimate(), tokenizer.count_estimate("System instructions\nUser: hello\nAssistant:"));
+```
+
+The checkpoint has fixed size. It carries word, digit and script runs across appends. After an edit, resume from a checkpoint before the first changed byte or rebuild from the serialized text. Keep a separate checkpoint for each tokenizer. In Python, use `tokenizer.prefix()`, `append(text)`, `estimate()` and `fork()`.
+
+Claude’s automatic prompt cache advances a breakpoint as message history grows. A gateway can use the same append-only structure with litetok’s supported tokenizers. Provider cache usage and billing come from the provider response. [Claude prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+
+## Embedding in a PyO3 extension
+
+With the `pyo3` feature, `litetok::pyo3` holds the same `Tokenizer`, `PrefixEstimate` and functions
+as the `litetok` Python package. They follow the features you enable on `litetok`: without `exact`
+there is no `encode` or `count_exact`, and `tokenizers()` lists only the tokenizers compiled in.
+It supports pyo3 0.29.2 through 0.30.x and leaves `abi3` and other build options to your extension.
+
+```toml
+litetok = { version = "0.3", default-features = false, features = ["pyo3", "estimate", "cl100k_base", "o200k_base"] }
+```
+
+```rust
+use pyo3::prelude::*;
+
+// The classes as plain Rust types in your own functions.
+#[pyfunction]
+fn count(tokenizer: litetok::pyo3::Tokenizer, text: &str) -> usize {
+    tokenizer.inner().count_estimate(text)
+}
+
+#[pymodule]
+fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    // As a submodule: mypkg._rust.litetok.Tokenizer
+    m.add_submodule(&litetok::pyo3::submodule(m.py(), "mypkg._rust.litetok")?)?;
+    // Or straight into this module: litetok::pyo3::register(m)?;
+    m.add_function(wrap_pyfunction!(count, m)?)
+}
+```
+
+An extension that is only litetok can use `litetok::pyo3::pymodule!(fn _litetok, module = "litetok");`,
+as the `litetok` Python package does. Errors raise `ValueError`; `litetok::pyo3::Error` converts into the same `PyErr`, and `From<litetok::Error>` lets `?` reach it from your code.
+
+Both binding layers get their validation and error messages from `litetok::binding`, so a new binding that calls it behaves the same.
+
+## Embedding in a napi-rs addon
+
+With the `napi` feature, `litetok::napi` holds the same `Tokenizer`, `PrefixEstimate` and functions
+as the `litetok` npm package, following the features you enable on `litetok` in the same way.
+It is built against napi-rs 3 and leaves the Node-API version to your addon.
+
+```toml
+litetok = { version = "0.3", default-features = false, features = ["napi", "estimate", "cl100k_base", "o200k_base"] }
+```
+
+```rust
+use napi_derive::napi;
+
+// napi-rs exports every `#[napi]` item linked into the addon. This line links them.
+pub use litetok::napi::*;
+
+#[napi]
+fn count(tokenizer: &litetok::napi::Tokenizer, text: &[u8]) -> u32 {
+    tokenizer.inner().count_estimate_bytes(text) as u32
+}
+```
+
+The exports land on your addon's own module object, named in camelCase: `countEstimate`, `estimateSingleUser`.
+Text to count is a `Uint8Array` of UTF-8, never a string, because Node transcodes a string for an addon far slower than `TextEncoder` writes the same bytes: call `tokenizer.countEstimate(new TextEncoder().encode(text))`.
+`encode` returns a `Uint32Array`. Errors throw an `Error` whose `code` is `"InvalidArg"`;
+`litetok::napi::Error` converts into the same `napi::Error`, and `From<litetok::Error>` lets `?` reach it from your code.

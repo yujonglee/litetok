@@ -1,0 +1,7 @@
+target/
+__pycache__/
+*.pyc
+crates/litetok-train/cache/
+bindings/python/litetok/*.so
+bindings/python/litetok/*.pyd
+.ruff_cache/

@@ -1,0 +1,22 @@
+[package]
+name = "litetok-pyo3"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "PyO3 classes for litetok. Use the `pyo3` feature of the `litetok` crate."
+keywords = ["tokenizer", "tokens", "llm", "pyo3", "python"]
+categories = ["text-processing"]
+
+# Set through the `litetok` crate's features of the same name; not meant to be chosen directly.
+[features]
+default = []
+estimate = ["litetok-runtime/estimate"]
+exact = ["litetok-runtime/exact"]
+
+[dependencies]
+litetok-runtime = { workspace = true, features = ["std"] }
+# No abi3 or extension-module here: the extension that links this crate chooses them.
+pyo3.workspace = true
+thiserror = { workspace = true, features = ["std"] }

@@ -1,0 +1,330 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
+
+use crate::{Error, Result, TokenizerFamily, TokenizerId};
+
+/// The pinned inputs needed to reproduce the tokenizer's labels.
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Source {
+    /// Provider-reported input token counts for single user messages, in a label file beside
+    /// the manifest.
+    #[serde(rename = "single_user_counts")]
+    SingleUserCounts {
+        /// Provider model that produced the labels. Older manifests used the folder name.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model: Option<String>,
+        /// SHA-256 of the label file, in lowercase hex.
+        #[serde(deserialize_with = "sha256")]
+        sha256: String,
+    },
+    /// A tiktoken rank file.
+    Tiktoken {
+        /// The encoding name, such as `o200k_base`.
+        #[serde(deserialize_with = "nonempty")]
+        encoding: String,
+        /// Where the rank file is downloaded from.
+        #[serde(deserialize_with = "nonempty")]
+        url: String,
+        /// SHA-256 of the rank file, in lowercase hex.
+        #[serde(deserialize_with = "sha256")]
+        sha256: String,
+    },
+    /// A file in a Hugging Face repository, pinned to a commit.
+    HuggingFace {
+        /// The repository, as `owner/name`.
+        #[serde(deserialize_with = "nonempty")]
+        repo: String,
+        /// The commit the file is read at.
+        #[serde(deserialize_with = "nonempty")]
+        revision: String,
+        /// The file's path in the repository, such as `tokenizer.json`.
+        #[serde(deserialize_with = "nonempty")]
+        file: String,
+        /// SHA-256 of the file, in lowercase hex.
+        #[serde(deserialize_with = "sha256")]
+        sha256: String,
+    },
+}
+
+impl Source {
+    /// The pin of the file that defines this entry's labels.
+    pub fn sha256(&self) -> &str {
+        match self {
+            Self::SingleUserCounts { sha256, .. }
+            | Self::Tiktoken { sha256, .. }
+            | Self::HuggingFace { sha256, .. } => sha256,
+        }
+    }
+}
+
+fn nonempty<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<String, D::Error> {
+    let value = String::deserialize(deserializer)?;
+    if value.is_empty() {
+        return Err(D::Error::custom("expected a non-empty string"));
+    }
+    Ok(value)
+}
+
+fn sha256<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<String, D::Error> {
+    let value = String::deserialize(deserializer)?;
+    if value.len() != 64
+        || !value
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return Err(D::Error::custom("expected 64 lowercase hex digits"));
+    }
+    Ok(value)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Backend {
+    Specialized,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Manifest {
+    family: Option<TokenizerFamily>,
+    backend: Option<Backend>,
+    source: Source,
+}
+
+/// A validated registry directory. Its name supplies the tokenizer ID.
+pub struct Entry {
+    name: String,
+    dir: PathBuf,
+    /// The segmentation algorithm the manifest declares.
+    pub family: TokenizerFamily,
+    /// The pinned source of its labels.
+    pub source: Source,
+}
+
+impl Entry {
+    /// The tokenizer ID: the directory's name.
+    pub fn id(&self) -> TokenizerId<'_> {
+        TokenizerId(&self.name)
+    }
+
+    /// The provider model whose single-user-message counts were measured, for a
+    /// [`Source::SingleUserCounts`] entry.
+    pub fn request_model(&self) -> Option<TokenizerId<'_>> {
+        match &self.source {
+            Source::SingleUserCounts { model, .. } => {
+                Some(TokenizerId(model.as_deref().unwrap_or(&self.name)))
+            }
+            _ => None,
+        }
+    }
+
+    /// Where the trainer writes this tokenizer's model, next to its hand-written files.
+    pub fn generated_dir(&self) -> PathBuf {
+        self.dir.join(GENERATED_DIR)
+    }
+
+    /// The label file of a [`Source::SingleUserCounts`] entry, next to its manifest.
+    pub fn counts_path(&self) -> PathBuf {
+        self.dir.join(COUNTS)
+    }
+}
+
+/// The hand-written manifest in each tokenizer's directory.
+pub const MANIFEST: &str = "tokenizer.toml";
+/// The directory of trainer output in each tokenizer's directory, holding its [`GENERATED`] files.
+pub const GENERATED_DIR: &str = "generated";
+/// The files the trainer generates for each tokenizer.
+pub const GENERATED: [&str; 3] = ["model.toml", "golden.toml", "report.json"];
+const COUNTS: &str = "counts.json";
+
+/// A snapshot of the registered tokenizers, sorted by ID.
+pub struct Registry {
+    entries: Vec<Entry>,
+}
+
+impl Registry {
+    /// The registry shipped with this crate: one directory per tokenizer.
+    pub fn bundled_dir() -> &'static Path {
+        Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tokenizers"))
+    }
+
+    /// Reads `<dir>/<id>/tokenizer.toml` for every subdirectory.
+    pub fn read(dir: &Path) -> Result<Self> {
+        let io = |source| Error::Io {
+            path: dir.to_owned(),
+            source,
+        };
+        let mut entries = Vec::new();
+        for item in fs::read_dir(dir).map_err(io)? {
+            let entry_dir = item.map_err(io)?.path();
+            if !entry_dir.is_dir() {
+                continue;
+            }
+            let path = entry_dir.join(MANIFEST);
+            let id = entry_dir
+                .file_name()
+                .and_then(|s| s.to_str())
+                .and_then(TokenizerId::new)
+                .ok_or_else(|| Error::InvalidId {
+                    path: entry_dir.clone(),
+                })?;
+            let text = fs::read_to_string(&path).map_err(|source| Error::Io {
+                path: path.clone(),
+                source,
+            })?;
+            let manifest: Manifest = toml::from_str(&text).map_err(|source| Error::Toml {
+                path: path.clone(),
+                source,
+            })?;
+            // The original specialized backend accepted byte-aligned BPE tokenizers only.
+            let invalid = |reason| Error::Manifest {
+                path: path.clone(),
+                reason,
+            };
+            let family = match (manifest.family, manifest.backend) {
+                (Some(family), None) => family,
+                (None, Some(Backend::Specialized)) => TokenizerFamily::Bpe,
+                (None, None) => return Err(invalid("missing tokenizer family")),
+                (Some(_), Some(_)) => {
+                    return Err(invalid("specify family or legacy backend, not both"))
+                }
+            };
+            if matches!(manifest.source, Source::Tiktoken { .. }) && family != TokenizerFamily::Bpe
+            {
+                return Err(invalid("a tiktoken rank file requires family = \"bpe\""));
+            }
+            if let Source::SingleUserCounts {
+                model: Some(model), ..
+            } = &manifest.source
+            {
+                if TokenizerId::new(model).is_none() {
+                    return Err(invalid("invalid request model ID"));
+                }
+            }
+            entries.push(Entry {
+                family,
+                name: id.as_str().to_owned(),
+                dir: entry_dir,
+                source: manifest.source,
+            });
+        }
+        entries.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+        let mut names: std::collections::HashSet<_> = entries.iter().map(|e| e.id()).collect();
+        for entry in &entries {
+            if let Some(model) = entry.request_model() {
+                if model != entry.id() && !names.insert(model) {
+                    return Err(Error::Manifest {
+                        path: entry.dir.join(MANIFEST),
+                        reason: "request model ID already used by another entry",
+                    });
+                }
+            }
+        }
+        Ok(Self { entries })
+    }
+
+    /// Every entry, sorted by ID.
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    /// The entries of one family, sorted by ID.
+    pub fn by_family(&self, family: TokenizerFamily) -> impl Iterator<Item = &Entry> {
+        self.entries
+            .iter()
+            .filter(move |entry| entry.family == family)
+    }
+
+    /// Looks up an entry by its ID, or by the request model of a single-user-counts entry.
+    pub fn get(&self, name: &str) -> Option<&Entry> {
+        self.entries
+            .binary_search_by(|entry| entry.name.as_str().cmp(name))
+            .ok()
+            .map(|i| &self.entries[i])
+            .or_else(|| {
+                self.entries
+                    .iter()
+                    .find(|e| e.request_model().is_some_and(|id| id.as_str() == name))
+            })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn groups_by_algorithm_across_source_formats() {
+        let dir = tempfile::tempdir().unwrap();
+        let tiktoken = include_str!("../tokenizers/cl100k_base/tokenizer.toml");
+        let hf = include_str!("../tokenizers/llama3/tokenizer.toml");
+        let write = |id: &str, manifest: &str| {
+            fs::create_dir(dir.path().join(id)).unwrap();
+            fs::write(dir.path().join(id).join(MANIFEST), manifest).unwrap()
+        };
+        write("gpt", tiktoken);
+        write("llama", hf);
+        write(
+            "bert",
+            &hf.replace("family = \"bpe\"", "family = \"wordpiece\""),
+        );
+        write(
+            "legacy",
+            &hf.replace("family = \"bpe\"", "backend = \"specialized\""),
+        );
+        let registry = Registry::read(dir.path()).unwrap();
+        let names = |family| {
+            registry
+                .by_family(family)
+                .map(|e| e.id().as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(TokenizerFamily::Bpe), ["gpt", "legacy", "llama"]);
+        assert_eq!(names(TokenizerFamily::WordPiece), ["bert"]);
+        assert!(names(TokenizerFamily::Unigram).is_empty());
+    }
+
+    #[test]
+    fn discovers_untrained_entries_and_validates_their_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest = include_str!("../tokenizers/cl100k_base/tokenizer.toml");
+        for id in ["new.v2", "another"] {
+            fs::create_dir(dir.path().join(id)).unwrap();
+            fs::write(dir.path().join(id).join(MANIFEST), manifest).unwrap();
+        }
+        let path = dir.path().join("new.v2").join(MANIFEST);
+        fs::write(dir.path().join("README.md"), "not a tokenizer").unwrap();
+
+        let registry = Registry::read(dir.path()).unwrap();
+        let names: Vec<_> = registry.entries().iter().map(|e| e.id().as_str()).collect();
+        assert_eq!(names, ["another", "new.v2"]);
+        assert!(matches!(&registry.get("new.v2").unwrap().source,
+            Source::Tiktoken { encoding, .. } if encoding == "cl100k_base"));
+        assert!(registry.get("cl100k_base").is_none());
+        let counts = registry.get("new.v2").unwrap().counts_path();
+        assert_eq!(counts, dir.path().join("new.v2/counts.json"));
+        let generated = registry.get("another").unwrap().generated_dir();
+        assert_eq!(generated, dir.path().join("another/generated"));
+
+        for invalid in [
+            manifest.replace("family = \"bpe\"", "family = \"unknown\""),
+            manifest.replace("family = \"bpe\"", "family = \"unigram\""),
+            manifest.replace("family = \"bpe\"", ""),
+            format!("backend = \"specialized\"\n{manifest}"),
+            manifest.replace("type = \"tiktoken\"", "type = \"unknown\""),
+            manifest.replace("encoding = \"cl100k_base\"", "encoding = \"\""),
+            manifest.replace("sha256 = \"", "sha256 = \"Z"),
+            format!("{manifest}\nunexpected = true"),
+        ] {
+            fs::write(&path, invalid).unwrap();
+            let err = Registry::read(dir.path()).err().unwrap();
+            assert!(matches!(err, Error::Toml { .. } | Error::Manifest { .. }));
+            assert!(err.to_string().contains("new.v2"));
+        }
+    }
+}

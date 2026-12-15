@@ -1,0 +1,41 @@
+[package]
+name = "litetok-bench"
+version = "0.0.0"
+edition.workspace = true
+publish = false
+
+[features]
+default = ["engines"]
+engines = ["dep:litetok", "dep:tokenizers", "dep:tokie", "dep:tiktoken-rs"]
+
+[[bin]]
+name = "litetok-bench"
+required-features = ["engines"]
+
+[dependencies]
+cpu-time.workspace = true
+pico-args.workspace = true
+serde_json.workspace = true
+thiserror = { workspace = true, features = ["std"] }
+litetok = { workspace = true, optional = true }
+tokenizers = { workspace = true, optional = true }
+tokie = { workspace = true, optional = true }
+tiktoken-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+criterion.workspace = true
+envy.workspace = true
+serde.workspace = true
+
+[[bench]]
+name = "count"
+harness = false
+required-features = ["engines"]
+
+[[example]]
+name = "request_local"
+required-features = ["engines"]
+
+[[example]]
+name = "claude_features"
+required-features = ["engines"]

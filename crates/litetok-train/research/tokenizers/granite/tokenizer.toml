@@ -1,0 +1,7 @@
+family = "bpe"
+[source]
+type = "huggingface"
+repo = "ibm-granite/granite-3.3-8b-instruct"
+revision = "51dd4bc2ade4059a6bd87649d68aa11e4fb2529b"
+file = "tokenizer.json"
+sha256 = "91168e938f05796aa6dcca7e485e4b30ab52785320c7a6391ecef86e6c84681e"

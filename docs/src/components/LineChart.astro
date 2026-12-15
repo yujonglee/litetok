@@ -1,0 +1,140 @@
+---
+import type { ChartDataset } from 'chart.js';
+
+interface Series {
+  name: string;
+  values: number[];
+  reference?: number[];
+  overall?: number;
+  referenceOverall?: number;
+}
+interface Props {
+  title: string;
+  labels: string[];
+  series: Series[];
+  unit: '%' | 'MB/s' | 'ms/MB' | 'ms';
+  referenceName?: string;
+}
+const { title, labels, series, unit, referenceName } = Astro.props;
+const datasets = series.flatMap(s => {
+  const lines: ChartDataset<'line', number[]>[] = [{ label: s.name, data: s.values, hidden: false }];
+  if (s.reference) lines.push({ label: s.name + ' · ' + referenceName, data: s.reference, hidden: true });
+  return lines;
+});
+const rows = series.flatMap(s => [
+  { name: s.name, values: s.values, overall: s.overall },
+  ...(s.reference ? [{ name: s.name + ' · ' + referenceName, values: s.reference, overall: s.referenceOverall }] : []),
+]);
+const format = (v: number) => unit === '%' ? v.toFixed(2) + '%' : v.toLocaleString('en-US');
+---
+<div data-line-chart data-unit={unit} data-chart={JSON.stringify({ labels, datasets })}>
+  <div class="chart-controls" hidden>
+    <fieldset class="flex flex-wrap gap-x-4 gap-y-2">
+      <legend class="sr-only">Series for {title}</legend>
+      {series.map(s => (
+        <label class="layer-label">
+          <input type="checkbox" data-series={s.name} data-has-reference={s.reference !== undefined ? "true" : "false"} checked />
+          {s.name}
+        </label>
+      ))}
+    </fieldset>
+    {referenceName && <label class="layer-label mt-3"><input type="checkbox" data-reference />Show {referenceName} baseline (dashed)</label>}
+  </div>
+  <div class="chart-frame" hidden><canvas class="max-w-full font-sans text-xs text-muted-foreground" role="img" aria-label={title + '. Exact values follow in the data table.'}></canvas></div>
+  <details class="chart-values">
+    <summary>View exact values</summary>
+    <div class="overflow-x-auto">
+      <table>
+        <caption class="sr-only">{title} ({unit})</caption>
+        <thead><tr><th scope="col">Series</th>{labels.map(label => <th scope="col">{label}</th>)}{series[0]?.overall !== undefined && <th scope="col">Overall</th>}</tr></thead>
+        <tbody>{rows.map(r => <tr><th scope="row">{r.name}</th>{r.values.map(v => <td>{format(v)}</td>)}{r.overall !== undefined && <td>{format(r.overall)}</td>}</tr>)}</tbody>
+      </table>
+    </div>
+  </details>
+</div>
+
+<script>
+  import { Chart, CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip, type ChartData, type ChartOptions } from 'chart.js';
+  Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip);
+
+  // Reuse a series color wherever that series appears.
+  const names = new Set(Array.from(document.querySelectorAll<HTMLInputElement>('input[data-series]'),
+    input => input.dataset.series!));
+  const palette = ['--chart-1', '--chart-2', '--chart-3', '--chart-4'];
+  const slots = new Map(Array.from(names, (name, i) => [name, palette[i % palette.length]]));
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-line-chart]')) {
+    const canvas = root.querySelector('canvas')!;
+    const layers = root.querySelectorAll<HTMLInputElement>('input[data-series]');
+    const reference = root.querySelector<HTMLInputElement>('input[data-reference]');
+    const data: ChartData<'line', number[], string> = JSON.parse(root.dataset.chart!);
+    const unit = root.dataset.unit;
+    for (const layer of layers) {
+      layer.style.setProperty('--series-color', `var(${slots.get(layer.dataset.series!)})`);
+    }
+    root.querySelector<HTMLElement>('.chart-controls')!.hidden = false;
+    canvas.parentElement!.hidden = false;
+
+    // Canvas needs resolved CSS values. Read the same tokens and type scale as the DOM.
+    function optionsFromTheme(): ChartOptions<'line'> {
+      const style = getComputedStyle(canvas);
+      const token = (name: string) => style.getPropertyValue(name).trim();
+      const dash = token('--chart-baseline-dash').split(/\s+/).map(Number);
+      const border = { color: token('--border') };
+      const font = { family: style.fontFamily, size: parseFloat(style.fontSize) };
+      const ticks = { color: style.color, font };
+      let i = 0;
+      for (const layer of layers) {
+        const color = getComputedStyle(layer).accentColor;
+        Object.assign(data.datasets[i++], { borderColor: color, backgroundColor: color });
+        if (layer.dataset.hasReference === 'true') {
+          Object.assign(data.datasets[i++], { borderColor: color, backgroundColor: color, borderDash: dash });
+        }
+      }
+
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: 'index', intersect: false },
+        elements: {
+          line: { borderWidth: Number(token('--chart-line-width')) },
+          point: { radius: Number(token('--chart-point-radius')), hoverRadius: Number(token('--chart-hover-radius')) },
+        },
+        scales: {
+          x: { grid: { display: false }, border, ticks, offset: true },
+          y: { beginAtZero: true, border, grid: { color: border.color }, ticks: { ...ticks,
+            maxTicksLimit: 6,
+            callback: value => unit === '%' ? value + '%' : value,
+          } },
+        },
+        plugins: { tooltip: {
+          titleFont: font,
+          bodyFont: font,
+          backgroundColor: token('--tooltip'),
+          titleColor: token('--tooltip-foreground'),
+          bodyColor: token('--tooltip-foreground'),
+          callbacks: { label: item => {
+            const value = item.parsed.y!;
+            return item.dataset.label + ': ' + (unit === '%' ? value.toFixed(2) + '%' : value.toLocaleString('en-US', {maximumFractionDigits: 2}) + ' ' + unit);
+          } },
+        } },
+      };
+    }
+
+    const chart = new Chart(canvas, { type: 'line', data, options: optionsFromTheme() });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      chart.options = optionsFromTheme();
+      chart.update();
+    });
+    document.fonts.ready.then(() => chart.update());
+    root.addEventListener('change', () => {
+      let index = 0;
+      for (const layer of layers) {
+        chart.setDatasetVisibility(index++, layer.checked);
+        if (layer.dataset.hasReference === 'true') chart.setDatasetVisibility(index++, layer.checked && !!reference?.checked);
+      }
+      chart.update();
+    });
+  }
+</script>

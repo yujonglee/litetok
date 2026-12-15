@@ -1,0 +1,7 @@
+family = "bpe"
+[source]
+type = "huggingface"
+repo = "bigcode/starcoder2-3b"
+revision = "733247c55e3f73af49ce8e9c7949bf14af205928"
+file = "tokenizer.json"
+sha256 = "6190a6649d90a7fe35bfed8bff990c3e7aafc3cfa5beea185045f03f0890402b"

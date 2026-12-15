@@ -1,0 +1,68 @@
+{
+  "name": "litetok",
+  "version": "0.3.0",
+  "description": "Fast token count estimates by tokenizer name",
+  "keywords": [
+    "tokenizer",
+    "tokens",
+    "llm",
+    "tiktoken",
+    "estimate"
+  ],
+  "license": "MIT",
+  "repository": "github:yujonglee/litetok",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "workerd": "./wasm.workerd.js",
+      "default": "./wasm.js"
+    },
+    "./wasm": {
+      "types": "./index.d.ts",
+      "workerd": "./wasm.workerd.js",
+      "default": "./wasm.js"
+    },
+    "./node": {
+      "types": "./index.d.ts",
+      "default": "./node.js"
+    }
+  },
+  "files": [
+    "glue.js",
+    "index.d.ts",
+    "litetok.wasm",
+    "native.js",
+    "node.js",
+    "wasm-bytes.js",
+    "wasm.js",
+    "wasm.workerd.js"
+  ],
+  "napi": {
+    "binaryName": "litetok",
+    "targets": [
+      "aarch64-apple-darwin",
+      "x86_64-apple-darwin",
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-gnu",
+      "x86_64-pc-windows-msvc"
+    ]
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "npm run build:wasm && npm run build:node",
+    "build:node": "napi build --platform --release --esm --js native.js --dts native.d.ts && node build-types.js",
+    "build:wasm": "node build-wasm.js",
+    "test": "node --test",
+    "bench": "node bench.js",
+    "artifacts": "napi artifacts",
+    "prepublishOnly": "napi prepublish -t npm --no-gh-release"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^3.11.1",
+    "binaryen": "^132.0.0"
+  }
+}

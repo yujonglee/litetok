@@ -1,0 +1,132 @@
+# Token count estimator
+
+litetok estimates ordinary text token counts by tokenizer name. One scan of the text computes 26 run and script counts, and a 104-byte linear model per tokenizer turns them into a count. There is no lookup table. The Rust crate [`crates/litetok/`](crates/litetok) is published to crates.io as `litetok`. It is a facade over the runtime in [`crates/litetok-runtime/`](crates/litetok-runtime) and, with its `pyo3` feature, the PyO3 classes in [`crates/litetok-pyo3/`](crates/litetok-pyo3), which other extensions can embed. The Python package in [`bindings/python/`](bindings/python) is those classes built by maturin for PyPI, also as `litetok`. The napi-rs classes in [`crates/litetok-napi/`](crates/litetok-napi), behind the `napi` feature, are the same API for Node. The `litetok` npm package in [`bindings/node/`](bindings/node) ships them as its `litetok/node` entry, next to a WebAssembly build of [`bindings/wasm/`](bindings/wasm) that is the default entry and runs in browsers too. The Python and npm packages are estimate-only. The trainer in [`crates/litetok-train/`](crates/litetok-train), also Rust, produces the model data that the crate embeds. It lives beside each tokenizer's pinned source in [`crates/litetok-registry/`](crates/litetok-registry), where the runtime build script reads it.
+
+Raw-text estimates use tokenizer names. Provider request estimates use a model ID and a fixed message format. The supported tokenizers are the files in [`crates/litetok-registry/tokenizers/`](crates/litetok-registry/tokenizers/), one per tokenizer, so adding one never edits a shared list.
+
+## Design
+
+One shared feature extractor and one 104-byte linear model per tokenizer ID. No boundary table.
+
+| | |
+|---|---|
+| Input | The prompt as rendered for the target model, plus the tokenizer ID. |
+| Shared logic | One scan computes 26 text features, including an intercept, character and script counts, word runs, punctuation, and digit groups. |
+| Per-tokenizer data | 26 learned `f32` weights × 4 bytes = **104 bytes**. |
+| Prediction | The ID selects the weights. Multiply by the features, sum, and round to an estimated token count. |
+| Adding a tokenizer | Fit its 26 weights from representative prompts and exact counts. The tokenizer's vocabulary, family, and token boundaries are unnecessary for fitting. |
+
+Training on representative conversations made the biggest difference. On 19,965 held-out chats, the 104-byte model reached 5.84% mean absolute percentage error for Qwen3 and 6.06% for Llama 3.1. A 204-byte additive model improved those results by only 0.29 and 0.28 percentage points. A boundary table improved accuracy in an earlier short-text study but required 224 KiB of shared data, so the table-free design was chosen. [Conversation replay](docs/conversation-replay.md) · [Boundary-table study](docs/feature-candidates.md)
+
+The weights shipped today are fitted on the frozen reference corpus described below, not yet on rendered conversations, so the chat figures above describe the design and not the embedded models.
+
+## Tokenizers
+
+A count means the number of tokens for raw text: no BOS/EOS, no chat template, and special-token strings such as `<|endoftext|>` counted as plain text. Test MAPE is on the 599 held-out inputs; each tokenizer's `report.json` has per-domain and length results.
+
+| Tokenizer | Used by | Test MAPE | Unicode length / 4 |
+|---|---|---:|---:|
+| `cl100k_base` | GPT-3.5, GPT-4; Phi-4, OLMo-2 count identically | 8.31% | 46.48% |
+| `llama3` | Llama 3.1–3.3; R1-Distill-Llama, SmolLM3 count identically | 9.41% | 36.98% |
+| `o200k_base` | GPT-4o, GPT-4.1, GPT-5 | 9.40% | 35.54% |
+
+For `claude-sonnet-5-5`, use `litetok::request_estimator("claude-sonnet-5-5")?.estimate(text)` in Rust or `litetok.estimate_single_user("claude-sonnet-5-5", text)` in Python. It estimates total input tokens for one nonempty user text message with default settings, including message overhead. The shipped estimator achieved 6.94% mean absolute percentage error on 120 held-out messages. [Training report](crates/litetok-registry/tokenizers/claude-4.7-5.x/generated/report.json)
+
+A tokenizer ships only if its test MAPE is at most 10%. Without the boundary table, `bert-uncased` (10.75%) and `t5` (15.21%) miss that gate, so their registry files moved to [`crates/litetok-train/research/tokenizers/`](crates/litetok-train/research/tokenizers/).
+
+### What is shared and what is per tokenizer
+
+Everything that depends only on the text is shared code: the 26 run and script features and the fit recipe. Everything that depends on a tokenizer's labels is its own data: the 26 weights. So training one tokenizer writes only `crates/litetok-registry/tokenizers/<name>/generated/` and cannot change another tokenizer's estimates. There is no shared trained data.
+
+Each tokenizer also stores golden results for the fixed texts in `crates/litetok-runtime/tests/golden.toml`: its estimates and the exact unrounded model output. `cargo test` checks every tokenizer against them bit for bit, so a runtime change that alters any output fails until the data is retrained. The trainer and runtime both use [`litetok-core`](crates/litetok-core) for feature extraction and scoring. The trainer evaluates candidates in memory, then runs the runtime's golden tests against the staged artifacts.
+
+The fit reads only each text's exact token count. The trainer still checks its labels: BPE token pieces must reproduce every input byte, and WordPiece and Unigram offsets must lie inside the original text. Provider request totals train the same kind of model from labeled counts alone. The estimator has no exact rules; inputs of digits or whitespace alone go through the same 26 weights.
+
+## Accuracy and speed
+
+The single-page benchmark site lives in [`docs/`](docs). From that directory, run `npm ci` and `npm run dev` to view it locally, or `npm run build` to generate the static site in `docs/dist/`. Its `bench.json` was measured with the earlier table model and has not been regenerated.
+
+The test set contains 599 inputs from 120 held-out documents. The table gives mean absolute percentage error (MAPE) for all inputs, from the [kind-selection study](docs/research-notes.md#estimator-kind) that compared estimator kinds on this corpus. Speed is decimal MB/s for cl100k on 253 passages of at least 128 Unicode code points, measured on an Apple M5 Max through each candidate's Python extension. Timings include the Python call and UTF-8 access. Times are medians of five warm batches. Extension size is the whole module, including PyO3.
+
+| Model | cl100k MAPE | o200k MAPE | Python, MB/s | Extension size |
+|---|---:|---:|---:|---:|
+| Unicode length / 4 | 46.48% | 35.54% | — | — |
+| Original seven weights | 15.95% | 17.47% | 438 | 437 KiB |
+| Seven weights refit on expanded data | 13.68% | 15.57% | 431 | 437 KiB |
+| **Run and script counts (shipped)** | **8.31%** | **9.40%** | **494** | **438 KiB** |
+| Byte-context lookup | 6.69% | 8.27% | 821 | 761 KiB |
+| Runs + byte context | 5.52% | 7.34% | 303 | 761 KiB |
+
+The retrained shipped models reproduce the study's 8.31% and 9.40%. Speed and extension size are the study's measurements of the same model kind and were not re-measured after the table was removed. Exact tiktoken through Python measured 17.8 MB/s for cl100k and 20.4 MB/s for o200k in that run. The scanner takes an ASCII fast path. Library loading and first-call setup are excluded.
+
+| Shipped model | cl100k | o200k |
+|---|---:|---:|
+| Short inputs, at most 32 code points, 187 rows, mean absolute error in tokens | 1.15 | 0.91 |
+| Passages, at least 128 code points, 253 rows, MAPE | 5.20% | 6.03% |
+| Same passages, 90th percentile absolute percentage error | 10.40% | 12.00% |
+| All 599 inputs, fraction that overestimate | 32.9% | 35.4% |
+
+Accuracy varies with source and length. In the corpus, the JavaScript test files come from one repository and the JSON files are package manifests. Short greetings still expose missing lexical information. On the original nine short fixtures the shipped models' MAPE is 54.6% and 47.6%.
+
+## Model selection
+
+The frozen corpus includes 960 documents in ten domains. Training uses 600 documents plus the original 35 training fixtures, for 3,015 rows. Validation, calibration, and test each use 120 different documents, yielding 596, 601, and 599 rows respectively. Each source document belongs to one split. Exact duplicate normalized excerpts were removed. Original handwritten test fixtures are evaluated separately. See [corpus sources](crates/litetok-train/data/README.md).
+
+The validation score averages `abs(estimate - truth) / max(5, truth)` within each domain, then gives equal weight to each domain and encoding. This limits the influence of individual one-token misses. The shipped models score 8.72% and 9.09% on validation. The ordinary MAPE reported above uses the actual token count as its denominator.
+
+A linear model combines 26 counts, including an intercept, script, word boundaries, punctuation, spaces, and digit groups. It is fitted to minimize training MAPE, `sum |y - x·b| / max(1, y)`, by iteratively reweighted least squares, with a small ridge penalty (λ = 0.01) on columns scaled to unit weighted RMS and no penalty on the bias. Residuals are floored at 5% of the label to bound the weights. The seven-bucket baseline uses the same objective with a nonnegativity constraint inside the solve.
+
+## Use
+
+```bash
+pip install litetok   # after publishing; locally: cd bindings/python && maturin develop --release
+python -c "import litetok; print(litetok.Tokenizer('o200k_base').count_estimate('Hello, world!'))"
+```
+
+```rust
+// cargo add litetok
+let tokenizer = litetok::Tokenizer::from_name("o200k_base")?;
+let n = tokenizer.count_estimate("Hello, world!");
+let n = tokenizer.count_exact("Hello, world!")?; // with the `exact` feature
+```
+
+`count_exact` and `encode` use the tokenizer's real vocabulary and are available for `cl100k_base` and `o200k_base`, in the Rust crate only. See the [crate features](crates/litetok/README.md#features).
+
+For growing conversations, keep a tokenizer checkpoint and append each new turn. The estimate matches a full rescan. See the [checkpoint API](crates/litetok/README.md#growing-conversations).
+
+For local Python development, `cd bindings/python && maturin develop --release`.
+
+```js
+import { Tokenizer } from 'litetok' // WebAssembly: Node, Bun, Deno, browsers, Workers
+// import { Tokenizer } from 'litetok/node' // the native addon, same API
+new Tokenizer('o200k_base').countEstimate('Hello, world!')
+```
+
+`make node-test` builds both entries of the [npm package](bindings/node/README.md) and runs the same tests against each. It needs the `wasm32-unknown-unknown` Rust target.
+
+The Python wheel targets the stable ABI (`abi3`), so one wheel per platform covers CPython 3.10 and later. `make package` builds every crates.io crate from its packaged tarball, and `make publish` uploads `litetok-registry`, `litetok-core`, `litetok-runtime`, `litetok-pyo3`, `litetok-napi` and `litetok` in dependency order. Then run `maturin publish` in `bindings/python/`.
+
+## Reproduce
+
+Measure native token-count CPU cost, throughput and request latency with the [Rust benchmark harness](crates/litetok-bench/README.md).
+
+The corpus is versioned as JSONL files in `crates/litetok-train/data/corpus/`; set `LITETOK_CORPUS` to another directory or an `s3://bucket/prefix` to train on a different one. See the [corpus layout and format](crates/litetok-train/data/README.md). For each tokenizer, the trainer downloads the pinned file and checks its sha256, labels the corpus with the tokenizer's own implementation (`tiktoken-rs` or Hugging Face's `tokenizers` crate), fits the weights, evaluates in memory and applies the ship gate. It then runs `cargo test -p litetok-runtime` against the staged data, which must reproduce the golden results, and installs the data into `crates/litetok-registry/tokenizers/`.
+
+```bash
+alias train='cargo run --release -p litetok-train --'
+train tokenizer llama3        # one tokenizer; others are untouched
+train tokenizer --family bpe  # all registered BPE tokenizers across sources
+train tokenizer --all
+```
+
+The fit is plain Rust: iteratively reweighted least squares, each round an exact 26×26 solve, with no ML framework. The trainer is a workspace member outside `default-members`, so plain `cargo build` and `cargo test` skip it and its tokenizer dependencies.
+
+To add a tokenizer, write `crates/litetok-registry/tokenizers/<name>/tokenizer.toml` with its pinned source (see the [registry README](crates/litetok-registry/README.md)) and run `train tokenizer <name>`. If it fails the gate, its data is not installed and the crate will not build until its registry directory is removed. Downloads are cached in `crates/litetok-train/cache/`.
+
+### Model data
+
+Under `crates/litetok-registry/tokenizers/`, everything the trainer writes is in a tokenizer's `generated/` folder. Next to its hand-written `tokenizer.toml`, each `<name>/generated/` contains `model.toml` (the sha256 of the registry source it was trained from and a `[weights]` table of 26 f32 values keyed by feature name, which the build checks against `litetok_core::FEATURE_NAMES`), `golden.toml` and `report.json` (source, gate, test metrics; deterministic, no timings). Every hand-written and generated text file is TOML except the report. `build.rs` fails unless every registered tokenizer has data that matches its registry entry's current source pin and names exactly the current features. `LITETOK_REGISTRY_DIR` points the build at another directory. The runtime multiplies and adds in f32, left to right, without fused multiply-add.
+
+## Research
+
+[Tokenizer candidates](docs/tokenizer-candidates.md) lists the surveyed tokenizers with pinned revisions, the groups that count identically, and which ones the trainer can accept. [Research notes](docs/research-notes.md) record why the estimator, loss and per-tokenizer design were chosen, including the shared any-tokenizer model that litetok does not pursue. The boundary table those studies compare against lives on in [`research/boundary_table.rs`](crates/litetok-train/research/boundary_table.rs), for the research tests only.

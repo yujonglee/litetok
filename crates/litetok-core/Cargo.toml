@@ -1,0 +1,19 @@
+[package]
+name = "litetok-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Feature extraction and scoring for litetok token count estimates"
+
+[features]
+default = ["std"]
+# Off for `no_std` targets. With it, x86 picks its SIMD level at run time.
+std = ["litetok-registry/std", "fearless_simd/std"]
+
+[dependencies]
+litetok-registry.workspace = true
+
+[target.'cfg(any(target_feature = "neon", target_feature = "sse2", target_feature = "simd128"))'.dependencies]
+fearless_simd.workspace = true

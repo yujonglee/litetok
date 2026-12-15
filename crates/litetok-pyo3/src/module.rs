@@ -1,0 +1,40 @@
+use pyo3::prelude::*;
+use pyo3::types::PyModule;
+
+use crate::functions::tokenizers;
+#[cfg(feature = "estimate")]
+use crate::functions::{estimate_single_user, request_models};
+#[cfg(feature = "estimate")]
+use crate::prefix::PrefixEstimate;
+use crate::tokenizer::Tokenizer;
+
+/// Adds every class and function compiled in to `m`, with classes reporting `m`'s name as their `__module__`.
+pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    let name = m.name()?;
+    register_as(m, &name.to_cow()?)
+}
+
+/// Adds every class and function compiled in to `m`, with classes reporting `module` as their
+/// `__module__`: the package users import them from, when `m` is a private module re-exported
+/// by Python code. The class objects are shared per process, so the last registration names them.
+pub fn register_as(m: &Bound<'_, PyModule>, module: &str) -> PyResult<()> {
+    m.add_class::<Tokenizer>()?;
+    m.getattr("Tokenizer")?.setattr("__module__", module)?;
+    #[cfg(feature = "estimate")]
+    {
+        m.add_class::<PrefixEstimate>()?;
+        m.getattr("PrefixEstimate")?.setattr("__module__", module)?;
+        m.add_function(wrap_pyfunction!(estimate_single_user, m)?)?;
+        m.add_function(wrap_pyfunction!(request_models, m)?)?;
+    }
+    m.add_function(wrap_pyfunction!(tokenizers, m)?)?;
+    Ok(())
+}
+
+/// A new module named `name` holding everything [`register`] adds, for `add_submodule`.
+/// To make `import name` work too, the host also puts it in `sys.modules` under that name.
+pub fn submodule<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyModule>> {
+    let m = PyModule::new(py, name)?;
+    register(&m)?;
+    Ok(m)
+}

@@ -1,0 +1,124 @@
+//! litetok's frozen corpus: the JSONL files in data/corpus plus the original fixtures in
+//! data/fixtures.jsonl. Text only: labels come from each tokenizer.
+
+use std::{ffi::OsString, path::Path};
+
+use litetok_dataset::{
+    fold_of,
+    source::{self, LocalDir},
+    Layout, Source,
+};
+pub use litetok_dataset::{sha256_hex, Dataset as Corpus, Row};
+use serde::Deserialize;
+
+use crate::error::{Error, Result};
+
+pub const FOLDS: usize = 3;
+
+const LAYOUT: Layout = Layout {
+    splits: &[
+        "train",
+        "validation",
+        "calibration",
+        "test",
+        "legacy_short",
+        "legacy_long",
+    ],
+    folds: FOLDS,
+};
+
+#[derive(Deserialize)]
+struct Fixture {
+    split: String,
+    tag: String,
+    text: String,
+}
+
+/// `location` is a local directory or `s3://bucket/prefix`; without one, the corpus is `default`.
+pub fn source(location: Option<OsString>, default: &Path) -> Result<Box<dyn Source>> {
+    if let Some(location) = location {
+        return Ok(source::parse(&location)?);
+    }
+    if !default.is_dir() {
+        return Err(Error::MissingCorpus(default.to_owned()));
+    }
+    Ok(Box::new(LocalDir::new(default)))
+}
+
+pub fn load(source: &dyn Source, expected_digest: Option<&str>) -> Result<Corpus> {
+    let mut corpus = Corpus::read(source, LAYOUT, expected_digest)?;
+    // Supplemental fixtures keep their original folds, derived from each tag.
+    for line in include_str!("../data/fixtures.jsonl").lines() {
+        let Fixture { split, tag, text } = serde_json::from_str(line)?;
+        let row = Row {
+            text,
+            domain: format!("fixture-{tag}"),
+            fold: fold_of(&tag, FOLDS),
+        };
+        corpus.extend(&split, [row]);
+    }
+    corpus.require_nonempty()?;
+    let counts: Vec<_> = corpus
+        .splits()
+        .map(|(name, rows)| format!("{name} {}", rows.len()))
+        .collect();
+    eprintln!("rows: {}", counts.join(", "));
+    Ok(corpus)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One file per document, numbered so that repeated splits are distinct files.
+    fn snapshot(dir: &Path, splits: &[&str]) {
+        for (i, split) in splits.iter().enumerate() {
+            let line = format!(
+                r#"{{"source":"doc-{split}","split":"{split}","domain":"example","samples":[["excerpt","text for {split}"]]}}"#
+            );
+            std::fs::write(dir.join(format!("{i}.jsonl")), line + "\n").unwrap();
+        }
+    }
+
+    #[test]
+    fn reads_local_sources_and_checks_the_snapshot_pin() {
+        let dir = tempfile::tempdir().unwrap();
+        snapshot(dir.path(), &["train", "validation", "calibration", "test"]);
+        let pin = load(source(None, dir.path()).unwrap().as_ref(), None)
+            .unwrap()
+            .sha256;
+        for location in [None, Some(dir.path().into())] {
+            let source = source(location, dir.path()).unwrap();
+            let corpus = load(source.as_ref(), Some(&pin)).unwrap();
+            assert_eq!(corpus.sha256, pin);
+            assert_eq!(corpus.split("test")[0].text, "text for test");
+            assert!(corpus.split("train").len() > 1);
+            assert!(load(source.as_ref(), Some(&"0".repeat(64)))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("SHA-256 mismatch"));
+        }
+    }
+
+    #[test]
+    fn incomplete_or_duplicate_documents_return_a_training_error() {
+        assert!(matches!(
+            source(None, Path::new("missing")),
+            Err(Error::MissingCorpus(_))
+        ));
+        for (splits, error) in [
+            (vec!["train"], "has no samples"),
+            (vec!["train", "train"], "duplicate document"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            snapshot(dir.path(), &splits);
+            let source = source(None, dir.path()).unwrap();
+            assert!(load(source.as_ref(), None)
+                .err()
+                .unwrap()
+                .to_string()
+                .contains(error));
+        }
+    }
+}

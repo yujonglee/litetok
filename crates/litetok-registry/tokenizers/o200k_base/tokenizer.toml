@@ -1,0 +1,8 @@
+# OpenAI encoding used by GPT-4o, GPT-4.1, o1, o3 and later models.
+family = "bpe"
+
+[source]
+type = "tiktoken"
+encoding = "o200k_base"
+url = "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken"
+sha256 = "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d"

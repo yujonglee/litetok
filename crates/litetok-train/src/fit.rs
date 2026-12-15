@@ -1,0 +1,111 @@
+//! The linear model's weights: minimize training MAPE, sum |y - x.w| / max(1, y), by iteratively
+//! reweighted least squares. Every round is an exact weighted ridge solve, so the result is
+//! deterministic. Sums run in row order.
+
+use ndarray::{s, Array1, Array2, Zip};
+
+/// Gauss-Jordan elimination with partial pivoting. The last column holds the right-hand side.
+pub(super) fn solve(mut system: Array2<f64>) -> Array1<f64> {
+    let n = system.nrows();
+    for col in 0..n {
+        let pivot = (col..n)
+            .max_by(|&a, &b| {
+                system[[a, col]]
+                    .abs()
+                    .partial_cmp(&system[[b, col]].abs())
+                    .unwrap()
+                    .then(b.cmp(&a))
+            })
+            .unwrap();
+        if pivot != col {
+            for j in col..=n {
+                system.swap([col, j], [pivot, j]);
+            }
+        }
+        let div = system[[col, col]];
+        assert!(
+            div.abs() >= 1e-12,
+            "normal equations are singular; add more varied text"
+        );
+        let mut pivot_row = system.slice_mut(s![col, col..]);
+        pivot_row /= div;
+        let pivot_row = pivot_row.to_owned();
+        for (i, mut row) in system
+            .slice_mut(s![.., col..])
+            .rows_mut()
+            .into_iter()
+            .enumerate()
+        {
+            if i != col {
+                let factor = row[0];
+                row.zip_mut_with(&pivot_row, |v, &p| *v -= factor * p);
+            }
+        }
+    }
+    system.column(n).to_owned()
+}
+
+/// Ridge on columns scaled to unit weighted RMS. Columns in `free` (the bias) are unpenalized.
+fn weighted_ridge(
+    xs: &Array2<f64>,
+    ys: &Array1<f64>,
+    weights: &Array1<f64>,
+    free: &Array1<bool>,
+) -> Array1<f64> {
+    let d = xs.ncols();
+    // Accumulate the Gram matrix and right-hand side together, in corpus order.
+    let mut system = Array2::<f64>::zeros((d, d + 1));
+    for ((x, &y), &w) in xs.rows().into_iter().zip(ys).zip(weights) {
+        for (mut row, &xi) in system.rows_mut().into_iter().zip(x) {
+            let xw = xi * w;
+            row.slice_mut(s![..d]).scaled_add(xw, &x);
+            row[d] += xw * y;
+        }
+    }
+
+    let total: f64 = weights.iter().sum();
+    let scale = system.diag().mapv(|v| {
+        let rms = (v / total).sqrt();
+        if rms == 0.0 {
+            1.0
+        } else {
+            rms
+        }
+    });
+    for (i, mut row) in system.rows_mut().into_iter().enumerate() {
+        row.slice_mut(s![..d])
+            .zip_mut_with(&scale, |v, &s| *v /= scale[i] * s);
+        if !free[i] {
+            row[i] += LAMBDA;
+        }
+        row[d] /= scale[i];
+    }
+    solve(system) / scale
+}
+
+pub const LAMBDA: f64 = 0.01;
+pub const STEPS: usize = 60;
+
+/// Residuals are floored at 5% of the label to keep the weights bounded.
+pub fn fit(xs: &Array2<f64>, ys: &Array1<f64>) -> Array1<f64> {
+    assert_eq!(xs.nrows(), ys.len());
+    // Only the leading intercept is free. A small dataset may have other constant columns.
+    let free = Array1::from_shape_fn(xs.ncols(), |i| {
+        i == 0 && xs.column(0).iter().all(|&v| v == 1.0)
+    });
+    let scale = ys.mapv(|y| y.max(1.0));
+    let mut weights = scale.mapv(|s| 1.0 / (s * s));
+    let mut coeffs = weighted_ridge(xs, ys, &weights, &free);
+    for _ in 0..STEPS {
+        Zip::from(&mut weights)
+            .and(xs.rows())
+            .and(ys)
+            .and(&scale)
+            .for_each(|w, x, &y, &s| {
+                let prediction: f64 = x.iter().zip(&coeffs).map(|(a, b)| a * b).sum();
+                *w = 1.0 / (s * (y - prediction).abs().max(0.05 * s));
+            });
+        coeffs = weighted_ridge(xs, ys, &weights, &free);
+    }
+    coeffs
+}

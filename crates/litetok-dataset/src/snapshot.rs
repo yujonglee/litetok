@@ -1,0 +1,256 @@
+//! Parses a directory of JSONL files into one dataset with a layout-independent order and digest.
+
+use std::collections::{BTreeMap, HashSet};
+use std::fs::{self, File};
+use std::io::{BufRead, BufReader};
+
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+
+use crate::{error::Location, key, sha256_hex, Dataset, Error, Layout, Result, Row, Source};
+
+#[derive(Deserialize)]
+struct Document {
+    source: String,
+    domain: String,
+    split: String,
+    samples: Vec<(String, String)>,
+}
+
+struct Line {
+    /// SHA-256 of the document's source: its position in the dataset.
+    order: String,
+    at: Location,
+    raw: String,
+    doc: Document,
+}
+
+impl Dataset {
+    /// Reads every `*.jsonl` file of a snapshot and, when `expected_sha256` is given, checks it
+    /// against the snapshot's digest. Documents are ordered by the SHA-256 of their source, and
+    /// the digest covers their lines in that order, so neither depends on how documents are
+    /// divided into files. Splits may be empty; see [`Dataset::require_nonempty`].
+    pub fn read(
+        source: &dyn Source,
+        layout: Layout,
+        expected_sha256: Option<&str>,
+    ) -> Result<Self> {
+        assert!(layout.folds > 0, "a layout needs at least one fold");
+        if expected_sha256
+            .is_some_and(|pin| pin.len() != 64 || !pin.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            return Err(Error::InvalidPin);
+        }
+        let fetched = source.fetch()?;
+        let dir = fetched.path();
+        let open = |source| Error::Open {
+            path: dir.to_owned(),
+            source,
+        };
+        let mut files = Vec::new();
+        for entry in fs::read_dir(dir).map_err(open)? {
+            let path = entry.map_err(open)?.path();
+            if path.is_file() && path.extension().is_some_and(|e| e == "jsonl") {
+                files.push(path);
+            }
+        }
+        if files.is_empty() {
+            return Err(Error::NoFiles(dir.to_owned()));
+        }
+        files.sort();
+
+        let mut lines = Vec::new();
+        for path in files {
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            let file = File::open(&path).map_err(|source| Error::Open { path, source })?;
+            for (index, raw) in BufReader::new(file).lines().enumerate() {
+                let at = Location {
+                    file: name.clone(),
+                    line: index + 1,
+                };
+                let raw = match raw {
+                    Ok(raw) => raw,
+                    Err(source) => return Err(Error::ReadLine { at, source }),
+                };
+                if raw.trim().is_empty() {
+                    continue;
+                }
+                let doc: Document = match serde_json::from_str(&raw) {
+                    Ok(doc) => doc,
+                    Err(source) => return Err(Error::Json { at, source }),
+                };
+                let order = sha256_hex(doc.source.as_bytes());
+                lines.push(Line {
+                    order,
+                    at,
+                    raw,
+                    doc,
+                });
+            }
+        }
+        lines.sort_by(|a, b| a.order.cmp(&b.order));
+
+        let mut digest = Sha256::new();
+        let mut sets: BTreeMap<&'static str, Vec<Row>> =
+            layout.splits.iter().map(|s| (*s, Vec::new())).collect();
+        let mut docs: BTreeMap<(String, String), usize> = BTreeMap::new();
+        let mut seen = HashSet::new();
+        let mut sources = HashSet::new();
+        for Line { at, raw, doc, .. } in lines {
+            digest.update(raw.as_bytes());
+            digest.update(b"\n");
+            if !sources.insert(doc.source) {
+                return Err(Error::DuplicateSource { at });
+            }
+            let Some(rows) = sets.get_mut(doc.split.as_str()) else {
+                return Err(Error::UnknownSplit {
+                    at,
+                    split: doc.split,
+                });
+            };
+            let count = docs.entry((doc.split, doc.domain.clone())).or_default();
+            let fold = *count % layout.folds;
+            *count += 1;
+            for (_, text) in doc.samples {
+                if !seen.insert(key(&text)) {
+                    return Err(Error::DuplicateSample { at });
+                }
+                rows.push(Row {
+                    text,
+                    domain: doc.domain.clone(),
+                    fold,
+                });
+            }
+        }
+        let sha256 = format!("{:x}", digest.finalize());
+        if let Some(expected) = expected_sha256 {
+            if !expected.eq_ignore_ascii_case(&sha256) {
+                return Err(Error::Digest {
+                    expected: expected.to_owned(),
+                    actual: sha256,
+                });
+            }
+        }
+        Ok(Self {
+            layout,
+            sets,
+            seen,
+            sha256,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::source;
+    use std::path::Path;
+
+    const LAYOUT: Layout = Layout {
+        splits: &["train", "test"],
+        folds: 2,
+    };
+
+    fn line((source, split, text): &(&str, &str, &str)) -> String {
+        format!(
+            r#"{{"source":"{source}","split":"{split}","domain":"d","samples":[["s","{text}"]]}}"#
+        )
+    }
+
+    type Docs<'a> = &'a [(&'a str, &'a str, &'a str)];
+
+    /// Replaces the snapshot with the given files.
+    fn write(dir: &Path, files: &[(&str, Docs)]) {
+        for entry in fs::read_dir(dir).unwrap() {
+            fs::remove_file(entry.unwrap().path()).unwrap();
+        }
+        for (name, lines) in files {
+            let text: String = lines.iter().map(|l| line(l) + "\n").collect();
+            fs::write(dir.join(name), text).unwrap();
+        }
+    }
+
+    fn read(dir: &Path, pin: Option<&str>) -> Result<Dataset> {
+        let source = source::parse(dir.as_os_str()).unwrap();
+        Dataset::read(source.as_ref(), LAYOUT, pin)
+    }
+
+    #[test]
+    fn reads_folds_and_checks_the_pin() {
+        let dir = tempfile::tempdir().unwrap();
+        let docs = [
+            ("a", "train", "one"),
+            ("b", "train", "two"),
+            ("c", "train", "three"),
+            ("d", "test", "four"),
+        ];
+        write(dir.path(), &[("one.jsonl", &docs)]);
+        let mut data = read(dir.path(), None).unwrap();
+        let pin = data.sha256.clone();
+        let folds: Vec<_> = data.split("train").iter().map(|r| r.fold).collect();
+        assert_eq!(folds, [0, 1, 0]);
+        assert_eq!(data.split("test")[0].text, "four");
+        data.require_nonempty().unwrap();
+        let row = |text: &str| Row {
+            text: text.into(),
+            domain: "x".into(),
+            fold: 0,
+        };
+        assert_eq!(data.extend("test", [row("ONE "), row("five")]), 1);
+        assert!(matches!(
+            read(dir.path(), Some(&"0".repeat(64))),
+            Err(Error::Digest { .. })
+        ));
+        assert!(matches!(
+            read(dir.path(), Some("abc")),
+            Err(Error::InvalidPin)
+        ));
+
+        // Order and digest follow the documents, not the files that hold them.
+        let texts = |data: &Dataset| -> Vec<String> {
+            let rows = data.split("train").iter();
+            rows.map(|r| r.text.clone()).collect()
+        };
+        let expected = texts(&data);
+        write(
+            dir.path(),
+            &[
+                ("x.jsonl", &[docs[3], docs[2]]),
+                ("y.jsonl", &[docs[1], docs[0]]),
+                ("ignored.txt", &[("e", "other", "five")]),
+            ],
+        );
+        let moved = read(dir.path(), Some(&pin)).unwrap();
+        assert_eq!(texts(&moved), expected);
+    }
+
+    #[test]
+    fn rejects_bad_documents() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(matches!(read(dir.path(), None), Err(Error::NoFiles(_))));
+        let cases: [(Docs, Docs, &str); 3] = [
+            (
+                &[("a", "train", "x")],
+                &[("a", "test", "y")],
+                "duplicate document",
+            ),
+            (
+                &[("a", "train", "x")],
+                &[("b", "test", " X")],
+                "duplicate sample",
+            ),
+            (&[("a", "other", "x")], &[], "at a.jsonl:1"),
+        ];
+        for (a, b, expected) in cases {
+            write(dir.path(), &[("a.jsonl", a), ("b.jsonl", b)]);
+            let error = read(dir.path(), None).err().unwrap();
+            assert!(error.to_string().contains(expected), "{error}");
+        }
+        write(dir.path(), &[("a.jsonl", &[("a", "train", "x")])]);
+        let data = read(dir.path(), None).unwrap();
+        assert!(matches!(
+            data.require_nonempty(),
+            Err(Error::EmptySplit("test"))
+        ));
+    }
+}

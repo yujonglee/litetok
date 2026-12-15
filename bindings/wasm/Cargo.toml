@@ -1,0 +1,17 @@
+[package]
+name = "litetok-wasm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+# Without `std`: the module brings its own panic handler and no allocator.
+litetok-runtime = { workspace = true, features = ["estimate", "all-tokenizers"] }
