@@ -984,7 +984,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "litetok"
-version = "0.3.0"
+version = "0.0.1"
 dependencies = [
  "litetok-napi",
  "litetok-pyo3",
@@ -1008,7 +1008,7 @@ dependencies = [
 
 [[package]]
 name = "litetok-core"
-version = "0.3.0"
+version = "0.0.1"
 dependencies = [
  "fearless_simd",
  "litetok-registry",
@@ -1027,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "litetok-napi"
-version = "0.3.0"
+version = "0.0.1"
 dependencies = [
  "litetok-runtime",
  "napi",
@@ -1037,7 +1037,7 @@ dependencies = [
 
 [[package]]
 name = "litetok-node"
-version = "0.3.0"
+version = "0.0.1"
 dependencies = [
  "litetok",
  "napi",
@@ -1047,7 +1047,7 @@ dependencies = [
 
 [[package]]
 name = "litetok-pyo3"
-version = "0.3.0"
+version = "0.0.1"
 dependencies = [
  "litetok-runtime",
  "pyo3",
@@ -1056,7 +1056,7 @@ dependencies = [
 
 [[package]]
 name = "litetok-python"
-version = "0.3.0"
+version = "0.0.1"
 dependencies = [
  "litetok",
  "pyo3",
@@ -1065,7 +1065,7 @@ dependencies = [
 
 [[package]]
 name = "litetok-registry"
-version = "0.3.0"
+version = "0.0.1"
 dependencies = [
  "serde",
  "tempfile",
@@ -1075,7 +1075,7 @@ dependencies = [
 
 [[package]]
 name = "litetok-runtime"
-version = "0.3.0"
+version = "0.0.1"
 dependencies = [
  "envy",
  "litetok-core",
@@ -1112,7 +1112,7 @@ dependencies = [
 
 [[package]]
 name = "litetok-wasm"
-version = "0.3.0"
+version = "0.0.1"
 dependencies = [
  "litetok-runtime",
 ]

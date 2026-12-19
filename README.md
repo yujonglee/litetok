@@ -139,16 +139,18 @@ Run `npx nx run litetok-workspace:package-crates` to package and verify the six 
 
 ## Prepare a release
 
+- Follow the [publish checklist](.agent/skills/publish/SKILL.md) for the version PR, artifact review, first release, and retries. Merging a version PR does not publish packages.
+
 For a regular release, start a branch from the latest `main` with full Git history. Pick a stable version greater than the one in `[workspace.package]` in `Cargo.toml`. From the root, preview the change and the commit subjects since the current version was introduced.
 
 ```sh
-npx nx run litetok-workspace:prepare-release 0.3.1 --output-style=static
+npx nx run litetok-workspace:prepare-release 0.0.2 --output-style=static
 ```
 
 The preview runs Cargo and npm in a temporary checkout. It lists the PyPI project, six npm packages, and six Rust crates. Use the output to draft the release notes. Once the preview looks right, write the changes to the release branch.
 
 ```sh
-npx nx run litetok-workspace:prepare-release 0.3.1 --output-style=static --write
+npx nx run litetok-workspace:prepare-release 0.0.2 --output-style=static --write
 git diff -- Cargo.toml Cargo.lock bindings/node/package.json bindings/node/package-lock.json bindings/node/native.js
 npx nx run litetok-workspace:check
 ```
@@ -159,13 +161,14 @@ Open a PR with those five files. [Check](.github/workflows/check.yaml) runs work
 
 ### First release
 
-Allow `v*.*.*` tags alongside `main` in the `release` environment. Use GitHub Actions with repository `yujonglee/litetok`, workflow `publish.yaml`, and environment `release` for all three registries. For 0.3.0, run Publish manually on `main` for PyPI only and bootstrap npm locally.
+- Allow `v*.*.*` tags alongside `main` in the `release` environment. Use GitHub Actions with repository `yujonglee/litetok`, workflow `publish.yaml`, and environment `release` for all three registries.
+- For `0.0.1`, run Publish manually on `main` for PyPI only and bootstrap npm and crates.io locally. Pushing `v0.0.1` would trigger all three publishers.
 
 [crates.io](https://crates.io/docs/trusted-publishing) requires the first release of each crate to be published with a local API token. From a clean checkout of the approved commit on `main`, run the dry run and review the packaged source and model data. These will be public even while the repository is private.
 
 ```sh
 mise exec -- npx nx run litetok-workspace:package-crates --output-style=static
-for archive in target/package/tmp-crate/litetok*-0.3.0.crate; do tar -tf "$archive"; done
+for archive in target/package/tmp-crate/litetok*-0.0.1.crate; do tar -tf "$archive"; done
 ```
 
 After approval, authenticate locally with a short-lived token that can publish new crates. Enter it at the Cargo prompt. The following command publishes all six crates in dependency order.
@@ -183,8 +186,8 @@ For a regular release, tag the merged commit on `main` with the matching workspa
 
 ```sh
 git fetch origin main
-git tag -a v0.3.1 origin/main -m "v0.3.1"
-git push origin v0.3.1
+git tag -a v0.0.2 origin/main -m "v0.0.2"
+git push origin v0.0.2
 ```
 
 [Publish](.github/workflows/publish.yaml) verifies the tag against the Cargo and npm versions and checks that the commit belongs to `main`. It reruns Check and publishes to all three registries before creating the GitHub Release. Rerun failed jobs on the same commit. Rust retries compare the SHA-256 of each existing version with the local archive, stop on mismatches or yanked versions, and publish only the missing crates.
