@@ -25,8 +25,14 @@ const { defaultTheme = 'auto' } = Astro.props;
       } catch {}
     };
 
+    const readValid = () => {
+      const stored = read();
+      return stored === 'light' || stored === 'dark' || stored === 'auto' ? stored : null;
+    };
+
     const media = window.matchMedia('(prefers-color-scheme: light)');
     let systemTheme = media.matches ? 'light' : 'dark';
+    let currentTheme = readValid() || defaultTheme;
     media.addEventListener('change', (event) => {
       systemTheme = event.matches ? 'light' : 'dark';
       applyTheme(getTheme());
@@ -50,13 +56,13 @@ const { defaultTheme = 'auto' } = Astro.props;
 
     function setTheme(theme = defaultTheme) {
       const next = theme === 'light' || theme === 'dark' || theme === 'auto' ? theme : defaultTheme;
+      currentTheme = next;
       write(next);
       applyTheme(next);
     }
 
     function getTheme() {
-      const stored = read();
-      return stored === 'light' || stored === 'dark' || stored === 'auto' ? stored : defaultTheme;
+      return readValid() || currentTheme;
     }
 
     function getSystemTheme() {
