@@ -16,7 +16,7 @@ import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import semver from 'semver'
 import { parse } from 'smol-toml'
-import { checkReleaseTag, crates, names, platforms } from '../.github/scripts/catalog.mts'
+import { checkReleaseTag, crates, mainBuilder, names, platforms } from '../.github/scripts/catalog.mts'
 import { unpublished } from '../.github/scripts/crates.mts'
 import { plan } from '../.github/scripts/plan.mts'
 import { pendingTarballs } from '../.github/scripts/publish.mts'
@@ -74,7 +74,24 @@ test('only a matching tag push can publish Rust and npm in Actions', () => {
   }
 })
 
-test('the planner only accepts merged tags and explicit PyPI requests on main', () => {
+test('main pushes build just the size artifacts and tag pushes still require ancestry', () => {
+  const push = { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main', SIZE_ONLY: 'true' }
+  const { version, matrix, sizePlatform } = plan(push, () => assert.fail('Unexpected ancestry check'))
+  const { target } = parse(readFileSync('tools/size/size.toml', 'utf8'))
+  assert.equal(sizePlatform.target, target)
+  assert.deepEqual(new Set(matrix.include.map((job) => job.target)), new Set([mainBuilder, target]))
+  assert.equal(matrix.include.find((job) => job.target === mainBuilder).task, 'pack')
+  const tag = { ...push, GITHUB_REF: 'refs/tags/v' + version }
+  assert.throws(
+    () =>
+      plan(tag, () => {
+        throw new Error('unmerged')
+      }),
+    /unmerged/,
+  )
+})
+
+test('the release planner only accepts merged tags and explicit PyPI requests on main', () => {
   const pr = { GITHUB_EVENT_NAME: 'pull_request' }
   const fail = () => assert.fail('Unexpected ancestry check')
   const { version, matrix } = plan(pr, fail)
