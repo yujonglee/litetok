@@ -1,4 +1,4 @@
-import snapshot from '../../size.json';
+import snapshot from '../../data/size.json';
 
 export function GET() {
   return new Response(JSON.stringify(snapshot), { headers: { 'Content-Type': 'application/json' } });

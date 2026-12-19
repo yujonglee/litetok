@@ -1,4 +1,4 @@
-import snapshot from '../../size.json';
+import snapshot from '../../data/size.json';
 import { fileSize } from '../lib/format';
 
 const { litetok, npm, pypi } = snapshot;

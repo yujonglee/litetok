@@ -1,4 +1,4 @@
-import snapshot from '../../microbench.json';
+import snapshot from '../../data/microbench.json';
 import { groupBenchmarks } from '../microbench.mjs';
 import type { Series } from './bench';
 

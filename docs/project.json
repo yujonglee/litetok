@@ -10,10 +10,11 @@
     },
     "test": { "dependsOn": [{ "projects": ["litetok-node"], "target": "build:wasm" }] },
     "dev": { "dependsOn": [{ "projects": ["litetok-node"], "target": "build:wasm" }], "continuous": true },
-    "microbench": { "outputs": ["{projectRoot}/microbench.json"] },
+    "bench": { "outputs": ["{projectRoot}/data/bench.json"] },
+    "microbench": { "outputs": ["{projectRoot}/data/microbench.json"] },
     "size": {
       "dependsOn": [{ "projects": ["litetok-node"], "target": "install" }],
-      "outputs": ["{projectRoot}/size.json"]
+      "outputs": ["{projectRoot}/data/size.json"]
     }
   }
 }

@@ -46,7 +46,7 @@ The fit reads only each text's exact token count. The trainer still checks its l
 
 ## Accuracy and speed
 
-The single-page benchmark site lives in [`docs/`](docs). From the repository root, run `npx nx run litetok-docs:dev` to view it locally, or `npx nx run litetok-docs:build` to generate the static site in `docs/dist/`. Its `bench.json` was measured with the earlier table model and has not been regenerated.
+The single-page benchmark site lives in [`docs/`](docs). From the repository root, run `npx nx run litetok-docs:dev` to view it locally, or `npx nx run litetok-docs:build` to generate the static site in `docs/dist/`. Its `docs/data/bench.json` was measured with the earlier table model and has not been regenerated.
 
 The test set contains 599 inputs from 120 held-out documents. The table gives mean absolute percentage error (MAPE) for all inputs, from the [kind-selection study](docs/content/research-notes.md#estimator-kind) that compared estimator kinds on this corpus. Speed is decimal MB/s for cl100k on 253 passages of at least 128 Unicode code points, measured on an Apple M5 Max through each candidate's Python extension. Timings include the Python call and UTF-8 access. Times are medians of five warm batches. Extension size is the whole module, including PyO3.
 

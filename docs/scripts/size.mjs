@@ -1,5 +1,5 @@
 // Measure litetok package/artifact sizes (WASM, npm, Node native) and optionally fetch
-// competitor registry sizes into `docs/size.json`.
+// competitor registry sizes into `docs/data/size.json`.
 // Pass `--ci` in GitHub Actions to measure local litetok artifacts only, write a Markdown
 // summary to `$GITHUB_STEP_SUMMARY`, and check size budgets without external registry fetches.
 import { execFileSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const nodeDir = join(root, 'bindings', 'node');
-const outPath = join(root, 'docs', 'size.json');
+const outPath = join(root, 'docs', 'data', 'size.json');
 const ciMode = process.argv.includes('--ci');
 
 // Budgets enforced in CI to catch accidental size regressions.

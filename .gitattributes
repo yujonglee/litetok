@@ -1,6 +1,6 @@
 # Trainer and benchmark output: collapsed in GitHub diffs and left out of language statistics.
 crates/litetok-registry/tokenizers/generated/** linguist-generated
 crates/litetok-registry/tokenizers/*/generated/** linguist-generated
-docs/bench.json linguist-generated
+docs/data/bench.json linguist-generated
 
 crates/litetok-train/data/corpus/*.jsonl text eol=lf
