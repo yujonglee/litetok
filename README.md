@@ -133,7 +133,7 @@ The check runs rustfmt and Clippy for Rust, Oxfmt and Oxlint for TypeScript and 
 | Check or format the [training corpus](crates/litetok-train/data/README.md) | `npx nx run litetok-train:check-corpus` or `npx nx run litetok-train:fmt-corpus` |
 | Run [regression benchmarks](crates/litetok-bench/README.md) | `npx nx run litetok-bench:criterion` for wall time or `npx nx run litetok-bench:codspeed` for CPU simulation and memory |
 | Measure native CPU and request latency | `npx nx run litetok-bench:bench` |
-| Refresh site data | `npx nx run litetok-docs:microbench` for Criterion, `npx nx run litetok-docs:bench` for engine comparisons, `npx nx run litetok-docs:size` for packages |
+| Refresh site data | `npx nx run litetok-docs:microbench` for Criterion, `npx nx run litetok-docs:bench` for engine comparisons, `npx nx run litetok-docs:size --run-id=<check-run-id>` for packages |
 | Clean Cargo outputs | `npx nx run litetok-workspace:clean` |
 
 Nx reads workspace members and local dependencies from Cargo, including optional dependencies. The Node package also consumes WASM, and the docs read the generated tokenizer data. The root pnpm install links the docs to the local Node package.
@@ -200,6 +200,25 @@ git push origin v0.0.2
 [Publish](.github/workflows/publish.yaml) verifies the tag against the Cargo and npm versions and checks that the commit belongs to `main`. It reruns Check and publishes to all three registries before creating the GitHub Release. Rerun failed jobs on the same commit. Rust retries compare the SHA-256 of each existing version with the local archive, stop on mismatches or yanked versions, and publish only the missing crates.
 
 ## Reproduce
+
+### Package sizes
+
+Check measures the tested wheel and npm tarballs offline. [The size manifest](tools/size/size.toml) selects the platform, Python version, install profiles, byte budgets and comparison versions. The default npm profile includes the matching native package. The WASM-only profile uses `--omit=optional`. The `package-sizes` artifact contains the exact byte counts, including raw and gzip level 9 sizes for both binaries.
+
+To refresh [the docs snapshot](docs/data/size.json), use the pinned tools on Linux x64 with glibc and an authenticated GitHub CLI. Set `CHECK_RUN_ID` to a successful Check run for the current package version.
+
+```sh
+gh run list --workflow check.yaml --status success
+npx nx run litetok-docs:size --run-id="$CHECK_RUN_ID"
+```
+
+Each refresh installs the comparison packages separately. The manifest pins their top-level versions. npm and pip resolve their dependencies at refresh time, so sizes can change between snapshots.
+
+Downloads sum the selected archives once each. Installed bytes sum regular files in a fresh install, including package metadata, excluding npm's generated lock index, symlinks and Python bytecode. npm lifecycle scripts are disabled. Runtime downloads such as vocabularies are outside the measurement.
+
+To reproduce the CI gate locally, put the Check artifact directories `npm-tarballs/` and `wheel-linux-x64-gnu/` under `target/size/` and run `python tools/size/measure.py`.
+
+### Native performance and training
 
 Measure native token-count CPU cost, throughput and request latency with the [Rust benchmark harness](crates/litetok-bench/README.md).
 

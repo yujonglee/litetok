@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { parse } from 'smol-toml'
 import { z } from 'zod'
-import { checkReleaseTag, mainBuilder, platforms, Version } from './catalog.mts'
+import { checkReleaseTag, mainBuilder, Platform, platforms, Version } from './catalog.mts'
 import { manifests } from './manifests.mts'
 
 const Mise = z.object({
@@ -19,8 +19,17 @@ const Mise = z.object({
 
 export function plan(env: NodeJS.ProcessEnv, onMain: () => void) {
   const { version } = manifests()
+  const { target: sizeTarget } = z
+    .object({ target: Platform })
+    .parse(parse(readFileSync('tools/size/size.toml', 'utf8')))
+  const sizePlatform = platforms.find((p) => p.target === sizeTarget)!
+  let builders = [...platforms]
   switch (env.GITHUB_EVENT_NAME) {
     case 'push':
+      if (env.SIZE_ONLY === 'true' && env.GITHUB_REF === 'refs/heads/main') {
+        builders = platforms.filter(({ target }) => target === mainBuilder || target === sizeTarget)
+        break
+      }
       checkReleaseTag(version, env)
       onMain()
       break
@@ -37,19 +46,24 @@ export function plan(env: NodeJS.ProcessEnv, onMain: () => void) {
   }
   const { rust, ...pins } = Mise.parse(parse(readFileSync('mise.toml', 'utf8'))).tools
   const tools = { ...pins, rust: rust.version }
-  const include = platforms.map(({ target, runner }) => ({
+  const include = builders.map(({ target, runner }) => ({
     target,
     runner,
     task: target === mainBuilder ? 'pack' : 'pack-native',
   }))
-  return { version, tools, matrix: { include } }
+  return { version, tools, matrix: { include }, sizePlatform }
 }
 
 if (import.meta.main) {
-  const { version, tools, matrix } = plan(process.env, () =>
+  const { version, tools, matrix, sizePlatform } = plan(process.env, () =>
     execFileSync('git', ['merge-base', '--is-ancestor', 'HEAD', 'origin/main']),
   )
-  const lines = [`version=${version}`, `tools=${JSON.stringify(tools)}`, `matrix=${JSON.stringify(matrix)}`]
+  const lines = [
+    `version=${version}`,
+    `tools=${JSON.stringify(tools)}`,
+    `matrix=${JSON.stringify(matrix)}`,
+    `size_platform=${JSON.stringify(sizePlatform)}`,
+  ]
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, lines.join('\n') + '\n')
   else console.log(lines.join('\n'))
 }
