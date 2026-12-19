@@ -135,7 +135,7 @@ The check runs Rust formatting, Clippy, the workspace tests, the tooling tests, 
 
 Nx reads workspace members and local dependencies from Cargo, including optional dependencies. The Node package also consumes WASM, and the docs read the generated tokenizer data. Binding and docs tasks install their own locked npm dependencies.
 
-The crates.io dry run is `npx nx run litetok-workspace:package-crates`. The separate `publish-crates` target uploads the public crates. GitHub Actions handles PyPI and npm releases in [publish.yaml](.github/workflows/publish.yaml).
+Run `npx nx run litetok-workspace:package-crates` to package and verify the six public crates without uploading them. GitHub Actions handles releases to crates.io, PyPI, and npm in [publish.yaml](.github/workflows/publish.yaml).
 
 ## Prepare a release
 
@@ -145,7 +145,7 @@ For a regular release, start a branch from the latest `main` with full Git histo
 npx nx run litetok-workspace:prepare-release 0.3.1 --output-style=static
 ```
 
-The preview runs Cargo and npm in a temporary checkout. It lists the PyPI project and the six npm packages in publication order. Use the output to draft the release notes. Once the preview looks right, write the changes to the release branch.
+The preview runs Cargo and npm in a temporary checkout. It lists the PyPI project, six npm packages, and six Rust crates. Use the output to draft the release notes. Once the preview looks right, write the changes to the release branch.
 
 ```sh
 npx nx run litetok-workspace:prepare-release 0.3.1 --output-style=static --write
@@ -157,7 +157,27 @@ The command updates the workspace version and exact local pins, refreshes the Ca
 
 Open a PR with those five files. [Check](.github/workflows/check.yaml) runs workspace checks and tests the Python wheels and npm packages on Linux, macOS, and Windows. Review the artifacts before merging. [Docs](.github/workflows/doc.yaml) builds Astro on documentation changes and deploys the generated site to GitHub Pages from `main`.
 
-Before the first tag, allow `v*.*.*` tags alongside `main` in the `release` environment. Configure PyPI and each npm trusted publisher for `yujonglee/litetok`, workflow `publish.yaml`, environment `release`. For the initial 0.3.0 bootstrap, run Publish manually on `main` with the exact PyPI version and bootstrap npm locally.
+### First release
+
+Allow `v*.*.*` tags alongside `main` in the `release` environment. Use GitHub Actions with repository `yujonglee/litetok`, workflow `publish.yaml`, and environment `release` for all three registries. For 0.3.0, run Publish manually on `main` for PyPI only and bootstrap npm locally.
+
+[crates.io](https://crates.io/docs/trusted-publishing) requires the first release of each crate to be published with a local API token. From a clean checkout of the approved commit on `main`, run the dry run and review the packaged source and model data. These will be public even while the repository is private.
+
+```sh
+mise exec -- npx nx run litetok-workspace:package-crates --output-style=static
+for archive in target/package/tmp-crate/litetok*-0.3.0.crate; do tar -tf "$archive"; done
+```
+
+After approval, authenticate locally with a short-lived token that can publish new crates. Enter it at the Cargo prompt. The following command publishes all six crates in dependency order.
+
+```sh
+mise exec -- cargo login
+mise exec -- npx nx run litetok-workspace:publish-crates --output-style=static
+```
+
+If a rate limit interrupts the upload, wait for the indicated retry time and rerun the same command from the same commit. Revoke the bootstrap token and remove it locally with `mise exec -- cargo logout`. Add the same trusted publisher to each crate on crates.io before the next tag. The crates are `litetok-registry`, `litetok-core`, `litetok-runtime`, `litetok-napi`, `litetok-pyo3`, and `litetok`. The trainer, dataset, benchmarks, and binding crates are excluded.
+
+### Subsequent releases
 
 For a regular release, tag the merged commit on `main` with the matching workspace version, for example:
 
@@ -167,7 +187,7 @@ git tag -a v0.3.1 origin/main -m "v0.3.1"
 git push origin v0.3.1
 ```
 
-[Publish](.github/workflows/publish.yaml) verifies the tag against the Cargo and npm versions and checks that the commit belongs to `main`. It reruns Check, publishes the tested artifacts to PyPI and npm, then creates the GitHub Release with generated notes. If a publish fails, rerun failed jobs to reuse the same build artifacts.
+[Publish](.github/workflows/publish.yaml) verifies the tag against the Cargo and npm versions and checks that the commit belongs to `main`. It reruns Check and publishes to all three registries before creating the GitHub Release. Rerun failed jobs on the same commit. Rust retries compare the SHA-256 of each existing version with the local archive, stop on mismatches or yanked versions, and publish only the missing crates.
 
 ## Reproduce
 

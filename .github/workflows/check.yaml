@@ -35,6 +35,8 @@ jobs:
       - run: mise exec -- npx nx run litetok-workspace:tooling --output-style=static
       - run: mise exec -- npx nx run litetok-workspace:lint --output-style=static
       - run: mise exec -- npx nx run litetok-workspace:test-all --output-style=static
+      - if: github.event_name != 'workflow_dispatch'
+        run: mise exec -- npx nx run litetok-workspace:package-crates --output-style=static
 
   plan:
     runs-on: ubuntu-24.04

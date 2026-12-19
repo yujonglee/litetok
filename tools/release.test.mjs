@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -7,6 +8,7 @@ import { test } from 'node:test'
 import semver from 'semver'
 import { parse } from 'smol-toml'
 import { names } from '../.github/scripts/packages.mjs'
+import { checkReleaseTag, crates, unpublished } from '../.github/scripts/crates.mjs'
 
 function checkout(t) {
   const dir = mkdtempSync(join(tmpdir(), 'litetok-test-'))
@@ -29,9 +31,53 @@ test('preview lists all packages and leaves the checkout and tags unchanged', t 
   assert(preview.includes('fix: preserve empty inputs'))
   assert(preview.includes('PyPI  litetok ' + next))
   for (const name of names) assert(preview.includes(name + '@' + next))
+  const { packages } = JSON.parse(run('cargo', 'metadata', '--locked', '--no-deps', '--format-version', '1'))
+  const rust = packages.filter(pkg => pkg.publish === null || pkg.publish.includes('crates-io'))
+  assert.deepEqual(new Set(crates), new Set(rust.map(pkg => pkg.name)))
+  for (const pkg of rust) assert(preview.includes(pkg.name + '@' + next))
   assert.equal(release(next, '--dry-run'), preview)
   assert.equal(run('git', 'status', '--porcelain'), '')
   assert.equal(run('git', 'tag'), tags)
+})
+
+test('only a matching tag push can publish Rust crates in Actions', () => {
+  const tag = { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/tags/v1.2.3' }
+  checkReleaseTag('1.2.3', tag)
+  assert.throws(() => checkReleaseTag('1.2.4', tag), /Tag must match/)
+  assert.throws(() => checkReleaseTag('1.2.3', { ...tag, GITHUB_REF: 'refs/heads/main' }), /Tag must match/)
+  for (const event of ['pull_request', 'workflow_dispatch']) {
+    assert.throws(() => checkReleaseTag('1.2.3', { ...tag, GITHUB_EVENT_NAME: event }), /tag push/)
+  }
+})
+
+test('Rust retries skip matching archives and keep new crates and versions in the release', async () => {
+  const version = '1.2.3'
+  const archive = name => Buffer.from(name)
+  const index = async url => {
+    const name = new URL(url).pathname.split('/').at(-1)
+    if (name === 'litetok') return new Response(null, { status: 404 })
+    const cksum = createHash('sha256').update(archive(name)).digest('hex')
+    const versions = name === 'litetok-runtime' ? ['1.2.2'] : ['1.2.2', version]
+    return new Response(versions.map(vers => JSON.stringify({ name, vers, cksum, yanked: false })).join('\n'))
+  }
+  assert.deepEqual(await unpublished(version, archive, index), ['litetok-runtime', 'litetok'])
+  assert.deepEqual(await unpublished('1.2.4', archive, index), crates)
+  assert.deepEqual(await unpublished('1.2.2', archive, index), ['litetok'])
+  const complete = async url => {
+    const name = new URL(url).pathname.split('/').at(-1)
+    const cksum = createHash('sha256').update(archive(name)).digest('hex')
+    return Response.json({ name, vers: version, cksum, yanked: false })
+  }
+  assert.deepEqual(await unpublished(version, archive, complete), [])
+  await assert.rejects(unpublished(version, () => Buffer.from('changed'), index), /different contents/)
+})
+
+test('Rust retries stop on a yanked version or a failed registry check', async () => {
+  const version = '1.2.3'
+  const yanked = async () => Response.json({ name: crates[0], vers: version, yanked: true })
+  await assert.rejects(unpublished(version, null, yanked), /was yanked/)
+  const unavailable = async () => new Response(null, { status: 503 })
+  await assert.rejects(unpublished(version, null, unavailable), /HTTP 503/)
 })
 
 test('writing updates inherited versions, exact pins, and both lockfiles together', t => {

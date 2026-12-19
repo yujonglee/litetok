@@ -24,8 +24,8 @@
           { "projects": ["litetok-docs"], "target": "build" }
         ]
       },
-      "package-crates": { "command": "cargo publish --locked --workspace --dry-run" },
-      "publish-crates": { "command": "cargo publish --locked --workspace" },
+      "package-crates": { "command": "node .github/scripts/crates.mjs --dry-run" },
+      "publish-crates": { "command": "node .github/scripts/crates.mjs --publish" },
       "clean": { "command": "cargo clean" }
     }
   }
