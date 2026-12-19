@@ -18,8 +18,11 @@ export async function unpublished(version: Version, archive: (name: Crate) => Bu
       continue
     }
     assert(response.ok, `Cannot check ${name} on crates.io (HTTP ${response.status})`)
-    const entries = (await response.text()).trim().split('\n').map(line => Entry.parse(JSON.parse(line)))
-    const entry = entries.find(row => row.vers === version)
+    const entries = (await response.text())
+      .trim()
+      .split('\n')
+      .map((line) => Entry.parse(JSON.parse(line)))
+    const entry = entries.find((row) => row.vers === version)
     if (!entry) {
       pending.push(name)
       continue
@@ -37,23 +40,27 @@ if (import.meta.main) {
   const [, , mode] = process.argv
   assert(process.argv.length === 3 && (mode === '--dry-run' || mode === '--publish'))
   const { packages, target_directory } = metadata()
-  const version = Version.parse(packages.find(pkg => pkg.name === 'litetok')?.version)
-  const publishable = packages.filter(pkg => pkg.publish === null || pkg.publish.includes('crates-io'))
-  assert.deepEqual(new Set(publishable.map(pkg => pkg.name)), new Set(crates), 'Review the public crate list')
+  const version = Version.parse(packages.find((pkg) => pkg.name === 'litetok')?.version)
+  const publishable = packages.filter((pkg) => pkg.publish === null || pkg.publish.includes('crates-io'))
+  assert.deepEqual(new Set(publishable.map((pkg) => pkg.name)), new Set(crates), 'Review the public crate list')
   for (const name of crates) {
-    assert.equal(publishable.find(pkg => pkg.name === name)?.version, version, `Expected ${name}@${version}`)
+    assert.equal(publishable.find((pkg) => pkg.name === name)?.version, version, `Expected ${name}@${version}`)
   }
-  const cargo = (command: 'package' | 'publish', names: readonly Crate[], ...options: string[]) => execFileSync('cargo', [
-    command, '--locked', '--registry', 'crates-io', ...names.flatMap(name => ['-p', name]), ...options,
-  ], { stdio: 'inherit' })
+  const cargo = (command: 'package' | 'publish', names: readonly Crate[], ...options: string[]) =>
+    execFileSync(
+      'cargo',
+      [command, '--locked', '--registry', 'crates-io', ...names.flatMap((name) => ['-p', name]), ...options],
+      { stdio: 'inherit' },
+    )
   if (mode === '--dry-run') {
     cargo('publish', crates, '--dry-run')
   } else {
     assert(!process.env.NX_DRY_RUN, 'Cannot upload in a dry run')
     if (process.env.CI || process.env.GITHUB_ACTIONS) checkReleaseTag(version, process.env)
     cargo('package', crates, '--no-verify')
-    const pending = await unpublished(version, name =>
-      readFileSync(join(target_directory, 'package', `${name}-${version}.crate`)))
+    const pending = await unpublished(version, (name) =>
+      readFileSync(join(target_directory, 'package', `${name}-${version}.crate`)),
+    )
     const options = process.env.GITHUB_ACTIONS ? ['--no-verify'] : []
     if (pending.length) cargo('publish', pending, ...options)
   }

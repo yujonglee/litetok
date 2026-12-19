@@ -1,0 +1,79 @@
+---
+export type Theme = 'auto' | 'light' | 'dark';
+
+export type Props = {
+  /** Initial preference before the reader picks a theme. */
+  defaultTheme?: Theme;
+};
+
+const { defaultTheme = 'auto' } = Astro.props;
+---
+<script is:inline data-default-theme={defaultTheme}>
+  window.theme ??= (() => {
+    const defaultTheme = document.currentScript?.getAttribute('data-default-theme') || 'auto';
+    const storageKey = 'theme';
+    const read = () => {
+      try {
+        return localStorage.getItem(storageKey);
+      } catch {
+        return null;
+      }
+    };
+    const write = (value) => {
+      try {
+        localStorage.setItem(storageKey, value);
+      } catch {}
+    };
+
+    const readValid = () => {
+      const stored = read();
+      return stored === 'light' || stored === 'dark' || stored === 'auto' ? stored : null;
+    };
+
+    const media = window.matchMedia('(prefers-color-scheme: light)');
+    let systemTheme = media.matches ? 'light' : 'dark';
+    let currentTheme = readValid() || defaultTheme;
+    media.addEventListener('change', (event) => {
+      systemTheme = event.matches ? 'light' : 'dark';
+      applyTheme(getTheme());
+    });
+
+    function resolveTheme(theme) {
+      return theme === 'auto' ? systemTheme : theme;
+    }
+
+    function applyTheme(theme) {
+      const resolvedTheme = resolveTheme(theme);
+      document.documentElement.dataset.theme = resolvedTheme;
+      document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
+      document.documentElement.style.colorScheme = resolvedTheme;
+      document.dispatchEvent(
+        new CustomEvent('theme-changed', {
+          detail: { theme, resolvedTheme, systemTheme, defaultTheme },
+        }),
+      );
+    }
+
+    function setTheme(theme = defaultTheme) {
+      const next = theme === 'light' || theme === 'dark' || theme === 'auto' ? theme : defaultTheme;
+      currentTheme = next;
+      write(next);
+      applyTheme(next);
+    }
+
+    function getTheme() {
+      return readValid() || currentTheme;
+    }
+
+    function getSystemTheme() {
+      return systemTheme;
+    }
+
+    function getDefaultTheme() {
+      return defaultTheme;
+    }
+
+    applyTheme(getTheme());
+    return { setTheme, getTheme, getSystemTheme, getDefaultTheme };
+  })();
+</script>

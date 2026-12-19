@@ -32,10 +32,12 @@ const files = import.meta.glob('../../../crates/litetok-registry/tokenizers/*/ge
   import: 'default',
 });
 
-const reports = Object.values(files).map(json => z.union([TokenizerReport, RequestReport]).parse(json));
+const reports = Object.values(files).map((json) => z.union([TokenizerReport, RequestReport]).parse(json));
 
 export const tokenizerReports: readonly TokenizerReport[] = reports
-  .flatMap(report => ('tokenizer' in report ? [report] : []))
+  .flatMap((report) => ('tokenizer' in report ? [report] : []))
   .toSorted((a, b) => a.tokenizer.localeCompare(b.tokenizer));
 
-export const requestReports: readonly RequestReport[] = reports.flatMap(report => ('model' in report ? [report] : []));
+export const requestReports: readonly RequestReport[] = reports.flatMap((report) =>
+  'model' in report ? [report] : [],
+);

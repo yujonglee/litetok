@@ -21,9 +21,12 @@ function loneUserText(messages: unknown): string | undefined {
   return message?.role === 'user' && typeof message.content === 'string' ? message.content : undefined;
 }
 
-function singleUser(body: Fields | undefined, { field, text }: Endpoint): { readonly model: string; readonly text: string } | undefined {
+function singleUser(
+  body: Fields | undefined,
+  { field, text }: Endpoint,
+): { readonly model: string; readonly text: string } | undefined {
   if (!body || typeof body.model !== 'string') return undefined;
-  if (Object.keys(body).some(key => key !== 'model' && key !== field)) return undefined;
+  if (Object.keys(body).some((key) => key !== 'model' && key !== field)) return undefined;
   const content = text(body[field]);
   return content === undefined ? undefined : { model: body.model, text: content };
 }
@@ -31,7 +34,7 @@ function singleUser(body: Fields | undefined, { field, text }: Endpoint): { read
 // litetok estimates one user text message, so the endpoint answers that request shape alone.
 function countTokens(endpoint: Endpoint): Handler {
   const invalid = (message: string) => Response.json(endpoint.failed(message), { status: 400 });
-  return async request => {
+  return async (request) => {
     const message = singleUser(fields(await request.json().catch(() => undefined)), endpoint);
     if (!message) return invalid(`this notebook counts only 'model' and one user text message in '${endpoint.field}'`);
     try {
@@ -51,16 +54,16 @@ export const fetch = mockFetch({
     field: 'messages',
     text: loneUserText,
     count: estimateSingleUser,
-    counted: inputTokens => ({ input_tokens: inputTokens }),
-    failed: message => ({ type: 'error', error: { type: 'invalid_request_error', message } }),
+    counted: (inputTokens) => ({ input_tokens: inputTokens }),
+    failed: (message) => ({ type: 'error', error: { type: 'invalid_request_error', message } }),
   }),
   // litetok has no request estimate for OpenAI models, so this is the text alone under
   // o200k_base, whichever model is named, without the tokens that frame a message.
   'POST https://api.openai.com/v1/responses/input_tokens': countTokens({
     field: 'input',
-    text: input => (typeof input === 'string' ? input : loneUserText(input)),
+    text: (input) => (typeof input === 'string' ? input : loneUserText(input)),
     count: (_model, text) => o200k.countEstimate(text),
-    counted: inputTokens => ({ object: 'response.input_tokens', input_tokens: inputTokens }),
-    failed: message => ({ error: { message, type: 'invalid_request_error', param: null, code: null } }),
+    counted: (inputTokens) => ({ object: 'response.input_tokens', input_tokens: inputTokens }),
+    failed: (message) => ({ error: { message, type: 'invalid_request_error', param: null, code: null } }),
   }),
 });

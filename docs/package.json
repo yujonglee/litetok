@@ -9,7 +9,7 @@
     "test": "node --test 'src/**/*.test.ts'",
     "bench": "node scripts/benchmark.mjs",
     "microbench": "node scripts/microbench.mjs",
-    "size": "node scripts/size.mjs"
+    "size": "python ../tools/size/measure.py --docs"
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "^0.4.10",
@@ -18,7 +18,7 @@
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.0",
-    "@litetok/notebook": "workspace:*",
+    "@litetok/notebook-react": "workspace:*",
     "@litetok/notebook-core": "workspace:*",
     "@litetok/ui": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",

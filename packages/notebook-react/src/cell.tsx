@@ -7,14 +7,24 @@ export function Root({ className, ...props }: ComponentProps<'section'>) {
     <section
       data-slot="cell"
       tabIndex={-1}
-      className={cn('group/cell relative grid scroll-mt-6 grid-cols-[minmax(0,1fr)] gap-2 outline-none sm:grid-cols-[3rem_minmax(0,1fr)]', className)}
+      className={cn(
+        'group/cell relative grid scroll-mt-6 grid-cols-[minmax(0,1fr)] gap-2 outline-none sm:grid-cols-[3rem_minmax(0,1fr)]',
+        className,
+      )}
       {...props}
     />
   );
 }
 
 export function Gutter({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="cell-gutter" aria-hidden="true" className={cn('font-mono text-xs text-subtle-foreground max-sm:pl-1 sm:pt-3 sm:text-right', className)} {...props} />;
+  return (
+    <div
+      data-slot="cell-gutter"
+      aria-hidden="true"
+      className={cn('font-mono text-xs text-subtle-foreground max-sm:pl-1 sm:pt-3 sm:text-right', className)}
+      {...props}
+    />
+  );
 }
 
 export type CellBodyProps = ComponentProps<'div'> & {
@@ -46,7 +56,16 @@ export function Prose({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export function Source({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="cell-source" className={cn('flex items-start gap-3 rounded-lg border border-border-strong bg-card px-3 py-2.5 transition-colors group-focus-within/cell:border-ring group-focus/cell:border-ring', className)} {...props} />;
+  return (
+    <div
+      data-slot="cell-source"
+      className={cn(
+        'flex items-start gap-3 rounded-lg border border-border-strong bg-card px-3 py-2.5 transition-colors group-focus-within/cell:border-ring group-focus/cell:border-ring',
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function RunButton({ className, ...props }: Omit<ComponentProps<'button'>, 'children' | 'type'>) {
@@ -55,7 +74,10 @@ export function RunButton({ className, ...props }: Omit<ComponentProps<'button'>
       type="button"
       data-slot="cell-run-button"
       aria-label="Run cell"
-      className={cn('grid size-7 shrink-0 cursor-pointer place-items-center rounded-full bg-foreground text-surface hover:bg-primary disabled:cursor-progress disabled:opacity-60', className)}
+      className={cn(
+        'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/85 disabled:cursor-progress disabled:opacity-60',
+        className,
+      )}
       {...props}
     >
       <Play className="ml-0.5 size-3.5 fill-current" />

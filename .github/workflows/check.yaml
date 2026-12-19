@@ -1,6 +1,8 @@
 name: Check
 
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_call:
     inputs:
@@ -21,6 +23,7 @@ defaults:
 
 jobs:
   workspace:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -34,7 +37,7 @@ jobs:
           cache: false
       - run: mise exec -- pnpm install --frozen-lockfile
       - run: mise exec -- npx nx run litetok-workspace:check-workspace --output-style=static
-      - run: mise exec -- npx nx run-many -t test typecheck -p litetok-ui litetok-notebook litetok-notebook-core --output-style=static
+      - run: mise exec -- npx nx run-many -t test typecheck -p litetok-ui litetok-notebook-react litetok-notebook-core --output-style=static
       - if: github.event_name != 'workflow_dispatch'
         run: mise exec -- npx nx run litetok-workspace:package-crates --output-style=static
 
@@ -44,6 +47,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       tools: ${{ steps.plan.outputs.tools }}
       matrix: ${{ steps.plan.outputs.matrix }}
+      size_platform: ${{ steps.plan.outputs.size_platform }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -54,6 +58,7 @@ jobs:
       - id: plan
         env:
           CONFIRM: ${{ inputs.pypi_only_version }}
+          SIZE_ONLY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: mise exec -- npx nx run litetok-workspace:plan-release --output-style=static
 
   wheels:
@@ -180,5 +185,34 @@ jobs:
         with:
           name: npm-tarballs
           path: tarballs/*.tgz
+          if-no-files-found: error
+          overwrite: true
+
+  size:
+    needs: [plan, wheels, bundle]
+    runs-on: ${{ fromJSON(needs.plan.outputs.size_platform).runner }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - *setup-node
+      - *setup-npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ fromJSON(needs.plan.outputs.tools).python }}
+      - uses: actions/download-artifact@v5
+        with:
+          name: wheel-${{ fromJSON(needs.plan.outputs.size_platform).target }}
+          path: target/size/wheel-${{ fromJSON(needs.plan.outputs.size_platform).target }}
+      - uses: actions/download-artifact@v5
+        with:
+          name: npm-tarballs
+          path: target/size/npm-tarballs
+      - run: python tools/size/measure.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && hashFiles('target/size/size.json') != '' }}
+        with:
+          name: package-sizes
+          path: target/size/size.json
           if-no-files-found: error
           overwrite: true

@@ -13,7 +13,7 @@ export function useStoredTab(storageKey: string, values: readonly string[]) {
     deserializer: raw,
   });
   return {
-    value: values.includes(saved) ? saved : values[0] ?? null,
+    value: values.includes(saved) ? saved : (values[0] ?? null),
     onValueChange(next: string | null) {
       if (next !== null) save(next);
     },
@@ -40,5 +40,12 @@ export function Trigger({ className, ...props }: TriggerProps) {
 
 /** Keep editors mounted across tab changes so readers retain their edits. */
 export function Content({ className, ...props }: ContentProps) {
-  return <TabsContent data-slot="code-tabs-content" keepMounted className={cn('overflow-hidden rounded-lg border border-border-strong bg-muted', className)} {...props} />;
+  return (
+    <TabsContent
+      data-slot="code-tabs-content"
+      keepMounted
+      className={cn('overflow-hidden rounded-lg border border-border-strong bg-muted', className)}
+      {...props}
+    />
+  );
 }

@@ -22,7 +22,10 @@ test("the Claude endpoint answers with litetok's request estimate for the model"
 });
 
 test('the OpenAI endpoint answers a string input and a lone user message alike', async () => {
-  const counted = { status: 200, body: { object: 'response.input_tokens', input_tokens: new Tokenizer('o200k_base').countEstimate(text) } };
+  const counted = {
+    status: 200,
+    body: { object: 'response.input_tokens', input_tokens: new Tokenizer('o200k_base').countEstimate(text) },
+  };
   assert.deepEqual(await post(openai, { model: 'any-model', input: text }), counted);
   assert.deepEqual(await post(openai, { model: 'any-model', input: lone }), counted);
 });

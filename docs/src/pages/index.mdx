@@ -5,17 +5,17 @@ description: Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
 filename: litetok.ipynb
 ---
 
-import ContentCell from '@litetok/notebook/content-cell';
-import ProseCell from '@litetok/notebook/prose-cell';
 import { byteLimit, fileSize, number } from '@litetok/notebook-core/format';
 import CodeFence from '../components/notebook/CodeFence.astro';
+import ContentCell from '../components/notebook/ContentCell.astro';
 import EstimateDiagram from '../components/notebook/EstimateDiagram.astro';
+import ProseCell from '../components/notebook/ProseCell.astro';
 import { Quickstart } from '../components/notebook/Quickstart';
 import { bench, cheapestExactPassage, firstPassAtCacheSize, gigatokenReuse, passages, peakLoad } from '../data/bench';
 import { microbench, shapes16k } from '../data/microbench';
 import { modelSizes, totalModelBytes } from '../data/models';
 import { requestReports, tokenizerReports } from '../data/reports';
-import { largestNpm, packageSize, smallestNpm, timesLitetokNpm } from '../data/size';
+import { packageSize } from '../data/size';
 
 export const litetokPassage = passages.find(row => row.engine === 'litetok');
 export const selectedReport = tokenizerReports.find(report => report.tokenizer === bench.tokenizer);
@@ -378,36 +378,39 @@ table({
 
 ## Package and artifact size
 
-litetok ships 104 bytes of weights per tokenizer with no vocabulary table. The chart compares local release artifacts against npm and PyPI tokenizers. Change `scale` to `'linear'` and run the cell to see the gap without the log axis.
+Each download includes the package and its runtime dependencies for **{packageSize.target}**. The default npm install includes a native addon. Use `npm install --omit=optional litetok` for the WASM-only install.
 
-`litetok.wasm` is **{fileSize(packageSize.litetok.wasmBytes)}** raw and **{fileSize(packageSize.litetok.wasmGzipBytes)}** gzipped. The full npm package is **{fileSize(packageSize.litetok.npmUnpackedBytes)}** unpacked ({fileSize(packageSize.litetok.npmTarballBytes)} tarball), which is **{timesLitetokNpm(smallestNpm.unpackedBytes)}** smaller than <code>{smallestNpm.name}</code> and **{timesLitetokNpm(largestNpm.unpackedBytes)}** smaller than <code>{largestNpm.name}</code>.
+The WASM module inside the npm package is **{fileSize(packageSize.artifactBytes.wasm_raw)}** raw and **{fileSize(packageSize.artifactBytes.wasm_gzip)}** gzipped. Change `metric` to `'installedBytes'` and run the cell to compare installed files.
 
 </ProseCell>
 
 ```ts cell id=package-size-chart
 import { barChart, table } from 'notebook';
-import { artifacts } from './data/size';
-import { fileSize } from './lib/format';
+import { packages } from './data/size';
+import { number } from './lib/format';
+
+const metric = 'downloadBytes';
+const rows = [...packages].sort((a, b) => a[metric] - b[metric]);
 
 [
   barChart({
-    title: 'Package and artifact size',
-    unit: 'KB',
+    title: metric === 'downloadBytes' ? 'Download size' : 'Installed size',
+    unit: 'KiB',
     scale: 'log',
-    bars: artifacts.map(item => ({
+    bars: rows.map(item => ({
       label: item.label,
-      value: item.bytes / 1024,
+      value: item[metric] / 1024,
       group: item.isLitetok ? 'litetok' : 'other packages',
     })),
   }),
   table({
-    caption: 'Exact package sizes',
-    columns: ['artifact / package', 'target', 'size', 'note'],
-    rows: artifacts.map(item => [
+    caption: 'Package sizes including dependencies',
+    columns: ['package', 'version', 'download (B)', 'installed (B)'],
+    rows: rows.map(item => [
       item.isLitetok ? { text: item.label, tone: 'primary' } : item.label,
-      item.ecosystem,
-      fileSize(item.bytes),
-      item.note,
+      item.version,
+      number(item.downloadBytes),
+      number(item.installedBytes),
     ]),
     collapsed: true,
   }),
@@ -422,7 +425,9 @@ import { fileSize } from './lib/format';
 
 **Microbenchmarks.** {microbench.host.cpu}, {microbench.host.arch}, {microbench.host.os} {microbench.host.kernel}, {microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC. Generated with `npx nx run litetok-docs:microbench` from the Criterion targets in `litetok-bench`.
 
-**Accuracy and footprint.** Accuracy comes from each shipped model’s frozen test report. Length bands use Unicode characters. The footprint counts inference data from the model files. Package sizes come from `npx nx run litetok-docs:size`. Performance uses the registry-pinned {bench.tokenizer} vocabulary for every engine.
+**Accuracy and footprint.** Accuracy comes from each shipped model’s frozen test report. Length bands use Unicode characters. The footprint counts inference data from the model files. Performance uses the registry-pinned {bench.tokenizer} vocabulary for every engine.
+
+**Package sizes.** Measured on {packageSize.measuredAt.slice(0, 10)} UTC with Python {packageSize.python} and npm {packageSize.npm} using `npx nx run litetok-docs:size`. Downloads count each selected archive once. Installed sizes sum regular file lengths after a clean install with npm lifecycle scripts and Python bytecode compilation disabled. Runtime vocabulary downloads are excluded.
 
 Raw data: <a href="bench.json" download>native measurements</a>, <a href="microbench.json" download>microbenchmarks</a>, and <a href="size.json" download>package sizes</a> (JSON).
 

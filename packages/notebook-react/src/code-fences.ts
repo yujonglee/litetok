@@ -14,14 +14,16 @@ export const codeFences = defineMdastPlugin({
       throw new Error(`code fences need one of the languages ${langs.join(', ')}, got ${node.lang ?? 'none'}`);
     }
     const words = node.meta?.split(/\s+/) ?? [];
-    const id = words.find(word => word.startsWith('id='))?.slice('id='.length);
+    const id = words.find((word) => word.startsWith('id='))?.slice('id='.length);
     ctx.replaceNode(node, {
       type: 'mdxJsxFlowElement',
       name: 'CodeFence',
       attributes: [
         { type: 'mdxJsxAttribute', name: 'code', value: node.value },
         { type: 'mdxJsxAttribute', name: 'lang', value: node.lang },
-        ...['run', 'cell'].filter(flag => words.includes(flag)).map(name => ({ type: 'mdxJsxAttribute' as const, name, value: null })),
+        ...['run', 'cell']
+          .filter((flag) => words.includes(flag))
+          .map((name) => ({ type: 'mdxJsxAttribute' as const, name, value: null })),
         ...(id ? [{ type: 'mdxJsxAttribute' as const, name: 'id', value: id }] : []),
       ],
       children: [],

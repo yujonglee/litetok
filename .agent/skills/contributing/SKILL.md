@@ -12,7 +12,7 @@ description: Use when making changes to litetok, choosing local checks, or prepa
   - If estimates change, inspect the runtime golden test failures. For intentional model changes, [retrain the affected tokenizers](../../../README.md#reproduce) and review the generated weights, golden results, and accuracy reports together.
   - For binding changes, run `mise exec -- npx nx run litetok-python:test` or `mise exec -- npx nx run litetok-node:test`. The Node tests cover both WASM and the native addon.
   - For site changes, run `mise exec -- npx nx run litetok-docs:test` and `mise exec -- npx nx run litetok-docs:build`. For Markdown edits, verify the links and command examples.
-  - For performance changes, compare the base and branch on the same machine using the [regression benchmarks](../../../crates/litetok-bench/README.md#regression-suite).
+  - For performance changes, follow the [benchmark skill](../benchmark/SKILL.md) to compare base and branch on the same machine and maintain CodSpeed suites.
 - **Open a pull request**
   - Run `mise exec -- npx nx run litetok-workspace:check --output-style=static` for the full local check. See [workspace tasks](../../../README.md#workspace-tasks) for individual targets.
   - Review the diff and open a PR against `main`. Explain the change, list the checks you ran, and include before-and-after measurements for performance or accuracy changes.

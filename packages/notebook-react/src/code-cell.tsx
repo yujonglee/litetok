@@ -16,9 +16,20 @@ export function CodeCell({ code, lang, html, output, loadKernel, ...props }: Cod
         <Cell.Toolbar copyText={source} />
         <Cell.Source>
           <Cell.RunButton {...control} />
-          <CodeEditor value={source} onChange={setSource} lang={lang} label="Code cell" fallback={html} className="flex-1 pt-0.5" />
+          <CodeEditor
+            value={source}
+            onChange={setSource}
+            lang={lang}
+            label="Code cell"
+            fallback={html}
+            className="flex-1 pt-0.5"
+          />
         </Cell.Source>
-        {outputs.length > 0 && <Cell.Output><Outputs outputs={outputs} /></Cell.Output>}
+        {outputs.length > 0 && (
+          <Cell.Output>
+            <Outputs outputs={outputs} />
+          </Cell.Output>
+        )}
       </Cell.Body>
     </Cell.Root>
   );

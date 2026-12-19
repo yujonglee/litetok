@@ -1,4 +1,9 @@
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@litetok/ui/components/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@litetok/ui/components/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@litetok/ui/components/tooltip';
 import { cn } from '@litetok/ui/lib/utils';
 import { ArrowDown, ArrowUp, EllipsisVertical, Link, Pencil, Trash2 } from 'lucide-react';
@@ -10,7 +15,10 @@ export type CellToolbarProps = Omit<ComponentProps<'div'>, 'children'> & {
 };
 
 const slot = 'grid size-6 place-items-center rounded';
-const action = cn(slot, 'cursor-pointer hover:bg-card hover:text-foreground data-popup-open:bg-card data-popup-open:text-foreground');
+const action = cn(
+  slot,
+  'cursor-pointer hover:bg-card hover:text-foreground data-popup-open:bg-card data-popup-open:text-foreground',
+);
 
 // Acts on the cell it sits in: the link points at that cell's `id`, and the copied text is
 // `copyText` or, without it, what the cell shows.
@@ -42,20 +50,40 @@ export function Toolbar({ copyText, className, ...props }: CellToolbarProps) {
       )}
       {...props}
     >
-      {status && <span role="status" className="px-1 font-mono text-xs text-foreground">{status}</span>}
-      <span aria-hidden="true" className={slot}><ArrowUp /></span>
-      <span aria-hidden="true" className={slot}><ArrowDown /></span>
+      {status && (
+        <span role="status" className="px-1 font-mono text-xs text-foreground">
+          {status}
+        </span>
+      )}
+      <span aria-hidden="true" className={slot}>
+        <ArrowUp />
+      </span>
+      <span aria-hidden="true" className={slot}>
+        <ArrowDown />
+      </span>
       <Tooltip>
-        <TooltipTrigger render={<button type="button" aria-label="Copy link to cell" className={action} onClick={copyLink} />}>
+        <TooltipTrigger
+          render={<button type="button" aria-label="Copy link to cell" className={action} onClick={copyLink} />}
+        >
           <Link />
         </TooltipTrigger>
         <TooltipContent>Copy link to cell</TooltipContent>
       </Tooltip>
-      <span aria-hidden="true" className={slot}><Pencil /></span>
-      <span aria-hidden="true" className={slot}><Trash2 /></span>
+      <span aria-hidden="true" className={slot}>
+        <Pencil />
+      </span>
+      <span aria-hidden="true" className={slot}>
+        <Trash2 />
+      </span>
       <DropdownMenu>
         <Tooltip>
-          <TooltipTrigger render={<DropdownMenuTrigger render={<button type="button" aria-label="More cell actions" className={action} />} />}>
+          <TooltipTrigger
+            render={
+              <DropdownMenuTrigger
+                render={<button type="button" aria-label="More cell actions" className={action} />}
+              />
+            }
+          >
             <EllipsisVertical />
           </TooltipTrigger>
           <TooltipContent>More cell actions</TooltipContent>

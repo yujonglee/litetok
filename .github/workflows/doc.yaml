@@ -34,6 +34,8 @@ jobs:
       - run: mise exec -- pnpm --filter litetok-docs run test
       - run: mise exec -- pnpm --filter litetok-docs run build --base /litetok
       - run: test -s docs/dist/index.html
+      - run: cmp docs/src/pages/index.mdx docs/dist/md
+      - run: cmp docs/src/pages/index.mdx docs/dist/mdx
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

@@ -41,8 +41,11 @@ jobs:
           # The runner resolves Cargo subcommands to cargo-<name> executables.
           run: cargo codspeed run -p litetok-bench --bench api --bench count
 
-  size:
+  benchmarks-node:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -67,4 +70,44 @@ jobs:
           cache-target: release
       - run: npm install --global "pnpm@${{ steps.tools.outputs.pnpm }}" --ignore-scripts
       - run: pnpm install --filter litetok --frozen-lockfile --ignore-scripts
-      - run: node docs/scripts/size.mjs --ci
+      - run: pnpm --filter litetok run build
+      - name: Measure Node and WASM bindings
+        uses: CodSpeedHQ/action@v5
+        with:
+          mode: simulation,memory
+          run: pnpm --filter litetok run bench
+
+  benchmarks-python:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: tools
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import tomllib
+          with open("mise.toml", "rb") as config:
+              tools = tomllib.load(config)["tools"]
+          print("rust=" + tools["rust"]["version"])
+          print("python=" + str(tools["python"]))
+          print("maturin=" + str(tools["maturin"]))
+          PY
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ steps.tools.outputs.python }}
+      - uses: moonrepo/setup-rust@v1
+        with:
+          channel: ${{ steps.tools.outputs.rust }}
+          cache-target: release
+      - run: python -m pip install "maturin==${{ steps.tools.outputs.maturin }}" --group bindings/python/pyproject.toml:bench
+      - run: maturin build --release --locked -m bindings/python/Cargo.toml --out wheels
+      - run: python -m pip install --no-deps wheels/*.whl
+      - name: Measure Python bindings
+        uses: CodSpeedHQ/action@v5
+        with:
+          mode: simulation,memory
+          run: python -m pytest bindings/python/benchmarks --codspeed
