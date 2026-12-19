@@ -122,7 +122,9 @@ function focusCellEditor(cell: HTMLElement): boolean {
     cmContent.focus();
     return true;
   }
-  const editorPre = cell.querySelector<HTMLElement>('[data-slot="code-editor"] pre, [data-slot="code-editor"]');
+  const editorPre =
+    cell.querySelector<HTMLElement>('[data-slot="code-editor"] pre') ??
+    cell.querySelector<HTMLElement>('[data-slot="code-editor"]');
   if (editorPre) {
     editorPre.focus();
     return true;
