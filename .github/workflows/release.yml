@@ -3,7 +3,6 @@ run-name: ${{ github.event_name == 'pull_request' && 'Build only' || github.even
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
     paths: [Cargo.toml]
@@ -27,6 +26,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.plan.outputs.version }}
+      tools: ${{ steps.plan.outputs.tools }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -57,10 +57,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
-          python-version: '3.12'
+          python-version: ${{ fromJSON(needs.plan.outputs.tools).python }}
       - uses: PyO3/maturin-action@v1
         with:
-          maturin-version: v1.16.0
+          maturin-version: v${{ fromJSON(needs.plan.outputs.tools).maturin }}
+          rust-toolchain: ${{ fromJSON(needs.plan.outputs.tools).rust }}
           manylinux: '2_28'
           args: --release --locked -m bindings/python/Cargo.toml --out wheels
       - name: Install and exercise the built wheel
@@ -85,6 +86,8 @@ jobs:
 
   pack:
     needs: plan
+    env:
+      RUSTUP_TOOLCHAIN: ${{ fromJSON(needs.plan.outputs.tools).rust }}
     if: needs.plan.outputs.version != '' && github.event_name != 'workflow_dispatch'
     strategy:
       fail-fast: false
@@ -98,10 +101,16 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - &setup-node
+        uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: ${{ fromJSON(needs.plan.outputs.tools).node }}
           package-manager-cache: false
+      - &setup-npm
+        env:
+          NPM_VERSION: ${{ fromJSON(needs.plan.outputs.tools).npm }}
+        run: npm install --global "npm@$NPM_VERSION" --ignore-scripts
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
       - run: npm ci
       - run: |
           node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --esm --js native.js --dts native.d.ts
@@ -131,10 +140,8 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          package-manager-cache: false
+      - *setup-node
+      - *setup-npm
       - uses: actions/download-artifact@v5
         with:
           pattern: packed-*
@@ -206,11 +213,8 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: .github/scripts
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - run: npm install --global npm@11.21.3 --ignore-scripts
+      - *setup-node
+      - *setup-npm
       - uses: actions/download-artifact@v5
         with:
           name: npm-tarballs

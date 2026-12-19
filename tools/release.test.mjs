@@ -79,3 +79,17 @@ test('invalid release requests and uncommitted version edits cannot be written o
   assert.throws(() => release(next, '--write'), /pending version file changes/)
   assert.equal(read('Cargo.toml'), original)
 })
+
+test('the release planner passes the same tool versions to hosted and container builds', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'litetok-plan-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const output = join(dir, 'output')
+  execFileSync('python', ['.github/scripts/plan.py'], {
+    env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_OUTPUT: output },
+  })
+  const line = readFileSync(output, 'utf8').split('\n').find(row => row.startsWith('tools='))
+  const { tools } = parse(readFileSync('mise.toml', 'utf8'))
+  const pins = JSON.parse(line.slice('tools='.length))
+  for (const name of ['node', 'npm', 'python', 'maturin']) assert.equal(pins[name], tools[name])
+  assert.equal(pins.rust, tools.rust.version)
+})
