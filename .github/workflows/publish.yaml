@@ -41,7 +41,7 @@ jobs:
 
   npm:
     needs: check
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     environment: release
     concurrency: npm-release
@@ -60,11 +60,17 @@ jobs:
       - env:
           NPM_VERSION: ${{ fromJSON(needs.check.outputs.tools).npm }}
         run: npm install --global "npm@$NPM_VERSION" --ignore-scripts
+      - &install-release-dependencies
+        env:
+          PNPM_VERSION: ${{ fromJSON(needs.check.outputs.tools).pnpm }}
+        run: |
+          npm install --global "pnpm@$PNPM_VERSION" --ignore-scripts
+          pnpm install --prod --frozen-lockfile --ignore-scripts --filter litetok-workspace
       - uses: actions/download-artifact@v5
         with:
           name: npm-tarballs
           path: tarballs
-      - run: node .github/scripts/publish.mjs tarballs ${{ needs.check.outputs.version }}
+      - run: node .github/scripts/publish.mts tarballs "${{ needs.check.outputs.version }}"
 
   crates:
     needs: check
@@ -86,9 +92,10 @@ jobs:
           node-version: ${{ fromJSON(needs.check.outputs.tools).node }}
           package-manager-cache: false
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+      - *install-release-dependencies
       - id: crates-auth
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9
-      - run: node .github/scripts/crates.mjs --publish
+      - run: node .github/scripts/crates.mts --publish
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.crates-auth.outputs.token }}
 

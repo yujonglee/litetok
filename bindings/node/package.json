@@ -26,7 +26,7 @@
     },
     "./node": {
       "types": "./index.d.ts",
-      "default": "./node.js"
+      "default": "./addon.js"
     }
   },
   "files": [
@@ -34,7 +34,7 @@
     "index.d.ts",
     "litetok.wasm",
     "native.js",
-    "node.js",
+    "addon.js",
     "wasm-bytes.js",
     "wasm.js",
     "wasm.workerd.js"
@@ -54,7 +54,7 @@
   },
   "scripts": {
     "build": "npm run build:wasm && npm run build:node",
-    "build:node": "napi build --platform --release --esm --js native.js --dts native.d.ts && node build-types.js",
+    "build:node": "node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --esm --js native.js --dts native.d.ts && node build-types.js",
     "build:wasm": "node build-wasm.js",
     "test": "node --test",
     "bench": "node bench.js",

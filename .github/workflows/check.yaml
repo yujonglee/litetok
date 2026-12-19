@@ -27,15 +27,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01
+      - &setup-mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01
         with:
           version: '2026.11.14'
           cache: false
       - run: mise exec -- pnpm install --frozen-lockfile
-      - run: mise exec -- npx nx run litetok-workspace:tooling --output-style=static
+      - run: mise exec -- npx nx run litetok-workspace:check-workspace --output-style=static
       - run: mise exec -- npx nx run-many -t test typecheck -p litetok-ui litetok-notebook litetok-notebook-core --output-style=static
-      - run: mise exec -- npx nx run litetok-workspace:lint --output-style=static
-      - run: mise exec -- npx nx run litetok-workspace:test-all --output-style=static
       - if: github.event_name != 'workflow_dispatch'
         run: mise exec -- npx nx run litetok-workspace:package-crates --output-style=static
 
@@ -44,27 +43,24 @@ jobs:
     outputs:
       version: ${{ steps.plan.outputs.version }}
       tools: ${{ steps.plan.outputs.tools }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
+      - *setup-mise
+      - run: mise exec -- pnpm install --frozen-lockfile --ignore-scripts
       - id: plan
         env:
           CONFIRM: ${{ inputs.pypi_only_version }}
-        run: python3 .github/scripts/plan.py
+        run: mise exec -- npx nx run litetok-workspace:plan-release --output-style=static
 
   wheels:
     needs: plan
     strategy:
       fail-fast: false
-      matrix: &platforms
-        include:
-          - { runner: ubuntu-24.04, target: linux-x64-gnu }
-          - { runner: ubuntu-24.04-arm, target: linux-arm64-gnu }
-          - { runner: macos-15, target: darwin-arm64 }
-          - { runner: macos-15-intel, target: darwin-x64 }
-          - { runner: windows-2025, target: win32-x64-msvc }
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
@@ -106,12 +102,8 @@ jobs:
     if: github.event_name != 'workflow_dispatch'
     strategy:
       fail-fast: false
-      matrix: *platforms
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
-    defaults:
-      run:
-        working-directory: bindings/node
-        shell: bash
     steps:
       - uses: actions/checkout@v6
         with:
@@ -126,18 +118,17 @@ jobs:
           NPM_VERSION: ${{ fromJSON(needs.plan.outputs.tools).npm }}
         run: npm install --global "npm@$NPM_VERSION" --ignore-scripts
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
-      - run: npm ci
-      - run: |
-          node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --esm --js native.js --dts native.d.ts
-          node build-types.js
-      - if: matrix.target == 'linux-x64-gnu'
-        run: |
-          rustup target add wasm32-unknown-unknown
-          npm run build:wasm
-          npm test
-      - run: |
-          node node_modules/@napi-rs/cli/dist/cli.js create-npm-dirs
-          node ../../.github/scripts/pack.mjs ${{ matrix.target }} ${{ needs.plan.outputs.version }}
+      - env:
+          PNPM_VERSION: ${{ fromJSON(needs.plan.outputs.tools).pnpm }}
+        run: npm install --global "pnpm@$PNPM_VERSION" --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - if: matrix.task == 'pack'
+        run: rustup target add wasm32-unknown-unknown
+      - env:
+          TARGET: ${{ matrix.target }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          TASK: ${{ matrix.task }}
+        run: npx nx run "litetok-node:$TASK" --skip-nx-cache --output-style=static
       - uses: actions/upload-artifact@v4
         with:
           name: packed-${{ matrix.target }}
@@ -149,7 +140,7 @@ jobs:
     needs: [plan, pack]
     strategy:
       fail-fast: false
-      matrix: *platforms
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6

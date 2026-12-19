@@ -119,7 +119,7 @@ mise exec -- npx nx run litetok-workspace:check --output-style=static
 
 The examples below assume [mise is activated in your shell](https://mise.jdx.dev/getting-started.html). Otherwise prefix each command with `mise exec --`. The optional Gigatoken comparison still needs a separate nightly Rust toolchain.
 
-The check runs Rust formatting, Clippy, the workspace tests, the tooling tests, both binding tests, and the static docs build. The Node test builds the default WASM entry and the native addon. Python uses an editable build with the stable ABI for CPython 3.10 and later.
+The check runs Rust formatting, Clippy, the workspace tests, TypeScript checks, the tooling tests, both binding tests, and the static docs build. The Node test builds the default WASM entry and the native addon. Python uses an editable build with the stable ABI for CPython 3.10 and later.
 
 | Task | Command |
 | --- | --- |
@@ -135,6 +135,8 @@ The check runs Rust formatting, Clippy, the workspace tests, the tooling tests, 
 
 Nx reads workspace members and local dependencies from Cargo, including optional dependencies. The Node package also consumes WASM, and the docs read the generated tokenizer data. Binding and docs tasks install their own locked npm dependencies.
 
+Nx caches Rust checks, tooling type checks, the WASM files, and the Astro site locally. Cargo owns the shared `target/` directory. Changing the model registry or corpus through an environment override forces fresh Rust tasks. Append `--skip-nx-cache` to rerun a check. Installs, editable builds, benchmarks, version changes, packaging, and uploads always run when requested.
+
 Run `npx nx run litetok-workspace:package-crates` to package and verify the six public crates without uploading them. GitHub Actions handles releases to crates.io, PyPI, and npm in [publish.yaml](.github/workflows/publish.yaml).
 
 ## Prepare a release
@@ -147,7 +149,7 @@ For a regular release, start a branch from the latest `main` with full Git histo
 npx nx run litetok-workspace:prepare-release 0.0.2 --output-style=static
 ```
 
-The preview runs Cargo and npm in a temporary checkout. It lists the PyPI project, six npm packages, and six Rust crates. Use the output to draft the release notes. Once the preview looks right, write the changes to the release branch.
+The command calls the version phase of [Nx Release](https://nx.dev/docs/guides/nx-release/programmatic-api). The workspace has one version in Cargo. Its [version action](tools/version-actions.mts) runs Cargo and npm in a temporary checkout, verifies the result, and gives Nx the five changed files. The preview lists the PyPI project, six npm packages, and six Rust crates. Use the output to draft the release notes. Once the preview looks right, write the changes to the release branch.
 
 ```sh
 npx nx run litetok-workspace:prepare-release 0.0.2 --output-style=static --write
@@ -158,6 +160,8 @@ npx nx run litetok-workspace:check
 The command updates the workspace version and exact local pins, refreshes the Cargo lockfile, and updates the Node manifest, lockfile, and version checks in the generated native loader. Python inherits the workspace version through maturin. Neither mode commits, tags, or publishes anything.
 
 Open a PR with those five files. [Check](.github/workflows/check.yaml) runs workspace checks and tests the Python wheels and npm packages on Linux, macOS, and Windows. Review the artifacts before merging. [Docs](.github/workflows/doc.yaml) builds Astro on documentation changes and deploys the generated site to GitHub Pages from `main`.
+
+The [release catalog](.github/scripts/catalog.mts) maps each native target to a hosted runner. The planner checks it against the napi-rs targets and reads the tool versions from mise. Linux x64 runs `litetok-node:pack` to build both entries and test them together. The other runners run `litetok-node:pack-native`. Only the publish jobs receive registry credentials. They use the tested npm tarballs and wheels, and Cargo publishes the verified crates from the tagged commit.
 
 ### First release
 

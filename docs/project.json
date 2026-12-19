@@ -2,7 +2,12 @@
   "name": "litetok-docs",
   "implicitDependencies": ["litetok-registry", "litetok-bench", "litetok-node"],
   "targets": {
-    "build": { "dependsOn": [{ "projects": ["litetok-node"], "target": "build:wasm" }] },
+    "build": {
+      "dependsOn": [{ "projects": ["litetok-node"], "target": "build:wasm" }],
+      "cache": true,
+      "inputs": ["default", "^default", "nodeRuntime", { "env": "NODE_ENV" }, { "dependentTasksOutputFiles": "**/*" }],
+      "outputs": ["{projectRoot}/dist"]
+    },
     "test": { "dependsOn": [{ "projects": ["litetok-node"], "target": "build:wasm" }] },
     "dev": { "dependsOn": [{ "projects": ["litetok-node"], "target": "build:wasm" }], "continuous": true },
     "microbench": { "outputs": ["{projectRoot}/microbench.json"] },
