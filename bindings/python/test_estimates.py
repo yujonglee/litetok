@@ -53,6 +53,41 @@ class EstimateTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "nonempty user message"):
                             litetok.estimate_single_user(model, text)
 
+    def test_error_paths_and_surface(self):
+        with self.assertRaises(ValueError):
+            litetok.Tokenizer("not-a-real-tokenizer")
+        with self.assertRaises(ValueError):
+            litetok.Tokenizer.from_name("not-a-real-tokenizer")
+        with self.assertRaises(ValueError):
+            litetok.estimate_single_user("not-a-real-model", "hello")
+        with self.assertRaises(TypeError):
+            litetok.PrefixEstimate()
+
+        for name in litetok.tokenizers():
+            tokenizer = litetok.Tokenizer.from_name(name)
+            self.assertEqual(tokenizer.name, name)
+            self.assertIn(tokenizer.family, {"bpe", "wordpiece", "unigram", "wordlevel"})
+
+    def test_golden_parity(self):
+        import pathlib
+        import tomllib
+
+        repo_root = pathlib.Path(__file__).resolve().parents[2]
+        texts_path = repo_root / "crates" / "litetok-runtime" / "tests" / "golden.toml"
+        if not texts_path.is_file():
+            self.skipTest("golden.toml not present in wheel-only environment")
+
+        texts = tomllib.loads(texts_path.read_text(encoding="utf-8"))["texts"]
+        for name in litetok.tokenizers():
+            golden_path = repo_root / "crates" / "litetok-registry" / "tokenizers" / name / "generated" / "golden.toml"
+            if not golden_path.is_file():
+                continue
+            expected = tomllib.loads(golden_path.read_text(encoding="utf-8"))["estimates"]
+            tokenizer = litetok.Tokenizer(name)
+            actual = [tokenizer.count_estimate(text) for text in texts]
+            with self.subTest(tokenizer=name):
+                self.assertEqual(actual, expected)
+
 
 if __name__ == "__main__":
     unittest.main()

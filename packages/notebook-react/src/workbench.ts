@@ -152,6 +152,7 @@ export function moveScratchpadCell(id: string, direction: 'up' | 'down') {
     if (target < 0 || target >= current.cells.length) return current;
     const next = [...current.cells];
     const [item] = next.splice(index, 1);
+    if (!item) return current;
     next.splice(target, 0, item);
     return { ...current, cells: next };
   });

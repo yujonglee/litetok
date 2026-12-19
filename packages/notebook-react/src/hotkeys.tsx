@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@litetok/ui/components/dialog';
 import { cn } from '@litetok/ui/lib/utils';
 import {
   defineHotkey,
@@ -8,8 +9,8 @@ import {
   type RegisterableHotkey,
   type UseHotkeyDefinition,
 } from '@tanstack/react-hotkeys';
-import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNotebookWorkbench } from './workbench.ts';
 
 export type NotebookSection = { id: string; label: string };
 
@@ -145,45 +146,24 @@ function isInsideEditor(element: Element | null): boolean {
   return Boolean(element?.closest('.cm-editor, [data-slot="code-editor"]'));
 }
 
+function isInsideOverlay(element: Element | null): boolean {
+  return Boolean(element?.closest('[role="dialog"], [role="menu"], [role="listbox"]'));
+}
+
 function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const formatForDisplay = useFormatForDisplay();
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-
-  useHotkey('Escape', onClose, { target: dialogRef, enabled: open, meta: { name: 'Close shortcuts' } });
-
-  useEffect(() => {
-    if (open) closeRef.current?.focus();
-  }, [open]);
-
-  if (!open) return null;
 
   return (
-    <div
-      ref={dialogRef}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="notebook-shortcuts-title"
-      data-slot="notebook-shortcuts-modal"
-      className="fixed inset-0 z-50 grid place-items-center bg-background/70 p-4 backdrop-blur-xs"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full max-w-lg rounded-2xl border border-border-strong bg-popover text-popover-foreground shadow-xl">
-        <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
-          <h2 id="notebook-shortcuts-title" className="text-sm font-semibold tracking-tight">
-            Keyboard shortcuts
-          </h2>
-          <button
-            ref={closeRef}
-            type="button"
-            aria-label="Close keyboard shortcuts"
-            onClick={onClose}
-            className="grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X className="size-4" />
-          </button>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        data-slot="notebook-shortcuts-modal"
+        className="gap-0 overflow-hidden rounded-2xl border border-border-strong p-0 shadow-xl ring-0 sm:max-w-lg"
+      >
+        <div className="border-b border-border px-5 py-3.5 pr-12">
+          <DialogTitle className="text-sm font-semibold tracking-tight">Keyboard shortcuts</DialogTitle>
+          <DialogDescription className="sr-only">
+            Keyboard shortcuts for navigating sections and running notebook cells.
+          </DialogDescription>
         </div>
 
         <div className="flex flex-col gap-5 px-5 py-4">
@@ -213,8 +193,8 @@ function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void 
             </section>
           ))}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -224,8 +204,10 @@ function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void 
  * wires `[data-notebook-action="run-all"]`, and renders the shortcuts cheatsheet modal.
  */
 export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
+  const { state } = useNotebookWorkbench();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const lastCellRef = useRef<HTMLElement | null>(null);
+  const canHandleHotkeys = () => !shortcutsOpen && !state.commandsOpen && !isInsideOverlay(document.activeElement);
 
   const sectionBindings = useMemo<UseHotkeyDefinition[]>(
     () =>
@@ -307,7 +289,7 @@ export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
       const cell = resolveCell();
       if (cell) runCell(cell);
     },
-    { capture: true, ignoreInputs: false, enabled: !shortcutsOpen, meta: { name: 'Run focused cell' } },
+    { capture: true, ignoreInputs: false, enabled: canHandleHotkeys, meta: { name: 'Run focused cell' } },
   );
 
   useHotkey(
@@ -327,7 +309,7 @@ export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
     {
       capture: true,
       ignoreInputs: false,
-      enabled: () => !shortcutsOpen && Boolean(getActiveCell()),
+      enabled: () => canHandleHotkeys() && Boolean(getActiveCell()),
       meta: { name: 'Run cell and select next' },
     },
   );
@@ -337,16 +319,16 @@ export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
     () => {
       runAllCells();
     },
-    { capture: true, ignoreInputs: false, enabled: !shortcutsOpen, meta: { name: 'Run all cells' } },
+    { capture: true, ignoreInputs: false, enabled: canHandleHotkeys, meta: { name: 'Run all cells' } },
   );
 
   useHotkey({ default: 'ArrowDown', alternates: ['J'] }, () => moveCell(1), {
-    enabled: !shortcutsOpen,
+    enabled: canHandleHotkeys,
     meta: { name: 'Select next cell' },
   });
 
   useHotkey({ default: 'ArrowUp', alternates: ['K'] }, () => moveCell(-1), {
-    enabled: !shortcutsOpen,
+    enabled: canHandleHotkeys,
     meta: { name: 'Select previous cell' },
   });
 
@@ -359,7 +341,7 @@ export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
       }
     },
     {
-      enabled: () => !shortcutsOpen && Boolean(document.activeElement?.matches('[data-slot="cell"]')),
+      enabled: () => canHandleHotkeys() && Boolean(document.activeElement?.matches('[data-slot="cell"]')),
       meta: { name: 'Focus code editor' },
     },
   );
@@ -379,7 +361,7 @@ export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
       }
     },
     {
-      enabled: !shortcutsOpen,
+      enabled: canHandleHotkeys,
       preventDefault: false,
       stopPropagation: false,
       ignoreDefaultPrevented: true,
@@ -387,9 +369,15 @@ export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
     },
   );
 
-  useHotkey(['Mod+M', 'H'], () => setShortcutsOpen((open) => !open), { meta: { name: 'Toggle keyboard shortcuts' } });
+  useHotkey(['Mod+M', 'H'], () => setShortcutsOpen((open) => !open), {
+    enabled: () => !state.commandsOpen,
+    meta: { name: 'Toggle keyboard shortcuts' },
+  });
 
-  useHotkey('?', () => setShortcutsOpen((open) => !open), { meta: { name: 'Toggle keyboard shortcuts' } });
+  useHotkey('?', () => setShortcutsOpen((open) => !open), {
+    enabled: () => !state.commandsOpen,
+    meta: { name: 'Toggle keyboard shortcuts' },
+  });
 
   return <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />;
 }

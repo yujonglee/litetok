@@ -51,7 +51,7 @@ const railItems: readonly {
   { id: 'data', label: 'Tokenizers & data', icon: Table },
 ];
 
-type WasmModule = typeof import('litetok/wasm');
+type WasmModule = typeof import('../../lib/wasm');
 
 function CopyIconButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -108,7 +108,7 @@ function TokenInspectorPanel() {
 
   useEffect(() => {
     let active = true;
-    import('litetok/wasm')
+    import('../../lib/wasm')
       .then((mod) => {
         if (active) setWasm(mod);
       })
@@ -245,10 +245,16 @@ function MockedEndpointsPanel() {
         ))}
       </div>
 
-      <Button size="sm" variant="secondary" onClick={() => addCodeCell(endpointTemplate.code, endpointTemplate.label)}>
-        <Plus aria-hidden="true" />
-        Insert mocked fetch cell
-      </Button>
+      {endpointTemplate && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => addCodeCell(endpointTemplate.code, endpointTemplate.label)}
+        >
+          <Plus aria-hidden="true" />
+          Insert mocked fetch cell
+        </Button>
+      )}
     </div>
   );
 }
