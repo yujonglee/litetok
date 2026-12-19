@@ -311,6 +311,7 @@ export function Item({ label, keywords = '', onSelect, className, children, ...p
       id={id}
       type="button"
       role="option"
+      tabIndex={-1}
       aria-selected={isActive}
       data-slot="command-palette-item"
       data-state={isActive ? 'active' : 'inactive'}

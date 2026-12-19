@@ -30,7 +30,7 @@ const isTitle = placement === 'title';
   const content = document.querySelector('[data-github-star="content"]');
   if (header && content) {
     const observer = new IntersectionObserver(([entry]) => {
-      header.hidden = entry.isIntersecting;
+      if (entry) header.hidden = entry.isIntersecting;
     });
     observer.observe(content);
   }

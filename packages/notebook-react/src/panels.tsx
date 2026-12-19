@@ -245,8 +245,8 @@ export type KernelModuleInfo = {
 };
 
 function summarizeOutputs(outputs: readonly Output[]): string {
-  if (outputs.length === 0) return 'no output';
   const first = outputs[0];
+  if (!first) return 'no output';
   if (first.kind === 'error') return `error: ${first.text}`;
   if (first.kind === 'display') return `${outputs.length} display (${first.display.type})`;
   return first.text.slice(0, 80);

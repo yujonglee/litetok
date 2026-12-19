@@ -109,3 +109,51 @@ pub fn fit(xs: &Array2<f64>, ys: &Array1<f64>) -> Array1<f64> {
     }
     coeffs
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ndarray::array;
+
+    #[test]
+    fn fit_recovers_linear_relationship_and_is_deterministic() {
+        let mut xs = Array2::<f64>::zeros((60, 3));
+        let mut ys = Array1::<f64>::zeros(60);
+        for i in 0..60 {
+            let a = (i % 10 + 1) as f64;
+            let b = ((i * 7) % 11 + 1) as f64;
+            xs[[i, 0]] = 1.0;
+            xs[[i, 1]] = a;
+            xs[[i, 2]] = b;
+            ys[i] = 1.0 + 0.5 * a + 0.25 * b;
+        }
+
+        let first = fit(&xs, &ys);
+        let second = fit(&xs, &ys);
+        assert_eq!(first, second);
+
+        for (row, &y) in xs.rows().into_iter().zip(&ys) {
+            let pred: f64 = row.iter().zip(&first).map(|(a, b)| a * b).sum();
+            let rel_err = (pred - y).abs() / y;
+            assert!(
+                rel_err < 0.02,
+                "expected <2% error, got {rel_err} ({pred} vs {y})"
+            );
+        }
+    }
+
+    #[test]
+    fn fit_handles_zero_support_column_without_nan() {
+        let xs = array![
+            [1.0, 10.0, 0.0],
+            [1.0, 20.0, 0.0],
+            [1.0, 40.0, 0.0],
+            [1.0, 80.0, 0.0],
+        ];
+        let ys = array![12.0, 22.0, 42.0, 82.0];
+
+        let coeffs = fit(&xs, &ys);
+        assert!(coeffs.iter().all(|v| v.is_finite()));
+        assert_eq!(coeffs[2], 0.0);
+    }
+}

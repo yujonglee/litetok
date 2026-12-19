@@ -84,7 +84,10 @@ export function NotebookToolbar() {
         <div className="inline-flex items-center">
           <Notebook.ToolbarButton
             className="rounded-r-none pr-1.5"
-            onClick={() => addCodeCell(codeTemplates[0].code, codeTemplates[0].label)}
+            onClick={() => {
+              const template = codeTemplates[0];
+              if (template) addCodeCell(template.code, template.label);
+            }}
           >
             <Plus aria-hidden="true" />
             <span>Code</span>
@@ -170,7 +173,10 @@ export function NotebookToolbar() {
               <CommandPalette.Item
                 label="Add code cell"
                 keywords="new scratchpad ts js"
-                onSelect={() => addCodeCell(codeTemplates[0].code, codeTemplates[0].label)}
+                onSelect={() => {
+                  const template = codeTemplates[0];
+                  if (template) addCodeCell(template.code, template.label);
+                }}
               >
                 <Plus aria-hidden="true" />
                 <span>Add code cell</span>
