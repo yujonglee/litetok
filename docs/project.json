@@ -13,6 +13,7 @@
     "bench": { "outputs": ["{projectRoot}/data/bench.json"] },
     "microbench": { "outputs": ["{projectRoot}/data/microbench.json"] },
     "size": {
+      "cache": false,
       "outputs": ["{projectRoot}/data/size.json"]
     }
   }

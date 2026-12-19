@@ -182,3 +182,32 @@ jobs:
           path: tarballs/*.tgz
           if-no-files-found: error
           overwrite: true
+
+  size:
+    needs: [plan, wheels, bundle]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - *setup-node
+      - *setup-npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ fromJSON(needs.plan.outputs.tools).python }}
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: wheel-*
+          path: target/size
+      - uses: actions/download-artifact@v5
+        with:
+          name: npm-tarballs
+          path: target/size/npm-tarballs
+      - run: python tools/size/measure.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && hashFiles('target/size/size.json') != '' }}
+        with:
+          name: package-sizes
+          path: target/size/size.json
+          if-no-files-found: error
+          overwrite: true

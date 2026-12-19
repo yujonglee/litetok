@@ -1,66 +1,109 @@
 {
-  "schemaVersion": 1,
-  "measuredAt": "2026-12-19T08:31:15.192Z",
-  "litetok": {
-    "version": "0.3.0",
-    "platform": "linux-x64",
-    "wasmBytes": 10031,
-    "wasmGzipBytes": 4770,
-    "npmTarballBytes": 21733,
-    "npmUnpackedBytes": 68195,
-    "nativeBytes": 702344,
-    "nativeGzipBytes": 294669
+  "schemaVersion": 2,
+  "measuredAt": "2026-12-19T13:59:55.286546+00:00",
+  "target": "linux-x64-gnu",
+  "python": "3.14.10",
+  "pip": "26.3",
+  "npm": "11.21.3",
+  "artifacts": {
+    "wheel": "litetok-0.0.1-cp310-abi3-manylinux_2_28_x86_64.whl",
+    "npm_main": "litetok-0.0.1.tgz",
+    "npm_native": "litetok-linux-x64-gnu-0.0.1.tgz"
   },
-  "npm": [
+  "artifactBytes": {
+    "wheel": 270062,
+    "npm_main": 21984,
+    "npm_native": 301486,
+    "wasm_raw": 10160,
+    "wasm_gzip": 4849,
+    "native_raw": 717256,
+    "native_gzip": 294551
+  },
+  "budgetsBytes": {
+    "wasm_gzip": 16384,
+    "npm_main": 65536
+  },
+  "packages": [
     {
-      "name": "@huggingface/transformers",
-      "version": "4.3.2",
-      "unpackedBytes": 9990867,
-      "fileCount": 1372
+      "name": "litetok",
+      "version": "0.0.1",
+      "profile": "python",
+      "ecosystem": "python",
+      "downloadBytes": 270062,
+      "installedBytes": 669686
     },
     {
-      "name": "js-tiktoken",
-      "version": "1.0.21",
-      "unpackedBytes": 22432828,
-      "fileCount": 32
+      "name": "litetok",
+      "version": "0.0.1",
+      "profile": "npm_default",
+      "ecosystem": "npm",
+      "downloadBytes": 323470,
+      "installedBytes": 786596
     },
     {
-      "name": "tiktoken",
-      "version": "1.0.22",
-      "unpackedBytes": 23587949,
-      "fileCount": 57
+      "name": "litetok",
+      "version": "0.0.1",
+      "profile": "npm_wasm_only",
+      "ecosystem": "npm",
+      "downloadBytes": 21984,
+      "installedBytes": 68756
     },
     {
-      "name": "gpt-tokenizer",
-      "version": "4.1.2",
-      "unpackedBytes": 28088397,
-      "fileCount": 1563
-    },
-    {
-      "name": "tokenizers",
-      "version": "1.0.0",
-      "unpackedBytes": 45100664,
-      "fileCount": 17
-    }
-  ],
-  "pypi": [
-    {
+      "ecosystem": "python",
       "name": "tiktoken",
       "version": "0.14.0",
-      "wheelBytes": 1206869,
-      "filename": "tiktoken-0.14.0-cp310-cp310-manylinux_2_28_x86_64.whl"
+      "downloadBytes": 2699531,
+      "installedBytes": 8897588
     },
     {
+      "ecosystem": "python",
       "name": "tokenizers",
       "version": "1.0.0",
-      "wheelBytes": 1991576,
-      "filename": "tokenizers-1.0.0-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+      "downloadBytes": 9416678,
+      "installedBytes": 28909623
     },
     {
+      "ecosystem": "python",
       "name": "gigatoken",
       "version": "0.11.0",
-      "wheelBytes": 5415971,
-      "filename": "gigatoken-0.11.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+      "downloadBytes": 27776598,
+      "installedBytes": 88841009
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@huggingface/transformers",
+      "version": "4.3.2",
+      "downloadBytes": 159501719,
+      "installedBytes": 485326035
+    },
+    {
+      "ecosystem": "npm",
+      "name": "js-tiktoken",
+      "version": "1.0.21",
+      "downloadBytes": 10243153,
+      "installedBytes": 22442452
+    },
+    {
+      "ecosystem": "npm",
+      "name": "tiktoken",
+      "version": "1.0.22",
+      "downloadBytes": 10611708,
+      "installedBytes": 23587949
+    },
+    {
+      "ecosystem": "npm",
+      "name": "gpt-tokenizer",
+      "version": "4.1.2",
+      "downloadBytes": 9272908,
+      "installedBytes": 28088397
+    },
+    {
+      "ecosystem": "npm",
+      "name": "tokenizers",
+      "version": "1.0.0",
+      "downloadBytes": 20024722,
+      "installedBytes": 45100664
     }
-  ]
+  ],
+  "runId": 50492020556
 }
