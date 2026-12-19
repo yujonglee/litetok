@@ -9,6 +9,9 @@ from tempfile import TemporaryDirectory
 from collect_corpus import FIELDS, PATH, document_line
 
 SPLITS = ("train", "validation", "calibration", "test")
+FIXTURES_PATH = PATH.parent / "fixtures.jsonl"
+FIXTURE_FIELDS = ("split", "tag", "text")
+FIXTURE_SPLITS = SPLITS + ("legacy_short", "legacy_long")
 
 
 def unique_fields(pairs):
@@ -112,11 +115,44 @@ def check(directory: Path, *, write=False):
     print(f"Checked {len(sources)} documents and {len(samples)} samples in {len(files)} files")
 
 
+def check_fixtures(path: Path):
+    count = 0
+    with path.open("rb") as lines:
+        for number, raw in enumerate(lines, 1):
+            location = f"{path}:{number}"
+            if not raw.strip():
+                raise ValueError(f"{location}: blank line")
+            try:
+                row = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+            except (UnicodeDecodeError, ValueError) as error:
+                raise ValueError(f"{location}: {error}") from error
+            if not isinstance(row, dict):
+                raise ValueError(f"{location}: expected a fixture object")
+            for field in FIXTURE_FIELDS:
+                if field not in row:
+                    raise ValueError(f"{location}: missing field {field!r}")
+            for field in row:
+                if field not in FIXTURE_FIELDS:
+                    raise ValueError(f"{location}: unexpected field {field!r}")
+            if row["split"] not in FIXTURE_SPLITS:
+                raise ValueError(
+                    f"{location}: split must be one of {', '.join(FIXTURE_SPLITS)}"
+                )
+            require_string(row["tag"], f"{location}: tag")
+            if not isinstance(row["text"], str):
+                raise ValueError(f"{location}: text must be a string")
+            count += 1
+    if count == 0:
+        raise ValueError(f"{path}: empty file")
+    print(f"Checked {count} fixtures in {path.name}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="fix formatting in place")
     args = parser.parse_args()
     try:
         check(PATH, write=args.write)
+        check_fixtures(FIXTURES_PATH)
     except (OSError, ValueError) as error:
         sys.exit(str(error))
