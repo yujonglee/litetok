@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "singleQuote": true,
+  "printWidth": 120,
+  "overrides": [
+    { "files": [".github/scripts/**", "tools/**", "bindings/node/**"], "options": { "semi": false } },
+    {
+      "files": ["packages/ui/**"],
+      "options": { "semi": false, "singleQuote": false, "printWidth": 80, "trailingComma": "es5" }
+    }
+  ],
+  "ignorePatterns": ["bindings/node/native.js", "bindings/node/native.d.ts", "bindings/node/index.d.ts"]
+}

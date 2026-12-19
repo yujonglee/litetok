@@ -5,6 +5,14 @@
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "{workspaceRoot}/mise.toml", "{workspaceRoot}/pnpm-lock.yaml", "{workspaceRoot}/pnpm-workspace.yaml"],
     "nodeRuntime": [{ "runtime": "node -p \"[process.version,process.platform,process.arch].join('-')\"" }],
+    "workspaceJs": [
+      "{workspaceRoot}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,astro}",
+      "{workspaceRoot}/.oxfmtrc.json",
+      "{workspaceRoot}/.oxlintrc.json",
+      "{workspaceRoot}/**/.gitignore",
+      "{workspaceRoot}/pnpm-lock.yaml",
+      "nodeRuntime"
+    ],
     "rust": [
       "{workspaceRoot}/Cargo.toml",
       "{workspaceRoot}/Cargo.lock",
@@ -26,7 +34,6 @@
   },
   "targetDefaults": {
     "install": { "cache": false },
-    "lint": { "cache": true, "inputs": ["workspaceRust", { "runtime": "cargo clippy -V" }] },
     "test-default": { "cache": true, "inputs": ["workspaceRust"] },
     "test-all": { "cache": true, "inputs": ["workspaceRust"] }
   },
