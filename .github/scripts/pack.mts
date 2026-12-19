@@ -9,13 +9,14 @@ const { TARGET: target, VERSION: version } = z.object({ TARGET: Platform, VERSIO
 
 const pack = (dir: string, name: PackageName) => {
   execFileSync('npm', ['pack', dir, '--ignore-scripts', '--pack-destination', 'artifacts'], {
-    stdio: 'inherit', shell: process.platform === 'win32',
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
   })
   verify('artifacts/' + name + '-' + version + '.tgz', name, version)
 }
 
 if (process.argv[2] === 'native') {
-  assert.deepEqual(readdirSync('npm').sort(), platforms.map(p => p.target).sort())
+  assert.deepEqual(readdirSync('npm').sort(), platforms.map((p) => p.target).sort())
   const binary = 'litetok.' + target + '.node'
   copyFileSync(binary, 'npm/' + target + '/' + binary)
   mkdirSync('artifacts')
@@ -24,7 +25,7 @@ if (process.argv[2] === 'native') {
   assert.equal(process.argv[2], 'main')
   assert.equal(target, mainBuilder)
   const pkg = z.looseObject({ files: z.array(z.string()) }).parse(JSON.parse(readFileSync('package.json', 'utf8')))
-  pkg.optionalDependencies = Object.fromEntries(nativeNames.map(name => [name, version]))
+  pkg.optionalDependencies = Object.fromEntries(nativeNames.map((name) => [name, version]))
   mkdirSync('artifacts/main')
   for (const file of [...pkg.files, 'README.md']) copyFileSync(file, 'artifacts/main/' + file)
   writeFileSync('artifacts/main/package.json', JSON.stringify(pkg, null, 2))

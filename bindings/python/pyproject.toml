@@ -18,3 +18,6 @@ dynamic = ["version"]
 [tool.maturin]
 module-name = "litetok._litetok"
 python-source = "."
+
+[dependency-groups]
+bench = ["pytest>=8", "pytest-codspeed>=4.3.0"]

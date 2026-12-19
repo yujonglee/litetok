@@ -6,17 +6,21 @@ import { CodeBlock } from './code-block.tsx';
 import type { CodeMirrorProps } from './code-mirror.tsx';
 import type { HighlightedHtml } from './highlight.ts';
 
-const editor = (language: () => Promise<Extension>) => lazy(async () => {
-  const [{ CodeMirror }, extension] = await Promise.all([import('./code-mirror.tsx'), language()]);
-  return { default: (props: Omit<CodeMirrorProps, 'language'>) => <CodeMirror {...props} language={extension} /> };
-});
+const editor = (language: () => Promise<Extension>) =>
+  lazy(async () => {
+    const [{ CodeMirror }, extension] = await Promise.all([import('./code-mirror.tsx'), language()]);
+    return { default: (props: Omit<CodeMirrorProps, 'language'>) => <CodeMirror {...props} language={extension} /> };
+  });
 
 const editors = {
-  ts: editor(() => import('@codemirror/lang-javascript').then(module => module.javascript({ typescript: true }))),
-  python: editor(() => import('@codemirror/lang-python').then(module => module.python())),
-  rust: editor(() => import('@codemirror/lang-rust').then(module => module.rust())),
-  sh: editor(() => Promise.all([import('@codemirror/language'), import('@codemirror/legacy-modes/mode/shell')])
-    .then(([language, mode]) => language.StreamLanguage.define(mode.shell))),
+  ts: editor(() => import('@codemirror/lang-javascript').then((module) => module.javascript({ typescript: true }))),
+  python: editor(() => import('@codemirror/lang-python').then((module) => module.python())),
+  rust: editor(() => import('@codemirror/lang-rust').then((module) => module.rust())),
+  sh: editor(() =>
+    Promise.all([import('@codemirror/language'), import('@codemirror/legacy-modes/mode/shell')]).then(
+      ([language, mode]) => language.StreamLanguage.define(mode.shell),
+    ),
+  ),
 } satisfies Record<Lang, unknown>;
 
 export type CodeEditorProps = {
@@ -38,7 +42,7 @@ export function CodeEditor({ fallback, lang, className, ...editor }: CodeEditorP
       data-slot="code-editor"
       html={fallback}
       className={cn('min-w-0 cursor-text', className)}
-      onPointerEnter={() => startTransition(() => setIntent(current => (current === 'none' ? 'pointer' : current)))}
+      onPointerEnter={() => startTransition(() => setIntent((current) => (current === 'none' ? 'pointer' : current)))}
       onFocus={() => startTransition(() => setIntent('focus'))}
       onBlur={() => startTransition(() => setIntent('pointer'))}
     />

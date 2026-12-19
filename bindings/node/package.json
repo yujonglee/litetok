@@ -61,7 +61,9 @@
     "artifacts": "napi artifacts"
   },
   "devDependencies": {
+    "@codspeed/tinybench-plugin": "6.1.1",
     "@napi-rs/cli": "3.11.1",
-    "binaryen": "132.0.0"
+    "binaryen": "132.0.0",
+    "tinybench": "6.2.5"
   }
 }

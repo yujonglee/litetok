@@ -11,6 +11,8 @@
     "@types/node": "24.19.5",
     "@types/semver": "7.8.0",
     "nx": "24.1.1",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
     "semver": "7.8.6",
     "typescript": "6.0.3"
   },
@@ -23,8 +25,20 @@
         "inputs": ["{workspaceRoot}/tsconfig.json", "{workspaceRoot}/tools/**/*.mts", "{workspaceRoot}/.github/scripts/**/*.mts", "{workspaceRoot}/pnpm-lock.yaml", "nodeRuntime"]
       },
       "tooling": { "dependsOn": ["typecheck"], "command": "node --test tools/*.test.mjs && python -m unittest discover -s crates/litetok-train/scripts" },
-      "fmt": { "command": "cargo fmt --all" },
-      "lint": { "command": "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings" },
+      "fmt": { "executor": "nx:noop", "dependsOn": ["fmt-rust", "fmt-js"], "inputs": ["workspaceRust", "workspaceJs"] },
+      "fmt-rust": { "command": "cargo fmt --all", "inputs": ["workspaceRust"] },
+      "fmt-js": { "command": "oxfmt --write \"**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}\"", "inputs": ["workspaceJs"] },
+      "lint": { "executor": "nx:noop", "dependsOn": ["lint-rust", "lint-js"], "inputs": ["workspaceRust", "workspaceJs"] },
+      "lint-rust": {
+        "command": "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings",
+        "cache": true,
+        "inputs": ["workspaceRust", { "runtime": "cargo clippy -V" }]
+      },
+      "lint-js": {
+        "command": "oxfmt --check \"**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}\" && oxlint --deny-warnings .",
+        "cache": true,
+        "inputs": ["workspaceJs"]
+      },
       "test-default": { "command": "cargo test --locked" },
       "test-all": { "command": "cargo test --locked --workspace" },
       "check-workspace": {

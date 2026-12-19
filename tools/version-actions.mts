@@ -17,13 +17,22 @@ export default class WorkspaceVersion extends VersionActions {
     return { currentVersion: manifests().version, manifestPath: 'Cargo.toml' }
   }
 
-  async readCurrentVersionFromRegistry() { return null }
-  async readCurrentVersionOfDependency() { return { currentVersion: null, dependencyCollection: null } }
-  async updateProjectDependencies() { return [] }
+  async readCurrentVersionFromRegistry() {
+    return null
+  }
+  async readCurrentVersionOfDependency() {
+    return { currentVersion: null, dependencyCollection: null }
+  }
+  async updateProjectDependencies() {
+    return []
+  }
 
   async updateProjectVersion(tree: Tree, specifier: string) {
-    const clean = () => assert(!execFileSync('git', ['status', '--porcelain', '--', ...files], { encoding: 'utf8' }),
-      'Commit or stash pending version file changes first')
+    const clean = () =>
+      assert(
+        !execFileSync('git', ['status', '--porcelain', '--', ...files], { encoding: 'utf8' }),
+        'Commit or stash pending version file changes first',
+      )
     clean()
     const { version, source, cargo, node, binding } = manifests()
     const next = Version.parse(specifier)
@@ -33,12 +42,18 @@ export default class WorkspaceVersion extends VersionActions {
       execFileSync('git', ['checkout-index', '--all', '--prefix=' + dir + sep])
       cargo.workspace.package.version = next
       for (const name of crates) pin(cargo, name).version = '=' + next
-      writeFileSync(join(dir, 'Cargo.toml'), source
-        .replace('version = "' + version + '"', 'version = "' + next + '"')
-        .replaceAll('version = "=' + version + '"', 'version = "=' + next + '"'))
-      writeFileSync(join(dir, loader), binding
-        .replaceAll(`bindingPackageVersion !== '${version}'`, `bindingPackageVersion !== '${next}'`)
-        .replaceAll(`expected ${version} but got`, `expected ${next} but got`))
+      writeFileSync(
+        join(dir, 'Cargo.toml'),
+        source
+          .replace('version = "' + version + '"', 'version = "' + next + '"')
+          .replaceAll('version = "=' + version + '"', 'version = "=' + next + '"'),
+      )
+      writeFileSync(
+        join(dir, loader),
+        binding
+          .replaceAll(`bindingPackageVersion !== '${version}'`, `bindingPackageVersion !== '${next}'`)
+          .replaceAll(`expected ${version} but got`, `expected ${next} but got`),
+      )
       execFileSync('cargo', ['update', '--workspace', '--quiet'], { cwd: dir })
       const packagePath = join(dir, nodeManifest)
       const pkg = JSON.parse(readFileSync(packagePath, 'utf8'))

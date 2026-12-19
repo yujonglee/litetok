@@ -21,12 +21,12 @@ export function verify(file: string, name: PackageName, version: Version) {
   assert.equal(pkg.name, name)
   assert.equal(pkg.version, version)
   if (pkg.name === 'litetok') {
-    assert.deepEqual(pkg.optionalDependencies, Object.fromEntries(nativeNames.map(n => [n, version])))
+    assert.deepEqual(pkg.optionalDependencies, Object.fromEntries(nativeNames.map((n) => [n, version])))
     const addon = pkg.exports['./node'].default.slice(2)
     for (const entry of ['litetok.wasm', 'wasm-bytes.js', 'native.js', addon, 'wasm.js', 'index.d.ts']) {
       assert(files.includes('package/' + entry), entry)
     }
-    assert(!files.some(f => f.endsWith('.node')))
+    assert(!files.some((f) => f.endsWith('.node')))
   } else {
     assert.equal(pkg.main, 'litetok.' + pkg.name.slice('litetok-'.length) + '.node')
     assert(files.includes('package/' + pkg.main))
@@ -34,7 +34,7 @@ export function verify(file: string, name: PackageName, version: Version) {
 }
 
 export function verifiedTarballs(directory: string, version: Version) {
-  const packages = names.map(name => ({ name, file: resolve(directory, name + '-' + version + '.tgz') }))
+  const packages = names.map((name) => ({ name, file: resolve(directory, name + '-' + version + '.tgz') }))
   for (const { name, file } of packages) verify(file, name, version)
   return packages
 }

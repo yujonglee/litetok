@@ -16,18 +16,42 @@ export interface Artifact {
 }
 
 export const artifacts: readonly Artifact[] = [
-  { label: 'litetok · WASM (gzip)', ecosystem: 'WASM', bytes: litetok.wasmGzipBytes, isLitetok: true, note: 'gzip level 9' },
-  { label: 'litetok · WASM (raw)', ecosystem: 'WASM', bytes: litetok.wasmBytes, isLitetok: true, note: 'binaryen-optimized' },
-  { label: `litetok@${litetok.version} (npm unpacked)`, ecosystem: 'npm', bytes: litetok.npmUnpackedBytes, isLitetok: true, note: `${fileSize(litetok.npmTarballBytes)} tarball` },
-  { label: `litetok · Node native (${litetok.platform})`, ecosystem: 'Node', bytes: litetok.nativeBytes, isLitetok: true, note: `${fileSize(litetok.nativeGzipBytes)} gzip` },
-  ...npm.map(pkg => ({
+  {
+    label: 'litetok · WASM (gzip)',
+    ecosystem: 'WASM',
+    bytes: litetok.wasmGzipBytes,
+    isLitetok: true,
+    note: 'gzip level 9',
+  },
+  {
+    label: 'litetok · WASM (raw)',
+    ecosystem: 'WASM',
+    bytes: litetok.wasmBytes,
+    isLitetok: true,
+    note: 'binaryen-optimized',
+  },
+  {
+    label: `litetok@${litetok.version} (npm unpacked)`,
+    ecosystem: 'npm',
+    bytes: litetok.npmUnpackedBytes,
+    isLitetok: true,
+    note: `${fileSize(litetok.npmTarballBytes)} tarball`,
+  },
+  {
+    label: `litetok · Node native (${litetok.platform})`,
+    ecosystem: 'Node',
+    bytes: litetok.nativeBytes,
+    isLitetok: true,
+    note: `${fileSize(litetok.nativeGzipBytes)} gzip`,
+  },
+  ...npm.map((pkg) => ({
     label: `${pkg.name}@${pkg.version}`,
     ecosystem: 'npm',
     bytes: pkg.unpackedBytes,
     isLitetok: false,
     note: `${timesLitetokNpm(pkg.unpackedBytes)} litetok npm`,
   })),
-  ...pypi.map(pkg => ({
+  ...pypi.map((pkg) => ({
     label: `${pkg.name}@${pkg.version} (PyPI wheel)`,
     ecosystem: 'PyPI',
     bytes: pkg.wheelBytes,

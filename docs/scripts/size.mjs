@@ -22,19 +22,9 @@ const BUDGETS = {
   npmTarballBytes: 64 * 1024,
 };
 
-const NPM_COMPARISONS = [
-  '@huggingface/transformers',
-  'js-tiktoken',
-  'tiktoken',
-  'gpt-tokenizer',
-  'tokenizers',
-];
+const NPM_COMPARISONS = ['@huggingface/transformers', 'js-tiktoken', 'tiktoken', 'gpt-tokenizer', 'tokenizers'];
 
-const PYPI_COMPARISONS = [
-  'tiktoken',
-  'tokenizers',
-  'gigatoken',
-];
+const PYPI_COMPARISONS = ['tiktoken', 'tokenizers', 'gigatoken'];
 
 async function fetchJson(url) {
   const res = await fetch(url, { headers: { 'User-Agent': 'litetok-size-check' } });
@@ -64,14 +54,13 @@ function measureLitetok() {
       cwd: root,
       stdio: 'inherit',
     });
-    const soName = platform() === 'darwin'
-      ? 'liblitetok_node.dylib'
-      : platform() === 'win32'
-        ? 'litetok_node.dll'
-        : 'liblitetok_node.so';
-    const targetDir = process.env.CARGO_TARGET_DIR
-      ? resolve(root, process.env.CARGO_TARGET_DIR)
-      : join(root, 'target');
+    const soName =
+      platform() === 'darwin'
+        ? 'liblitetok_node.dylib'
+        : platform() === 'win32'
+          ? 'litetok_node.dll'
+          : 'liblitetok_node.so';
+    const targetDir = process.env.CARGO_TARGET_DIR ? resolve(root, process.env.CARGO_TARGET_DIR) : join(root, 'target');
     const nativePath = join(targetDir, 'release', soName);
     const nativeRaw = readFileSync(nativePath);
     const nativeBytes = statSync(nativePath).size;
@@ -99,7 +88,11 @@ if (ciMode) {
   const rows = [
     ['`litetok.wasm` (raw)', formatBytes(litetok.wasmBytes), '—'],
     ['`litetok.wasm` (gzip)', formatBytes(litetok.wasmGzipBytes), `≤ ${formatBytes(BUDGETS.wasmGzipBytes)}`],
-    [`\`litetok@${litetok.version}\` npm tarball`, formatBytes(litetok.npmTarballBytes), `≤ ${formatBytes(BUDGETS.npmTarballBytes)}`],
+    [
+      `\`litetok@${litetok.version}\` npm tarball`,
+      formatBytes(litetok.npmTarballBytes),
+      `≤ ${formatBytes(BUDGETS.npmTarballBytes)}`,
+    ],
     [`\`litetok@${litetok.version}\` npm unpacked`, formatBytes(litetok.npmUnpackedBytes), '—'],
     [`Node native addon (${litetok.platform}, raw)`, formatBytes(litetok.nativeBytes), '—'],
     [`Node native addon (${litetok.platform}, gzip)`, formatBytes(litetok.nativeGzipBytes), '—'],
@@ -148,8 +141,8 @@ npm.sort((a, b) => a.unpackedBytes - b.unpackedBytes);
 const pypi = [];
 for (const name of PYPI_COMPARISONS) {
   const meta = await fetchJson(`https://pypi.org/pypi/${name}/json`);
-  const wheels = meta.urls.filter(u => u.packagetype === 'bdist_wheel');
-  const linux = wheels.find(u => u.filename.includes('manylinux') && u.filename.includes('x86_64')) ?? wheels[0];
+  const wheels = meta.urls.filter((u) => u.packagetype === 'bdist_wheel');
+  const linux = wheels.find((u) => u.filename.includes('manylinux') && u.filename.includes('x86_64')) ?? wheels[0];
   pypi.push({
     name,
     version: meta.info.version,

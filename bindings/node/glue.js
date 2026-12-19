@@ -89,7 +89,10 @@ export function create(instance) {
       reserve(len)
       len = write(slot + head, size - head)
     }
-    return decoder.decode(bytes(slot + head, len)).split('\n').filter(Boolean)
+    return decoder
+      .decode(bytes(slot + head, len))
+      .split('\n')
+      .filter(Boolean)
   }
 
   const rows = lines(wasm.tokenizers).map((line) => line.split(' '))

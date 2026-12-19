@@ -4,6 +4,7 @@ import { satteri } from '@astrojs/markdown-satteri';
 import react from '@astrojs/react';
 import { codeFences } from '@litetok/notebook-react/code-fences';
 import tailwindcss from '@tailwindcss/vite';
+import { rawMdx } from './plugins/raw-mdx.mjs';
 
 const installed = fontProviders.npm({ remote: false });
 const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
@@ -12,7 +13,13 @@ export default defineConfig({
   integrations: [react(), mdx({ processor: satteri({ mdastPlugins: [codeFences] }) })],
   build: { inlineStylesheets: 'always' },
   fonts: [
-    { ...latin, name: 'Geist Variable', cssVariable: '--font-geist', weights: ['100 900'], options: { package: '@fontsource-variable/geist' } },
+    {
+      ...latin,
+      name: 'Geist Variable',
+      cssVariable: '--font-geist',
+      weights: ['100 900'],
+      options: { package: '@fontsource-variable/geist' },
+    },
     {
       ...latin,
       name: 'Geist Mono Variable',
@@ -30,7 +37,7 @@ export default defineConfig({
     },
   ],
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), rawMdx(new URL('./src/pages/index.mdx', import.meta.url))],
     ssr: { noExternal: [/^@base-ui\//] },
   },
 });
