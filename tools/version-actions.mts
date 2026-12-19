@@ -6,8 +6,9 @@ import { join, sep } from 'node:path'
 import type { Tree } from '@nx/devkit'
 import { VersionActions } from 'nx/release'
 import { z } from 'zod'
-import { crates, parseNextVersion } from '../.github/scripts/catalog.mts'
+import { crates } from '../.github/scripts/catalog.mts'
 import { files, loader, manifests, nodeManifest, pin } from '../.github/scripts/manifests.mts'
+import { parseNextVersion } from './release-version.mts'
 
 export default class WorkspaceVersion extends VersionActions {
   validManifestFilenames = ['Cargo.toml', 'package.json']

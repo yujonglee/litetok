@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import semver from 'semver'
 import { z } from 'zod'
 
 export const Version = z
@@ -7,12 +6,6 @@ export const Version = z
   .regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/, 'Expected a stable version X.Y.Z')
   .brand<'Version'>()
 export type Version = z.infer<typeof Version>
-
-export function parseNextVersion(specifier: string, current: Version): Version {
-  const next = Version.parse(specifier)
-  assert(semver.gt(next, current), 'Expected a stable version greater than ' + current)
-  return next
-}
 
 export const crates = [
   'litetok-registry',
