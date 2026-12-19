@@ -123,9 +123,29 @@ impl Entry {
         }
     }
 
+    /// The hand-written manifest for this tokenizer.
+    pub fn manifest_path(&self) -> PathBuf {
+        self.dir.join(MANIFEST)
+    }
+
     /// Where the trainer writes this tokenizer's model, next to its hand-written files.
     pub fn generated_dir(&self) -> PathBuf {
         self.dir.join(GENERATED_DIR)
+    }
+
+    /// The generated linear-model weights file.
+    pub fn model_path(&self) -> PathBuf {
+        self.generated_dir().join(GENERATED[0])
+    }
+
+    /// The generated golden-output regression file.
+    pub fn golden_path(&self) -> PathBuf {
+        self.generated_dir().join(GENERATED[1])
+    }
+
+    /// The generated training evaluation report.
+    pub fn report_path(&self) -> PathBuf {
+        self.generated_dir().join(GENERATED[2])
     }
 
     /// The label file of a [`Source::SingleUserCounts`] entry, next to its manifest.
@@ -308,8 +328,27 @@ mod tests {
         assert!(registry.get("cl100k_base").is_none());
         let counts = registry.get("new.v2").unwrap().counts_path();
         assert_eq!(counts, dir.path().join("new.v2/counts.json"));
-        let generated = registry.get("another").unwrap().generated_dir();
-        assert_eq!(generated, dir.path().join("another/generated"));
+        let another = registry.get("another").unwrap();
+        assert_eq!(
+            another.manifest_path(),
+            dir.path().join("another/tokenizer.toml")
+        );
+        assert_eq!(
+            another.generated_dir(),
+            dir.path().join("another/generated")
+        );
+        assert_eq!(
+            another.model_path(),
+            dir.path().join("another/generated/model.toml")
+        );
+        assert_eq!(
+            another.golden_path(),
+            dir.path().join("another/generated/golden.toml")
+        );
+        assert_eq!(
+            another.report_path(),
+            dir.path().join("another/generated/report.json")
+        );
 
         for invalid in [
             manifest.replace("family = \"bpe\"", "family = \"unknown\""),

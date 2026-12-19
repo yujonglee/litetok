@@ -67,6 +67,10 @@ fn generate(target: &Path, options: &Options) {
     let mut requests = Vec::new();
     let mut specs = Vec::new();
     for (i, entry) in tokenizers.entries().iter().enumerate() {
+        println!(
+            "cargo::rerun-if-changed={}",
+            entry.manifest_path().display()
+        );
         let name = entry.id().as_str();
         if !(options.include)(name) {
             continue;
@@ -87,7 +91,7 @@ fn generate(target: &Path, options: &Options) {
             }
             continue;
         }
-        let path = entry.generated_dir().join("model.toml");
+        let path = entry.model_path();
         assert!(
             path.is_file(),
             "tokenizer {name} is registered but has no trained data at {}; run `cargo run -p litetok-train -- tokenizer {name}`",

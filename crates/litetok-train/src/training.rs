@@ -1,17 +1,67 @@
 //! Fit and evaluate one tokenizer against the corpus.
 
-use litetok_core::{Spec, FEATURE_COUNT};
-use litetok_registry::Entry;
+use litetok_core::{SingleUserEstimator, Spec, FEATURE_COUNT};
+use litetok_registry::{Entry, Source, TokenizerFamily, TokenizerId};
 use ndarray::{Array1, Array2};
-use serde_json::json;
+use serde::Serialize;
 
 use crate::{
     dataset::Corpus,
     error::Result,
-    eval::{Evaluation, MAX_TEST_MAPE},
+    eval::{Evaluation, GateReport, Metrics, MAX_TEST_MAPE},
     fit,
-    workspace::{Stage, Workspace},
+    requests::RequestReport,
+    workspace::Workspace,
 };
+
+#[derive(Debug, Serialize)]
+pub struct FitReport {
+    pub objective: &'static str,
+    pub lam: f64,
+    pub steps: usize,
+    pub weights: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TokenizerReport<'a> {
+    pub tokenizer: &'a str,
+    pub family: TokenizerFamily,
+    pub source: &'a Source,
+    pub corpus: &'a str,
+    pub count: &'static str,
+    pub rows: usize,
+    pub fit: FitReport,
+    pub gate: GateReport,
+    pub test: Metrics,
+    pub test_chars_per_4: Metrics,
+    pub validation: Metrics,
+    pub legacy_short: Metrics,
+    pub legacy_long: Metrics,
+}
+
+pub enum TrainedArtifact<'a> {
+    Tokenizer {
+        spec: Spec<'a>,
+        report: Box<TokenizerReport<'a>>,
+    },
+    Request {
+        spec: SingleUserEstimator<'a>,
+        report: Box<RequestReport<'a>>,
+    },
+}
+
+/// Pure output of training one registry entry; `id` is always `entry.id()`.
+pub struct ArtifactBundle<'a> {
+    pub id: TokenizerId<'a>,
+    pub source: &'a Source,
+    pub artifact: TrainedArtifact<'a>,
+}
+
+pub enum TargetOutcome<'a> {
+    Passed(ArtifactBundle<'a>),
+    FailedGate,
+    Ineligible,
+}
 
 pub struct Trainer<'a> {
     corpus: &'a Corpus,
@@ -28,10 +78,13 @@ impl<'a> Trainer<'a> {
         Self { corpus, features }
     }
 
-    /// Only passing candidates replace the tokenizer's staged artifacts.
-    pub fn train(&self, entry: &Entry, workspace: &Workspace, stage: &Stage<'_>) -> Result<bool> {
-        if let litetok_registry::Source::SingleUserCounts { sha256, .. } = &entry.source {
-            return crate::requests::train(entry, sha256, self.corpus, stage);
+    /// Fits and evaluates one entry without mutating the registry or stage.
+    pub fn train<'e>(&self, entry: &'e Entry, workspace: &Workspace) -> Result<TargetOutcome<'e>>
+    where
+        'a: 'e,
+    {
+        if let Source::SingleUserCounts { sha256, .. } = &entry.source {
+            return crate::requests::train(entry, sha256, self.corpus);
         }
         let id = entry.id();
         eprintln!("[{id}] labeling");
@@ -39,7 +92,7 @@ impl<'a> Trainer<'a> {
             Ok(labeled) => labeled,
             Err(e) => {
                 eprintln!("[{id}] not eligible: {e}");
-                return Ok(false);
+                return Ok(TargetOutcome::Ineligible);
             }
         };
 
@@ -57,19 +110,36 @@ impl<'a> Trainer<'a> {
         let scores = Evaluation::measure(&spec, &labels);
         scores.print(id.as_str());
         if !scores.passed() {
-            return Ok(false);
+            return Ok(TargetOutcome::FailedGate);
         }
-        let report = json!({
-            "tokenizer": id.as_str(), "family": entry.family, "source": toml::Table::try_from(&entry.source).unwrap(), "corpus": self.corpus.sha256,
-            "count": "raw text; no BOS/EOS or template; special-token strings counted as text",
-            "rows": labels.len(),
-            "fit": {"objective": "MAPE by IRLS", "lam": fit::LAMBDA, "steps": fit::STEPS, "weights": FEATURE_COUNT},
-            "gate": {"max_test_mape": MAX_TEST_MAPE, "passed": true},
-            "test": scores.test, "test_chars_per_4": scores.baseline,
-            "validation": scores.validation, "legacy_short": scores.legacy_short, "legacy_long": scores.legacy_long,
+        let report = Box::new(TokenizerReport {
+            tokenizer: id.as_str(),
+            family: entry.family,
+            source: &entry.source,
+            corpus: &self.corpus.sha256,
+            count: "raw text; no BOS/EOS or template; special-token strings counted as text",
+            rows: labels.len(),
+            fit: FitReport {
+                objective: "MAPE by IRLS",
+                lam: fit::LAMBDA,
+                steps: fit::STEPS,
+                weights: FEATURE_COUNT,
+            },
+            gate: GateReport {
+                max_test_mape: MAX_TEST_MAPE,
+                passed: true,
+            },
+            test: scores.test,
+            test_chars_per_4: scores.baseline,
+            validation: scores.validation,
+            legacy_short: scores.legacy_short,
+            legacy_long: scores.legacy_long,
         });
-        stage.write(&spec, &entry.source, &report);
-        Ok(true)
+        Ok(TargetOutcome::Passed(ArtifactBundle {
+            id,
+            source: &entry.source,
+            artifact: TrainedArtifact::Tokenizer { spec, report },
+        }))
     }
 }
 
