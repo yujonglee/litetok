@@ -73,7 +73,10 @@ function measureLitetok() {
       : platform() === 'win32'
         ? 'litetok_node.dll'
         : 'liblitetok_node.so';
-    const nativePath = join(root, 'target', 'release', soName);
+    const targetDir = process.env.CARGO_TARGET_DIR
+      ? resolve(root, process.env.CARGO_TARGET_DIR)
+      : join(root, 'target');
+    const nativePath = join(targetDir, 'release', soName);
     const nativeRaw = readFileSync(nativePath);
     const nativeBytes = statSync(nativePath).size;
     const nativeGzipBytes = gzipSync(nativeRaw, { level: 9 }).length;
