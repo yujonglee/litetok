@@ -16,14 +16,24 @@
     "globalGenerators": ["@nx/js:typescript-sync"]
   },
   "namedInputs": {
-    "default": ["{projectRoot}/**/*", "{workspaceRoot}/mise.toml", "{workspaceRoot}/pnpm-lock.yaml", "{workspaceRoot}/pnpm-workspace.yaml"],
+    "sharedGlobals": ["{workspaceRoot}/mise.toml"],
+    "default": ["{projectRoot}/**/*", "sharedGlobals"],
+    "production": [
+      "default",
+      "!{projectRoot}/**/*.test.{js,mjs,cjs,ts,tsx,mts}",
+      "!{projectRoot}/**/*.spec.{js,mjs,cjs,ts,tsx,mts}",
+      "!{projectRoot}/**/*.test-d.ts",
+      "!{projectRoot}/**/AGENTS.md",
+      "!{projectRoot}/**/README.md"
+    ],
     "nodeRuntime": [{ "runtime": "node -p \"[process.version,process.platform,process.arch].join('-')\"" }],
+    "jsRuntime": ["nodeRuntime", "{workspaceRoot}/pnpm-workspace.yaml"],
+    "pythonRuntime": [{ "runtime": "python --version" }],
     "workspaceJs": [
       "{workspaceRoot}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,astro}",
       "{workspaceRoot}/.oxfmtrc.json",
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/**/.gitignore",
-      "{workspaceRoot}/pnpm-lock.yaml",
       "nodeRuntime"
     ],
     "rust": [
@@ -32,23 +42,52 @@
       "{workspaceRoot}/.cargo/**/*",
       "{workspaceRoot}/mise.toml",
       "{workspaceRoot}/tools/cargo.mts",
+      "{workspaceRoot}/tools/cargo-metadata.mts",
+      "{workspaceRoot}/tools/rust-inputs.mts",
       { "runtime": "rustc -vV" },
       { "runtime": "cargo -V" },
       { "runtime": "node tools/rust-inputs.mts" }
     ],
     "workspaceRust": [
       "rust",
-      "{workspaceRoot}/crates/**/*",
+      "{workspaceRoot}/crates/**/Cargo.toml",
+      "{workspaceRoot}/crates/**/*.rs",
+      "{workspaceRoot}/crates/litetok-registry/tokenizers/**/*",
+      "{workspaceRoot}/crates/litetok-runtime/tests/**/*",
       "{workspaceRoot}/bindings/**/Cargo.toml",
       "{workspaceRoot}/bindings/**/*.rs",
-      "{workspaceRoot}/bindings/python/pyproject.toml",
-      { "runtime": "python --version" }
+      "{workspaceRoot}/bindings/python/pyproject.toml"
     ]
   },
   "targetDefaults": {
-    "install": { "cache": false },
+    "typecheck": {
+      "cache": true,
+      "dependsOn": ["^typecheck"],
+      "inputs": ["default", "^production", "jsRuntime", { "externalDependencies": ["typescript"] }],
+      "outputs": ["{projectRoot}/out-tsc"]
+    },
+    "build": {
+      "cache": true,
+      "dependsOn": ["^build"],
+      "inputs": ["production", "^production"]
+    },
+    "test": {
+      "cache": true,
+      "inputs": ["default", "^production", "jsRuntime"]
+    },
     "test-default": { "cache": true, "inputs": ["workspaceRust"] },
-    "test-all": { "cache": true, "inputs": ["workspaceRust"] }
+    "test-all": { "cache": true, "inputs": ["workspaceRust"] },
+    "fmt": { "cache": false },
+    "fmt-rust": { "cache": false },
+    "fmt-js": { "cache": false },
+    "fmt-corpus": { "cache": false },
+    "bench": { "cache": false },
+    "microbench": { "cache": false },
+    "criterion": { "cache": false },
+    "codspeed": { "cache": false },
+    "size": { "cache": false },
+    "train": { "cache": false },
+    "clean": { "cache": false }
   },
   "release": {
     "projects": ["litetok-workspace"],

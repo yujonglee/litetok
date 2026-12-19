@@ -48,44 +48,23 @@
         ]
       },
       "tooling": {
-        "dependsOn": [
-          "typecheck"
-        ],
-        "command": "node --test tools/*.test.mjs && python -m unittest discover -s crates/litetok-train/scripts"
+        "cache": false,
+        "dependsOn": ["typecheck"],
+        "command": "node --test tools/*.test.mjs"
       },
       "fmt": {
         "executor": "nx:noop",
-        "dependsOn": [
-          "fmt-rust",
-          "fmt-js"
-        ],
-        "inputs": [
-          "workspaceRust",
-          "workspaceJs"
-        ]
+        "dependsOn": ["fmt-rust", "fmt-js"]
       },
       "fmt-rust": {
-        "command": "cargo fmt --all",
-        "inputs": [
-          "workspaceRust"
-        ]
+        "command": "cargo fmt --all"
       },
       "fmt-js": {
-        "command": "oxfmt --write \"**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}\"",
-        "inputs": [
-          "workspaceJs"
-        ]
+        "command": "oxfmt --write \"**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}\""
       },
       "lint": {
         "executor": "nx:noop",
-        "dependsOn": [
-          "lint-rust",
-          "lint-js"
-        ],
-        "inputs": [
-          "workspaceRust",
-          "workspaceJs"
-        ]
+        "dependsOn": ["lint-rust", "lint-js"]
       },
       "lint-rust": {
         "command": "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings",
@@ -101,8 +80,19 @@
         "command": "oxfmt --check \"**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}\" && oxlint --deny-warnings .",
         "cache": true,
         "inputs": [
-          "workspaceJs"
+          "workspaceJs",
+          {
+            "externalDependencies": ["oxfmt", "oxlint", "@nx/oxlint"]
+          }
         ]
+      },
+      "conformance": {
+        "command": "npx nx conformance:check",
+        "cache": false
+      },
+      "sync-check": {
+        "command": "npx nx sync:check",
+        "cache": false
       },
       "test-default": {
         "command": "cargo test --locked"
@@ -113,14 +103,18 @@
       "check-workspace": {
         "executor": "nx:noop",
         "dependsOn": [
+          "conformance",
+          "sync-check",
           "tooling",
           "lint",
           "test-all",
           {
-            "projects": [
-              "litetok-train"
-            ],
+            "projects": ["tag:scope:training"],
             "target": "check-corpus"
+          },
+          {
+            "projects": ["tag:scope:training"],
+            "target": "test-scripts"
           }
         ]
       },
@@ -129,26 +123,15 @@
         "dependsOn": [
           "check-workspace",
           {
-            "projects": [
-              "litetok-node",
-              "litetok-python",
-              "litetok-notebook-core",
-              "litetok-docs"
-            ],
+            "projects": ["tag:lang:ts", "tag:lang:python"],
             "target": "test"
           },
           {
-            "projects": [
-              "litetok-ui",
-              "litetok-notebook-react",
-              "litetok-notebook-core"
-            ],
+            "projects": ["tag:lang:ts"],
             "target": "typecheck"
           },
           {
-            "projects": [
-              "litetok-docs"
-            ],
+            "projects": ["tag:scope:docs"],
             "target": "build"
           }
         ]

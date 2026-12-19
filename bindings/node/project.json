@@ -6,12 +6,36 @@
   "targets": {
     "build:wasm": {
       "cache": true,
-      "inputs": ["rust", "nodeRuntime", "^default", "{projectRoot}/build-wasm.js", "{projectRoot}/package.json", "{workspaceRoot}/pnpm-lock.yaml"],
+      "inputs": [
+        "rust",
+        "jsRuntime",
+        { "input": "production", "projects": ["litetok-wasm"] },
+        { "input": "production", "projects": ["litetok-wasm"], "dependencies": true },
+        { "externalDependencies": ["binaryen"] },
+        "{projectRoot}/build-wasm.js",
+        "{projectRoot}/package.json"
+      ],
       "outputs": ["{projectRoot}/litetok.wasm", "{projectRoot}/wasm-bytes.js"]
     },
-    "build:node": { "cache": false },
+    "build:node": {
+      "cache": false,
+      "outputs": ["{projectRoot}/native.js", "{projectRoot}/native.d.ts", "{projectRoot}/index.d.ts", "{projectRoot}/*.node"]
+    },
     "build": { "executor": "nx:noop", "dependsOn": ["build:wasm", "build:node"] },
-    "test": { "dependsOn": ["build"] },
+    "typecheck": {
+      "outputs": []
+    },
+    "test": {
+      "cache": true,
+      "dependsOn": ["build"],
+      "inputs": [
+        "default",
+        "^production",
+        "jsRuntime",
+        { "dependentTasksOutputFiles": "**/*" },
+        { "env": "NAPI_RS_NATIVE_LIBRARY_PATH" }
+      ]
+    },
     "bench": { "dependsOn": ["build"] },
     "pack-native": {
       "dependsOn": ["build:node"],

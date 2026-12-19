@@ -5,7 +5,12 @@
     "check-corpus": {
       "command": "python crates/litetok-train/scripts/check_corpus.py",
       "cache": true,
-      "inputs": ["{projectRoot}/data/corpus/*.jsonl", "{projectRoot}/scripts/*.py", { "runtime": "python --version" }]
+      "inputs": ["{projectRoot}/data/corpus/*.jsonl", "{projectRoot}/scripts/*.py", "pythonRuntime"]
+    },
+    "test-scripts": {
+      "command": "python -m unittest discover -s crates/litetok-train/scripts",
+      "cache": true,
+      "inputs": ["{projectRoot}/scripts/*.py", "pythonRuntime"]
     },
     "fmt-corpus": { "command": "python crates/litetok-train/scripts/check_corpus.py --write", "cache": false },
     "train": { "command": "cargo run --locked --release -p litetok-train -- tokenizer" }

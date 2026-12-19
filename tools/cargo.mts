@@ -144,11 +144,11 @@ export const createNodes: CreateNodes<CargoPluginOptions> = [
         if (root.startsWith('crates/')) {
           const testInputs: NonNullable<ProjectConfiguration['targets']>[string]['inputs'] = [
             'default',
-            '^default',
+            '^production',
             'rust',
           ]
           if (needsPythonRuntime(pkg)) {
-            testInputs.push({ runtime: 'python --version' })
+            testInputs.push('pythonRuntime')
           }
           if (pkg.name === 'litetok-bench') {
             testInputs.push('!{projectRoot}/gigatoken/**/*')
@@ -171,7 +171,7 @@ export const createNodes: CreateNodes<CargoPluginOptions> = [
             [lintTargetName]: {
               command: `cargo clippy --locked -p ${pkg.name} --all-targets -- -D warnings`,
               cache: true,
-              inputs: ['default', '^default', 'rust', { runtime: 'cargo clippy -V' }],
+              inputs: ['default', '^production', 'rust', { runtime: 'cargo clippy -V' }],
             },
           }
         }

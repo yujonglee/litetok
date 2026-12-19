@@ -5,13 +5,34 @@
   "implicitDependencies": ["litetok-registry"],
   "targets": {
     "build": {
-      "dependsOn": [{ "projects": ["litetok-node"], "target": "build:wasm" }],
+      "dependsOn": ["^build:wasm"],
       "cache": true,
-      "inputs": ["default", "^default", "nodeRuntime", { "env": "NODE_ENV" }, { "dependentTasksOutputFiles": "**/*" }],
+      "inputs": [
+        "production",
+        "^production",
+        "jsRuntime",
+        { "env": "NODE_ENV" },
+        { "dependentTasksOutputFiles": "**/*" }
+      ],
       "outputs": ["{projectRoot}/dist"]
     },
-    "test": { "dependsOn": [{ "projects": ["litetok-node"], "target": "build:wasm" }] },
-    "dev": { "dependsOn": [{ "projects": ["litetok-node"], "target": "build:wasm" }], "continuous": true },
+    "typecheck": {
+      "dependsOn": ["^typecheck", "^build:wasm"],
+      "inputs": [
+        "default",
+        "^production",
+        "jsRuntime",
+        { "externalDependencies": ["typescript", "@astrojs/check", "astro"] },
+        { "dependentTasksOutputFiles": "**/*" }
+      ],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["^build:wasm"],
+      "inputs": ["default", "^production", "jsRuntime", { "dependentTasksOutputFiles": "**/*" }]
+    },
+    "dev": { "dependsOn": ["^build:wasm"], "continuous": true },
+    "preview": { "dependsOn": ["build"], "continuous": true },
     "bench": { "outputs": ["{projectRoot}/data/bench.json"] },
     "microbench": { "outputs": ["{projectRoot}/data/microbench.json"] },
     "size": {

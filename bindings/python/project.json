@@ -3,13 +3,21 @@
   "name": "litetok-python",
   "tags": ["scope:bindings", "type:binding", "lang:python", "runtime:std", "release:pypi"],
   "targets": {
-    "build": { "command": "cd bindings/python && maturin develop --locked --release" },
+    "build": {
+      "cache": false,
+      "inputs": ["production", "^production", "rust", "pythonRuntime"],
+      "command": "cd bindings/python && maturin develop --locked --release"
+    },
     "test": {
+      "cache": false,
       "dependsOn": ["build"],
+      "inputs": ["default", "^production", "rust", "pythonRuntime"],
       "command": "python -c \"import litetok; assert litetok.Tokenizer('llama3').count_estimate('Hello, world!') > 0\""
     },
     "bench": {
+      "cache": false,
       "dependsOn": ["build"],
+      "inputs": ["default", "^production", "rust", "pythonRuntime"],
       "command": "python -m pytest bindings/python/benchmarks --codspeed"
     }
   }
