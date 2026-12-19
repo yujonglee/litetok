@@ -2,7 +2,8 @@
 import '../styles/notebook.css';
 import { Font } from 'astro:assets';
 import * as Notebook from '@litetok/notebook/notebook';
-import { Braces, ChevronDown, Code, Folder, KeyRound, ListTree, Play, Plus, ScanEye, Search, SquareTerminal, Star, Table, TextSearch } from 'lucide-react';
+import Frame from '@litetok/notebook/frame';
+import { Star } from 'lucide-react';
 import { siNpm, siPypi, siRust } from 'simple-icons';
 import { bench } from '../data/bench';
 
@@ -34,8 +35,8 @@ const registries = [
   <Font cssVariable="--font-geist-mono" />
 </head>
 <body>
-  <Notebook.Root>
-    <Notebook.Header>
+  <Frame runtime="wasm runtime" status="Ready">
+    <Notebook.Header slot="header">
       <a href="#top" aria-label="litetok" class="flex h-9 shrink-0 -skew-x-12 items-end gap-1 px-1 sm:h-11 [&>i]:w-2 [&>i]:rounded-sm [&>i]:bg-primary sm:[&>i]:w-2.5">
         <i class="h-[45%]"></i><i class="h-[72%]"></i><i class="h-full"></i>
       </a>
@@ -66,37 +67,13 @@ const registries = [
       </Notebook.Actions>
     </Notebook.Header>
 
-    <Notebook.Toolbar>
-      <Notebook.ToolbarItem className="gap-2 bg-surface"><Search />Commands</Notebook.ToolbarItem>
-      <Notebook.ToolbarItem><Plus />Code<ChevronDown className="size-3.5 text-muted-foreground" /></Notebook.ToolbarItem>
-      <Notebook.ToolbarItem><Plus />Text</Notebook.ToolbarItem>
-      <Notebook.ToolbarItem><Play />Run all<ChevronDown className="size-3.5 text-muted-foreground" /></Notebook.ToolbarItem>
-      <Notebook.ToolbarItem className="ml-auto gap-2 text-muted-foreground">
-        <span class="size-2 rounded-full bg-chart-3"></span>wasm runtime<ChevronDown className="size-3.5" />
-      </Notebook.ToolbarItem>
-    </Notebook.Toolbar>
+    <slot />
 
-    <Notebook.Body>
-      <Notebook.Rail>
-        <ListTree /><TextSearch /><Code /><ScanEye /><KeyRound /><Folder /><Table />
-      </Notebook.Rail>
-      <Notebook.Canvas>
-        <Notebook.Content><slot /></Notebook.Content>
-      </Notebook.Canvas>
-    </Notebook.Body>
-
-    <Notebook.Statusbar>
-      <Notebook.StatusbarItem aria-hidden="true"><Braces />Variables</Notebook.StatusbarItem>
-      <Notebook.StatusbarItem aria-hidden="true"><SquareTerminal />Terminal</Notebook.StatusbarItem>
-      <Notebook.StatusbarItem className="flex-1 flex-wrap justify-center gap-x-5 gap-y-0.5 font-mono text-xs text-subtle-foreground max-lg:order-last max-lg:basis-full">
-        <span>{bench.estimator}</span>
-        <span>{bench.host.cpu} · {bench.host.os}</span>
-        <span>measured {bench.measuredAt.slice(0, 10)}</span>
-      </Notebook.StatusbarItem>
-      <Notebook.StatusbarItem className="ml-auto font-mono text-xs lg:ml-0">
-        <span aria-hidden="true" class="size-1.5 rounded-full bg-chart-3"></span>Ready
-      </Notebook.StatusbarItem>
-    </Notebook.Statusbar>
-  </Notebook.Root>
+    <Fragment slot="metadata">
+      <span>{bench.estimator}</span>
+      <span>{bench.host.cpu} · {bench.host.os}</span>
+      <span>measured {bench.measuredAt.slice(0, 10)}</span>
+    </Fragment>
+  </Frame>
 </body>
 </html>

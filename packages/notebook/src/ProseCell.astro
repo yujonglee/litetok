@@ -1,14 +1,10 @@
 ---
-import * as Cell from './cell.tsx';
-import { Toolbar } from './cell-toolbar.tsx';
+import type { ComponentProps } from 'react';
+import { Prose, type Root } from './cell.tsx';
+import ContentCell from './ContentCell.astro';
 
-interface Props {
-  id?: string;
-}
+export type Props = Omit<ComponentProps<typeof Root>, 'children'>;
 ---
-<Cell.Root id={Astro.props.id}>
-  <Cell.Body variant="plain">
-    <Toolbar client:idle />
-    <Cell.Prose><slot /></Cell.Prose>
-  </Cell.Body>
-</Cell.Root>
+<ContentCell {...Astro.props} body={{ variant: 'plain' }}>
+  <Prose><slot /></Prose>
+</ContentCell>

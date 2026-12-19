@@ -5,12 +5,17 @@
   "exports": {
     "./styles.css": "./src/styles.css",
     "./notebook": "./src/notebook.tsx",
+    "./frame": "./src/Frame.astro",
     "./cell": "./src/cell.tsx",
+    "./content-cell": "./src/ContentCell.astro",
+    "./code-tabs": "./src/code-tabs.tsx",
     "./prose-cell": "./src/ProseCell.astro",
     "./code-block": "./src/code-block.tsx",
     "./code-editor": "./src/code-editor.tsx",
     "./runnable-code": "./src/runnable-code.tsx",
     "./code-cell": "./src/code-cell.tsx",
+    "./code-fence": "./src/code-fence.ts",
+    "./runnable-fence": "./src/runnable-fence.tsx",
     "./highlight": "./src/highlight.ts",
     "./code-fences": "./src/code-fences.ts"
   },

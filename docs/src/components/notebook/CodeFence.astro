@@ -1,29 +1,16 @@
 ---
 import { CodeBlock } from '@litetok/notebook/code-block';
-import { highlight } from '@litetok/notebook/highlight';
-import type { Lang } from '@litetok/notebook-core';
-import { CodeCell, RunnableCode } from './Runnable';
+import { prepareCodeFence, type CodeFenceProps as Props } from '@litetok/notebook/code-fence';
+import { CodeCell, loadKernel, RunnableCode } from './Runnable';
 
-interface Props {
-  code: string;
-  lang: Lang;
-  run?: boolean;
-  cell?: boolean;
-  id?: string;
-}
-
-const { code, lang, run = false, cell = false, id } = Astro.props;
-const html = await highlight(code, lang);
-const output = run || cell ? await (await import('../../lib/kernel')).kernel(code) : [];
-const failure = output.find(line => line.kind === 'error');
-if (failure) throw new Error(`a runnable code fence failed at build time with ${failure.text}:\n${code}`);
+const fence = await prepareCodeFence(Astro.props, loadKernel);
 ---
-{cell
-  ? <CodeCell client:visible={{ rootMargin: '200px' }} id={id} code={code} lang={lang} html={html} output={output} />
+{fence.kind === 'cell'
+  ? <CodeCell client:visible={{ rootMargin: '200px' }} {...fence.props} />
   : (
     <div data-slot="code-fence">
-      {run
-        ? <RunnableCode client:visible={{ rootMargin: '200px' }} code={code} lang={lang} html={html} output={output} />
-        : <CodeBlock html={html} className="px-4 py-3" />}
+      {fence.kind === 'run'
+        ? <RunnableCode client:visible={{ rootMargin: '200px' }} {...fence.props} />
+        : <CodeBlock html={fence.html} className="px-4 py-3" />}
     </div>
   )}

@@ -29,8 +29,7 @@
     "react-dom": "catalog:",
     "simple-icons": "^16.41.0",
     "smol-toml": "^1.9.1",
-    "tailwindcss": "catalog:",
-    "usehooks-ts": "catalog:"
+    "tailwindcss": "catalog:"
   },
   "devDependencies": {
     "@types/react": "catalog:",

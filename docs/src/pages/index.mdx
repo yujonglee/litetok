@@ -5,9 +5,9 @@ description: Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
 filename: litetok.ipynb
 ---
 
-import * as Cell from '@litetok/notebook/cell';
-import { Toolbar } from '@litetok/notebook/cell';
+import ContentCell from '@litetok/notebook/content-cell';
 import ProseCell from '@litetok/notebook/prose-cell';
+import { byteLimit, fileSize, number } from '@litetok/notebook-core/format';
 import CodeFence from '../components/notebook/CodeFence.astro';
 import EstimateDiagram from '../components/notebook/EstimateDiagram.astro';
 import { Quickstart } from '../components/notebook/Quickstart';
@@ -16,7 +16,6 @@ import { microbench, shapes16k } from '../data/microbench';
 import { modelSizes, totalModelBytes } from '../data/models';
 import { requestReports, tokenizerReports } from '../data/reports';
 import { largestNpm, packageSize, smallestNpm, timesLitetokNpm } from '../data/size';
-import { byteLimit, fileSize, number } from '../lib/format';
 
 export const litetokPassage = passages.find(row => row.engine === 'litetok');
 export const selectedReport = tokenizerReports.find(report => report.tokenizer === bench.tokenizer);
@@ -27,7 +26,7 @@ export const selectedReport = tokenizerReports.find(report => report.tokenizer =
 
 When a server only needs a rough token budget, litetok estimates the count directly from UTF-8 text. One scan, 26 features, and **104 bytes** of weights per tokenizer. No vocabulary, no lookup table.
 
-<Quickstart client:load className="mt-6" languages={[{ value: 'js', label: 'JS/TS' }, { value: 'python', label: 'Python' }, { value: 'rust', label: 'Rust' }]}>
+<Quickstart client:load className="mt-6">
 <div slot="js">
 
 ```sh
@@ -82,13 +81,10 @@ During training, the exact tokenizer supplies the true count of each text and li
 
 </ProseCell>
 
-<Cell.Root id="how-diagram">
-  <Cell.Body className="p-4 sm:p-6">
-    <Toolbar client:idle />
-    <div class="sm:hidden"><EstimateDiagram columns={2} /></div>
-    <div class="max-sm:hidden"><EstimateDiagram columns={4} /></div>
-  </Cell.Body>
-</Cell.Root>
+<ContentCell id="how-diagram" body={{ className: 'p-4 sm:p-6' }}>
+  <div class="sm:hidden"><EstimateDiagram columns={2} /></div>
+  <div class="max-sm:hidden"><EstimateDiagram columns={4} /></div>
+</ContentCell>
 
 <ProseCell id="speed">
 

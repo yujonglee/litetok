@@ -1,4 +1,5 @@
 import type { BarChart as BarChartDisplay, LineChart as LineChartDisplay } from '@litetok/notebook-core';
+import { number } from '@litetok/notebook-core/format';
 import type { ChartConfig } from '@litetok/ui/components/chart';
 import { lazy, Suspense, useState } from 'react';
 import { useIsClient } from 'usehooks-ts';
@@ -8,7 +9,7 @@ const LinePlot = lazy(() => import('./chart-plots.tsx').then(module => ({ defaul
 const BarPlot = lazy(() => import('./chart-plots.tsx').then(module => ({ default: module.BarPlot })));
 
 const color = (index: number) => `var(--chart-${(index % 5) + 1})`;
-const formatValue = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+const formatValue = (value: number) => number(value, 2);
 const legend = 'inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground';
 
 export function LineChartOutput({ display }: { display: LineChartDisplay }) {

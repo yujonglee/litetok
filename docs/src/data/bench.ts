@@ -1,3 +1,4 @@
+import type { Series } from '@litetok/notebook-core';
 import { z } from 'astro/zod';
 import raw from '../../data/bench.json';
 
@@ -110,11 +111,6 @@ export const passages: readonly PassageRow[] = bench.protocol.engines.map(engine
     median(samples.filter(sample => sample.case === scenario).map(sample => sample.cpuMsPerMB));
   return { engine, label: engineLabels[engine], firstPassMsPerMB: msPerMB('varied'), replayMsPerMB: msPerMB('replay') };
 });
-
-export interface Series {
-  name: string;
-  values: number[];
-}
 
 const { engines, sizes, cacheBytes, rates } = bench.protocol;
 type Scenario = Bench['cpu'][number]['case'];

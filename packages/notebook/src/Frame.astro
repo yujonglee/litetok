@@ -1,0 +1,61 @@
+---
+import { Braces, ChevronDown, Code, Folder, KeyRound, ListTree, Play, Plus, ScanEye, Search, SquareTerminal, Table, TextSearch } from 'lucide-react';
+import type { ComponentProps } from 'react';
+import * as Notebook from './notebook.tsx';
+
+// Compose the header and metadata with slots. The toolbar, rail, and statusbar
+// slots replace the decorative defaults with the caller's own controls.
+export type Props = Omit<ComponentProps<typeof Notebook.Root>, 'children'> & {
+  /** Label for the decorative runtime indicator in the default toolbar. */
+  runtime?: string;
+  /** Text at the end of the default status bar. */
+  status?: string;
+};
+
+const { runtime, status, ...props } = Astro.props;
+const hasMetadata = Astro.slots.has('metadata');
+---
+<Notebook.Root {...props}>
+  <slot name="header" />
+  <slot name="toolbar">
+    <Notebook.Toolbar aria-hidden="true">
+      <Notebook.ToolbarItem className="gap-2 bg-surface"><Search />Commands</Notebook.ToolbarItem>
+      <Notebook.ToolbarItem><Plus />Code<ChevronDown className="size-3.5 text-muted-foreground" /></Notebook.ToolbarItem>
+      <Notebook.ToolbarItem><Plus />Text</Notebook.ToolbarItem>
+      <Notebook.ToolbarItem><Play />Run all<ChevronDown className="size-3.5 text-muted-foreground" /></Notebook.ToolbarItem>
+      {runtime && (
+        <Notebook.ToolbarItem className="ml-auto gap-2 text-muted-foreground">
+          <span class="size-2 rounded-full bg-chart-3"></span>{runtime}<ChevronDown className="size-3.5" />
+        </Notebook.ToolbarItem>
+      )}
+    </Notebook.Toolbar>
+  </slot>
+
+  <Notebook.Body>
+    <slot name="rail">
+      <Notebook.Rail aria-hidden="true">
+        <ListTree /><TextSearch /><Code /><ScanEye /><KeyRound /><Folder /><Table />
+      </Notebook.Rail>
+    </slot>
+    <Notebook.Canvas tabIndex={0}>
+      <Notebook.Content><slot /></Notebook.Content>
+    </Notebook.Canvas>
+  </Notebook.Body>
+
+  <slot name="statusbar">
+    <Notebook.Statusbar>
+      <Notebook.StatusbarItem aria-hidden="true"><Braces />Variables</Notebook.StatusbarItem>
+      <Notebook.StatusbarItem aria-hidden="true"><SquareTerminal />Terminal</Notebook.StatusbarItem>
+      {hasMetadata && (
+        <Notebook.StatusbarItem className="flex-1 flex-wrap justify-center gap-x-5 gap-y-0.5 font-mono text-xs text-subtle-foreground max-lg:order-last max-lg:basis-full">
+          <slot name="metadata" />
+        </Notebook.StatusbarItem>
+      )}
+      {status && (
+        <Notebook.StatusbarItem className={hasMetadata ? 'ml-auto font-mono text-xs lg:ml-0' : 'ml-auto font-mono text-xs'}>
+          <span aria-hidden="true" class="size-1.5 rounded-full bg-chart-3"></span>{status}
+        </Notebook.StatusbarItem>
+      )}
+    </Notebook.Statusbar>
+  </slot>
+</Notebook.Root>
