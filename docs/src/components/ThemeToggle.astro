@@ -1,0 +1,85 @@
+---
+import { cn } from '@litetok/ui/lib/utils';
+import { Moon, Sun } from 'lucide-react';
+import type { ComponentProps } from 'react';
+
+export type Props = Omit<ComponentProps<'div'>, 'children'>;
+
+const { className, ...props } = Astro.props;
+---
+<theme-toggle class="inline-flex">
+  <div
+    role="group"
+    data-slot="theme-toggle"
+    aria-label="Color theme"
+    class={cn(
+      'inline-flex h-7 items-center rounded-full bg-muted p-0.5 sm:h-10 sm:p-1',
+      className,
+    )}
+    {...props}
+  >
+    <button
+      type="button"
+      data-theme-option="light"
+      aria-label="Light mode"
+      aria-pressed="true"
+      class="grid size-6 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-xs transition-colors sm:size-8 dark:bg-transparent dark:text-muted-foreground dark:shadow-none dark:hover:text-foreground"
+    >
+      <Sun aria-hidden="true" className="size-3.5 sm:size-4" />
+    </button>
+    <button
+      type="button"
+      data-theme-option="dark"
+      aria-label="Dark mode"
+      aria-pressed="false"
+      class="grid size-6 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground sm:size-8 dark:bg-background dark:text-foreground dark:shadow-xs"
+    >
+      <Moon aria-hidden="true" className="size-3.5 sm:size-4" />
+    </button>
+  </div>
+</theme-toggle>
+
+<script is:inline>
+  if (!customElements.get('theme-toggle')) {
+    customElements.define(
+      'theme-toggle',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.buttons = Array.from(this.querySelectorAll('button[data-theme-option]'));
+          this.onClick = (event) => {
+            const option = event.currentTarget?.getAttribute('data-theme-option');
+            if (option === 'light' || option === 'dark') this.select(option);
+          };
+          this.onThemeChanged = (event) => this.sync(event.detail.resolvedTheme);
+          for (const button of this.buttons) {
+            button.addEventListener('click', this.onClick);
+          }
+          document.addEventListener('theme-changed', this.onThemeChanged);
+          this.sync();
+        }
+
+        disconnectedCallback() {
+          for (const button of this.buttons || []) {
+            button.removeEventListener('click', this.onClick);
+          }
+          document.removeEventListener('theme-changed', this.onThemeChanged);
+        }
+
+        select(target) {
+          if (!window.theme) return;
+          const defaultTheme = window.theme.getDefaultTheme();
+          const systemTheme = window.theme.getSystemTheme();
+          const next = defaultTheme === 'auto' && target === systemTheme ? 'auto' : target;
+          window.theme.setTheme(next);
+        }
+
+        sync(resolved) {
+          const current = resolved || (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+          for (const button of this.buttons || []) {
+            button.setAttribute('aria-pressed', String(button.getAttribute('data-theme-option') === current));
+          }
+        }
+      },
+    );
+  }
+</script>

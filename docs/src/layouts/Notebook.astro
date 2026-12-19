@@ -1,10 +1,12 @@
 ---
 import '../styles/notebook.css';
 import { Font } from 'astro:assets';
-import * as Notebook from '@litetok/notebook/notebook';
-import Frame from '@litetok/notebook/frame';
+import * as Notebook from '@litetok/notebook-react/notebook';
 import { Star } from 'lucide-react';
 import { siNpm, siPypi, siRust } from 'simple-icons';
+import ThemeManager from '../components/ThemeManager.astro';
+import ThemeToggle from '../components/ThemeToggle.astro';
+import Frame from '../components/notebook/Frame.astro';
 import { bench } from '../data/bench';
 
 interface Props {
@@ -24,12 +26,13 @@ const registries = [
 ];
 ---
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content={description} />
   <title>{title}</title>
+  <ThemeManager />
   <Font cssVariable="--font-geist" preload />
   <Font cssVariable="--font-bricolage-grotesque" preload />
   <Font cssVariable="--font-geist-mono" />
@@ -64,6 +67,7 @@ const registries = [
         <a href="https://github.com/yujonglee/litetok" class="flex items-center gap-2 rounded-full bg-primary px-3 py-1.5 text-xs font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/90 sm:px-5 sm:py-2.5 sm:text-sm">
           <Star />Star on GitHub
         </a>
+        <ThemeToggle />
       </Notebook.Actions>
     </Notebook.Header>
 

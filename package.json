@@ -50,7 +50,7 @@
         "dependsOn": [
           "check-workspace",
           { "projects": ["litetok-node", "litetok-python", "litetok-notebook-core", "litetok-docs"], "target": "test" },
-          { "projects": ["litetok-ui", "litetok-notebook", "litetok-notebook-core"], "target": "typecheck" },
+          { "projects": ["litetok-ui", "litetok-notebook-react", "litetok-notebook-core"], "target": "typecheck" },
           { "projects": ["litetok-docs"], "target": "build" }
         ]
       },

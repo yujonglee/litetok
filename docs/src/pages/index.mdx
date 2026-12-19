@@ -5,11 +5,11 @@ description: Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
 filename: litetok.ipynb
 ---
 
-import ContentCell from '@litetok/notebook/content-cell';
-import ProseCell from '@litetok/notebook/prose-cell';
 import { byteLimit, fileSize, number } from '@litetok/notebook-core/format';
 import CodeFence from '../components/notebook/CodeFence.astro';
+import ContentCell from '../components/notebook/ContentCell.astro';
 import EstimateDiagram from '../components/notebook/EstimateDiagram.astro';
+import ProseCell from '../components/notebook/ProseCell.astro';
 import { Quickstart } from '../components/notebook/Quickstart';
 import { bench, cheapestExactPassage, firstPassAtCacheSize, gigatokenReuse, passages, peakLoad } from '../data/bench';
 import { microbench, shapes16k } from '../data/microbench';

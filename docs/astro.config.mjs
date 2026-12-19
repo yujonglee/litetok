@@ -2,7 +2,7 @@ import { defineConfig, fontProviders } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import { satteri } from '@astrojs/markdown-satteri';
 import react from '@astrojs/react';
-import { codeFences } from '@litetok/notebook/code-fences';
+import { codeFences } from '@litetok/notebook-react/code-fences';
 import tailwindcss from '@tailwindcss/vite';
 import { rawMdx } from './plugins/raw-mdx.mjs';
 

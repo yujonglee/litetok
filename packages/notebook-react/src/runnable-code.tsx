@@ -58,11 +58,7 @@ export function RunnableCode({ lang, html, ...runnable }: RunnableProps) {
           fallback={html}
           className="flex-1"
         />
-        <Button
-          size="xs"
-          {...control}
-          className="rounded-full bg-foreground px-3 text-surface hover:bg-primary disabled:cursor-progress max-sm:self-end"
-        >
+        <Button size="xs" {...control} className="rounded-full px-3 disabled:cursor-progress max-sm:self-end">
           <Play className="fill-current" />
           {running ? 'Running' : 'Run'}
         </Button>

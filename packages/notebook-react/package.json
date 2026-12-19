@@ -1,15 +1,12 @@
 {
-  "name": "@litetok/notebook",
+  "name": "@litetok/notebook-react",
   "private": true,
   "type": "module",
   "exports": {
     "./styles.css": "./src/styles.css",
     "./notebook": "./src/notebook.tsx",
-    "./frame": "./src/Frame.astro",
     "./cell": "./src/cell.tsx",
-    "./content-cell": "./src/ContentCell.astro",
     "./code-tabs": "./src/code-tabs.tsx",
-    "./prose-cell": "./src/ProseCell.astro",
     "./code-block": "./src/code-block.tsx",
     "./code-editor": "./src/code-editor.tsx",
     "./runnable-code": "./src/runnable-code.tsx",

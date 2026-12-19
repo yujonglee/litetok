@@ -57,7 +57,7 @@ export function Actions({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="notebook-actions"
-      className={cn('col-start-3 row-start-1 flex items-center gap-4', icons, className)}
+      className={cn('col-start-3 row-start-1 flex items-center gap-2.5', icons, className)}
       {...props}
     />
   );

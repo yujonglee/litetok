@@ -1,7 +1,6 @@
 ---
 import type { ComponentProps } from 'react';
-import * as Cell from './cell.tsx';
-import { Toolbar } from './cell-toolbar.tsx';
+import * as Cell from '@litetok/notebook-react/cell';
 
 export type Props = Omit<ComponentProps<typeof Cell.Root>, 'children'> & {
   /** Props for the inner cell surface. Defaults to a framed body. */
@@ -12,7 +11,7 @@ const { body, ...props } = Astro.props;
 ---
 <Cell.Root {...props}>
   <Cell.Body {...body}>
-    <slot name="toolbar"><Toolbar client:idle /></slot>
+    <slot name="toolbar"><Cell.Toolbar client:idle /></slot>
     <slot />
   </Cell.Body>
 </Cell.Root>

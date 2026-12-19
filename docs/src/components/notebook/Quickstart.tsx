@@ -1,4 +1,4 @@
-import * as CodeTabs from '@litetok/notebook/code-tabs';
+import * as CodeTabs from '@litetok/notebook-react/code-tabs';
 import type { ReactNode } from 'react';
 
 const languages = [
