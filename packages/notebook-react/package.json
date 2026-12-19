@@ -14,7 +14,7 @@
     "./motion": "./src/motion.tsx"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --build"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",

@@ -57,6 +57,7 @@
     "build:node": "node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --esm --js native.js --dts native.d.ts && node build-types.js",
     "build:wasm": "node build-wasm.js",
     "test": "node --test",
+    "typecheck": "tsc --noEmit",
     "bench": "node bench.js",
     "artifacts": "napi artifacts"
   },
@@ -64,6 +65,7 @@
     "@codspeed/tinybench-plugin": "6.1.1",
     "@napi-rs/cli": "3.11.1",
     "binaryen": "132.0.0",
-    "tinybench": "6.2.5"
+    "tinybench": "6.2.5",
+    "typescript": "catalog:"
   }
 }

@@ -8,13 +8,13 @@
   },
   "scripts": {
     "test": "node --test 'src/**/*.test.ts'",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --build"
   },
   "dependencies": {
     "acorn": "^8.19.2"
   },
   "devDependencies": {
-    "@types/node": "^24.19.5",
+    "@types/node": "catalog:",
     "typescript": "catalog:"
   }
 }

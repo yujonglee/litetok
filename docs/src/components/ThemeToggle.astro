@@ -1,11 +1,11 @@
 ---
 import { cn } from '@litetok/ui/lib/utils';
+import type { HTMLAttributes } from 'astro/types';
 import { Moon, Sun } from 'lucide-react';
-import type { ComponentProps } from 'react';
 
-export type Props = Omit<ComponentProps<'div'>, 'children'>;
+export type Props = HTMLAttributes<'div'>;
 
-const { className, ...props } = Astro.props;
+const { class: className, ...props } = Astro.props;
 ---
 <theme-toggle class="inline-flex">
   <div

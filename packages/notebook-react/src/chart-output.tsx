@@ -52,7 +52,10 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
             <LinePlot
               config={config}
               data={data}
-              keys={keys.filter((_, index) => !hidden.has(display.series[index].name))}
+              keys={keys.filter((_, index) => {
+                const series = display.series[index];
+                return series !== undefined && !hidden.has(series.name);
+              })}
               formatValue={formatValue}
             />
           )}

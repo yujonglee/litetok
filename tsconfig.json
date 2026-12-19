@@ -1,15 +1,19 @@
 {
-  "compilerOptions": {
-    "target": "es2024",
-    "module": "nodenext",
-    "types": ["node"],
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "erasableSyntaxOnly": true,
-    "verbatimModuleSyntax": true,
-    "skipLibCheck": true
-  },
-  "include": ["tools/**/*.mts", ".github/scripts/**/*.mts"]
+  "extends": "./tsconfig.base.json",
+  "compileOnSave": false,
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.tools.json"
+    },
+    {
+      "path": "./packages/ui"
+    },
+    {
+      "path": "./packages/notebook-core"
+    },
+    {
+      "path": "./packages/notebook-react"
+    }
+  ]
 }

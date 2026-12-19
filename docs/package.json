@@ -6,6 +6,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "typecheck": "astro check",
     "test": "node --test 'src/**/*.test.ts'",
     "bench": "node scripts/benchmark.mjs",
     "microbench": "node scripts/microbench.mjs",
@@ -21,7 +22,7 @@
     "@litetok/notebook-core": "workspace:*",
     "@litetok/notebook-react": "workspace:*",
     "@litetok/ui": "workspace:*",
-    "@tailwindcss/vite": "^4.3.5",
+    "@tailwindcss/vite": "catalog:",
     "astro": "^7.4.14",
     "astro-seo": "^1.2.0",
     "litetok": "workspace:*",
@@ -30,11 +31,13 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "simple-icons": "^16.41.0",
-    "smol-toml": "^1.9.1",
+    "smol-toml": "catalog:",
     "tailwindcss": "catalog:"
   },
   "devDependencies": {
+    "@astrojs/check": "catalog:",
     "@types/react": "catalog:",
-    "@types/react-dom": "catalog:"
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:"
   }
 }

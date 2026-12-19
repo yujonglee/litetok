@@ -7,6 +7,9 @@ allowBuilds:
   nx: false
 
 catalog:
+  '@astrojs/check': ^0.9.12
+  '@tailwindcss/vite': ^4.3.5
+  '@types/node': ^24.19.5
   '@types/react': ^19.3.4
   '@types/react-dom': ^19.2.3
   lucide-react: ^1.94.0
@@ -14,6 +17,7 @@ catalog:
   react: ^19.3.1
   react-dom: ^19.3.1
   recharts: 3.8.0
+  smol-toml: ^1.9.1
   tailwindcss: ^4.3.5
   typescript: ~6.0.3
   usehooks-ts: ^3.1.1

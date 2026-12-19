@@ -14,7 +14,7 @@
     "./components/tooltip": "./src/components/tooltip.tsx"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --build"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

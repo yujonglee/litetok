@@ -100,11 +100,16 @@ export const engineLabels: Readonly<Record<Counter, string>> = {
 };
 
 function median(values: readonly number[]): number {
-  if (values.length !== bench.protocol.rounds)
+  if (values.length !== bench.protocol.rounds || values.length === 0)
     throw new Error(`Expected ${bench.protocol.rounds} rounds, got ${values.length}`);
   const sorted = values.toSorted((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  const upper = sorted[mid];
+  if (upper === undefined) throw new Error('Expected non-empty sorted values');
+  if (sorted.length % 2) return upper;
+  const lower = sorted[mid - 1];
+  if (lower === undefined) throw new Error('Expected even-length sorted values');
+  return (lower + upper) / 2;
 }
 
 export interface PassageRow {
@@ -133,7 +138,9 @@ function cpu(engine: Engine, bytes: number, scenario: Scenario, field: 'cpuMsPer
 }
 
 function cheapest<T>(rows: readonly T[], cost: (row: T) => number): T {
-  return rows.toSorted((a, b) => cost(a) - cost(b))[0];
+  const best = rows.toSorted((a, b) => cost(a) - cost(b))[0];
+  if (best === undefined) throw new Error('Expected at least one benchmark row');
+  return best;
 }
 
 const exactEngines = engines.filter((engine) => engine !== 'litetok');
