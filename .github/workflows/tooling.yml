@@ -9,6 +9,7 @@ on:
       - crates/litetok-registry/tokenizers/**
       - Cargo.lock
       - nx.json
+      - mise.toml
       - package*.json
       - '**/project.json'
       - '**/Cargo.toml'
@@ -25,9 +26,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01
         with:
-          node-version: 24
-      - run: npm ci
-      - run: npx nx run litetok-workspace:tooling
-      - run: npx nx run litetok-docs:build
+          version: '2026.11.14'
+          cache: false
+      - run: mise exec -- npm ci
+      - run: mise exec -- npx nx run litetok-workspace:tooling --output-style=static
+      - run: mise exec -- npx nx run litetok-docs:build --output-style=static

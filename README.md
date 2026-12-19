@@ -94,7 +94,7 @@ let n = tokenizer.count_exact("Hello, world!")?; // with the `exact` feature
 
 For growing conversations, keep a tokenizer checkpoint and append each new turn. The estimate matches a full rescan. See the [checkpoint API](crates/litetok/README.md#growing-conversations).
 
-For local Python development, run `npx nx run litetok-python:build` in an active virtual environment.
+For local Python development, run `npx nx run litetok-python:build` in the project virtual environment.
 
 ```js
 import { Tokenizer } from 'litetok' // WebAssembly: Node, Bun, Deno, browsers, Workers
@@ -104,16 +104,18 @@ new Tokenizer('o200k_base').countEstimate('Hello, world!')
 
 ## Workspace tasks
 
-Nx replaces the Makefile. Run `npm ci` at the root with Node 24 and install Rust with rustfmt and Clippy. The full check also needs the `wasm32-unknown-unknown` Rust target and an active Python virtual environment with maturin and pip.
+[mise.toml](mise.toml) pins Rust, Node, npm, Python, and maturin for development and CI. Mise installs the WASM target, rustfmt, and Clippy and creates a local Python virtual environment. Nx runs the tasks. The npm lockfiles pin Nx, napi-rs, Binaryen, and the site dependencies.
+
+Install [mise](https://mise.jdx.dev/getting-started.html), review the config, and run from the root.
 
 ```sh
-rustup target add wasm32-unknown-unknown
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install 'maturin>=1.16,<2'
-npm ci
-npx nx run litetok-workspace:check
+mise trust
+mise install
+mise exec -- npm ci
+mise exec -- npx nx run litetok-workspace:check --output-style=static
 ```
+
+The examples below assume [mise is activated in your shell](https://mise.jdx.dev/getting-started.html). Otherwise prefix each command with `mise exec --`. The optional Gigatoken comparison still needs a separate nightly Rust toolchain.
 
 The check runs Rust formatting, Clippy, the workspace tests, the tooling tests, both binding tests, and the static docs build. The Node test builds the default WASM entry and the native addon. Python uses an editable build with the stable ABI for CPython 3.10 and later.
 

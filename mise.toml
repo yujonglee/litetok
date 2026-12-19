@@ -1,0 +1,14 @@
+[tools]
+rust = { version = "1.98.0", components = ["clippy", "rustfmt"], targets = ["wasm32-unknown-unknown"] }
+node = "24.16.0"
+npm = "11.21.3"
+python = "3.12.13"
+maturin = "1.16.0"
+
+[settings]
+python.venv_stdlib = true
+
+[env]
+_.python.venv = { path = ".venv", create = true }
+CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER = { tools = true, value = "env DYLD_FALLBACK_LIBRARY_PATH={{ tools.python.path }}/lib" }
+CARGO_TARGET_X86_64_APPLE_DARWIN_RUNNER = { tools = true, value = "env DYLD_FALLBACK_LIBRARY_PATH={{ tools.python.path }}/lib" }
