@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { root } from 'astro:config/server';
 import { parse } from 'smol-toml';
 
-interface Props { tokenizers: string[] }
+interface Props { tokenizers: { name: string; directory: string }[] }
 const modelDir = fileURLToPath(new URL('../crates/litetok-registry/tokenizers/', root));
-const models = Astro.props.tokenizers.map(name => {
-  const { weights } = parse(readFileSync(join(modelDir, name, 'generated', 'model.toml'), 'utf8'));
+const models = Astro.props.tokenizers.map(({ name, directory }) => {
+  const { weights } = parse(readFileSync(join(modelDir, directory, 'generated', 'model.toml'), 'utf8'));
   if (typeof weights !== 'object' || Array.isArray(weights)) throw new Error(`Missing model weights for ${name}`);
   const bytes = Object.keys(weights).length * Float32Array.BYTES_PER_ELEMENT;
   return { name, bytes };

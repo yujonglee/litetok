@@ -44,7 +44,7 @@ The fit reads only each text's exact token count. The trainer still checks its l
 
 ## Accuracy and speed
 
-The single-page benchmark site lives in [`docs/`](docs). From that directory, run `npm ci` and `npm run dev` to view it locally, or `npm run build` to generate the static site in `docs/dist/`. Its `bench.json` was measured with the earlier table model and has not been regenerated.
+The single-page benchmark site lives in [`docs/`](docs). From the repository root, run `npx nx run litetok-docs:dev` to view it locally, or `npx nx run litetok-docs:build` to generate the static site in `docs/dist/`. Its `bench.json` was measured with the earlier table model and has not been regenerated.
 
 The test set contains 599 inputs from 120 held-out documents. The table gives mean absolute percentage error (MAPE) for all inputs, from the [kind-selection study](docs/research-notes.md#estimator-kind) that compared estimator kinds on this corpus. Speed is decimal MB/s for cl100k on 253 passages of at least 128 Unicode code points, measured on an Apple M5 Max through each candidate's Python extension. Timings include the Python call and UTF-8 access. Times are medians of five warm batches. Extension size is the whole module, including PyO3.
 
@@ -79,7 +79,7 @@ A linear model combines 26 counts, including an intercept, script, word boundari
 ## Use
 
 ```bash
-pip install litetok   # after publishing; locally: cd bindings/python && maturin develop --release
+pip install litetok
 python -c "import litetok; print(litetok.Tokenizer('o200k_base').count_estimate('Hello, world!'))"
 ```
 
@@ -94,7 +94,7 @@ let n = tokenizer.count_exact("Hello, world!")?; // with the `exact` feature
 
 For growing conversations, keep a tokenizer checkpoint and append each new turn. The estimate matches a full rescan. See the [checkpoint API](crates/litetok/README.md#growing-conversations).
 
-For local Python development, `cd bindings/python && maturin develop --release`.
+For local Python development, run `npx nx run litetok-python:build` in an active virtual environment.
 
 ```js
 import { Tokenizer } from 'litetok' // WebAssembly: Node, Bun, Deno, browsers, Workers
@@ -102,9 +102,35 @@ import { Tokenizer } from 'litetok' // WebAssembly: Node, Bun, Deno, browsers, W
 new Tokenizer('o200k_base').countEstimate('Hello, world!')
 ```
 
-`make node-test` builds both entries of the [npm package](bindings/node/README.md) and runs the same tests against each. It needs the `wasm32-unknown-unknown` Rust target.
+## Workspace tasks
 
-The Python wheel targets the stable ABI (`abi3`), so one wheel per platform covers CPython 3.10 and later. `make package` builds every crates.io crate from its packaged tarball, and `make publish` uploads `litetok-registry`, `litetok-core`, `litetok-runtime`, `litetok-pyo3`, `litetok-napi` and `litetok` in dependency order. Then run `maturin publish` in `bindings/python/`.
+Nx replaces the Makefile. Run `npm ci` at the root with Node 24 and install Rust with rustfmt and Clippy. The full check also needs the `wasm32-unknown-unknown` Rust target and an active Python virtual environment with maturin and pip.
+
+```sh
+rustup target add wasm32-unknown-unknown
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install 'maturin>=1.16,<2'
+npm ci
+npx nx run litetok-workspace:check
+```
+
+The check runs Rust formatting, Clippy, the workspace tests, the tooling tests, both binding tests, and the static docs build. The Node test builds the default WASM entry and the native addon. Python uses an editable build with the stable ABI for CPython 3.10 and later.
+
+| Task | Command |
+| --- | --- |
+| Explore projects and tasks | `npx nx graph` or `npx nx show project litetok-workspace` |
+| Test changed projects and their dependents | `npx nx affected -t test --base=origin/main` |
+| Run the default Cargo tests | `npx nx run litetok-workspace:test-default` |
+| Test a crate or binding | `npx nx run litetok-runtime:test`, `npx nx run litetok-python:test`, or `npx nx run litetok-node:test` |
+| Format or lint Rust | `npx nx run litetok-workspace:fmt` or `npx nx run litetok-workspace:lint` |
+| Run benchmarks | `npx nx run litetok-bench:bench` or `npx nx run litetok-bench:criterion` |
+| Refresh the site benchmark data | `npx nx run litetok-docs:bench` |
+| Clean Cargo outputs | `npx nx run litetok-workspace:clean` |
+
+Nx reads workspace members and local dependencies from Cargo, including optional dependencies. The Node package also consumes WASM, and the docs read the generated tokenizer data. Binding and docs tasks install their own locked npm dependencies.
+
+The crates.io dry run is `npx nx run litetok-workspace:package-crates`. The separate `publish-crates` target uploads the public crates. GitHub Actions handles PyPI and npm releases in [release.yml](.github/workflows/release.yml).
 
 ## Reproduce
 
@@ -113,15 +139,14 @@ Measure native token-count CPU cost, throughput and request latency with the [Ru
 The corpus is versioned as JSONL files in `crates/litetok-train/data/corpus/`; set `LITETOK_CORPUS` to another directory or an `s3://bucket/prefix` to train on a different one. See the [corpus layout and format](crates/litetok-train/data/README.md). For each tokenizer, the trainer downloads the pinned file and checks its sha256, labels the corpus with the tokenizer's own implementation (`tiktoken-rs` or Hugging Face's `tokenizers` crate), fits the weights, evaluates in memory and applies the ship gate. It then runs `cargo test -p litetok-runtime` against the staged data, which must reproduce the golden results, and installs the data into `crates/litetok-registry/tokenizers/`.
 
 ```bash
-alias train='cargo run --release -p litetok-train --'
-train tokenizer llama3        # one tokenizer; others are untouched
-train tokenizer --family bpe  # all registered BPE tokenizers across sources
-train tokenizer --all
+npx nx run litetok-train:train --args="llama3"
+npx nx run litetok-train:train --args="--family bpe"
+npx nx run litetok-train:train --args="--all"
 ```
 
 The fit is plain Rust: iteratively reweighted least squares, each round an exact 26×26 solve, with no ML framework. The trainer is a workspace member outside `default-members`, so plain `cargo build` and `cargo test` skip it and its tokenizer dependencies.
 
-To add a tokenizer, write `crates/litetok-registry/tokenizers/<name>/tokenizer.toml` with its pinned source (see the [registry README](crates/litetok-registry/README.md)) and run `train tokenizer <name>`. If it fails the gate, its data is not installed and the crate will not build until its registry directory is removed. Downloads are cached in `crates/litetok-train/cache/`.
+To add a tokenizer, write `crates/litetok-registry/tokenizers/<name>/tokenizer.toml` with its pinned source (see the [registry README](crates/litetok-registry/README.md)) and run `npx nx run litetok-train:train --args="<name>"`. If it fails the gate, its data is not installed and the crate will not build until its registry directory is removed. Downloads are cached in `crates/litetok-train/cache/`.
 
 ### Model data
 

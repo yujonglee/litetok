@@ -1,0 +1,29 @@
+{
+  "name": "litetok-workspace",
+  "private": true,
+  "devDependencies": {
+    "nx": "24.1.1"
+  },
+  "nx": {
+    "targets": {
+      "tooling": { "command": "node --test tools/*.test.mjs" },
+      "fmt": { "command": "cargo fmt --all" },
+      "lint": { "command": "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings" },
+      "test-default": { "command": "cargo test --locked" },
+      "test-all": { "command": "cargo test --locked --workspace" },
+      "check": {
+        "executor": "nx:noop",
+        "dependsOn": [
+          "tooling",
+          "lint",
+          "test-all",
+          { "projects": ["litetok-node", "litetok-python"], "target": "test" },
+          { "projects": ["litetok-docs"], "target": "build" }
+        ]
+      },
+      "package-crates": { "command": "cargo publish --locked --workspace --dry-run" },
+      "publish-crates": { "command": "cargo publish --locked --workspace" },
+      "clean": { "command": "cargo clean" }
+    }
+  }
+}
