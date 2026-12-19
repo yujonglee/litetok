@@ -128,7 +128,7 @@ jobs:
           TARGET: ${{ matrix.target }}
           VERSION: ${{ needs.plan.outputs.version }}
           TASK: ${{ matrix.task }}
-        run: npx nx run "litetok-node:$TASK" --skip-nx-cache --output-style=static
+        run: pnpm exec nx run "litetok-node:$TASK" --skip-nx-cache --output-style=static
       - uses: actions/upload-artifact@v4
         with:
           name: packed-${{ matrix.target }}

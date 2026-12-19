@@ -55,6 +55,7 @@ jobs:
               tools = tomllib.load(config)["tools"]
           print("rust=" + tools["rust"]["version"])
           print("node=" + str(tools["node"]))
+          print("pnpm=" + tools["pnpm"])
           PY
       - uses: actions/setup-node@v6
         with:
@@ -64,5 +65,6 @@ jobs:
           channel: ${{ steps.tools.outputs.rust }}
           targets: wasm32-unknown-unknown
           cache-target: release
-      - run: npm --prefix bindings/node ci
+      - run: npm install --global "pnpm@${{ steps.tools.outputs.pnpm }}" --ignore-scripts
+      - run: pnpm install --filter litetok --frozen-lockfile --ignore-scripts
       - run: node docs/scripts/size.mjs --ci

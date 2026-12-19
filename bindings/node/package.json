@@ -53,7 +53,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "build": "npm run build:wasm && npm run build:node",
+    "build": "pnpm run build:wasm && pnpm run build:node",
     "build:node": "node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --esm --js native.js --dts native.d.ts && node build-types.js",
     "build:wasm": "node build-wasm.js",
     "test": "node --test",
@@ -61,7 +61,7 @@
     "artifacts": "napi artifacts"
   },
   "devDependencies": {
-    "@napi-rs/cli": "^3.11.1",
-    "binaryen": "^132.0.0"
+    "@napi-rs/cli": "3.11.1",
+    "binaryen": "132.0.0"
   }
 }

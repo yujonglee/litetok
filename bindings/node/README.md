@@ -33,4 +33,4 @@ The package is estimate-only. Exact encoding is in the Rust crate, behind its `e
 
 ## Develop
 
-`npm ci && npm run build` builds both, and needs the `wasm32-unknown-unknown` Rust target. The WebAssembly module is built without `std`, an allocator or panic messages, then optimized with Binaryen, which `npm ci` installs. `npm test` runs the same tests against each entry and checks that they agree. `npm run bench` times both entries across text shapes and sizes.
+From the repository root, run `pnpm install --frozen-lockfile` and `pnpm exec nx run litetok-node:build`. The build needs the `wasm32-unknown-unknown` Rust target. The WebAssembly module is built without `std`, an allocator or panic messages, then optimized with Binaryen. `pnpm exec nx run litetok-node:test` runs the same tests against each entry and checks that they agree. `pnpm exec nx run litetok-node:bench` times both entries across text shapes and sizes.

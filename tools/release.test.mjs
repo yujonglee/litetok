@@ -148,9 +148,10 @@ test('Rust retries stop on a yanked version or a failed registry check', async (
   await assert.rejects(unpublished(version, null, unavailable), /HTTP 503/)
 })
 
-test('writing updates inherited versions, exact pins, and both lockfiles together', t => {
+test('writing updates Cargo and Node versions without changing pnpm dependencies', t => {
   const { dir, run, next, release, read } = checkout(t)
   const before = parse(read('Cargo.lock'))
+  const pnpmLock = read('pnpm-lock.yaml')
   const head = run('git', 'rev-parse', 'HEAD')
   release(next, '--write')
   const { workspace } = parse(read('Cargo.toml'))
@@ -162,9 +163,7 @@ test('writing updates inherited versions, exact pins, and both lockfiles togethe
   for (const name of ['litetok-node', 'litetok-python', 'litetok-wasm']) assert.equal(versions.get(name), next)
   const external = lock => lock.package.filter(p => p.source)
   assert.deepEqual(external(parse(read('Cargo.lock'))), external(before))
-  const npm = JSON.parse(read('bindings/node/package-lock.json'))
-  assert.equal(npm.version, next)
-  assert.equal(npm.packages[''].version, next)
+  assert.equal(read('pnpm-lock.yaml'), pnpmLock)
   assert.equal(JSON.parse(read('bindings/node/package.json')).version, next)
   assert.equal(run('git', 'rev-parse', 'HEAD'), head)
   assert.equal(run('git', 'diff', '--cached', '--name-only'), '')

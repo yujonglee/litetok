@@ -23,7 +23,7 @@
     "@litetok/ui": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.14",
-    "litetok": "link:../bindings/node",
+    "litetok": "workspace:*",
     "lucide-react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
