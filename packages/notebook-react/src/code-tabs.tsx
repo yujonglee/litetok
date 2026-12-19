@@ -1,6 +1,6 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@litetok/ui/components/tabs';
 import { cn } from '@litetok/ui/lib/utils';
-import { m } from 'motion/react';
+import * as m from 'motion/react-m';
 import { createContext, useContext, useId, useState, type ComponentProps } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 import { MotionProvider, snappySpring } from './motion.tsx';

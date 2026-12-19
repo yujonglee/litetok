@@ -1,7 +1,7 @@
 import type { Kernel, Lang, Output } from '@litetok/notebook-core';
 import { Button } from '@litetok/ui/components/button';
 import { Play } from 'lucide-react';
-import { m } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useState, useTransition } from 'react';
 import { useIsClient } from 'usehooks-ts';
 import { CodeEditor } from './code-editor.tsx';

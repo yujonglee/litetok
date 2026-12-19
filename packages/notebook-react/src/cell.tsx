@@ -1,6 +1,7 @@
 import { cn } from '@litetok/ui/lib/utils';
 import { Play } from 'lucide-react';
-import { m, type HTMLMotionProps } from 'motion/react';
+import type { HTMLMotionProps } from 'motion/react';
+import * as m from 'motion/react-m';
 import type { ComponentProps } from 'react';
 import { snappySpring } from './motion.tsx';
 

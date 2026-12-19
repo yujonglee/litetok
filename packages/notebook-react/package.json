@@ -14,7 +14,8 @@
     "./code-fence": "./src/code-fence.ts",
     "./runnable-fence": "./src/runnable-fence.tsx",
     "./highlight": "./src/highlight.ts",
-    "./code-fences": "./src/code-fences.ts"
+    "./code-fences": "./src/code-fences.ts",
+    "./motion": "./src/motion.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

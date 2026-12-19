@@ -1,6 +1,6 @@
 import type { Display, Output } from '@litetok/notebook-core';
 import { cn } from '@litetok/ui/lib/utils';
-import { m } from 'motion/react';
+import * as m from 'motion/react-m';
 import { BarChartOutput, LineChartOutput } from './chart-output.tsx';
 import { quickFade } from './motion.tsx';
 import { TableOutput } from './table-output.tsx';

@@ -7,7 +7,8 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@litetok/ui/components/tooltip';
 import { cn } from '@litetok/ui/lib/utils';
 import { ArrowDown, ArrowUp, EllipsisVertical, Link, Pencil, Trash2 } from 'lucide-react';
-import { AnimatePresence, m, type HTMLMotionProps } from 'motion/react';
+import { AnimatePresence, type HTMLMotionProps } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useRef, useState } from 'react';
 import { useCopyToClipboard, useTimeout } from 'usehooks-ts';
 import { MotionProvider, quickFade, snappySpring } from './motion.tsx';
