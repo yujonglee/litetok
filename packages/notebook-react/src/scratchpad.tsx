@@ -109,7 +109,7 @@ export function ScratchpadCells({ loadKernel }: ScratchpadCellsProps) {
             key={cell.id}
             id={cell.id}
             cellId={cell.id}
-            code={cell.code}
+            code={cell.initialCode}
             lang="ts"
             output={[]}
             loadKernel={loadKernel}

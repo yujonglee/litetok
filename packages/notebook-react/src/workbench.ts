@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 export type ScratchpadCodeCell = {
   readonly id: string;
   readonly kind: 'code';
+  readonly initialCode: string;
   readonly code: string;
   readonly title?: string;
 };
@@ -119,7 +120,7 @@ export function setCommandsOpen(commandsOpen: boolean) {
 
 export function addCodeCell(code = '', title?: string): string {
   const id = `scratch-code-${nextCellNumber++}`;
-  const cell: ScratchpadCodeCell = { id, kind: 'code', code, title };
+  const cell: ScratchpadCodeCell = { id, kind: 'code', initialCode: code, code, title };
   setState((current) => ({ ...current, cells: [...current.cells, cell] }));
   return id;
 }
