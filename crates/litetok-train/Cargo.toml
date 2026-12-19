@@ -16,7 +16,6 @@ litetok-dataset.workspace = true
 litetok-registry = { workspace = true, features = ["catalog"] }
 base64.workspace = true
 envy.workspace = true
-flate2.workspace = true
 fs2.workspace = true
 ndarray.workspace = true
 pico-args.workspace = true
@@ -31,3 +30,4 @@ thiserror = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 cpu-time.workspace = true
+flate2.workspace = true

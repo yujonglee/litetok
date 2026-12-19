@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::{
     dataset::Corpus,
-    error::Result,
+    error::{Error, Result},
     eval::{Evaluation, GateReport, Metrics, MAX_TEST_MAPE},
     fit,
     requests::RequestReport,
@@ -90,10 +90,11 @@ impl<'a> Trainer<'a> {
         eprintln!("[{id}] labeling");
         let labels = match workspace.label(entry, self.corpus) {
             Ok(labeled) => labeled,
-            Err(e) => {
+            Err(Error::Eligibility(e)) => {
                 eprintln!("[{id}] not eligible: {e}");
                 return Ok(TargetOutcome::Ineligible);
             }
+            Err(e) => return Err(e),
         };
 
         // The fit reads only each row's exact count.
