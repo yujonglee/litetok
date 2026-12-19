@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util'
 import semver from 'semver'
 import { parse } from 'smol-toml'
 import { names } from '../.github/scripts/packages.mjs'
+import { crates } from '../.github/scripts/crates.mjs'
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -66,6 +67,7 @@ try {
   console.log('## ' + next + '\n\n' + (notes || 'No changes since ' + current))
   console.log('\nPyPI  litetok ' + next)
   console.log('npm   ' + names.map(name => name + '@' + next).join(', '))
+  console.log('Rust  ' + crates.map(name => name + '@' + next).join(', '))
   console.log('\n' + (values.write ? 'Updating' : 'Would update'), files.join(', '))
   if (values.write) {
     assert(!git('status', '--porcelain', '--', ...files), 'Version files changed while preparing the release')
