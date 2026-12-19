@@ -6,7 +6,7 @@ import { TableOutput } from './table-output.tsx';
 const tone = {
   result: 'text-foreground',
   log: 'text-muted-foreground',
-  error: 'text-primary',
+  error: 'text-destructive',
 } as const;
 
 function DisplayOutput({ display }: { display: Display }) {

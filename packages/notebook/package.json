@@ -6,6 +6,8 @@
     "./styles.css": "./src/styles.css",
     "./notebook": "./src/notebook.tsx",
     "./frame": "./src/Frame.astro",
+    "./theme-manager": "./src/ThemeManager.astro",
+    "./theme-toggle": "./src/ThemeToggle.astro",
     "./cell": "./src/cell.tsx",
     "./content-cell": "./src/ContentCell.astro",
     "./code-tabs": "./src/code-tabs.tsx",

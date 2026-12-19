@@ -1,0 +1,64 @@
+---
+import { cn } from '@litetok/ui/lib/utils';
+import { Moon, Sun } from 'lucide-react';
+import type { ComponentProps } from 'react';
+
+export type Props = Omit<ComponentProps<'button'>, 'children' | 'type'>;
+
+const { className, ...props } = Astro.props;
+---
+<theme-toggle class="inline-flex">
+  <button
+    type="button"
+    data-slot="theme-toggle"
+    aria-label="Toggle color theme"
+    class={cn(
+      'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:size-9',
+      className,
+    )}
+    {...props}
+  >
+    <Sun aria-hidden="true" className="hidden size-4 dark:block" />
+    <Moon aria-hidden="true" className="block size-4 dark:hidden" />
+  </button>
+</theme-toggle>
+
+<script is:inline>
+  if (!customElements.get('theme-toggle')) {
+    customElements.define(
+      'theme-toggle',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.button = this.querySelector('button');
+          this.onClick = () => this.toggle();
+          this.onThemeChanged = (event) => this.sync(event.detail.resolvedTheme);
+          this.button?.addEventListener('click', this.onClick);
+          document.addEventListener('theme-changed', this.onThemeChanged);
+          this.sync();
+        }
+
+        disconnectedCallback() {
+          this.button?.removeEventListener('click', this.onClick);
+          document.removeEventListener('theme-changed', this.onThemeChanged);
+        }
+
+        toggle() {
+          if (!window.theme) return;
+          const current = window.theme.getTheme();
+          const defaultTheme = window.theme.getDefaultTheme();
+          const systemTheme = window.theme.getSystemTheme();
+          const oppositeSystem = systemTheme === 'dark' ? 'light' : 'dark';
+          const next = defaultTheme === 'auto'
+            ? (current === 'auto' || current === systemTheme ? oppositeSystem : 'auto')
+            : (current === 'dark' || (current === 'auto' && systemTheme === 'dark') ? 'light' : 'dark');
+          window.theme.setTheme(next);
+        }
+
+        sync(resolved) {
+          const isDark = resolved ? resolved === 'dark' : document.documentElement.classList.contains('dark');
+          this.button?.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+        }
+      },
+    );
+  }
+</script>

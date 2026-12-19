@@ -55,7 +55,7 @@ export function RunButton({ className, ...props }: Omit<ComponentProps<'button'>
       type="button"
       data-slot="cell-run-button"
       aria-label="Run cell"
-      className={cn('grid size-7 shrink-0 cursor-pointer place-items-center rounded-full bg-foreground text-surface hover:bg-primary disabled:cursor-progress disabled:opacity-60', className)}
+      className={cn('grid size-7 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/85 disabled:cursor-progress disabled:opacity-60', className)}
       {...props}
     >
       <Play className="ml-0.5 size-3.5 fill-current" />
