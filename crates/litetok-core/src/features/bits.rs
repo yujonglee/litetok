@@ -20,20 +20,40 @@ pub(super) fn after(members: u64, before: u64, carry: bool) -> u64 {
 
 /// Members that are eighth or later in their run. `carry` is how many members end the text
 /// before the block, where seven stands for seven or more.
+#[cfg(test)]
 #[inline(always)]
 pub(super) fn past_seventh(members: u64, carry: u32) -> u64 {
     debug_assert!(carry <= 7 && members >> 56 == 0);
     // Eight bits below the block stand for the members carried in.
-    let run = (members << 8) | ((0xffu64 << (8 - carry)) & 0xff);
+    let carry_bits = (0xfefc_f8f0_e0c0_8000u64 >> (carry << 3)) & 0xff;
+    let run = (members << 8) | carry_bits;
     let pairs = run & (run << 1);
     let fours = pairs & (pairs << 2);
     (fours & (fours << 4)) >> 8
 }
 
+/// Counts members that are eighth or later in their run, across up to 64 bits.
+/// `carry` is how many members end the text before the block, where seven stands for seven or more.
+#[inline(always)]
+pub(super) fn past_seventh_count(members: u64, carry: u32) -> u32 {
+    debug_assert!(carry <= 7);
+    let pairs = members & (members << 1);
+    let fours = pairs & (pairs << 2);
+    let hi = (fours & (fours << 4)).count_ones();
+    let leading = (!members).trailing_zeros().min(7);
+    hi + leading.saturating_sub(7 - carry)
+}
+
 /// How many members end the first `n` bits.
 #[inline(always)]
 pub(super) fn ending(members: u64, n: usize) -> u32 {
-    (members << (64 - n)).leading_ones()
+    if n == 64 {
+        members.leading_ones()
+    } else if n == 32 {
+        (members as u32).leading_ones()
+    } else {
+        (members << (64 - n)).leading_ones()
+    }
 }
 
 /// Members that are 0, 3, 6, ... places into their run: the first of each group of three.
@@ -41,12 +61,14 @@ pub(super) fn ending(members: u64, n: usize) -> u32 {
 #[inline(always)]
 pub(super) fn every_third(members: u64, carry: u32) -> u64 {
     debug_assert!(carry <= 2 && members >> 46 == 0);
-    // Two bits below the block stand for the members carried in.
-    let run = (members << 2) | (((1u64 << carry) - 1) << (2 - carry));
+    // Two bits below the block stand for the members carried in: 0 -> 0b00, 1 -> 0b10, 2 -> 0b11.
+    let carry_bits = u64::from((carry << 1) - (carry >> 1));
+    let run = (members << 2) | carry_bits;
     // Bit p of `span` is set when p and the `stride` places before it are all members, so a
     // group start `stride` places back implies one here. Doubling the stride reaches every
     // place in the block in four steps.
-    let mut span = run & (run << 1) & (run << 2) & (run << 3);
+    let pairs = run & (run << 1);
+    let mut span = pairs & (pairs << 2);
     let mut groups = starts(run, false);
     let mut stride = 3;
     while stride < 48 {
@@ -109,6 +131,10 @@ mod tests {
                         carry.min(1),
                         starts(members, carry >= 1),
                         |run| run == 0,
+                    );
+                    assert_eq!(
+                        past_seventh_count(members, carry),
+                        past_seventh(members, carry).count_ones()
                     );
                     check(n, members, carry, past_seventh(members, carry), |run| {
                         run >= 7
