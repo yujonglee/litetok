@@ -50,7 +50,10 @@ const registries = [
         <i class="h-[45%]"></i><i class="h-[72%]"></i><i class="h-full"></i>
       </a>
       <Notebook.Heading>
-        <Notebook.Title><span>{filename}</span></Notebook.Title>
+        <Notebook.Title>
+          <span>{filename}</span>
+          <Star aria-hidden="true" className="size-4.5 fill-current text-amber-500 dark:text-amber-400" />
+        </Notebook.Title>
         {sections.length > 0 && <SectionMenu sections={sections} aria-label="Notebook sections" />}
       </Notebook.Heading>
       <Notebook.Actions>
