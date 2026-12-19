@@ -1,6 +1,15 @@
 import { MotionProvider } from '@litetok/notebook-react/motion';
 import { cn } from '@litetok/ui/lib/utils';
 import * as m from 'motion/react-m';
+import { useSyncExternalStore } from 'react';
+
+const subscribe = () => () => {};
+const useHydrated = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
 
 export type EstimateDiagramProps = {
   columns: 2 | 4;
@@ -16,6 +25,7 @@ const pitch = { x: 230, y: 180 };
 const ease = [0.22, 1, 0.36, 1] as const;
 
 export function EstimateDiagram({ columns }: EstimateDiagramProps) {
+  const hydrated = useHydrated();
   const stages = [
     { title: 'UTF-8 text', note: 'any length' },
     { title: 'one scan', note: '26 features' },
@@ -39,10 +49,11 @@ export function EstimateDiagram({ columns }: EstimateDiagramProps) {
   return (
     <MotionProvider>
       <m.svg
+        key={hydrated ? 'live' : 'ssr'}
         viewBox={`0 0 ${columns * pitch.x - (pitch.x - box.width)} ${(stages.length / columns) * pitch.y}`}
         role="img"
         aria-label="Text is scanned once into 26 feature counts, multiplied by the tokenizer's 26 weights, and summed into one estimated token count."
-        initial="hidden"
+        initial={hydrated ? 'hidden' : false}
         whileInView="visible"
         viewport={{ once: true, amount: 0.35 }}
         className="h-auto w-full font-mono"
