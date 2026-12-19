@@ -12,7 +12,7 @@
       "cache": false,
       "dependsOn": ["build"],
       "inputs": ["default", "^production", "rust", "pythonRuntime"],
-      "command": "python -c \"import litetok; assert litetok.Tokenizer('llama3').count_estimate('Hello, world!') > 0\""
+      "command": "python -I -X faulthandler bindings/python/test_estimates.py"
     },
     "bench": {
       "cache": false,
