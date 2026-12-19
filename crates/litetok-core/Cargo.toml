@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Feature extraction and scoring for litetok token count estimates"
+description = "Internal feature extraction and scoring for token count estimates. Depend on `litetok` instead."
 
 [features]
 default = ["std"]

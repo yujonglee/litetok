@@ -1,5 +1,7 @@
-//! The runtime behind the `litetok` crate: tokenizer lookup, the estimator, exact encoding and
-//! the embedded model data. Depend on `litetok`, which re-exports and documents everything here.
+//! Tokenizer lookup, token count estimation, exact encoding and embedded model data.
+//!
+//! This crate is an implementation detail. For the public Rust API, add
+//! [`litetok`](https://docs.rs/litetok/) with `cargo add litetok`.
 
 #![cfg_attr(not(any(feature = "std", test)), no_std)]
 

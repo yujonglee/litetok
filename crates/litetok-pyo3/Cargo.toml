@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "PyO3 classes for litetok. Use the `pyo3` feature of the `litetok` crate."
+description = "Internal PyO3 bindings. Depend on `litetok` with the `pyo3` feature instead."
 keywords = ["tokenizer", "tokens", "llm", "pyo3", "python"]
 categories = ["text-processing"]
 

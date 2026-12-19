@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Runtime behind the litetok crate: estimator, exact encoding and embedded model data"
+description = "Internal runtime for token count estimates and exact encoding. Depend on `litetok` instead."
 keywords = ["tokenizer", "tokens", "llm", "tiktoken", "estimate"]
 categories = ["text-processing"]
 

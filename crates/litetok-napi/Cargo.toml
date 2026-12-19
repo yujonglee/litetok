@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "napi-rs classes for litetok. Use the `napi` feature of the `litetok` crate."
+description = "Internal napi-rs bindings. Depend on `litetok` with the `napi` feature instead."
 keywords = ["tokenizer", "tokens", "llm", "napi", "node"]
 categories = ["text-processing"]
 
