@@ -21,12 +21,29 @@ const theme = createTheme({
   },
   styles: [
     { tag: t.comment, color: code('comment'), fontStyle: 'italic' },
-    { tag: [t.punctuation, t.operator, t.bracket], color: code('punctuation') },
-    { tag: [t.keyword, t.modifier, t.operatorKeyword, t.controlKeyword, t.definitionKeyword], color: code('keyword') },
-    { tag: [t.string, t.special(t.string)], color: code('string') },
-    { tag: [t.number, t.bool, t.null, t.atom], color: code('constant') },
-    { tag: [t.function(t.variableName), t.function(t.propertyName)], color: code('function') },
-    { tag: [t.typeName, t.className, t.namespace], color: code('type') },
+    { tag: [t.punctuation, t.separator, t.operator, t.derefOperator, t.bracket], color: code('punctuation') },
+    {
+      tag: [t.keyword, t.controlKeyword, t.operatorKeyword, t.definitionKeyword, t.moduleKeyword, t.modifier, t.self],
+      color: code('keyword'),
+    },
+    { tag: [t.string, t.character, t.attributeValue], color: code('string') },
+    { tag: [t.number, t.bool, t.null, t.atom, t.constant(t.variableName)], color: code('constant') },
+    { tag: [t.propertyName, t.definition(t.propertyName), t.attributeName], color: code('property') },
+    {
+      tag: [
+        t.function(t.variableName),
+        t.function(t.propertyName),
+        t.function(t.definition(t.variableName)),
+        t.standard(t.function(t.variableName)),
+        t.macroName,
+      ],
+      color: code('function'),
+    },
+    { tag: [t.typeName, t.className, t.namespace, t.standard(t.typeName)], color: code('type') },
+    {
+      tag: [t.escape, t.regexp, t.special(t.string), t.meta, t.annotation, t.processingInstruction],
+      color: code('special'),
+    },
   ],
 });
 

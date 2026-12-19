@@ -14,12 +14,68 @@ const theme: ThemeRegistration = {
   bg: 'transparent',
   settings: [
     token(['comment', 'punctuation.definition.comment'], 'comment', 'italic'),
-    token(['punctuation', 'meta.brace', 'keyword.operator'], 'punctuation'),
-    token(['keyword', 'storage', 'storage.type', 'storage.modifier', 'keyword.operator.new'], 'keyword'),
+    token(
+      ['punctuation', 'meta.brace', 'keyword.operator', 'punctuation.accessor', 'punctuation.separator'],
+      'punctuation',
+    ),
+    token(
+      [
+        'keyword',
+        'keyword.control',
+        'keyword.operator.new',
+        'keyword.operator.expression',
+        'keyword.operator.logical.python',
+        'keyword.operator.wordlike',
+        'storage',
+        'storage.type',
+        'storage.modifier',
+        'variable.language.this',
+        'variable.language.self',
+        'variable.language.super',
+      ],
+      'keyword',
+    ),
     token(['string', 'punctuation.definition.string'], 'string'),
+    token(['punctuation.definition.template-expression'], 'punctuation'),
     token(['constant', 'constant.numeric', 'constant.language', 'support.constant'], 'constant'),
-    token(['entity.name.function', 'support.function', 'meta.function-call.generic'], 'function'),
-    token(['entity.name.type', 'entity.name.class', 'entity.name.namespace', 'support.class', 'support.type'], 'type'),
+    token(
+      [
+        'variable.other.property',
+        'variable.other.object.property',
+        'meta.object-literal.key',
+        'support.type.property-name',
+        'entity.other.attribute-name',
+      ],
+      'property',
+    ),
+    token(
+      ['entity.name.function', 'support.function', 'meta.function-call.generic', 'entity.name.function.macro'],
+      'function',
+    ),
+    token(
+      [
+        'entity.name.type',
+        'entity.name.class',
+        'entity.name.namespace',
+        'entity.name.module',
+        'support.class',
+        'support.type',
+        'support.type.primitive',
+      ],
+      'type',
+    ),
+    token(
+      [
+        'constant.character.escape',
+        'string.regexp',
+        'meta.decorator',
+        'meta.attribute',
+        'punctuation.definition.decorator',
+        'entity.name.tag',
+        'variable.parameter.option',
+      ],
+      'special',
+    ),
   ],
 };
 
