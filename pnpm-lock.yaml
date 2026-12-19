@@ -413,6 +413,12 @@ importers:
       '@shikijs/langs':
         specifier: ^4.6.1
         version: 4.6.1
+      '@tanstack/hotkeys':
+        specifier: ^1.0.1
+        version: 1.0.1
+      '@tanstack/react-hotkeys':
+        specifier: ^1.0.1
+        version: 1.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@uiw/codemirror-themes':
         specifier: ^4.25.14
         version: 4.25.14(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)
@@ -3033,6 +3039,17 @@ packages:
     resolution: {integrity: sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ==}
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
+
+  '@tanstack/hotkeys@1.0.1':
+    resolution: {integrity: sha512-x3jkEZb9TipvEPQDxQPMZrUPxHWyHa2uYUlt09yDf1MpY54CUQPzOGUocB5fBWTPyV1s5icPs+a0qxuVVupJ9g==}
+    engines: {node: '>=20'}
+
+  '@tanstack/react-hotkeys@1.0.1':
+    resolution: {integrity: sha512-0O+GXd4iayOkP/FaljwKjvuNM93YwukwSqz97fafWBYhClkwHdp9CnJhna3nSvz4obthSJio3Dw8//lN2/z+7g==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      react: '>=18.0.0'
+      react-dom: '>=18.0.0'
 
   '@ts-morph/common@0.29.1':
     resolution: {integrity: sha512-P6hGYQ+taPsxmoY4svs0uFNiaLdOPDE+F5FqTBwoA76x8HmEggQXbEhSo78ZsyrGzUxbQfdr/5P7lHYUHF0r2Q==}
@@ -8347,6 +8364,14 @@ snapshots:
       '@tailwindcss/oxide': 4.3.5
       tailwindcss: 4.3.5
       vite: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)
+
+  '@tanstack/hotkeys@1.0.1': {}
+
+  '@tanstack/react-hotkeys@1.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@tanstack/hotkeys': 1.0.1
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   '@ts-morph/common@0.29.1':
     dependencies:
