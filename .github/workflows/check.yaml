@@ -86,13 +86,11 @@ jobs:
         run: |
           python -m pip install --no-index wheels/*.whl
           python -I - <<'PY'
-          import os, litetok
+          import os
           from importlib.metadata import version
           assert version("litetok") == os.environ["VERSION"]
-          tokenizer = litetok.Tokenizer("llama3")
-          assert tokenizer.count_estimate("Hello, world!") > 0
-          assert tokenizer.count_estimate("") == 0
           PY
+          python -I -X faulthandler bindings/python/test_estimates.py
       - uses: actions/upload-artifact@v4
         with:
           name: wheel-${{ matrix.target }}
@@ -165,12 +163,13 @@ jobs:
           NAPI_RS_ENFORCE_VERSION_CHECK: '1'
         run: |
           mkdir consumer
-          cp .github/scripts/installed.mjs consumer/
+          cp .github/scripts/installed.mjs bindings/node/estimates.test.mjs consumer/
           cd consumer
           echo '{"private":true}' > package.json
           npm install --offline --ignore-scripts --no-audit --no-fund \
             "../tarballs/litetok-$VERSION.tgz" "../tarballs/litetok-$TARGET-$VERSION.tgz"
           node installed.mjs "$TARGET"
+          node --test estimates.test.mjs
 
   bundle:
     needs: installed

@@ -53,7 +53,12 @@
       }
     },
     {
-      "files": ["bindings/node/index.test.js", "bindings/node/index.test-d.ts", "bindings/node/bench.js"],
+      "files": [
+        "bindings/node/index.test.js",
+        "bindings/node/estimates.test.mjs",
+        "bindings/node/index.test-d.ts",
+        "bindings/node/bench.js"
+      ],
       "rules": {
         "@nx/enforce-module-boundaries": [
           "error",
