@@ -11,7 +11,9 @@ export function verify(file: string, name: string, version: string) {
   assert.equal(pkg.version, version)
   if (name === 'litetok') {
     assert.deepEqual(pkg.optionalDependencies, Object.fromEntries(nativeNames.map(n => [n, version])))
-    for (const entry of ['litetok.wasm', 'wasm-bytes.js', 'native.js', 'node.js', 'wasm.js', 'index.d.ts']) {
+    const addon = pkg.exports['./node'].default
+    assert.match(addon, /^\.\/[\w-]+\.js$/)
+    for (const entry of ['litetok.wasm', 'wasm-bytes.js', 'native.js', addon.slice(2), 'wasm.js', 'index.d.ts']) {
       assert(files.includes('package/' + entry), entry)
     }
     assert(!files.some(f => f.endsWith('.node')))

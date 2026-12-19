@@ -26,7 +26,7 @@
     },
     "./node": {
       "types": "./index.d.ts",
-      "default": "./node.js"
+      "default": "./addon.js"
     }
   },
   "files": [
@@ -34,7 +34,7 @@
     "index.d.ts",
     "litetok.wasm",
     "native.js",
-    "node.js",
+    "addon.js",
     "wasm-bytes.js",
     "wasm.js",
     "wasm.workerd.js"

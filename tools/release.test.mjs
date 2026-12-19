@@ -83,10 +83,10 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
     mkdirSync(root, { recursive: true })
     const main = name.replace('litetok-', 'litetok.') + '.node'
     const fields = name === 'litetok'
-      ? { optionalDependencies: Object.fromEntries(native.map(n => [n, version])) }
+      ? { exports: { './node': { default: './addon.js' } }, optionalDependencies: Object.fromEntries(native.map(n => [n, version])) }
       : { main }
     const files = name === 'litetok'
-      ? ['litetok.wasm', 'wasm-bytes.js', 'native.js', 'node.js', 'wasm.js', 'index.d.ts']
+      ? ['litetok.wasm', 'wasm-bytes.js', 'native.js', 'addon.js', 'wasm.js', 'index.d.ts']
       : [main]
     for (const file of files) writeFileSync(join(root, file), name)
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name, version, ...fields }))
