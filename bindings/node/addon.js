@@ -3,14 +3,20 @@
 
 import { PrefixEstimate, Tokenizer, estimateSingleUser as single, requestModels, tokenizers } from './native.js'
 
+// Maximum UTF-8 byte capacity (4 MiB) kept in the reusable scratch buffer; longer strings encode
+// into a one-off Buffer so a single huge input does not pin memory for the process lifetime.
 const ENCODE_INTO_MAX = 4 << 20
+// Strings up to 24 UTF-16 units take the inline BMP encoder to avoid `utf8Write` call overhead.
+// Invariant: `SMALL_STRING_MAX * 3 <= INITIAL_BUFFER_SIZE`, so the inline loop never resizes.
 const SMALL_STRING_MAX = 24
+const INITIAL_BUFFER_SIZE = 1 << 16
 
-let buffer = Buffer.alloc(1 << 16)
+let buffer = Buffer.alloc(INITIAL_BUFFER_SIZE)
 
-// Encodes `text` into the module's reusable `buffer` and returns the written byte length.
-// A JavaScript string needs at most three bytes per UTF-16 unit.
-function encodeIntoBuffer(text) {
+// Encodes `text` (with `text.length * 3 <= ENCODE_INTO_MAX`) into the module's reusable `buffer`
+// and returns the written byte length. A JavaScript string needs at most three bytes per UTF-16
+// code unit.
+function encodeUtf8(text) {
   const n = text.length
   if (n <= SMALL_STRING_MAX) {
     const dst = buffer
@@ -41,24 +47,23 @@ const { countEstimate } = Tokenizer.prototype
 Tokenizer.prototype.countEstimate = function (text) {
   if (typeof text !== 'string') return countEstimate.call(this, text)
   if (text.length * 3 > ENCODE_INTO_MAX) return countEstimate.call(this, Buffer.from(text, 'utf8'))
-  const len = encodeIntoBuffer(text)
-  return this.countEstimateLen(buffer, len)
+  const len = encodeUtf8(text)
+  return countEstimate.call(this, buffer, len)
 }
 
 const { append } = PrefixEstimate.prototype
 PrefixEstimate.prototype.append = function (suffix) {
   if (typeof suffix !== 'string') return append.call(this, suffix)
   if (suffix.length * 3 > ENCODE_INTO_MAX) return append.call(this, Buffer.from(suffix, 'utf8'))
-  const len = encodeIntoBuffer(suffix)
-  return this.appendLen(buffer, len)
+  const len = encodeUtf8(suffix)
+  return append.call(this, buffer, len)
 }
 
-const { estimateSingleUserLen: singleLen } = Tokenizer
 export function estimateSingleUser(model, text) {
   if (typeof text !== 'string') return single(model, text)
   if (text.length * 3 > ENCODE_INTO_MAX) return single(model, Buffer.from(text, 'utf8'))
-  const len = encodeIntoBuffer(text)
-  return singleLen(model, buffer, len)
+  const len = encodeUtf8(text)
+  return single(model, buffer, len)
 }
 
 export { PrefixEstimate, Tokenizer, requestModels, tokenizers }

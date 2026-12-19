@@ -1,8 +1,7 @@
 use litetok_runtime::binding;
-use napi::bindgen_prelude::BufferSlice;
 use napi_derive::napi;
 
-use crate::error::{count, js, prefix_slice};
+use crate::error::{count, js, slice_bytes};
 
 /// A text estimate checkpoint for an append-only conversation. Made by `Tokenizer.prefix()`.
 #[napi]
@@ -31,14 +30,9 @@ impl From<litetok_runtime::PrefixEstimate> for PrefixEstimate {
 #[napi]
 impl PrefixEstimate {
     /// Appends the exact next text, including any separators.
-    #[napi]
-    pub fn append(&mut self, suffix: &[u8]) -> napi::Result<()> {
-        js(binding::append(&mut self.inner, suffix))
-    }
-
-    #[napi(skip_typescript)]
-    pub fn append_len(&mut self, suffix: BufferSlice<'_>, len: u32) -> napi::Result<()> {
-        let slice = prefix_slice(&suffix, len)?;
+    #[napi(ts_args_type = "suffix: Uint8Array")]
+    pub fn append(&mut self, suffix: &[u8], len: Option<u32>) -> napi::Result<()> {
+        let slice = slice_bytes(suffix, len)?;
         js(binding::append(&mut self.inner, slice))
     }
 
