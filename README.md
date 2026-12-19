@@ -18,7 +18,7 @@ One shared feature extractor and one 104-byte linear model per tokenizer ID. No 
 | Prediction | The ID selects the weights. Multiply by the features, sum, and round to an estimated token count. |
 | Adding a tokenizer | Fit its 26 weights from representative prompts and exact counts. The tokenizer's vocabulary, family, and token boundaries are unnecessary for fitting. |
 
-Training on representative conversations made the biggest difference. On 19,965 held-out chats, the 104-byte model reached 5.84% mean absolute percentage error for Qwen3 and 6.06% for Llama 3.1. A 204-byte additive model improved those results by only 0.29 and 0.28 percentage points. A boundary table improved accuracy in an earlier short-text study but required 224 KiB of shared data, so the table-free design was chosen. [Conversation replay](docs/conversation-replay.md) · [Boundary-table study](docs/feature-candidates.md)
+Training on representative conversations made the biggest difference. On 19,965 held-out chats, the 104-byte model reached 5.84% mean absolute percentage error for Qwen3 and 6.06% for Llama 3.1. A 204-byte additive model improved those results by only 0.29 and 0.28 percentage points. A boundary table improved accuracy in an earlier short-text study but required 224 KiB of shared data, so the table-free design was chosen. [Conversation replay](docs/content/conversation-replay.md) · [Boundary-table study](docs/content/feature-candidates.md)
 
 The weights shipped today are fitted on the frozen reference corpus described below, not yet on rendered conversations, so the chat figures above describe the design and not the embedded models.
 
@@ -48,7 +48,7 @@ The fit reads only each text's exact token count. The trainer still checks its l
 
 The single-page benchmark site lives in [`docs/`](docs). From the repository root, run `npx nx run litetok-docs:dev` to view it locally, or `npx nx run litetok-docs:build` to generate the static site in `docs/dist/`. Its `bench.json` was measured with the earlier table model and has not been regenerated.
 
-The test set contains 599 inputs from 120 held-out documents. The table gives mean absolute percentage error (MAPE) for all inputs, from the [kind-selection study](docs/research-notes.md#estimator-kind) that compared estimator kinds on this corpus. Speed is decimal MB/s for cl100k on 253 passages of at least 128 Unicode code points, measured on an Apple M5 Max through each candidate's Python extension. Timings include the Python call and UTF-8 access. Times are medians of five warm batches. Extension size is the whole module, including PyO3.
+The test set contains 599 inputs from 120 held-out documents. The table gives mean absolute percentage error (MAPE) for all inputs, from the [kind-selection study](docs/content/research-notes.md#estimator-kind) that compared estimator kinds on this corpus. Speed is decimal MB/s for cl100k on 253 passages of at least 128 Unicode code points, measured on an Apple M5 Max through each candidate's Python extension. Timings include the Python call and UTF-8 access. Times are medians of five warm batches. Extension size is the whole module, including PyO3.
 
 | Model | cl100k MAPE | o200k MAPE | Python, MB/s | Extension size |
 |---|---:|---:|---:|---:|
@@ -218,4 +218,4 @@ Under `crates/litetok-registry/tokenizers/`, everything the trainer writes is in
 
 ## Research
 
-[Tokenizer candidates](docs/tokenizer-candidates.md) lists the surveyed tokenizers with pinned revisions, the groups that count identically, and which ones the trainer can accept. [Research notes](docs/research-notes.md) record why the estimator, loss and per-tokenizer design were chosen, including the shared any-tokenizer model that litetok does not pursue. The boundary table those studies compare against lives on in [`research/boundary_table.rs`](crates/litetok-train/research/boundary_table.rs), for the research tests only.
+[Tokenizer candidates](docs/content/tokenizer-candidates.md) lists the surveyed tokenizers with pinned revisions, the groups that count identically, and which ones the trainer can accept. [Research notes](docs/content/research-notes.md) record why the estimator, loss and per-tokenizer design were chosen, including the shared any-tokenizer model that litetok does not pursue. The boundary table those studies compare against lives on in [`research/boundary_table.rs`](crates/litetok-train/research/boundary_table.rs), for the research tests only.

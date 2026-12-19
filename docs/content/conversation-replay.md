@@ -52,7 +52,7 @@ WildChat supplies one language label per conversation. These sets can contain co
 | llama3 | Japanese | 73 | 42.19% | -37.44% | 15.77% | 6.53% | 80.8% / 9.6% |
 | llama3 | Korean | 132 | 39.05% | -37.42% | 11.67% | 5.44% | 92.4% / 9.8% |
 
-As a separate prose check, the existing Llama 3 reference report measured characters ÷ 4 at 16.25% MAPE on 70 English Wikipedia excerpts, versus 67.49% on Chinese, 61.53% on Japanese, and 62.08% on Korean. The Japanese and Korean chat slices are small enough that their exact percentages warrant caution. [Reference evaluation](../crates/litetok-registry/tokenizers/llama3/generated/report.json)
+As a separate prose check, the existing Llama 3 reference report measured characters ÷ 4 at 16.25% MAPE on 70 English Wikipedia excerpts, versus 67.49% on Chinese, 61.53% on Japanese, and 62.08% on Korean. The Japanese and Korean chat slices are small enough that their exact percentages warrant caution. [Reference evaluation](../../crates/litetok-registry/tokenizers/llama3/generated/report.json)
 
 ## Budget decisions
 
@@ -102,4 +102,4 @@ LITETOK_CORPUS_SHA256=541a0a101cfd8f53097861174e108df24bc7ffb2a0963526467126761f
 python3 "$study/report.py" "$workdir"
 ```
 
-The report includes results for every measured head, the 2,048 through 131,072 input budgets, length and language strata, and fallback decisions. [Preparation](../crates/litetok-train/research/conversations/prepare.py) · [Native scorer](../crates/litetok-train/research/conversations/replay.rs) · [Evaluation](../crates/litetok-train/research/conversations/report.py)
+The report includes results for every measured head, the 2,048 through 131,072 input budgets, length and language strata, and fallback decisions. [Preparation](../../crates/litetok-train/research/conversations/prepare.py) · [Native scorer](../../crates/litetok-train/research/conversations/replay.rs) · [Evaluation](../../crates/litetok-train/research/conversations/report.py)
