@@ -5,20 +5,20 @@ resolver = "2"
 default-members = ["crates/litetok", "crates/litetok-runtime", "crates/litetok-pyo3", "crates/litetok-napi", "bindings/python", "bindings/node", "bindings/wasm"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.0.1"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT"
 repository = "https://github.com/yujonglee/litetok"
 
 [workspace.dependencies]
-litetok = { path = "crates/litetok", version = "=0.3.0" }
-litetok-pyo3 = { path = "crates/litetok-pyo3", version = "=0.3.0", default-features = false }
-litetok-napi = { path = "crates/litetok-napi", version = "=0.3.0", default-features = false }
-litetok-runtime = { path = "crates/litetok-runtime", version = "=0.3.0", default-features = false }
-litetok-core = { path = "crates/litetok-core", version = "=0.3.0", default-features = false }
+litetok = { path = "crates/litetok", version = "=0.0.1" }
+litetok-pyo3 = { path = "crates/litetok-pyo3", version = "=0.0.1", default-features = false }
+litetok-napi = { path = "crates/litetok-napi", version = "=0.0.1", default-features = false }
+litetok-runtime = { path = "crates/litetok-runtime", version = "=0.0.1", default-features = false }
+litetok-core = { path = "crates/litetok-core", version = "=0.0.1", default-features = false }
 litetok-dataset = { path = "crates/litetok-dataset" }
-litetok-registry = { path = "crates/litetok-registry", version = "=0.3.0", default-features = false }
+litetok-registry = { path = "crates/litetok-registry", version = "=0.0.1", default-features = false }
 
 base64 = "0.22"
 cpu-time = "1"

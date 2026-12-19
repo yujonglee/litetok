@@ -63,7 +63,7 @@ impl litetok::Countable for MyRequest {
 | `napi` | `litetok::napi`: the JavaScript classes, to export from your own napi-rs addon |
 
 ```toml
-litetok = { version = "0.3", default-features = false, features = ["estimate", "exact", "o200k_base"] }
+litetok = { version = "0.0.1", default-features = false, features = ["estimate", "exact", "o200k_base"] }
 ```
 
 `encode` and `count_exact` return `Error::ExactUnavailable` for a tokenizer with no bundled vocabulary.
@@ -105,7 +105,7 @@ there is no `encode` or `count_exact`, and `tokenizers()` lists only the tokeniz
 It supports pyo3 0.29.2 through 0.30.x and leaves `abi3` and other build options to your extension.
 
 ```toml
-litetok = { version = "0.3", default-features = false, features = ["pyo3", "estimate", "cl100k_base", "o200k_base"] }
+litetok = { version = "0.0.1", default-features = false, features = ["pyo3", "estimate", "cl100k_base", "o200k_base"] }
 ```
 
 ```rust
@@ -138,7 +138,7 @@ as the `litetok` npm package, following the features you enable on `litetok` in 
 It is built against napi-rs 3 and leaves the Node-API version to your addon.
 
 ```toml
-litetok = { version = "0.3", default-features = false, features = ["napi", "estimate", "cl100k_base", "o200k_base"] }
+litetok = { version = "0.0.1", default-features = false, features = ["napi", "estimate", "cl100k_base", "o200k_base"] }
 ```
 
 ```rust
