@@ -40,7 +40,10 @@ const registries = [
   <Font cssVariable="--font-geist-mono" />
 </head>
 <body>
-  <Frame status="Ready">
+  <Frame
+    status="Ready"
+    metadata={[bench.estimator, `${bench.host.cpu} · ${bench.host.os}`, `measured ${bench.measuredAt.slice(0, 10)}`]}
+  >
     <Notebook.Header slot="header">
       <a
         href={`#${encodeURIComponent(sections[0]?.id ?? '')}`}
@@ -76,12 +79,6 @@ const registries = [
     </Notebook.Header>
 
     <slot />
-
-    <Fragment slot="metadata">
-      <span>{bench.estimator}</span>
-      <span>{bench.host.cpu} · {bench.host.os}</span>
-      <span>measured {bench.measuredAt.slice(0, 10)}</span>
-    </Fragment>
   </Frame>
 </body>
 </html>

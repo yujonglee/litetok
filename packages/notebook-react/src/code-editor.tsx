@@ -27,7 +27,7 @@ export type CodeEditorProps = {
   value: string;
   lang: Lang;
   label: string;
-  fallback: HighlightedHtml;
+  fallback?: HighlightedHtml;
   onChange?: (value: string) => void;
   className?: string;
 };
@@ -35,9 +35,9 @@ export type CodeEditorProps = {
 // Shows the build-time highlighted code until the reader points at it or focuses it. The editor
 // then downloads inside a transition, so the code stays on screen until the editor replaces it.
 export function CodeEditor({ fallback, lang, className, ...editor }: CodeEditorProps) {
-  const [intent, setIntent] = useState<'none' | 'pointer' | 'focus'>('none');
+  const [intent, setIntent] = useState<'none' | 'pointer' | 'focus'>(fallback ? 'none' : 'focus');
   const Editor = editors[lang];
-  const code = (
+  const code = fallback ? (
     <CodeBlock
       data-slot="code-editor"
       html={fallback}
@@ -46,6 +46,14 @@ export function CodeEditor({ fallback, lang, className, ...editor }: CodeEditorP
       onFocus={() => startTransition(() => setIntent('focus'))}
       onBlur={() => startTransition(() => setIntent('pointer'))}
     />
+  ) : (
+    <pre
+      data-slot="code-editor"
+      tabIndex={0}
+      className={cn('min-w-0 cursor-text overflow-x-auto font-mono text-sm leading-6 text-foreground', className)}
+    >
+      <code>{editor.value}</code>
+    </pre>
   );
 
   return (

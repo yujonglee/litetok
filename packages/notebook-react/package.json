@@ -15,7 +15,11 @@
     "./runnable-fence": "./src/runnable-fence.tsx",
     "./highlight": "./src/highlight.ts",
     "./code-fences": "./src/code-fences.ts",
-    "./motion": "./src/motion.tsx"
+    "./motion": "./src/motion.tsx",
+    "./workbench": "./src/workbench.ts",
+    "./command-palette": "./src/command-palette.tsx",
+    "./scratchpad": "./src/scratchpad.tsx",
+    "./panels": "./src/panels.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

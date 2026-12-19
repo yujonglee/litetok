@@ -2,19 +2,26 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@litetok/ui/components/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@litetok/ui/components/tooltip';
 import { cn } from '@litetok/ui/lib/utils';
-import { ArrowDown, ArrowUp, EllipsisVertical, Link, Pencil, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, EllipsisVertical, Link, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { AnimatePresence, type HTMLMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useRef, useState } from 'react';
 import { useCopyToClipboard, useTimeout } from 'usehooks-ts';
 import { MotionProvider, quickFade, snappySpring } from './motion.tsx';
+import { focusAdjacentCell } from './workbench.ts';
 
 export type CellToolbarProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
   copyText?: string;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  onEdit?: () => void;
+  onReset?: () => void;
+  onDelete?: () => void;
 };
 
 const slot = 'grid size-6 place-items-center rounded';
@@ -25,9 +32,18 @@ const action = cn(
 
 // Acts on the cell it sits in: the link points at that cell's `id`, and the copied text is
 // `copyText` or, without it, what the cell shows.
-export function Toolbar({ copyText, className, ...props }: CellToolbarProps) {
+export function Toolbar({
+  copyText,
+  onMoveUp,
+  onMoveDown,
+  onEdit,
+  onReset,
+  onDelete,
+  className,
+  ...props
+}: CellToolbarProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState<'Copied' | 'Copy failed'>();
+  const [status, setStatus] = useState<'Copied' | 'Copy failed' | 'Reset'>();
   const [, write] = useCopyToClipboard();
   useTimeout(() => setStatus(undefined), status ? 1500 : null);
 
@@ -39,6 +55,21 @@ export function Toolbar({ copyText, className, ...props }: CellToolbarProps) {
     return copy(url.href);
   };
   const copyCell = () => copy(copyText ?? cell()?.querySelector<HTMLElement>('[data-slot=cell-body]')?.innerText ?? '');
+
+  const handleUp = () => {
+    if (onMoveUp) onMoveUp();
+    else focusAdjacentCell(ref.current, 'prev');
+  };
+
+  const handleDown = () => {
+    if (onMoveDown) onMoveDown();
+    else focusAdjacentCell(ref.current, 'next');
+  };
+
+  const handleReset = () => {
+    onReset?.();
+    setStatus('Reset');
+  };
 
   return (
     <MotionProvider>
@@ -72,26 +103,80 @@ export function Toolbar({ copyText, className, ...props }: CellToolbarProps) {
             </m.span>
           )}
         </AnimatePresence>
-        <span aria-hidden="true" className={slot}>
-          <ArrowUp />
-        </span>
-        <span aria-hidden="true" className={slot}>
-          <ArrowDown />
-        </span>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-label={onMoveUp ? 'Move cell up' : 'Previous cell'}
+                className={action}
+                onClick={handleUp}
+              />
+            }
+          >
+            <ArrowUp aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>{onMoveUp ? 'Move cell up' : 'Previous cell'}</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-label={onMoveDown ? 'Move cell down' : 'Next cell'}
+                className={action}
+                onClick={handleDown}
+              />
+            }
+          >
+            <ArrowDown aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>{onMoveDown ? 'Move cell down' : 'Next cell'}</TooltipContent>
+        </Tooltip>
         <Tooltip>
           <TooltipTrigger
             render={<button type="button" aria-label="Copy link to cell" className={action} onClick={copyLink} />}
           >
-            <Link />
+            <Link aria-hidden="true" />
           </TooltipTrigger>
           <TooltipContent>Copy link to cell</TooltipContent>
         </Tooltip>
-        <span aria-hidden="true" className={slot}>
-          <Pencil />
-        </span>
-        <span aria-hidden="true" className={slot}>
-          <Trash2 />
-        </span>
+        {onEdit && (
+          <Tooltip>
+            <TooltipTrigger
+              render={<button type="button" aria-label="Edit cell" className={action} onClick={onEdit} />}
+            >
+              <Pencil aria-hidden="true" />
+            </TooltipTrigger>
+            <TooltipContent>Edit cell</TooltipContent>
+          </Tooltip>
+        )}
+        {onDelete ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label="Delete cell"
+                  className={cn(action, 'hover:text-destructive')}
+                  onClick={onDelete}
+                />
+              }
+            >
+              <Trash2 aria-hidden="true" />
+            </TooltipTrigger>
+            <TooltipContent>Delete cell</TooltipContent>
+          </Tooltip>
+        ) : onReset ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={<button type="button" aria-label="Reset cell" className={action} onClick={handleReset} />}
+            >
+              <RotateCcw aria-hidden="true" />
+            </TooltipTrigger>
+            <TooltipContent>Reset cell</TooltipContent>
+          </Tooltip>
+        ) : null}
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger
@@ -101,13 +186,20 @@ export function Toolbar({ copyText, className, ...props }: CellToolbarProps) {
                 />
               }
             >
-              <EllipsisVertical />
+              <EllipsisVertical aria-hidden="true" />
             </TooltipTrigger>
             <TooltipContent>More cell actions</TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="end" className="min-w-44">
             <DropdownMenuItem onClick={copyLink}>Copy link to cell</DropdownMenuItem>
             <DropdownMenuItem onClick={copyCell}>Copy cell</DropdownMenuItem>
+            {(onReset || onDelete) && <DropdownMenuSeparator />}
+            {onReset && <DropdownMenuItem onClick={handleReset}>Reset cell</DropdownMenuItem>}
+            {onDelete && (
+              <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                Delete cell
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </m.div>
