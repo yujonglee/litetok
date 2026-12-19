@@ -1,6 +1,7 @@
 ---
 import '../styles/notebook.css';
 import { Font } from 'astro:assets';
+import { SEO, type SEOProps } from 'astro-seo';
 import * as Notebook from '@litetok/notebook-react/notebook';
 import { Star } from 'lucide-react';
 import { siNpm, siPypi, siRust } from 'simple-icons';
@@ -16,10 +17,11 @@ interface Props {
     description: string;
     filename: string;
     sections?: NotebookSection[];
+    seo?: SEOProps;
   };
 }
 
-const { title, description, filename, sections = [] } = Astro.props.frontmatter;
+const { title, description, filename, sections = [], seo } = Astro.props.frontmatter;
 
 const registries = [
   { name: 'crates.io', href: 'https://crates.io/crates/litetok', icon: siRust },
@@ -30,10 +32,19 @@ const registries = [
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
+  <SEO
+    charset="utf-8"
+    title={title}
+    description={description}
+    {...seo}
+    twitter={{
+      card: 'summary',
+      title,
+      description,
+      ...seo?.twitter,
+    }}
+  />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content={description} />
-  <title>{title}</title>
   <ThemeManager />
   <Font cssVariable="--font-geist" preload />
   <Font cssVariable="--font-bricolage-grotesque" preload />
