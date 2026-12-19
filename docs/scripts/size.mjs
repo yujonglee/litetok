@@ -60,6 +60,7 @@ function measureLitetok() {
     const packOut = execFileSync('npm', ['pack', '--dry-run', '--json'], {
       cwd: nodeDir,
       encoding: 'utf8',
+      shell: process.platform === 'win32',
     });
     const [pack] = JSON.parse(packOut);
 
