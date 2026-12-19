@@ -161,6 +161,7 @@ export function removeScratchpadCell(id: string) {
   setState((current) => ({
     ...current,
     cells: current.cells.filter((cell) => cell.id !== id),
+    executions: current.executions.filter((entry) => entry.cellId !== id),
   }));
 }
 

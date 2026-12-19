@@ -288,22 +288,37 @@ export function VariablesView({ modules, className, ...props }: VariablesViewPro
           </p>
         ) : (
           <div className="flex flex-col gap-1">
-            {state.executions.slice(0, 12).map((entry) => (
-              <button
-                key={entry.cellId}
-                type="button"
-                onClick={() => scrollToCell(entry.cellId)}
-                className="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-2.5 py-1.5 text-left hover:bg-muted"
-              >
-                <span className="min-w-0 truncate font-mono text-xs font-medium text-foreground">{entry.cellId}</span>
-                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
-                  {summarizeOutputs(entry.outputs)}
-                </span>
-                <Badge variant="secondary" className="shrink-0 font-mono text-[10px]">
-                  {entry.durationMs.toFixed(1)} ms
-                </Badge>
-              </button>
-            ))}
+            {state.executions.slice(0, 12).map((entry) => {
+              const canJump = typeof document !== 'undefined' && document.getElementById(entry.cellId) !== null;
+              const content = (
+                <>
+                  <span className="min-w-0 truncate font-mono text-xs font-medium text-foreground">{entry.cellId}</span>
+                  <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
+                    {summarizeOutputs(entry.outputs)}
+                  </span>
+                  <Badge variant="secondary" className="shrink-0 font-mono text-[10px]">
+                    {entry.durationMs.toFixed(1)} ms
+                  </Badge>
+                </>
+              );
+              return canJump ? (
+                <button
+                  key={entry.cellId}
+                  type="button"
+                  onClick={() => scrollToCell(entry.cellId)}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-md bg-muted/50 px-2.5 py-1.5 text-left hover:bg-muted"
+                >
+                  {content}
+                </button>
+              ) : (
+                <div
+                  key={entry.cellId}
+                  className="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-2.5 py-1.5 text-left"
+                >
+                  {content}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
