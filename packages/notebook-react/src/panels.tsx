@@ -358,7 +358,7 @@ export function TerminalRepl({
     setHistory((prev) => [trimmed, ...prev.slice(0, 49)]);
     setHistoryIndex(-1);
     setCommand('');
-    const source = preamble && !trimmed.includes('import ') ? `${preamble}\n${trimmed}` : trimmed;
+    const source = preamble && !/^\s*import\b/m.test(trimmed) ? `${preamble}\n${trimmed}` : trimmed;
     const startedAt = performance.now();
     try {
       const kernel = await loadKernel();
