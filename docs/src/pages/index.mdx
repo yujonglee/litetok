@@ -6,6 +6,7 @@ filename: litetok.ipynb
 ---
 
 import { byteLimit, fileSize, number } from '@litetok/notebook-core/format';
+import GitHubStar from '../components/GitHubStar.astro';
 import CodeFence from '../components/notebook/CodeFence.astro';
 import ContentCell from '../components/notebook/ContentCell.astro';
 import EstimateDiagram from '../components/notebook/EstimateDiagram.astro';
@@ -21,6 +22,8 @@ export const litetokPassage = passages.find(row => row.engine === 'litetok');
 export const selectedReport = tokenizerReports.find(report => report.tokenizer === bench.tokenizer);
 
 <ProseCell id="top" data-nav="Install">
+
+<GitHubStar placement="content" />
 
 # The cost of counting tokens<span class="text-primary">.</span>
 

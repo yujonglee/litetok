@@ -3,8 +3,8 @@ import '../styles/notebook.css';
 import { Font } from 'astro:assets';
 import { SEO, type SEOProps } from 'astro-seo';
 import * as Notebook from '@litetok/notebook-react/notebook';
-import { Star } from 'lucide-react';
 import { siNpm, siPypi, siRust } from 'simple-icons';
+import GitHubStar from '../components/GitHubStar.astro';
 import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import Frame from '../components/notebook/Frame.astro';
@@ -93,11 +93,11 @@ const registries = [
       <Notebook.Heading>
         <Notebook.Title>
           <span>{filename}</span>
-          <Star aria-hidden="true" className="size-4.5 fill-current text-amber-500 dark:text-amber-400" />
+          <GitHubStar placement="title" />
         </Notebook.Title>
         {sections.length > 0 && <SectionMenu sections={sections} aria-label="Notebook sections" />}
       </Notebook.Heading>
-      <Notebook.Actions>
+      <Notebook.Actions className="min-h-8">
         <nav aria-label="Package registries" class="flex items-center md:gap-3">
           {registries.map(registry => (
             <a href={registry.href} class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground md:w-auto">
@@ -106,12 +106,7 @@ const registries = [
             </a>
           ))}
         </nav>
-        <a
-          href="https://github.com/yujonglee/litetok"
-          class="flex h-8 items-center gap-2 rounded-full bg-primary px-2 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/90 sm:h-10 sm:px-4"
-        >
-          <Star aria-hidden="true" /><span class="max-sm:sr-only">Star on GitHub</span>
-        </a>
+        <GitHubStar placement="header" />
         <ThemeToggle />
       </Notebook.Actions>
     </Notebook.Header>
