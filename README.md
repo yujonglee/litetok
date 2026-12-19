@@ -132,7 +132,7 @@ The check runs Rust formatting, Clippy, the workspace tests, the tooling tests, 
 
 Nx reads workspace members and local dependencies from Cargo, including optional dependencies. The Node package also consumes WASM, and the docs read the generated tokenizer data. Binding and docs tasks install their own locked npm dependencies.
 
-The crates.io dry run is `npx nx run litetok-workspace:package-crates`. The separate `publish-crates` target uploads the public crates. GitHub Actions handles PyPI and npm releases in [release.yml](.github/workflows/release.yml).
+The crates.io dry run is `npx nx run litetok-workspace:package-crates`. The separate `publish-crates` target uploads the public crates. GitHub Actions handles PyPI and npm releases in [publish.yaml](.github/workflows/publish.yaml).
 
 ## Prepare a release
 
@@ -152,28 +152,16 @@ npx nx run litetok-workspace:check
 
 The command updates the workspace version and exact local pins, refreshes the Cargo lockfile, and updates the Node manifest, lockfile, and version checks in the generated native loader. Python inherits the workspace version through maturin. Neither mode commits, tags, or publishes anything.
 
-Open a PR with those five files. Review the build-only artifacts before merging. A version increase on `main` triggers [release.yml](.github/workflows/release.yml) to publish through the `release` environment. The first release at the existing version uses the separate PyPI-only dispatch and local npm bootstrap. Finish that setup before merging a regular version bump.
+Open a PR with those five files. [Check](.github/workflows/check.yaml) runs workspace checks and tests the Python wheels and npm packages on Linux, macOS, and Windows. Review the artifacts before merging. [Docs](.github/workflows/doc.yaml) builds Astro on documentation changes and deploys the generated site to GitHub Pages from `main`.
 
-## Reproduce
+Before the first tag, allow `v*.*.*` tags alongside `main` in the `release` environment. Configure PyPI and each npm trusted publisher for `yujonglee/litetok`, workflow `publish.yaml`, environment `release`. For the initial 0.3.0 bootstrap, run Publish manually on `main` with the exact PyPI version and bootstrap npm locally.
 
-Measure native token-count CPU cost, throughput and request latency with the [Rust benchmark harness](crates/litetok-bench/README.md).
+For a regular release, tag the merged commit on `main` with the matching workspace version, for example:
 
-The corpus is versioned as JSONL files in `crates/litetok-train/data/corpus/`; set `LITETOK_CORPUS` to another directory or an `s3://bucket/prefix` to train on a different one. See the [corpus layout and format](crates/litetok-train/data/README.md). For each tokenizer, the trainer downloads the pinned file and checks its sha256, labels the corpus with the tokenizer's own implementation (`tiktoken-rs` or Hugging Face's `tokenizers` crate), fits the weights, evaluates in memory and applies the ship gate. It then runs `cargo test -p litetok-runtime` against the staged data, which must reproduce the golden results, and installs the data into `crates/litetok-registry/tokenizers/`.
-
-```bash
-npx nx run litetok-train:train --args="llama3"
-npx nx run litetok-train:train --args="--family bpe"
-npx nx run litetok-train:train --args="--all"
+```sh
+git fetch origin main
+git tag -a v0.3.1 origin/main -m "v0.3.1"
+git push origin v0.3.1
 ```
 
-The fit is plain Rust: iteratively reweighted least squares, each round an exact 26×26 solve, with no ML framework. The trainer is a workspace member outside `default-members`, so plain `cargo build` and `cargo test` skip it and its tokenizer dependencies.
-
-To add a tokenizer, write `crates/litetok-registry/tokenizers/<name>/tokenizer.toml` with its pinned source (see the [registry README](crates/litetok-registry/README.md)) and run `npx nx run litetok-train:train --args="<name>"`. If it fails the gate, its data is not installed and the crate will not build until its registry directory is removed. Downloads are cached in `crates/litetok-train/cache/`.
-
-### Model data
-
-Under `crates/litetok-registry/tokenizers/`, everything the trainer writes is in a tokenizer's `generated/` folder. Next to its hand-written `tokenizer.toml`, each `<name>/generated/` contains `model.toml` (the sha256 of the registry source it was trained from and a `[weights]` table of 26 f32 values keyed by feature name, which the build checks against `litetok_core::FEATURE_NAMES`), `golden.toml` and `report.json` (source, gate, test metrics; deterministic, no timings). Every hand-written and generated text file is TOML except the report. `build.rs` fails unless every registered tokenizer has data that matches its registry entry's current source pin and names exactly the current features. `LITETOK_REGISTRY_DIR` points the build at another directory. The runtime multiplies and adds in f32, left to right, without fused multiply-add.
-
-## Research
-
-[Tokenizer candidates](docs/tokenizer-candidates.md) lists the surveyed tokenizers with pinned revisions, the groups that count identically, and which ones the trainer can accept. [Research notes](docs/research-notes.md) record why the estimator, loss and per-tokenizer design were chosen, including the shared any-tokenizer model that litetok does not pursue. The boundary table those studies compare against lives on in [`research/boundary_table.rs`](crates/litetok-train/research/boundary_table.rs), for the research tests only.
+[Publish](.github/workflows/publish.yaml) verifies the tag against the Cargo and npm versions and checks that the commit belongs to `main`. It reruns Check, publishes the tested artifacts to PyPI and npm, then creates the GitHub Release with generated notes. If a publish fails, rerun failed jobs to reuse the same build artifacts.

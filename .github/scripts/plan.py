@@ -19,16 +19,16 @@ if (node["name"], node["version"]) != ("litetok", current):
     raise ValueError("npm and workspace versions must match")
 
 event = os.environ["GITHUB_EVENT_NAME"]
-if event != "pull_request" and os.environ["GITHUB_REF"] != "refs/heads/main":
-    raise ValueError("Releases require main")
+ref = os.environ.get("GITHUB_REF")
 if event == "push":
-    before = subprocess.check_output(["git", "show", os.environ["BEFORE"] + ":Cargo.toml"], text=True)
-    previous = version(before)
-    if tuple(map(int, current.split("."))) <= tuple(map(int, previous.split("."))):
-        print("No version increase")
-        raise SystemExit
-elif event == "workflow_dispatch" and os.environ["CONFIRM"] != current:
-    raise ValueError("Confirm the current version for PyPI only")
+    if ref != f"refs/tags/v{current}":
+        raise ValueError(f"Expected tag v{current}")
+    subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", "origin/main"], check=True)
+elif event == "workflow_dispatch":
+    if ref != "refs/heads/main" or os.environ["CONFIRM"] != current:
+        raise ValueError("Confirm the current version on main for PyPI only")
+elif event != "pull_request":
+    raise ValueError(f"Unexpected event: {event}")
 
 tools = tomllib.loads(Path("mise.toml").read_text())["tools"]
 pins = {name: tools[name] for name in ("node", "npm", "python", "maturin")}
