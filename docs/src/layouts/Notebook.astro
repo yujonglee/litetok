@@ -10,7 +10,6 @@ import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import Frame from '../components/notebook/Frame.astro';
 import SectionMenu, { type NotebookSection } from '../components/notebook/SectionMenu.astro';
-import { bench } from '../data/bench';
 
 interface Props {
   frontmatter: {
@@ -79,10 +78,7 @@ const registries = [
   <Font cssVariable="--font-geist-mono" />
 </head>
 <body>
-  <Frame
-    status="Ready"
-    metadata={[bench.estimator, `${bench.host.cpu} · ${bench.host.os}`, `measured ${bench.measuredAt.slice(0, 10)}`]}
-  >
+  <Frame status="Ready">
     <Notebook.Header slot="header">
       <a
         href={`#${encodeURIComponent(sections[0]?.id ?? '')}`}
