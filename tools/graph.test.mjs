@@ -2,12 +2,16 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
 
-function affected(file) {
-  return JSON.parse(execFileSync('npx', ['nx', 'show', 'projects', '--affected', '--files=' + file, '--json']))
+function affected(file, ...filters) {
+  return JSON.parse(execFileSync('npx', ['nx', 'show', 'projects', '--affected', '--files=' + file, '--json', ...filters]))
 }
 
-test('a Python binding edit only affects Python', () => {
-  assert.deepEqual(affected('bindings/python/src/lib.rs'), ['litetok-python'])
+test('a Python binding edit only selects the Python test target', () => {
+  assert.deepEqual(affected('bindings/python/src/lib.rs', '--with-target=test'), ['litetok-python'])
+})
+
+test('workspace tooling edits do not select unrelated binding tests', () => {
+  assert.deepEqual(affected('tools/release.mts', '--with-target=test'), [])
 })
 
 test('the npm package consumes the WASM build', () => {
