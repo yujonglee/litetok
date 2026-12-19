@@ -70,18 +70,18 @@ const sections = [
   </p>
 
   <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
-    <div>
+    <div class="min-w-0">
       <h3 class="text-base font-semibold tracking-tight">Throughput by text shape</h3>
       <p class="subtitle">o200k_base estimate · decimal MB/s · higher is better</p>
       <LineChart title="Estimated counting throughput by UTF-8 shape" labels={['1 KiB', '16 KiB']} series={shapeSeries} unit="MB/s" />
       <p class="chart-note">
         At 16 KiB, pure ASCII reached <strong>{number(ascii16k.mbPerSecond!, 0)} MB/s</strong> on the SIMD fast path,
-        compared with <strong>{number(latin16k.mbPerSecond!, 0)} MB/s</strong> on Latin-1 and
+        compared with <strong>{number(latin16k.mbPerSecond!, 0)} MB/s</strong> on Latin-1 and{' '}
         <strong>{number(cjk16k.mbPerSecond!, 0)} MB/s</strong> on CJK and emoji text.
       </p>
     </div>
 
-    <div>
+    <div class="min-w-0">
       <h3 class="text-base font-semibold tracking-tight">Key API benchmarks</h3>
       <p class="subtitle">Median latency and throughput across core entry points</p>
       <div class="overflow-x-auto">
