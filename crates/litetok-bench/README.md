@@ -37,7 +37,7 @@ With [cargo-codspeed](https://codspeed.io/docs/reference/codspeed-rust/cargo-cod
 
 ```sh
 cargo codspeed-build
-cargo codspeed-run 'repeat::1024$'
+cargo codspeed run -p litetok-bench --bench api --bench count 'repeat::1024$'
 ```
 
 For instrumented local measurements, install the [CodSpeed CLI](https://codspeed.io/docs/cli) and run `npx nx run litetok-bench:codspeed` on a host that supports both instruments.

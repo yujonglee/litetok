@@ -38,7 +38,8 @@ jobs:
         uses: CodSpeedHQ/action@v5
         with:
           mode: simulation,memory
-          run: cargo codspeed-run
+          # The runner resolves Cargo subcommands to cargo-<name> executables.
+          run: cargo codspeed run -p litetok-bench --bench api --bench count
 
   size:
     runs-on: ubuntu-24.04
