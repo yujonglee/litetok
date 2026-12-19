@@ -1,13 +1,11 @@
 use litetok_runtime::binding;
-#[cfg(feature = "estimate")]
-use napi::bindgen_prelude::BufferSlice;
 use napi::{Env, JsString};
 use napi_derive::napi;
 
 #[cfg(any(feature = "estimate", feature = "exact"))]
 use crate::error::count;
 #[cfg(feature = "estimate")]
-use crate::error::prefix_slice;
+use crate::error::slice_bytes;
 use crate::error::{js, with_js_str};
 #[cfg(feature = "estimate")]
 use crate::prefix::PrefixEstimate;
@@ -75,28 +73,10 @@ impl Tokenizer {
 #[napi]
 impl Tokenizer {
     /// Estimated token count for text, without special tokens.
-    #[napi]
-    pub fn count_estimate(&self, text: &[u8]) -> napi::Result<u32> {
-        js(binding::count_estimate(self.inner, text)).map(count)
-    }
-
-    #[napi(skip_typescript)]
-    pub fn count_estimate_len(&self, text: BufferSlice<'_>, len: u32) -> napi::Result<u32> {
-        let slice = prefix_slice(&text, len)?;
+    #[napi(ts_args_type = "text: Uint8Array")]
+    pub fn count_estimate(&self, text: &[u8], len: Option<u32>) -> napi::Result<u32> {
+        let slice = slice_bytes(text, len)?;
         js(binding::count_estimate(self.inner, slice)).map(count)
-    }
-
-    #[napi(skip_typescript)]
-    pub fn estimate_single_user_len(
-        env: Env,
-        model: JsString<'_>,
-        text: BufferSlice<'_>,
-        len: u32,
-    ) -> napi::Result<u32> {
-        let slice = prefix_slice(&text, len)?;
-        with_js_str(env, model, |model| {
-            js(binding::estimate_single_user(model, slice)).map(count)
-        })
     }
 
     /// Starts an empty append-only text estimate for this tokenizer.

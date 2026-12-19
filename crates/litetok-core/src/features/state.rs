@@ -1,8 +1,8 @@
 //! Incremental feature counts with the scalar scan.
 
 use super::class::*;
-use super::run::{CLASS_RUN_SET, NO_RUN, RUN_SETS};
-use super::utf8::decode_non_ascii;
+use super::run::{ActiveRun, RUN_SETS};
+use super::utf8::{decode_3byte, decode_non_ascii};
 use super::FEATURE_COUNT;
 
 #[derive(Clone)]
@@ -50,16 +50,7 @@ impl FeatureState {
         }
         let mut prev = self.prev;
         let mut last = self.last;
-        let mut active_set = if prev < 0 {
-            NO_RUN
-        } else {
-            CLASS_RUN_SET[prev as usize & 31]
-        };
-        let mut active_run = if (active_set as usize) < RUN_SETS.len() {
-            self.runs[active_set as usize]
-        } else {
-            0
-        };
+        let mut active = ActiveRun::from_state(prev, &self.runs);
 
         let mut i = 0;
         while i < stop {
@@ -86,16 +77,7 @@ impl FeatureState {
                         let k = (i - start) as i32;
                         self.counts[LOWER as usize] += k;
                         self.counts[REPEATS] += rep;
-                        let run = if active_set == 0 {
-                            active_run
-                        } else {
-                            self.counts[WORD_RUNS] += 1;
-                            active_set = 0;
-                            0
-                        };
-                        let new_run = run + k;
-                        self.counts[WORD_TAIL] += (new_run - run.max(7)).max(0);
-                        active_run = new_run;
+                        active.extend_word_by(k, &mut self.counts);
                         prev = LOWER as i32;
                         if i >= stop || s[i] >= 0x80 {
                             break;
@@ -104,10 +86,7 @@ impl FeatureState {
                     }
                     if b == b' ' {
                         self.counts[SPACES as usize] += 1;
-                        let same = active_set == 1;
-                        self.counts[SPACE_RUNS] += (!same) as i32;
-                        active_run = if same { active_run + 1 } else { 1 };
-                        active_set = 1;
+                        active.push_space(&mut self.counts);
                         self.counts[REPEATS] += (last == b' ' as u32) as i32;
                         last = b' ' as u32;
                         prev = SPACES as i32;
@@ -122,30 +101,15 @@ impl FeatureState {
                     if kind == UPPER {
                         self.counts[UPPER as usize] += 1;
                         self.counts[CASE_CHANGES] += (prev == LOWER as i32) as i32;
-                        let same = active_set == 0;
-                        let run = if same { active_run } else { 0 };
-                        self.counts[WORD_RUNS] += (!same) as i32;
-                        self.counts[WORD_TAIL] += (run >= 7) as i32;
-                        active_set = 0;
-                        active_run = run + 1;
+                        active.push_word(&mut self.counts);
                     } else if kind <= NEWLINES {
                         self.counts[kind as usize & 31] += 1;
-                        let same = active_set == 1;
-                        self.counts[SPACE_RUNS] += (!same) as i32;
-                        active_run = if same { active_run + 1 } else { 1 };
-                        active_set = 1;
+                        active.push_space(&mut self.counts);
                     } else if kind <= PUNCT {
                         self.counts[kind as usize & 31] += 1;
-                        let same = active_set == 2;
-                        self.counts[PUNCT_RUNS] += (!same) as i32;
-                        active_run = if same { active_run + 1 } else { 1 };
-                        active_set = 2;
+                        active.push_punct(&mut self.counts);
                     } else {
-                        let same = active_set == 3;
-                        let run = if same { active_run } else { 0 };
-                        self.counts[DIGIT_GROUPS as usize] += (run as u32).is_multiple_of(3) as i32;
-                        active_set = 3;
-                        active_run = run + 1;
+                        active.push_digit(&mut self.counts);
                     }
                     self.counts[REPEATS] += (cp == last) as i32;
                     last = cp;
@@ -166,16 +130,9 @@ impl FeatureState {
                         if !(0xE0..0xF0).contains(&b) {
                             break;
                         }
-                        let c1 = s[i + 1] ^ 0x80;
-                        let c2 = s[i + 2] ^ 0x80;
-                        if (c1 | c2) >= 0x40 {
+                        let Some((cp, kind)) = decode_3byte(b, s[i + 1], s[i + 2]) else {
                             break;
-                        }
-                        let cp = (((b & 0x0F) as u32) << 12) | ((c1 as u32) << 6) | (c2 as u32);
-                        if cp < 0x800 || (cp & 0xF800) == 0xD800 {
-                            break;
-                        }
-                        let kind = feature_class_3byte(cp);
+                        };
                         if kind == LATIN_OTHER {
                             break;
                         }
@@ -187,7 +144,7 @@ impl FeatureState {
                         i += 3;
                     }
                     if i > start {
-                        active_set = NO_RUN;
+                        active.clear();
                         self.counts[SCRIPT_RUNS] += sruns;
                         self.counts[REPEATS] += rep;
                         continue;
@@ -196,16 +153,11 @@ impl FeatureState {
                 let (cp, size, kind) = decode_non_ascii(s, i, b);
                 if kind == LATIN_OTHER {
                     self.counts[LATIN_OTHER as usize] += 1;
-                    let same = active_set == 0;
-                    let run = if same { active_run } else { 0 };
-                    self.counts[WORD_RUNS] += (!same) as i32;
-                    self.counts[WORD_TAIL] += (run >= 7) as i32;
-                    active_set = 0;
-                    active_run = run + 1;
+                    active.push_word(&mut self.counts);
                 } else {
                     self.counts[kind as usize & 31] +=
                         if kind == OTHER_BYTES { size as i32 } else { 1 };
-                    active_set = NO_RUN;
+                    active.clear();
                     self.counts[SCRIPT_RUNS] += (prev != kind as i32) as i32;
                 }
                 self.counts[REPEATS] += (cp == last) as i32;
@@ -217,10 +169,7 @@ impl FeatureState {
 
         self.prev = prev;
         self.last = last;
-        self.runs = [0; RUN_SETS.len()];
-        if (active_set as usize) < RUN_SETS.len() {
-            self.runs[active_set as usize] = active_run;
-        }
+        active.write_to(&mut self.runs);
         i
     }
 
