@@ -1,12 +1,39 @@
 import type { BarChart as BarChartDisplay, LineChart as LineChartDisplay } from '@litetok/notebook-core';
 import { number } from '@litetok/notebook-core/format';
 import type { ChartConfig } from '@litetok/ui/components/chart';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useIsClient } from 'usehooks-ts';
 import { TableOutput } from './table-output.tsx';
 
 const LinePlot = lazy(() => import('./chart-plots.tsx').then((module) => ({ default: module.LinePlot })));
 const BarPlot = lazy(() => import('./chart-plots.tsx').then((module) => ({ default: module.BarPlot })));
+
+function useVisibleOnce() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (visible) return;
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  return { ref, visible };
+}
 
 const color = (index: number) => `var(--chart-${(index % 5) + 1})`;
 const formatValue = (value: number) => number(value, 2);
@@ -14,6 +41,7 @@ const legend = 'inline-flex items-center gap-1.5 font-mono text-xs text-muted-fo
 
 export function LineChartOutput({ display }: { display: LineChartDisplay }) {
   const mounted = useIsClient();
+  const { ref, visible } = useVisibleOnce();
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const keys = display.series.map((_, index) => `series${index}`);
   const config: ChartConfig = Object.fromEntries(
@@ -46,9 +74,9 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
         ))}
         <span className="ml-auto font-mono text-xs text-subtle-foreground">{display.unit}</span>
       </fieldset>
-      <div className="my-4 h-60 sm:h-64">
+      <div ref={ref} className="my-4 h-60 sm:h-64">
         <Suspense>
-          {mounted && (
+          {mounted && visible && (
             <LinePlot
               config={config}
               data={data}
@@ -82,6 +110,7 @@ function powersOfTen(values: readonly number[]): readonly number[] {
 
 export function BarChartOutput({ display }: { display: BarChartDisplay }) {
   const mounted = useIsClient();
+  const { ref, visible } = useVisibleOnce();
   const groups = [...new Set(display.bars.map((bar) => bar.group))];
   const data = display.bars.map((bar) => ({ ...bar, fill: color(groups.indexOf(bar.group)) }));
   const config: ChartConfig = { value: { label: display.unit } };
@@ -99,9 +128,9 @@ export function BarChartOutput({ display }: { display: BarChartDisplay }) {
         ))}
         <span className="ml-auto font-mono text-xs text-subtle-foreground">{display.unit}</span>
       </div>
-      <div className="my-4" style={{ height: display.bars.length * 28 + 40 }}>
+      <div ref={ref} className="my-4" style={{ height: display.bars.length * 28 + 40 }}>
         <Suspense>
-          {mounted && (
+          {mounted && visible && (
             <BarPlot
               config={config}
               data={data}

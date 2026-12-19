@@ -6,11 +6,11 @@ import { CodeCell, loadKernel, RunnableCode } from './Runnable';
 const fence = await prepareCodeFence(Astro.props, loadKernel);
 ---
 {fence.kind === 'cell'
-  ? <CodeCell client:visible={{ rootMargin: '200px' }} {...fence.props} />
+  ? <CodeCell client:idle {...fence.props} />
   : (
     <div data-slot="code-fence">
       {fence.kind === 'run'
-        ? <RunnableCode client:visible={{ rootMargin: '200px' }} {...fence.props} />
+        ? <RunnableCode client:idle {...fence.props} />
         : <CodeBlock html={fence.html} className="px-4 py-3" />}
     </div>
   )}
