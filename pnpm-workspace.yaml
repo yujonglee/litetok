@@ -1,4 +1,5 @@
 packages:
+  - bindings/node
   - packages/*
   - docs
 

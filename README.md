@@ -106,7 +106,7 @@ new Tokenizer('o200k_base').countEstimate('Hello, world!')
 
 ## Workspace tasks
 
-[mise.toml](mise.toml) pins Rust, Node, npm, Python, and maturin for development and CI. Mise installs the WASM target, rustfmt, and Clippy and creates a local Python virtual environment. Nx runs the tasks. The npm lockfiles pin Nx, napi-rs, Binaryen, and the site dependencies.
+[mise.toml](mise.toml) pins Rust, Node, pnpm, npm, Python, and maturin for development and CI. Mise installs the WASM target, rustfmt, and Clippy and creates a local Python virtual environment. Nx runs the tasks. The root pnpm lockfile pins Nx, napi-rs, Binaryen, and the site dependencies.
 
 Install [mise](https://mise.jdx.dev/getting-started.html), review the config, and run from the root.
 
@@ -134,7 +134,7 @@ The check runs Rust formatting, Clippy, the workspace tests, TypeScript checks, 
 | Refresh site data | `npx nx run litetok-docs:microbench` for Criterion, `npx nx run litetok-docs:bench` for engine comparisons, `npx nx run litetok-docs:size` for packages |
 | Clean Cargo outputs | `npx nx run litetok-workspace:clean` |
 
-Nx reads workspace members and local dependencies from Cargo, including optional dependencies. The Node package also consumes WASM, and the docs read the generated tokenizer data. Binding and docs tasks install their own locked npm dependencies.
+Nx reads workspace members and local dependencies from Cargo, including optional dependencies. The Node package also consumes WASM, and the docs read the generated tokenizer data. The root pnpm install links the docs to the local Node package.
 
 Nx caches Rust checks, tooling type checks, the WASM files, and the Astro site locally. Cargo owns the shared `target/` directory. Changing the model registry or corpus through an environment override forces fresh Rust tasks. Append `--skip-nx-cache` to rerun a check. Installs, editable builds, benchmarks, version changes, packaging, and uploads always run when requested.
 
@@ -150,17 +150,17 @@ For a regular release, start a branch from the latest `main` with full Git histo
 npx nx run litetok-workspace:prepare-release 0.0.2 --output-style=static
 ```
 
-The command calls the version phase of [Nx Release](https://nx.dev/docs/guides/nx-release/programmatic-api). The workspace has one version in Cargo. Its [version action](tools/version-actions.mts) runs Cargo and npm in a temporary checkout, verifies the result, and gives Nx the five changed files. The preview lists the PyPI project, six npm packages, and six Rust crates. Use the output to draft the release notes. Once the preview looks right, write the changes to the release branch.
+The command calls the version phase of [Nx Release](https://nx.dev/docs/guides/nx-release/programmatic-api). The workspace has one version in Cargo. Its [version action](tools/version-actions.mts) updates the Cargo and Node files in a temporary checkout, verifies the result, and gives Nx the four changed files. The preview lists the PyPI project, six npm packages, and six Rust crates. Use the output to draft the release notes. Once the preview looks right, write the changes to the release branch.
 
 ```sh
 npx nx run litetok-workspace:prepare-release 0.0.2 --output-style=static --write
-git diff -- Cargo.toml Cargo.lock bindings/node/package.json bindings/node/package-lock.json bindings/node/native.js
+git diff -- Cargo.toml Cargo.lock bindings/node/package.json bindings/node/native.js
 npx nx run litetok-workspace:check
 ```
 
-The command updates the workspace version and exact local pins, refreshes the Cargo lockfile, and updates the Node manifest, lockfile, and version checks in the generated native loader. Python inherits the workspace version through maturin. Neither mode commits, tags, or publishes anything.
+The command updates the workspace version and exact local pins, refreshes the Cargo lockfile, and updates the Node manifest and version checks in the generated native loader. Python inherits the workspace version through maturin. Neither mode commits, tags, or publishes anything.
 
-Open a PR with those five files. [Check](.github/workflows/check.yaml) runs workspace checks and tests the Python wheels and npm packages on Linux, macOS, and Windows. Review the artifacts before merging. [Docs](.github/workflows/doc.yaml) builds Astro on documentation changes and deploys the generated site to GitHub Pages from `main`.
+Open a PR with those four files. [Check](.github/workflows/check.yaml) runs workspace checks and tests the Python wheels and npm packages on Linux, macOS, and Windows. Review the artifacts before merging. [Docs](.github/workflows/doc.yaml) builds Astro on documentation changes and deploys the generated site to GitHub Pages from `main`.
 
 The [release catalog](.github/scripts/catalog.mts) maps each native target to a hosted runner. The planner checks it against the napi-rs targets and reads the tool versions from mise. Linux x64 runs `litetok-node:pack` to build both entries and test them together. The other runners run `litetok-node:pack-native`. Only the publish jobs receive registry credentials. They use the tested npm tarballs and wheels, and Cargo publishes the verified crates from the tagged commit.
 

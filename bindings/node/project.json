@@ -3,14 +3,12 @@
   "name": "litetok-node",
   "implicitDependencies": ["litetok-wasm"],
   "targets": {
-    "install": { "command": "npm --prefix bindings/node ci" },
     "build:wasm": {
-      "dependsOn": ["install"],
       "cache": true,
-      "inputs": ["rust", "nodeRuntime", "^default", "{projectRoot}/build-wasm.js", "{projectRoot}/package*.json"],
+      "inputs": ["rust", "nodeRuntime", "^default", "{projectRoot}/build-wasm.js", "{projectRoot}/package.json", "{workspaceRoot}/pnpm-lock.yaml"],
       "outputs": ["{projectRoot}/litetok.wasm", "{projectRoot}/wasm-bytes.js"]
     },
-    "build:node": { "dependsOn": ["install"], "cache": false },
+    "build:node": { "cache": false },
     "build": { "executor": "nx:noop", "dependsOn": ["build:wasm", "build:node"] },
     "test": { "dependsOn": ["build"] },
     "bench": { "dependsOn": ["build"] },

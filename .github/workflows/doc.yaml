@@ -30,8 +30,7 @@ jobs:
           version: '2026.11.14'
           cache: false
       - run: mise exec -- pnpm install --frozen-lockfile
-      - run: mise exec -- npm --prefix bindings/node ci
-      - run: mise exec -- npm --prefix bindings/node run build:wasm
+      - run: mise exec -- pnpm --filter litetok run build:wasm
       - run: mise exec -- pnpm --filter litetok-docs run test
       - run: mise exec -- pnpm --filter litetok-docs run build --base /litetok
       - run: test -s docs/dist/index.html

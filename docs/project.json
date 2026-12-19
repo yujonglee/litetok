@@ -13,7 +13,6 @@
     "bench": { "outputs": ["{projectRoot}/data/bench.json"] },
     "microbench": { "outputs": ["{projectRoot}/data/microbench.json"] },
     "size": {
-      "dependsOn": [{ "projects": ["litetok-node"], "target": "install" }],
       "outputs": ["{projectRoot}/data/size.json"]
     }
   }

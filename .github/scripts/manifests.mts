@@ -6,7 +6,8 @@ import { z } from 'zod'
 import { type Crate, crates, platforms, Version } from './catalog.mts'
 
 export const loader = 'bindings/node/native.js'
-export const files = ['Cargo.toml', 'Cargo.lock', 'bindings/node/package.json', 'bindings/node/package-lock.json', loader]
+export const nodeManifest = 'bindings/node/package.json'
+export const files = ['Cargo.toml', 'Cargo.lock', nodeManifest, loader]
 
 const Cargo = z.looseObject({
   workspace: z.looseObject({
@@ -19,7 +20,6 @@ const Node = z.looseObject({
   version: Version,
   napi: z.looseObject({ targets: z.array(z.string()) }),
 })
-const NodeLock = z.object({ version: Version, packages: z.object({ '': z.object({ version: Version }) }) })
 const Python = z.object({
   project: z.object({
     name: z.literal('litetok'),
@@ -40,12 +40,9 @@ export function manifests(root = '.') {
   const { version } = cargo.workspace.package
   for (const name of crates) assert.equal(pin(cargo, name).version, '=' + version, 'Unexpected workspace pin for ' + name)
 
-  const node = Node.parse(JSON.parse(read('bindings/node/package.json')))
+  const node = Node.parse(JSON.parse(read(nodeManifest)))
   assert.equal(node.version, version, 'npm and Cargo versions must match')
   assert.deepEqual(node.napi.targets.toSorted(), platforms.map(p => p.triple).sort(), 'Unexpected native targets')
-  const lock = NodeLock.parse(JSON.parse(read('bindings/node/package-lock.json')))
-  assert.equal(lock.version, version)
-  assert.equal(lock.packages[''].version, version)
   Python.parse(parse(read('bindings/python/pyproject.toml')))
   const binding = read(loader)
   const versions = [...binding.matchAll(/bindingPackageVersion !== '([^']+)'/g)]
