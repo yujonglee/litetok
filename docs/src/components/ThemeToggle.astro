@@ -3,24 +3,40 @@ import { cn } from '@litetok/ui/lib/utils';
 import { Moon, Sun } from 'lucide-react';
 import type { ComponentProps } from 'react';
 
-export type Props = Omit<ComponentProps<'button'>, 'children' | 'type'>;
+export type Props = Omit<ComponentProps<'div'>, 'children'>;
 
 const { className, ...props } = Astro.props;
 ---
 <theme-toggle class="inline-flex">
-  <button
-    type="button"
+  <div
+    role="group"
     data-slot="theme-toggle"
-    aria-label="Toggle color theme"
+    aria-label="Color theme"
     class={cn(
-      'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:size-9',
+      'inline-flex h-7 items-center rounded-full bg-muted p-0.5 sm:h-10 sm:p-1',
       className,
     )}
     {...props}
   >
-    <Sun aria-hidden="true" className="hidden size-4 dark:block" />
-    <Moon aria-hidden="true" className="block size-4 dark:hidden" />
-  </button>
+    <button
+      type="button"
+      data-theme-option="light"
+      aria-label="Light mode"
+      aria-pressed="true"
+      class="grid size-6 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-xs transition-colors sm:size-8 dark:bg-transparent dark:text-muted-foreground dark:shadow-none dark:hover:text-foreground"
+    >
+      <Sun aria-hidden="true" className="size-3.5 sm:size-4" />
+    </button>
+    <button
+      type="button"
+      data-theme-option="dark"
+      aria-label="Dark mode"
+      aria-pressed="false"
+      class="grid size-6 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground sm:size-8 dark:bg-background dark:text-foreground dark:shadow-xs"
+    >
+      <Moon aria-hidden="true" className="size-3.5 sm:size-4" />
+    </button>
+  </div>
 </theme-toggle>
 
 <script is:inline>
@@ -29,34 +45,39 @@ const { className, ...props } = Astro.props;
       'theme-toggle',
       class extends HTMLElement {
         connectedCallback() {
-          this.button = this.querySelector('button');
-          this.onClick = () => this.toggle();
+          this.buttons = Array.from(this.querySelectorAll('button[data-theme-option]'));
+          this.onClick = (event) => {
+            const option = event.currentTarget?.getAttribute('data-theme-option');
+            if (option === 'light' || option === 'dark') this.select(option);
+          };
           this.onThemeChanged = (event) => this.sync(event.detail.resolvedTheme);
-          this.button?.addEventListener('click', this.onClick);
+          for (const button of this.buttons) {
+            button.addEventListener('click', this.onClick);
+          }
           document.addEventListener('theme-changed', this.onThemeChanged);
           this.sync();
         }
 
         disconnectedCallback() {
-          this.button?.removeEventListener('click', this.onClick);
+          for (const button of this.buttons || []) {
+            button.removeEventListener('click', this.onClick);
+          }
           document.removeEventListener('theme-changed', this.onThemeChanged);
         }
 
-        toggle() {
+        select(target) {
           if (!window.theme) return;
-          const current = window.theme.getTheme();
           const defaultTheme = window.theme.getDefaultTheme();
           const systemTheme = window.theme.getSystemTheme();
-          const oppositeSystem = systemTheme === 'dark' ? 'light' : 'dark';
-          const next = defaultTheme === 'auto'
-            ? (current === 'auto' || current === systemTheme ? oppositeSystem : 'auto')
-            : (current === 'dark' || (current === 'auto' && systemTheme === 'dark') ? 'light' : 'dark');
+          const next = defaultTheme === 'auto' && target === systemTheme ? 'auto' : target;
           window.theme.setTheme(next);
         }
 
         sync(resolved) {
-          const isDark = resolved ? resolved === 'dark' : document.documentElement.classList.contains('dark');
-          this.button?.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+          const current = resolved || (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+          for (const button of this.buttons || []) {
+            button.setAttribute('aria-pressed', String(button.getAttribute('data-theme-option') === current));
+          }
         }
       },
     );

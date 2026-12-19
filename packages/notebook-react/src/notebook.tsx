@@ -24,7 +24,7 @@ export function Menu({ className, ...props }: ComponentProps<'nav'>) {
 }
 
 export function Actions({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="notebook-actions" className={cn('col-start-3 row-start-1 flex items-center gap-4', icons, className)} {...props} />;
+  return <div data-slot="notebook-actions" className={cn('col-start-3 row-start-1 flex items-center gap-2.5', icons, className)} {...props} />;
 }
 
 export function Toolbar({ className, ...props }: ComponentProps<'div'>) {
