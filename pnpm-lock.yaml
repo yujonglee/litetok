@@ -300,6 +300,9 @@ importers:
       astro:
         specifier: ^7.4.14
         version: 7.5.2(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)
+      astro-seo:
+        specifier: ^1.2.0
+        version: 1.2.0
       litetok:
         specifier: workspace:*
         version: link:../bindings/node
@@ -2598,6 +2601,9 @@ packages:
   ast-types@0.16.3:
     resolution: {integrity: sha512-FvWoWYfSCM6kRxCSH+MGLHIKKGRL6A6AW7Zek2O32REPQRdg131428uRTKMBYAeRd3XXAaHDS60Wpri7CdKDrA==}
     engines: {node: '>=4'}
+
+  astro-seo@1.2.0:
+    resolution: {integrity: sha512-ZqS2ZLKJ9GZwcONho9W95xkGBWuPpikTsMBzjuq/6CKtKUEgMDbSZkoLwoZsmLVq/p52T4z7JwgjC3AtMg7Trg==}
 
   astro@7.5.2:
     resolution: {integrity: sha512-LqQvANKB4lwqc3mJc45R5flT/8P0djALYpJoZTnmb+8SNDgJHkvhB4NeMSjESDy3Pnk4T0LcshjbFYHcnst62g==}
@@ -6444,6 +6450,8 @@ snapshots:
   ast-types@0.16.3:
     dependencies:
       tslib: 2.9.1
+
+  astro-seo@1.2.0: {}
 
   astro@7.5.2(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1):
     dependencies:

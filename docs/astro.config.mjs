@@ -11,6 +11,7 @@ const installed = fontProviders.npm({ remote: false });
 const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
 
 export default defineConfig({
+  site: 'https://yujonglee.github.io',
   integrations: [react(), mdx({ processor: satteri({ mdastPlugins: [codeFences, notebookSections] }) })],
   build: { inlineStylesheets: 'always' },
   fonts: [
