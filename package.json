@@ -3,31 +3,40 @@
   "private": true,
   "packageManager": "pnpm@12.30.1",
   "devDependencies": {
+    "@nx/devkit": "24.1.1",
+    "@types/node": "24.19.5",
+    "@types/semver": "7.8.0",
     "nx": "24.1.1",
     "semver": "7.8.6",
-    "smol-toml": "1.9.0"
+    "smol-toml": "1.9.0",
+    "typescript": "6.0.3"
   },
   "nx": {
     "targets": {
-      "prepare-release": { "command": "node tools/release.mjs" },
-      "tooling": { "command": "node --test tools/*.test.mjs" },
+      "prepare-release": { "command": "node tools/release.mts", "cache": false },
+      "typecheck": {
+        "command": "tsc --noEmit",
+        "cache": true,
+        "inputs": ["{workspaceRoot}/tsconfig.json", "{workspaceRoot}/tools/**/*.mts", "{workspaceRoot}/.github/scripts/**/*.mts", "{workspaceRoot}/pnpm-lock.yaml", "nodeRuntime"]
+      },
+      "tooling": { "dependsOn": ["typecheck"], "command": "node --test tools/*.test.mjs" },
       "fmt": { "command": "cargo fmt --all" },
       "lint": { "command": "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings" },
       "test-default": { "command": "cargo test --locked" },
       "test-all": { "command": "cargo test --locked --workspace" },
+      "check-workspace": { "executor": "nx:noop", "dependsOn": ["tooling", "lint", "test-all"] },
       "check": {
         "executor": "nx:noop",
         "dependsOn": [
-          "tooling",
-          "lint",
-          "test-all",
+          "check-workspace",
           { "projects": ["litetok-node", "litetok-python", "litetok-notebook-core", "litetok-docs"], "target": "test" },
           { "projects": ["litetok-ui", "litetok-notebook", "litetok-notebook-core"], "target": "typecheck" },
           { "projects": ["litetok-docs"], "target": "build" }
         ]
       },
-      "package-crates": { "command": "node .github/scripts/crates.mjs --dry-run" },
-      "publish-crates": { "command": "node .github/scripts/crates.mjs --publish" },
+      "plan-release": { "command": "node .github/scripts/plan.mts", "cache": false },
+      "package-crates": { "command": "node .github/scripts/crates.mts --dry-run", "cache": false },
+      "publish-crates": { "command": "node .github/scripts/crates.mts --publish", "cache": false },
       "clean": { "command": "cargo clean" }
     }
   }

@@ -1,23 +1,27 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import semver from 'semver'
 import { parse } from 'smol-toml'
-import { names } from '../.github/scripts/packages.mjs'
-import { checkReleaseTag, crates, unpublished } from '../.github/scripts/crates.mjs'
+import { checkReleaseTag, crates, names, platforms } from '../.github/scripts/catalog.mts'
+import { unpublished } from '../.github/scripts/crates.mts'
+import { plan } from '../.github/scripts/plan.mts'
+import { pendingTarballs } from '../.github/scripts/publish.mts'
 
 function checkout(t) {
   const dir = mkdtempSync(join(tmpdir(), 'litetok-test-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   execFileSync('git', ['clone', '--quiet', '--local', '--no-hardlinks', '.', dir])
+  symlinkSync(resolve('node_modules'), join(dir, 'node_modules'), 'junction')
+  appendFileSync(join(dir, '.git/info/exclude'), '\n/node_modules\n')
   const read = file => readFileSync(join(dir, file), 'utf8')
   const current = parse(read('Cargo.toml')).workspace.package.version
   const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: dir, encoding: 'utf8', stdio: 'pipe' })
-  const release = (...args) => run(process.execPath, resolve('tools/release.mjs'), ...args)
+  const release = (...args) => run(process.execPath, 'tools/release.mts', ...args)
   return { dir, read, run, release, current, next: semver.inc(current, 'patch') }
 }
 
@@ -40,7 +44,7 @@ test('preview lists all packages and leaves the checkout and tags unchanged', t 
   assert.equal(run('git', 'tag'), tags)
 })
 
-test('only a matching tag push can publish Rust crates in Actions', () => {
+test('only a matching tag push can publish Rust and npm in Actions', () => {
   const tag = { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/tags/v1.2.3' }
   checkReleaseTag('1.2.3', tag)
   assert.throws(() => checkReleaseTag('1.2.4', tag), /Tag must match/)
@@ -48,6 +52,61 @@ test('only a matching tag push can publish Rust crates in Actions', () => {
   for (const event of ['pull_request', 'workflow_dispatch']) {
     assert.throws(() => checkReleaseTag('1.2.3', { ...tag, GITHUB_EVENT_NAME: event }), /tag push/)
   }
+})
+
+test('the planner only accepts merged tags and explicit PyPI requests on main', () => {
+  const pr = { GITHUB_EVENT_NAME: 'pull_request' }
+  const fail = () => assert.fail('Unexpected ancestry check')
+  const { version, matrix } = plan(pr, fail)
+  assert.deepEqual(matrix.include.map(job => job.target), platforms.map(p => p.target))
+  assert.equal(matrix.include.filter(job => job.task === 'pack').length, 1)
+  const tag = { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/tags/v' + version }
+  assert.throws(() => plan(tag, () => { throw new Error('unmerged') }), /unmerged/)
+  assert.equal(plan(tag, () => {}).version, version)
+  assert.throws(() => plan({ ...tag, GITHUB_REF: 'refs/heads/main' }, fail), /Tag must match/)
+  const manual = { GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main', CONFIRM: version }
+  assert.equal(plan(manual, fail).version, version)
+  assert.throws(() => plan({ ...manual, CONFIRM: semver.inc(version, 'patch') }, fail), /Confirm/)
+  assert.throws(() => plan({ ...manual, GITHUB_REF: tag.GITHUB_REF }, fail), /Confirm/)
+  assert.throws(() => plan({ GITHUB_EVENT_NAME: 'pull_request_target' }, fail), /Unexpected/)
+})
+
+test('npm retries verify the whole batch and keep the main tarball last', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'litetok-npm-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const version = '1.2.3'
+  const archive = name => join(dir, name + '-' + version + '.tgz')
+  const native = names.slice(0, -1)
+  for (const name of names) {
+    const cwd = join(dir, name)
+    const root = join(cwd, 'package')
+    mkdirSync(root, { recursive: true })
+    const main = name.replace('litetok-', 'litetok.') + '.node'
+    const fields = name === 'litetok'
+      ? { optionalDependencies: Object.fromEntries(native.map(n => [n, version])) }
+      : { main }
+    const files = name === 'litetok'
+      ? ['litetok.wasm', 'wasm-bytes.js', 'native.js', 'node.js', 'wasm.js', 'index.d.ts']
+      : [main]
+    for (const file of files) writeFileSync(join(root, file), name)
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ name, version, ...fields }))
+    execFileSync('tar', ['-czf', archive(name), 'package'], { cwd })
+  }
+  const missing = () => new Response(null, { status: 404 })
+  const complete = url => {
+    const file = archive(new URL(url).pathname.split('/')[1])
+    const integrity = 'sha512-' + createHash('sha512').update(readFileSync(file)).digest('base64')
+    return Response.json({ dist: { integrity } })
+  }
+  const fresh = await pendingTarballs(dir, version, missing)
+  assert.deepEqual(fresh, names.map(archive))
+  assert.equal(fresh.at(-1), archive('litetok'))
+  assert.deepEqual(await pendingTarballs(dir, version, complete), [])
+  const partial = url => url.includes(native[0]) ? complete(url) : missing()
+  assert.deepEqual(await pendingTarballs(dir, version, partial), fresh.slice(1))
+  const conflict = url => url.includes('/litetok/') ? Response.json({ dist: { integrity: 'different' } }) : missing()
+  await assert.rejects(pendingTarballs(dir, version, conflict), /different contents/)
+  await assert.rejects(pendingTarballs(dir, version, () => new Response(null, { status: 503 })), /Could not verify/)
 })
 
 test('Rust retries skip matching archives and keep new crates and versions in the release', async () => {
@@ -99,6 +158,7 @@ test('writing updates inherited versions, exact pins, and both lockfiles togethe
   assert.equal(npm.packages[''].version, next)
   assert.equal(JSON.parse(read('bindings/node/package.json')).version, next)
   assert.equal(run('git', 'rev-parse', 'HEAD'), head)
+  assert.equal(run('git', 'diff', '--cached', '--name-only'), '')
 
   for (const name of names.slice(0, -1)) {
     const path = join(dir, 'bindings/node/node_modules', name)
@@ -130,7 +190,7 @@ test('the release planner passes the same tool versions to hosted and container 
   const dir = mkdtempSync(join(tmpdir(), 'litetok-plan-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const output = join(dir, 'output')
-  execFileSync('python', ['.github/scripts/plan.py'], {
+  execFileSync(process.execPath, ['.github/scripts/plan.mts'], {
     env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_OUTPUT: output },
   })
   const line = readFileSync(output, 'utf8').split('\n').find(row => row.startsWith('tools='))

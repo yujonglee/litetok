@@ -215,6 +215,15 @@ importers:
 
   .:
     devDependencies:
+      '@nx/devkit':
+        specifier: 24.1.1
+        version: 24.1.1(nx@24.1.1(typescript@6.0.3))
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
+      '@types/semver':
+        specifier: 7.8.0
+        version: 7.8.0
       nx:
         specifier: 24.1.1
         version: 24.1.1(typescript@6.0.3)
@@ -224,6 +233,9 @@ importers:
       smol-toml:
         specifier: 1.9.0
         version: 1.9.0
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
 
   docs:
     dependencies:
@@ -1133,6 +1145,11 @@ packages:
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
 
+  '@nx/devkit@24.1.1':
+    resolution: {integrity: sha512-tjCi/nz6ehYAq826lzwUYCLwJh7pCJXWtUr/RpVMsnmtauqDLoO7tTyXA13UXnyjwA4I6B8TjGs0g4hhAGHHhQ==}
+    peerDependencies:
+      nx: '>= 23 <= 25 || ^24.0.0-0'
+
   '@nx/nx-darwin-arm64@24.1.1':
     resolution: {integrity: sha512-pITPlb6nxUdLx6XpYumYLS217IS8GYh+qvXSfEvfaq2wf6WwBKfcT3NrKEsAV/mFLw1EOMsXQoHRfklyyLHb9Q==}
     cpu: [arm64]
@@ -1621,6 +1638,9 @@ packages:
 
   '@types/react@19.3.4':
     resolution: {integrity: sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==}
+
+  '@types/semver@7.8.0':
+    resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
 
   '@types/unist@3.0.3':
     resolution: {integrity: sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q==}
@@ -4311,6 +4331,15 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.5
 
+  '@nx/devkit@24.1.1(nx@24.1.1(typescript@6.0.3))':
+    dependencies:
+      ejs: 5.0.1
+      minimatch: 11.0.8
+      nx: 24.1.1(typescript@6.0.3)
+      semver: 7.8.6
+      tslib: 2.9.1
+      yargs-parser: 21.1.1
+
   '@nx/nx-darwin-arm64@24.1.1':
     optional: true
 
@@ -4676,6 +4705,8 @@ snapshots:
   '@types/react@19.3.4':
     dependencies:
       csstype: 3.2.4
+
+  '@types/semver@7.8.0': {}
 
   '@types/unist@3.0.3': {}
 

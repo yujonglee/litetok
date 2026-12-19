@@ -3,18 +3,13 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { metadata } from '../../tools/cargo.mts'
+import { checkReleaseTag, crates, stable } from './catalog.mts'
 
-export const crates = [
-  'litetok-registry', 'litetok-core', 'litetok-runtime', 'litetok-napi', 'litetok-pyo3', 'litetok',
-]
+type Crate = typeof crates[number]
 
-export function checkReleaseTag(version, env) {
-  assert.equal(env.GITHUB_EVENT_NAME, 'push', 'Rust publishing requires a tag push')
-  assert.equal(env.GITHUB_REF, 'refs/tags/v' + version, 'Tag must match the crate version')
-}
-
-export async function unpublished(version, archive, request = fetch) {
-  const pending = []
+export async function unpublished(version: string, archive: (name: Crate) => Buffer, request = fetch) {
+  const pending: Crate[] = []
   for (const name of crates) {
     const response = await request('https://index.crates.io/li/te/' + name, { signal: AbortSignal.timeout(30000) })
     if (response.status === 404) {
@@ -39,23 +34,23 @@ export async function unpublished(version, archive, request = fetch) {
 
 if (import.meta.main) {
   const [, , mode] = process.argv
-  assert(process.argv.length === 3 && ['--dry-run', '--publish'].includes(mode))
-  const { packages, target_directory } = JSON.parse(execFileSync('cargo', [
-    'metadata', '--locked', '--no-deps', '--format-version', '1',
-  ]))
-  const version = packages.find(pkg => pkg.name === 'litetok').version
+  assert(process.argv.length === 3 && (mode === '--dry-run' || mode === '--publish'))
+  const { packages, target_directory } = metadata()
+  const version = packages.find(pkg => pkg.name === 'litetok')?.version
+  stable(version)
+  const publishable = packages.filter(pkg => pkg.publish === null || pkg.publish.includes('crates-io'))
+  assert.deepEqual(new Set(publishable.map(pkg => pkg.name)), new Set(crates), 'Review the public crate list')
   for (const name of crates) {
-    const pkg = packages.find(pkg => pkg.name === name)
-    assert(pkg && pkg.version === version && (pkg.publish === null || pkg.publish.includes('crates-io')),
-      `Expected publishable ${name}@${version}`)
+    assert.equal(publishable.find(pkg => pkg.name === name)?.version, version, `Expected ${name}@${version}`)
   }
-  const cargo = (command, names, ...options) => execFileSync('cargo', [
+  const cargo = (command: 'package' | 'publish', names: readonly Crate[], ...options: string[]) => execFileSync('cargo', [
     command, '--locked', '--registry', 'crates-io', ...names.flatMap(name => ['-p', name]), ...options,
   ], { stdio: 'inherit' })
   if (mode === '--dry-run') {
     cargo('publish', crates, '--dry-run')
   } else {
-    if (process.env.GITHUB_ACTIONS) checkReleaseTag(version, process.env)
+    assert(!process.env.NX_DRY_RUN, 'Cannot upload in a dry run')
+    if (process.env.CI || process.env.GITHUB_ACTIONS) checkReleaseTag(version, process.env)
     cargo('package', crates, '--no-verify')
     const pending = await unpublished(version, name =>
       readFileSync(join(target_directory, 'package', `${name}-${version}.crate`)))
