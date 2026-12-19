@@ -1,54 +1,54 @@
 ---
-import { Braces, ChevronDown, Code, Folder, KeyRound, ListTree, Play, Plus, ScanEye, Search, SquareTerminal, Table, TextSearch } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import * as Notebook from '@litetok/notebook-react/notebook';
+import { modelSizes } from '../../data/models';
+import { requestReports, tokenizerReports } from '../../data/reports';
+import { NotebookRail, type TokenizerSummary } from './NotebookRail';
+import { NotebookStatusbar } from './NotebookStatusbar';
+import { NotebookToolbar } from './NotebookToolbar';
+import { Scratchpad } from './Scratchpad';
 
-// Compose the header and metadata with slots. The toolbar, rail, and statusbar
-// slots replace the decorative defaults with the caller's own controls.
+// Compose the header and metadata with slots or props. The toolbar, rail, and
+// statusbar slots let consumers replace the default interactive controls.
 export type Props = Omit<ComponentProps<typeof Notebook.Root>, 'children'> & {
   /** Text at the end of the default status bar. */
   status?: string;
+  /** Metadata strings shown centered in the default status bar. */
+  metadata?: readonly string[];
 };
 
-const { status, ...props } = Astro.props;
-const hasMetadata = Astro.slots.has('metadata');
+const { status, metadata = [], ...props } = Astro.props;
+
+const mapeByName = new Map<string, number>([
+  ...tokenizerReports.map((report) => [report.tokenizer, report.test.all.mape * 100] as const),
+  ...requestReports.map((report) => [report.model, report.test.all.mape * 100] as const),
+]);
+
+const tokenizers: readonly TokenizerSummary[] = modelSizes.map((model) => ({
+  name: model.name,
+  bytes: model.bytes,
+  mapePercent: mapeByName.get(model.name) ?? null,
+}));
 ---
 <Notebook.Root {...props}>
   <slot name="header" />
   <slot name="toolbar">
-    <Notebook.Toolbar aria-hidden="true">
-      <Notebook.ToolbarItem className="gap-2 bg-surface"><Search />Commands</Notebook.ToolbarItem>
-      <Notebook.ToolbarItem><Plus />Code<ChevronDown className="size-3.5 text-muted-foreground" /></Notebook.ToolbarItem>
-      <Notebook.ToolbarItem><Plus />Text</Notebook.ToolbarItem>
-      <Notebook.ToolbarItem><Play />Run all<ChevronDown className="size-3.5 text-muted-foreground" /></Notebook.ToolbarItem>
-    </Notebook.Toolbar>
+    <NotebookToolbar client:load />
   </slot>
 
   <Notebook.Body>
     <slot name="rail">
-      <Notebook.Rail aria-hidden="true">
-        <ListTree /><TextSearch /><Code /><ScanEye /><KeyRound /><Folder /><Table />
-      </Notebook.Rail>
+      <NotebookRail client:load tokenizers={tokenizers} />
     </slot>
     <Notebook.Canvas tabIndex={0}>
-      <Notebook.Content><slot /></Notebook.Content>
+      <Notebook.Content>
+        <slot />
+        <Scratchpad client:load />
+      </Notebook.Content>
     </Notebook.Canvas>
   </Notebook.Body>
 
   <slot name="statusbar">
-    <Notebook.Statusbar>
-      <Notebook.StatusbarItem aria-hidden="true"><Braces />Variables</Notebook.StatusbarItem>
-      <Notebook.StatusbarItem aria-hidden="true"><SquareTerminal />Terminal</Notebook.StatusbarItem>
-      {hasMetadata && (
-        <Notebook.StatusbarItem className="flex-1 flex-wrap justify-center gap-x-5 gap-y-0.5 font-mono text-xs text-subtle-foreground max-lg:order-last max-lg:basis-full">
-          <slot name="metadata" />
-        </Notebook.StatusbarItem>
-      )}
-      {status && (
-        <Notebook.StatusbarItem className={hasMetadata ? 'ml-auto font-mono text-xs lg:ml-0' : 'ml-auto font-mono text-xs'}>
-          <span aria-hidden="true" class="size-1.5 rounded-full bg-chart-3"></span>{status}
-        </Notebook.StatusbarItem>
-      )}
-    </Notebook.Statusbar>
+    <NotebookStatusbar client:load metadata={metadata} status={status} />
   </slot>
 </Notebook.Root>
