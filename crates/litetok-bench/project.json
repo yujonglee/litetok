@@ -1,0 +1,7 @@
+{
+  "name": "litetok-bench",
+  "targets": {
+    "bench": { "command": "cargo run --locked --release -p litetok-bench -- --rounds 3" },
+    "criterion": { "command": "cargo bench --locked -p litetok-bench --bench count --" }
+  }
+}

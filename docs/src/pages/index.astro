@@ -9,8 +9,13 @@ type Metrics = Record<typeof bands[number] | 'all', { n: number; mape: number }>
 interface Report { tokenizer: string; test: Metrics; test_chars_per_4: Metrics }
 interface RequestReport { model: string; test: Metrics }
 const files = import.meta.glob<Report | RequestReport>('../../../crates/litetok-registry/tokenizers/*/generated/report.json', { eager: true, import: 'default' });
+const directories = new Map(Object.entries(files).map(([path, report]) => [report, path.split('/').at(-3)!]));
 const requestReports = Object.values(files).filter((r): r is RequestReport => 'model' in r);
 const reports = Object.values(files).filter((r): r is Report => 'tokenizer' in r).sort((a, b) => a.tokenizer.localeCompare(b.tokenizer));
+const models = [...reports, ...requestReports].map(report => ({
+  name: 'model' in report ? report.model : report.tokenizer,
+  directory: directories.get(report)!,
+}));
 const accuracy = reports.map(r => ({
   name: r.tokenizer,
   values: bands.map(band => 100 * r.test[band].mape),
@@ -172,7 +177,7 @@ const inline = loadRows.find(r => r.rps === peakRps && r.name === labels.litetok
     </section>
 
 
-    <ModelSize tokenizers={[...reports.map(r => r.tokenizer), ...requestReports.map(r => r.model)]} />
+    <ModelSize tokenizers={models} />
 
     <footer class="my-10 border-t border-border pt-6">
       <h2 class="text-2xl font-semibold tracking-tight">Measurement notes</h2>

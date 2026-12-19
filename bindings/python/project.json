@@ -1,0 +1,10 @@
+{
+  "name": "litetok-python",
+  "targets": {
+    "build": { "command": "cd bindings/python && maturin develop --locked --release" },
+    "test": {
+      "dependsOn": ["build"],
+      "command": "python -c \"import litetok; assert litetok.Tokenizer('llama3').count_estimate('Hello, world!') > 0\""
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "litetok-train",
+  "targets": {
+    "train": { "command": "cargo run --locked --release -p litetok-train -- tokenizer" }
+  }
+}

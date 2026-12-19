@@ -1,0 +1,10 @@
+{
+  "name": "litetok-docs",
+  "implicitDependencies": ["litetok-registry"],
+  "targets": {
+    "install": { "command": "npm --prefix docs ci" },
+    "build": { "dependsOn": ["install"] },
+    "dev": { "dependsOn": ["install"], "continuous": true },
+    "bench": { "dependsOn": ["install"] }
+  }
+}

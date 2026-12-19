@@ -1,0 +1,10 @@
+{
+  "name": "litetok-node",
+  "implicitDependencies": ["litetok-wasm"],
+  "targets": {
+    "install": { "command": "npm --prefix bindings/node ci" },
+    "build": { "dependsOn": ["install"] },
+    "test": { "dependsOn": ["build"] },
+    "bench": { "dependsOn": ["build"] }
+  }
+}

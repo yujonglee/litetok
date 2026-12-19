@@ -1,0 +1,32 @@
+name: Workspace tooling
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/tooling.yml
+      - tools/**
+      - docs/**
+      - crates/litetok-registry/tokenizers/**
+      - Cargo.lock
+      - nx.json
+      - package*.json
+      - '**/project.json'
+      - '**/Cargo.toml'
+      - '**/package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  tooling:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx nx run litetok-workspace:tooling
+      - run: npx nx run litetok-docs:build
