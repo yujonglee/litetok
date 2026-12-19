@@ -113,11 +113,10 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--artifacts", type=Path, default=ROOT / "target/size")
     source.add_argument("--run-id", type=int, help="Download the artifacts from a Check run for the docs")
-    parser.add_argument("--docs", action="store_true", help="Include locked comparisons and refresh docs/data/size.json")
-    parser.add_argument("--update-locks", action="store_true", help="Resolve comparison dependencies again")
+    parser.add_argument("--docs", action="store_true", help="Measure comparisons and refresh docs/data/size.json")
     args = parser.parse_args()
-    if (args.update_locks or args.run_id) and not args.docs:
-        parser.error("--update-locks and --run-id require --docs")
+    if args.run_id and not args.docs:
+        parser.error("--run-id requires --docs")
     config = tomllib.loads((HERE / "size.toml").read_text())
     arch = {"x86_64": "x64", "aarch64": "arm64"}.get(platform.machine())
     if (config["target"] != f"{sys.platform}-{arch}-gnu" or platform.libc_ver()[0] != "glibc"
@@ -137,7 +136,7 @@ def main():
     summarize(report)
     if args.docs:
         from comparisons import compare
-        report["packages"].extend(compare(config["comparisons"], args.update_locks))
+        report["packages"].extend(compare(config["comparisons"]))
         (ROOT / "docs/data/size.json").write_text(json.dumps(report, indent=2) + "\n")
 
 

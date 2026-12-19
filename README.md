@@ -212,7 +212,9 @@ gh run list --workflow check.yaml --status success
 npx nx run litetok-docs:size --run-id="$CHECK_RUN_ID"
 ```
 
-The refresh installs each comparison separately from [locked dependencies](tools/size/locks). Append `--update-locks` to resolve versions again after editing the manifest. Downloads sum the selected archives once each. Installed bytes sum regular files in a fresh install, including package metadata, excluding npm's generated lock index, symlinks and Python bytecode. npm lifecycle scripts are disabled. Runtime downloads such as vocabularies are outside the measurement.
+Each refresh installs the comparison packages separately. The manifest pins their top-level versions. npm and pip resolve their dependencies at refresh time, so sizes can change between snapshots.
+
+Downloads sum the selected archives once each. Installed bytes sum regular files in a fresh install, including package metadata, excluding npm's generated lock index, symlinks and Python bytecode. npm lifecycle scripts are disabled. Runtime downloads such as vocabularies are outside the measurement.
 
 To reproduce the CI gate locally, put the Check artifact directories `npm-tarballs/` and `wheel-linux-x64-gnu/` under `target/size/` and run `python tools/size/measure.py`.
 
