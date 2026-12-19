@@ -1,39 +1,48 @@
 //! Lenient UTF-8 decoding.
 
-/// Decodes one scalar value at `i`. Invalid, truncated, overlong and surrogate sequences return
-/// the lead byte as its own value with size 1.
-#[inline]
-pub(super) fn decode_utf8(s: &[u8], i: usize) -> (u32, usize) {
+use super::class::{feature_class_2byte, feature_class_3byte, feature_class_4byte, LATIN_OTHER};
+
+/// Decodes and classifies one non-ASCII scalar value at `i` with lead byte `b >= 0x80`.
+/// Invalid, truncated, overlong and surrogate sequences return `(b as u32, 1, LATIN_OTHER)`.
+#[inline(always)]
+pub(super) fn decode_non_ascii(s: &[u8], i: usize, b: u8) -> (u32, usize, u8) {
     let n = s.len();
-    let c = s[i] as u32;
-    let cont = |j: usize| s[j] & 0xC0 == 0x80;
-    let low = |j: usize| (s[j] & 0x3F) as u32;
-    if c < 0x80 {
-        (c, 1)
-    } else if c & 0xE0 == 0xC0 {
-        if i + 1 >= n || !cont(i + 1) || c < 0xC2 {
-            return (c, 1);
+    if b < 0xE0 {
+        if b >= 0xC2 && i + 1 < n {
+            let c1 = s[i + 1] ^ 0x80;
+            if c1 < 0x40 {
+                let cp = (((b & 0x1F) as u32) << 6) | (c1 as u32);
+                return (cp, 2, feature_class_2byte(cp));
+            }
         }
-        (((c & 0x1F) << 6) | low(i + 1), 2)
-    } else if c & 0xF0 == 0xE0 {
-        if i + 2 >= n || !cont(i + 1) || !cont(i + 2) {
-            return (c, 1);
+        (b as u32, 1, LATIN_OTHER)
+    } else if b < 0xF0 {
+        if i + 2 < n {
+            let c1 = s[i + 1] ^ 0x80;
+            let c2 = s[i + 2] ^ 0x80;
+            if (c1 | c2) < 0x40 {
+                let cp = (((b & 0x0F) as u32) << 12) | ((c1 as u32) << 6) | (c2 as u32);
+                if cp >= 0x800 && (cp & 0xF800) != 0xD800 {
+                    return (cp, 3, feature_class_3byte(cp));
+                }
+            }
         }
-        let u = ((c & 0x0F) << 12) | (low(i + 1) << 6) | low(i + 2);
-        if u < 0x800 || (0xD800..=0xDFFF).contains(&u) {
-            return (c, 1);
-        }
-        (u, 3)
-    } else if c & 0xF8 == 0xF0 {
-        if i + 3 >= n || !cont(i + 1) || !cont(i + 2) || !cont(i + 3) {
-            return (c, 1);
-        }
-        let u = ((c & 0x07) << 18) | (low(i + 1) << 12) | (low(i + 2) << 6) | low(i + 3);
-        if !(0x10000..=0x10FFFF).contains(&u) {
-            return (c, 1);
-        }
-        (u, 4)
+        (b as u32, 1, LATIN_OTHER)
     } else {
-        (c, 1)
+        if b <= 0xF4 && i + 3 < n {
+            let c1 = s[i + 1] ^ 0x80;
+            let c2 = s[i + 2] ^ 0x80;
+            let c3 = s[i + 3] ^ 0x80;
+            if (c1 | c2 | c3) < 0x40 {
+                let cp = (((b & 0x07) as u32) << 18)
+                    | ((c1 as u32) << 12)
+                    | ((c2 as u32) << 6)
+                    | (c3 as u32);
+                if (0x10000..=0x10FFFF).contains(&cp) {
+                    return (cp, 4, feature_class_4byte(cp));
+                }
+            }
+        }
+        (b as u32, 1, LATIN_OTHER)
     }
 }
