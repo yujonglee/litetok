@@ -1,5 +1,5 @@
 import { z } from 'astro/zod';
-import raw from '../../bench.json';
+import raw from '../../data/bench.json';
 
 const count = z.number().int().nonnegative();
 const positive = z.number().positive();

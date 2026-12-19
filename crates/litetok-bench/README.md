@@ -164,15 +164,15 @@ Process CPU includes all threads and the simulated work. `cpu_pct_one_core` is 1
 
 ## Refresh the docs snapshots
 
-- `npx nx run litetok-docs:microbench` captures the fixed regression suite as local Criterion wall times in `docs/microbench.json`. Capture checks group membership and medians before replacing the snapshot.
-- `npx nx run litetok-docs:size` measures package artifacts separately.
-- `npx nx run litetok-docs:bench` captures native comparisons in `docs/bench.json` on a quiet host with the inputs below.
+- `npx nx run litetok-docs:microbench` captures the fixed regression suite as local Criterion wall times in `docs/data/microbench.json`. Capture checks group membership and medians before replacing the snapshot.
+- `npx nx run litetok-docs:size` writes package measurements to `docs/data/size.json`.
+- `npx nx run litetok-docs:bench` captures native comparisons in `docs/data/bench.json` on a quiet host with the inputs below.
 
 The script builds the stable and nightly release binaries, reads the registry-pinned Llama 3 tokenizer from the training cache, and runs the engines sequentially. Set `LITETOK_BENCH_MODEL` to use another local copy of that same tokenizer.json. The script verifies its SHA-256 before measuring.
 
 The held-out run reads the training corpus in `crates/litetok-train/data/corpus/` or the local directory in `LITETOK_CORPUS`. Only aggregate measurements are published.
 
-The resulting `docs/bench.json` holds individual rounds, engine versions, host details and workload settings. The scheduled-load comparison uses a single simulated worker. `npm --prefix docs run build` renders the snapshot alongside the shipped accuracy reports and model sizes.
+The resulting `docs/data/bench.json` holds individual rounds, engine versions, host details and workload settings. The scheduled-load comparison uses a single simulated worker. `npm --prefix docs run build` renders the snapshot alongside the shipped accuracy reports and model sizes.
 
 ## SIMD feature extraction
 
