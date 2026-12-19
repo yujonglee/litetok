@@ -1,0 +1,80 @@
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from check_corpus import check
+from collect_corpus import document_line
+
+
+def document(split):
+    return dict(source=split, domain="example", split=split, samples=[["excerpt", split]])
+
+
+class CorpusTest(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name)
+        self.train = self.directory / "a.jsonl"
+        self.train.write_bytes(document_line(document("train")))
+        self.other = self.directory / "b.jsonl"
+        splits = ("test", "calibration", "validation")
+        self.other.write_bytes(b"".join(document_line(document(s)) for s in splits))
+
+    def test_formatter_preserves_text_and_is_idempotent(self):
+        doc = document("train")
+        doc["samples"] = [["title", "  한글\n\t "], ["excerpt", "a, b: c"]]
+        raw = json.dumps(dict(reversed(doc.items())), separators=(",", ":")).encode()
+        self.train.write_bytes(raw)
+        with self.assertRaisesRegex(ValueError, "a.jsonl:1: .*fmt-corpus"):
+            check(self.directory)
+        self.assertEqual(self.train.read_bytes(), raw)
+        check(self.directory, write=True)
+        expected = (json.dumps(doc, ensure_ascii=False) + "\n").encode()
+        self.assertEqual(self.train.read_bytes(), expected)
+        check(self.directory, write=True)
+        self.assertEqual(self.train.read_bytes(), expected)
+        check(self.directory)
+
+    def test_bad_record_prevents_all_writes(self):
+        raw = self.train.read_bytes().replace(b"\n", b"\r\n")
+        self.train.write_bytes(raw)
+        valid = self.other.read_bytes()
+        duplicate = valid.replace(b"{", b'{"source":"discarded",', 1)
+        for bad in (valid + b"\n", valid + b"\xff\n", valid + b"{", duplicate):
+            with self.subTest(bad=bad):
+                self.other.write_bytes(bad)
+                with self.assertRaisesRegex(ValueError, r"b\.jsonl:\d+:"):
+                    check(self.directory, write=True)
+                self.assertEqual(self.train.read_bytes(), raw)
+                self.assertEqual(self.other.read_bytes(), bad)
+
+    def test_schema(self):
+        for patch in (
+            {"source": " "},
+            {"domain": None},
+            {"extra": True},
+            {"split": "legacy_short"},
+            {"samples": []},
+            {"samples": ["ab"]},
+            {"samples": [["kind", "text", 1]]},
+            {"samples": [["", "text"]]},
+            {"samples": [["kind", "\t"]]},
+        ):
+            with self.subTest(patch=patch):
+                self.train.write_text(json.dumps(document("train") | patch) + "\n")
+                with self.assertRaisesRegex(ValueError, "a.jsonl:1:"):
+                    check(self.directory, write=True)
+
+    def test_duplicates_report_both_files(self):
+        for patch in ({"source": "test"}, {"samples": [["title", "  TeST\n"]]}):
+            with self.subTest(patch=patch):
+                self.train.write_bytes(document_line(document("train") | patch))
+                with self.assertRaisesRegex(ValueError, "b.jsonl:1.*duplicate .*a.jsonl:1"):
+                    check(self.directory)
+
+    def test_missing_split(self):
+        self.train.unlink()
+        with self.assertRaisesRegex(ValueError, "missing splits: train"):
+            check(self.directory)

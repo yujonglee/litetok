@@ -1,6 +1,12 @@
 {
   "name": "litetok-train",
   "targets": {
+    "check-corpus": {
+      "command": "python crates/litetok-train/scripts/check_corpus.py",
+      "cache": true,
+      "inputs": ["{projectRoot}/data/corpus/*.jsonl", "{projectRoot}/scripts/*.py", { "runtime": "python --version" }]
+    },
+    "fmt-corpus": { "command": "python crates/litetok-train/scripts/check_corpus.py --write", "cache": false },
     "train": { "command": "cargo run --locked --release -p litetok-train -- tokenizer" }
   }
 }
