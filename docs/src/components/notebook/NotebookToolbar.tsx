@@ -14,6 +14,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -100,17 +101,19 @@ export function NotebookToolbar() {
               <ChevronDown aria-hidden="true" className="size-3.5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="min-w-60">
-              <DropdownMenuLabel>Insert code cell</DropdownMenuLabel>
-              {codeTemplates.map((template) => (
-                <DropdownMenuItem
-                  key={template.id}
-                  onClick={() => addCodeCell(template.code, template.label)}
-                  className="flex flex-col items-start gap-0.5 py-1.5"
-                >
-                  <span className="font-medium text-foreground">{template.label}</span>
-                  <span className="text-xs text-muted-foreground">{template.description}</span>
-                </DropdownMenuItem>
-              ))}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Insert code cell</DropdownMenuLabel>
+                {codeTemplates.map((template) => (
+                  <DropdownMenuItem
+                    key={template.id}
+                    onClick={() => addCodeCell(template.code, template.label)}
+                    className="flex flex-col items-start gap-0.5 py-1.5"
+                  >
+                    <span className="font-medium text-foreground">{template.label}</span>
+                    <span className="text-xs text-muted-foreground">{template.description}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

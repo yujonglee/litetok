@@ -121,7 +121,7 @@ function TokenInspectorPanel() {
   }, []);
 
   const byteLength = useMemo(() => new TextEncoder().encode(text).length, [text]);
-  const charLength = text.length;
+  const charLength = useMemo(() => Array.from(text).length, [text]);
 
   const estimates = useMemo(() => {
     if (!wasm) return [];
@@ -155,8 +155,8 @@ function TokenInspectorPanel() {
           className="min-h-20 resize-y bg-card font-mono text-xs"
         />
         <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-          <span>{charLength} chars</span>
-          <span>{byteLength} UTF-8 bytes</span>
+          <span>{charLength === 1 ? '1 char' : `${charLength} chars`}</span>
+          <span>{byteLength === 1 ? '1 UTF-8 byte' : `${byteLength} UTF-8 bytes`}</span>
           <span>{Math.max(0, Math.round(charLength / 4))} chars÷4</span>
         </div>
       </div>
