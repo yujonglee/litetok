@@ -1,0 +1,222 @@
+---
+import snapshot from '../../size.json';
+
+const { litetok, npm, pypi } = snapshot;
+
+const formatBytes = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
+
+const baseBytes = litetok.npmUnpackedBytes;
+const ratio = (bytes: number) => `${Math.round(bytes / baseBytes)}×`;
+
+const items = [
+  { label: 'litetok · WASM (gzip)', ecosystem: 'WASM', bytes: litetok.wasmGzipBytes, isLitetok: true, note: 'gzip level 9' },
+  { label: 'litetok · WASM (raw)', ecosystem: 'WASM', bytes: litetok.wasmBytes, isLitetok: true, note: 'binaryen-optimized' },
+  { label: `litetok@${litetok.version} (npm unpacked)`, ecosystem: 'npm', bytes: litetok.npmUnpackedBytes, isLitetok: true, note: `${formatBytes(litetok.npmTarballBytes)} tarball` },
+  { label: `litetok · Node native (${litetok.platform})`, ecosystem: 'Node', bytes: litetok.nativeBytes, isLitetok: true, note: `${formatBytes(litetok.nativeGzipBytes)} gzip` },
+  ...npm.map(pkg => ({
+    label: `${pkg.name}@${pkg.version}`,
+    ecosystem: 'npm',
+    bytes: pkg.unpackedBytes,
+    isLitetok: false,
+    note: `${ratio(pkg.unpackedBytes)} litetok npm`,
+  })),
+  ...pypi.map(pkg => ({
+    label: `${pkg.name}@${pkg.version} (PyPI wheel)`,
+    ecosystem: 'PyPI',
+    bytes: pkg.wheelBytes,
+    isLitetok: false,
+    note: 'excl. runtime vocab',
+  })),
+];
+
+const chartData = {
+  labels: items.map(item => item.label),
+  valuesKb: items.map(item => Number((item.bytes / 1024).toFixed(2))),
+  isLitetok: items.map(item => item.isLitetok),
+};
+
+const largestNpm = npm.at(-1)!;
+const smallestNpm = npm[0]!;
+---
+<section id="package-size" aria-labelledby="package-size-title" class="panel mt-5">
+  <h2 id="package-size-title">Package &amp; artifact size</h2>
+  <p class="subtitle">
+    litetok ships 104 bytes of weights per tokenizer with no vocabulary table. Compare local release artifacts against npm and PyPI tokenizers.
+  </p>
+
+  <div class="min-w-0" data-size-chart data-chart={JSON.stringify(chartData)}>
+    <div class="chart-controls" hidden>
+      <fieldset class="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <legend class="sr-only">Scale for package size chart</legend>
+        <label class="layer-label">
+          <input type="radio" name="package-size-scale" value="logarithmic" checked />
+          Log scale (1 KB → 100 MB)
+        </label>
+        <label class="layer-label">
+          <input type="radio" name="package-size-scale" value="linear" />
+          Linear scale (0 → 50 MB)
+        </label>
+      </fieldset>
+    </div>
+    <div class="relative my-4 h-96 sm:h-[26rem]" hidden>
+      <canvas class="max-w-full font-sans text-xs text-muted-foreground" role="img" aria-label="Package and artifact size comparison in kilobytes. Exact values follow in the data table."></canvas>
+    </div>
+    <p class="chart-note">
+      <code>litetok.wasm</code> is <strong>{formatBytes(litetok.wasmBytes)}</strong> raw (<strong>{formatBytes(litetok.wasmGzipBytes)}</strong> gzipped),
+      and the full npm package is <strong>{formatBytes(litetok.npmUnpackedBytes)}</strong> unpacked ({formatBytes(litetok.npmTarballBytes)} tarball) —
+      <strong>{ratio(smallestNpm.unpackedBytes)}</strong> smaller than <code>{smallestNpm.name}</code> and{' '}
+      <strong>{ratio(largestNpm.unpackedBytes)}</strong> smaller than <code>{largestNpm.name}</code>.
+    </p>
+    <details class="chart-values">
+      <summary>View exact package sizes</summary>
+      <div class="overflow-x-auto">
+        <table>
+          <caption class="sr-only">Measured package and artifact sizes</caption>
+          <thead>
+            <tr>
+              <th scope="col">Artifact / package</th>
+              <th scope="col">Target</th>
+              <th scope="col">Size</th>
+              <th scope="col">Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map(item => (
+              <tr>
+                <th scope="row" class="font-mono font-normal">{item.label}</th>
+                <td>{item.ecosystem}</td>
+                <td>{formatBytes(item.bytes)}</td>
+                <td>{item.note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+</section>
+
+<script>
+  import { Chart, BarController, BarElement, CategoryScale, LinearScale, LogarithmicScale, Tooltip, type ChartOptions } from 'chart.js';
+  Chart.register(BarController, BarElement, CategoryScale, LinearScale, LogarithmicScale, Tooltip);
+
+  function formatKb(kb: number) {
+    if (kb < 1024) return `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB`;
+    return `${(kb / 1024).toFixed(kb >= 10240 ? 1 : 2)} MB`;
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-size-chart]')) {
+    const canvas = root.querySelector('canvas')!;
+    const payload: { labels: string[]; valuesKb: number[]; isLitetok: boolean[] } = JSON.parse(root.dataset.chart!);
+    const radios = root.querySelectorAll<HTMLInputElement>('input[name="package-size-scale"]');
+    root.querySelector<HTMLElement>('.chart-controls')!.hidden = false;
+    canvas.parentElement!.hidden = false;
+
+    let scaleType: 'logarithmic' | 'linear' = 'logarithmic';
+
+    function colorsFromTheme() {
+      const style = getComputedStyle(canvas);
+      const token = (name: string) => style.getPropertyValue(name).trim();
+      const litetokColor = token('--chart-1') || token('--primary');
+      const otherColor = token('--chart-2') || token('--muted-foreground');
+      return payload.isLitetok.map(flag => (flag ? litetokColor : otherColor));
+    }
+
+    function optionsFromTheme(): ChartOptions<'bar'> {
+      const style = getComputedStyle(canvas);
+      const token = (name: string) => style.getPropertyValue(name).trim();
+      const border = { color: token('--border') };
+      const font = { family: style.fontFamily, size: parseFloat(style.fontSize) };
+      const ticks = { color: style.color, font };
+
+      return {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        scales: {
+          y: {
+            grid: { display: false },
+            border,
+            ticks,
+          },
+          x: scaleType === 'logarithmic'
+            ? {
+                type: 'logarithmic',
+                min: 1,
+                max: 100_000,
+                border,
+                grid: { color: border.color },
+                ticks: {
+                  ...ticks,
+                  callback(value) {
+                    const n = Number(value);
+                    if ([1, 10, 100, 1000, 10000, 100000].includes(n)) {
+                      return n < 1000 ? `${n} KB` : `${n / 1000} MB`;
+                    }
+                    return '';
+                  },
+                },
+              }
+            : {
+                type: 'linear',
+                beginAtZero: true,
+                border,
+                grid: { color: border.color },
+                ticks: {
+                  ...ticks,
+                  maxTicksLimit: 6,
+                  callback: value => formatKb(Number(value)),
+                },
+              },
+        },
+        plugins: {
+          tooltip: {
+            titleFont: font,
+            bodyFont: font,
+            backgroundColor: token('--tooltip'),
+            titleColor: token('--tooltip-foreground'),
+            bodyColor: token('--tooltip-foreground'),
+            callbacks: {
+              label: item => formatKb(Number(item.parsed.x)),
+            },
+          },
+        },
+      };
+    }
+
+    const chart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: payload.labels,
+        datasets: [{
+          data: payload.valuesKb,
+          backgroundColor: colorsFromTheme(),
+          borderRadius: 3,
+          barThickness: 16,
+        }],
+      },
+      options: optionsFromTheme(),
+    });
+
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      chart.data.datasets[0].backgroundColor = colorsFromTheme();
+      chart.options = optionsFromTheme();
+      chart.update();
+    });
+    document.fonts.ready.then(() => chart.update());
+
+    for (const radio of radios) {
+      radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        scaleType = radio.value === 'linear' ? 'linear' : 'logarithmic';
+        chart.options = optionsFromTheme();
+        chart.update();
+      });
+    }
+  }
+</script>

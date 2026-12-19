@@ -58,13 +58,14 @@ LITETOK_BENCH_TOKENIZER=llama3 LITETOK_BENCH_MODEL="$PWD/$model" \
 
 Use `LITETOK_BENCH_ENGINE=tokie` with the same file to benchmark Tokie. The CLI below handles first-pass cache behavior, process CPU and scheduled arrivals.
 
-## Continuous benchmarks with CodSpeed
+## Continuous benchmarks
 
-The Criterion benchmarks also run on [CodSpeed](https://app.codspeed.io/yujonglee/litetok) for every pull request and every push to `main`, from `.github/workflows/codspeed.yaml`. CodSpeed measures them in CPU simulation, which counts instructions and memory accesses, so results stay stable on shared CI machines. Its pull request report flags the benchmarks that changed. `count` runs with its defaults: litetok and `cl100k_base`. `api` covers exact counting with `cl100k_base` and `o200k_base` at 1 KiB and 16 KiB, the `claude-sonnet-5-5` request estimator, and a 16-message chat with OpenAI framing.
+The Criterion suites run on every pull request and every push to `main` from `.github/workflows/bench.yaml`. The workflow builds `litetok-bench` once with `--no-default-features --features litetok` (skipping the third-party comparison engines) and runs CPU simulation and memory instrumentation on `ubuntu-24.04` via CodSpeed. `count` runs with its defaults: litetok and `cl100k_base`. `api` covers exact counting with `cl100k_base` and `o200k_base` at 1 KiB and 16 KiB, the `claude-sonnet-5-5` request estimator, a 16-message chat with OpenAI framing, and ASCII/Latin-1/CJK text shapes at 1 KiB and 16 KiB to isolate the SIMD ASCII fast path from multibyte UTF-8.
 
-To run them locally, install the [`codspeed` CLI](https://codspeed.io/docs/cli) and `cargo-codspeed`, then run:
+To refresh the docs snapshot locally or run the instrumented CI runner locally:
 
 ```sh
+npx nx run litetok-docs:microbench
 npx nx run litetok-bench:codspeed
 ```
 

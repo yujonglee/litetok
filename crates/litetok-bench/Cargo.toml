@@ -6,7 +6,8 @@ publish = false
 
 [features]
 default = ["engines"]
-engines = ["dep:litetok", "dep:tokenizers", "dep:tokie", "dep:tiktoken-rs"]
+litetok = ["dep:litetok"]
+engines = ["litetok", "dep:tokenizers", "dep:tokie", "dep:tiktoken-rs"]
 
 [[bin]]
 name = "litetok-bench"
@@ -32,7 +33,7 @@ serde.workspace = true
 [[bench]]
 name = "count"
 harness = false
-required-features = ["engines"]
+required-features = ["litetok"]
 
 [[bench]]
 name = "api"

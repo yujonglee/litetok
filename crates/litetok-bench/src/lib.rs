@@ -1,5 +1,5 @@
 //! Shared measurement loop for native token counters.
-#[cfg(feature = "engines")]
+#[cfg(feature = "litetok")]
 pub mod engines;
 mod error;
 mod workload;

@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "measuredAt": "2026-12-19T08:31:15.192Z",
+  "litetok": {
+    "version": "0.3.0",
+    "platform": "linux-x64",
+    "wasmBytes": 10031,
+    "wasmGzipBytes": 4770,
+    "npmTarballBytes": 21733,
+    "npmUnpackedBytes": 68195,
+    "nativeBytes": 702344,
+    "nativeGzipBytes": 294669
+  },
+  "npm": [
+    {
+      "name": "@huggingface/transformers",
+      "version": "4.3.2",
+      "unpackedBytes": 9990867,
+      "fileCount": 1372
+    },
+    {
+      "name": "js-tiktoken",
+      "version": "1.0.21",
+      "unpackedBytes": 22432828,
+      "fileCount": 32
+    },
+    {
+      "name": "tiktoken",
+      "version": "1.0.22",
+      "unpackedBytes": 23587949,
+      "fileCount": 57
+    },
+    {
+      "name": "gpt-tokenizer",
+      "version": "4.1.2",
+      "unpackedBytes": 28088397,
+      "fileCount": 1563
+    },
+    {
+      "name": "tokenizers",
+      "version": "1.0.0",
+      "unpackedBytes": 45100664,
+      "fileCount": 17
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tiktoken",
+      "version": "0.14.0",
+      "wheelBytes": 1206869,
+      "filename": "tiktoken-0.14.0-cp310-cp310-manylinux_2_28_x86_64.whl"
+    },
+    {
+      "name": "tokenizers",
+      "version": "1.0.0",
+      "wheelBytes": 1991576,
+      "filename": "tokenizers-1.0.0-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+    },
+    {
+      "name": "gigatoken",
+      "version": "0.11.0",
+      "wheelBytes": 5415971,
+      "filename": "gigatoken-0.11.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+    }
+  ]
+}

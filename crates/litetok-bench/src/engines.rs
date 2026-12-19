@@ -1,4 +1,6 @@
-use crate::{model_path, Counter, Error, Result};
+#[cfg(feature = "engines")]
+use crate::model_path;
+use crate::{Counter, Error, Result};
 use std::path::Path;
 
 pub fn load(engine: &str, name: &str, model: Option<&Path>) -> Result<Counter> {
@@ -11,6 +13,7 @@ pub fn load(engine: &str, name: &str, model: Option<&Path>) -> Result<Counter> {
             let tokenizer = litetok::Tokenizer::from_name(name)?;
             Box::new(move |s| Ok(tokenizer.count_estimate(s)))
         }
+        #[cfg(feature = "engines")]
         "tiktoken" => {
             let tokenizer = match name {
                 "cl100k_base" => tiktoken_rs::cl100k_base().map_err(Error::engine)?,
@@ -19,6 +22,7 @@ pub fn load(engine: &str, name: &str, model: Option<&Path>) -> Result<Counter> {
             };
             Box::new(move |s| Ok(tokenizer.count_ordinary(s)))
         }
+        #[cfg(feature = "engines")]
         "hf" => {
             let mut tokenizer =
                 tokenizers::Tokenizer::from_file(model_path(model)?).map_err(Error::engine)?;
@@ -33,6 +37,7 @@ pub fn load(engine: &str, name: &str, model: Option<&Path>) -> Result<Counter> {
                     .len())
             })
         }
+        #[cfg(feature = "engines")]
         "tokie" => {
             let mut tokenizer =
                 tokie::Tokenizer::from_json(model_path(model)?).map_err(Error::engine)?;

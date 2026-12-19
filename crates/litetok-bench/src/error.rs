@@ -12,7 +12,7 @@ pub enum Error {
     Args(#[from] pico_args::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
-    #[cfg(feature = "engines")]
+    #[cfg(feature = "litetok")]
     #[error(transparent)]
     Litetok(#[from] litetok::Error),
     /// A third-party engine failed to load or count.

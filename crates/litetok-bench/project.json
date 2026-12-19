@@ -3,6 +3,6 @@
   "targets": {
     "bench": { "command": "cargo run --locked --release -p litetok-bench -- --rounds 3" },
     "criterion": { "command": "cargo bench --locked -p litetok-bench --bench count --" },
-    "codspeed": { "command": "cargo codspeed build -m simulation -p litetok-bench --locked && codspeed run -m simulation -- cargo codspeed run -p litetok-bench" }
+    "codspeed": { "command": "cargo codspeed build -m simulation -m memory -p litetok-bench --no-default-features --features litetok --locked && codspeed run -m simulation,memory -- cargo codspeed run -p litetok-bench" }
   }
 }
