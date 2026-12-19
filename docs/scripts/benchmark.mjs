@@ -12,7 +12,16 @@ import { measureGrowing } from './growing.mjs';
 process.chdir(fileURLToPath(new URL('../..', import.meta.url)));
 const tokenizer = 'llama3';
 const source = parse(readFileSync(`crates/litetok-registry/tokenizers/${tokenizer}/tokenizer.toml`, 'utf8')).source;
-const model = process.env.LITETOK_BENCH_MODEL ?? `crates/litetok-train/cache/${source.sha256}`;
+function readOption(flag, envName, description) {
+  const index = process.argv.indexOf(flag);
+  const value = (index >= 0 ? process.argv[index + 1] : undefined) ?? process.env[envName];
+  if (!value) {
+    throw new Error(`Missing ${description}. Pass ${flag} <path> or set ${envName}.`);
+  }
+  return value;
+}
+
+const model = readOption('--model', 'LITETOK_BENCH_MODEL', `tokenizer.json matching sha256 ${source.sha256}`);
 if (createHash('sha256').update(readFileSync(model)).digest('hex') !== source.sha256)
   throw new Error(`Expected the registry-pinned ${tokenizer} tokenizer.json`);
 
@@ -95,7 +104,7 @@ const report = JSON.parse(
 );
 // Same order and digest as litetok-dataset: documents sorted by the SHA-256 of their source.
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
-const corpusDir = process.env.LITETOK_CORPUS ?? 'crates/litetok-train/data/corpus';
+const corpusDir = readOption('--corpus', 'LITETOK_CORPUS', 'held-out corpus directory');
 const lines = readdirSync(corpusDir)
   .filter((name) => name.endsWith('.jsonl'))
   .flatMap((name) => readFileSync(resolve(corpusDir, name), 'utf8').split('\n'))

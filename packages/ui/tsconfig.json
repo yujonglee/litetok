@@ -7,10 +7,7 @@
     "jsx": "react-jsx",
     "skipLibCheck": true,
     "strict": true,
-    "noEmit": true,
-    "paths": {
-      "@litetok/ui/*": ["./src/*"]
-    }
+    "noEmit": true
   },
   "include": ["."],
   "exclude": ["node_modules", "dist"]

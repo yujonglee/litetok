@@ -48,5 +48,49 @@
       "git": { "stageChanges": false, "commit": false, "tag": false, "push": false }
     },
     "changelog": { "workspaceChangelog": false }
+  },
+  "conformance": {
+    "rules": [
+      {
+        "rule": "@nx/conformance/enforce-project-boundaries",
+        "options": {
+          "depConstraints": [
+            { "sourceTag": "scope:core", "onlyDependOnProjectsWithTags": ["scope:core"] },
+            {
+              "sourceTag": "scope:training",
+              "onlyDependOnProjectsWithTags": ["scope:training", "scope:core"],
+              "notDependOnProjectsWithTags": ["type:facade", "type:bridge"]
+            },
+            { "sourceTag": "scope:bench", "onlyDependOnProjectsWithTags": ["scope:bench", "type:facade"] },
+            { "sourceTag": "scope:bindings", "onlyDependOnProjectsWithTags": ["scope:bindings", "scope:core"] },
+            { "sourceTag": "scope:ui", "onlyDependOnProjectsWithTags": ["scope:ui"] },
+            { "sourceTag": "scope:notebook", "onlyDependOnProjectsWithTags": ["scope:notebook", "scope:ui"] },
+            {
+              "sourceTag": "scope:docs",
+              "onlyDependOnProjectsWithTags": ["scope:docs", "scope:notebook", "scope:ui", "scope:bindings", "type:data"],
+              "notDependOnProjectsWithTags": ["scope:training", "scope:bench"]
+            },
+            { "sourceTag": "scope:workspace", "onlyDependOnProjectsWithTags": ["*"] },
+            { "sourceTag": "type:data", "onlyDependOnProjectsWithTags": ["type:data"] },
+            { "sourceTag": "type:core", "onlyDependOnProjectsWithTags": ["type:core", "type:data"] },
+            { "sourceTag": "type:bridge", "onlyDependOnProjectsWithTags": ["type:core"] },
+            { "sourceTag": "type:facade", "onlyDependOnProjectsWithTags": ["type:core", "type:bridge"] },
+            { "sourceTag": "type:binding", "onlyDependOnProjectsWithTags": ["type:facade", "type:bridge"] },
+            { "sourceTag": "type:ui", "onlyDependOnProjectsWithTags": ["type:ui", "type:core"] },
+            { "sourceTag": "runtime:nostd", "onlyDependOnProjectsWithTags": ["runtime:nostd"] },
+            {
+              "sourceTag": "runtime:isomorphic",
+              "onlyDependOnProjectsWithTags": ["*"],
+              "notDependOnProjectsWithTags": ["runtime:react", "runtime:astro"]
+            },
+            {
+              "sourceTag": "runtime:react",
+              "onlyDependOnProjectsWithTags": ["*"],
+              "notDependOnProjectsWithTags": ["runtime:astro"]
+            }
+          ]
+        }
+      }
+    ]
   }
 }
