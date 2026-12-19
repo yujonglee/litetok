@@ -13,6 +13,7 @@ import { ChevronRight } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useId, useState } from 'react';
+import { useIsClient } from 'usehooks-ts';
 import { quickFade } from './motion.tsx';
 
 const column = 'px-3 text-right font-normal first:pl-0 first:text-left';
@@ -52,10 +53,23 @@ function Grid({ display }: { display: TableDisplay }) {
 }
 
 export function TableOutput({ display }: { display: TableDisplay }) {
+  const hydrated = useIsClient();
   const [open, setOpen] = useState(false);
   const panelId = useId();
 
   if (!display.collapsed) return <Grid display={display} />;
+  if (!hydrated) {
+    return (
+      <details data-slot="table-output" className="border-t border-border pt-3">
+        <summary className="w-fit cursor-pointer font-mono text-xs text-subtle-foreground hover:text-foreground">
+          {display.caption}
+        </summary>
+        <div className="pt-3">
+          <Grid display={display} />
+        </div>
+      </details>
+    );
+  }
   return (
     <div data-slot="table-output" className="border-t border-border pt-3">
       <button

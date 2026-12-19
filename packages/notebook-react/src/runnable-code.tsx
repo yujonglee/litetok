@@ -65,12 +65,15 @@ export function RunnableCode({ lang, html, ...runnable }: RunnableProps) {
           fallback={html}
           className="flex-1"
         />
-        <m.div whileTap={{ scale: 0.95 }} transition={snappySpring} className="max-sm:self-end">
-          <Button size="xs" {...control} className="rounded-full px-3 disabled:cursor-progress">
-            <Play className="fill-current" />
-            {running ? 'Running' : 'Run'}
-          </Button>
-        </m.div>
+        <Button
+          size="xs"
+          render={<m.button whileTap={{ scale: 0.95 }} transition={snappySpring} />}
+          {...control}
+          className="rounded-full px-3 disabled:cursor-progress max-sm:self-end"
+        >
+          <Play className="fill-current" />
+          {running ? 'Running' : 'Run'}
+        </Button>
       </div>
       <Outputs outputs={outputs} revision={revision} className="border-t border-border px-4 py-3" />
     </MotionProvider>
