@@ -1,21 +1,61 @@
-import type { ComponentProps } from 'react';
+import { useRef, type ComponentProps } from 'react';
 import * as Cell from './cell.tsx';
 import { CodeEditor } from './code-editor.tsx';
 import { MotionProvider } from './motion.tsx';
 import { Outputs } from './outputs.tsx';
 import { useRunnable, type RunnableProps } from './runnable-code.tsx';
 
-export type CodeCellProps = RunnableProps & Omit<ComponentProps<'section'>, 'children'>;
+export type CodeCellProps = RunnableProps &
+  Omit<ComponentProps<'section'>, 'children'> & {
+    onMoveUp?: () => void;
+    onMoveDown?: () => void;
+    onDelete?: () => void;
+  };
 
-export function CodeCell({ code, lang, html, output, loadKernel, ...props }: CodeCellProps) {
-  const { source, setSource, outputs, revision, control } = useRunnable({ code, output, loadKernel });
+export function CodeCell({
+  code,
+  lang,
+  html,
+  output,
+  loadKernel,
+  cellId,
+  onSourceChange,
+  onMoveUp,
+  onMoveDown,
+  onDelete,
+  id,
+  ...props
+}: CodeCellProps) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const { source, setSource, outputs, revision, reset, control } = useRunnable({
+    code,
+    output,
+    loadKernel,
+    cellId: cellId ?? id,
+    onSourceChange,
+    runOnPending: !onDelete,
+  });
+
+  const focusEditor = () => {
+    const editor =
+      sectionRef.current?.querySelector<HTMLElement>('.cm-content') ??
+      sectionRef.current?.querySelector<HTMLElement>('[data-slot="code-editor"]');
+    editor?.focus();
+  };
 
   return (
     <MotionProvider>
-      <Cell.Root {...props}>
+      <Cell.Root ref={sectionRef} id={id} {...props}>
         <Cell.Gutter />
         <Cell.Body variant="bare">
-          <Cell.Toolbar copyText={source} />
+          <Cell.Toolbar
+            copyText={source}
+            onEdit={focusEditor}
+            onReset={onDelete ? undefined : reset}
+            onDelete={onDelete}
+            onMoveUp={onMoveUp}
+            onMoveDown={onMoveDown}
+          />
           <Cell.Source>
             <Cell.RunButton {...control} />
             <CodeEditor

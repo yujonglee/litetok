@@ -3,11 +3,23 @@
   "include": [".astro/types.d.ts", "**/*"],
   "exclude": ["dist"],
   "compilerOptions": {
+    "noUncheckedIndexedAccess": true,
+    "erasableSyntaxOnly": true,
     "jsx": "react-jsx",
     "jsxImportSource": "react",
     "paths": {
-      "@/*": ["./src/*"],
-      "@litetok/ui/*": ["../packages/ui/src/*"]
+      "@/*": ["./src/*"]
     }
-  }
+  },
+  "references": [
+    {
+      "path": "../packages/ui"
+    },
+    {
+      "path": "../packages/notebook-core"
+    },
+    {
+      "path": "../packages/notebook-react"
+    }
+  ]
 }

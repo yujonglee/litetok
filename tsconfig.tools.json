@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "outDir": "./out-tsc/tools",
+    "tsBuildInfoFile": "./out-tsc/tools/tsconfig.tsbuildinfo"
+  },
+  "include": ["tools/**/*.mts", ".github/scripts/**/*.mts"]
+}

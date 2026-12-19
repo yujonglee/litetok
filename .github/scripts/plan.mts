@@ -22,7 +22,8 @@ export function plan(env: NodeJS.ProcessEnv, onMain: () => void) {
   const { target: sizeTarget } = z
     .object({ target: Platform })
     .parse(parse(readFileSync('tools/size/size.toml', 'utf8')))
-  const sizePlatform = platforms.find((p) => p.target === sizeTarget)!
+  const sizePlatform = platforms.find((p) => p.target === sizeTarget)
+  assert(sizePlatform, `Unknown size target platform: ${sizeTarget}`)
   let builders = [...platforms]
   switch (env.GITHUB_EVENT_NAME) {
     case 'push':

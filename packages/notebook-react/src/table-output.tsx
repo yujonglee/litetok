@@ -35,7 +35,7 @@ function Grid({ display }: { display: TableDisplay }) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {display.rows.map(([head, ...cells], row) => (
+        {display.rows.map(([head = '', ...cells], row) => (
           <TableRow key={row}>
             <TableHead scope="row" className={cn(column, tone(head))}>
               {text(head)}

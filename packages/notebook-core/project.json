@@ -1,3 +1,5 @@
 {
-  "name": "litetok-notebook-core"
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "litetok-notebook-core",
+  "tags": ["scope:notebook", "type:core", "lang:ts", "runtime:isomorphic", "release:private"]
 }

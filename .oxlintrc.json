@@ -1,4 +1,75 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": ["bindings/node/native.js", "bindings/node/native.d.ts", "bindings/node/index.d.ts"]
+  "ignorePatterns": ["bindings/node/native.js", "bindings/node/native.d.ts", "bindings/node/index.d.ts"],
+  "jsPlugins": ["@nx/oxlint/boundaries-plugin"],
+  "rules": {
+    "@nx/enforce-module-boundaries": [
+      "error",
+      {
+        "allow": ["^astro:"],
+        "allowCircularSelfDependency": false,
+        "banTransitiveDependencies": true,
+        "depConstraints": [
+          {
+            "sourceTag": "scope:ui",
+            "onlyDependOnLibsWithTags": ["scope:ui"],
+            "bannedExternalImports": ["astro", "astro/*", "@astrojs/*", "litetok", "litetok/*", "shiki*", "@codemirror/*", "acorn", "satteri"]
+          },
+          {
+            "sourceTag": "scope:notebook",
+            "onlyDependOnLibsWithTags": ["scope:notebook", "scope:ui"],
+            "bannedExternalImports": ["astro", "astro/*", "@astrojs/*", "litetok", "litetok/*"]
+          },
+          {
+            "allSourceTags": ["scope:notebook", "type:core"],
+            "onlyDependOnLibsWithTags": ["type:core"],
+            "allowedExternalImports": ["acorn", "node:*"]
+          },
+          {
+            "sourceTag": "scope:docs",
+            "onlyDependOnLibsWithTags": ["scope:docs", "scope:notebook", "scope:ui", "scope:bindings"]
+          },
+          {
+            "sourceTag": "scope:bindings",
+            "onlyDependOnLibsWithTags": ["scope:bindings"]
+          },
+          {
+            "sourceTag": "scope:workspace",
+            "onlyDependOnLibsWithTags": ["*"]
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "packages/notebook-react/src/code-fence.ts",
+        "packages/notebook-react/src/code-fences.ts",
+        "packages/notebook-react/src/highlight.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": ["react", "react/*", "react-dom*", "@litetok/ui/*"] }]
+      }
+    },
+    {
+      "files": ["bindings/node/index.test.js", "bindings/node/index.test-d.ts", "bindings/node/bench.js"],
+      "rules": {
+        "@nx/enforce-module-boundaries": [
+          "error",
+          {
+            "allow": ["^litetok($|/)"],
+            "allowCircularSelfDependency": false,
+            "banTransitiveDependencies": true,
+            "depConstraints": [
+              {
+                "sourceTag": "scope:bindings",
+                "onlyDependOnLibsWithTags": ["scope:bindings"]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

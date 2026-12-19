@@ -9,3 +9,8 @@ bindings/python/litetok/*.pyd
 /.venv/
 node_modules/
 /.nx/
+/dist/
+out-tsc/
+
+.claude/worktrees
+.claude/settings.local.json

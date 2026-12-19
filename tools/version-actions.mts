@@ -5,12 +5,13 @@ import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import type { Tree } from '@nx/devkit'
 import { VersionActions } from 'nx/release'
-import semver from 'semver'
-import { crates, Version } from '../.github/scripts/catalog.mts'
+import { z } from 'zod'
+import { crates } from '../.github/scripts/catalog.mts'
 import { files, loader, manifests, nodeManifest, pin } from '../.github/scripts/manifests.mts'
+import { parseNextVersion } from './release-version.mts'
 
 export default class WorkspaceVersion extends VersionActions {
-  validManifestFilenames = ['Cargo.toml']
+  validManifestFilenames = ['Cargo.toml', 'package.json']
   override excludeManifestsFromFormatting = true
 
   async readCurrentVersionFromSourceManifest() {
@@ -28,15 +29,19 @@ export default class WorkspaceVersion extends VersionActions {
   }
 
   async updateProjectVersion(tree: Tree, specifier: string) {
+    const { version, source, cargo, node, binding } = manifests()
+    const next = parseNextVersion(specifier, version)
+    const stagedCargo = tree.exists('Cargo.toml') ? tree.read('Cargo.toml', 'utf8') : null
+    if (stagedCargo?.includes(`[workspace.package]\nversion = "${next}"`)) {
+      return []
+    }
+
     const clean = () =>
       assert(
         !execFileSync('git', ['status', '--porcelain', '--', ...files], { encoding: 'utf8' }),
         'Commit or stash pending version file changes first',
       )
     clean()
-    const { version, source, cargo, node, binding } = manifests()
-    const next = Version.parse(specifier)
-    assert(semver.gt(next, version), 'Expected a stable version greater than ' + version)
     const dir = mkdtempSync(join(tmpdir(), 'litetok-release-'))
     try {
       execFileSync('git', ['checkout-index', '--all', '--prefix=' + dir + sep])
@@ -45,7 +50,7 @@ export default class WorkspaceVersion extends VersionActions {
       writeFileSync(
         join(dir, 'Cargo.toml'),
         source
-          .replace('version = "' + version + '"', 'version = "' + next + '"')
+          .replace('[workspace.package]\nversion = "' + version + '"', '[workspace.package]\nversion = "' + next + '"')
           .replaceAll('version = "=' + version + '"', 'version = "=' + next + '"'),
       )
       writeFileSync(
@@ -56,7 +61,10 @@ export default class WorkspaceVersion extends VersionActions {
       )
       execFileSync('cargo', ['update', '--workspace', '--quiet'], { cwd: dir })
       const packagePath = join(dir, nodeManifest)
-      const pkg = JSON.parse(readFileSync(packagePath, 'utf8'))
+      const pkg = z
+        .object({ version: z.string() })
+        .passthrough()
+        .parse(JSON.parse(readFileSync(packagePath, 'utf8')))
       pkg.version = next
       writeFileSync(packagePath, JSON.stringify(pkg, null, 2) + '\n')
       const updated = manifests(dir)

@@ -7,7 +7,9 @@ const claude = 'https://api.anthropic.com/v1/messages/count_tokens';
 const openai = 'https://api.openai.com/v1/responses/input_tokens';
 const text = 'Summarize this paragraph.';
 const lone = [{ role: 'user', content: text }];
-const [model] = requestModels();
+const [firstModel] = requestModels();
+assert(firstModel, 'expected at least one calibrated request model');
+const model = firstModel;
 
 async function post(url: string, body: unknown): Promise<{ readonly status: number; readonly body: unknown }> {
   const response = await fetch(url, { method: 'POST', body: JSON.stringify(body) });

@@ -1,4 +1,5 @@
 import { cn } from '@litetok/ui/lib/utils';
+import { X } from 'lucide-react';
 import type { ComponentProps } from 'react';
 
 const icons = "[&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
@@ -72,6 +73,8 @@ export function Actions({ className, ...props }: ComponentProps<'div'>) {
 export function Toolbar({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
+      role="toolbar"
+      aria-label="Notebook actions"
       data-slot="notebook-toolbar"
       className={cn(
         'mx-3 flex flex-wrap items-center gap-1 rounded-3xl bg-muted px-2 py-1.5 text-sm font-medium whitespace-nowrap sm:mx-4',
@@ -92,6 +95,28 @@ export function ToolbarItem({ className, ...props }: ComponentProps<'span'>) {
   );
 }
 
+export type ToolbarButtonProps = ComponentProps<'button'> & {
+  active?: boolean;
+};
+
+export function ToolbarButton({ active, className, type = 'button', ...props }: ToolbarButtonProps) {
+  return (
+    <button
+      type={type}
+      data-slot="notebook-toolbar-button"
+      data-state={active ? 'open' : 'closed'}
+      className={cn(
+        'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-foreground transition-colors',
+        'hover:bg-surface data-[state=open]:bg-surface data-popup-open:bg-surface',
+        'disabled:pointer-events-none disabled:opacity-50',
+        icons,
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export function Body({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
@@ -105,11 +130,101 @@ export function Body({ className, ...props }: ComponentProps<'div'>) {
 export function Rail({ className, ...props }: ComponentProps<'aside'>) {
   return (
     <aside
+      aria-label="Notebook tools"
       data-slot="notebook-rail"
       className={cn(
-        'flex h-fit gap-5 rounded-full bg-muted text-muted-foreground max-md:w-fit max-md:px-5 max-md:py-2.5 md:flex-col md:px-3 md:py-5 [&_svg]:size-5',
+        'flex h-fit shrink-0 items-center gap-1.5 rounded-full bg-muted p-1.5 text-muted-foreground max-md:w-fit max-md:overflow-x-auto md:flex-col md:p-2 [&_svg]:size-5',
         className,
       )}
+      {...props}
+    />
+  );
+}
+
+export type RailButtonProps = ComponentProps<'button'> & {
+  active?: boolean;
+};
+
+export function RailButton({ active = false, className, type = 'button', ...props }: RailButtonProps) {
+  return (
+    <button
+      type={type}
+      data-slot="notebook-rail-button"
+      data-state={active ? 'open' : 'closed'}
+      aria-pressed={active}
+      className={cn(
+        'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors',
+        'hover:bg-surface hover:text-foreground',
+        'data-[state=open]:bg-primary/15 data-[state=open]:text-primary',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export type PanelProps = ComponentProps<'aside'> & {
+  open?: boolean;
+};
+
+export function Panel({ open = true, className, ...props }: PanelProps) {
+  return (
+    <aside
+      data-slot="notebook-panel"
+      data-state={open ? 'open' : 'closed'}
+      hidden={!open}
+      className={cn(
+        'flex min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-3xl border border-border bg-surface text-foreground max-md:max-h-80 md:w-80',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function PanelHeader({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="notebook-panel-header"
+      className={cn('flex items-center justify-between gap-2 border-b border-border px-4 py-3', className)}
+      {...props}
+    />
+  );
+}
+
+export function PanelTitle({ className, ...props }: ComponentProps<'h2'>) {
+  return (
+    <h2
+      data-slot="notebook-panel-title"
+      className={cn('truncate text-sm font-semibold tracking-tight text-foreground', className)}
+      {...props}
+    />
+  );
+}
+
+export function PanelClose({ className, type = 'button', children, ...props }: ComponentProps<'button'>) {
+  return (
+    <button
+      type={type}
+      data-slot="notebook-panel-close"
+      aria-label="Close panel"
+      className={cn(
+        'grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+        icons,
+        className,
+      )}
+      {...props}
+    >
+      {children ?? <X aria-hidden="true" />}
+    </button>
+  );
+}
+
+export function PanelBody({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="notebook-panel-body"
+      className={cn('min-h-0 flex-1 overflow-y-auto p-3 text-sm', className)}
       {...props}
     />
   );
@@ -135,12 +250,79 @@ export function Content({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
+export type DrawerProps = ComponentProps<'section'> & {
+  open?: boolean;
+};
+
+export function Drawer({ open = true, className, ...props }: DrawerProps) {
+  return (
+    <section
+      data-slot="notebook-drawer"
+      data-state={open ? 'open' : 'closed'}
+      hidden={!open}
+      className={cn(
+        'mx-3 mb-2 flex max-h-64 min-h-40 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground sm:mx-4',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function DrawerHeader({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="notebook-drawer-header"
+      className={cn('flex items-center justify-between gap-2 border-b border-border px-4 py-2', className)}
+      {...props}
+    />
+  );
+}
+
+export function DrawerTitle({ className, ...props }: ComponentProps<'h2'>) {
+  return (
+    <h2
+      data-slot="notebook-drawer-title"
+      className={cn('flex items-center gap-2 text-xs font-semibold tracking-tight text-foreground', icons, className)}
+      {...props}
+    />
+  );
+}
+
+export function DrawerClose({ className, type = 'button', children, ...props }: ComponentProps<'button'>) {
+  return (
+    <button
+      type={type}
+      data-slot="notebook-drawer-close"
+      aria-label="Close drawer"
+      className={cn(
+        'grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+        icons,
+        className,
+      )}
+      {...props}
+    >
+      {children ?? <X aria-hidden="true" />}
+    </button>
+  );
+}
+
+export function DrawerBody({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="notebook-drawer-body"
+      className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-2.5 text-xs', className)}
+      {...props}
+    />
+  );
+}
+
 export function Statusbar({ className, ...props }: ComponentProps<'footer'>) {
   return (
     <footer
       data-slot="notebook-statusbar"
       className={cn(
-        'flex flex-wrap items-center gap-x-6 gap-y-1 px-5 pb-3 text-sm whitespace-nowrap text-muted-foreground',
+        'flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-3 text-sm whitespace-nowrap text-muted-foreground sm:px-5',
         className,
       )}
       {...props}
@@ -151,5 +333,28 @@ export function Statusbar({ className, ...props }: ComponentProps<'footer'>) {
 export function StatusbarItem({ className, ...props }: ComponentProps<'span'>) {
   return (
     <span data-slot="notebook-statusbar-item" className={cn('flex items-center gap-2', icons, className)} {...props} />
+  );
+}
+
+export type StatusbarButtonProps = ComponentProps<'button'> & {
+  active?: boolean;
+};
+
+export function StatusbarButton({ active = false, className, type = 'button', ...props }: StatusbarButtonProps) {
+  return (
+    <button
+      type={type}
+      data-slot="notebook-statusbar-button"
+      data-state={active ? 'open' : 'closed'}
+      aria-pressed={active}
+      className={cn(
+        'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-muted-foreground transition-colors',
+        'hover:bg-muted hover:text-foreground',
+        'data-[state=open]:bg-primary/10 data-[state=open]:text-primary',
+        icons,
+        className,
+      )}
+      {...props}
+    />
   );
 }
