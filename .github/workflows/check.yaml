@@ -34,7 +34,7 @@ jobs:
           cache: false
       - run: mise exec -- pnpm install --frozen-lockfile
       - run: mise exec -- npx nx run litetok-workspace:check-workspace --output-style=static
-      - run: mise exec -- npx nx run-many -t test typecheck -p litetok-ui litetok-notebook litetok-notebook-core --output-style=static
+      - run: mise exec -- npx nx run-many -t test typecheck -p litetok-ui litetok-notebook-react litetok-notebook-core --output-style=static
       - if: github.event_name != 'workflow_dispatch'
         run: mise exec -- npx nx run litetok-workspace:package-crates --output-style=static
 

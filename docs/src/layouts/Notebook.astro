@@ -1,12 +1,12 @@
 ---
 import '../styles/notebook.css';
 import { Font } from 'astro:assets';
-import * as Notebook from '@litetok/notebook/notebook';
-import Frame from '@litetok/notebook/frame';
-import ThemeManager from '@litetok/notebook/theme-manager';
-import ThemeToggle from '@litetok/notebook/theme-toggle';
+import * as Notebook from '@litetok/notebook-react/notebook';
 import { Star } from 'lucide-react';
 import { siNpm, siPypi, siRust } from 'simple-icons';
+import ThemeManager from '../components/ThemeManager.astro';
+import ThemeToggle from '../components/ThemeToggle.astro';
+import Frame from '../components/notebook/Frame.astro';
 import { bench } from '../data/bench';
 
 interface Props {

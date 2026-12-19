@@ -18,7 +18,7 @@
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.0",
-    "@litetok/notebook": "workspace:*",
+    "@litetok/notebook-react": "workspace:*",
     "@litetok/notebook-core": "workspace:*",
     "@litetok/ui": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
