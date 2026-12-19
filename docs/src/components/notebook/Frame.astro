@@ -6,13 +6,11 @@ import * as Notebook from '@litetok/notebook-react/notebook';
 // Compose the header and metadata with slots. The toolbar, rail, and statusbar
 // slots replace the decorative defaults with the caller's own controls.
 export type Props = Omit<ComponentProps<typeof Notebook.Root>, 'children'> & {
-  /** Label for the decorative runtime indicator in the default toolbar. */
-  runtime?: string;
   /** Text at the end of the default status bar. */
   status?: string;
 };
 
-const { runtime, status, ...props } = Astro.props;
+const { status, ...props } = Astro.props;
 const hasMetadata = Astro.slots.has('metadata');
 ---
 <Notebook.Root {...props}>
@@ -23,11 +21,6 @@ const hasMetadata = Astro.slots.has('metadata');
       <Notebook.ToolbarItem><Plus />Code<ChevronDown className="size-3.5 text-muted-foreground" /></Notebook.ToolbarItem>
       <Notebook.ToolbarItem><Plus />Text</Notebook.ToolbarItem>
       <Notebook.ToolbarItem><Play />Run all<ChevronDown className="size-3.5 text-muted-foreground" /></Notebook.ToolbarItem>
-      {runtime && (
-        <Notebook.ToolbarItem className="ml-auto gap-2 text-muted-foreground">
-          <span class="size-2 rounded-full bg-chart-3"></span>{runtime}<ChevronDown className="size-3.5" />
-        </Notebook.ToolbarItem>
-      )}
     </Notebook.Toolbar>
   </slot>
 
