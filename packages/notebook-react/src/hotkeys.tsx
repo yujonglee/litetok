@@ -84,14 +84,7 @@ function focusCell(cell: HTMLElement | undefined) {
   cell.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-async function clickRunButton(button: HTMLButtonElement) {
-  if (button.disabled) {
-    const island = button.closest('astro-island') as (HTMLElement & { hydrate?: () => Promise<void> }) | null;
-    if (island?.hydrate) {
-      await island.hydrate();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-  }
+function clickRunButton(button: HTMLButtonElement) {
   if (!button.disabled) button.click();
 }
 
@@ -99,15 +92,15 @@ function runCell(cell: HTMLElement | null): boolean {
   if (!cell) return false;
   const button = cell.querySelector<HTMLButtonElement>('[data-slot="cell-run-button"]');
   if (!button) return false;
-  void clickRunButton(button);
+  clickRunButton(button);
   return true;
 }
 
-async function runAllCells() {
+function runAllCells() {
   const root = getNotebookRoot() ?? document;
   const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-slot="cell-run-button"]'));
   for (const button of buttons) {
-    await clickRunButton(button);
+    clickRunButton(button);
   }
 }
 
@@ -265,7 +258,7 @@ export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
       if (!(event.target instanceof Element)) return;
       const runAllTrigger = event.target.closest('[data-notebook-action="run-all"]');
       if (runAllTrigger) {
-        void runAllCells();
+        runAllCells();
         return;
       }
       const shortcutsTrigger = event.target.closest('[data-notebook-action="shortcuts"]');
@@ -331,7 +324,7 @@ export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
   useHotkey(
     'Mod+F9',
     () => {
-      void runAllCells();
+      runAllCells();
     },
     { capture: true, ignoreInputs: false, enabled: !shortcutsOpen, meta: { name: 'Run all cells' } },
   );
