@@ -22,6 +22,10 @@ interface Props {
 }
 
 const { title, description, filename, sections = [], seo } = Astro.props.frontmatter;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const faviconSvg = `${base}favicon.svg`;
+const ogImagePath = `${base}favicon-256.png`;
+const ogImageUrl = Astro.site ? new URL(ogImagePath, Astro.site).href : ogImagePath;
 
 const registries = [
   { name: 'crates.io', href: 'https://crates.io/crates/litetok', icon: siRust },
@@ -37,14 +41,37 @@ const registries = [
     title={title}
     description={description}
     {...seo}
+    openGraph={{
+      ...seo?.openGraph,
+      basic: {
+        title,
+        type: 'article',
+        image: ogImageUrl,
+        ...seo?.openGraph?.basic,
+      },
+      optional: {
+        description,
+        ...seo?.openGraph?.optional,
+      },
+      image: {
+        width: 256,
+        height: 256,
+        alt: title,
+        ...seo?.openGraph?.image,
+      },
+    }}
     twitter={{
       card: 'summary',
       title,
       description,
+      image: ogImageUrl,
+      imageAlt: title,
       ...seo?.twitter,
     }}
   />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href={faviconSvg} />
+  <link rel="icon" type="image/png" sizes="256x256" href={ogImagePath} />
   <ThemeManager />
   <Font cssVariable="--font-geist" preload />
   <Font cssVariable="--font-bricolage-grotesque" preload />
