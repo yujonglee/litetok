@@ -84,13 +84,20 @@ function focusCell(cell: HTMLElement | undefined) {
   cell.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+function isVisibleElement(element: HTMLElement): boolean {
+  if (element.closest('[hidden]')) return false;
+  return element.checkVisibility ? element.checkVisibility() : element.offsetParent !== null;
+}
+
 function clickRunButton(button: HTMLButtonElement) {
   if (!button.disabled) button.click();
 }
 
 function runCell(cell: HTMLElement | null): boolean {
   if (!cell) return false;
-  const button = cell.querySelector<HTMLButtonElement>('[data-slot="cell-run-button"]');
+  const button = Array.from(cell.querySelectorAll<HTMLButtonElement>('[data-slot="cell-run-button"]')).find(
+    isVisibleElement,
+  );
   if (!button) return false;
   clickRunButton(button);
   return true;
@@ -98,7 +105,9 @@ function runCell(cell: HTMLElement | null): boolean {
 
 function runAllCells() {
   const root = getNotebookRoot() ?? document;
-  const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-slot="cell-run-button"]'));
+  const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-slot="cell-run-button"]')).filter(
+    isVisibleElement,
+  );
   for (const button of buttons) {
     clickRunButton(button);
   }
@@ -117,14 +126,14 @@ function jumpToSection(id: string) {
 }
 
 function focusCellEditor(cell: HTMLElement): boolean {
-  const cmContent = cell.querySelector<HTMLElement>('.cm-content');
+  const cmContent = Array.from(cell.querySelectorAll<HTMLElement>('.cm-content')).find(isVisibleElement);
   if (cmContent) {
     cmContent.focus();
     return true;
   }
   const editorPre =
-    cell.querySelector<HTMLElement>('[data-slot="code-editor"] pre') ??
-    cell.querySelector<HTMLElement>('[data-slot="code-editor"]');
+    Array.from(cell.querySelectorAll<HTMLElement>('[data-slot="code-editor"] pre')).find(isVisibleElement) ??
+    Array.from(cell.querySelectorAll<HTMLElement>('[data-slot="code-editor"]')).find(isVisibleElement);
   if (editorPre) {
     editorPre.focus();
     return true;
