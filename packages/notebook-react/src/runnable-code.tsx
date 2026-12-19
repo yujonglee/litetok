@@ -1,10 +1,12 @@
 import type { Kernel, Lang, Output } from '@litetok/notebook-core';
 import { Button } from '@litetok/ui/components/button';
 import { Play } from 'lucide-react';
+import * as m from 'motion/react-m';
 import { useState, useTransition } from 'react';
 import { useIsClient } from 'usehooks-ts';
 import { CodeEditor } from './code-editor.tsx';
 import type { HighlightedHtml } from './highlight.ts';
+import { MotionProvider, snappySpring } from './motion.tsx';
 import { Outputs } from './outputs.tsx';
 
 export type RunnableProps = {
@@ -21,6 +23,7 @@ export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'c
   const ready = useIsClient();
   const [source, setSource] = useState(code);
   const [outputs, setOutputs] = useState(output);
+  const [revision, setRevision] = useState(0);
   const [running, startRun] = useTransition();
 
   const warm = () => {
@@ -32,23 +35,27 @@ export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'c
         (kernel) => kernel(source),
         (error: unknown): readonly Output[] => [{ kind: 'error', text: `the kernel could not load: ${error}` }],
       );
-      startRun(() => setOutputs(next));
+      startRun(() => {
+        setOutputs(next);
+        setRevision((count) => count + 1);
+      });
     });
 
   return {
     source,
     setSource,
     outputs,
+    revision,
     control: { onClick: run, onPointerEnter: warm, onFocus: warm, disabled: !ready || running },
     running,
   };
 }
 
 export function RunnableCode({ lang, html, ...runnable }: RunnableProps) {
-  const { source, setSource, outputs, control, running } = useRunnable(runnable);
+  const { source, setSource, outputs, revision, control, running } = useRunnable(runnable);
 
   return (
-    <>
+    <MotionProvider>
       <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start">
         <CodeEditor
           value={source}
@@ -58,12 +65,14 @@ export function RunnableCode({ lang, html, ...runnable }: RunnableProps) {
           fallback={html}
           className="flex-1"
         />
-        <Button size="xs" {...control} className="rounded-full px-3 disabled:cursor-progress max-sm:self-end">
-          <Play className="fill-current" />
-          {running ? 'Running' : 'Run'}
-        </Button>
+        <m.div whileTap={{ scale: 0.95 }} transition={snappySpring} className="max-sm:self-end">
+          <Button size="xs" {...control} className="rounded-full px-3 disabled:cursor-progress">
+            <Play className="fill-current" />
+            {running ? 'Running' : 'Run'}
+          </Button>
+        </m.div>
       </div>
-      <Outputs outputs={outputs} className="border-t border-border px-4 py-3" />
-    </>
+      <Outputs outputs={outputs} revision={revision} className="border-t border-border px-4 py-3" />
+    </MotionProvider>
   );
 }

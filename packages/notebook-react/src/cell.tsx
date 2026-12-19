@@ -1,6 +1,9 @@
 import { cn } from '@litetok/ui/lib/utils';
 import { Play } from 'lucide-react';
+import type { HTMLMotionProps } from 'motion/react';
+import * as m from 'motion/react-m';
 import type { ComponentProps } from 'react';
+import { snappySpring } from './motion.tsx';
 
 export function Root({ className, ...props }: ComponentProps<'section'>) {
   return (
@@ -68,12 +71,15 @@ export function Source({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-export function RunButton({ className, ...props }: Omit<ComponentProps<'button'>, 'children' | 'type'>) {
+export function RunButton({ className, ...props }: Omit<HTMLMotionProps<'button'>, 'children' | 'type'>) {
   return (
-    <button
+    <m.button
       type="button"
       data-slot="cell-run-button"
       aria-label="Run cell"
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.92 }}
+      transition={snappySpring}
       className={cn(
         'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/85 disabled:cursor-progress disabled:opacity-60',
         className,
@@ -81,7 +87,7 @@ export function RunButton({ className, ...props }: Omit<ComponentProps<'button'>
       {...props}
     >
       <Play className="ml-0.5 size-3.5 fill-current" />
-    </button>
+    </m.button>
   );
 }
 

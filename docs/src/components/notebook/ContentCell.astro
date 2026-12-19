@@ -11,7 +11,7 @@ const { body, ...props } = Astro.props;
 ---
 <Cell.Root {...props}>
   <Cell.Body {...body}>
-    <slot name="toolbar"><Cell.Toolbar client:idle /></slot>
+    <slot name="toolbar"><Cell.Toolbar client:visible={{ rootMargin: '200px' }} /></slot>
     <slot />
   </Cell.Body>
 </Cell.Root>
