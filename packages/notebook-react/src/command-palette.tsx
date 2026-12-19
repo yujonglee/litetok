@@ -283,6 +283,7 @@ export type CommandPaletteItemProps = Omit<ComponentProps<'button'>, 'onSelect'>
 export function Item({ label, keywords = '', onSelect, className, children, ...props }: CommandPaletteItemProps) {
   const { query, activeId, setActiveId, registerItem, setOpen } = useCommandPalette();
   const id = useId();
+  const itemRef = useRef<HTMLButtonElement>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
@@ -295,12 +296,18 @@ export function Item({ label, keywords = '', onSelect, className, children, ...p
     });
   }, [id, label, keywords, registerItem]);
 
-  if (!matchesQuery(query, label, keywords)) return null;
+  const isVisible = matchesQuery(query, label, keywords);
+  const isActive = isVisible && activeId === id;
 
-  const isActive = activeId === id;
+  useEffect(() => {
+    if (isActive) itemRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [isActive]);
+
+  if (!isVisible) return null;
 
   return (
     <button
+      ref={itemRef}
       id={id}
       type="button"
       role="option"
