@@ -4,14 +4,20 @@ use napi::{Env, JsString};
 use napi_derive::napi;
 
 #[cfg(feature = "estimate")]
-use crate::error::{count, js, with_js_str};
+use crate::error::{count, js, slice_bytes, with_js_str};
 
 /// Estimated input tokens of one nonempty user message for a calibrated provider model.
 #[cfg(feature = "estimate")]
-#[napi]
-pub fn estimate_single_user(env: Env, model: JsString<'_>, text: &[u8]) -> napi::Result<u32> {
+#[napi(ts_args_type = "model: string, text: Uint8Array")]
+pub fn estimate_single_user(
+    env: Env,
+    model: JsString<'_>,
+    text: &[u8],
+    len: Option<u32>,
+) -> napi::Result<u32> {
+    let slice = slice_bytes(text, len)?;
     with_js_str(env, model, |model| {
-        js(binding::estimate_single_user(model, text)).map(count)
+        js(binding::estimate_single_user(model, slice)).map(count)
     })
 }
 

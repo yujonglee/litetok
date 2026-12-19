@@ -34,12 +34,15 @@ pub(crate) fn count(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
-/// Slices `bytes` to `..len`, returning `InvalidArg` if `len` exceeds `bytes.len()`.
+/// Slices `bytes` to `..len` when a prefix length is given, returning `InvalidArg` if out of bounds.
 #[cfg(feature = "estimate")]
-pub(crate) fn prefix_slice(bytes: &[u8], len: u32) -> napi::Result<&[u8]> {
-    bytes
-        .get(..len as usize)
-        .ok_or_else(|| napi::Error::new(Status::InvalidArg, "slice length out of bounds"))
+pub(crate) fn slice_bytes(bytes: &[u8], len: Option<u32>) -> napi::Result<&[u8]> {
+    match len {
+        Some(len) => bytes
+            .get(..len as usize)
+            .ok_or_else(|| napi::Error::new(Status::InvalidArg, "slice length out of bounds")),
+        None => Ok(bytes),
+    }
 }
 
 /// Reads a JavaScript string into a stack buffer when it fits (< 124 UTF-8 bytes),
