@@ -28,7 +28,7 @@ export function Actions({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export function Toolbar({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="notebook-toolbar" aria-hidden="true" className={cn('mx-3 flex flex-wrap items-center gap-1 rounded-3xl bg-muted px-2 py-1.5 text-sm font-medium whitespace-nowrap sm:mx-4', className)} {...props} />;
+  return <div data-slot="notebook-toolbar" className={cn('mx-3 flex flex-wrap items-center gap-1 rounded-3xl bg-muted px-2 py-1.5 text-sm font-medium whitespace-nowrap sm:mx-4', className)} {...props} />;
 }
 
 export function ToolbarItem({ className, ...props }: ComponentProps<'span'>) {
@@ -40,7 +40,7 @@ export function Body({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export function Rail({ className, ...props }: ComponentProps<'aside'>) {
-  return <aside data-slot="notebook-rail" aria-hidden="true" className={cn('flex h-fit gap-5 rounded-full bg-muted text-muted-foreground max-md:w-fit max-md:px-5 max-md:py-2.5 md:flex-col md:px-3 md:py-5 [&_svg]:size-5', className)} {...props} />;
+  return <aside data-slot="notebook-rail" className={cn('flex h-fit gap-5 rounded-full bg-muted text-muted-foreground max-md:w-fit max-md:px-5 max-md:py-2.5 md:flex-col md:px-3 md:py-5 [&_svg]:size-5', className)} {...props} />;
 }
 
 export function Canvas({ className, ...props }: ComponentProps<'main'>) {

@@ -1,38 +1,23 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@litetok/ui/components/tabs';
-import { cn } from '@litetok/ui/lib/utils';
+import * as CodeTabs from '@litetok/notebook/code-tabs';
 import type { ReactNode } from 'react';
-import { useLocalStorage } from 'usehooks-ts';
 
-export type QuickstartLanguage = {
-  value: string;
-  label: string;
-};
+const languages = [
+  { value: 'js', label: 'JS/TS' },
+  { value: 'python', label: 'Python' },
+  { value: 'rust', label: 'Rust' },
+] as const;
 
-// Each language's panel arrives as an Astro slot named after its `value`.
-export type QuickstartProps = {
-  languages: readonly QuickstartLanguage[];
-  className?: string;
-  [slot: string]: ReactNode | readonly QuickstartLanguage[];
-};
+// Each language's panel arrives as an Astro slot named after its value.
+export type QuickstartProps = Record<typeof languages[number]['value'], ReactNode> & { className?: string };
 
-const raw = (value: string) => value;
-
-export function Quickstart({ languages, className, ...panels }: QuickstartProps) {
-  const [saved, save] = useLocalStorage('quickstart:language', languages[0].value, { initializeWithValue: false, serializer: raw, deserializer: raw });
-  const value = languages.some(language => language.value === saved) ? saved : languages[0].value;
-
+export function Quickstart({ className, ...panels }: QuickstartProps) {
+  const selection = CodeTabs.useStoredTab('quickstart:language', languages.map(language => language.value));
   return (
-    <Tabs value={value} onValueChange={next => save(String(next))} className={cn('gap-3', className)}>
-      <TabsList aria-label="Language" className="border border-border">
-        {languages.map(language => (
-          <TabsTrigger key={language.value} value={language.value} className="px-3 font-mono text-xs">{language.label}</TabsTrigger>
-        ))}
-      </TabsList>
-      {languages.map(language => (
-        <TabsContent key={language.value} value={language.value} keepMounted className="overflow-hidden rounded-lg border border-border-strong bg-muted">
-          {panels[language.value] as ReactNode}
-        </TabsContent>
-      ))}
-    </Tabs>
+    <CodeTabs.Root className={className} {...selection}>
+      <CodeTabs.List aria-label="Language">
+        {languages.map(({ value, label }) => <CodeTabs.Trigger key={value} value={value}>{label}</CodeTabs.Trigger>)}
+      </CodeTabs.List>
+      {languages.map(({ value }) => <CodeTabs.Content key={value} value={value}>{panels[value]}</CodeTabs.Content>)}
+    </CodeTabs.Root>
   );
 }

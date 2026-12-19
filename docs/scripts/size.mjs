@@ -8,6 +8,8 @@ import { arch, platform } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+// The size job installs only the Node binding, so use the dependency-free module directly.
+import { fileSize as formatBytes } from '../../packages/notebook-core/src/format.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const nodeDir = join(root, 'bindings', 'node');
@@ -33,12 +35,6 @@ const PYPI_COMPARISONS = [
   'tokenizers',
   'gigatoken',
 ];
-
-function formatBytes(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 async function fetchJson(url) {
   const res = await fetch(url, { headers: { 'User-Agent': 'litetok-size-check' } });

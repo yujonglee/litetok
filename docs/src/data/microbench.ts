@@ -1,6 +1,6 @@
+import type { Series } from '@litetok/notebook-core';
 import snapshot from '../../data/microbench.json';
 import { groupBenchmarks } from '../microbench.mjs';
-import type { Series } from './bench';
 
 export const microbench = snapshot;
 export const sections = groupBenchmarks(snapshot.benchmarks);
