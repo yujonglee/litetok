@@ -1,6 +1,6 @@
 ---
 import { CodeBlock } from '@litetok/notebook-react/code-block';
-import { prepareCodeFence, type CodeFenceProps as Props } from '@litetok/notebook-react/code-fence';
+import { prepareCodeFence, type CodeFenceProps as Props } from '@litetok/notebook-markdown/code-fence';
 import { CodeCell, loadKernel, RunnableCode } from './Runnable';
 
 const fence = await prepareCodeFence(Astro.props, loadKernel);

@@ -15,6 +15,11 @@ include = [
     "LICENSE",
 ]
 
+[package.metadata.nx]
+scope = "scope:core"
+type = "type:data"
+runtime = "runtime:nostd"
+
 [features]
 default = ["std"]
 # Off for `no_std` targets, which still need `alloc`.

@@ -5,7 +5,7 @@ import * as m from 'motion/react-m';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { useIsClient } from 'usehooks-ts';
 import { CodeEditor } from './code-editor.tsx';
-import type { HighlightedHtml } from './highlight.ts';
+import type { HighlightedHtml } from '@litetok/notebook-markdown/highlight';
 import { MotionProvider, snappySpring } from './motion.tsx';
 import { Outputs } from './outputs.tsx';
 import { hasPendingRunAll, recordExecution, setCellRunning, subscribeCellCommand } from './workbench.ts';

@@ -1,0 +1,19 @@
+{
+  "name": "@litetok/notebook-markdown",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./code-fence": "./src/code-fence.ts",
+    "./code-fences": "./src/code-fences.ts",
+    "./highlight": "./src/highlight.ts"
+  },
+  "dependencies": {
+    "@litetok/notebook-core": "workspace:*",
+    "@shikijs/langs": "^4.6.1",
+    "satteri": "^0.11.7",
+    "shiki": "^4.6.1"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}

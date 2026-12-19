@@ -9,6 +9,11 @@ description = "Internal runtime for token count estimates and exact encoding. De
 keywords = ["tokenizer", "tokens", "llm", "tiktoken", "estimate"]
 categories = ["text-processing"]
 
+[package.metadata.nx]
+scope = "scope:core"
+type = "type:core"
+runtime = "runtime:nostd"
+
 [features]
 default = ["std", "estimate", "all-tokenizers"]
 # Off for `no_std` targets, which still need `alloc`. The bindings and `exact` need it.

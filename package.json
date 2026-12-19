@@ -38,19 +38,30 @@
       "typecheck": {
         "command": "tsc --noEmit -p tsconfig.tools.json",
         "cache": true,
+        "dependsOn": [],
         "inputs": [
           "{workspaceRoot}/tsconfig.base.json",
           "{workspaceRoot}/tsconfig.tools.json",
           "{workspaceRoot}/tools/**/*.mts",
           "{workspaceRoot}/.github/scripts/**/*.mts",
-          "{workspaceRoot}/pnpm-lock.yaml",
+          {
+            "externalDependencies": ["typescript", "@nx/devkit", "@types/node", "semver", "@types/semver", "smol-toml", "zod"]
+          },
           "nodeRuntime"
         ]
       },
       "tooling": {
         "cache": false,
         "dependsOn": ["typecheck"],
-        "command": "node --test tools/*.test.mjs"
+        "inputs": [
+          "{workspaceRoot}/tools/**/*",
+          "{workspaceRoot}/.github/scripts/**/*",
+          "{workspaceRoot}/nx.json",
+          "{workspaceRoot}/**/project.json",
+          "{workspaceRoot}/**/package.json",
+          "{workspaceRoot}/**/Cargo.toml"
+        ],
+        "command": "node --test tools/*.test.mts"
       },
       "fmt": {
         "executor": "nx:noop",
@@ -61,6 +72,34 @@
       },
       "fmt-js": {
         "command": "oxfmt --write \"**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}\""
+      },
+      "fmt-rust-check": {
+        "command": "cargo fmt --all --check",
+        "cache": true,
+        "inputs": ["workspaceRust"]
+      },
+      "fmt-js-check": {
+        "command": "oxfmt --check \"**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}\"",
+        "cache": true,
+        "inputs": [
+          "workspaceJs",
+          {
+            "externalDependencies": ["oxfmt"]
+          }
+        ]
+      },
+      "lint-tools": {
+        "command": "oxlint --deny-warnings tools .github/scripts",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/tools/**/*.{js,mjs,cjs,ts,mts,cts}",
+          "{workspaceRoot}/.github/scripts/**/*.{js,mjs,cjs,ts,mts,cts}",
+          "{workspaceRoot}/.oxlintrc.json",
+          "nodeRuntime",
+          {
+            "externalDependencies": ["oxlint", "@nx/oxlint"]
+          }
+        ]
       },
       "lint": {
         "executor": "nx:noop",
@@ -87,11 +126,15 @@
         ]
       },
       "conformance": {
-        "command": "npx nx conformance:check",
+        "command": "pnpm nx conformance:check",
         "cache": false
       },
       "sync-check": {
-        "command": "npx nx sync:check",
+        "command": "pnpm nx sync:check",
+        "cache": false
+      },
+      "measure-size": {
+        "command": "python tools/size/measure.py",
         "cache": false
       },
       "test-default": {

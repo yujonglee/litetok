@@ -6,6 +6,11 @@ rust-version.workspace = true
 publish = false
 description = "Reads pinned, split text snapshots (directories of JSONL files) from disk or S3"
 
+[package.metadata.nx]
+scope = "scope:training"
+type = "type:data"
+runtime = "runtime:std"
+
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true

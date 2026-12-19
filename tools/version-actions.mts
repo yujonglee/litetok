@@ -6,29 +6,29 @@ import { join, sep } from 'node:path'
 import type { Tree } from '@nx/devkit'
 import { VersionActions } from 'nx/release'
 import { z } from 'zod'
-import { crates } from '../.github/scripts/catalog.mts'
-import { files, loader, manifests, nodeManifest, pin } from '../.github/scripts/manifests.mts'
+import { crates } from './lib/catalog.mts'
+import { files, loader, manifests, nodeManifest, pin } from './lib/manifests.mts'
 import { parseNextVersion } from './release-version.mts'
 
 export default class WorkspaceVersion extends VersionActions {
-  validManifestFilenames = ['Cargo.toml', 'package.json']
+  override validManifestFilenames = ['Cargo.toml', 'package.json', 'pyproject.toml']
   override excludeManifestsFromFormatting = true
 
-  async readCurrentVersionFromSourceManifest() {
+  override async readCurrentVersionFromSourceManifest() {
     return { currentVersion: manifests().version, manifestPath: 'Cargo.toml' }
   }
 
-  async readCurrentVersionFromRegistry() {
+  override async readCurrentVersionFromRegistry() {
     return null
   }
-  async readCurrentVersionOfDependency() {
+  override async readCurrentVersionOfDependency() {
     return { currentVersion: null, dependencyCollection: null }
   }
-  async updateProjectDependencies() {
+  override async updateProjectDependencies() {
     return []
   }
 
-  async updateProjectVersion(tree: Tree, specifier: string) {
+  override async updateProjectVersion(tree: Tree, specifier: string) {
     const { version, source, cargo, node, binding } = manifests()
     const next = parseNextVersion(specifier, version)
     const stagedCargo = tree.exists('Cargo.toml') ? tree.read('Cargo.toml', 'utf8') : null
@@ -61,10 +61,7 @@ export default class WorkspaceVersion extends VersionActions {
       )
       execFileSync('cargo', ['update', '--workspace', '--quiet'], { cwd: dir })
       const packagePath = join(dir, nodeManifest)
-      const pkg = z
-        .object({ version: z.string() })
-        .passthrough()
-        .parse(JSON.parse(readFileSync(packagePath, 'utf8')))
+      const pkg = z.looseObject({ version: z.string() }).parse(JSON.parse(readFileSync(packagePath, 'utf8')))
       pkg.version = next
       writeFileSync(packagePath, JSON.stringify(pkg, null, 2) + '\n')
       const updated = manifests(dir)

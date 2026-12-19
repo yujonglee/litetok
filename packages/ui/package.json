@@ -19,9 +19,6 @@
     "./components/textarea": "./src/components/textarea.tsx",
     "./components/tooltip": "./src/components/tooltip.tsx"
   },
-  "scripts": {
-    "typecheck": "tsc --build"
-  },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
     "class-variance-authority": "^0.7.1",

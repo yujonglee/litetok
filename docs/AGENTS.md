@@ -1,7 +1,7 @@
 # docs
 
-- This Astro site is the litetok docs consumer: it wires `@litetok/notebook-core`, `@litetok/notebook-react`, `@litetok/ui`, and the litetok WASM build together.
-- All `.astro` components live here under `src/components/` (`ThemeManager.astro`, `ThemeToggle.astro`, and `src/components/notebook/`), keeping `packages/notebook-react` pure React.
-- Dark/light theme state is initialized synchronously in `<head>` via `ThemeManager.astro` (`window.theme`, `localStorage`, `prefers-color-scheme`, `data-theme`, and `.dark`) and toggled by `ThemeToggle.astro` without React hydration.
-- Keep litetok-specific kernel modules, mocked provider endpoints (`src/lib/kernel.ts`, `src/lib/fetch.ts`), benchmark data (`data/`), and site layout (`src/layouts/Notebook.astro`) in `docs/`.
-- Verify site changes with `mise exec -- npx nx run litetok-docs:test` and `mise exec -- npx nx run litetok-docs:build`.
+- Astro consumer application (`scope:docs`, `type:app`, `lang:ts`, `runtime:astro`, `release:private`) that wires `@litetok/notebook-core`, `@litetok/notebook-markdown`, `@litetok/notebook-react`, `@litetok/ui`, `litetok-node` (WASM), and `litetok-registry` generated reports.
+- All `.astro` components live under `src/components/` (`ThemeManager.astro`, `ThemeToggle.astro`, `src/components/notebook/`), keeping `packages/notebook-react` pure React.
+- Dark/light theme state initializes synchronously in `<head>` via `ThemeManager.astro` and toggles via `ThemeToggle.astro` without React hydration.
+- Keep litetok-specific kernel modules, mocked provider endpoints (`src/lib/kernel.ts`, `src/lib/fetch.ts`), benchmark data (`data/`), and site layout (`src/layouts/Notebook.astro`) here.
+- Verify site changes with `mise exec -- pnpm nx run-many -t lint typecheck test build -p litetok-docs`.

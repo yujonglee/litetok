@@ -7,12 +7,22 @@
       "plugin": "@nx/js/typescript",
       "include": ["packages/**/*"],
       "options": {
-        "typecheck": false,
+        "typecheck": {
+          "targetName": "typecheck"
+        },
         "build": false
+      }
+    },
+    {
+      "plugin": "@nx/oxlint",
+      "include": [".oxlintrc.json", "packages/**/*", "docs/**/*", "bindings/node/**/*"],
+      "options": {
+        "targetName": "lint"
       }
     }
   ],
   "sync": {
+    "applyChanges": true,
     "globalGenerators": ["@nx/js:typescript-sync"]
   },
   "namedInputs": {
@@ -23,6 +33,9 @@
       "!{projectRoot}/**/*.test.{js,mjs,cjs,ts,tsx,mts}",
       "!{projectRoot}/**/*.spec.{js,mjs,cjs,ts,tsx,mts}",
       "!{projectRoot}/**/*.test-d.ts",
+      "!{projectRoot}/tests/**/*",
+      "!{projectRoot}/benches/**/*",
+      "!{projectRoot}/examples/**/*",
       "!{projectRoot}/**/AGENTS.md",
       "!{projectRoot}/**/README.md"
     ],
@@ -31,6 +44,8 @@
     "pythonRuntime": [{ "runtime": "python --version" }],
     "workspaceJs": [
       "{workspaceRoot}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,astro}",
+      "{workspaceRoot}/**/project.json",
+      "{workspaceRoot}/**/package.json",
       "{workspaceRoot}/.oxfmtrc.json",
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/**/.gitignore",
@@ -41,8 +56,6 @@
       "{workspaceRoot}/Cargo.lock",
       "{workspaceRoot}/.cargo/**/*",
       "{workspaceRoot}/mise.toml",
-      "{workspaceRoot}/tools/cargo.mts",
-      "{workspaceRoot}/.github/scripts/cargo.mts",
       "{workspaceRoot}/tools/rust-inputs.mts",
       { "runtime": "rustc -vV" },
       { "runtime": "cargo -V" },
@@ -52,29 +65,39 @@
       "rust",
       "{workspaceRoot}/crates/**/Cargo.toml",
       "{workspaceRoot}/crates/**/*.rs",
+      "{workspaceRoot}/crates/litetok-ffi/cbindgen.toml",
+      "{workspaceRoot}/crates/litetok-ffi/include/**/*",
+      "{workspaceRoot}/crates/litetok-ffi/tests/**/*",
       "{workspaceRoot}/crates/litetok-registry/tokenizers/**/*",
       "{workspaceRoot}/crates/litetok-runtime/tests/**/*",
+      "{workspaceRoot}/crates/litetok-train/data/fixtures.jsonl",
       "{workspaceRoot}/bindings/**/Cargo.toml",
-      "{workspaceRoot}/bindings/**/*.rs",
-      "{workspaceRoot}/bindings/python/pyproject.toml"
+      "{workspaceRoot}/bindings/**/*.rs"
     ]
   },
   "targetDefaults": {
+    "@nx/oxlint:lint": {
+      "cache": true,
+      "options": {
+        "args": ["--deny-warnings"]
+      }
+    },
     "typecheck": {
       "cache": true,
-      "dependsOn": ["^typecheck"],
-      "inputs": ["default", "^production", "jsRuntime", { "externalDependencies": ["typescript"] }],
-      "outputs": ["{projectRoot}/out-tsc"]
+      "dependsOn": ["^typecheck"]
     },
     "build": {
       "cache": true,
       "dependsOn": ["^build"],
       "inputs": ["production", "^production"]
     },
-    "test": {
-      "cache": true,
-      "inputs": ["default", "^production", "jsRuntime"]
-    },
+    "test": [
+      { "cache": true },
+      {
+        "filter": { "projects": ["tag:lang:ts"] },
+        "inputs": ["default", "^production", "jsRuntime"]
+      }
+    ],
     "test-default": { "cache": true, "inputs": ["workspaceRust"] },
     "test-all": { "cache": true, "inputs": ["workspaceRust"] },
     "fmt": { "cache": false },
@@ -120,25 +143,38 @@
             {
               "sourceTag": "scope:docs",
               "onlyDependOnProjectsWithTags": ["scope:docs", "scope:notebook", "scope:ui", "scope:bindings", "type:data"],
-              "notDependOnProjectsWithTags": ["scope:training", "scope:bench"]
+              "notDependOnProjectsWithTags": ["scope:training", "scope:bench", "type:bridge", "type:facade"]
             },
-            { "sourceTag": "scope:workspace", "onlyDependOnProjectsWithTags": ["*"] },
+            { "sourceTag": "scope:workspace", "onlyDependOnProjectsWithTags": ["scope:workspace", "scope:bindings"] },
             { "sourceTag": "type:data", "onlyDependOnProjectsWithTags": ["type:data"] },
             { "sourceTag": "type:core", "onlyDependOnProjectsWithTags": ["type:core", "type:data"] },
             { "sourceTag": "type:bridge", "onlyDependOnProjectsWithTags": ["type:core"] },
             { "sourceTag": "type:facade", "onlyDependOnProjectsWithTags": ["type:core", "type:bridge"] },
             { "sourceTag": "type:binding", "onlyDependOnProjectsWithTags": ["type:facade", "type:bridge"] },
             { "sourceTag": "type:ui", "onlyDependOnProjectsWithTags": ["type:ui", "type:core"] },
+            {
+              "sourceTag": "type:app",
+              "onlyDependOnProjectsWithTags": ["*"],
+              "notDependOnProjectsWithTags": ["type:app", "type:workspace", "type:bridge"]
+            },
+            { "sourceTag": "lang:rust", "onlyDependOnProjectsWithTags": ["lang:rust"] },
+            { "sourceTag": "lang:python", "onlyDependOnProjectsWithTags": ["lang:python", "lang:rust"] },
+            { "allSourceTags": ["lang:ts", "type:ui"], "onlyDependOnProjectsWithTags": ["lang:ts"] },
+            { "allSourceTags": ["lang:ts", "type:core"], "onlyDependOnProjectsWithTags": ["lang:ts"] },
             { "sourceTag": "runtime:nostd", "onlyDependOnProjectsWithTags": ["runtime:nostd"] },
+            { "sourceTag": "runtime:std", "onlyDependOnProjectsWithTags": ["runtime:std", "runtime:nostd"] },
             {
               "sourceTag": "runtime:isomorphic",
               "onlyDependOnProjectsWithTags": ["*"],
-              "notDependOnProjectsWithTags": ["runtime:react", "runtime:astro"]
+              "notDependOnProjectsWithTags": ["runtime:react", "runtime:astro", "runtime:node"]
             },
+            { "sourceTag": "runtime:react", "onlyDependOnProjectsWithTags": ["runtime:react", "runtime:isomorphic"] },
+            { "sourceTag": "release:crates", "onlyDependOnProjectsWithTags": ["release:crates"] },
+            { "sourceTag": "release:pypi", "onlyDependOnProjectsWithTags": ["release:pypi", "release:crates"] },
             {
-              "sourceTag": "runtime:react",
+              "sourceTag": "release:npm",
               "onlyDependOnProjectsWithTags": ["*"],
-              "notDependOnProjectsWithTags": ["runtime:astro"]
+              "notDependOnProjectsWithTags": ["release:pypi"]
             }
           ]
         }

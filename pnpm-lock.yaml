@@ -312,6 +312,9 @@ importers:
       '@litetok/notebook-core':
         specifier: workspace:*
         version: link:../packages/notebook-core
+      '@litetok/notebook-markdown':
+        specifier: workspace:*
+        version: link:../packages/notebook-markdown
       '@litetok/notebook-react':
         specifier: workspace:*
         version: link:../packages/notebook-react
@@ -378,6 +381,25 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
+  packages/notebook-markdown:
+    dependencies:
+      '@litetok/notebook-core':
+        specifier: workspace:*
+        version: link:../notebook-core
+      '@shikijs/langs':
+        specifier: ^4.6.1
+        version: 4.6.1
+      satteri:
+        specifier: ^0.11.7
+        version: 0.11.7
+      shiki:
+        specifier: ^4.6.1
+        version: 4.6.1
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
   packages/notebook-react:
     dependencies:
       '@codemirror/lang-javascript':
@@ -407,12 +429,12 @@ importers:
       '@litetok/notebook-core':
         specifier: workspace:*
         version: link:../notebook-core
+      '@litetok/notebook-markdown':
+        specifier: workspace:*
+        version: link:../notebook-markdown
       '@litetok/ui':
         specifier: workspace:*
         version: link:../ui
-      '@shikijs/langs':
-        specifier: ^4.6.1
-        version: 4.6.1
       '@tanstack/hotkeys':
         specifier: ^1.0.1
         version: 1.0.1
@@ -440,12 +462,6 @@ importers:
       recharts:
         specifier: 'catalog:'
         version: 3.8.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)
-      satteri:
-        specifier: ^0.11.7
-        version: 0.11.7
-      shiki:
-        specifier: ^4.6.1
-        version: 4.6.1
       usehooks-ts:
         specifier: 'catalog:'
         version: 3.1.1(react@19.3.1)

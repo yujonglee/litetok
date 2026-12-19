@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import semver from 'semver'
-import { Version } from '../.github/scripts/catalog.mts'
+import { Version } from './lib/catalog.mts'
 
 export function parseNextVersion(specifier: string, current: Version): Version {
   const parsed = Version.safeParse(specifier)

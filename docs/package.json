@@ -20,6 +20,7 @@
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@litetok/notebook-core": "workspace:*",
+    "@litetok/notebook-markdown": "workspace:*",
     "@litetok/notebook-react": "workspace:*",
     "@litetok/ui": "workspace:*",
     "@tailwindcss/vite": "catalog:",

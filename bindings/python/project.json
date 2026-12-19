@@ -1,6 +1,7 @@
 {
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "name": "litetok-python",
+  "projectType": "library",
   "tags": ["scope:bindings", "type:binding", "lang:python", "runtime:std", "release:pypi"],
   "targets": {
     "build": {

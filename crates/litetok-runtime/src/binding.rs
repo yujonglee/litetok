@@ -4,7 +4,7 @@
 //!
 //! Text is UTF-8, as a string or as bytes. In bytes, invalid sequences are counted byte by byte.
 
-use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
+use alloc::{format, string::String, vec::Vec};
 
 use crate::Tokenizer;
 #[cfg(feature = "estimate")]
@@ -87,7 +87,7 @@ pub fn append(prefix: &mut PrefixEstimate, suffix: impl AsRef<[u8]>) -> Result<(
 #[cfg(feature = "estimate")]
 pub fn estimate_single_user(model: &str, text: impl AsRef<[u8]>) -> Result<usize> {
     let estimator =
-        request_estimator(model).ok_or_else(|| Error::UnknownModel(model.to_owned()))?;
+        request_estimator(model).ok_or_else(|| Error::UnknownModel(String::from(model)))?;
     let text = text.as_ref();
     check_len(text.len())?;
     estimator.estimate_bytes(text).ok_or(Error::EmptyMessage)

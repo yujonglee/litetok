@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
-import { checkReleaseTag, Version } from './catalog.mts'
-import { verifiedTarballs } from './packages.mts'
+import { checkReleaseTag, Version } from '../../tools/lib/catalog.mts'
+import { verifiedTarballs } from '../../tools/lib/packages.mts'
 
 const registry = 'https://registry.npmjs.org/'
 const Published = z.object({ dist: z.object({ integrity: z.string() }) })

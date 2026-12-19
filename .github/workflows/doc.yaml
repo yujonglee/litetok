@@ -21,6 +21,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: nrwl/nx-set-shas@v5
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01
         with:
           version: '2026.11.14'
@@ -29,22 +30,21 @@ jobs:
       - id: affected
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
         run: |
           if [ "$EVENT_NAME" != "pull_request" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          projects=$(mise exec -- npx nx show projects --affected --base="origin/$BASE_REF" --projects=litetok-docs --json)
+          projects=$(mise exec -- pnpm nx show projects --affected --projects=litetok-docs --json)
           if [ "$projects" != "[]" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.affected.outputs.run == 'true'
-        run: mise exec -- npx nx run-many -t typecheck test -p litetok-docs --output-style=static
+        run: mise exec -- pnpm nx run-many -t lint typecheck test -p litetok-docs --output-style=static
       - if: steps.affected.outputs.run == 'true'
-        run: mise exec -- npx nx run litetok-docs:build --output-style=static -- --base /litetok
+        run: mise exec -- pnpm nx run litetok-docs:build --output-style=static -- --base /litetok
       - if: steps.affected.outputs.run == 'true'
         run: test -s docs/dist/index.html
       - if: steps.affected.outputs.run == 'true'

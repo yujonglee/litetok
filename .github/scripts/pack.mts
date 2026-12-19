@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
 import { z } from 'zod'
-import { mainBuilder, nativeNames, type PackageName, Platform, platforms, Version } from './catalog.mts'
-import { verify } from './packages.mts'
+import { mainBuilder, nativeNames, type PackageName, Platform, platforms, Version } from '../../tools/lib/catalog.mts'
+import { verify } from '../../tools/lib/packages.mts'
 
 const { TARGET: target, VERSION: version } = z.object({ TARGET: Platform, VERSION: Version }).parse(process.env)
 
@@ -15,14 +16,16 @@ const pack = (dir: string, name: PackageName) => {
   verify('artifacts/' + name + '-' + version + '.tgz', name, version)
 }
 
-if (process.argv[2] === 'native') {
+const { positionals } = parseArgs({ allowPositionals: true })
+const [mode] = z.tuple([z.enum(['native', 'main'])]).parse(positionals)
+
+if (mode === 'native') {
   assert.deepEqual(readdirSync('npm').sort(), platforms.map((p) => p.target).sort())
   const binary = 'litetok.' + target + '.node'
   copyFileSync(binary, 'npm/' + target + '/' + binary)
   mkdirSync('artifacts')
   pack('./npm/' + target, `litetok-${target}`)
 } else {
-  assert.equal(process.argv[2], 'main')
   assert.equal(target, mainBuilder)
   const pkg = z.looseObject({ files: z.array(z.string()) }).parse(JSON.parse(readFileSync('package.json', 'utf8')))
   pkg.optionalDependencies = Object.fromEntries(nativeNames.map((name) => [name, version]))

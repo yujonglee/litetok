@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { z } from 'zod'
+import { CrateNxMetadataSchema } from './tags.mts'
 
 export const CargoMetadataSchema = z.object({
   workspace_root: z.string(),
@@ -10,7 +11,23 @@ export const CargoMetadataSchema = z.object({
       version: z.string(),
       publish: z.array(z.string()).nullable(),
       manifest_path: z.string(),
-      dependencies: z.array(z.object({ name: z.string(), path: z.string().nullish() })),
+      metadata: z.looseObject({ nx: CrateNxMetadataSchema.optional() }).nullish(),
+      targets: z
+        .array(
+          z.object({
+            test: z.boolean(),
+            doctest: z.boolean(),
+          }),
+        )
+        .default([]),
+      dependencies: z.array(
+        z.object({
+          name: z.string(),
+          path: z.string().nullish(),
+          kind: z.string().nullish(),
+          target: z.string().nullish(),
+        }),
+      ),
     }),
   ),
 })

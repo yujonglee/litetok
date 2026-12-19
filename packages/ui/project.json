@@ -1,5 +1,6 @@
 {
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "name": "litetok-ui",
+  "projectType": "library",
   "tags": ["scope:ui", "type:ui", "lang:ts", "runtime:react", "release:private"]
 }

@@ -9,6 +9,11 @@ description = "Internal PyO3 bindings. Depend on `litetok` with the `pyo3` featu
 keywords = ["tokenizer", "tokens", "llm", "pyo3", "python"]
 categories = ["text-processing"]
 
+[package.metadata.nx]
+scope = "scope:core"
+type = "type:bridge"
+runtime = "runtime:std"
+
 # Set through the `litetok` crate's features of the same name; not meant to be chosen directly.
 [features]
 default = []

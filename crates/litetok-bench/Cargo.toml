@@ -4,6 +4,12 @@ version = "0.0.0"
 edition.workspace = true
 publish = false
 
+[package.metadata.nx]
+scope = "scope:bench"
+type = "type:app"
+runtime = "runtime:std"
+testInputExclusions = ["!{projectRoot}/gigatoken/**/*"]
+
 [features]
 default = ["engines"]
 litetok = ["dep:litetok"]

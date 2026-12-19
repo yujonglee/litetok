@@ -10,7 +10,9 @@ import {
   type ProjectConfiguration,
   type RawProjectGraphDependency,
 } from '@nx/devkit'
-import { metadata, type CargoMetadata, type CargoPackage } from '../.github/scripts/cargo.mts'
+import { z } from 'zod'
+import { CargoMetadataSchema, metadata, type CargoMetadata, type CargoPackage } from './lib/cargo.mts'
+import type { CrateNxMetadata, ReleaseTag } from './lib/tags.mts'
 
 export const name = 'litetok-cargo'
 
@@ -19,27 +21,13 @@ export interface CargoPluginOptions {
   lintTargetName?: string
 }
 
-interface CrateRole {
-  scope: string
-  type: string
-  runtime: string
-}
+const CACHE_VERSION = 2
 
-const CRATE_ROLES: Record<string, CrateRole> = {
-  'litetok-registry': { scope: 'scope:core', type: 'type:data', runtime: 'runtime:nostd' },
-  'litetok-core': { scope: 'scope:core', type: 'type:core', runtime: 'runtime:nostd' },
-  'litetok-runtime': { scope: 'scope:core', type: 'type:core', runtime: 'runtime:nostd' },
-  'litetok-ffi': { scope: 'scope:core', type: 'type:bridge', runtime: 'runtime:std' },
-  'litetok-napi': { scope: 'scope:core', type: 'type:bridge', runtime: 'runtime:std' },
-  'litetok-pyo3': { scope: 'scope:core', type: 'type:bridge', runtime: 'runtime:std' },
-  litetok: { scope: 'scope:core', type: 'type:facade', runtime: 'runtime:std' },
-  'litetok-dataset': { scope: 'scope:training', type: 'type:data', runtime: 'runtime:std' },
-  'litetok-train': { scope: 'scope:training', type: 'type:app', runtime: 'runtime:std' },
-  'litetok-bench': { scope: 'scope:bench', type: 'type:app', runtime: 'runtime:std' },
-  'litetok-wasm': { scope: 'scope:bindings', type: 'type:bridge', runtime: 'runtime:nostd' },
-}
-
-const BINDING_PACKAGE_ROOTS = new Set(['bindings/node', 'bindings/python'])
+const DiskCacheSchema = z.object({
+  version: z.literal(CACHE_VERSION),
+  hash: z.string(),
+  data: CargoMetadataSchema,
+})
 
 const memoryCache = new Map<string, { hash: string; data: CargoMetadata }>()
 
@@ -47,9 +35,14 @@ function toPosix(path: string): string {
   return path.split(sep).join('/')
 }
 
+function normalizeManifestPath(file: string): string {
+  const posix = toPosix(file)
+  return posix.startsWith('./') ? posix.slice(2) : posix
+}
+
 function computeCacheKey(workspaceRoot: string, manifestFiles: readonly string[]): string {
   const hash = createHash('sha256')
-  const files = ['Cargo.toml', 'Cargo.lock', ...manifestFiles]
+  const files = ['Cargo.toml', 'Cargo.lock', ...manifestFiles.map(normalizeManifestPath)]
   for (const file of [...new Set(files)].sort()) {
     const abs = join(workspaceRoot, file)
     if (existsSync(abs)) {
@@ -65,14 +58,14 @@ function getCachedMetadata(workspaceRoot: string, manifestFiles: readonly string
   if (mem && mem.hash === hash) return mem.data
 
   const useDiskCache = process.env.NX_CACHE_PROJECT_GRAPH !== 'false'
-  const cachePath = join(workspaceRoot, '.nx', 'workspace-data', 'litetok-cargo-metadata.json')
+  const cachePath = join(workspaceRoot, '.nx/workspace-data/litetok-cargo-metadata.json')
 
   if (useDiskCache && existsSync(cachePath)) {
     try {
-      const parsed = JSON.parse(readFileSync(cachePath, 'utf8')) as { hash?: string; data?: CargoMetadata }
-      if (parsed.hash === hash && parsed.data) {
-        memoryCache.set(workspaceRoot, { hash, data: parsed.data })
-        return parsed.data
+      const parsed = DiskCacheSchema.safeParse(JSON.parse(readFileSync(cachePath, 'utf8')))
+      if (parsed.success && parsed.data.hash === hash) {
+        memoryCache.set(workspaceRoot, { hash, data: parsed.data.data })
+        return parsed.data.data
       }
     } catch {
       // Fall through to recompute metadata on corrupt cache.
@@ -85,7 +78,7 @@ function getCachedMetadata(workspaceRoot: string, manifestFiles: readonly string
   if (useDiskCache) {
     try {
       mkdirSync(dirname(cachePath), { recursive: true })
-      writeFileSync(cachePath, JSON.stringify({ hash, data }))
+      writeFileSync(cachePath, JSON.stringify({ version: CACHE_VERSION, hash, data }))
     } catch {
       // Disk cache is best-effort.
     }
@@ -94,21 +87,18 @@ function getCachedMetadata(workspaceRoot: string, manifestFiles: readonly string
   return data
 }
 
-function tagsForCrate(pkg: CargoPackage): string[] {
-  const role = CRATE_ROLES[pkg.name]
-  if (!role) {
-    throw new Error(
-      `tools/cargo.mts: missing CRATE_ROLES entry for Cargo crate "${pkg.name}". ` +
-        'Add its scope, type, and runtime tags to CRATE_ROLES.',
-    )
-  }
+function tagsForCrate(pkg: CargoPackage, nxMeta: CrateNxMetadata): string[] {
   const publishesToCratesIo = pkg.publish === null || pkg.publish.includes('crates-io')
-  const releaseTag = publishesToCratesIo ? 'release:crates' : 'release:private'
-  return [role.scope, role.type, 'lang:rust', role.runtime, releaseTag]
+  const releaseTag: ReleaseTag = publishesToCratesIo ? 'release:crates' : 'release:private'
+  return [nxMeta.scope, nxMeta.type, 'lang:rust', nxMeta.runtime, releaseTag]
 }
 
 function needsPythonRuntime(pkg: CargoPackage): boolean {
   return pkg.dependencies.some((dep) => dep.name === 'pyo3' || dep.name === 'litetok-pyo3')
+}
+
+function hasTests(pkg: CargoPackage): boolean {
+  return pkg.targets.some((t) => t.test || t.doctest)
 }
 
 export const createNodes: CreateNodes<CargoPluginOptions> = [
@@ -120,16 +110,19 @@ export const createNodes: CreateNodes<CargoPluginOptions> = [
     const packagesByManifest = new Map<string, CargoPackage>()
 
     for (const pkg of cargoMeta.packages) {
-      const relManifest = toPosix(relative(cargoMeta.workspace_root, pkg.manifest_path))
+      const relManifest = normalizeManifestPath(relative(cargoMeta.workspace_root, pkg.manifest_path))
       packagesByManifest.set(relManifest, pkg)
     }
 
     return createNodesFromFiles(
       (configFile) => {
-        const pkg = packagesByManifest.get(toPosix(configFile))
+        const pkg = packagesByManifest.get(normalizeManifestPath(configFile))
         if (!pkg) return {}
 
         const root = toPosix(relative(cargoMeta.workspace_root, dirname(pkg.manifest_path)))
+        const nxMeta = pkg.metadata?.nx
+        const hasProjectJson = existsSync(join(context.workspaceRoot, root, 'project.json'))
+
         const project: ProjectConfiguration = {
           root,
           name: pkg.name,
@@ -138,46 +131,54 @@ export const createNodes: CreateNodes<CargoPluginOptions> = [
           },
         }
 
-        if (!BINDING_PACKAGE_ROOTS.has(root)) {
-          project.tags = tagsForCrate(pkg)
+        if (nxMeta) {
+          project.projectType = nxMeta.type === 'type:app' ? 'application' : 'library'
+          project.tags = tagsForCrate(pkg, nxMeta)
+        } else if (!hasProjectJson) {
+          throw new Error(
+            `tools/cargo.mts: missing [package.metadata.nx] for Cargo crate "${pkg.name}" (${root}/Cargo.toml). ` +
+              'Declare scope, type, and runtime under [package.metadata.nx] or define tags in project.json.',
+          )
         }
 
-        if (root.startsWith('crates/')) {
-          const testInputs: NonNullable<ProjectConfiguration['targets']>[string]['inputs'] = [
+        if (nxMeta) {
+          const baseInputs: NonNullable<ProjectConfiguration['targets']>[string]['inputs'] = [
             'default',
             '^production',
             'rust',
           ]
           if (needsPythonRuntime(pkg)) {
-            testInputs.push('pythonRuntime')
+            baseInputs.push('pythonRuntime')
           }
-          if (pkg.name === 'litetok-bench') {
-            testInputs.push('!{projectRoot}/gigatoken/**/*')
-          }
-          if (pkg.name === 'litetok-train') {
-            testInputs.push('!{projectRoot}/scripts/**/*', '!{projectRoot}/data/corpus/**/*')
+          if (nxMeta.testInputExclusions) {
+            baseInputs.push(...nxMeta.testInputExclusions)
           }
 
-          project.targets = {
-            [testTargetName]: {
+          const targets: NonNullable<ProjectConfiguration['targets']> = {
+            [lintTargetName]: {
+              command: `cargo clippy --locked -p ${pkg.name} --all-targets -- -D warnings`,
+              cache: true,
+              inputs: [...baseInputs, { runtime: 'cargo clippy -V' }],
+              metadata: {
+                technologies: ['rust'],
+                description: `Run clippy on ${pkg.name}`,
+              },
+            },
+          }
+
+          if (hasTests(pkg)) {
+            targets[testTargetName] = {
               command: `cargo test --locked -p ${pkg.name}`,
               cache: true,
-              inputs: testInputs,
-            },
-            [lintTargetName]: {
-              command: `cargo clippy --locked -p ${pkg.name} --all-targets -- -D warnings`,
-              cache: true,
-              inputs: [...testInputs, { runtime: 'cargo clippy -V' }],
-            },
+              inputs: baseInputs,
+              metadata: {
+                technologies: ['rust'],
+                description: `Run cargo tests for ${pkg.name}`,
+              },
+            }
           }
-        } else if (root === 'bindings/wasm') {
-          project.targets = {
-            [lintTargetName]: {
-              command: `cargo clippy --locked -p ${pkg.name} --all-targets -- -D warnings`,
-              cache: true,
-              inputs: ['default', '^production', 'rust', { runtime: 'cargo clippy -V' }],
-            },
-          }
+
+          project.targets = targets
         }
 
         return { projects: { [root]: project } }
@@ -191,7 +192,7 @@ export const createNodes: CreateNodes<CargoPluginOptions> = [
 
 export const createDependencies: CreateDependencies<CargoPluginOptions> = (_options, context) => {
   const manifestFiles = Object.values(context.projects)
-    .map((p) => (p.root ? `${p.root}/Cargo.toml` : 'Cargo.toml'))
+    .map((p) => (p.root && p.root !== '.' ? `${toPosix(p.root)}/Cargo.toml` : 'Cargo.toml'))
     .filter((f) => existsSync(join(context.workspaceRoot, f)))
 
   const cargoMeta = getCachedMetadata(context.workspaceRoot, manifestFiles)
@@ -208,7 +209,7 @@ export const createDependencies: CreateDependencies<CargoPluginOptions> = (_opti
     const sourceProject = projectByRoot.get(sourceRoot)
     if (!sourceProject) continue
 
-    const sourceFile = `${sourceRoot}/Cargo.toml`
+    const sourceFile = normalizeManifestPath(relative(cargoMeta.workspace_root, pkg.manifest_path))
     for (const dep of pkg.dependencies) {
       if (!dep.path) continue
       const targetRoot = toPosix(relative(cargoMeta.workspace_root, dep.path))

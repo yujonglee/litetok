@@ -9,5 +9,5 @@
     "tsBuildInfoFile": "out-tsc/tsconfig.tsbuildinfo"
   },
   "include": ["src"],
-  "references": [{ "path": "../notebook-core" }, { "path": "../ui" }]
+  "references": [{ "path": "../notebook-core" }, { "path": "../notebook-markdown" }, { "path": "../ui" }]
 }
