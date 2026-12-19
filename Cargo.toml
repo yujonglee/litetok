@@ -22,7 +22,9 @@ litetok-registry = { path = "crates/litetok-registry", version = "=0.3.0", defau
 
 base64 = "0.22"
 cpu-time = "1"
-criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
+# CodSpeed's drop-in Criterion: `cargo bench` still runs Criterion, and `cargo codspeed` builds
+# the same benchmarks for CodSpeed.
+criterion = { package = "codspeed-criterion-compat", version = "6.2.0", default-features = false, features = ["cargo_bench_support"] }
 envy = "0.4"
 # `libm` only lets it build without `std`, which overrides it. litetok uses no float SIMD.
 fearless_simd = { version = "1.3", default-features = false, features = ["libm"] }
