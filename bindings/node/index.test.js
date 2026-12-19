@@ -40,6 +40,36 @@ for (const [entry, litetok] of Object.entries({ node, wasm })) {
     assert.equal(fork.estimate(), tokenizer.countEstimate('Hello, '))
   })
 
+  test(`${entry}: interleaved prefixes, forks, and large buffer growth`, () => {
+    const tokenizer = new litetok.Tokenizer('o200k_base')
+    const p1 = tokenizer.prefix()
+    const p2 = tokenizer.prefix()
+    const chunkA = 'alpha 🐾 '
+    const chunkB = 'beta 日本語 '
+    const largeChunk = 'const x = 12345; // grow linear memory\n'.repeat(5000)
+
+    p1.append(chunkA)
+    const f1 = p1.fork()
+    p2.append(chunkB)
+    // Forking an inactive prefix (p1 is inactive while p2 is active) and an active one (p2).
+    const f1Inactive = p1.fork()
+    const f2 = p2.fork()
+
+    // Trigger scratch buffer / WASM linear memory growth while p2 is active.
+    assert.equal(tokenizer.countEstimate(largeChunk), tokenizer.countEstimate(new TextEncoder().encode(largeChunk)))
+    p1.append(largeChunk)
+    p2.append('tail-2')
+    f1.append('fork-1')
+    f1Inactive.append('fork-1b')
+    f2.append(largeChunk)
+
+    assert.equal(p1.estimate(), tokenizer.countEstimate(chunkA + largeChunk))
+    assert.equal(p2.estimate(), tokenizer.countEstimate(chunkB + 'tail-2'))
+    assert.equal(f1.estimate(), tokenizer.countEstimate(chunkA + 'fork-1'))
+    assert.equal(f1Inactive.estimate(), tokenizer.countEstimate(chunkA + 'fork-1b'))
+    assert.equal(f2.estimate(), tokenizer.countEstimate(chunkB + largeChunk))
+  })
+
   test(`${entry}: text as UTF-8 bytes`, () => {
     const tokenizer = new litetok.Tokenizer('o200k_base')
     const encoder = new TextEncoder()
@@ -80,6 +110,25 @@ test('the addon takes text as bytes only', () => {
   const strings = new Set([...declarations.matchAll(/(\w+): string\b/g)].map((match) => match[1]))
   assert.deepEqual([...strings].sort(), ['model', 'name'])
   assert.throws(() => native.estimateSingleUser(native.requestModels()[0], 'a string'))
+})
+
+test('node and native surfaces do not leak internal *_len or *_slice helpers', () => {
+  const internalName = /(Len|Slice|_len|_slice)$/
+  for (const [label, target] of [
+    ['node exports', node],
+    ['node Tokenizer', node.Tokenizer],
+    ['node Tokenizer.prototype', node.Tokenizer.prototype],
+    ['node PrefixEstimate', node.PrefixEstimate],
+    ['node PrefixEstimate.prototype', node.PrefixEstimate.prototype],
+    ['native exports', native],
+    ['native Tokenizer', native.Tokenizer],
+    ['native Tokenizer.prototype', native.Tokenizer.prototype],
+    ['native PrefixEstimate', native.PrefixEstimate],
+    ['native PrefixEstimate.prototype', native.PrefixEstimate.prototype],
+  ]) {
+    const leaked = Object.getOwnPropertyNames(target).filter((name) => internalName.test(name))
+    assert.deepEqual(leaked, [], `${label} leaked internal helpers: ${leaked.join(', ')}`)
+  }
 })
 
 test('the bare import is the wasm entry', () => {
