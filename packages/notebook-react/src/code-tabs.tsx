@@ -1,9 +1,18 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@litetok/ui/components/tabs';
 import { cn } from '@litetok/ui/lib/utils';
-import type { ComponentProps } from 'react';
+import { m } from 'motion/react';
+import { createContext, useContext, useId, useState, type ComponentProps } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
+import { MotionProvider, snappySpring } from './motion.tsx';
 
 const raw = (value: string) => value;
+
+type TabsMotionContext = {
+  active: unknown;
+  indicatorId: string;
+};
+
+const Context = createContext<TabsMotionContext | null>(null);
 
 /** Spread onto Root to remember a selection. The first value is the SSR and stale-key fallback. */
 export function useStoredTab(storageKey: string, values: readonly string[]) {
@@ -25,8 +34,28 @@ export type ListProps = ComponentProps<typeof TabsList>;
 export type TriggerProps = ComponentProps<typeof TabsTrigger>;
 export type ContentProps = ComponentProps<typeof TabsContent>;
 
-export function Root({ className, ...props }: RootProps) {
-  return <Tabs data-slot="code-tabs" className={cn('gap-3', className)} {...props} />;
+export function Root({ className, value, defaultValue, onValueChange, ...props }: RootProps) {
+  const indicatorId = useId();
+  const [uncontrolled, setUncontrolled] = useState(defaultValue);
+  const active = value !== undefined ? value : uncontrolled;
+
+  return (
+    <MotionProvider>
+      <Context.Provider value={{ active, indicatorId }}>
+        <Tabs
+          data-slot="code-tabs"
+          className={cn('gap-3', className)}
+          value={value}
+          defaultValue={defaultValue}
+          onValueChange={(next, eventDetails) => {
+            if (value === undefined) setUncontrolled(next);
+            onValueChange?.(next, eventDetails);
+          }}
+          {...props}
+        />
+      </Context.Provider>
+    </MotionProvider>
+  );
 }
 
 /** Give the keyboard-navigable list an accessible name via aria-label or aria-labelledby. */
@@ -34,8 +63,32 @@ export function List({ className, ...props }: ListProps) {
   return <TabsList data-slot="code-tabs-list" className={cn('border border-border', className)} {...props} />;
 }
 
-export function Trigger({ className, ...props }: TriggerProps) {
-  return <TabsTrigger data-slot="code-tabs-trigger" className={cn('px-3 font-mono text-xs', className)} {...props} />;
+export function Trigger({ className, children, value, ...props }: TriggerProps) {
+  const motion = useContext(Context);
+  const isActive = motion !== null && motion.active === value;
+
+  return (
+    <TabsTrigger
+      data-slot="code-tabs-trigger"
+      value={value}
+      className={cn(
+        'px-3 font-mono text-xs',
+        'data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent',
+        className,
+      )}
+      {...props}
+    >
+      {isActive && (
+        <m.span
+          layoutId={motion.indicatorId}
+          aria-hidden="true"
+          transition={snappySpring}
+          className="pointer-events-none absolute inset-0 rounded-md bg-background shadow-sm dark:border dark:border-input dark:bg-input/30"
+        />
+      )}
+      <span className="relative z-10">{children}</span>
+    </TabsTrigger>
+  );
 }
 
 /** Keep editors mounted across tab changes so readers retain their edits. */

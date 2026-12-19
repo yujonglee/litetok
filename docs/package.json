@@ -25,6 +25,7 @@
     "astro": "^7.4.14",
     "litetok": "workspace:*",
     "lucide-react": "catalog:",
+    "motion": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "simple-icons": "^16.41.0",
