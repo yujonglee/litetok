@@ -1,6 +1,8 @@
 {
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
   "name": "litetok-docs",
-  "implicitDependencies": ["litetok-registry", "litetok-bench", "litetok-node"],
+  "tags": ["scope:docs", "type:app", "lang:ts", "runtime:astro", "release:private"],
+  "implicitDependencies": ["litetok-registry"],
   "targets": {
     "build": {
       "dependsOn": [{ "projects": ["litetok-node"], "target": "build:wasm" }],

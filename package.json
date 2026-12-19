@@ -20,6 +20,7 @@
     "typescript": "6.0.3"
   },
   "nx": {
+    "tags": ["scope:workspace", "type:workspace", "lang:ts", "runtime:node", "release:private"],
     "targets": {
       "prepare-release": { "command": "node tools/release.mts", "cache": false },
       "typecheck": {

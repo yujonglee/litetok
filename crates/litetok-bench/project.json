@@ -1,4 +1,5 @@
 {
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "name": "litetok-bench",
   "targets": {
     "bench": { "command": "cargo run --locked --release -p litetok-bench -- --rounds 3" },

@@ -1,6 +1,7 @@
 {
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "name": "litetok-node",
+  "tags": ["scope:bindings", "type:binding", "lang:ts", "runtime:isomorphic", "release:npm"],
   "implicitDependencies": ["litetok-wasm"],
   "targets": {
     "build:wasm": {

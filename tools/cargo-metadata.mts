@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { z } from 'zod'
 
-const Metadata = z.object({
+export const CargoMetadataSchema = z.object({
   workspace_root: z.string(),
   target_directory: z.string(),
   packages: z.array(
@@ -15,8 +15,11 @@ const Metadata = z.object({
   ),
 })
 
-export function metadata(cwd = process.cwd()) {
-  return Metadata.parse(
+export type CargoMetadata = z.infer<typeof CargoMetadataSchema>
+export type CargoPackage = CargoMetadata['packages'][number]
+
+export function metadata(cwd = process.cwd()): CargoMetadata {
+  return CargoMetadataSchema.parse(
     JSON.parse(
       execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1', '--locked'], { cwd, encoding: 'utf8' }),
     ),

@@ -1,3 +1,5 @@
 {
-  "name": "litetok-notebook-react"
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "litetok-notebook-react",
+  "tags": ["scope:notebook", "type:ui", "lang:ts", "runtime:react", "release:private"]
 }
