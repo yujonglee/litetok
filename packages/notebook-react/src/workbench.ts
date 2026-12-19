@@ -226,12 +226,12 @@ export function useNotebookWorkbench() {
   };
 }
 
-export function scrollToCell(id: string) {
+export function scrollToCell(id: string, { focus = true }: { focus?: boolean } = {}) {
   if (typeof document === 'undefined') return;
   const target = document.getElementById(id);
   if (!target) return;
   target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  target.focus({ preventScroll: true });
+  if (focus) target.focus({ preventScroll: true });
 }
 
 export function focusAdjacentCell(from: HTMLElement | null, direction: 'prev' | 'next'): boolean {

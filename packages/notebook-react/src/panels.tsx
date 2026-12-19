@@ -153,7 +153,7 @@ export function FindInNotebook({ onSelect, className, ...props }: FindInNotebook
     setIndex(normalized);
     const match = matches[normalized];
     if (match) {
-      scrollToCell(match.cellId);
+      scrollToCell(match.cellId, { focus: false });
       onSelect?.(match.cellId);
     }
   };
