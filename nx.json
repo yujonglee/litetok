@@ -42,7 +42,7 @@
       "{workspaceRoot}/.cargo/**/*",
       "{workspaceRoot}/mise.toml",
       "{workspaceRoot}/tools/cargo.mts",
-      "{workspaceRoot}/tools/cargo-metadata.mts",
+      "{workspaceRoot}/.github/scripts/cargo.mts",
       "{workspaceRoot}/tools/rust-inputs.mts",
       { "runtime": "rustc -vV" },
       { "runtime": "cargo -V" },

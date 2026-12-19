@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { metadata } from '../../tools/cargo-metadata.mts'
+import { metadata } from './cargo.mts'
 import { checkReleaseTag, type Crate, crates, Version } from './catalog.mts'
 
 const Entry = z.object({ name: z.string(), vers: z.string(), cksum: z.string(), yanked: z.boolean() })

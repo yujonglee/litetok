@@ -10,7 +10,7 @@ import {
   type ProjectConfiguration,
   type RawProjectGraphDependency,
 } from '@nx/devkit'
-import { metadata, type CargoMetadata, type CargoPackage } from './cargo-metadata.mts'
+import { metadata, type CargoMetadata, type CargoPackage } from '../.github/scripts/cargo.mts'
 
 export const name = 'litetok-cargo'
 
