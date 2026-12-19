@@ -4,13 +4,14 @@ import { satteri } from '@astrojs/markdown-satteri';
 import react from '@astrojs/react';
 import { codeFences } from '@litetok/notebook-react/code-fences';
 import tailwindcss from '@tailwindcss/vite';
+import { notebookSections } from './plugins/notebook-sections.mjs';
 import { rawMdx } from './plugins/raw-mdx.mjs';
 
 const installed = fontProviders.npm({ remote: false });
 const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
 
 export default defineConfig({
-  integrations: [react(), mdx({ processor: satteri({ mdastPlugins: [codeFences] }) })],
+  integrations: [react(), mdx({ processor: satteri({ mdastPlugins: [codeFences, notebookSections] }) })],
   build: { inlineStylesheets: 'always' },
   fonts: [
     {

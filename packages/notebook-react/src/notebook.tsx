@@ -18,7 +18,7 @@ export function Header({ className, ...props }: ComponentProps<'header'>) {
     <header
       data-slot="notebook-header"
       className={cn(
-        'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 pt-3 pb-2 sm:gap-x-4 sm:px-5',
+        'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5 sm:pt-3',
         className,
       )}
       {...props}
@@ -27,14 +27,18 @@ export function Header({ className, ...props }: ComponentProps<'header'>) {
 }
 
 export function Heading({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="notebook-heading" className={cn('min-w-0 max-xl:contents', className)} {...props} />;
+  return <div data-slot="notebook-heading" className={cn('contents', className)} {...props} />;
 }
 
 export function Title({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="notebook-title"
-      className={cn('flex min-w-0 items-center gap-3 text-base sm:text-lg [&>span]:truncate', icons, className)}
+      className={cn(
+        'flex min-w-0 items-center gap-3 text-base font-semibold tracking-tight sm:text-lg [&>span]:truncate',
+        icons,
+        className,
+      )}
       {...props}
     />
   );
@@ -45,7 +49,9 @@ export function Menu({ className, ...props }: ComponentProps<'nav'>) {
     <nav
       data-slot="notebook-menu"
       className={cn(
-        'flex flex-wrap gap-x-5 gap-y-1 text-sm text-foreground max-xl:col-span-full max-xl:row-start-2 xl:mt-0.5 [&_a]:whitespace-nowrap [&_a:hover]:text-primary',
+        'col-span-full row-start-2 flex gap-1 overflow-x-auto text-sm font-medium whitespace-nowrap text-muted-foreground [scrollbar-width:none]',
+        '[&_a]:rounded-lg [&_a]:px-3 [&_a]:py-1.5 [&_a:focus-visible]:-outline-offset-2',
+        '[&_a:hover]:bg-muted [&_a:hover]:text-foreground [&_a[aria-current=location]]:bg-primary/10 [&_a[aria-current=location]]:text-primary',
         className,
       )}
       {...props}
@@ -57,7 +63,7 @@ export function Actions({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="notebook-actions"
-      className={cn('col-start-3 row-start-1 flex items-center gap-2.5', icons, className)}
+      className={cn('col-start-3 row-start-1 flex items-center gap-1 sm:gap-3', icons, className)}
       {...props}
     />
   );

@@ -7,6 +7,7 @@ import { siNpm, siPypi, siRust } from 'simple-icons';
 import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import Frame from '../components/notebook/Frame.astro';
+import SectionMenu, { type NotebookSection } from '../components/notebook/SectionMenu.astro';
 import { bench } from '../data/bench';
 
 interface Props {
@@ -14,10 +15,11 @@ interface Props {
     title: string;
     description: string;
     filename: string;
+    sections?: NotebookSection[];
   };
 }
 
-const { title, description, filename } = Astro.props.frontmatter;
+const { title, description, filename, sections = [] } = Astro.props.frontmatter;
 
 const registries = [
   { name: 'crates.io', href: 'https://crates.io/crates/litetok', icon: siRust },
@@ -40,32 +42,31 @@ const registries = [
 <body>
   <Frame runtime="wasm runtime" status="Ready">
     <Notebook.Header slot="header">
-      <a href="#top" aria-label="litetok" class="flex h-9 shrink-0 -skew-x-12 items-end gap-1 px-1 sm:h-11 [&>i]:w-2 [&>i]:rounded-sm [&>i]:bg-primary sm:[&>i]:w-2.5">
+      <a
+        href={`#${encodeURIComponent(sections[0]?.id ?? '')}`}
+        aria-label={title}
+        class="flex h-6 -skew-x-12 items-end gap-0.5 px-1 sm:h-7 [&>i]:w-1.5 [&>i]:rounded-full [&>i]:bg-primary sm:[&>i]:w-2"
+      >
         <i class="h-[45%]"></i><i class="h-[72%]"></i><i class="h-full"></i>
       </a>
       <Notebook.Heading>
-        <Notebook.Title><span>{filename}</span><Star className="size-4.5 text-muted-foreground" /></Notebook.Title>
-        <Notebook.Menu aria-label="Notebook">
-          <a href="#top">Install</a>
-          <a href="#how">How it works</a>
-          <a href="#speed">Speed</a>
-          <a href="#growing">Conversations</a>
-          <a href="#load">Latency</a>
-          <a href="#microbench">Microbenchmarks</a>
-          <a href="#accuracy">Accuracy</a>
-          <a href="#size">Size</a>
-          <span class="ml-auto flex flex-wrap gap-x-5">
-            {registries.map(registry => (
-              <a href={registry.href} class="flex items-center gap-1.5">
-                <svg viewBox="0 0 24 24" aria-hidden="true" class="size-3.5 fill-current"><path d={registry.icon.path} /></svg>{registry.name}
-              </a>
-            ))}
-          </span>
-        </Notebook.Menu>
+        <Notebook.Title><span>{filename}</span></Notebook.Title>
+        {sections.length > 0 && <SectionMenu sections={sections} aria-label="Notebook sections" />}
       </Notebook.Heading>
       <Notebook.Actions>
-        <a href="https://github.com/yujonglee/litetok" class="flex items-center gap-2 rounded-full bg-primary px-3 py-1.5 text-xs font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/90 sm:px-5 sm:py-2.5 sm:text-sm">
-          <Star />Star on GitHub
+        <nav aria-label="Package registries" class="flex items-center md:gap-3">
+          {registries.map(registry => (
+            <a href={registry.href} class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground md:w-auto">
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current"><path d={registry.icon.path} /></svg>
+              <span class="max-md:sr-only">{registry.name}</span>
+            </a>
+          ))}
+        </nav>
+        <a
+          href="https://github.com/yujonglee/litetok"
+          class="flex h-8 items-center gap-2 rounded-full bg-primary px-2 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/90 sm:h-10 sm:px-4"
+        >
+          <Star aria-hidden="true" /><span class="max-sm:sr-only">Star on GitHub</span>
         </a>
         <ThemeToggle />
       </Notebook.Actions>

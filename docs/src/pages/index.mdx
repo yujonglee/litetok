@@ -20,7 +20,7 @@ import { packageSize } from '../data/size';
 export const litetokPassage = passages.find(row => row.engine === 'litetok');
 export const selectedReport = tokenizerReports.find(report => report.tokenizer === bench.tokenizer);
 
-<ProseCell id="top">
+<ProseCell id="top" data-nav="Install">
 
 # The cost of counting tokens<span class="text-primary">.</span>
 
@@ -73,7 +73,7 @@ let n = tokenizer.count_estimate("Hello, world!");
 
 </ProseCell>
 
-<ProseCell id="how">
+<ProseCell id="how" data-nav="How it works">
 
 ## How the estimate works
 
@@ -86,7 +86,7 @@ During training, the exact tokenizer supplies the true count of each text and li
   <div class="max-sm:hidden"><EstimateDiagram columns={4} /></div>
 </ContentCell>
 
-<ProseCell id="speed">
+<ProseCell id="speed" data-nav="Speed">
 
 ## Counting held-out passages
 
@@ -185,7 +185,7 @@ table({
 });
 ```
 
-<ProseCell id="growing">
+<ProseCell id="growing" data-nav="Conversations">
 
 ## Counting a growing conversation
 
@@ -209,7 +209,7 @@ lineChart({
 });
 ```
 
-<ProseCell id="load">
+<ProseCell id="load" data-nav="Latency">
 
 ## What does counting add to a request?
 
@@ -237,7 +237,7 @@ table({
 });
 ```
 
-<ProseCell id="microbench">
+<ProseCell id="microbench" data-nav="Microbenchmarks">
 
 ## API and workload microbenchmarks
 
@@ -283,7 +283,7 @@ import { duration, number } from './lib/format';
 ];
 ```
 
-<ProseCell id="accuracy">
+<ProseCell id="accuracy" data-nav="Accuracy">
 
 ## How close is the estimate?
 
@@ -354,7 +354,7 @@ table({
 });
 ```
 
-<ProseCell id="size">
+<ProseCell id="size" data-nav="Size">
 
 ## Model size
 
