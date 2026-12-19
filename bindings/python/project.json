@@ -5,6 +5,10 @@
     "test": {
       "dependsOn": ["build"],
       "command": "python -c \"import litetok; assert litetok.Tokenizer('llama3').count_estimate('Hello, world!') > 0\""
+    },
+    "bench": {
+      "dependsOn": ["build"],
+      "command": "python -m pytest bindings/python/benchmarks --codspeed"
     }
   }
 }
