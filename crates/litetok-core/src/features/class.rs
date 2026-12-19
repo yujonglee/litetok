@@ -95,22 +95,183 @@ pub(super) const fn class_weight(class: u8, size: usize) -> i32 {
     }
 }
 
-/// The class of a character. The ranges do not overlap.
-pub(super) fn feature_class(cp: u32) -> u8 {
-    match cp {
-        0..0x80 => ASCII_CLASS[cp as usize],
-        0x0080..=0x02AF | 0x1E00..=0x1EFF => LATIN_OTHER,
-        0x0400..=0x052F | 0x2DE0..=0x2DFF | 0xA640..=0xA69F => CYRILLIC,
-        0x0600..=0x06FF => ARABIC,
-        0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7FF => HANGUL,
-        0x2600..=0x27BF | 0x1F1E6..=0x1F1FF | 0x1F300..=0x1FAFF => EMOJI,
-        0x3040..=0x309F => HIRAGANA,
-        0x30A0..=0x30FF | 0xFF66..=0xFF9F => KATAKANA,
-        0x3400..=0x4DBF
-        | 0x4E00..=0x9FFF
-        | 0xF900..=0xFAFF
-        | 0x20000..=0x2A6DF
-        | 0x2A700..=0x2EBEF => HAN,
-        _ => OTHER_BYTES,
+const BMP_SPLIT: u8 = u8::MAX;
+
+/// Class of every 32-code-point BMP block `(cp >> 5)` for `0x0800..=0xFFFF` when the whole block
+/// shares one class, or [`BMP_SPLIT`] for the three blocks that straddle a class boundary.
+const BMP_CLASS_32: [u8; 2048] = {
+    let mut t = [OTHER_BYTES; 2048];
+    let mut i;
+    // 0x1100..=0x11FF: HANGUL
+    i = 0x1100 >> 5;
+    while i <= (0x11FF >> 5) {
+        t[i] = HANGUL;
+        i += 1;
+    }
+    // 0x1E00..=0x1EFF: LATIN_OTHER
+    i = 0x1E00 >> 5;
+    while i <= (0x1EFF >> 5) {
+        t[i] = LATIN_OTHER;
+        i += 1;
+    }
+    // 0x2600..=0x27BF: EMOJI
+    i = 0x2600 >> 5;
+    while i <= (0x27BF >> 5) {
+        t[i] = EMOJI;
+        i += 1;
+    }
+    // 0x2DE0..=0x2DFF: CYRILLIC
+    t[0x2DE0 >> 5] = CYRILLIC;
+    // 0x3040..=0x309F: HIRAGANA
+    i = 0x3040 >> 5;
+    while i <= (0x309F >> 5) {
+        t[i] = HIRAGANA;
+        i += 1;
+    }
+    // 0x30A0..=0x30FF: KATAKANA
+    i = 0x30A0 >> 5;
+    while i <= (0x30FF >> 5) {
+        t[i] = KATAKANA;
+        i += 1;
+    }
+    // 0x3130..=0x318F: HANGUL (straddles 0x3120..=0x313F and 0x3180..=0x319F)
+    t[0x3120 >> 5] = BMP_SPLIT;
+    t[0x3140 >> 5] = HANGUL;
+    t[0x3160 >> 5] = HANGUL;
+    t[0x3180 >> 5] = BMP_SPLIT;
+    // 0x3400..=0x4DBF: HAN
+    i = 0x3400 >> 5;
+    while i <= (0x4DBF >> 5) {
+        t[i] = HAN;
+        i += 1;
+    }
+    // 0x4E00..=0x9FFF: HAN
+    i = 0x4E00 >> 5;
+    while i <= (0x9FFF >> 5) {
+        t[i] = HAN;
+        i += 1;
+    }
+    // 0xA640..=0xA69F: CYRILLIC
+    i = 0xA640 >> 5;
+    while i <= (0xA69F >> 5) {
+        t[i] = CYRILLIC;
+        i += 1;
+    }
+    // 0xA960..=0xA97F: HANGUL
+    t[0xA960 >> 5] = HANGUL;
+    // 0xAC00..=0xD7FF: HANGUL
+    i = 0xAC00 >> 5;
+    while i <= (0xD7FF >> 5) {
+        t[i] = HANGUL;
+        i += 1;
+    }
+    // 0xF900..=0xFAFF: HAN
+    i = 0xF900 >> 5;
+    while i <= (0xFAFF >> 5) {
+        t[i] = HAN;
+        i += 1;
+    }
+    // 0xFF66..=0xFF9F: KATAKANA (straddles 0xFF60..=0xFF7F)
+    t[0xFF60 >> 5] = BMP_SPLIT;
+    t[0xFF80 >> 5] = KATAKANA;
+    t
+};
+
+/// Class of a valid 2-byte UTF-8 scalar value (`0x0080..=0x07FF`).
+#[inline(always)]
+pub(super) fn feature_class_2byte(cp: u32) -> u8 {
+    if cp <= 0x02AF {
+        LATIN_OTHER
+    } else if cp < 0x0400 {
+        OTHER_BYTES
+    } else if cp <= 0x052F {
+        CYRILLIC
+    } else if (0x0600..=0x06FF).contains(&cp) {
+        ARABIC
+    } else {
+        OTHER_BYTES
+    }
+}
+
+/// Class of a valid 3-byte UTF-8 scalar value (`0x0800..=0xFFFF`).
+#[inline(always)]
+pub(super) fn feature_class_3byte(cp: u32) -> u8 {
+    let c = BMP_CLASS_32[(cp >> 5) as usize & 2047];
+    if c != BMP_SPLIT {
+        return c;
+    }
+    feature_class_bmp_split(cp)
+}
+
+#[cold]
+#[inline(never)]
+fn feature_class_bmp_split(cp: u32) -> u8 {
+    if (0x3130..=0x318F).contains(&cp) {
+        HANGUL
+    } else if (0xFF66..=0xFF9F).contains(&cp) {
+        KATAKANA
+    } else {
+        OTHER_BYTES
+    }
+}
+
+/// Class of a valid 4-byte UTF-8 scalar value (`0x10000..=0x10FFFF`).
+#[inline(always)]
+pub(super) fn feature_class_4byte(cp: u32) -> u8 {
+    if (0x1F300..=0x1FAFF).contains(&cp) || (0x1F1E6..=0x1F1FF).contains(&cp) {
+        EMOJI
+    } else if (0x20000..=0x2EBEF).contains(&cp) && !(0x2A6E0..=0x2A6FF).contains(&cp) {
+        HAN
+    } else {
+        OTHER_BYTES
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reference_feature_class(cp: u32) -> u8 {
+        match cp {
+            0..0x80 => ASCII_CLASS[cp as usize],
+            0x0080..=0x02AF | 0x1E00..=0x1EFF => LATIN_OTHER,
+            0x0400..=0x052F | 0x2DE0..=0x2DFF | 0xA640..=0xA69F => CYRILLIC,
+            0x0600..=0x06FF => ARABIC,
+            0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7FF => HANGUL,
+            0x2600..=0x27BF | 0x1F1E6..=0x1F1FF | 0x1F300..=0x1FAFF => EMOJI,
+            0x3040..=0x309F => HIRAGANA,
+            0x30A0..=0x30FF | 0xFF66..=0xFF9F => KATAKANA,
+            0x3400..=0x4DBF
+            | 0x4E00..=0x9FFF
+            | 0xF900..=0xFAFF
+            | 0x20000..=0x2A6DF
+            | 0x2A700..=0x2EBEF => HAN,
+            _ => OTHER_BYTES,
+        }
+    }
+
+    #[test]
+    fn fast_feature_classes_match_reference() {
+        for cp in 0x0080..=0x07FF {
+            assert_eq!(
+                feature_class_2byte(cp),
+                reference_feature_class(cp),
+                "2-byte cp=0x{cp:X}"
+            );
+        }
+        for cp in 0x0800..=0xFFFF {
+            assert_eq!(
+                feature_class_3byte(cp),
+                reference_feature_class(cp),
+                "3-byte cp=0x{cp:X}"
+            );
+        }
+        for cp in 0x10000..=0x10FFFF {
+            assert_eq!(
+                feature_class_4byte(cp),
+                reference_feature_class(cp),
+                "4-byte cp=0x{cp:X}"
+            );
+        }
     }
 }
