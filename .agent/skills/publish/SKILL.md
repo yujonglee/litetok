@@ -5,7 +5,7 @@ description: Prepare and verify a litetok release PR, rebuild artifacts, or publ
 
 - Run commands from the repository root. Check the requested version and which steps the user authorized. Keep credentials, login prompts, and two-factor codes on the maintainer’s machine.
 - **Prepare the version PR**
-  - Start from the latest `main` with full Git history. Use the tool versions in `mise.toml`. Install the locked workspace dependencies as described in `README.md`.
+  - Start from the latest `main` with full Git history. Use the tool versions in `mise.toml`. Install the locked workspace dependencies as described in [workspace tasks](../../../DEVELOPMENT.md#workspace-tasks).
   - For a higher version, preview `mise exec -- npx nx run litetok-workspace:prepare-release <version> --output-style=static`. This calls only the version phase of Nx Release. Use a stable version without the `v` prefix. Append `--write` to apply an approved bump. Leave tagging and publishing to the steps below.
   - Check `Cargo.toml`, `Cargo.lock`, `bindings/node/package.json`, and `bindings/node/native.js`. Python inherits the Cargo version. For a rebuild of the current version, skip the bump.
   - Run `mise exec -- npx nx run litetok-workspace:check` and commit the intended changes. Open the release PR against `main` before tagging anything.
