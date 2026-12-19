@@ -40,6 +40,7 @@ export function CodeEditor({ fallback, lang, className, ...editor }: CodeEditorP
   const code = fallback ? (
     <CodeBlock
       data-slot="code-editor"
+      tabIndex={0}
       html={fallback}
       className={cn('min-w-0 cursor-text', className)}
       onPointerEnter={() => startTransition(() => setIntent((current) => (current === 'none' ? 'pointer' : current)))}

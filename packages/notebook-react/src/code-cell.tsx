@@ -37,7 +37,9 @@ export function CodeCell({
   });
 
   const focusEditor = () => {
-    const editor = sectionRef.current?.querySelector<HTMLElement>('.cm-content, [data-slot="code-editor"]');
+    const editor =
+      sectionRef.current?.querySelector<HTMLElement>('.cm-content') ??
+      sectionRef.current?.querySelector<HTMLElement>('[data-slot="code-editor"]');
     editor?.focus();
   };
 
