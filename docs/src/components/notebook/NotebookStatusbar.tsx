@@ -40,14 +40,13 @@ export function NotebookStatusbar({ metadata = [], status }: NotebookStatusbarPr
           <Notebook.DrawerClose onClick={() => openDrawer(null)} />
         </Notebook.DrawerHeader>
         <Notebook.DrawerBody>
-          {state.drawer === 'variables' && <VariablesView modules={kernelModules} />}
-          {state.drawer === 'terminal' && (
-            <TerminalRepl
-              loadKernel={loadKernel}
-              preamble={replPreamble}
-              placeholder="new Tokenizer('o200k_base').countEstimate('Hello, world!')"
-            />
-          )}
+          <VariablesView modules={kernelModules} hidden={state.drawer !== 'variables'} />
+          <TerminalRepl
+            loadKernel={loadKernel}
+            preamble={replPreamble}
+            placeholder="new Tokenizer('o200k_base').countEstimate('Hello, world!')"
+            hidden={state.drawer !== 'terminal'}
+          />
         </Notebook.DrawerBody>
       </Notebook.Drawer>
 
