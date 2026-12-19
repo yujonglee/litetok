@@ -51,6 +51,9 @@ const MAX_LOGS = 200;
 
 let nextCellNumber = 1;
 let nextLogNumber = 1;
+let commandVersion = 0;
+let lastRunAllVersion = 0;
+let lastResetAllVersion = 0;
 
 let state: WorkbenchState = {
   panel: null,
@@ -189,11 +192,17 @@ export function clearLogs() {
   setState((current) => (current.logs.length === 0 ? current : { ...current, logs: [] }));
 }
 
+export function hasPendingRunAll(): boolean {
+  return lastRunAllVersion > lastResetAllVersion;
+}
+
 export function runAllCells() {
+  lastRunAllVersion = ++commandVersion;
   for (const listener of commandListeners) listener('run-all');
 }
 
 export function resetAllCells() {
+  lastResetAllVersion = ++commandVersion;
   for (const listener of commandListeners) listener('reset-all');
 }
 

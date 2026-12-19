@@ -33,6 +33,7 @@ export function CodeCell({
     loadKernel,
     cellId: cellId ?? id,
     onSourceChange,
+    runOnPending: !onDelete,
   });
 
   const focusEditor = () => {

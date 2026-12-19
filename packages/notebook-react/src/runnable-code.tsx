@@ -8,7 +8,7 @@ import { CodeEditor } from './code-editor.tsx';
 import type { HighlightedHtml } from './highlight.ts';
 import { MotionProvider, snappySpring } from './motion.tsx';
 import { Outputs } from './outputs.tsx';
-import { recordExecution, setCellRunning, subscribeCellCommand } from './workbench.ts';
+import { hasPendingRunAll, recordExecution, setCellRunning, subscribeCellCommand } from './workbench.ts';
 
 export type RunnableProps = {
   code: string;
@@ -18,6 +18,7 @@ export type RunnableProps = {
   loadKernel: () => Promise<Kernel>;
   cellId?: string;
   onSourceChange?: (next: string) => void;
+  runOnPending?: boolean;
 };
 
 // Starts from the code and its build-time output. The kernel downloads on the first run, or
@@ -28,7 +29,8 @@ export function useRunnable({
   loadKernel,
   cellId,
   onSourceChange,
-}: Pick<RunnableProps, 'code' | 'output' | 'loadKernel' | 'cellId' | 'onSourceChange'>) {
+  runOnPending = true,
+}: Pick<RunnableProps, 'code' | 'output' | 'loadKernel' | 'cellId' | 'onSourceChange' | 'runOnPending'>) {
   const ready = useIsClient();
   const [source, setSourceState] = useState(code);
   const [outputs, setOutputs] = useState(output);
@@ -87,11 +89,12 @@ export function useRunnable({
   }, [code, output, setSource]);
 
   useEffect(() => {
+    if (runOnPending && hasPendingRunAll()) run();
     return subscribeCellCommand((command) => {
       if (command === 'run-all') run();
       else if (command === 'reset-all') reset();
     });
-  }, [run, reset]);
+  }, [run, reset, runOnPending]);
 
   const dirty = source !== code || revision > 0;
 
