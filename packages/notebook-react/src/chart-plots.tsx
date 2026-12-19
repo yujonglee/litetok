@@ -50,6 +50,10 @@ export type BarPlotProps = {
 };
 
 export function BarPlot({ config, data, scale, ticks, formatValue }: BarPlotProps) {
+  const firstTick = ticks?.[0];
+  const lastTick = ticks?.[ticks.length - 1];
+  const domain: [number, number | 'auto'] =
+    firstTick !== undefined && lastTick !== undefined ? [firstTick, lastTick] : [0, 'auto'];
   return (
     <ChartContainer config={config} className="aspect-auto h-full w-full font-mono">
       <BarChart
@@ -63,7 +67,7 @@ export function BarPlot({ config, data, scale, ticks, formatValue }: BarPlotProp
           type="number"
           dataKey="value"
           scale={scale}
-          domain={ticks ? [ticks[0], ticks[ticks.length - 1]] : [0, 'auto']}
+          domain={domain}
           ticks={ticks ? [...ticks] : undefined}
           tickLine={false}
           axisLine={false}

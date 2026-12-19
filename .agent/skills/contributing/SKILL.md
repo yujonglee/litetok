@@ -8,10 +8,12 @@ description: Use when making changes to litetok, choosing local checks, or prepa
   - Install [mise](https://mise.jdx.dev/getting-started.html), review [mise.toml](../../../mise.toml), then run `mise trust` and `mise install`.
   - Run `mise exec -- pnpm install --frozen-lockfile` to install the workspace dependencies.
 - **Check your change**
+  - Discover projects and boundaries declaratively with `mise exec -- npx nx show projects --projects=tag:<dimension>:<value>` (dimensions: `scope`, `type`, `lang`, `runtime`, `release`) and inspect impact with `mise exec -- npx nx affected -t lint typecheck test build --explain`.
+  - Verify boundaries and TypeScript project references with `mise exec -- npx nx conformance:check` and `mise exec -- npx nx sync:check`.
   - For Rust changes, run `mise exec -- npx nx run litetok-workspace:lint` and test the affected crate, for example `mise exec -- npx nx run litetok-runtime:test`.
   - If estimates change, inspect the runtime golden test failures. For intentional model changes, [retrain the affected tokenizers](../../../DEVELOPMENT.md#reproduce) and review the generated weights, golden results, and accuracy reports together.
   - For binding changes, run `mise exec -- npx nx run litetok-python:test` or `mise exec -- npx nx run litetok-node:test`. The Node tests cover both WASM and the native addon.
-  - For site changes, run `mise exec -- npx nx run litetok-docs:test` and `mise exec -- npx nx run litetok-docs:build`. For Markdown edits, verify the links and command examples.
+  - For site changes, run `mise exec -- npx nx run-many -t typecheck test build -p litetok-docs`. For Markdown edits, verify the links and command examples.
   - For performance changes, follow the [benchmark skill](../benchmark/SKILL.md) to compare base and branch on the same machine and maintain CodSpeed suites.
 - **Open a pull request**
   - Run `mise exec -- npx nx run litetok-workspace:check --output-style=static` for the full local check. See [workspace tasks](../../../DEVELOPMENT.md#workspace-tasks) for individual targets.

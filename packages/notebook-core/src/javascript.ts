@@ -32,7 +32,8 @@ function exportName(specifier: ImportSpecifier | ImportDefaultSpecifier): string
 
 function bindings(node: ImportDeclaration, modules: Modules): readonly string[] {
   const from = String(node.source.value);
-  if (!Object.hasOwn(modules, from)) {
+  const exports = modules[from];
+  if (!exports) {
     const allowed = Object.keys(modules)
       .map((name) => `'${name}'`)
       .join(', ');
@@ -42,7 +43,7 @@ function bindings(node: ImportDeclaration, modules: Modules): readonly string[] 
   return node.specifiers.map((specifier) => {
     if (specifier.type === 'ImportNamespaceSpecifier') return `const ${specifier.local.name} = ${module};`;
     const name = exportName(specifier);
-    if (!Object.hasOwn(modules[from], name)) {
+    if (!Object.hasOwn(exports, name)) {
       throw new SyntaxError(
         name === 'default' ? `'${from}' has no default export` : `'${from}' does not export '${name}'`,
       );

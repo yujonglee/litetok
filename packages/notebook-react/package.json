@@ -8,12 +8,8 @@
     "./cell": "./src/cell.tsx",
     "./code-tabs": "./src/code-tabs.tsx",
     "./code-block": "./src/code-block.tsx",
-    "./code-editor": "./src/code-editor.tsx",
-    "./runnable-code": "./src/runnable-code.tsx",
-    "./code-cell": "./src/code-cell.tsx",
     "./code-fence": "./src/code-fence.ts",
     "./runnable-fence": "./src/runnable-fence.tsx",
-    "./highlight": "./src/highlight.ts",
     "./code-fences": "./src/code-fences.ts",
     "./motion": "./src/motion.tsx",
     "./workbench": "./src/workbench.ts",
@@ -22,7 +18,7 @@
     "./panels": "./src/panels.tsx"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --build"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",

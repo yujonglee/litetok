@@ -26,24 +26,28 @@ const ease = [0.22, 1, 0.36, 1] as const;
 
 export function EstimateDiagram({ columns }: EstimateDiagramProps) {
   const hydrated = useHydrated();
-  const stages = [
-    { title: 'UTF-8 text', note: 'any length' },
-    { title: 'one scan', note: '26 features' },
-    { title: 'weights', note: '104 B per tokenizer' },
-    { title: 'estimate', note: 'one dot product' },
-  ].map((stage, i) => ({
-    ...stage,
+  const makeStage = (title: string, note: string, i: number) => ({
+    title,
+    note,
     x: (i % columns) * pitch.x,
     y: 20 + Math.floor(i / columns) * pitch.y,
-  }));
-  const [text, scan, weighted, estimate] = stages;
-
-  const arrows = stages.slice(1).map((to, i) => {
-    const from = stages[i];
-    return from.y === to.y
-      ? `M${from.x + box.width + 8} ${from.y + box.height / 2}H${to.x - 8}`
-      : `M${from.x + box.width / 2} ${from.y + box.height + 4}V${from.y + box.height + 14}H${to.x + box.width / 2}V${to.y - 6}`;
   });
+  const text = makeStage('UTF-8 text', 'any length', 0);
+  const scan = makeStage('one scan', '26 features', 1);
+  const weighted = makeStage('weights', '104 B per tokenizer', 2);
+  const estimate = makeStage('estimate', 'one dot product', 3);
+  const stages = [text, scan, weighted, estimate] as const;
+
+  const pairs = [
+    [text, scan],
+    [scan, weighted],
+    [weighted, estimate],
+  ] as const;
+  const arrows = pairs.map(([from, to]) =>
+    from.y === to.y
+      ? `M${from.x + box.width + 8} ${from.y + box.height / 2}H${to.x - 8}`
+      : `M${from.x + box.width / 2} ${from.y + box.height + 4}V${from.y + box.height + 14}H${to.x + box.width / 2}V${to.y - 6}`,
+  );
   const marker = `estimate-arrow-${columns}`;
 
   return (

@@ -1,7 +1,36 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 
-const external = process.env.LITETOK_REGISTRY_DIR || process.env.LITETOK_CORPUS
-const flags = Object.entries(process.env).filter(([name]) =>
-  /^(CARGO_(BUILD|TARGET|PROFILE|ENCODED_RUSTFLAGS)|RUSTFLAGS|RUSTDOCFLAGS|RUST_TEST_|PYO3_|CC$|CFLAGS$)/.test(name),
-)
-console.log(external ? randomUUID() : createHash('sha256').update(JSON.stringify(flags.sort())).digest('hex'))
+function hashPath(hash: ReturnType<typeof createHash>, targetPath: string): void {
+  if (!existsSync(targetPath)) {
+    hash.update(`missing:${targetPath}\0`)
+    return
+  }
+  const stat = statSync(targetPath)
+  if (stat.isDirectory()) {
+    for (const entry of readdirSync(targetPath).sort()) {
+      hashPath(hash, join(targetPath, entry))
+    }
+    return
+  }
+  hash.update(targetPath).update('\0').update(readFileSync(targetPath)).update('\0')
+}
+
+const hash = createHash('sha256')
+const flags = Object.entries(process.env)
+  .filter(([name]) =>
+    /^(CARGO_(BUILD|TARGET|PROFILE|ENCODED_RUSTFLAGS)|RUSTFLAGS|RUSTDOCFLAGS|RUST_TEST_|PYO3_|CC$|CFLAGS$)/.test(name),
+  )
+  .sort(([a], [b]) => a.localeCompare(b))
+hash.update(JSON.stringify(flags)).update('\0')
+
+for (const envName of ['LITETOK_REGISTRY_DIR', 'LITETOK_CORPUS'] as const) {
+  const dir = process.env[envName]
+  if (dir) {
+    hash.update(`${envName}=`)
+    hashPath(hash, dir)
+  }
+}
+
+console.log(hash.digest('hex'))

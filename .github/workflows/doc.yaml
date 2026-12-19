@@ -2,17 +2,8 @@ name: Docs
 
 on:
   pull_request:
-    paths: &docs
-      - .github/workflows/doc.yaml
-      - docs/**
-      - packages/**
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - crates/litetok-registry/tokenizers/**
-      - mise.toml
   push:
     branches: [main]
-    paths: *docs
   workflow_dispatch:
 
 permissions:
@@ -24,20 +15,40 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01
         with:
           version: '2026.11.14'
           cache: false
       - run: mise exec -- pnpm install --frozen-lockfile
-      - run: mise exec -- pnpm --filter litetok run build:wasm
-      - run: mise exec -- pnpm --filter litetok-docs run test
-      - run: mise exec -- pnpm --filter litetok-docs run build --base /litetok
-      - run: test -s docs/dist/index.html
-      - run: cmp docs/src/pages/index.mdx docs/dist/md
-      - run: cmp docs/src/pages/index.mdx docs/dist/mdx
+      - id: affected
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          projects=$(mise exec -- npx nx show projects --affected --base="origin/$BASE_REF" --projects=litetok-docs --json)
+          if [ "$projects" != "[]" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.affected.outputs.run == 'true'
+        run: mise exec -- npx nx run-many -t typecheck test -p litetok-docs --output-style=static
+      - if: steps.affected.outputs.run == 'true'
+        run: mise exec -- npx nx run litetok-docs:build --output-style=static -- --base /litetok
+      - if: steps.affected.outputs.run == 'true'
+        run: test -s docs/dist/index.html
+      - if: steps.affected.outputs.run == 'true'
+        run: cmp docs/src/pages/index.mdx docs/dist/md
+      - if: steps.affected.outputs.run == 'true'
+        run: cmp docs/src/pages/index.mdx docs/dist/mdx
       - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
         with:
           path: docs/dist
 

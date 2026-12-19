@@ -6,61 +6,151 @@
     "readme": "node docs/scripts/readme.mjs"
   },
   "dependencies": {
-    "smol-toml": "1.9.0",
+    "smol-toml": "catalog:",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@nx/conformance": "24.1.1",
     "@nx/devkit": "24.1.1",
-    "@types/node": "24.19.5",
+    "@nx/js": "24.1.1",
+    "@nx/oxlint": "24.1.1",
+    "@types/node": "catalog:",
     "@types/semver": "7.8.0",
     "nx": "24.1.1",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "semver": "7.8.6",
-    "typescript": "6.0.3"
+    "typescript": "catalog:"
   },
   "nx": {
+    "tags": [
+      "scope:workspace",
+      "type:workspace",
+      "lang:ts",
+      "runtime:node",
+      "release:private"
+    ],
     "targets": {
-      "prepare-release": { "command": "node tools/release.mts", "cache": false },
-      "typecheck": {
-        "command": "tsc --noEmit",
-        "cache": true,
-        "inputs": ["{workspaceRoot}/tsconfig.json", "{workspaceRoot}/tools/**/*.mts", "{workspaceRoot}/.github/scripts/**/*.mts", "{workspaceRoot}/pnpm-lock.yaml", "nodeRuntime"]
+      "prepare-release": {
+        "command": "node tools/release.mts",
+        "cache": false
       },
-      "tooling": { "dependsOn": ["typecheck"], "command": "node --test tools/*.test.mjs && python -m unittest discover -s crates/litetok-train/scripts" },
-      "fmt": { "executor": "nx:noop", "dependsOn": ["fmt-rust", "fmt-js"], "inputs": ["workspaceRust", "workspaceJs"] },
-      "fmt-rust": { "command": "cargo fmt --all", "inputs": ["workspaceRust"] },
-      "fmt-js": { "command": "oxfmt --write \"**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}\"", "inputs": ["workspaceJs"] },
-      "lint": { "executor": "nx:noop", "dependsOn": ["lint-rust", "lint-js"], "inputs": ["workspaceRust", "workspaceJs"] },
+      "typecheck": {
+        "command": "tsc --noEmit -p tsconfig.tools.json",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/tsconfig.base.json",
+          "{workspaceRoot}/tsconfig.tools.json",
+          "{workspaceRoot}/tools/**/*.mts",
+          "{workspaceRoot}/.github/scripts/**/*.mts",
+          "{workspaceRoot}/pnpm-lock.yaml",
+          "nodeRuntime"
+        ]
+      },
+      "tooling": {
+        "cache": false,
+        "dependsOn": ["typecheck"],
+        "command": "node --test tools/*.test.mjs"
+      },
+      "fmt": {
+        "executor": "nx:noop",
+        "dependsOn": ["fmt-rust", "fmt-js"]
+      },
+      "fmt-rust": {
+        "command": "cargo fmt --all"
+      },
+      "fmt-js": {
+        "command": "oxfmt --write \"**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}\""
+      },
+      "lint": {
+        "executor": "nx:noop",
+        "dependsOn": ["lint-rust", "lint-js"]
+      },
       "lint-rust": {
         "command": "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings",
         "cache": true,
-        "inputs": ["workspaceRust", { "runtime": "cargo clippy -V" }]
+        "inputs": [
+          "workspaceRust",
+          {
+            "runtime": "cargo clippy -V"
+          }
+        ]
       },
       "lint-js": {
         "command": "oxfmt --check \"**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}\" && oxlint --deny-warnings .",
         "cache": true,
-        "inputs": ["workspaceJs"]
+        "inputs": [
+          "workspaceJs",
+          {
+            "externalDependencies": ["oxfmt", "oxlint", "@nx/oxlint"]
+          }
+        ]
       },
-      "test-default": { "command": "cargo test --locked" },
-      "test-all": { "command": "cargo test --locked --workspace" },
+      "conformance": {
+        "command": "npx nx conformance:check",
+        "cache": false
+      },
+      "sync-check": {
+        "command": "npx nx sync:check",
+        "cache": false
+      },
+      "test-default": {
+        "command": "cargo test --locked"
+      },
+      "test-all": {
+        "command": "cargo test --locked --workspace"
+      },
       "check-workspace": {
         "executor": "nx:noop",
-        "dependsOn": ["tooling", "lint", "test-all", { "projects": ["litetok-train"], "target": "check-corpus" }]
+        "dependsOn": [
+          "conformance",
+          "sync-check",
+          "tooling",
+          "lint",
+          "test-all",
+          {
+            "projects": ["tag:scope:training"],
+            "target": "check-corpus"
+          },
+          {
+            "projects": ["tag:scope:training"],
+            "target": "test-scripts"
+          }
+        ]
       },
       "check": {
         "executor": "nx:noop",
         "dependsOn": [
           "check-workspace",
-          { "projects": ["litetok-node", "litetok-python", "litetok-notebook-core", "litetok-docs"], "target": "test" },
-          { "projects": ["litetok-ui", "litetok-notebook-react", "litetok-notebook-core"], "target": "typecheck" },
-          { "projects": ["litetok-docs"], "target": "build" }
+          {
+            "projects": ["tag:lang:ts", "tag:lang:python"],
+            "target": "test"
+          },
+          {
+            "projects": ["tag:lang:ts"],
+            "target": "typecheck"
+          },
+          {
+            "projects": ["tag:scope:docs"],
+            "target": "build"
+          }
         ]
       },
-      "plan-release": { "command": "node .github/scripts/plan.mts", "cache": false },
-      "package-crates": { "command": "node .github/scripts/crates.mts --dry-run", "cache": false },
-      "publish-crates": { "command": "node .github/scripts/crates.mts --publish", "cache": false },
-      "clean": { "command": "cargo clean" }
+      "plan-release": {
+        "command": "node .github/scripts/plan.mts",
+        "cache": false
+      },
+      "package-crates": {
+        "command": "node .github/scripts/crates.mts --dry-run",
+        "cache": false
+      },
+      "publish-crates": {
+        "command": "node .github/scripts/crates.mts --publish",
+        "cache": false
+      },
+      "clean": {
+        "command": "cargo clean"
+      }
     }
   }
 }
