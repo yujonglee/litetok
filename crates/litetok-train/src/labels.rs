@@ -7,7 +7,9 @@
 //! from the file pinned in the registry (downloaded once into crates/litetok-train/cache/, sha256 checked).
 
 use std::collections::{BTreeMap, HashMap};
+use std::io::Write as _;
 use std::path::Path;
+use std::sync::OnceLock;
 
 use base64::Engine as _;
 use litetok_registry::{Entry, Source, TokenizerFamily, TokenizerId};
@@ -15,7 +17,7 @@ use tiktoken_rs::CoreBPE;
 use tokenizers::{decoders::DecoderWrapper, models::ModelWrapper};
 
 use crate::dataset::{sha256_hex, Corpus, Row};
-use crate::error::{Error, Result};
+use crate::error::{EligibilityError, Error, Result};
 
 enum Labeler {
     Offsets(Box<tokenizers::Tokenizer>),
@@ -35,7 +37,7 @@ pub struct Sample<'a> {
     pub count: usize,
     // Training fits on `count` alone. Token starts and the rules below feed only the research
     // harnesses that compare against the boundary-table model.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     starts: Vec<u8>,
 }
 
@@ -76,8 +78,16 @@ pub fn label_corpus<'a>(
         let samples = rows
             .iter()
             .map(|row| {
+                #[cfg(test)]
                 let (count, starts) = labeler.labels(name, &row.text)?;
-                Ok(Sample { row, count, starts })
+                #[cfg(not(test))]
+                let count = labeler.labels(name, &row.text)?;
+                Ok(Sample {
+                    row,
+                    count,
+                    #[cfg(test)]
+                    starts,
+                })
             })
             .collect::<Result<Vec<_>>>()?;
         splits.insert(split, samples);
@@ -87,7 +97,7 @@ pub fn label_corpus<'a>(
             .values()
             .flatten()
             .map(|sample| sample.row.text.as_str());
-        labeler.check_tiktoken(encoding, texts);
+        labeler.check_tiktoken(encoding, texts)?;
     }
     Ok(LabeledCorpus {
         splits,
@@ -114,55 +124,68 @@ fn tiktoken_pattern(encoding: &str) -> Option<&'static str> {
     }
 }
 
-fn fetch(cache: &Path, url: &str, sha256: &str) -> Vec<u8> {
+fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>> {
     let path = cache.join(sha256);
     if let Ok(data) = std::fs::read(&path) {
         if sha256_hex(&data) == sha256 {
-            return data;
+            return Ok(data);
         }
     }
     eprintln!("downloading {url}");
-    let data = ureq::get(url)
+    let mut response = ureq::get(url)
         .header("User-Agent", "litetok-training")
         .call()
-        .unwrap_or_else(|e| panic!("{url}: {e}"))
+        .map_err(|e| Error::Fetch {
+            url: url.to_owned(),
+            message: e.to_string(),
+        })?;
+    let data = response
         .body_mut()
         .with_config()
         .limit(1 << 30)
         .read_to_vec()
-        .unwrap_or_else(|e| panic!("{url}: {e}"));
+        .map_err(|e| Error::Fetch {
+            url: url.to_owned(),
+            message: e.to_string(),
+        })?;
     let actual = sha256_hex(&data);
-    assert_eq!(
-        actual, sha256,
-        "{url}: sha256 {actual}, registry pins {sha256}"
-    );
-    std::fs::create_dir_all(cache).unwrap();
-    let tmp = path.with_extension("part");
-    std::fs::write(&tmp, &data).unwrap();
-    std::fs::rename(tmp, &path).unwrap();
-    data
+    if actual != sha256 {
+        return Err(Error::DigestMismatch {
+            url: url.to_owned(),
+            actual,
+            expected: sha256.to_owned(),
+        });
+    }
+    std::fs::create_dir_all(cache)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(cache)?;
+    tmp.write_all(&data)?;
+    tmp.persist(&path).map_err(|e| e.error)?;
+    Ok(data)
 }
 
 /// Inverse of GPT-2's bytes_to_unicode, used by Hugging Face ByteLevel tokenizers.
-fn byte_decoder() -> HashMap<char, u8> {
-    let mut printable: Vec<u32> = (u32::from('!')..=u32::from('~'))
-        .chain(u32::from('¡')..=u32::from('¬'))
-        .chain(u32::from('®')..=u32::from('ÿ'))
-        .collect();
-    let mut chars = printable.clone();
-    let mut n = 0;
-    for b in 0..256u32 {
-        if !printable.contains(&b) {
-            printable.push(b);
-            chars.push(256 + n);
-            n += 1;
+fn byte_decoder() -> &'static HashMap<char, u8> {
+    static DECODER: OnceLock<HashMap<char, u8>> = OnceLock::new();
+    DECODER.get_or_init(|| {
+        let mut printable: Vec<u32> = (u32::from('!')..=u32::from('~'))
+            .chain(u32::from('¡')..=u32::from('¬'))
+            .chain(u32::from('®')..=u32::from('ÿ'))
+            .collect();
+        let mut chars = printable.clone();
+        let mut n = 0;
+        for b in 0..256u32 {
+            if !printable.contains(&b) {
+                printable.push(b);
+                chars.push(256 + n);
+                n += 1;
+            }
         }
-    }
-    printable
-        .iter()
-        .zip(&chars)
-        .map(|(&b, &c)| (char::from_u32(c).unwrap(), b as u8))
-        .collect()
+        printable
+            .iter()
+            .zip(&chars)
+            .map(|(&b, &c)| (char::from_u32(c).unwrap(), b as u8))
+            .collect()
+    })
 }
 
 fn uses_byte_level(decoder: &DecoderWrapper) -> bool {
@@ -173,36 +196,69 @@ fn uses_byte_level(decoder: &DecoderWrapper) -> bool {
     }
 }
 
+type TiktokenRanks<S> = (HashMap<Vec<u8>, u32, S>, Vec<Vec<u8>>);
+
+fn parse_tiktoken_ranks<S: std::hash::BuildHasher + Default>(
+    name: &str,
+    data: &[u8],
+) -> Result<TiktokenRanks<S>> {
+    let text = std::str::from_utf8(data).map_err(|e| Error::TiktokenRankFile {
+        name: name.to_owned(),
+        message: format!("invalid UTF-8: {e}"),
+    })?;
+    let mut ranks = HashMap::default();
+    let mut pieces = Vec::new();
+    for (line_no, line) in text.lines().enumerate() {
+        let (token, rank) = line
+            .split_once(' ')
+            .ok_or_else(|| Error::TiktokenRankFile {
+                name: name.to_owned(),
+                message: format!("line {}: missing space separator", line_no + 1),
+            })?;
+        let token = base64::engine::general_purpose::STANDARD
+            .decode(token)
+            .map_err(|e| Error::TiktokenRankFile {
+                name: name.to_owned(),
+                message: format!("line {}: invalid base64: {e}", line_no + 1),
+            })?;
+        let rank: u32 = rank.parse().map_err(|e| Error::TiktokenRankFile {
+            name: name.to_owned(),
+            message: format!("line {}: invalid rank: {e}", line_no + 1),
+        })?;
+        if pieces.len() <= rank as usize {
+            pieces.resize(rank as usize + 1, Vec::new());
+        }
+        pieces[rank as usize] = token.clone();
+        ranks.insert(token, rank);
+    }
+    Ok((ranks, pieces))
+}
+
 impl Labeler {
     fn load(entry: &Entry, cache: &Path) -> Result<Labeler> {
         let name = entry.id().as_str().to_owned();
         match &entry.source {
-            Source::SingleUserCounts { .. } => Err(Error::NoTokenBoundaries { name }),
+            Source::SingleUserCounts { .. } => {
+                Err(EligibilityError::NoTokenBoundaries { name }.into())
+            }
             Source::Tiktoken {
                 encoding,
                 url,
                 sha256,
             } => {
-                let pattern = tiktoken_pattern(encoding).ok_or_else(|| Error::NoSplitPattern {
-                    name: name.clone(),
-                    encoding: encoding.clone(),
-                })?;
-                let data = fetch(cache, url, sha256);
-                let mut ranks = HashMap::default();
-                let mut pieces = Vec::new();
-                for line in std::str::from_utf8(&data).unwrap().lines() {
-                    let (token, rank) = line.split_once(' ').unwrap();
-                    let token = base64::engine::general_purpose::STANDARD
-                        .decode(token)
-                        .unwrap();
-                    let rank: u32 = rank.parse().unwrap();
-                    if pieces.len() <= rank as usize {
-                        pieces.resize(rank as usize + 1, Vec::new());
+                let pattern =
+                    tiktoken_pattern(encoding).ok_or_else(|| EligibilityError::NoSplitPattern {
+                        name: name.clone(),
+                        encoding: encoding.clone(),
+                    })?;
+                let data = fetch(cache, url, sha256)?;
+                let (ranks, pieces) = parse_tiktoken_ranks(&name, &data)?;
+                let bpe = CoreBPE::new(ranks, HashMap::default(), pattern).map_err(|e| {
+                    Error::TiktokenRankFile {
+                        name: name.clone(),
+                        message: e.to_string(),
                     }
-                    pieces[rank as usize] = token.clone();
-                    ranks.insert(token, rank);
-                }
-                let bpe = CoreBPE::new(ranks, HashMap::default(), pattern).unwrap();
+                })?;
                 Ok(Labeler::Tiktoken {
                     encoding: encoding.to_owned(),
                     bpe: Box::new(bpe),
@@ -216,9 +272,9 @@ impl Labeler {
                 sha256,
             } => {
                 let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");
-                let data = fetch(cache, &url, sha256);
+                let data = fetch(cache, &url, sha256)?;
                 let mut tokenizer = tokenizers::Tokenizer::from_bytes(&data).map_err(|source| {
-                    Error::InvalidTokenizerFile {
+                    EligibilityError::InvalidTokenizerFile {
                         name: name.clone(),
                         source,
                     }
@@ -230,29 +286,31 @@ impl Labeler {
                     ModelWrapper::WordLevel(_) => TokenizerFamily::WordLevel,
                 };
                 if actual != entry.family {
-                    return Err(Error::FamilyMismatch {
+                    return Err(EligibilityError::FamilyMismatch {
                         name,
                         declared: entry.family,
                         actual,
-                    });
+                    }
+                    .into());
                 }
                 tokenizer.set_encode_special_tokens(true);
+                tokenizer.with_truncation(None).map_err(Error::Tokenizer)?;
+                tokenizer.with_padding(None);
                 if matches!(
                     actual,
                     TokenizerFamily::WordPiece | TokenizerFamily::Unigram
                 ) {
-                    tokenizer.with_truncation(None).map_err(Error::Tokenizer)?;
-                    tokenizer.with_padding(None);
                     return Ok(Labeler::Offsets(Box::new(tokenizer)));
                 }
                 if actual != TokenizerFamily::Bpe {
-                    return Err(Error::UnsupportedFamily {
+                    return Err(EligibilityError::UnsupportedFamily {
                         name,
                         family: actual,
-                    });
+                    }
+                    .into());
                 }
                 if !tokenizer.get_decoder().is_some_and(uses_byte_level) {
-                    return Err(Error::NotByteLevel { name });
+                    return Err(EligibilityError::NotByteLevel { name }.into());
                 }
                 let decoder = byte_decoder();
                 let vocab = tokenizer.get_vocab(true);
@@ -271,12 +329,14 @@ impl Labeler {
         }
     }
 
-    fn ids(&self, text: &str) -> Vec<u32> {
+    fn ids(&self, text: &str) -> Result<Vec<u32>> {
         match self {
-            Labeler::Tiktoken { bpe, .. } => bpe.encode_ordinary(text),
-            Labeler::HuggingFace { tokenizer, .. } | Labeler::Offsets(tokenizer) => {
-                tokenizer.encode(text, false).unwrap().get_ids().to_vec()
-            }
+            Labeler::Tiktoken { bpe, .. } => Ok(bpe.encode_ordinary(text)),
+            Labeler::HuggingFace { tokenizer, .. } | Labeler::Offsets(tokenizer) => Ok(tokenizer
+                .encode(text, false)
+                .map_err(Error::Tokenizer)?
+                .get_ids()
+                .to_vec()),
         }
     }
 
@@ -290,11 +350,12 @@ impl Labeler {
 
     #[cfg(test)]
     fn count(&self, text: &str) -> usize {
-        self.ids(text).len()
+        self.ids(text).unwrap().len()
     }
 
-    /// Exact count and binary starts in original byte coordinates. Offset-based tokenizers
-    /// can skip bytes or emit several tokens at the same position.
+    /// Exact count (and binary starts in original byte coordinates under `cfg(test)`).
+    /// Offset-based tokenizers can skip bytes or emit several tokens at the same position.
+    #[cfg(test)]
     fn labels(&self, id: TokenizerId<'_>, text: &str) -> Result<(usize, Vec<u8>)> {
         let name = || id.as_str().to_owned();
         let raw = text.as_bytes();
@@ -303,11 +364,12 @@ impl Labeler {
             let mut starts = vec![0; raw.len()];
             for &(start, end) in encoding.get_offsets() {
                 if start >= end || end > raw.len() {
-                    return Err(Error::InvalidOffsets {
+                    return Err(EligibilityError::InvalidOffsets {
                         name: name(),
                         start,
                         end,
-                    });
+                    }
+                    .into());
                 }
                 // Normalization can map several tokens to the same original byte.
                 // The context target is binary; the regression target retains the full count.
@@ -315,54 +377,125 @@ impl Labeler {
             }
             return Ok((encoding.len(), starts));
         }
-        let ids = self.ids(text);
+        let ids = self.ids(text)?;
         let mut starts = vec![0u8; raw.len()];
         let mut pos = 0;
         let preview: String = text.chars().take(40).collect();
         for &token in &ids {
-            let piece = self.piece(token).ok_or_else(|| Error::NoByteForm {
-                name: name(),
-                id: token,
-                preview: preview.clone(),
-            })?;
+            let piece = self
+                .piece(token)
+                .ok_or_else(|| EligibilityError::NoByteForm {
+                    name: name(),
+                    id: token,
+                    preview: preview.clone(),
+                })?;
             if piece.is_empty() {
-                return Err(Error::EmptyToken {
+                return Err(EligibilityError::EmptyToken {
                     name: name(),
                     preview,
-                });
+                }
+                .into());
             }
             if raw.get(pos..pos + piece.len()) != Some(piece) {
-                return Err(Error::BytesMismatch {
+                return Err(EligibilityError::BytesMismatch {
                     name: name(),
                     preview,
-                });
+                }
+                .into());
             }
             starts[pos] = 1;
             pos += piece.len();
         }
         if pos != raw.len() {
-            return Err(Error::Uncovered {
+            return Err(EligibilityError::Uncovered {
                 name: name(),
                 preview,
-            });
+            }
+            .into());
         }
         Ok((ids.len(), starts))
     }
 
-    /// For tiktoken encodings, tiktoken-rs ships its own copy; both must count alike.
-    fn check_tiktoken<'a>(&self, encoding: &str, texts: impl Iterator<Item = &'a str>) {
-        let reference = match encoding {
-            "cl100k_base" => tiktoken_rs::cl100k_base().unwrap(),
-            "o200k_base" => tiktoken_rs::o200k_base().unwrap(),
-            _ => return,
-        };
-        for text in texts {
-            assert_eq!(
-                self.ids(text),
-                reference.encode_ordinary(text),
-                "{encoding}: pinned file and pattern disagree with tiktoken-rs on {text:?}"
-            );
+    /// Exact count with full byte-coverage verification (no `starts` allocation in production).
+    #[cfg(not(test))]
+    fn labels(&self, id: TokenizerId<'_>, text: &str) -> Result<usize> {
+        let name = || id.as_str().to_owned();
+        let raw = text.as_bytes();
+        if let Labeler::Offsets(tokenizer) = self {
+            let encoding = tokenizer.encode(text, false).map_err(Error::Tokenizer)?;
+            for &(start, end) in encoding.get_offsets() {
+                if start >= end || end > raw.len() {
+                    return Err(EligibilityError::InvalidOffsets {
+                        name: name(),
+                        start,
+                        end,
+                    }
+                    .into());
+                }
+            }
+            return Ok(encoding.len());
         }
+        let ids = self.ids(text)?;
+        let mut pos = 0;
+        let preview: String = text.chars().take(40).collect();
+        for &token in &ids {
+            let piece = self
+                .piece(token)
+                .ok_or_else(|| EligibilityError::NoByteForm {
+                    name: name(),
+                    id: token,
+                    preview: preview.clone(),
+                })?;
+            if piece.is_empty() {
+                return Err(EligibilityError::EmptyToken {
+                    name: name(),
+                    preview,
+                }
+                .into());
+            }
+            if raw.get(pos..pos + piece.len()) != Some(piece) {
+                return Err(EligibilityError::BytesMismatch {
+                    name: name(),
+                    preview,
+                }
+                .into());
+            }
+            pos += piece.len();
+        }
+        if pos != raw.len() {
+            return Err(EligibilityError::Uncovered {
+                name: name(),
+                preview,
+            }
+            .into());
+        }
+        Ok(ids.len())
+    }
+
+    /// For tiktoken encodings, tiktoken-rs ships its own copy; both must count alike.
+    fn check_tiktoken<'a>(
+        &self,
+        encoding: &str,
+        texts: impl Iterator<Item = &'a str>,
+    ) -> Result<()> {
+        let reference = match encoding {
+            "cl100k_base" => tiktoken_rs::cl100k_base(),
+            "o200k_base" => tiktoken_rs::o200k_base(),
+            _ => return Ok(()),
+        }
+        .map_err(|e| Error::TiktokenReferenceLoad {
+            encoding: encoding.to_owned(),
+            message: e.to_string(),
+        })?;
+        for text in texts {
+            if self.ids(text)? != reference.encode_ordinary(text) {
+                return Err(Error::TiktokenReferenceMismatch {
+                    encoding: encoding.to_owned(),
+                    preview: text.chars().take(40).collect(),
+                });
+            }
+        }
+        Ok(())
     }
 }
 
@@ -440,7 +573,24 @@ mod tests {
             let err = Labeler::load(registry.get("bert").unwrap(), dir.path())
                 .err()
                 .expect("BPE labeler must reject this file");
+            assert!(matches!(
+                err,
+                Error::Eligibility(EligibilityError::FamilyMismatch { .. })
+            ));
             assert!(err.to_string().contains(reason), "{err}");
         }
+    }
+
+    #[test]
+    fn corrupt_tiktoken_rank_file_returns_operational_error() {
+        type DefaultMap = HashMap<Vec<u8>, u32>;
+        let err =
+            parse_tiktoken_ranks::<std::hash::RandomState>("cl100k_base", b"not-a-valid-line")
+                .unwrap_err();
+        assert!(matches!(err, Error::TiktokenRankFile { .. }), "{err}");
+        let err: Result<(DefaultMap, _)> = parse_tiktoken_ranks("cl100k_base", b"!!! 0");
+        assert!(matches!(err, Err(Error::TiktokenRankFile { .. })));
+        let err: Result<(DefaultMap, _)> = parse_tiktoken_ranks("cl100k_base", b"YQ== notanumber");
+        assert!(matches!(err, Err(Error::TiktokenRankFile { .. })));
     }
 }

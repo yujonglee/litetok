@@ -5,31 +5,9 @@ use litetok_registry::TokenizerFamily;
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
+/// Tokenizer-eligibility rejections: non-fatal for the rest of a multi-tokenizer batch.
 #[derive(Debug, thiserror::Error)]
-pub enum Error {
-    #[error(transparent)]
-    Io(#[from] io::Error),
-    #[error(transparent)]
-    Registry(#[from] litetok_registry::Error),
-    #[error(transparent)]
-    Dataset(#[from] litetok_dataset::Error),
-    #[error(transparent)]
-    Json(#[from] serde_json::Error),
-    #[error(transparent)]
-    Env(#[from] envy::Error),
-
-    // Inputs.
-    #[error(
-        "set LITETOK_CORPUS to a directory of JSONL files or s3://bucket/prefix, or restore the corpus at {}",
-        .0.display()
-    )]
-    MissingCorpus(PathBuf),
-    #[error("no registered tokenizers in family {0}")]
-    EmptyFamily(TokenizerFamily),
-    #[error("add crates/litetok-registry/tokenizers/{0}/tokenizer.toml to register {0}")]
-    Unregistered(String),
-
-    // Labeling: the tokenizer breaks an assumption the specialized estimator relies on.
+pub enum EligibilityError {
     #[error("{name}: request totals have no token boundaries")]
     NoTokenBoundaries { name: String },
     #[error("{name}: no split pattern for tiktoken encoding {encoding}")]
@@ -39,8 +17,6 @@ pub enum Error {
         name: String,
         source: tokenizers::Error,
     },
-    #[error("{0}")]
-    Tokenizer(tokenizers::Error),
     #[error("{name}: registry declares {declared}, tokenizer file contains {actual}")]
     FamilyMismatch {
         name: String,
@@ -72,6 +48,51 @@ pub enum Error {
     BytesMismatch { name: String, preview: String },
     #[error("{name}: tokens do not cover the input {preview:?}")]
     Uncovered { name: String, preview: String },
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Registry(#[from] litetok_registry::Error),
+    #[error(transparent)]
+    Dataset(#[from] litetok_dataset::Error),
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Env(#[from] envy::Error),
+    #[error(transparent)]
+    Eligibility(#[from] EligibilityError),
+
+    // Inputs.
+    #[error(
+        "set LITETOK_CORPUS to a directory of JSONL files or s3://bucket/prefix, or restore the corpus at {}",
+        .0.display()
+    )]
+    MissingCorpus(PathBuf),
+    #[error("no registered tokenizers in family {0}")]
+    EmptyFamily(TokenizerFamily),
+    #[error("add crates/litetok-registry/tokenizers/{0}/tokenizer.toml to register {0}")]
+    Unregistered(String),
+
+    // Labeling operational / integrity failures (hard errors).
+    #[error("{url}: {message}")]
+    Fetch { url: String, message: String },
+    #[error("{url}: sha256 {actual}, registry pins {expected}")]
+    DigestMismatch {
+        url: String,
+        actual: String,
+        expected: String,
+    },
+    #[error("{name}: invalid tiktoken rank file: {message}")]
+    TiktokenRankFile { name: String, message: String },
+    #[error("{encoding}: failed to load tiktoken-rs reference: {message}")]
+    TiktokenReferenceLoad { encoding: String, message: String },
+    #[error("{encoding}: pinned file and pattern disagree with tiktoken-rs on {preview:?}")]
+    TiktokenReferenceMismatch { encoding: String, preview: String },
+    #[error("{0}")]
+    Tokenizer(tokenizers::Error),
 
     // Request-count models.
     #[error("{}: {source}", path.display())]

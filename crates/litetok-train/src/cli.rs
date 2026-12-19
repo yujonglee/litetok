@@ -26,12 +26,7 @@ impl Command {
                     [flag, family] if flag == "--family" => {
                         Some(Self::Family(family.parse().ok()?))
                     }
-                    _ if names
-                        .iter()
-                        .any(|name| matches!(name.as_str(), "--all" | "--family")) =>
-                    {
-                        None
-                    }
+                    _ if names.iter().any(|name| name.starts_with('-')) => None,
                     _ => Some(Self::Tokenizers(names)),
                 }
             }
@@ -63,11 +58,17 @@ mod tests {
             Some(Command::Family(TokenizerFamily::WordPiece))
         ));
         for flags in [
-            &["tokenizer", "--family"][..],
+            &["--help"][..],
+            &["-h"],
+            &["tokenizer", "--help"],
+            &["tokenizer", "-h"],
+            &["tokenizer", "--unknown"],
+            &["tokenizer", "cl100k_base", "--unknown"],
+            &["tokenizer", "--family"],
             &["tokenizer", "--family", "invalid"],
             &["tokenizer", "--all", "--family", "bpe"],
         ] {
-            assert!(parse(flags).is_none());
+            assert!(parse(flags).is_none(), "expected None for {flags:?}");
         }
     }
 }
