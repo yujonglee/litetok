@@ -2,7 +2,7 @@
   "name": "litetok-bench",
   "targets": {
     "bench": { "command": "cargo run --locked --release -p litetok-bench -- --rounds 3" },
-    "criterion": { "command": "cargo bench --locked -p litetok-bench --bench count --" },
-    "codspeed": { "command": "cargo codspeed build -m simulation -m memory -p litetok-bench --no-default-features --features litetok --locked && codspeed run -m simulation,memory -- cargo codspeed run -p litetok-bench" }
+    "criterion": { "command": "cargo bench-regressions --" },
+    "codspeed": { "command": "cargo codspeed-build && codspeed run -m simulation,memory -- cargo codspeed run -p litetok-bench --bench api --bench count" }
   }
 }

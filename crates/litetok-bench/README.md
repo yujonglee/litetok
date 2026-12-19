@@ -1,10 +1,54 @@
-# Native token-count benchmarks
+# Token-count benchmarks
 
-Run from the repository root. The default command benchmarks litetok on deterministic mixed prose, code and multilingual prompts. Each line of stdout is a JSON result for one case and round.
+Choose the measurement first. Run commands from the repository root.
+
+| Question | Entry point | Result |
+| --- | --- | --- |
+| Did a change affect litetok? | `cargo bench-regressions` or `npx nx run litetok-bench:criterion` | Criterion wall time for the fixed regression suite |
+| What changed on a PR? | [CodSpeed](https://app.codspeed.io/yujonglee/litetok) | Simulated CPU cost and heap allocations for the same suite |
+| How do engines compare on warm inputs? | `cargo bench --locked -p litetok-bench --bench count` | Configurable Criterion comparison |
+| How do first passes, cache reuse and load affect requests? | `npx nx run litetok-bench:bench` | Native JSON Lines with process CPU, throughput and latency |
+
+## Regression suite
+
+`api` times a single public call. `count` times a complete workload on `cl100k_base`. Prompt generation, model loading and warm-up happen outside the timed loop. Throughput uses the actual UTF-8 bytes processed per iteration, including every prompt in a replay.
+
+| Target | Group | One timed iteration | Parameters |
+| --- | --- | --- | --- |
+| `api` | `shapes` | Estimate ASCII, Latin-1 or CJK/emoji text with `o200k_base` | 1, 16 KiB |
+| `api` | `exact` | Count with a loaded `cl100k_base` or `o200k_base` vocabulary | 1, 16 KiB |
+| `api` | `request` | Estimate one user message for `claude-sonnet-5-5` | 1 KiB |
+| `api` | `messages` | Estimate a chat with OpenAI framing and `o200k_base` | 16 messages |
+| `count` | `repeat` | Count one warm prompt | 256 B, 1 KiB, 16 KiB |
+| `count` | `replay` | Count the same 32 warm prompts in order | Same limits per prompt |
+| `count` | `growing` | Count every turn with full history, the verified-prefix prototype or append-only state | 1, 8, 32, 64 turns |
 
 ```sh
-cargo run --locked --release -p litetok-bench -- --rounds 3
+cargo bench-regressions -- --list
+cargo bench-regressions -- 'repeat/1024'
+# On two revisions sharing a Cargo target directory
+cargo bench-regressions -- --save-baseline before
+cargo bench-regressions -- --baseline before
 ```
+
+The [Cargo aliases](../../.cargo/config.toml) select both targets with `--no-default-features --features litetok`. This build ignores `LITETOK_BENCH_*`. The [CI workflow](../../.github/workflows/bench.yaml) builds once and runs both instruments on pull requests and pushes to main. Package size runs in its own job.
+
+With [cargo-codspeed](https://codspeed.io/docs/reference/codspeed-rust/cargo-codspeed) installed, check discovery locally. CodSpeed filters match the full URI, which uses different separators from Criterion.
+
+```sh
+cargo codspeed-build
+cargo codspeed run -p litetok-bench --bench api --bench count 'repeat::1024$'
+```
+
+For instrumented local measurements, install the [CodSpeed CLI](https://codspeed.io/docs/cli) and run `npx nx run litetok-bench:codspeed` on a host that supports both instruments.
+
+### Adding or changing a case
+
+Keep deterministic inputs in [fixtures](src/fixtures.rs), registration in [api](benches/api.rs) or [count](benches/count.rs), and engine-independent timing in [support](benches/support/mod.rs). Keep expensive setup inside the selected benchmark callback and before `b.iter` because [process isolation](https://codspeed.io/docs/features/process-isolation) repeats registration in each process.
+
+CodSpeed includes the registration file, Criterion macro and function names, group and case ID in the benchmark URI. Preserve those names when extracting helpers. Give a changed workload a distinct ID. Update the [published groups](../../docs/src/microbench.mjs) when the measured cases change. Registry additions alone do not expand the suite.
+
+## Local engine comparisons
 
 | Engine | Native operation | Model |
 | --- | --- | --- |
@@ -35,16 +79,7 @@ cargo +nightly -Zprofile-rustflags run --locked --release \
   --tokenizer llama3 --model "$model"
 ```
 
-## Throughput regressions with Criterion
-
-Run the same command on each revision with a shared Cargo target directory. Save a named baseline on the first revision and compare against it on the second.
-
-```sh
-cargo bench --locked -p litetok-bench --bench count -- --save-baseline before
-cargo bench --locked -p litetok-bench --bench count -- --baseline before
-```
-
-The default engine is litetok with `cl100k_base`. Each benchmark warms its tokenizer, then measures either one repeated prompt (`repeat`) or a pass through the same 32 prompts (`replay`). Criterion reports wall time per iteration and throughput for the actual bytes in that iteration. Both cases run at 256 B, 1 KiB and 16 KiB prompt limits. Pass a filter such as `repeat/1024` after `--` to select one case.
+The default Cargo features enable engine selection in `count`. One invocation selects a single engine and tokenizer. All engines run repeat, replay and full history. Only litetok supports the two checkpoint modes.
 
 ```sh
 LITETOK_BENCH_ENGINE=tiktoken cargo bench --locked -p litetok-bench --bench count
@@ -56,20 +91,45 @@ LITETOK_BENCH_TOKENIZER=llama3 LITETOK_BENCH_MODEL="$PWD/$model" \
     --manifest-path crates/litetok-bench/gigatoken/Cargo.toml --bench count
 ```
 
-Use `LITETOK_BENCH_ENGINE=tokie` with the same file to benchmark Tokie. The CLI below handles first-pass cache behavior, process CPU and scheduled arrivals.
+Use `LITETOK_BENCH_ENGINE=tokie` with the same file to benchmark Tokie.
 
-## Continuous benchmarks
+### Growing conversations
 
-The Criterion suites run on every pull request and every push to `main` from `.github/workflows/bench.yaml`. The workflow builds `litetok-bench` once with `--no-default-features --features litetok` (skipping the third-party comparison engines) and runs CPU simulation and memory instrumentation on `ubuntu-24.04` via CodSpeed. `count` runs with its defaults: litetok and `cl100k_base`. `api` covers exact counting with `cl100k_base` and `o200k_base` at 1 KiB and 16 KiB, the `claude-sonnet-5-5` request estimator, a 16-message chat with OpenAI framing, and ASCII/Latin-1/CJK text shapes at 1 KiB and 16 KiB to isolate the SIMD ASCII fast path from multibyte UTF-8.
-
-To refresh the docs snapshot locally or run the instrumented CI runner locally:
+Filter Criterion with `growing` to measure 1, 8, 32 and 64 turns. Timing covers a complete conversation, including the first count of the 8 KiB prefix. One turn measures initialization before there is any history to reuse. Each turn adds up to 1 KiB of mixed UTF-8 text. Full mode passes the preassembled history at every turn. Append mode starts a fresh litetok checkpoint per conversation and receives only the new suffix. The verified-prefix prototype receives each full prompt and keeps an owned copy of the previous turn plus its checkpoint. It compares prefix bytes, appends and copies the suffix on a match, and rebuilds on an edit or truncation. Each mode returns the cumulative count at each turn. Verification and copying are timed in verified mode. The synthetic history only grows, and all modes exclude serialization and session lookup.
 
 ```sh
-npx nx run litetok-docs:microbench
-npx nx run litetok-bench:codspeed
+LITETOK_BENCH_TOKENIZER=llama3 cargo bench -p litetok-bench --bench count -- growing
+LITETOK_BENCH_TOKENIZER=llama3 LITETOK_BENCH_MODEL="$PWD/$model" \
+  cargo +nightly -Zprofile-rustflags bench --manifest-path crates/litetok-bench/gigatoken/Cargo.toml --bench count -- growing
 ```
 
-## Workloads
+Gigatoken keeps its native pretoken cache warm across conversations and encodes the full request through its Rust API.
+
+### Full requests with request-local caches
+
+For an equal-input comparison, the `request_local` example passes the entire prompt to each counter. Every call starts with a loaded model and no state learned from earlier requests. Within-call reuse and vocabulary-derived tables are available. litetok uses its ordinary one-shot estimator.
+
+```sh
+cargo run --locked --release -p litetok-bench --example request_local -- \
+  --tokenizer llama3 --model "$model"
+cargo +nightly -Zprofile-rustflags run --locked --release \
+  --manifest-path crates/litetok-bench/gigatoken/Cargo.toml --example request_local -- \
+  --tokenizer llama3 --model "$model"
+```
+
+Gigatoken's `fork()` shares model tables and seeds a new pretoken cache. Its cache byte limit has a vocabulary-dependent floor. Tokie's `fork()` copies the parent's piece cache, so the harness forks an untouched loader. Tokie's BPE scanner also keeps a thread-local pair memo. Each request therefore runs on a fresh thread for all three engines.
+
+Each JSON row summarizes 51 deterministic mixed-text requests at one size. `median_count_us` times counting inside the worker. `median_lifecycle_us` also includes forking, starting and joining the worker, and dropping its state. Model loading is outside both timers. The growing-conversation benchmark measures cross-request reuse both when the gateway supplies a suffix and when it receives the full prompt.
+
+## Native request runner
+
+The default command benchmarks litetok on deterministic mixed prose, code and multilingual prompts. Each line of stdout is a JSON result for one case and round.
+
+```sh
+cargo run --locked --release -p litetok-bench -- --rounds 3
+```
+
+### Workloads
 
 Each case and round gets a fresh engine. Model loading, prompt generation, warm-up and reporting are outside the timed interval.
 
@@ -84,7 +144,7 @@ Use `varied` and `replay` to compare first and second passes with identical text
 
 Set `--bytes` for the maximum request size. The shared prefix uses up to 75% of the budget. Set `--input prompts.txt` to read local UTF-8 text, one nonempty prompt per line, clipped on character boundaries. Use a file ending in `.jsonl` with one JSON string per line to retain embedded newlines. For N requests, varied and replay need N lines, repeat needs one, and shared-prefix needs N+1. By default all four cases run. Output includes the number of bytes actually processed and the sum of returned counts.
 
-## CPU and request latency
+### CPU and request latency
 
 For CPU cost per request or per decimal MB, use an unpaced run. To model counting inline on a single worker, set an arrival rate and a baseline CPU cost. Compare against `noop` with identical settings. For example, this sweep simulates 500 µs of other CPU work per request across two prompt sizes and two arrival rates.
 
@@ -102,41 +162,17 @@ done > runs.jsonl
 
 Process CPU includes all threads and the simulated work. `cpu_pct_one_core` is 100 × CPU seconds / wall seconds. Under sustained load, CPU µs/request and MB/s distinguish engines that both saturate a core. In paced runs, p50/p95/p99 latency runs from each scheduled arrival through completion, including scheduler delay and any backlog. Unpaced latency starts at dispatch. Run sequentially on an idle host. Production impact also depends on your request distribution and worker concurrency.
 
-## Refresh the docs snapshot
+## Refresh the docs snapshots
 
-From the repository root, run `npm --prefix docs ci` then `npm --prefix docs run bench` on a quiet host. The script builds the stable and nightly release binaries, reads the registry-pinned Llama 3 tokenizer from the training cache, and runs the engines sequentially. Set `LITETOK_BENCH_MODEL` to use another local copy of that same tokenizer.json. The script verifies its SHA-256 before measuring.
+- `npx nx run litetok-docs:microbench` captures the fixed regression suite as local Criterion wall times in `docs/microbench.json`. Capture checks group membership and medians before replacing the snapshot.
+- `npx nx run litetok-docs:size` measures package artifacts separately.
+- `npx nx run litetok-docs:bench` captures native comparisons in `docs/bench.json` on a quiet host with the inputs below.
+
+The script builds the stable and nightly release binaries, reads the registry-pinned Llama 3 tokenizer from the training cache, and runs the engines sequentially. Set `LITETOK_BENCH_MODEL` to use another local copy of that same tokenizer.json. The script verifies its SHA-256 before measuring.
 
 The held-out run reads the training corpus in `crates/litetok-train/data/corpus/` or the local directory in `LITETOK_CORPUS`. Only aggregate measurements are published.
 
 The resulting `docs/bench.json` holds individual rounds, engine versions, host details and workload settings. The scheduled-load comparison uses a single simulated worker. `npm --prefix docs run build` renders the snapshot alongside the shipped accuracy reports and model sizes.
-
-## Growing conversations
-
-Filter Criterion with `growing` to measure 1, 8, 32 and 64 turns. Timing covers a complete conversation, including the first count of the 8 KiB prefix. Each turn adds up to 1 KiB of mixed UTF-8 text. Full mode passes the preassembled history at every turn. Append mode starts a fresh litetok checkpoint per conversation and receives only the new suffix. The verified-prefix prototype receives each full prompt and keeps an owned copy of the previous turn plus its checkpoint. It compares prefix bytes, appends and copies the suffix on a match, and rebuilds on an edit or truncation. Each mode returns the cumulative count at each turn. Verification and copying are timed in verified mode. The synthetic history only grows, and all modes exclude serialization and session lookup.
-
-```sh
-LITETOK_BENCH_TOKENIZER=llama3 cargo bench -p litetok-bench --bench count -- growing
-LITETOK_BENCH_TOKENIZER=llama3 LITETOK_BENCH_MODEL="$PWD/$model" \
-  cargo +nightly -Zprofile-rustflags bench --manifest-path crates/litetok-bench/gigatoken/Cargo.toml --bench count -- growing
-```
-
-Gigatoken keeps its native pretoken cache warm across conversations and encodes the full request through its Rust API.
-
-## Full requests with request-local caches
-
-For an equal-input comparison, the `request_local` example passes the entire prompt to each counter. Every call starts with a loaded model and no state learned from earlier requests. Within-call reuse and vocabulary-derived tables are available. litetok uses its ordinary one-shot estimator.
-
-```sh
-cargo run --locked --release -p litetok-bench --example request_local -- \
-  --tokenizer llama3 --model "$model"
-cargo +nightly -Zprofile-rustflags run --locked --release \
-  --manifest-path crates/litetok-bench/gigatoken/Cargo.toml --example request_local -- \
-  --tokenizer llama3 --model "$model"
-```
-
-Gigatoken's `fork()` shares model tables and seeds a new pretoken cache. Its cache byte limit has a vocabulary-dependent floor. Tokie's `fork()` copies the parent's piece cache, so the harness forks an untouched loader. Tokie's BPE scanner also keeps a thread-local pair memo. Each request therefore runs on a fresh thread for all three engines.
-
-Each JSON row summarizes 51 deterministic mixed-text requests at one size. `median_count_us` times counting inside the worker. `median_lifecycle_us` also includes forking, starting and joining the worker, and dropping its state. Model loading is outside both timers. The growing-conversation benchmark measures cross-request reuse both when the gateway supplies a suffix and when it receives the full prompt.
 
 ## SIMD feature extraction
 

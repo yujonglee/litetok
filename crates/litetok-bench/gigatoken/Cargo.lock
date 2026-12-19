@@ -1304,6 +1304,7 @@ dependencies = [
  "cpu-time",
  "pico-args",
  "serde_json",
+ "thiserror",
 ]
 
 [[package]]

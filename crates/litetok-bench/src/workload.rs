@@ -4,6 +4,7 @@ use std::{
     io::{BufRead, BufReader},
 };
 
+use crate::fixtures::{clip, synthetic};
 use crate::{Error, Result};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -34,38 +35,6 @@ impl Case {
             .find(|c| c.name() == name)
             .ok_or_else(|| Error::UnknownCase(name.to_owned()))?])
     }
-}
-
-fn clip(text: &str, limit: usize) -> &str {
-    let mut end = limit.min(text.len());
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    &text[..end]
-}
-
-/// Generates the same mixed-text prompt for a given index and UTF-8 byte limit.
-pub fn synthetic(id: usize, limit: usize) -> String {
-    use std::fmt::Write;
-    const PIECES: &[&str] = &[
-        "Retrieve the matching documents and summarize the response.",
-        "SELECT account_id, sum(amount) FROM payments GROUP BY account_id;",
-        "서울의 오늘 날씨는 어떤가요? 東京の気温を確認してください。",
-        "fn bucket(value: u64) -> u64 { value.rotate_left(7) ^ 0xff }",
-        r#"{"role":"user","content":"Show the pending requests."}"#,
-        "Assurez-vous que le résumé conserve les unités et les dates.",
-        "🚲 → 🚉 08:45 / station 17 / platform B",
-        "GET /v1/search?q=latency&limit=20 HTTP/1.1",
-    ];
-    let mut state = (id as u64).wrapping_add(1);
-    let mut text = format!("{id:x} ");
-    while text.len() < limit {
-        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
-        let piece = PIECES[(state >> 32) as usize % PIECES.len()];
-        writeln!(text, "{piece} {:08x}", state as u32).unwrap();
-    }
-    text.truncate(clip(&text, limit).len());
-    text
 }
 
 pub(crate) fn documents(input: Option<&Path>, count: usize, limit: usize) -> Result<Vec<String>> {

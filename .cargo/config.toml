@@ -1,0 +1,4 @@
+[alias]
+# Keep local wall time and CI instrumentation on the same two regression targets.
+bench-regressions = "bench --locked -p litetok-bench --no-default-features --features litetok --bench api --bench count"
+codspeed-build = "codspeed build --locked -p litetok-bench --no-default-features --features litetok --bench api --bench count -m simulation -m memory"

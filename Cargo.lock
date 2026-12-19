@@ -997,10 +997,8 @@ version = "0.0.0"
 dependencies = [
  "codspeed-criterion-compat",
  "cpu-time",
- "envy",
  "litetok",
  "pico-args",
- "serde",
  "serde_json",
  "thiserror",
  "tiktoken-rs",

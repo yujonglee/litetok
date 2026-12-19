@@ -128,8 +128,9 @@ The check runs Rust formatting, Clippy, the workspace tests, the tooling tests, 
 | Run the default Cargo tests | `npx nx run litetok-workspace:test-default` |
 | Test a crate or binding | `npx nx run litetok-runtime:test`, `npx nx run litetok-python:test`, or `npx nx run litetok-node:test` |
 | Format or lint Rust | `npx nx run litetok-workspace:fmt` or `npx nx run litetok-workspace:lint` |
-| Run benchmarks | `npx nx run litetok-bench:bench` or `npx nx run litetok-bench:criterion` |
-| Refresh the site benchmark data | `npx nx run litetok-docs:bench` |
+| Run [regression benchmarks](crates/litetok-bench/README.md) | `npx nx run litetok-bench:criterion` for wall time or `npx nx run litetok-bench:codspeed` for CPU simulation and memory |
+| Measure native CPU and request latency | `npx nx run litetok-bench:bench` |
+| Refresh site data | `npx nx run litetok-docs:microbench` for Criterion, `npx nx run litetok-docs:bench` for engine comparisons, `npx nx run litetok-docs:size` for packages |
 | Clean Cargo outputs | `npx nx run litetok-workspace:clean` |
 
 Nx reads workspace members and local dependencies from Cargo, including optional dependencies. The Node package also consumes WASM, and the docs read the generated tokenizer data. Binding and docs tasks install their own locked npm dependencies.

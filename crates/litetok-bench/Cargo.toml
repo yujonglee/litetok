@@ -25,10 +25,8 @@ tiktoken-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion.workspace = true
-envy.workspace = true
 # Exact counting for the `api` benchmarks.
 litetok = { workspace = true, features = ["exact"] }
-serde.workspace = true
 
 [[bench]]
 name = "count"
@@ -45,4 +43,4 @@ required-features = ["engines"]
 
 [[example]]
 name = "claude_features"
-required-features = ["engines"]
+required-features = ["litetok"]

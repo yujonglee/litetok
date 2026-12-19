@@ -1,48 +1,74 @@
+//! Shared by the stable and standalone nightly count targets.
 use criterion::{Criterion, Throughput};
-use litetok_bench::{synthetic, Counter, Result};
-use serde::Deserialize;
+use litetok_bench::{fixtures::Conversation, synthetic, Counter, Result};
 use std::{
+    env,
     hint::black_box,
     path::{Path, PathBuf},
 };
 
-/// `LITETOK_BENCH_*` environment variables.
-#[derive(Deserialize)]
-pub struct Env {
-    pub engine: Option<String>,
-    pub model: Option<PathBuf>,
-    pub tokenizer: Option<String>,
+pub struct Selection {
+    pub engine: String,
+    pub tokenizer: String,
+    model: Option<PathBuf>,
 }
 
-impl Env {
-    pub fn load() -> Self {
-        envy::prefixed("LITETOK_BENCH_")
-            .from_env()
-            .unwrap_or_else(|e| panic!("LITETOK_BENCH_*: {e}"))
+impl Selection {
+    pub fn new(engine: &str) -> Self {
+        Self {
+            engine: engine.into(),
+            tokenizer: "cl100k_base".into(),
+            model: None,
+        }
+    }
+
+    pub fn from_env(default_engine: &str) -> Self {
+        let mut selection = Self::new(default_engine);
+        if let Ok(engine) = env::var("LITETOK_BENCH_ENGINE") {
+            selection.engine = engine;
+        }
+        selection.model = env::var_os("LITETOK_BENCH_MODEL").map(PathBuf::from);
+        if let Ok(name) = env::var("LITETOK_BENCH_TOKENIZER") {
+            selection.tokenizer = name;
+        } else {
+            assert!(
+                selection.model.is_none(),
+                "set LITETOK_BENCH_TOKENIZER to label the model file"
+            );
+        }
+        selection
     }
 }
 
 pub fn bench(
     c: &mut Criterion,
-    default_engine: &str,
+    selection: &Selection,
     load: fn(&str, &str, Option<&Path>) -> Result<Counter>,
 ) {
-    let Env {
+    let Selection {
         engine,
-        model,
         tokenizer,
-    } = Env::load();
-    let engine = engine.unwrap_or_else(|| default_engine.into());
-    let tokenizer = tokenizer.unwrap_or_else(|| {
-        assert!(
-            model.is_none(),
-            "set LITETOK_BENCH_TOKENIZER to label the model file"
-        );
-        "cl100k_base".into()
-    });
+        model,
+    } = selection;
+    let label = format!("{engine}/{tokenizer}");
+    let counter = || {
+        load(engine, tokenizer, model.as_deref()).unwrap_or_else(|e| panic!("loading {label}: {e}"))
+    };
 
+    prompts(c, &label, counter);
+    growing(c, &format!("{label}/growing/full"), || {
+        let mut count = counter();
+        Box::new(move |conversation| {
+            for (request, _) in conversation.requests() {
+                black_box(count(black_box(request)).unwrap());
+            }
+        })
+    });
+}
+
+fn prompts(c: &mut Criterion, label: &str, load: impl Fn() -> Counter) {
     for (case, count) in [("repeat", 1), ("replay", 32)] {
-        let mut group = c.benchmark_group(format!("{engine}/{tokenizer}/{case}"));
+        let mut group = c.benchmark_group(format!("{label}/{case}"));
         for limit in [256, 1024, 16384] {
             let prompts: Vec<_> = (0..count).map(|i| synthetic(i, limit)).collect();
             let bytes: usize = prompts.iter().map(String::len).sum();
@@ -50,8 +76,7 @@ pub fn bench(
             let mut warmed_counter = None;
             group.bench_function(limit.to_string(), |b| {
                 let counter = warmed_counter.get_or_insert_with(|| {
-                    let mut counter = load(&engine, &tokenizer, model.as_deref())
-                        .unwrap_or_else(|e| panic!("loading {engine}/{tokenizer}: {e}"));
+                    let mut counter = load();
                     for prompt in &prompts {
                         counter(prompt).unwrap();
                     }
@@ -65,42 +90,6 @@ pub fn bench(
             });
         }
         group.finish();
-    }
-    growing(c, &format!("{engine}/{tokenizer}/growing/full"), || {
-        let mut counter = load(&engine, &tokenizer, model.as_deref()).unwrap();
-        Box::new(move |conversation| {
-            for (request, _) in conversation.requests() {
-                black_box(counter(black_box(request)).unwrap());
-            }
-        })
-    });
-}
-
-/// A pre-serialized append-only conversation. The first request includes the
-/// 8 KiB system prefix and the first turn. Each turn adds up to 1 KiB of text.
-pub struct Conversation {
-    text: String,
-    ends: Vec<usize>,
-}
-
-impl Conversation {
-    fn new(turns: usize) -> Self {
-        let mut text = synthetic(0, 8192);
-        let mut ends = Vec::with_capacity(turns);
-        for turn in 1..=turns {
-            text.push_str(&synthetic(turn, 1024));
-            ends.push(text.len());
-        }
-        Self { text, ends }
-    }
-
-    pub fn requests(&self) -> impl Iterator<Item = (&str, &str)> {
-        let mut start = 0;
-        self.ends.iter().map(move |&end| {
-            let suffix = &self.text[start..end];
-            start = end;
-            (&self.text[..end], suffix)
-        })
     }
 }
 

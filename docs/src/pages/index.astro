@@ -100,7 +100,7 @@ const inline = loadRows.find(r => r.rps === peakRps && r.name === labels.litetok
           <div class="flex items-baseline justify-between gap-4 border-b border-border py-3"><dt class="text-sm text-muted-foreground">{label}</dt><dd class="text-stat font-medium tabular-nums">{value}</dd></div>
         ))}
       </dl>
-        <p class="subtitle">¹ {bench.heldOut.requests} held-out passages, first pass<br />² {reports.find(r => r.tokenizer === bench.tokenizer)!.test.all.n} held-out inputs<br />Both figures use {bench.tokenizer}.</p>
+        <p class="subtitle">¹ {bench.tokenizer} · {bench.estimator} · {bench.heldOut.requests} passages, first pass<br />² {bench.tokenizer} · shipped model · {reports.find(r => r.tokenizer === bench.tokenizer)!.test.all.n} held-out inputs</p>
       </div>
     </section>
 
@@ -189,7 +189,7 @@ const inline = loadRows.find(r => r.rps === peakRps && r.name === labels.litetok
     <footer class="my-10 border-t border-border pt-6">
       <h2 class="text-2xl font-semibold tracking-tight">Measurement notes</h2>
       <div class="mt-4 grid gap-5 md:grid-cols-3">
-        <p class="method-note"><strong>Native performance.</strong> {bench.host.cpu}, {bench.host.arch}, {bench.host.os} {bench.host.kernel}, {bench.measuredAt.slice(0, 10)} UTC. Measurements were taken on a shared development machine. Values are medians of {rounds} rounds. Each synthetic round has {number(requests)} requests and mixes prose, code and multilingual text. Each round starts with a fresh engine. Loading and warm-up are outside the timed interval.</p>
+        <p class="method-note"><strong>Native performance.</strong> {bench.estimator}, {bench.host.cpu}, {bench.host.arch}, {bench.host.os} {bench.host.kernel}, {bench.measuredAt.slice(0, 10)} UTC. Measurements were taken on a shared development machine. Values are medians of {rounds} rounds. Each synthetic round has {number(requests)} requests and mixes prose, code and multilingual text. Each round starts with a fresh engine. Loading and warm-up are outside the timed interval.</p>
         <p class="method-note"><strong>Microbenchmarks.</strong> {microbench.host.cpu}, {microbench.host.arch}, {microbench.host.os} {microbench.host.kernel}, {microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC. Generated with <code>npx nx run litetok-docs:microbench</code> from the Criterion targets in <code>litetok-bench</code>.</p>
         <p class="method-note"><strong>Accuracy and footprint.</strong> Accuracy comes from each shipped model’s frozen test report. Length bands use Unicode characters. The footprint counts inference data from the model files. Performance uses the registry-pinned {bench.tokenizer} vocabulary for every engine.</p>
       </div>

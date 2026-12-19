@@ -1,31 +1,17 @@
-//! The public litetok calls that the `count` benchmarks do not cover: exact counting, the
-//! single-user request estimator, chat messages, and text shapes that exercise the SIMD ASCII
-//! fast path separately from multibyte UTF-8. `count` measures `count_estimate` on mixed text;
-//! every tokenizer runs the same estimator with its own weights.
+//! One call per iteration. Multi-request workloads live in the count target.
 
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use litetok::{Framing, Message, Messages, Tokenizer};
-use litetok_bench::synthetic;
+use litetok_bench::fixtures::{repeated, synthetic};
 use std::hint::black_box;
 
 const SIZES: [usize; 2] = [1024, 16384];
 
-fn repeated(sample: &str, limit: usize) -> String {
-    let mut text = String::with_capacity(limit + sample.len());
-    while text.len() < limit {
-        text.push_str(sample);
-    }
-    let mut end = limit.min(text.len());
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    text.truncate(end);
-    text
-}
-
 fn exact(c: &mut Criterion) {
     let mut group = c.benchmark_group("exact");
-    for tokenizer in Tokenizer::all().filter(|t| t.supports_exact()) {
+    // Registry additions should not silently expand the regression suite.
+    for name in ["cl100k_base", "o200k_base"] {
+        let tokenizer = Tokenizer::from_name(name).unwrap();
         for size in SIZES {
             let text = synthetic(0, size);
             group.throughput(Throughput::Bytes(text.len() as u64));
@@ -52,13 +38,12 @@ fn request(c: &mut Criterion) {
     let mut group = c.benchmark_group("request");
     let text = synthetic(0, 1024);
     group.throughput(Throughput::Bytes(text.len() as u64));
-    for estimator in litetok::request_estimators() {
-        group.bench_with_input(
-            BenchmarkId::new(estimator.id.as_str(), text.len()),
-            text.as_str(),
-            |b, text| b.iter(|| estimator.estimate(black_box(text)).unwrap()),
-        );
-    }
+    let estimator = litetok::request_estimator("claude-sonnet-5-5").unwrap();
+    group.bench_with_input(
+        BenchmarkId::new(estimator.id.as_str(), 1024),
+        text.as_str(),
+        |b, text| b.iter(|| estimator.estimate(black_box(text)).unwrap()),
+    );
     group.finish();
 }
 
