@@ -93,6 +93,7 @@ jobs:
     defaults:
       run:
         working-directory: bindings/node
+        shell: bash
     steps:
       - uses: actions/checkout@v6
         with:
@@ -102,14 +103,16 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci
-      - run: npm run build:node
+      - run: |
+          node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --esm --js native.js --dts native.d.ts
+          node build-types.js
       - if: matrix.target == 'linux-x64-gnu'
         run: |
           rustup target add wasm32-unknown-unknown
           npm run build:wasm
           npm test
       - run: |
-          npx --no-install napi create-npm-dirs
+          node node_modules/@napi-rs/cli/dist/cli.js create-npm-dirs
           node ../../.github/scripts/pack.mjs ${{ matrix.target }} ${{ needs.plan.outputs.version }}
       - uses: actions/upload-artifact@v4
         with:
