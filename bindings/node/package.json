@@ -58,8 +58,7 @@
     "build:wasm": "node build-wasm.js",
     "test": "node --test",
     "typecheck": "tsc --noEmit",
-    "bench": "node bench.js",
-    "artifacts": "napi artifacts"
+    "bench": "node bench.js"
   },
   "devDependencies": {
     "@codspeed/tinybench-plugin": "6.1.1",

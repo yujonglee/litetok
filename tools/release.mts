@@ -11,7 +11,10 @@ const { positionals, values } = parseArgs({
   options: { write: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
 })
 const [rawNext] = positionals
-assert(rawNext && positionals.length === 1 && !(values.write && values['dry-run']), 'Expected X.Y.Z [--write | --dry-run]')
+assert(
+  rawNext && positionals.length === 1 && !(values.write && values['dry-run']),
+  'Expected X.Y.Z [--write | --dry-run]',
+)
 const { version: current } = manifests()
 const next = parseNextVersion(rawNext, current)
 

@@ -3,6 +3,7 @@ packages:
   - packages/*
   - docs
 
+# Nx ships prebuilt platform-specific optional dependencies; its postinstall script is unnecessary.
 allowBuilds:
   nx: false
 

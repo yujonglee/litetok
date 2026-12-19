@@ -61,7 +61,10 @@ export default class WorkspaceVersion extends VersionActions {
       )
       execFileSync('cargo', ['update', '--workspace', '--quiet'], { cwd: dir })
       const packagePath = join(dir, nodeManifest)
-      const pkg = z.object({ version: z.string() }).passthrough().parse(JSON.parse(readFileSync(packagePath, 'utf8')))
+      const pkg = z
+        .object({ version: z.string() })
+        .passthrough()
+        .parse(JSON.parse(readFileSync(packagePath, 'utf8')))
       pkg.version = next
       writeFileSync(packagePath, JSON.stringify(pkg, null, 2) + '\n')
       const updated = manifests(dir)
