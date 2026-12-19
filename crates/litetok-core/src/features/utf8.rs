@@ -2,6 +2,23 @@
 
 use super::class::{feature_class_2byte, feature_class_3byte, feature_class_4byte, LATIN_OTHER};
 
+/// Decodes and classifies a valid 3-byte UTF-8 scalar value at `i` with lead byte `b` in
+/// `0xE0..0xF0`. Returns `None` if truncated, malformed, overlong, or a surrogate.
+#[inline(always)]
+pub(super) fn decode_3byte(s: &[u8], i: usize, b: u8) -> Option<(u32, u8)> {
+    if i + 2 < s.len() {
+        let c1 = s[i + 1] ^ 0x80;
+        let c2 = s[i + 2] ^ 0x80;
+        if (c1 | c2) < 0x40 {
+            let cp = (((b & 0x0F) as u32) << 12) | ((c1 as u32) << 6) | (c2 as u32);
+            if cp >= 0x800 && (cp & 0xF800) != 0xD800 {
+                return Some((cp, feature_class_3byte(cp)));
+            }
+        }
+    }
+    None
+}
+
 /// Decodes and classifies one non-ASCII scalar value at `i` with lead byte `b >= 0x80`.
 /// Invalid, truncated, overlong and surrogate sequences return `(b as u32, 1, LATIN_OTHER)`.
 #[inline(always)]
@@ -11,21 +28,15 @@ pub(super) fn decode_non_ascii(s: &[u8], i: usize, b: u8) -> (u32, usize, u8) {
         if b >= 0xC2 && i + 1 < n {
             let c1 = s[i + 1] ^ 0x80;
             if c1 < 0x40 {
-                let cp = (((b & 0x1F) as u32) << 6) | (c1 as u32);
+                // `b - 0xC0` is in `2..=31`, which lets LLVM prove `0x0080 <= cp <= 0x07FF`.
+                let cp = (((b - 0xC0) as u32) << 6) | (c1 as u32);
                 return (cp, 2, feature_class_2byte(cp));
             }
         }
         (b as u32, 1, LATIN_OTHER)
     } else if b < 0xF0 {
-        if i + 2 < n {
-            let c1 = s[i + 1] ^ 0x80;
-            let c2 = s[i + 2] ^ 0x80;
-            if (c1 | c2) < 0x40 {
-                let cp = (((b & 0x0F) as u32) << 12) | ((c1 as u32) << 6) | (c2 as u32);
-                if cp >= 0x800 && (cp & 0xF800) != 0xD800 {
-                    return (cp, 3, feature_class_3byte(cp));
-                }
-            }
+        if let Some((cp, kind)) = decode_3byte(s, i, b) {
+            return (cp, 3, kind);
         }
         (b as u32, 1, LATIN_OTHER)
     } else {
