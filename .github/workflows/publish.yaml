@@ -1,0 +1,82 @@
+name: Publish
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      pypi_only_version:
+        description: Publish only PyPI wheels for this exact version on main
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: publish-${{ github.ref }}
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || !github.event.deleted
+    uses: ./.github/workflows/check.yaml
+    with:
+      pypi_only_version: ${{ inputs.pypi_only_version }}
+
+  pypi:
+    needs: check
+    runs-on: ubuntu-24.04
+    environment: release
+    concurrency: pypi-release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: wheel-*
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+  npm:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    environment: release
+    concurrency: npm-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ fromJSON(needs.check.outputs.tools).node }}
+          package-manager-cache: false
+      - env:
+          NPM_VERSION: ${{ fromJSON(needs.check.outputs.tools).npm }}
+        run: npm install --global "npm@$NPM_VERSION" --ignore-scripts
+      - uses: actions/download-artifact@v5
+        with:
+          name: npm-tarballs
+          path: tarballs
+      - run: node .github/scripts/publish.mjs tarballs ${{ needs.check.outputs.version }}
+
+  release:
+    needs: [pypi, npm]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          fi

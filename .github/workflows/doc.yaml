@@ -1,0 +1,62 @@
+name: Docs
+
+on:
+  pull_request:
+    paths: &docs
+      - .github/workflows/doc.yaml
+      - docs/**
+      - crates/litetok-registry/tokenizers/**
+      - mise.toml
+  push:
+    branches: [main]
+    paths: *docs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: tools
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import tomllib
+          with open("mise.toml", "rb") as config:
+              tools = tomllib.load(config)["tools"]
+          print("node=" + tools["node"])
+          print("npm=" + tools["npm"])
+          PY
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ steps.tools.outputs.node }}
+          package-manager-cache: false
+      - run: npm install --global "npm@$NPM_VERSION" --ignore-scripts
+        env:
+          NPM_VERSION: ${{ steps.tools.outputs.npm }}
+      - run: npm --prefix docs ci
+      - run: npm --prefix docs run build -- --base /litetok
+      - run: test -s docs/dist/index.html
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: docs/dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    concurrency: github-pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

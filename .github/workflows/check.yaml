@@ -1,17 +1,16 @@
-name: Release
-run-name: ${{ github.event_name == 'pull_request' && 'Build only' || github.event_name == 'workflow_dispatch' && 'PyPI only' || 'Version check and release' }}
+name: Check
 
 on:
   pull_request:
-  push:
-    branches: [main]
-    paths: [Cargo.toml]
-  workflow_dispatch:
+  workflow_call:
     inputs:
       pypi_only_version:
-        description: Publish only PyPI wheels for this exact version on main
         type: string
-        required: true
+    outputs:
+      version:
+        value: ${{ jobs.plan.outputs.version }}
+      tools:
+        value: ${{ jobs.plan.outputs.tools }}
 
 permissions:
   contents: read
@@ -21,8 +20,23 @@ defaults:
     shell: bash
 
 jobs:
+  workspace:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01
+        with:
+          version: '2026.11.14'
+          cache: false
+      - run: mise exec -- npm ci
+      - run: mise exec -- npx nx run litetok-workspace:tooling --output-style=static
+      - run: mise exec -- npx nx run litetok-workspace:lint --output-style=static
+      - run: mise exec -- npx nx run litetok-workspace:test-all --output-style=static
+
   plan:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.plan.outputs.version }}
@@ -34,13 +48,11 @@ jobs:
           persist-credentials: false
       - id: plan
         env:
-          BEFORE: ${{ github.event.before }}
           CONFIRM: ${{ inputs.pypi_only_version }}
         run: python3 .github/scripts/plan.py
 
   wheels:
     needs: plan
-    if: needs.plan.outputs.version != ''
     strategy:
       fail-fast: false
       matrix: &platforms
@@ -88,7 +100,7 @@ jobs:
     needs: plan
     env:
       RUSTUP_TOOLCHAIN: ${{ fromJSON(needs.plan.outputs.tools).rust }}
-    if: needs.plan.outputs.version != '' && github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix: *platforms
@@ -176,47 +188,3 @@ jobs:
           path: tarballs/*.tgz
           if-no-files-found: error
           overwrite: true
-
-  pypi:
-    needs: [plan, wheels, bundle]
-    if: >-
-      !cancelled() && github.ref == 'refs/heads/main' &&
-      needs.wheels.result == 'success' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'push' && needs.bundle.result == 'success'))
-    runs-on: ubuntu-24.04
-    environment: release
-    concurrency: pypi-release
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v5
-        with:
-          pattern: wheel-*
-          merge-multiple: true
-          path: dist
-      - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          skip-existing: true
-
-  npm:
-    needs: [plan, wheels, bundle]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    environment: release
-    concurrency: npm-release
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-          sparse-checkout: .github/scripts
-      - *setup-node
-      - *setup-npm
-      - uses: actions/download-artifact@v5
-        with:
-          name: npm-tarballs
-          path: tarballs
-      - run: node .github/scripts/publish.mjs tarballs ${{ needs.plan.outputs.version }}

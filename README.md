@@ -132,7 +132,7 @@ The check runs Rust formatting, Clippy, the workspace tests, the tooling tests, 
 
 Nx reads workspace members and local dependencies from Cargo, including optional dependencies. The Node package also consumes WASM, and the docs read the generated tokenizer data. Binding and docs tasks install their own locked npm dependencies.
 
-The crates.io dry run is `npx nx run litetok-workspace:package-crates`. The separate `publish-crates` target uploads the public crates. GitHub Actions handles PyPI and npm releases in [release.yml](.github/workflows/release.yml).
+The crates.io dry run is `npx nx run litetok-workspace:package-crates`. The separate `publish-crates` target uploads the public crates. GitHub Actions handles PyPI and npm releases in [publish.yaml](.github/workflows/publish.yaml).
 
 ## Prepare a release
 
@@ -152,7 +152,19 @@ npx nx run litetok-workspace:check
 
 The command updates the workspace version and exact local pins, refreshes the Cargo lockfile, and updates the Node manifest, lockfile, and version checks in the generated native loader. Python inherits the workspace version through maturin. Neither mode commits, tags, or publishes anything.
 
-Open a PR with those five files. Review the build-only artifacts before merging. A version increase on `main` triggers [release.yml](.github/workflows/release.yml) to publish through the `release` environment. The first release at the existing version uses the separate PyPI-only dispatch and local npm bootstrap. Finish that setup before merging a regular version bump.
+Open a PR with those five files. [Check](.github/workflows/check.yaml) runs workspace checks and tests the Python wheels and npm packages on Linux, macOS, and Windows. Review the artifacts before merging. [Docs](.github/workflows/doc.yaml) builds Astro on documentation changes and deploys the generated site to GitHub Pages from `main`.
+
+Before the first tag, allow `v*.*.*` tags alongside `main` in the `release` environment. Configure PyPI and each npm trusted publisher for `yujonglee/litetok`, workflow `publish.yaml`, environment `release`. For the initial 0.3.0 bootstrap, run Publish manually on `main` with the exact PyPI version and bootstrap npm locally.
+
+For a regular release, tag the merged commit on `main` with the matching workspace version, for example:
+
+```sh
+git fetch origin main
+git tag -a v0.3.1 origin/main -m "v0.3.1"
+git push origin v0.3.1
+```
+
+[Publish](.github/workflows/publish.yaml) verifies the tag against the Cargo and npm versions and checks that the commit belongs to `main`. It reruns Check, publishes the tested artifacts to PyPI and npm, then creates the GitHub Release with generated notes. If a publish fails, rerun failed jobs to reuse the same build artifacts.
 
 ## Reproduce
 

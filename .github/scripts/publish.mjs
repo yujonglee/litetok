@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 import { verifiedTarballs } from './packages.mjs'
 
 assert.equal(process.env.GITHUB_EVENT_NAME, 'push')
-assert.equal(process.env.GITHUB_REF, 'refs/heads/main')
 const [, , directory, version] = process.argv
+assert.equal(process.env.GITHUB_REF, `refs/tags/v${version}`)
 const registry = 'https://registry.npmjs.org/'
 for (const { name, file } of verifiedTarballs(directory, version)) {
   const response = await fetch(registry + name + '/' + version)
