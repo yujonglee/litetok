@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <style>
+    g { fill: #0117be; }
+    @media (prefers-color-scheme: dark) {
+      g { fill: #9fabff; }
+    }
+  </style>
+  <g transform="matrix(1 0 -0.212557 1 27.2072 0)">
+    <rect x="34.00" y="137.40" width="53.71" height="84.60" rx="26.86" />
+    <rect x="101.14" y="86.64" width="53.71" height="135.36" rx="26.86" />
+    <rect x="168.29" y="34.00" width="53.71" height="188.00" rx="26.86" />
+  </g>
+</svg>
