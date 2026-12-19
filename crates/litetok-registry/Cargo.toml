@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version = "1.85"
 license.workspace = true
 repository.workspace = true
-description = "Tokenizer identities, pinned sources and trained weights shared by litetok and its trainer"
+description = "Internal registry of tokenizer identities, pinned sources and trained weights. Depend on `litetok` instead."
 include = [
     "src/**",
     "tokenizers/generated/**",

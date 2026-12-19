@@ -1,4 +1,7 @@
 //! Feature extraction and token-count estimation shared by inference and training.
+//!
+//! This crate is an implementation detail. For the public Rust API, add
+//! [`litetok`](https://docs.rs/litetok/) with `cargo add litetok`.
 
 #![cfg_attr(not(any(feature = "std", test)), no_std)]
 

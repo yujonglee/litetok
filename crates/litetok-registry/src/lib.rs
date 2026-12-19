@@ -1,5 +1,8 @@
 //! Shared tokenizer identity. The `catalog` feature also reads pinned tokenizer sources and
 //! locates the trained weights shipped beside them.
+//!
+//! This crate is an implementation detail. For the public Rust API, add
+//! [`litetok`](https://docs.rs/litetok/) with `cargo add litetok`.
 
 #![cfg_attr(not(any(feature = "std", test)), no_std)]
 

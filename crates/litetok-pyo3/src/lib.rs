@@ -1,9 +1,11 @@
 //! PyO3 classes and functions for litetok, for any extension module to register.
 //!
-//! Reach this crate as `litetok::pyo3` through the `litetok` crate's `pyo3` feature. Every
-//! `#[cfg]` that depends on `estimate` or `exact` is in this crate, never in a macro expansion,
-//! so the Python surface always matches the runtime the host compiled, whatever features
-//! the host crate has itself.
+//! This crate is an implementation detail. Run `cargo add litetok --features pyo3`
+//! to use [`litetok::pyo3`](https://docs.rs/litetok/latest/litetok/#reexport.pyo3).
+//!
+//! Every `#[cfg]` that depends on `estimate` or `exact` is in this crate,
+//! never in a macro expansion, so the Python surface always matches the runtime
+//! the host compiled, whatever features the host crate has itself.
 //!
 //! Three ways in, from most to least packaged:
 //!
@@ -18,7 +20,7 @@
 //! litetok::pyo3::register(m)?;
 //! ```
 //!
-//! [`Tokenizer`] and [`PrefixEstimate`] are also plain Rust types, so a host's own
+//! [`Tokenizer`] and `PrefixEstimate` (with the `estimate` feature) are plain Rust types, so a host's
 //! `#[pyfunction]`s can accept or return them and reach the runtime value with `inner()`.
 
 mod error;
