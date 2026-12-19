@@ -31,171 +31,229 @@ function debug(name) {
   return `"${out}"`
 }
 
-export function create(instance) {
-  const wasm = instance.exports
-  const encoder = new TextEncoder()
-  const decoder = new TextDecoder()
-  const key = Symbol()
+function checked(n) {
+  if (n >= 0) return n
+  if (n === TOO_LONG) throw invalid('text is longer than the estimator accepts')
+  if (n === EMPTY) throw invalid('expected a nonempty user message')
+  return n
+}
 
-  const checked = (n) => {
-    if (n >= 0) return n
-    if (n === TOO_LONG) throw invalid('text is longer than the estimator accepts')
-    if (n === EMPTY) throw invalid('expected a nonempty user message')
-    return n
+// Encodes a short BMP string directly into `dst` as UTF-8, returning the byte count, or `-1`
+// when a surrogate is encountered so the caller can fall back to `TextEncoder.encodeInto`.
+function encodeShortUtf8(text, dst) {
+  let pos = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i)
+    if (c < 0x80) {
+      dst[pos++] = c
+    } else if (c < 0x800) {
+      dst[pos++] = 0xc0 | (c >> 6)
+      dst[pos++] = 0x80 | (c & 0x3f)
+    } else if (c < 0xd800 || c >= 0xe000) {
+      dst[pos++] = 0xe0 | (c >> 12)
+      dst[pos++] = 0x80 | ((c >> 6) & 0x3f)
+      dst[pos++] = 0x80 | (c & 0x3f)
+    } else {
+      return -1
+    }
+  }
+  return pos
+}
+
+// Module-private slot storing an inactive `PrefixEstimate`'s serialized checkpoint bytes.
+const STATE = Symbol('state')
+
+// Owns the host-grown region of WASM linear memory: a 16-byte-aligned slot for the currently
+// active prefix checkpoint followed by the scratch text buffer.
+//
+// Invariants:
+// - Buffer views are refreshed in one place (`#refreshViews`) whenever linear memory grows, so
+//   `#stateView` and `#textView` always reference the live `wasm.memory.buffer`.
+// - Every `PrefixEstimate` is either active (`#activePrefix === prefix`, authoritative bytes in
+//   `#slot`) or inactive (authoritative bytes in `prefix[STATE]`). All ownership transitions go
+//   through `activate`, `evictActive`, `initPrefix`, and `snapshot`.
+class Arena {
+  #wasm
+  #encoder
+  #stateSize
+  #head
+  #slot = 0
+  #size = 0
+  #textPtr = 0
+  #stateView = new Uint8Array(0)
+  #textView = new Uint8Array(0)
+  #activePrefix = null
+
+  constructor(wasm, encoder) {
+    this.#wasm = wasm
+    this.#encoder = encoder
+    this.#stateSize = wasm.prefix_size()
+    this.#head = (this.#stateSize + 15) & ~15
   }
 
-  // The module has no allocator. This code grows the memory and owns what it grew: a slot for
-  // whichever prefix checkpoint is in use, then the text. Nothing else grows the memory, so
-  // more room extends the same region; if something had, the region starts over at the end.
-  const stateSize = wasm.prefix_size()
-  const head = (stateSize + 15) & ~15
-  let slot = 0
-  let size = 0
-  let textPtr = 0
-  let stateView = new Uint8Array(0)
-  let textView = new Uint8Array(0)
-  let activePrefix = null
-  let flushActive = () => {}
+  #refreshViews() {
+    const buffer = this.#wasm.memory.buffer
+    this.#stateView = new Uint8Array(buffer, this.#slot, this.#stateSize)
+    this.#textPtr = this.#slot + this.#head
+    this.#textView = new Uint8Array(buffer, this.#textPtr, this.#size - this.#head)
+  }
 
-  function reserve(len) {
-    const need = head + len
-    if (len <= textView.length && textView.length !== 0) return
-    const buf = wasm.memory.buffer
-    const end = buf.byteLength
-    if (slot + size !== end) {
-      if (activePrefix !== null) {
-        stateView = new Uint8Array(buf, slot, stateSize)
-        flushActive()
+  #ensureSlot() {
+    if (this.#stateView.length === 0) this.reserve(0)
+  }
+
+  reserve(len) {
+    if (len <= this.#textView.length && this.#textView.length !== 0) return
+    const buffer = this.#wasm.memory.buffer
+    const end = buffer.byteLength
+    if (this.#slot + this.#size !== end) {
+      if (this.#activePrefix !== null) {
+        this.#stateView = new Uint8Array(buffer, this.#slot, this.#stateSize)
+        this.evictActive()
       }
-      slot = end
-      size = 0
+      this.#slot = end
+      this.#size = 0
     }
-    if (need > size) {
-      const pages = Math.ceil((need - size) / PAGE)
-      wasm.memory.grow(pages)
-      size += pages * PAGE
+    const need = this.#head + len
+    if (need > this.#size) {
+      const pages = Math.ceil((need - this.#size) / PAGE)
+      this.#wasm.memory.grow(pages)
+      this.#size += pages * PAGE
     }
-    const next = wasm.memory.buffer
-    stateView = new Uint8Array(next, slot, stateSize)
-    textPtr = slot + head
-    textView = new Uint8Array(next, textPtr, size - head)
+    this.#refreshViews()
   }
 
-  // Writes `text` as UTF-8 into the module's memory at `textPtr` and returns its byte length.
+  evictActive() {
+    const active = this.#activePrefix
+    if (active === null) return
+    const saved = active[STATE]
+    if (saved === null) {
+      active[STATE] = this.#stateView.slice()
+    } else {
+      saved.set(this.#stateView)
+    }
+    this.#activePrefix = null
+  }
+
+  activate(prefix) {
+    if (this.#activePrefix === prefix && this.#stateView.length !== 0) return
+    this.#ensureSlot()
+    if (this.#activePrefix === prefix) return
+    this.evictActive()
+    this.#stateView.set(prefix[STATE])
+    this.#activePrefix = prefix
+  }
+
+  snapshot(prefix) {
+    this.#ensureSlot()
+    const src = this.#activePrefix === prefix ? this.#stateView : prefix[STATE]
+    return src.slice()
+  }
+
+  initPrefix(prefix, tokenizerIndex) {
+    this.#ensureSlot()
+    this.evictActive()
+    this.#wasm.prefix_new(tokenizerIndex, this.#slot)
+    this.#activePrefix = prefix
+  }
+
+  // Writes `text` as UTF-8 into the scratch buffer at `#textPtr` and returns its byte length.
   // Short BMP strings encode directly in JS; longer strings use `encodeInto` in place up to
   // `ENCODE_INTO_MAX`, and very long strings are encoded first to reserve only their exact length.
-  function writeText(text) {
+  writeText(text) {
     if (typeof text === 'string') {
       const n = text.length
       if (n === 0) return 0
       const most = n * 3
       if (n <= SHORT_UTF8_MAX) {
-        if (most > textView.length) reserve(most)
-        const dst = textView
-        let pos = 0
-        for (let i = 0; i < n; i++) {
-          const c = text.charCodeAt(i)
-          if (c < 0x80) {
-            dst[pos++] = c
-          } else if (c < 0x800) {
-            dst[pos++] = 0xc0 | (c >> 6)
-            dst[pos++] = 0x80 | (c & 0x3f)
-          } else if (c < 0xd800 || c >= 0xe000) {
-            dst[pos++] = 0xe0 | (c >> 12)
-            dst[pos++] = 0x80 | ((c >> 6) & 0x3f)
-            dst[pos++] = 0x80 | (c & 0x3f)
-          } else {
-            return encoder.encodeInto(text, dst).written
-          }
-        }
-        return pos
+        if (most > this.#textView.length) this.reserve(most)
+        const written = encodeShortUtf8(text, this.#textView)
+        return written >= 0 ? written : this.#encoder.encodeInto(text, this.#textView).written
       }
       if (most <= ENCODE_INTO_MAX) {
-        if (most > textView.length) reserve(most)
-        return encoder.encodeInto(text, textView).written
+        if (most > this.#textView.length) this.reserve(most)
+        return this.#encoder.encodeInto(text, this.#textView).written
       }
-      const utf8 = encoder.encode(text)
-      if (utf8.length > textView.length) reserve(utf8.length)
-      textView.set(utf8)
+      const utf8 = this.#encoder.encode(text)
+      if (utf8.length > this.#textView.length) this.reserve(utf8.length)
+      this.#textView.set(utf8)
       return utf8.length
     }
     if (text instanceof Uint8Array) {
       const n = text.length
       if (n === 0) return 0
-      if (n > textView.length) reserve(n)
-      textView.set(text)
+      if (n > this.#textView.length) this.reserve(n)
+      this.#textView.set(text)
       return n
     }
     throw new TypeError('expected a string or a Uint8Array')
   }
 
-  // The lines `write(ptr, cap)` leaves in the text buffer. It returns their length, which is
-  // more than `cap` when they did not fit.
-  function lines(write) {
-    reserve(1024)
-    let len = write(textPtr, size - head)
-    if (len > size - head) {
-      reserve(len)
-      len = write(textPtr, size - head)
-    }
-    return decoder.decode(textView.subarray(0, len)).split('\n').filter(Boolean)
+  countEstimate(tokenizerIndex, text) {
+    const len = this.writeText(text)
+    return checked(this.#wasm.count_estimate(tokenizerIndex, this.#textPtr, len))
   }
 
-  const rows = lines(wasm.tokenizers).map((line) => line.split(' '))
+  estimateSingleUser(modelIndex, text) {
+    const len = this.writeText(text)
+    return checked(this.#wasm.estimate_single_user(modelIndex, this.#textPtr, len))
+  }
+
+  appendPrefix(prefix, suffix) {
+    const len = this.writeText(suffix)
+    this.activate(prefix)
+    checked(this.#wasm.prefix_append(this.#slot, this.#textPtr, len))
+  }
+
+  estimatePrefix(prefix) {
+    this.activate(prefix)
+    return this.#wasm.prefix_estimate(this.#slot)
+  }
+
+  // The lines `write(ptr, cap)` leaves in the text buffer. It returns their length, which is
+  // more than `cap` when they did not fit.
+  readLines(write, decoder) {
+    this.reserve(1024)
+    let len = write(this.#textPtr, this.#size - this.#head)
+    if (len > this.#size - this.#head) {
+      this.reserve(len)
+      len = write(this.#textPtr, this.#size - this.#head)
+    }
+    return decoder.decode(this.#textView.subarray(0, len)).split('\n').filter(Boolean)
+  }
+}
+
+export function create(instance) {
+  const wasm = instance.exports
+  const arena = new Arena(wasm, new TextEncoder())
+  const decoder = new TextDecoder()
+  const key = Symbol()
+
+  const rows = arena.readLines(wasm.tokenizers, decoder).map((line) => line.split(' '))
   const names = rows.map(([name]) => name)
   const nameIndex = new Map(names.map((name, i) => [name, i]))
-  const models = lines(wasm.request_models)
+  const models = arena.readLines(wasm.request_models, decoder)
   const modelIndex = new Map(models.map((model, i) => [model, i]))
 
   // A checkpoint lives in JavaScript as its bytes, so it is garbage collected like any object.
-  // The most recently used checkpoint stays live in `slot` to avoid redundant copies across
-  // back-to-back `append` and `estimate` calls.
+  // The most recently used checkpoint stays live in the arena's slot to avoid redundant copies
+  // across back-to-back `append` and `estimate` calls.
   class PrefixEstimate {
-    #state
-
-    static {
-      flushActive = () => {
-        if (activePrefix !== null) {
-          if (activePrefix.#state === null) {
-            activePrefix.#state = stateView.slice()
-          } else {
-            activePrefix.#state.set(stateView)
-          }
-          activePrefix = null
-        }
-      }
-    }
-
     constructor(given, state) {
       if (given !== key) throw new TypeError('use Tokenizer.prefix()')
-      this.#state = state
+      this[STATE] = state
     }
 
     append(suffix) {
-      const len = writeText(suffix)
-      if (activePrefix !== this) {
-        if (stateView.length === 0) reserve(0)
-        flushActive()
-        stateView.set(this.#state)
-        activePrefix = this
-      }
-      checked(wasm.prefix_append(slot, textPtr, len))
+      arena.appendPrefix(this, suffix)
     }
 
     estimate() {
-      if (activePrefix !== this) {
-        if (stateView.length === 0) reserve(0)
-        flushActive()
-        stateView.set(this.#state)
-        activePrefix = this
-      }
-      return wasm.prefix_estimate(slot)
+      return arena.estimatePrefix(this)
     }
 
     fork() {
-      if (stateView.length === 0) reserve(0)
-      const src = activePrefix === this ? stateView : this.#state
-      return new PrefixEstimate(key, src.slice())
+      return new PrefixEstimate(key, arena.snapshot(this))
     }
   }
 
@@ -227,16 +285,12 @@ export function create(instance) {
     }
 
     countEstimate(text) {
-      const len = writeText(text)
-      return checked(wasm.count_estimate(this.#index, textPtr, len))
+      return arena.countEstimate(this.#index, text)
     }
 
     prefix() {
-      if (stateView.length === 0) reserve(0)
-      flushActive()
-      wasm.prefix_new(this.#index, slot)
       const prefix = new PrefixEstimate(key, null)
-      activePrefix = prefix
+      arena.initPrefix(prefix, this.#index)
       return prefix
     }
   }
@@ -247,8 +301,7 @@ export function create(instance) {
     estimateSingleUser(model, text) {
       const index = modelIndex.get(string(model))
       if (index === undefined) throw invalid(`unknown single-user-message model ${debug(model)}`)
-      const len = writeText(text)
-      return checked(wasm.estimate_single_user(index, textPtr, len))
+      return arena.estimateSingleUser(index, text)
     },
     requestModels: () => [...models],
     tokenizers: () => [...names],
