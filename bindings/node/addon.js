@@ -6,7 +6,7 @@ import { PrefixEstimate, Tokenizer, estimateSingleUser as single, requestModels,
 const ENCODE_INTO_MAX = 4 << 20
 const SMALL_STRING_MAX = 24
 
-let buffer = Buffer.allocUnsafeSlow(1 << 16)
+let buffer = Buffer.alloc(1 << 16)
 
 // Encodes `text` into the module's reusable `buffer` and returns the written byte length.
 // A JavaScript string needs at most three bytes per UTF-16 unit.
@@ -33,7 +33,7 @@ function encodeIntoBuffer(text) {
     return j
   }
   const most = n * 3
-  if (most > buffer.length) buffer = Buffer.allocUnsafeSlow(most)
+  if (most > buffer.length) buffer = Buffer.alloc(most)
   return buffer.utf8Write(text, 0)
 }
 
