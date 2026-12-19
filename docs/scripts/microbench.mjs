@@ -31,6 +31,10 @@ function collect(dir, found = []) {
   return found;
 }
 
+const childEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([key]) => !key.startsWith('LITETOK_BENCH_')),
+);
+
 try {
   const benchmarks = [];
   for (const suite of SUITES) {
@@ -57,7 +61,7 @@ try {
       ],
       {
         cwd: root,
-        env: { ...process.env, CRITERION_HOME: suiteDir },
+        env: { ...childEnv, CRITERION_HOME: suiteDir },
         stdio: 'inherit',
       },
     );
