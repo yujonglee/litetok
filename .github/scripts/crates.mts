@@ -3,9 +3,10 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseArgs } from 'node:util'
 import { z } from 'zod'
-import { metadata } from './cargo.mts'
-import { checkReleaseTag, type Crate, crates, Version } from './catalog.mts'
+import { metadata } from '../../tools/lib/cargo.mts'
+import { checkReleaseTag, type Crate, crates, Version } from '../../tools/lib/catalog.mts'
 
 const Entry = z.object({ name: z.string(), vers: z.string(), cksum: z.string(), yanked: z.boolean() })
 
@@ -37,8 +38,15 @@ export async function unpublished(version: Version, archive: (name: Crate) => Bu
 }
 
 if (import.meta.main) {
-  const [, , mode] = process.argv
-  assert(process.argv.length === 3 && (mode === '--dry-run' || mode === '--publish'))
+  const { positionals, values } = parseArgs({
+    allowPositionals: false,
+    options: { 'dry-run': { type: 'boolean' }, publish: { type: 'boolean' } },
+  })
+  assert(
+    positionals.length === 0 && Boolean(values['dry-run']) !== Boolean(values.publish),
+    'Expected --dry-run or --publish',
+  )
+  const mode = values['dry-run'] ? '--dry-run' : '--publish'
   const { packages, target_directory } = metadata()
   const version = Version.parse(packages.find((pkg) => pkg.name === 'litetok')?.version)
   const publishable = packages.filter((pkg) => pkg.publish === null || pkg.publish.includes('crates-io'))

@@ -10,6 +10,11 @@ readme = "README.md"
 keywords = ["tokenizer", "tokens", "llm", "tiktoken", "estimate"]
 categories = ["text-processing"]
 
+[package.metadata.nx]
+scope = "scope:core"
+type = "type:facade"
+runtime = "runtime:std"
+
 # Each feature turns on the runtime's feature of the same name, and the PyO3 and napi layers' when
 # `pyo3` or `napi` is on, so the Python and JavaScript classes always match what the runtime compiled in.
 [features]

@@ -8,18 +8,13 @@
     "./cell": "./src/cell.tsx",
     "./code-tabs": "./src/code-tabs.tsx",
     "./code-block": "./src/code-block.tsx",
-    "./code-fence": "./src/code-fence.ts",
     "./runnable-fence": "./src/runnable-fence.tsx",
-    "./code-fences": "./src/code-fences.ts",
     "./hotkeys": "./src/hotkeys.tsx",
     "./motion": "./src/motion.tsx",
     "./workbench": "./src/workbench.ts",
     "./command-palette": "./src/command-palette.tsx",
     "./scratchpad": "./src/scratchpad.tsx",
     "./panels": "./src/panels.tsx"
-  },
-  "scripts": {
-    "typecheck": "tsc --build"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",
@@ -31,8 +26,8 @@
     "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
     "@litetok/notebook-core": "workspace:*",
+    "@litetok/notebook-markdown": "workspace:*",
     "@litetok/ui": "workspace:*",
-    "@shikijs/langs": "^4.6.1",
     "@tanstack/hotkeys": "^1.0.1",
     "@tanstack/react-hotkeys": "^1.0.1",
     "@uiw/codemirror-themes": "^4.25.14",
@@ -42,8 +37,6 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "recharts": "catalog:",
-    "satteri": "^0.11.7",
-    "shiki": "^4.6.1",
     "usehooks-ts": "catalog:"
   },
   "devDependencies": {

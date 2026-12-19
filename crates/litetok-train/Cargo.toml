@@ -6,6 +6,12 @@ rust-version.workspace = true
 publish = false
 description = "Trains litetok's model data from the frozen corpus and each tokenizer's real labels"
 
+[package.metadata.nx]
+scope = "scope:training"
+type = "type:app"
+runtime = "runtime:std"
+testInputExclusions = ["!{projectRoot}/scripts/**/*", "!{projectRoot}/data/corpus/**/*"]
+
 [[bin]]
 name = "litetok-train"
 path = "src/main.rs"

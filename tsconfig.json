@@ -13,6 +13,9 @@
       "path": "./packages/notebook-core"
     },
     {
+      "path": "./packages/notebook-markdown"
+    },
+    {
       "path": "./packages/notebook-react"
     }
   ]

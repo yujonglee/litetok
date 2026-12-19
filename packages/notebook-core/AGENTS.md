@@ -1,7 +1,7 @@
 # notebook-core
 
-- This package is the generic notebook engine: the cell kernel, the display types, and the `mockFetch` router.
-- It knows no litetok API, no provider, no endpoint URL, and no notebook's content. If a change needs one of those, it belongs in the consumer.
-- The consumer registers everything specific when it builds its kernel: the modules cells may import, and the `fetch` routes with their mock responses. For the docs site that is `docs/src/lib/kernel.ts` and `docs/src/lib/fetch.ts`.
-- Cells never reach the network. Their only `fetch` is the one the consumer passes to `javascriptKernel`, and a request with no registered route must fail.
-- Tests follow the same split. Engine behavior is tested here against made-up modules and routes, and a consumer's handlers are tested in the consumer.
+- Generic isomorphic notebook engine (`scope:notebook`, `type:core`, `lang:ts`, `runtime:isomorphic`): cell kernel, display types, and `mockFetch` router.
+- Library code (`tsconfig.lib.json`) compiles with `"types": []` and `"lib": ["ES2022", "DOM"]` — no Node, React, or Astro APIs (tests use `tsconfig.spec.json` with `"types": ["node"]`).
+- Knows no litetok API, provider, endpoint URL, or notebook content; consumers inject modules and `fetch` routes when building their kernel (e.g. `docs/src/lib/kernel.ts` and `docs/src/lib/fetch.ts`).
+- Cells never reach the network: their only `fetch` is the consumer-supplied router, and unregistered routes must fail.
+- Verify changes with `mise exec -- pnpm nx run-many -t lint typecheck test -p litetok-notebook-core`.

@@ -1,6 +1,6 @@
 import { cn } from '@litetok/ui/lib/utils';
 import type { ComponentProps } from 'react';
-import type { HighlightedHtml } from './highlight.ts';
+import type { HighlightedHtml } from '@litetok/notebook-markdown/highlight';
 
 export type CodeBlockProps = Omit<ComponentProps<'div'>, 'children' | 'dangerouslySetInnerHTML'> & {
   html: HighlightedHtml;

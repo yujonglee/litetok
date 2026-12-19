@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { Version } from './catalog.mts'
-import { verifiedTarballs } from './packages.mts'
+import { parseArgs } from 'node:util'
+import { Version } from '../../tools/lib/catalog.mts'
+import { verifiedTarballs } from '../../tools/lib/packages.mts'
 
-const directory = process.argv[2]
-if (process.env.CI || process.env.GITHUB_ACTIONS || process.env.NX_DRY_RUN || !directory || process.argv.length !== 3) {
+const { positionals } = parseArgs({ allowPositionals: true })
+const [directory] = positionals
+if (process.env.CI || process.env.GITHUB_ACTIONS || process.env.NX_DRY_RUN || !directory || positionals.length !== 1) {
   throw new Error('Local use only: node .github/scripts/bootstrap-npm.mts <tarball-directory>')
 }
 const npm = (...args: string[]) => execFileSync('npm', args, { stdio: 'inherit' })

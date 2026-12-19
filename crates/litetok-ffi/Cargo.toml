@@ -8,6 +8,11 @@ repository.workspace = true
 description = "C ABI bindings for litetok, for linking from C, Go, C#, Java/Kotlin, and other FFI hosts"
 publish = false
 
+[package.metadata.nx]
+scope = "scope:core"
+type = "type:bridge"
+runtime = "runtime:std"
+
 [lib]
 crate-type = ["rlib", "staticlib", "cdylib"]
 

@@ -9,6 +9,11 @@ description = "Internal napi-rs bindings. Depend on `litetok` with the `napi` fe
 keywords = ["tokenizer", "tokens", "llm", "napi", "node"]
 categories = ["text-processing"]
 
+[package.metadata.nx]
+scope = "scope:core"
+type = "type:bridge"
+runtime = "runtime:std"
+
 # Node-API symbols resolve only inside a running Node process, so a test binary cannot link.
 [lib]
 test = false

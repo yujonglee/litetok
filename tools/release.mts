@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
 import { releaseVersion } from 'nx/release'
-import { crates, names } from '../.github/scripts/catalog.mts'
-import { manifests } from '../.github/scripts/manifests.mts'
+import { crates, names } from './lib/catalog.mts'
+import { manifests } from './lib/manifests.mts'
 import { parseNextVersion } from './release-version.mts'
 
 const { positionals, values } = parseArgs({

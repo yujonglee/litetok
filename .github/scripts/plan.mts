@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { parse } from 'smol-toml'
 import { z } from 'zod'
-import { checkReleaseTag, mainBuilder, Platform, platforms, Version } from './catalog.mts'
-import { manifests } from './manifests.mts'
+import { checkReleaseTag, mainBuilder, Platform, platforms, Version } from '../../tools/lib/catalog.mts'
+import { manifests } from '../../tools/lib/manifests.mts'
 
 const Mise = z.object({
   tools: z.object({

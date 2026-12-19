@@ -1,6 +1,7 @@
 {
   "$schema": "../node_modules/nx/schemas/project-schema.json",
   "name": "litetok-docs",
+  "projectType": "application",
   "tags": ["scope:docs", "type:app", "lang:ts", "runtime:astro", "release:private"],
   "implicitDependencies": ["litetok-registry"],
   "targets": {
@@ -24,8 +25,7 @@
         "jsRuntime",
         { "externalDependencies": ["typescript", "@astrojs/check", "astro"] },
         { "dependentTasksOutputFiles": "**/*" }
-      ],
-      "outputs": []
+      ]
     },
     "test": {
       "dependsOn": ["^build:wasm"],
@@ -36,7 +36,6 @@
     "bench": { "outputs": ["{projectRoot}/data/bench.json"] },
     "microbench": { "outputs": ["{projectRoot}/data/microbench.json"] },
     "size": {
-      "cache": false,
       "outputs": ["{projectRoot}/data/size.json"]
     }
   }

@@ -33,16 +33,33 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: nrwl/nx-set-shas@v5
       - &setup-mise
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01
         with:
           version: '2026.11.14'
           cache: false
       - run: mise exec -- pnpm install --frozen-lockfile
-      - run: mise exec -- npx nx run litetok-workspace:check-workspace --output-style=static
-      - run: mise exec -- npx nx run-many -t test typecheck --projects=tag:lang:ts --exclude=litetok-node --output-style=static
+      - name: Check workspace sync
+        run: mise exec -- pnpm nx sync:check
+      - name: Check project boundaries
+        run: mise exec -- pnpm nx conformance:check
+      - name: Check tooling and formatting
+        run: |
+          mise exec -- pnpm nx run litetok-workspace:tooling --output-style=static
+          mise exec -- pnpm nx run-many -t fmt-rust-check fmt-js-check lint-tools --projects=litetok-workspace --output-style=static
+      - name: Lint, typecheck, and test affected projects (PR)
+        if: github.event_name == 'pull_request'
+        run: |
+          mise exec -- pnpm nx affected -t lint typecheck test --exclude=litetok-node,litetok-python,litetok-workspace --output-style=static
+          mise exec -- pnpm nx affected -t check-corpus test-scripts --output-style=static
+      - name: Lint, typecheck, and test all projects (main / release)
+        if: github.event_name != 'pull_request'
+        run: |
+          mise exec -- pnpm nx run-many -t lint typecheck test --exclude=litetok-node,litetok-python,litetok-workspace --output-style=static
+          mise exec -- pnpm nx run-many -t check-corpus test-scripts --projects=tag:scope:training --output-style=static
       - if: github.event_name != 'workflow_dispatch'
-        run: mise exec -- npx nx run litetok-workspace:package-crates --output-style=static
+        run: mise exec -- pnpm nx run litetok-workspace:package-crates --output-style=static
 
   plan:
     runs-on: ubuntu-24.04
@@ -51,21 +68,38 @@ jobs:
       tools: ${{ steps.plan.outputs.tools }}
       matrix: ${{ steps.plan.outputs.matrix }}
       size_platform: ${{ steps.plan.outputs.size_platform }}
+      run_python: ${{ steps.affected.outputs.run_python }}
+      run_node: ${{ steps.affected.outputs.run_node }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: nrwl/nx-set-shas@v5
       - *setup-mise
       - run: mise exec -- pnpm install --frozen-lockfile --ignore-scripts
       - id: plan
         env:
           CONFIRM: ${{ inputs.pypi_only_version }}
           SIZE_ONLY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        run: mise exec -- npx nx run litetok-workspace:plan-release --output-style=static
+        run: mise exec -- pnpm nx run litetok-workspace:plan-release --output-style=static
+      - id: affected
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "run_python=true" >> "$GITHUB_OUTPUT"
+            echo "run_node=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          py=$(mise exec -- pnpm nx show projects --affected --projects=litetok-python --json)
+          node=$(mise exec -- pnpm nx show projects --affected --projects=litetok-node --json)
+          echo "run_python=$([ "$py" != "[]" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "run_node=$([ "$node" != "[]" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
   wheels:
     needs: plan
+    if: needs.plan.outputs.run_python == 'true'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -105,7 +139,7 @@ jobs:
     needs: plan
     env:
       RUSTUP_TOOLCHAIN: ${{ fromJSON(needs.plan.outputs.tools).rust }}
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch' && needs.plan.outputs.run_node == 'true'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -134,7 +168,7 @@ jobs:
           TARGET: ${{ matrix.target }}
           VERSION: ${{ needs.plan.outputs.version }}
           TASK: ${{ matrix.task }}
-        run: pnpm exec nx run "litetok-node:$TASK" --skip-nx-cache --output-style=static
+        run: pnpm nx run "litetok-node:$TASK" --skip-nx-cache --output-style=static
       - uses: actions/upload-artifact@v4
         with:
           name: packed-${{ matrix.target }}
@@ -144,6 +178,7 @@ jobs:
 
   installed:
     needs: [plan, pack]
+    if: needs.plan.outputs.run_node == 'true'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -175,7 +210,8 @@ jobs:
           node --test estimates.test.mjs
 
   bundle:
-    needs: installed
+    needs: [plan, installed]
+    if: needs.plan.outputs.run_node == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v5
@@ -192,6 +228,7 @@ jobs:
 
   size:
     needs: [plan, wheels, bundle]
+    if: needs.plan.outputs.run_python == 'true' && needs.plan.outputs.run_node == 'true'
     runs-on: ${{ fromJSON(needs.plan.outputs.size_platform).runner }}
     steps:
       - uses: actions/checkout@v6

@@ -1,6 +1,7 @@
 {
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "name": "litetok-node",
+  "projectType": "library",
   "tags": ["scope:bindings", "type:binding", "lang:ts", "runtime:isomorphic", "release:npm"],
   "implicitDependencies": ["litetok-wasm"],
   "targets": {
@@ -19,15 +20,22 @@
     },
     "build:node": {
       "cache": false,
+      "inputs": [
+        "production",
+        "^production",
+        "rust",
+        "jsRuntime",
+        { "externalDependencies": ["@napi-rs/cli"] }
+      ],
       "outputs": ["{projectRoot}/native.js", "{projectRoot}/native.d.ts", "{projectRoot}/index.d.ts", "{projectRoot}/*.node"]
     },
-    "build": { "executor": "nx:noop", "dependsOn": ["build:wasm", "build:node"] },
+    "build": { "executor": "nx:noop", "cache": false, "dependsOn": ["build:wasm", "build:node"] },
     "typecheck": {
-      "outputs": []
+      "inputs": ["default", "^production", "jsRuntime", { "externalDependencies": ["typescript"] }]
     },
     "test": {
       "cache": true,
-      "dependsOn": ["build"],
+      "dependsOn": ["build:wasm", "build:node"],
       "inputs": [
         "default",
         "^production",
@@ -45,6 +53,10 @@
     "pack": {
       "dependsOn": ["test", "typecheck", "pack-native"],
       "command": "cd bindings/node && node ../../.github/scripts/pack.mts main",
+      "cache": false
+    },
+    "nx-release-publish": {
+      "command": "node -e \"console.error('Direct nx release publish is disabled: publish via .github/workflows/publish.yaml (see .agents/skills/publish/SKILL.md).'); process.exit(1)\"",
       "cache": false
     }
   }
