@@ -162,6 +162,7 @@ const _: () = {
     );
 };
 
+#[derive(Clone, Copy)]
 struct BlockMasks {
     lower: u64,
     upper: u64,
@@ -172,6 +173,77 @@ struct BlockMasks {
     quotes: u64,
     digits: u64,
     repeats: u64,
+}
+
+impl BlockMasks {
+    #[inline(always)]
+    fn merge(self, hi: Self, shift: usize) -> Self {
+        Self {
+            lower: self.lower | (hi.lower << shift),
+            upper: self.upper | (hi.upper << shift),
+            spaces: self.spaces | (hi.spaces << shift),
+            tabs: self.tabs | (hi.tabs << shift),
+            newlines: self.newlines | (hi.newlines << shift),
+            brackets: self.brackets | (hi.brackets << shift),
+            quotes: self.quotes | (hi.quotes << shift),
+            digits: self.digits | (hi.digits << shift),
+            repeats: self.repeats | (hi.repeats << shift),
+        }
+    }
+
+    #[inline(always)]
+    fn mask(self, valid: u64) -> Self {
+        Self {
+            lower: self.lower & valid,
+            upper: self.upper & valid,
+            spaces: self.spaces & valid,
+            tabs: self.tabs & valid,
+            newlines: self.newlines & valid,
+            brackets: self.brackets & valid,
+            quotes: self.quotes & valid,
+            digits: self.digits & valid,
+            repeats: self.repeats & valid,
+        }
+    }
+}
+
+/// Cross-block run state carried in registers across consecutive ASCII SIMD blocks.
+#[derive(Clone, Copy)]
+struct ScanCarry {
+    word: i32,
+    space: i32,
+    punct: i32,
+    digit: i32,
+    prev_lower: bool,
+}
+
+impl ScanCarry {
+    #[inline(always)]
+    fn from_state(state: &FeatureState) -> Self {
+        Self {
+            word: state.runs[0],
+            space: state.runs[1],
+            punct: state.runs[2],
+            digit: state.runs[3],
+            prev_lower: state.prev == i32::from(LOWER),
+        }
+    }
+
+    #[inline(always)]
+    fn write_back(self, state: &mut FeatureState, last: u8) {
+        state.runs = [self.word, self.space, self.punct, self.digit];
+        state.last = u32::from(last);
+        state.prev = i32::from(ASCII_CLASS[(last & 127) as usize]);
+    }
+}
+
+#[inline(always)]
+fn has_non_ascii<S: Simd, V>(v: V) -> bool
+where
+    V: SimdInt<S, Element = u8, ByteVector = V>,
+    V::Signed: SimdInt<S, Element = i8, ByteVector = V>,
+{
+    v.bitcast::<V::Signed>().simd_lt(0i8).any_true()
 }
 
 #[inline(always)]
@@ -218,6 +290,29 @@ where
     }
 }
 
+#[inline(always)]
+fn accumulate_run(members: u64, valid: u64, n: usize, run: &mut i32) -> i32 {
+    let carry = *run;
+    let starts = bits::starts(members, carry != 0).count_ones() as i32;
+    let end = bits::ending(members, n) as i32;
+    *run = if members == valid { carry + end } else { end };
+    starts
+}
+
+#[inline(always)]
+fn accumulate_digit_chunk(digits: u64, width: usize, run: &mut i32) -> i32 {
+    if digits == 0 {
+        *run = 0;
+        return 0;
+    }
+    let carry = *run;
+    let valid = u64::MAX >> (64 - width);
+    let groups = bits::every_third(digits, (carry as u32) % 3).count_ones() as i32;
+    let end = bits::ending(digits, width) as i32;
+    *run = if digits == valid { carry + end } else { end };
+    groups
+}
+
 impl FeatureState {
     pub(super) fn append_blocks(&mut self, s: &[u8]) {
         dispatch!(level(), simd => self.scan_native(simd, s));
@@ -253,81 +348,100 @@ impl FeatureState {
         while s.len() - i >= width {
             let mut rem = &s[i - 1..];
             let first_lanes = V::from_slice(simd, &rem[1..1 + width]);
-            if !first_lanes.bitcast::<V::Signed>().simd_lt(0i8).any_true() {
-                let mut r_word = self.runs[0];
-                let mut r_space = self.runs[1];
-                let mut r_punct = self.runs[2];
-                let mut r_digit = self.runs[3];
-                let mut prev_lower = self.prev == i32::from(LOWER);
+            if !has_non_ascii(first_lanes) {
+                let mut carry = ScanCarry::from_state(self);
                 let mut lanes0 = first_lanes;
-                // Process two SIMD blocks per iteration (64 bytes on AVX2, 32 bytes on 128-bit)
-                // to pack masks into full u64 registers and halve popcnt/lzcnt/run updates.
-                while rem.len() > pair_width {
-                    let lanes1 = V::from_slice(simd, &rem[1 + width..1 + pair_width]);
-                    if lanes1.bitcast::<V::Signed>().simd_lt(0i8).any_true() {
-                        break;
+
+                'ascii: {
+                    // On 128-bit targets (wasm32, NEON), pack four 16-byte blocks into one 64-bit
+                    // mask set to amortize popcnt/lzcnt/run updates across 64 bytes per iteration.
+                    if width == 16 {
+                        while rem.len() > 64 {
+                            let lanes1 = V::from_slice(simd, &rem[17..33]);
+                            let lanes2 = V::from_slice(simd, &rem[33..49]);
+                            let lanes3 = V::from_slice(simd, &rem[49..65]);
+                            if has_non_ascii(lanes1 | lanes2 | lanes3) {
+                                break;
+                            }
+                            let m0 = classify_lanes(
+                                lanes0,
+                                V::from_slice(simd, &rem[0..16]),
+                                lut_lo,
+                                lut_hi,
+                                mask_0f,
+                            );
+                            let m1 = classify_lanes(
+                                lanes1,
+                                V::from_slice(simd, &rem[16..32]),
+                                lut_lo,
+                                lut_hi,
+                                mask_0f,
+                            );
+                            let m2 = classify_lanes(
+                                lanes2,
+                                V::from_slice(simd, &rem[32..48]),
+                                lut_lo,
+                                lut_hi,
+                                mask_0f,
+                            );
+                            let m3 = classify_lanes(
+                                lanes3,
+                                V::from_slice(simd, &rem[48..64]),
+                                lut_lo,
+                                lut_hi,
+                                mask_0f,
+                            );
+                            let combined = m0.merge(m1, 16).merge(m2.merge(m3, 16), 32);
+                            self.accumulate_masks(combined, 64, &mut carry);
+                            rem = &rem[64..];
+                            if rem.len() <= 16 {
+                                break 'ascii;
+                            }
+                            lanes0 = V::from_slice(simd, &rem[1..17]);
+                            if has_non_ascii(lanes0) {
+                                break 'ascii;
+                            }
+                        }
                     }
-                    let prev0 = V::from_slice(simd, &rem[..width]);
-                    let prev1 = V::from_slice(simd, &rem[width..pair_width]);
-                    let m0 = classify_lanes(lanes0, prev0, lut_lo, lut_hi, mask_0f);
-                    let m1 = classify_lanes(lanes1, prev1, lut_lo, lut_hi, mask_0f);
-                    let combined = BlockMasks {
-                        lower: m0.lower | (m1.lower << width),
-                        upper: m0.upper | (m1.upper << width),
-                        spaces: m0.spaces | (m1.spaces << width),
-                        tabs: m0.tabs | (m1.tabs << width),
-                        newlines: m0.newlines | (m1.newlines << width),
-                        brackets: m0.brackets | (m1.brackets << width),
-                        quotes: m0.quotes | (m1.quotes << width),
-                        digits: m0.digits | (m1.digits << width),
-                        repeats: m0.repeats | (m1.repeats << width),
-                    };
-                    self.accumulate_pair(
-                        combined,
-                        m0.digits,
-                        m1.digits,
-                        width,
-                        &mut r_word,
-                        &mut r_space,
-                        &mut r_punct,
-                        &mut r_digit,
-                        &mut prev_lower,
-                    );
-                    rem = &rem[pair_width..];
-                    if rem.len() <= width {
-                        break;
+
+                    // Process two SIMD blocks per iteration (64 bytes on AVX2, 32-byte tail on 128-bit).
+                    while rem.len() > pair_width {
+                        let lanes1 = V::from_slice(simd, &rem[1 + width..1 + pair_width]);
+                        if has_non_ascii(lanes1) {
+                            break;
+                        }
+                        let prev0 = V::from_slice(simd, &rem[..width]);
+                        let prev1 = V::from_slice(simd, &rem[width..pair_width]);
+                        let m0 = classify_lanes(lanes0, prev0, lut_lo, lut_hi, mask_0f);
+                        let m1 = classify_lanes(lanes1, prev1, lut_lo, lut_hi, mask_0f);
+                        self.accumulate_masks(m0.merge(m1, width), pair_width, &mut carry);
+                        rem = &rem[pair_width..];
+                        if rem.len() <= width {
+                            break 'ascii;
+                        }
+                        lanes0 = V::from_slice(simd, &rem[1..1 + width]);
+                        if has_non_ascii(lanes0) {
+                            break 'ascii;
+                        }
                     }
-                    lanes0 = V::from_slice(simd, &rem[1..1 + width]);
-                    if lanes0.bitcast::<V::Signed>().simd_lt(0i8).any_true() {
-                        break;
+
+                    // Consume one remaining full ASCII block if available.
+                    if rem.len() > width {
+                        let prev0 = V::from_slice(simd, &rem[..width]);
+                        let m0 = classify_lanes(lanes0, prev0, lut_lo, lut_hi, mask_0f);
+                        self.accumulate_masks(m0, width, &mut carry);
+                        rem = &rem[width..];
                     }
                 }
-                // Consume one remaining full ASCII block if available.
-                if rem.len() > width && !lanes0.bitcast::<V::Signed>().simd_lt(0i8).any_true() {
-                    let prev0 = V::from_slice(simd, &rem[..width]);
-                    let m0 = classify_lanes(lanes0, prev0, lut_lo, lut_hi, mask_0f);
-                    self.accumulate_single(
-                        m0,
-                        width,
-                        &mut r_word,
-                        &mut r_space,
-                        &mut r_punct,
-                        &mut r_digit,
-                        &mut prev_lower,
-                    );
-                    rem = &rem[width..];
-                }
-                self.runs = [r_word, r_space, r_punct, r_digit];
-                let last = rem[0];
-                self.last = u32::from(last);
-                self.prev = i32::from(ASCII_CLASS[(last & 127) as usize]);
+
+                carry.write_back(self, rem[0]);
                 i = s.len() - (rem.len() - 1);
             } else {
                 // Keep neighboring mixed blocks in one scalar run. The decoder can
                 // consume past the nominal end to finish a multibyte character.
                 let mut stop = i + width;
                 while let Some(next) = s.get(stop..stop + width) {
-                    if next.is_ascii() {
+                    if !has_non_ascii(V::from_slice(simd, next)) {
                         break;
                     }
                     stop += width;
@@ -343,45 +457,18 @@ impl FeatureState {
             padded[1..=rest.len()].copy_from_slice(rest);
             let lanes = V::from_slice(simd, &padded[1..=width]);
             let previous = V::from_slice(simd, &padded[..width]);
-            let mut r_word = self.runs[0];
-            let mut r_space = self.runs[1];
-            let mut r_punct = self.runs[2];
-            let mut r_digit = self.runs[3];
-            let mut prev_lower = self.prev == i32::from(LOWER);
-            let m = classify_lanes(lanes, previous, lut_lo, lut_hi, mask_0f);
-            self.accumulate_single(
-                m,
-                rest.len(),
-                &mut r_word,
-                &mut r_space,
-                &mut r_punct,
-                &mut r_digit,
-                &mut prev_lower,
-            );
-            self.runs = [r_word, r_space, r_punct, r_digit];
-            let last = rest[rest.len() - 1];
-            self.last = u32::from(last);
-            self.prev = i32::from(ASCII_CLASS[(last & 127) as usize]);
+            let mut carry = ScanCarry::from_state(self);
+            let valid = u64::MAX >> (64 - rest.len());
+            let m = classify_lanes(lanes, previous, lut_lo, lut_hi, mask_0f).mask(valid);
+            self.accumulate_masks(m, rest.len(), &mut carry);
+            carry.write_back(self, rest[rest.len() - 1]);
         } else {
             self.append_scalar(rest, rest.len());
         }
     }
 
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
-    fn accumulate_pair(
-        &mut self,
-        m: BlockMasks,
-        digits0: u64,
-        digits1: u64,
-        width: usize,
-        r_word: &mut i32,
-        r_space: &mut i32,
-        r_punct: &mut i32,
-        r_digit: &mut i32,
-        prev_lower: &mut bool,
-    ) {
-        let n = width * 2;
+    fn accumulate_masks(&mut self, m: BlockMasks, n: usize, carry: &mut ScanCarry) {
         let valid = u64::MAX >> (64 - n);
         let words = m.lower | m.upper;
         let whitespace = m.spaces | m.tabs | m.newlines;
@@ -400,156 +487,38 @@ impl FeatureState {
         self.counts[REPEATS] += m.repeats.count_ones() as i32;
 
         // Word runs + tail (LOWER | UPPER).
-        let carry_word = *r_word;
-        self.counts[WORD_RUNS] += bits::starts(words, carry_word != 0).count_ones() as i32;
+        let carry_word = carry.word;
+        self.counts[WORD_RUNS] += accumulate_run(words, valid, n, &mut carry.word);
         self.counts[WORD_TAIL] += bits::past_seventh_count(words, carry_word.min(7) as u32) as i32;
-        let end_word = bits::ending(words, n) as i32;
-        *r_word = if words == valid {
-            carry_word + end_word
-        } else {
-            end_word
-        };
 
         // Space runs (SPACES | TABS | NEWLINES).
-        let carry_space = *r_space;
-        self.counts[SPACE_RUNS] += bits::starts(whitespace, carry_space != 0).count_ones() as i32;
-        let end_space = bits::ending(whitespace, n) as i32;
-        *r_space = if whitespace == valid {
-            carry_space + end_space
-        } else {
-            end_space
-        };
+        self.counts[SPACE_RUNS] += accumulate_run(whitespace, valid, n, &mut carry.space);
 
         // Punct runs (BRACKETS | QUOTES | PUNCT).
-        let carry_punct = *r_punct;
-        self.counts[PUNCT_RUNS] += bits::starts(punct_run, carry_punct != 0).count_ones() as i32;
-        let end_punct = bits::ending(punct_run, n) as i32;
-        *r_punct = if punct_run == valid {
-            carry_punct + end_punct
-        } else {
-            end_punct
-        };
+        self.counts[PUNCT_RUNS] += accumulate_run(punct_run, valid, n, &mut carry.punct);
 
-        // Digit groups (DIGIT_GROUPS).
+        // Digit groups (DIGIT_GROUPS). `every_third` supports up to 46 bits, so split 64-bit
+        // masks into two 32-bit halves.
         if m.digits != 0 {
-            let half_valid = u64::MAX >> (64 - width);
-            let mut carry_digit = *r_digit;
-            if digits0 != 0 {
+            if n > 32 {
+                let lo = m.digits & 0xffff_ffff;
+                let hi = m.digits >> 32;
                 self.counts[DIGIT_GROUPS as usize] +=
-                    bits::every_third(digits0, (carry_digit as u32) % 3).count_ones() as i32;
-                let end_d0 = bits::ending(digits0, width) as i32;
-                carry_digit = if digits0 == half_valid {
-                    carry_digit + end_d0
-                } else {
-                    end_d0
-                };
-            } else {
-                carry_digit = 0;
-            }
-            if digits1 != 0 {
+                    accumulate_digit_chunk(lo, 32, &mut carry.digit);
                 self.counts[DIGIT_GROUPS as usize] +=
-                    bits::every_third(digits1, (carry_digit as u32) % 3).count_ones() as i32;
-                let end_d1 = bits::ending(digits1, width) as i32;
-                *r_digit = if digits1 == half_valid {
-                    carry_digit + end_d1
-                } else {
-                    end_d1
-                };
+                    accumulate_digit_chunk(hi, n - 32, &mut carry.digit);
             } else {
-                *r_digit = 0;
+                self.counts[DIGIT_GROUPS as usize] +=
+                    accumulate_digit_chunk(m.digits, n, &mut carry.digit);
             }
         } else {
-            *r_digit = 0;
+            carry.digit = 0;
         }
 
         // Case changes (UPPER after LOWER).
-        self.counts[CASE_CHANGES] += bits::after(m.upper, m.lower, *prev_lower).count_ones() as i32;
-        *prev_lower = (m.lower >> (n - 1)) & 1 != 0;
-    }
-
-    #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
-    fn accumulate_single(
-        &mut self,
-        m: BlockMasks,
-        n: usize,
-        r_word: &mut i32,
-        r_space: &mut i32,
-        r_punct: &mut i32,
-        r_digit: &mut i32,
-        prev_lower: &mut bool,
-    ) {
-        let valid = u64::MAX >> (64 - n);
-        let lower = m.lower & valid;
-        let upper = m.upper & valid;
-        let spaces = m.spaces & valid;
-        let tabs = m.tabs & valid;
-        let newlines = m.newlines & valid;
-        let brackets = m.brackets & valid;
-        let quotes = m.quotes & valid;
-        let digits = m.digits & valid;
-        let repeats = m.repeats & valid;
-
-        let words = lower | upper;
-        let whitespace = spaces | tabs | newlines;
-        let punct_run = valid ^ (words | whitespace | digits);
-
-        let br_cnt = brackets.count_ones() as i32;
-        let q_cnt = quotes.count_ones() as i32;
-        self.counts[LOWER as usize] += lower.count_ones() as i32;
-        self.counts[UPPER as usize] += upper.count_ones() as i32;
-        self.counts[SPACES as usize] += spaces.count_ones() as i32;
-        self.counts[TABS as usize] += tabs.count_ones() as i32;
-        self.counts[NEWLINES as usize] += newlines.count_ones() as i32;
-        self.counts[BRACKETS as usize] += br_cnt;
-        self.counts[QUOTES as usize] += q_cnt;
-        self.counts[PUNCT as usize] += punct_run.count_ones() as i32 - br_cnt - q_cnt;
-        self.counts[REPEATS] += repeats.count_ones() as i32;
-
-        let carry_word = *r_word;
-        self.counts[WORD_RUNS] += bits::starts(words, carry_word != 0).count_ones() as i32;
-        self.counts[WORD_TAIL] += bits::past_seventh_count(words, carry_word.min(7) as u32) as i32;
-        let end_word = bits::ending(words, n) as i32;
-        *r_word = if words == valid {
-            carry_word + end_word
-        } else {
-            end_word
-        };
-
-        let carry_space = *r_space;
-        self.counts[SPACE_RUNS] += bits::starts(whitespace, carry_space != 0).count_ones() as i32;
-        let end_space = bits::ending(whitespace, n) as i32;
-        *r_space = if whitespace == valid {
-            carry_space + end_space
-        } else {
-            end_space
-        };
-
-        let carry_punct = *r_punct;
-        self.counts[PUNCT_RUNS] += bits::starts(punct_run, carry_punct != 0).count_ones() as i32;
-        let end_punct = bits::ending(punct_run, n) as i32;
-        *r_punct = if punct_run == valid {
-            carry_punct + end_punct
-        } else {
-            end_punct
-        };
-
-        if digits != 0 {
-            let carry_digit = *r_digit;
-            self.counts[DIGIT_GROUPS as usize] +=
-                bits::every_third(digits, (carry_digit as u32) % 3).count_ones() as i32;
-            let end_digit = bits::ending(digits, n) as i32;
-            *r_digit = if digits == valid {
-                carry_digit + end_digit
-            } else {
-                end_digit
-            };
-        } else {
-            *r_digit = 0;
-        }
-
-        self.counts[CASE_CHANGES] += bits::after(upper, lower, *prev_lower).count_ones() as i32;
-        *prev_lower = (lower >> (n - 1)) & 1 != 0;
+        self.counts[CASE_CHANGES] +=
+            bits::after(m.upper, m.lower, carry.prev_lower).count_ones() as i32;
+        carry.prev_lower = (m.lower >> (n - 1)) & 1 != 0;
     }
 }
 

@@ -49,8 +49,8 @@ pub(super) fn past_seventh_count(members: u64, carry: u32) -> u32 {
 pub(super) fn ending(members: u64, n: usize) -> u32 {
     if n == 64 {
         members.leading_ones()
-    } else if n == 32 {
-        (members as u32).leading_ones()
+    } else if n <= 32 {
+        ((members as u32) << (32 - n)).leading_ones()
     } else {
         (members << (64 - n)).leading_ones()
     }
