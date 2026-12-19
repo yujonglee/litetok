@@ -4,3 +4,13 @@ crates/litetok-registry/tokenizers/*/generated/** linguist-generated
 docs/data/bench.json linguist-generated
 
 crates/litetok-train/data/corpus/*.jsonl text eol=lf
+
+# Keep checkouts consistent with Oxfmt on every platform.
+*.js text eol=lf
+*.jsx text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.mts text eol=lf
+*.cts text eol=lf
