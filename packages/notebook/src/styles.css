@@ -1,0 +1,45 @@
+@source "./";
+
+.dark {
+  --surface: #1a1c22;
+  --subtle-foreground: #868b96;
+  --border-strong: #454953;
+}
+
+:root {
+  --code-foreground: var(--foreground);
+  --code-comment: var(--subtle-foreground);
+  --code-punctuation: var(--muted-foreground);
+  --code-keyword: var(--chart-4);
+  --code-string: var(--chart-3);
+  --code-constant: var(--chart-5);
+  --code-function: var(--chart-2);
+  --code-type: var(--chart-5);
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-border-strong: var(--border-strong);
+}
+
+@layer base {
+  body { @apply font-sans antialiased; }
+  ::selection { background: color-mix(in oklab, var(--primary) 35%, transparent); }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
+}
+
+@layer components {
+  [data-slot="notebook-content"] { counter-reset: cell; }
+  [data-slot="cell-gutter"]:empty::before { counter-increment: cell; content: "[" counter(cell) "]"; }
+  [data-slot="cell-prose"] { @apply text-base leading-7 text-foreground/80; }
+  [data-slot="cell-prose"] > * + * { @apply mt-3; }
+  [data-slot="cell-prose"] h1 { @apply font-heading text-5xl leading-[1.05] font-bold tracking-[-0.03em] text-foreground sm:text-6xl; }
+  [data-slot="cell-prose"] h1 + p { @apply mt-5 text-lg leading-8; }
+  [data-slot="cell-prose"] h2 { @apply font-heading text-3xl font-semibold tracking-tight text-foreground; }
+  [data-slot="cell-prose"] h3 { @apply font-heading text-xl font-semibold text-foreground; }
+  [data-slot="cell-prose"] p { @apply max-w-prose; }
+  [data-slot="cell-prose"] strong { @apply font-semibold text-foreground; }
+  [data-slot="cell-prose"] a { @apply text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary; }
+  [data-slot="cell-prose"] :not(pre) > code { @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em] text-foreground; }
+}

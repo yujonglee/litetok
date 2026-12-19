@@ -1,6 +1,7 @@
 {
   "name": "litetok-workspace",
   "private": true,
+  "packageManager": "pnpm@12.30.1",
   "devDependencies": {
     "nx": "24.1.1",
     "semver": "7.8.6",
@@ -20,7 +21,8 @@
           "tooling",
           "lint",
           "test-all",
-          { "projects": ["litetok-node", "litetok-python"], "target": "test" },
+          { "projects": ["litetok-node", "litetok-python", "litetok-notebook-core", "litetok-docs"], "target": "test" },
+          { "projects": ["litetok-ui", "litetok-notebook", "litetok-notebook-core"], "target": "typecheck" },
           { "projects": ["litetok-docs"], "target": "build" }
         ]
       },

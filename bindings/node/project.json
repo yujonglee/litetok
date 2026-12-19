@@ -3,6 +3,7 @@
   "implicitDependencies": ["litetok-wasm"],
   "targets": {
     "install": { "command": "npm --prefix bindings/node ci" },
+    "build:wasm": { "dependsOn": ["install"] },
     "build": { "dependsOn": ["install"] },
     "test": { "dependsOn": ["build"] },
     "bench": { "dependsOn": ["build"] }

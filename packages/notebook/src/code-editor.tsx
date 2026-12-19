@@ -1,0 +1,52 @@
+import type { Extension } from '@codemirror/state';
+import type { Lang } from '@litetok/notebook-core';
+import { cn } from '@litetok/ui/lib/utils';
+import { lazy, startTransition, Suspense, useState } from 'react';
+import { CodeBlock } from './code-block.tsx';
+import type { CodeMirrorProps } from './code-mirror.tsx';
+import type { HighlightedHtml } from './highlight.ts';
+
+const editor = (language: () => Promise<Extension>) => lazy(async () => {
+  const [{ CodeMirror }, extension] = await Promise.all([import('./code-mirror.tsx'), language()]);
+  return { default: (props: Omit<CodeMirrorProps, 'language'>) => <CodeMirror {...props} language={extension} /> };
+});
+
+const editors = {
+  ts: editor(() => import('@codemirror/lang-javascript').then(module => module.javascript({ typescript: true }))),
+  python: editor(() => import('@codemirror/lang-python').then(module => module.python())),
+  rust: editor(() => import('@codemirror/lang-rust').then(module => module.rust())),
+  sh: editor(() => Promise.all([import('@codemirror/language'), import('@codemirror/legacy-modes/mode/shell')])
+    .then(([language, mode]) => language.StreamLanguage.define(mode.shell))),
+} satisfies Record<Lang, unknown>;
+
+export type CodeEditorProps = {
+  value: string;
+  lang: Lang;
+  label: string;
+  fallback: HighlightedHtml;
+  onChange?: (value: string) => void;
+  className?: string;
+};
+
+// Shows the build-time highlighted code until the reader points at it or focuses it. The editor
+// then downloads inside a transition, so the code stays on screen until the editor replaces it.
+export function CodeEditor({ fallback, lang, className, ...editor }: CodeEditorProps) {
+  const [intent, setIntent] = useState<'none' | 'pointer' | 'focus'>('none');
+  const Editor = editors[lang];
+  const code = (
+    <CodeBlock
+      data-slot="code-editor"
+      html={fallback}
+      className={cn('min-w-0 cursor-text', className)}
+      onPointerEnter={() => startTransition(() => setIntent(current => (current === 'none' ? 'pointer' : current)))}
+      onFocus={() => startTransition(() => setIntent('focus'))}
+      onBlur={() => startTransition(() => setIntent('pointer'))}
+    />
+  );
+
+  return (
+    <Suspense fallback={code}>
+      {intent === 'none' ? code : <Editor {...editor} autoFocus={intent === 'focus'} className={className} />}
+    </Suspense>
+  );
+}

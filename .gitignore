@@ -7,5 +7,5 @@ bindings/python/litetok/*.pyd
 .ruff_cache/
 
 /.venv/
-/node_modules/
+node_modules/
 /.nx/

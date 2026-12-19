@@ -113,7 +113,7 @@ Install [mise](https://mise.jdx.dev/getting-started.html), review the config, an
 ```sh
 mise trust
 mise install
-mise exec -- npm ci
+mise exec -- pnpm install --frozen-lockfile
 mise exec -- npx nx run litetok-workspace:check --output-style=static
 ```
 

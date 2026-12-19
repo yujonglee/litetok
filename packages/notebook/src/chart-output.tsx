@@ -1,0 +1,88 @@
+import type { BarChart as BarChartDisplay, LineChart as LineChartDisplay } from '@litetok/notebook-core';
+import type { ChartConfig } from '@litetok/ui/components/chart';
+import { lazy, Suspense, useState } from 'react';
+import { useIsClient } from 'usehooks-ts';
+import { TableOutput } from './table-output.tsx';
+
+const LinePlot = lazy(() => import('./chart-plots.tsx').then(module => ({ default: module.LinePlot })));
+const BarPlot = lazy(() => import('./chart-plots.tsx').then(module => ({ default: module.BarPlot })));
+
+const color = (index: number) => `var(--chart-${(index % 5) + 1})`;
+const formatValue = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+const legend = 'inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground';
+
+export function LineChartOutput({ display }: { display: LineChartDisplay }) {
+  const mounted = useIsClient();
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const keys = display.series.map((_, index) => `series${index}`);
+  const config: ChartConfig = Object.fromEntries(display.series.map((series, index) => [keys[index], { label: series.name, color: color(index) }]));
+  const data = display.labels.map((label, at) => ({
+    label,
+    ...Object.fromEntries(display.series.map((series, index) => [keys[index], series.values[at]])),
+  }));
+  const toggle = (name: string) => setHidden(current => new Set(current.has(name) ? [...current].filter(other => other !== name) : [...current, name]));
+
+  return (
+    <figure data-slot="chart-output" className="m-0 min-w-0">
+      <figcaption className="sr-only">{display.title}</figcaption>
+      <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <legend className="sr-only">Series for {display.title}</legend>
+        {display.series.map((series, index) => (
+          <label key={series.name} className={`${legend} cursor-pointer`}>
+            <input type="checkbox" checked={!hidden.has(series.name)} onChange={() => toggle(series.name)} style={{ accentColor: color(index) }} />
+            {series.name}
+          </label>
+        ))}
+        <span className="ml-auto font-mono text-xs text-subtle-foreground">{display.unit}</span>
+      </fieldset>
+      <div className="my-4 h-60 sm:h-64">
+        <Suspense>
+          {mounted && <LinePlot config={config} data={data} keys={keys.filter((_, index) => !hidden.has(display.series[index].name))} formatValue={formatValue} />}
+        </Suspense>
+      </div>
+      <TableOutput
+        display={{
+          type: 'table',
+          caption: `Exact values in ${display.unit}`,
+          columns: ['series', ...display.labels],
+          rows: display.series.map(series => [series.name, ...series.values.map(formatValue)]),
+          collapsed: true,
+        }}
+      />
+    </figure>
+  );
+}
+
+function powersOfTen(values: readonly number[]): readonly number[] {
+  const low = Math.floor(Math.log10(Math.min(...values)));
+  const high = Math.ceil(Math.log10(Math.max(...values)));
+  return Array.from({ length: high - low + 1 }, (_, step) => 10 ** (low + step));
+}
+
+export function BarChartOutput({ display }: { display: BarChartDisplay }) {
+  const mounted = useIsClient();
+  const groups = [...new Set(display.bars.map(bar => bar.group))];
+  const data = display.bars.map(bar => ({ ...bar, fill: color(groups.indexOf(bar.group)) }));
+  const config: ChartConfig = { value: { label: display.unit } };
+  const ticks = display.scale === 'log' ? powersOfTen(display.bars.map(bar => bar.value)) : undefined;
+
+  return (
+    <figure data-slot="chart-output" className="m-0 min-w-0">
+      <figcaption className="sr-only">{display.title}</figcaption>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {groups.map((group, index) => (
+          <span key={group} className={legend}>
+            <span aria-hidden="true" className="size-2.5 rounded-[2px]" style={{ backgroundColor: color(index) }} />
+            {group}
+          </span>
+        ))}
+        <span className="ml-auto font-mono text-xs text-subtle-foreground">{display.unit}</span>
+      </div>
+      <div className="my-4" style={{ height: display.bars.length * 28 + 40 }}>
+        <Suspense>
+          {mounted && <BarPlot config={config} data={data} scale={display.scale ?? 'linear'} ticks={ticks} formatValue={formatValue} />}
+        </Suspense>
+      </div>
+    </figure>
+  );
+}

@@ -31,8 +31,9 @@ jobs:
         with:
           version: '2026.11.14'
           cache: false
-      - run: mise exec -- npm ci
+      - run: mise exec -- pnpm install --frozen-lockfile
       - run: mise exec -- npx nx run litetok-workspace:tooling --output-style=static
+      - run: mise exec -- npx nx run-many -t test typecheck -p litetok-ui litetok-notebook litetok-notebook-core --output-style=static
       - run: mise exec -- npx nx run litetok-workspace:lint --output-style=static
       - run: mise exec -- npx nx run litetok-workspace:test-all --output-style=static
       - if: github.event_name != 'workflow_dispatch'

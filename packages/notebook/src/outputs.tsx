@@ -1,0 +1,37 @@
+import type { Display, Output } from '@litetok/notebook-core';
+import { cn } from '@litetok/ui/lib/utils';
+import { BarChartOutput, LineChartOutput } from './chart-output.tsx';
+import { TableOutput } from './table-output.tsx';
+
+const tone = {
+  result: 'text-foreground',
+  log: 'text-muted-foreground',
+  error: 'text-primary',
+} as const;
+
+function DisplayOutput({ display }: { display: Display }) {
+  switch (display.type) {
+    case 'line-chart':
+      return <LineChartOutput display={display} />;
+    case 'bar-chart':
+      return <BarChartOutput display={display} />;
+    case 'table':
+      return <TableOutput display={display} />;
+  }
+}
+
+export type OutputsProps = {
+  outputs: readonly Output[];
+  className?: string;
+};
+
+export function Outputs({ outputs, className }: OutputsProps) {
+  if (outputs.length === 0) return null;
+  return (
+    <div data-slot="outputs" className={cn('flex flex-col font-mono text-[13px] leading-6', className)}>
+      {outputs.map((output, index) => output.kind === 'display'
+        ? <div key={index} className="py-2 first:pt-0 last:pb-0"><DisplayOutput display={output.display} /></div>
+        : <div key={index} className={cn('whitespace-pre-wrap', tone[output.kind])}>{output.text}</div>)}
+    </div>
+  );
+}

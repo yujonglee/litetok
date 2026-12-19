@@ -1,0 +1,69 @@
+import type { Extension } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { tags as t } from '@lezer/highlight';
+import { cn } from '@litetok/ui/lib/utils';
+import { createTheme } from '@uiw/codemirror-themes';
+import ReactCodeMirror from '@uiw/react-codemirror';
+
+const code = (name: string) => `var(--code-${name})`;
+
+const theme = createTheme({
+  theme: 'dark',
+  settings: {
+    background: 'transparent',
+    foreground: code('foreground'),
+    caret: 'var(--foreground)',
+    selection: 'color-mix(in oklab, var(--ring) 30%, transparent)',
+    selectionMatch: 'transparent',
+    lineHighlight: 'transparent',
+    gutterBackground: 'transparent',
+    gutterBorder: 'transparent',
+  },
+  styles: [
+    { tag: t.comment, color: code('comment'), fontStyle: 'italic' },
+    { tag: [t.punctuation, t.operator, t.bracket], color: code('punctuation') },
+    { tag: [t.keyword, t.modifier, t.operatorKeyword, t.controlKeyword, t.definitionKeyword], color: code('keyword') },
+    { tag: [t.string, t.special(t.string)], color: code('string') },
+    { tag: [t.number, t.bool, t.null, t.atom], color: code('constant') },
+    { tag: [t.function(t.variableName), t.function(t.propertyName)], color: code('function') },
+    { tag: [t.typeName, t.className, t.namespace], color: code('type') },
+  ],
+});
+
+const layout = EditorView.theme({
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': { fontFamily: 'inherit', fontSize: '14px', lineHeight: '24px' },
+  '.cm-content': { padding: '0' },
+  '.cm-line': { padding: '0' },
+});
+
+const basicSetup = {
+  lineNumbers: false,
+  foldGutter: false,
+  highlightActiveLine: false,
+  highlightActiveLineGutter: false,
+};
+
+export type CodeMirrorProps = {
+  value: string;
+  language: Extension;
+  label: string;
+  autoFocus: boolean;
+  onChange?: (value: string) => void;
+  className?: string;
+};
+
+export function CodeMirror({ value, language, label, autoFocus, onChange, className }: CodeMirrorProps) {
+  return (
+    <ReactCodeMirror
+      data-slot="code-editor"
+      className={cn('min-w-0 font-mono', className)}
+      value={value}
+      onChange={onChange}
+      autoFocus={autoFocus}
+      theme={theme}
+      basicSetup={basicSetup}
+      extensions={[language, layout, EditorView.contentAttributes.of({ 'aria-label': label })]}
+    />
+  );
+}

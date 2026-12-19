@@ -1,0 +1,48 @@
+{
+  "name": "@litetok/notebook",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./styles.css": "./src/styles.css",
+    "./notebook": "./src/notebook.tsx",
+    "./cell": "./src/cell.tsx",
+    "./prose-cell": "./src/ProseCell.astro",
+    "./code-block": "./src/code-block.tsx",
+    "./code-editor": "./src/code-editor.tsx",
+    "./runnable-code": "./src/runnable-code.tsx",
+    "./code-cell": "./src/code-cell.tsx",
+    "./highlight": "./src/highlight.ts",
+    "./code-fences": "./src/code-fences.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/lang-rust": "^6.0.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
+    "@litetok/notebook-core": "workspace:*",
+    "@litetok/ui": "workspace:*",
+    "@shikijs/langs": "^4.6.1",
+    "@uiw/codemirror-themes": "^4.25.14",
+    "@uiw/react-codemirror": "^4.25.14",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "recharts": "catalog:",
+    "satteri": "^0.11.7",
+    "shiki": "^4.6.1",
+    "usehooks-ts": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:"
+  }
+}

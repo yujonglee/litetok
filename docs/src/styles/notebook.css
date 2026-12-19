@@ -1,0 +1,14 @@
+@import "@litetok/ui/globals.css";
+@import "@litetok/notebook/styles.css";
+
+@source "../";
+
+@theme inline {
+  --font-sans: var(--font-geist);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-bricolage-grotesque);
+}
+
+[data-slot="code-fence"] + [data-slot="code-fence"] {
+  border-top: 1px solid var(--border);
+}

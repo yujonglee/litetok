@@ -1,10 +1,36 @@
-import { defineConfig } from 'astro/config';
+import { defineConfig, fontProviders } from 'astro/config';
+import mdx from '@astrojs/mdx';
+import { satteri } from '@astrojs/markdown-satteri';
+import react from '@astrojs/react';
+import { codeFences } from '@litetok/notebook/code-fences';
 import tailwindcss from '@tailwindcss/vite';
 
+const installed = fontProviders.npm({ remote: false });
+const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
+
 export default defineConfig({
+  integrations: [react(), mdx({ processor: satteri({ mdastPlugins: [codeFences] }) })],
   build: { inlineStylesheets: 'always' },
+  fonts: [
+    { ...latin, name: 'Geist Variable', cssVariable: '--font-geist', weights: ['100 900'], options: { package: '@fontsource-variable/geist' } },
+    {
+      ...latin,
+      name: 'Geist Mono Variable',
+      cssVariable: '--font-geist-mono',
+      weights: ['100 900'],
+      fallbacks: ['ui-monospace', 'monospace'],
+      options: { package: '@fontsource-variable/geist-mono' },
+    },
+    {
+      ...latin,
+      name: 'Bricolage Grotesque Variable',
+      cssVariable: '--font-bricolage-grotesque',
+      weights: ['200 800'],
+      options: { package: '@fontsource-variable/bricolage-grotesque', file: 'opsz.css' },
+    },
+  ],
   vite: {
     plugins: [tailwindcss()],
-    build: { assetsInlineLimit: 192 * 1024 },
+    ssr: { noExternal: [/^@base-ui\//] },
   },
 });

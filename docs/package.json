@@ -6,16 +6,34 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "test": "node --test 'src/**/*.test.ts'",
     "bench": "node scripts/benchmark.mjs",
     "microbench": "node scripts/microbench.mjs",
     "size": "node scripts/size.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.0",
+    "@astrojs/markdown-satteri": "^0.4.10",
+    "@astrojs/mdx": "~8.1.6",
+    "@astrojs/react": "^7.1.10",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@litetok/notebook": "workspace:*",
+    "@litetok/notebook-core": "workspace:*",
+    "@litetok/ui": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.14",
-    "chart.js": "^4.6.2",
+    "litetok": "link:../bindings/node",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "simple-icons": "^16.41.0",
     "smol-toml": "^1.9.1",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "catalog:",
+    "usehooks-ts": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:"
   }
 }
