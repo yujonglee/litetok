@@ -1,0 +1,218 @@
+name: Release
+run-name: ${{ github.event_name == 'pull_request' && 'Build only' || github.event_name == 'workflow_dispatch' && 'PyPI only' || 'Version check and release' }}
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths: [Cargo.toml]
+  workflow_dispatch:
+    inputs:
+      pypi_only_version:
+        description: Publish only PyPI wheels for this exact version on main
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+          CONFIRM: ${{ inputs.pypi_only_version }}
+        run: python3 .github/scripts/plan.py
+
+  wheels:
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    strategy:
+      fail-fast: false
+      matrix: &platforms
+        include:
+          - { runner: ubuntu-24.04, target: linux-x64-gnu }
+          - { runner: ubuntu-24.04-arm, target: linux-arm64-gnu }
+          - { runner: macos-15, target: darwin-arm64 }
+          - { runner: macos-15-intel, target: darwin-x64 }
+          - { runner: windows-2025, target: win32-x64-msvc }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: PyO3/maturin-action@v1
+        with:
+          maturin-version: v1.16.0
+          manylinux: '2_28'
+          args: --release --locked -m bindings/python/Cargo.toml --out wheels
+      - name: Install and exercise the built wheel
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          python -m pip install --no-index wheels/*.whl
+          python -I - <<'PY'
+          import os, litetok
+          from importlib.metadata import version
+          assert version("litetok") == os.environ["VERSION"]
+          tokenizer = litetok.Tokenizer("llama3")
+          assert tokenizer.count_estimate("Hello, world!") > 0
+          assert tokenizer.count_estimate("") == 0
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.target }}
+          path: wheels/*.whl
+          if-no-files-found: error
+          overwrite: true
+
+  pack:
+    needs: plan
+    if: needs.plan.outputs.version != '' && github.event_name != 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix: *platforms
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: bindings/node
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: |
+          node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --esm --js native.js --dts native.d.ts
+          node build-types.js
+      - if: matrix.target == 'linux-x64-gnu'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          npm run build:wasm
+          npm test
+      - run: |
+          node node_modules/@napi-rs/cli/dist/cli.js create-npm-dirs
+          node ../../.github/scripts/pack.mjs ${{ matrix.target }} ${{ needs.plan.outputs.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packed-${{ matrix.target }}
+          path: bindings/node/artifacts/*.tgz
+          if-no-files-found: error
+          overwrite: true
+
+  installed:
+    needs: [plan, pack]
+    strategy:
+      fail-fast: false
+      matrix: *platforms
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: packed-*
+          merge-multiple: true
+          path: tarballs
+      - name: Load the default WASM and installed native addon offline
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          NAPI_RS_ENFORCE_VERSION_CHECK: '1'
+        run: |
+          mkdir consumer
+          cp .github/scripts/installed.mjs consumer/
+          cd consumer
+          echo '{"private":true}' > package.json
+          npm install --offline --ignore-scripts --no-audit --no-fund \
+            "../tarballs/litetok-$VERSION.tgz" "../tarballs/litetok-$TARGET-$VERSION.tgz"
+          node installed.mjs "$TARGET"
+
+  bundle:
+    needs: installed
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: packed-*
+          merge-multiple: true
+          path: tarballs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-tarballs
+          path: tarballs/*.tgz
+          if-no-files-found: error
+          overwrite: true
+
+  pypi:
+    needs: [plan, wheels, bundle]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.wheels.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && needs.bundle.result == 'success'))
+    runs-on: ubuntu-24.04
+    environment: release
+    concurrency: pypi-release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: wheel-*
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+  npm:
+    needs: [plan, wheels, bundle]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: release
+    concurrency: npm-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install --global npm@11.21.3 --ignore-scripts
+      - uses: actions/download-artifact@v5
+        with:
+          name: npm-tarballs
+          path: tarballs
+      - run: node .github/scripts/publish.mjs tarballs ${{ needs.plan.outputs.version }}

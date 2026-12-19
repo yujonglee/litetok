@@ -58,8 +58,7 @@
     "build:wasm": "node build-wasm.js",
     "test": "node --test",
     "bench": "node bench.js",
-    "artifacts": "napi artifacts",
-    "prepublishOnly": "napi prepublish -t npm --no-gh-release"
+    "artifacts": "napi artifacts"
   },
   "devDependencies": {
     "@napi-rs/cli": "^3.11.1",
