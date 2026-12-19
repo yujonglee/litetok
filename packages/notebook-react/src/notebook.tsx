@@ -50,7 +50,7 @@ export function Menu({ className, ...props }: ComponentProps<'nav'>) {
       data-slot="notebook-menu"
       className={cn(
         'col-span-full row-start-2 flex gap-1 overflow-x-auto text-sm font-medium whitespace-nowrap text-muted-foreground [scrollbar-width:none]',
-        '[&_a]:rounded-lg [&_a]:px-3 [&_a]:py-1.5 [&_a:focus-visible]:-outline-offset-2',
+        '[&_a]:relative [&_a]:rounded-lg [&_a]:px-3 [&_a]:py-1.5 [&_a:focus-visible]:-outline-offset-2',
         '[&_a:hover]:bg-muted [&_a:hover]:text-foreground [&_a[aria-current=location]]:bg-primary/10 [&_a[aria-current=location]]:text-primary',
         className,
       )}

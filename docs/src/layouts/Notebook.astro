@@ -2,6 +2,7 @@
 import '../styles/notebook.css';
 import { Font } from 'astro:assets';
 import { SEO, type SEOProps } from 'astro-seo';
+import { NotebookHotkeys } from '@litetok/notebook-react/hotkeys';
 import * as Notebook from '@litetok/notebook-react/notebook';
 import { Star } from 'lucide-react';
 import { siNpm, siPypi, siRust } from 'simple-icons';
@@ -87,6 +88,7 @@ const registries = [
     </Notebook.Header>
 
     <slot />
+    <NotebookHotkeys client:load sections={sections} />
 
     <Fragment slot="metadata">
       <span>{bench.estimator}</span>

@@ -67,6 +67,7 @@ export function RunnableCode({ lang, html, ...runnable }: RunnableProps) {
         />
         <Button
           size="xs"
+          data-slot="cell-run-button"
           render={<m.button whileTap={{ scale: 0.95 }} transition={snappySpring} />}
           {...control}
           className="rounded-full px-3 disabled:cursor-progress max-sm:self-end"

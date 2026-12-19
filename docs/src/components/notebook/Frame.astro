@@ -16,11 +16,18 @@ const hasMetadata = Astro.slots.has('metadata');
 <Notebook.Root {...props}>
   <slot name="header" />
   <slot name="toolbar">
-    <Notebook.Toolbar aria-hidden="true">
-      <Notebook.ToolbarItem className="gap-2 bg-surface"><Search />Commands</Notebook.ToolbarItem>
-      <Notebook.ToolbarItem><Plus />Code<ChevronDown className="size-3.5 text-muted-foreground" /></Notebook.ToolbarItem>
-      <Notebook.ToolbarItem><Plus />Text</Notebook.ToolbarItem>
-      <Notebook.ToolbarItem><Play />Run all<ChevronDown className="size-3.5 text-muted-foreground" /></Notebook.ToolbarItem>
+    <Notebook.Toolbar>
+      <Notebook.ToolbarItem aria-hidden="true" className="gap-2 bg-surface"><Search />Commands</Notebook.ToolbarItem>
+      <Notebook.ToolbarItem aria-hidden="true"><Plus />Code<ChevronDown className="size-3.5 text-muted-foreground" /></Notebook.ToolbarItem>
+      <Notebook.ToolbarItem aria-hidden="true"><Plus />Text</Notebook.ToolbarItem>
+      <button
+        type="button"
+        data-slot="notebook-toolbar-item"
+        data-notebook-action="run-all"
+        class="flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-surface/80 hover:text-foreground sm:px-3 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+      >
+        <Play />Run all<ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
+      </button>
     </Notebook.Toolbar>
   </slot>
 
