@@ -1026,6 +1026,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "litetok-ffi"
+version = "0.0.1"
+dependencies = [
+ "litetok-runtime",
+]
+
+[[package]]
 name = "litetok-napi"
 version = "0.0.1"
 dependencies = [

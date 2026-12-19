@@ -1,0 +1,8 @@
+language = "C"
+include_guard = "LITETOK_H"
+cpp_compat = true
+style = "both"
+
+[enum]
+rename_variants = "ScreamingSnakeCase"
+prefix_with_name = false
