@@ -23,7 +23,9 @@ const Node = z.looseObject({
 const Python = z.object({
   project: z.object({
     name: z.literal('litetok'),
-    dynamic: z.array(z.string()).refine(fields => fields.includes('version'), 'Python must inherit the Cargo version'),
+    dynamic: z
+      .array(z.string())
+      .refine((fields) => fields.includes('version'), 'Python must inherit the Cargo version'),
   }),
 })
 
@@ -38,14 +40,18 @@ export function manifests(root = '.') {
   const source = read('Cargo.toml')
   const cargo = Cargo.parse(parse(source))
   const { version } = cargo.workspace.package
-  for (const name of crates) assert.equal(pin(cargo, name).version, '=' + version, 'Unexpected workspace pin for ' + name)
+  for (const name of crates)
+    assert.equal(pin(cargo, name).version, '=' + version, 'Unexpected workspace pin for ' + name)
 
   const node = Node.parse(JSON.parse(read(nodeManifest)))
   assert.equal(node.version, version, 'npm and Cargo versions must match')
-  assert.deepEqual(node.napi.targets.toSorted(), platforms.map(p => p.triple).sort(), 'Unexpected native targets')
+  assert.deepEqual(node.napi.targets.toSorted(), platforms.map((p) => p.triple).sort(), 'Unexpected native targets')
   Python.parse(parse(read('bindings/python/pyproject.toml')))
   const binding = read(loader)
   const versions = [...binding.matchAll(/bindingPackageVersion !== '([^']+)'/g)]
-  assert(versions.length && versions.every(match => match[1] === version), 'Regenerate the native loader before releasing')
+  assert(
+    versions.length && versions.every((match) => match[1] === version),
+    'Regenerate the native loader before releasing',
+  )
   return { version, source, cargo, node, binding }
 }

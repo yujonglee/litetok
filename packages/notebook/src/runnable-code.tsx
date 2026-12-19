@@ -26,15 +26,22 @@ export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'c
   const warm = () => {
     loadKernel().catch(() => {});
   };
-  const run = () => startRun(async () => {
-    const next = await loadKernel().then(
-      kernel => kernel(source),
-      (error: unknown): readonly Output[] => [{ kind: 'error', text: `the kernel could not load: ${error}` }],
-    );
-    startRun(() => setOutputs(next));
-  });
+  const run = () =>
+    startRun(async () => {
+      const next = await loadKernel().then(
+        (kernel) => kernel(source),
+        (error: unknown): readonly Output[] => [{ kind: 'error', text: `the kernel could not load: ${error}` }],
+      );
+      startRun(() => setOutputs(next));
+    });
 
-  return { source, setSource, outputs, control: { onClick: run, onPointerEnter: warm, onFocus: warm, disabled: !ready || running }, running };
+  return {
+    source,
+    setSource,
+    outputs,
+    control: { onClick: run, onPointerEnter: warm, onFocus: warm, disabled: !ready || running },
+    running,
+  };
 }
 
 export function RunnableCode({ lang, html, ...runnable }: RunnableProps) {
@@ -43,8 +50,19 @@ export function RunnableCode({ lang, html, ...runnable }: RunnableProps) {
   return (
     <>
       <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start">
-        <CodeEditor value={source} onChange={setSource} lang={lang} label="Runnable code" fallback={html} className="flex-1" />
-        <Button size="xs" {...control} className="rounded-full bg-foreground px-3 text-surface hover:bg-primary disabled:cursor-progress max-sm:self-end">
+        <CodeEditor
+          value={source}
+          onChange={setSource}
+          lang={lang}
+          label="Runnable code"
+          fallback={html}
+          className="flex-1"
+        />
+        <Button
+          size="xs"
+          {...control}
+          className="rounded-full bg-foreground px-3 text-surface hover:bg-primary disabled:cursor-progress max-sm:self-end"
+        >
           <Play className="fill-current" />
           {running ? 'Running' : 'Run'}
         </Button>

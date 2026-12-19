@@ -11,24 +11,62 @@ export function measureGrowing(tokenizer, model) {
   const sampleSize = 20;
   try {
     for (const engine of ['litetok', 'gigatoken']) {
-      const target = engine === 'litetok' ? ['bench', '-p', 'litetok-bench'] :
-        ['+nightly', '-Zprofile-rustflags', 'bench', '--manifest-path', 'crates/litetok-bench/gigatoken/Cargo.toml'];
-      const env = { ...process.env, CRITERION_HOME: directory, LITETOK_BENCH_ENGINE: engine, LITETOK_BENCH_TOKENIZER: tokenizer };
+      const target =
+        engine === 'litetok'
+          ? ['bench', '-p', 'litetok-bench']
+          : [
+              '+nightly',
+              '-Zprofile-rustflags',
+              'bench',
+              '--manifest-path',
+              'crates/litetok-bench/gigatoken/Cargo.toml',
+            ];
+      const env = {
+        ...process.env,
+        CRITERION_HOME: directory,
+        LITETOK_BENCH_ENGINE: engine,
+        LITETOK_BENCH_TOKENIZER: tokenizer,
+      };
       if (engine === 'gigatoken') env.LITETOK_BENCH_MODEL = resolve(model);
       else delete env.LITETOK_BENCH_MODEL;
-      execFileSync('cargo', [...target, '--locked', '--bench', 'count', '--', 'growing', '--warm-up-time', '0.5',
-        '--measurement-time', '1', '--sample-size', String(sampleSize)], { env, stdio: 'inherit' });
+      execFileSync(
+        'cargo',
+        [
+          ...target,
+          '--locked',
+          '--bench',
+          'count',
+          '--',
+          'growing',
+          '--warm-up-time',
+          '0.5',
+          '--measurement-time',
+          '1',
+          '--sample-size',
+          String(sampleSize),
+        ],
+        { env, stdio: 'inherit' },
+      );
       for (const mode of engine === 'litetok' ? ['full', 'verified', 'append'] : ['full']) {
         for (const n of turns) {
           const file = join(directory, [engine, tokenizer, 'growing', mode].join('_'), String(n), 'new/estimates.json');
           const { median } = JSON.parse(readFileSync(file, 'utf8'));
-          samples.push({engine, mode, turns: n, medianMs: median.point_estimate / 1e6});
+          samples.push({ engine, mode, turns: n, medianMs: median.point_estimate / 1e6 });
         }
       }
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-  return { measuredAt: new Date().toISOString(), cpu: cpus()[0].model, tokenizer, turns, sampleSize,
-    initialBytes: 8192, turnBytes: 1024, unit: 'wall milliseconds per complete conversation', samples };
+  return {
+    measuredAt: new Date().toISOString(),
+    cpu: cpus()[0].model,
+    tokenizer,
+    turns,
+    sampleSize,
+    initialBytes: 8192,
+    turnBytes: 1024,
+    unit: 'wall milliseconds per complete conversation',
+    samples,
+  };
 }

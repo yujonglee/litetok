@@ -23,19 +23,22 @@ function readResult(file) {
     fullId: meta.full_id,
     bytes,
     medianNs,
-    mbPerSecond: bytes ? (bytes / (medianNs / 1e9)) / 1e6 : null,
+    mbPerSecond: bytes ? bytes / (medianNs / 1e9) / 1e6 : null,
     msPerMB: bytes ? medianNs / bytes : null,
   };
 }
 
 try {
-  execFileSync('cargo', [
-    'bench-regressions', '--', '--warm-up-time', '0.3', '--measurement-time', '0.8', '--sample-size', '20',
-  ], { cwd: root, env: { ...process.env, CRITERION_HOME: directory }, stdio: 'inherit' });
+  execFileSync(
+    'cargo',
+    ['bench-regressions', '--', '--warm-up-time', '0.3', '--measurement-time', '0.8', '--sample-size', '20'],
+    { cwd: root, env: { ...process.env, CRITERION_HOME: directory }, stdio: 'inherit' },
+  );
 
-  const results = globSync('**/new/benchmark.json', { cwd: directory })
-    .map(file => readResult(join(directory, file)));
-  const benchmarks = groupBenchmarks(results).flatMap(section => section.rows);
+  const results = globSync('**/new/benchmark.json', { cwd: directory }).map((file) =>
+    readResult(join(directory, file)),
+  );
+  const benchmarks = groupBenchmarks(results).flatMap((section) => section.rows);
   benchmarks.sort((a, b) => a.suite.localeCompare(b.suite) || a.fullId.localeCompare(b.fullId));
 
   const rustc = execFileSync('rustc', ['--version'], { cwd: root, encoding: 'utf8' }).trim();

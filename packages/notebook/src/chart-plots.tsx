@@ -16,9 +16,16 @@ export function LinePlot({ config, data, keys, formatValue }: LinePlotProps) {
       <LineChart data={[...data]} accessibilityLayer margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} padding={{ left: 32, right: 32 }} />
-        <YAxis width="auto" tickLine={false} axisLine={false} tickMargin={8} tickCount={6} tickFormatter={formatValue} />
+        <YAxis
+          width="auto"
+          tickLine={false}
+          axisLine={false}
+          tickMargin={8}
+          tickCount={6}
+          tickFormatter={formatValue}
+        />
         <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
-        {keys.map(key => (
+        {keys.map((key) => (
           <Line
             key={key}
             dataKey={key}
@@ -45,7 +52,12 @@ export type BarPlotProps = {
 export function BarPlot({ config, data, scale, ticks, formatValue }: BarPlotProps) {
   return (
     <ChartContainer config={config} className="aspect-auto h-full w-full font-mono">
-      <BarChart data={[...data]} layout="vertical" accessibilityLayer margin={{ top: 0, right: 16, bottom: 0, left: 0 }}>
+      <BarChart
+        data={[...data]}
+        layout="vertical"
+        accessibilityLayer
+        margin={{ top: 0, right: 16, bottom: 0, left: 0 }}
+      >
         <CartesianGrid horizontal={false} />
         <XAxis
           type="number"

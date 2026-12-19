@@ -84,7 +84,13 @@ lineChart({ title: 'Area by side', unit: 'cm²', labels: sides.map(String), seri
     { kind: 'log', text: 'drawing' },
     {
       kind: 'display',
-      display: { type: 'line-chart', title: 'Area by side', unit: 'cm²', labels: ['1', '2', '3'], series: [{ name: 'square', values: [1, 4, 9] }] },
+      display: {
+        type: 'line-chart',
+        title: 'Area by side',
+        unit: 'cm²',
+        labels: ['1', '2', '3'],
+        series: [{ name: 'square', values: [1, 4, 9] }],
+      },
     },
   ]);
 });
@@ -95,7 +101,10 @@ test('a cell that returns a list of descriptions yields one display each, in ord
   barChart({ title: 'Sides', unit: 'cm', bars: [{ label: 'a', value: 2, group: 'square' }] }),
   table({ caption: 'Sides', columns: ['shape', 'side'], rows: [['a', '2']] }),
 ];`);
-  assert.deepEqual(outputs.map(output => output.kind === 'display' && output.display.type), ['bar-chart', 'table']);
+  assert.deepEqual(
+    outputs.map((output) => output.kind === 'display' && output.display.type),
+    ['bar-chart', 'table'],
+  );
 });
 
 test('an object that only looks like a chart description stays a plain result', async () => {

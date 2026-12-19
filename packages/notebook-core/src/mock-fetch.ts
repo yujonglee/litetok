@@ -8,7 +8,9 @@ export function mockFetch(routes: Routes): typeof fetch {
     const request = new Request(input, init);
     const route = `${request.method} ${request.url}`;
     if (!Object.hasOwn(routes, route)) {
-      const known = Object.keys(routes).map(name => `'${name}'`).join(', ');
+      const known = Object.keys(routes)
+        .map((name) => `'${name}'`)
+        .join(', ');
       throw new TypeError(`the notebook's fetch answers only ${known}, not '${route}'`);
     }
     return routes[route](request);

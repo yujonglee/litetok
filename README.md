@@ -119,7 +119,7 @@ mise exec -- npx nx run litetok-workspace:check --output-style=static
 
 The examples below assume [mise is activated in your shell](https://mise.jdx.dev/getting-started.html). Otherwise prefix each command with `mise exec --`. The optional Gigatoken comparison still needs a separate nightly Rust toolchain.
 
-The check runs Rust formatting, Clippy, the workspace tests, TypeScript checks, the tooling tests, both binding tests, and the static docs build. The Node test builds the default WASM entry and the native addon. Python uses an editable build with the stable ABI for CPython 3.10 and later.
+The check runs rustfmt and Clippy for Rust, Oxfmt and Oxlint for TypeScript and JavaScript, TypeScript checks, the workspace and tooling tests, both binding tests, and the static docs build. The Node test builds the default WASM entry and the native addon. Python uses an editable build with the stable ABI for CPython 3.10 and later.
 
 | Task | Command |
 | --- | --- |
@@ -127,7 +127,9 @@ The check runs Rust formatting, Clippy, the workspace tests, TypeScript checks, 
 | Test changed projects and their dependents | `npx nx affected -t test --base=origin/main` |
 | Run the default Cargo tests | `npx nx run litetok-workspace:test-default` |
 | Test a crate or binding | `npx nx run litetok-runtime:test`, `npx nx run litetok-python:test`, or `npx nx run litetok-node:test` |
-| Format or lint Rust | `npx nx run litetok-workspace:fmt` or `npx nx run litetok-workspace:lint` |
+| Format or lint Rust, TypeScript, and JavaScript | `npx nx run litetok-workspace:fmt` or `npx nx run litetok-workspace:lint` |
+| Format or lint TypeScript and JavaScript only | `npx nx run litetok-workspace:fmt-js` or `npx nx run litetok-workspace:lint-js` |
+| Format or lint Rust only | `npx nx run litetok-workspace:fmt-rust` or `npx nx run litetok-workspace:lint-rust` |
 | Check or format the [training corpus](crates/litetok-train/data/README.md) | `npx nx run litetok-train:check-corpus` or `npx nx run litetok-train:fmt-corpus` |
 | Run [regression benchmarks](crates/litetok-bench/README.md) | `npx nx run litetok-bench:criterion` for wall time or `npx nx run litetok-bench:codspeed` for CPU simulation and memory |
 | Measure native CPU and request latency | `npx nx run litetok-bench:bench` |
@@ -136,7 +138,7 @@ The check runs Rust formatting, Clippy, the workspace tests, TypeScript checks, 
 
 Nx reads workspace members and local dependencies from Cargo, including optional dependencies. The Node package also consumes WASM, and the docs read the generated tokenizer data. The root pnpm install links the docs to the local Node package.
 
-Nx caches Rust checks, tooling type checks, the WASM files, and the Astro site locally. Cargo owns the shared `target/` directory. Changing the model registry or corpus through an environment override forces fresh Rust tasks. Append `--skip-nx-cache` to rerun a check. Installs, editable builds, benchmarks, version changes, packaging, and uploads always run when requested.
+Nx caches Rust and JS lint checks separately, along with Rust tests, tooling type checks, the WASM files, and the Astro site. Cargo owns the shared `target/` directory. Changing the model registry or corpus through an environment override forces fresh Rust tasks. Append `--skip-nx-cache` to rerun a check. Installs, editable builds, benchmarks, version changes, packaging, and uploads always run when requested.
 
 Run `npx nx run litetok-workspace:package-crates` to package and verify the six public crates without uploading them. GitHub Actions handles releases to crates.io, PyPI, and npm in [publish.yaml](.github/workflows/publish.yaml).
 

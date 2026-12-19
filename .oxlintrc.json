@@ -1,0 +1,4 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["bindings/node/native.js", "bindings/node/native.d.ts", "bindings/node/index.d.ts"]
+}
