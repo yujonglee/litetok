@@ -21,6 +21,7 @@ litetok-dataset = { path = "crates/litetok-dataset" }
 litetok-registry = { path = "crates/litetok-registry", version = "=0.0.1", default-features = false }
 
 base64 = "0.22"
+cbindgen = "0.29"
 cpu-time = "1"
 # CodSpeed's drop-in Criterion: `cargo bench` still runs Criterion, and `cargo codspeed` builds
 # the same benchmarks for CodSpeed.

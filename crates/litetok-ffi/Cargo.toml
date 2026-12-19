@@ -24,3 +24,6 @@ o200k_base = ["litetok-runtime/o200k_base"]
 
 [dependencies]
 litetok-runtime = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+cbindgen.workspace = true

@@ -52,7 +52,7 @@ test('every Nx project carries all five architectural tag dimensions', () => {
   const graph = projectGraph()
   const requiredPrefixes = ['scope:', 'type:', 'lang:', 'runtime:', 'release:']
   const names = Object.keys(graph.nodes)
-  assert.equal(names.length, 17)
+  assert.equal(names.length, 18)
   for (const name of names) {
     const tags = graph.nodes[name].data.tags ?? []
     for (const prefix of requiredPrefixes) {
