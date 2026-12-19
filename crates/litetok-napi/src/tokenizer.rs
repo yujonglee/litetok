@@ -1,9 +1,14 @@
 use litetok_runtime::binding;
+#[cfg(feature = "estimate")]
+use napi::bindgen_prelude::BufferSlice;
+use napi::{Env, JsString};
 use napi_derive::napi;
 
 #[cfg(any(feature = "estimate", feature = "exact"))]
 use crate::error::count;
-use crate::error::js;
+#[cfg(feature = "estimate")]
+use crate::error::prefix_slice;
+use crate::error::{js, with_js_str};
 #[cfg(feature = "estimate")]
 use crate::prefix::PrefixEstimate;
 
@@ -31,14 +36,16 @@ impl From<litetok_runtime::Tokenizer> for Tokenizer {
 impl Tokenizer {
     /// Looks up a tokenizer by its registry name.
     #[napi(constructor)]
-    pub fn new(name: String) -> napi::Result<Self> {
-        js(litetok_runtime::Tokenizer::from_name(&name)).map(Self::from)
+    pub fn new(env: Env, name: JsString<'_>) -> napi::Result<Self> {
+        with_js_str(env, name, |name| {
+            js(litetok_runtime::Tokenizer::from_name(name)).map(Self::from)
+        })
     }
 
     /// Looks up a tokenizer by its registry name. Same as new Tokenizer(name).
     #[napi(factory)]
-    pub fn from_name(name: String) -> napi::Result<Self> {
-        Self::new(name)
+    pub fn from_name(env: Env, name: JsString<'_>) -> napi::Result<Self> {
+        Self::new(env, name)
     }
 
     /// The registry name.
@@ -71,6 +78,25 @@ impl Tokenizer {
     #[napi]
     pub fn count_estimate(&self, text: &[u8]) -> napi::Result<u32> {
         js(binding::count_estimate(self.inner, text)).map(count)
+    }
+
+    #[napi(skip_typescript)]
+    pub fn count_estimate_len(&self, text: BufferSlice<'_>, len: u32) -> napi::Result<u32> {
+        let slice = prefix_slice(&text, len)?;
+        js(binding::count_estimate(self.inner, slice)).map(count)
+    }
+
+    #[napi(skip_typescript)]
+    pub fn estimate_single_user_len(
+        env: Env,
+        model: JsString<'_>,
+        text: BufferSlice<'_>,
+        len: u32,
+    ) -> napi::Result<u32> {
+        let slice = prefix_slice(&text, len)?;
+        with_js_str(env, model, |model| {
+            js(binding::estimate_single_user(model, slice)).map(count)
+        })
     }
 
     /// Starts an empty append-only text estimate for this tokenizer.
