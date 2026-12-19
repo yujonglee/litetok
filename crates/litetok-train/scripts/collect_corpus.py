@@ -14,6 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 PATH = Path(__file__).resolve().parents[1] / "data" / "corpus"
+FIELDS = ("source", "domain", "split", "samples")
 # One file per domain. The trainer reads every file and orders documents itself.
 FILES = {
     "wiki-en": "english",
@@ -128,6 +129,12 @@ def collect():
     return docs
 
 
+def document_line(document):
+    """The snapshot digest covers the exact bytes of each JSONL record."""
+    ordered = {field: document[field] for field in FIELDS}
+    return (json.dumps(ordered, ensure_ascii=False) + "\n").encode("utf-8")
+
+
 def build():
     docs = sorted(collect(), key=lambda x: stable(x[1]))
     seen_docs, seen_rows = set(), set()
@@ -178,8 +185,8 @@ def build():
         raise ValueError(f"insufficient documents: {counts}")
     PATH.mkdir(parents=True, exist_ok=True)
     for domain, name in FILES.items():
-        lines = [json.dumps(d, ensure_ascii=False) + "\n" for d in output if d["domain"] == domain]
-        (PATH / f"{name}.jsonl").write_text("".join(lines), encoding="utf-8")
+        lines = (document_line(d) for d in output if d["domain"] == domain)
+        (PATH / f"{name}.jsonl").write_bytes(b"".join(lines))
     print(counts, PATH)
 
 

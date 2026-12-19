@@ -11,11 +11,22 @@ The trainer reads every `*.jsonl` file in `corpus/`. Ordinary Cargo builds and t
 
 ## Corpus format
 
-Each line is one document with a unique `source`, a `domain`, a document-level `split` (train, validation, calibration, or test), and `samples` containing pairs of kind and text. Keep normalized sample texts unique and supply examples for every split.
+Run these commands from the repository root. The workspace check and CI run the first command on the checked-in corpus, regardless of `LITETOK_CORPUS`.
+
+```sh
+npx nx run litetok-train:check-corpus
+npx nx run litetok-train:fmt-corpus
+```
+
+Each file must contain at least one document. Use one UTF-8 JSON object per line, with an LF after every record and no blank lines. Use exactly these four fields in the order shown.
 
 ```json
-{"source":"doc-42","domain":"support","split":"train","samples":[["excerpt","How do I change my account settings?"]]}
+{"source": "doc-42", "domain": "support", "split": "train", "samples": [["excerpt", "How do I change my account settings?"]]}
 ```
+
+Use non-blank strings for `source`, `domain`, and both parts of each `[kind, text]` pair. Every document needs at least one sample. Across all files, sources must be unique and sample texts must be unique after collapsing whitespace and lowercasing. Supply documents for all four splits (`train`, `validation`, `calibration`, `test`).
+
+`fmt-corpus` validates the whole corpus before rewriting any files. It uses the collection script's field order, spacing and escaping, preserving sample text and record order. Review the diff before committing because the digest includes JSON formatting.
 
 File names only organize the documents: the `domain` field is what reports group by. To add a kind of text, add a file such as `agent.jsonl`. The trainer orders documents by the SHA-256 of their `source` and digests their lines in that order, so moving documents between files changes neither the fit nor the digest. Adding, removing or editing a document changes both.
 

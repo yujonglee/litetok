@@ -128,6 +128,7 @@ The check runs Rust formatting, Clippy, the workspace tests, TypeScript checks, 
 | Run the default Cargo tests | `npx nx run litetok-workspace:test-default` |
 | Test a crate or binding | `npx nx run litetok-runtime:test`, `npx nx run litetok-python:test`, or `npx nx run litetok-node:test` |
 | Format or lint Rust | `npx nx run litetok-workspace:fmt` or `npx nx run litetok-workspace:lint` |
+| Check or format the [training corpus](crates/litetok-train/data/README.md) | `npx nx run litetok-train:check-corpus` or `npx nx run litetok-train:fmt-corpus` |
 | Run [regression benchmarks](crates/litetok-bench/README.md) | `npx nx run litetok-bench:criterion` for wall time or `npx nx run litetok-bench:codspeed` for CPU simulation and memory |
 | Measure native CPU and request latency | `npx nx run litetok-bench:bench` |
 | Refresh site data | `npx nx run litetok-docs:microbench` for Criterion, `npx nx run litetok-docs:bench` for engine comparisons, `npx nx run litetok-docs:size` for packages |

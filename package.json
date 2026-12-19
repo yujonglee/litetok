@@ -22,12 +22,15 @@
         "cache": true,
         "inputs": ["{workspaceRoot}/tsconfig.json", "{workspaceRoot}/tools/**/*.mts", "{workspaceRoot}/.github/scripts/**/*.mts", "{workspaceRoot}/pnpm-lock.yaml", "nodeRuntime"]
       },
-      "tooling": { "dependsOn": ["typecheck"], "command": "node --test tools/*.test.mjs" },
+      "tooling": { "dependsOn": ["typecheck"], "command": "node --test tools/*.test.mjs && python -m unittest discover -s crates/litetok-train/scripts" },
       "fmt": { "command": "cargo fmt --all" },
       "lint": { "command": "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings" },
       "test-default": { "command": "cargo test --locked" },
       "test-all": { "command": "cargo test --locked --workspace" },
-      "check-workspace": { "executor": "nx:noop", "dependsOn": ["tooling", "lint", "test-all"] },
+      "check-workspace": {
+        "executor": "nx:noop",
+        "dependsOn": ["tooling", "lint", "test-all", { "projects": ["litetok-train"], "target": "check-corpus" }]
+      },
       "check": {
         "executor": "nx:noop",
         "dependsOn": [
