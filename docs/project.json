@@ -6,6 +6,7 @@
     "build": { "dependsOn": ["install"] },
     "dev": { "dependsOn": ["install"], "continuous": true },
     "bench": { "dependsOn": ["install"] },
-    "microbench": { "dependsOn": ["install"], "outputs": ["{projectRoot}/microbench.json"] }
+    "microbench": { "dependsOn": ["install"], "outputs": ["{projectRoot}/microbench.json"] },
+    "size": { "dependsOn": ["install"], "outputs": ["{projectRoot}/size.json"] }
   }
 }

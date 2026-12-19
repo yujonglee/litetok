@@ -3,6 +3,7 @@ import '../styles/site.css';
 import LineChart from '../components/LineChart.astro';
 import Microbench from '../components/Microbench.astro';
 import ModelSize from '../components/ModelSize.astro';
+import PackageSize from '../components/PackageSize.astro';
 import bench from '../../bench.json';
 import microbench from '../../microbench.json';
 
@@ -84,7 +85,7 @@ const inline = loadRows.find(r => r.rps === peakRps && r.name === labels.litetok
     <div class="shell flex min-h-16 flex-wrap items-center justify-between gap-4 py-3">
       <a href="#top" class="flex items-center gap-2.5 text-xl font-bold tracking-tight"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>litetok</a>
       <nav aria-label="On this page" class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-        <a href="#throughput">CPU &amp; throughput</a><a href="#growing">Conversations</a><a href="#load">Request latency</a><a href="#microbench">Microbenchmarks</a><a href="#accuracy">Accuracy</a><a href="#model-size">Model size</a>
+        <a href="#throughput">CPU &amp; throughput</a><a href="#growing">Conversations</a><a href="#load">Request latency</a><a href="#microbench">Microbenchmarks</a><a href="#accuracy">Accuracy</a><a href="#model-size">Model size</a><a href="#package-size">Package size</a>
       </nav>
     </div>
   </header>
@@ -183,6 +184,8 @@ const inline = loadRows.find(r => r.rps === peakRps && r.name === labels.litetok
 
     <ModelSize tokenizers={models} />
 
+    <PackageSize />
+
     <footer class="my-10 border-t border-border pt-6">
       <h2 class="text-2xl font-semibold tracking-tight">Measurement notes</h2>
       <div class="mt-4 grid gap-5 md:grid-cols-3">
@@ -193,6 +196,7 @@ const inline = loadRows.find(r => r.rps === peakRps && r.name === labels.litetok
       <div class="mt-5 flex flex-wrap gap-6 text-sm font-medium">
         <a class="text-primary underline underline-offset-4" href="bench.json" download>Download native measurements (JSON)</a>
         <a class="text-primary underline underline-offset-4" href="microbench.json" download>Download microbenchmarks (JSON)</a>
+        <a class="text-primary underline underline-offset-4" href="size.json" download>Download package sizes (JSON)</a>
       </div>
     </footer>
   </main>

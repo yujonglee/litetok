@@ -38,3 +38,29 @@ jobs:
         with:
           mode: simulation,memory
           run: cargo codspeed run -p litetok-bench
+
+  size:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: tools
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import tomllib
+          with open("mise.toml", "rb") as config:
+              tools = tomllib.load(config)["tools"]
+          print("rust=" + tools["rust"]["version"])
+          print("node=" + str(tools["node"]))
+          PY
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ steps.tools.outputs.node }}
+      - uses: moonrepo/setup-rust@v1
+        with:
+          channel: ${{ steps.tools.outputs.rust }}
+          targets: wasm32-unknown-unknown
+          cache-target: release
+      - run: npm --prefix bindings/node ci
+      - run: node docs/scripts/size.mjs --ci
