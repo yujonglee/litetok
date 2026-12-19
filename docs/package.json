@@ -6,7 +6,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "bench": "node scripts/benchmark.mjs"
+    "bench": "node scripts/benchmark.mjs",
+    "microbench": "node scripts/microbench.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

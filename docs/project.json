@@ -1,10 +1,11 @@
 {
   "name": "litetok-docs",
-  "implicitDependencies": ["litetok-registry"],
+  "implicitDependencies": ["litetok-registry", "litetok-bench"],
   "targets": {
     "install": { "command": "npm --prefix docs ci" },
     "build": { "dependsOn": ["install"] },
     "dev": { "dependsOn": ["install"], "continuous": true },
-    "bench": { "dependsOn": ["install"] }
+    "bench": { "dependsOn": ["install"] },
+    "microbench": { "dependsOn": ["install"], "outputs": ["{projectRoot}/microbench.json"] }
   }
 }

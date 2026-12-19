@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 1,
+  "measuredAt": "2026-12-19T08:05:59.861Z",
+  "host": {
+    "cpu": "Intel(R) Xeon(R) Processor",
+    "arch": "x64",
+    "os": "linux",
+    "kernel": "6.8.0-1060-aws"
+  },
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "benchmarks": [
+    {
+      "suite": "api",
+      "group": "exact",
+      "name": "cl100k_base",
+      "param": "1024",
+      "fullId": "exact/cl100k_base/1024",
+      "bytes": 1024,
+      "medianNs": 66718.86964285714,
+      "mbPerSecond": 15.347981845037577,
+      "msPerMB": 65.15514613560268
+    },
+    {
+      "suite": "api",
+      "group": "exact",
+      "name": "cl100k_base",
+      "param": "16384",
+      "fullId": "exact/cl100k_base/16384",
+      "bytes": 16384,
+      "medianNs": 1115159.2875,
+      "mbPerSecond": 14.692071512698583,
+      "msPerMB": 68.06392135620118
+    },
+    {
+      "suite": "api",
+      "group": "exact",
+      "name": "o200k_base",
+      "param": "1024",
+      "fullId": "exact/o200k_base/1024",
+      "bytes": 1024,
+      "medianNs": 55294.00442176871,
+      "mbPerSecond": 18.51918685775019,
+      "msPerMB": 53.998051193133506
+    },
+    {
+      "suite": "api",
+      "group": "exact",
+      "name": "o200k_base",
+      "param": "16384",
+      "fullId": "exact/o200k_base/16384",
+      "bytes": 16384,
+      "medianNs": 663285.4265873015,
+      "mbPerSecond": 24.701281444246447,
+      "msPerMB": 40.483729650103854
+    },
+    {
+      "suite": "api",
+      "group": "messages/o200k_base/16",
+      "name": "messages/o200k_base/16",
+      "param": null,
+      "fullId": "messages/o200k_base/16",
+      "bytes": null,
+      "medianNs": 11035.303636363637,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "api",
+      "group": "request",
+      "name": "claude-sonnet-5-5",
+      "param": "1024",
+      "fullId": "request/claude-sonnet-5-5/1024",
+      "bytes": 1024,
+      "medianNs": 761.4850750112678,
+      "mbPerSecond": 1344.7407357062748,
+      "msPerMB": 0.7436377685656912
+    },
+    {
+      "suite": "api",
+      "group": "shapes",
+      "name": "ascii",
+      "param": "1024",
+      "fullId": "shapes/ascii/1024",
+      "bytes": 1024,
+      "medianNs": 552.2963400581477,
+      "mbPerSecond": 1854.077106308888,
+      "msPerMB": 0.5393518945880349
+    },
+    {
+      "suite": "api",
+      "group": "shapes",
+      "name": "ascii",
+      "param": "16384",
+      "fullId": "shapes/ascii/16384",
+      "bytes": 16384,
+      "medianNs": 7754.960287241149,
+      "mbPerSecond": 2112.712301951537,
+      "msPerMB": 0.4733252128443084
+    },
+    {
+      "suite": "api",
+      "group": "shapes",
+      "name": "cjk",
+      "param": "1024",
+      "fullId": "shapes/cjk/1024",
+      "bytes": 1022,
+      "medianNs": 2732.319752438012,
+      "mbPerSecond": 374.04114181295336,
+      "msPerMB": 2.6735026931878787
+    },
+    {
+      "suite": "api",
+      "group": "shapes",
+      "name": "cjk",
+      "param": "16384",
+      "fullId": "shapes/cjk/16384",
+      "bytes": 16383,
+      "medianNs": 42683.52692053485,
+      "mbPerSecond": 383.82488941227143,
+      "msPerMB": 2.6053547531303702
+    },
+    {
+      "suite": "api",
+      "group": "shapes",
+      "name": "latin1",
+      "param": "1024",
+      "fullId": "shapes/latin1/1024",
+      "bytes": 1024,
+      "medianNs": 2268.8316032997473,
+      "mbPerSecond": 451.33362851201167,
+      "msPerMB": 2.2156558625974094
+    },
+    {
+      "suite": "api",
+      "group": "shapes",
+      "name": "latin1",
+      "param": "16384",
+      "fullId": "shapes/latin1/16384",
+      "bytes": 16384,
+      "medianNs": 34494.8628440367,
+      "mbPerSecond": 474.9692751085219,
+      "msPerMB": 2.1053993435080995
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/growing/append",
+      "name": "1",
+      "param": null,
+      "fullId": "litetok/cl100k_base/growing/append/1",
+      "bytes": null,
+      "medianNs": 10535.271361291769,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/growing/append",
+      "name": "32",
+      "param": null,
+      "fullId": "litetok/cl100k_base/growing/append/32",
+      "bytes": null,
+      "medianNs": 53375.390739171875,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/growing/append",
+      "name": "64",
+      "param": null,
+      "fullId": "litetok/cl100k_base/growing/append/64",
+      "bytes": null,
+      "medianNs": 95275.45624999999,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/growing/append",
+      "name": "8",
+      "param": null,
+      "fullId": "litetok/cl100k_base/growing/append/8",
+      "bytes": null,
+      "medianNs": 19109.032027202073,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/growing/full",
+      "name": "1",
+      "param": null,
+      "fullId": "litetok/cl100k_base/growing/full/1",
+      "bytes": null,
+      "medianNs": 11466.06545075295,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/growing/full",
+      "name": "32",
+      "param": null,
+      "fullId": "litetok/cl100k_base/growing/full/32",
+      "bytes": null,
+      "medianNs": 1295055.006127451,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/growing/full",
+      "name": "64",
+      "param": null,
+      "fullId": "litetok/cl100k_base/growing/full/64",
+      "bytes": null,
+      "medianNs": 3669682.444444444,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/growing/full",
+      "name": "8",
+      "param": null,
+      "fullId": "litetok/cl100k_base/growing/full/8",
+      "bytes": null,
+      "medianNs": 136510.02184873947,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/growing/verified",
+      "name": "1",
+      "param": null,
+      "fullId": "litetok/cl100k_base/growing/verified/1",
+      "bytes": null,
+      "medianNs": 13157.731580459771,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/growing/verified",
+      "name": "32",
+      "param": null,
+      "fullId": "litetok/cl100k_base/growing/verified/32",
+      "bytes": null,
+      "medianNs": 74149.09253968255,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/growing/verified",
+      "name": "64",
+      "param": null,
+      "fullId": "litetok/cl100k_base/growing/verified/64",
+      "bytes": null,
+      "medianNs": 163248.5182857143,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/growing/verified",
+      "name": "8",
+      "param": null,
+      "fullId": "litetok/cl100k_base/growing/verified/8",
+      "bytes": null,
+      "medianNs": 26087.199987378517,
+      "mbPerSecond": null,
+      "msPerMB": null
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/repeat",
+      "name": "1024",
+      "param": null,
+      "fullId": "litetok/cl100k_base/repeat/1024",
+      "bytes": 1024,
+      "medianNs": 800.9029250192752,
+      "mbPerSecond": 1278.556948678088,
+      "msPerMB": 0.782131762714136
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/repeat",
+      "name": "16384",
+      "param": null,
+      "fullId": "litetok/cl100k_base/repeat/16384",
+      "bytes": 16384,
+      "medianNs": 22150.379261363636,
+      "mbPerSecond": 739.6713079571604,
+      "msPerMB": 1.3519518592140891
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/repeat",
+      "name": "256",
+      "param": null,
+      "fullId": "litetok/cl100k_base/repeat/256",
+      "bytes": 256,
+      "medianNs": 419.847204787441,
+      "mbPerSecond": 609.7456338422139,
+      "msPerMB": 1.6400281437009414
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/replay",
+      "name": "1024",
+      "param": null,
+      "fullId": "litetok/cl100k_base/replay/1024",
+      "bytes": 32763,
+      "medianNs": 44563.58445945945,
+      "mbPerSecond": 735.1966947318898,
+      "msPerMB": 1.3601802173018176
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/replay",
+      "name": "16384",
+      "param": null,
+      "fullId": "litetok/cl100k_base/replay/16384",
+      "bytes": 524282,
+      "medianNs": 958267.7738095238,
+      "mbPerSecond": 547.1142976203354,
+      "msPerMB": 1.8277716454303672
+    },
+    {
+      "suite": "count",
+      "group": "litetok/cl100k_base/replay",
+      "name": "256",
+      "param": null,
+      "fullId": "litetok/cl100k_base/replay/256",
+      "bytes": 8187,
+      "medianNs": 10894.731343879834,
+      "mbPerSecond": 751.4641473558763,
+      "msPerMB": 1.3307354762281463
+    }
+  ]
+}

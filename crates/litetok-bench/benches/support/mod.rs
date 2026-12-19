@@ -109,15 +109,15 @@ type Replay = Box<dyn FnMut(&Conversation)>;
 pub fn growing(c: &mut Criterion, group: &str, setup: impl Fn() -> Replay) {
     let mut group = c.benchmark_group(group);
     for turns in [1, 8, 32, 64] {
-        let conversation = Conversation::new(turns);
-        let mut replay = None;
+        let mut state = None;
         group.bench_function(turns.to_string(), |b| {
-            let replay = replay.get_or_insert_with(|| {
+            let (conversation, replay) = state.get_or_insert_with(|| {
+                let conversation = Conversation::new(turns);
                 let mut run = setup();
                 run(&conversation); // Warm the underlying tokenizer before measurement.
-                run
+                (conversation, run)
             });
-            b.iter(|| replay(black_box(&conversation)));
+            b.iter(|| replay(black_box(conversation)));
         });
     }
     group.finish();

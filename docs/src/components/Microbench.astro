@@ -1,0 +1,144 @@
+---
+import LineChart from './LineChart.astro';
+import snapshot from '../../microbench.json';
+
+const benchmarks = snapshot.benchmarks;
+const byId = new Map(benchmarks.map(b => [b.fullId, b]));
+const must = (id: string) => {
+  const row = byId.get(id);
+  if (!row) throw new Error(`Missing microbenchmark: ${id}`);
+  return row;
+};
+
+const number = (n: number, digits = 1) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
+const duration = (ns: number) => {
+  if (ns < 1_000) return `${number(ns, 0)} ns`;
+  if (ns < 1_000_000) return `${number(ns / 1_000, 2)} µs`;
+  return `${number(ns / 1_000_000, 2)} ms`;
+};
+
+const shapeSeries = [
+  ['ascii', 'ASCII (SIMD fast path)'],
+  ['latin1', 'Latin-1'],
+  ['cjk', 'CJK & emoji'],
+].map(([shape, name]) => ({
+  name,
+  values: ['1024', '16384'].map(size => must(`shapes/${shape}/${size}`).mbPerSecond!),
+}));
+
+const ascii16k = must('shapes/ascii/16384');
+const latin16k = must('shapes/latin1/16384');
+const cjk16k = must('shapes/cjk/16384');
+const request1k = must('request/claude-sonnet-5-5/1024');
+const messages16 = must('messages/o200k_base/16');
+const exactCl16k = must('exact/cl100k_base/16384');
+const exactO200k16k = must('exact/o200k_base/16384');
+
+const highlights = [
+  { label: 'ASCII estimate (16 KiB)', row: ascii16k },
+  { label: 'Latin-1 estimate (16 KiB)', row: latin16k },
+  { label: 'CJK & emoji estimate (16 KiB)', row: cjk16k },
+  { label: 'Request estimate · claude-sonnet-5-5 (1 KiB)', row: request1k },
+  { label: 'Chat framing · 16 messages (o200k_base)', row: messages16 },
+  { label: 'Exact count · cl100k_base (16 KiB)', row: exactCl16k },
+  { label: 'Exact count · o200k_base (16 KiB)', row: exactO200k16k },
+];
+
+const sections = [
+  {
+    title: 'Text shapes (api)',
+    rows: benchmarks.filter(b => b.group === 'shapes'),
+  },
+  {
+    title: 'API & exact counting (api)',
+    rows: benchmarks.filter(b => b.suite === 'api' && b.group !== 'shapes'),
+  },
+  {
+    title: 'Repeat & replay (count)',
+    rows: benchmarks.filter(b => b.group.endsWith('/repeat') || b.group.endsWith('/replay')),
+  },
+  {
+    title: 'Growing conversations (count)',
+    rows: benchmarks.filter(b => b.group.includes('/growing/')),
+  },
+];
+---
+<section id="microbench" aria-labelledby="microbench-title" class="panel mt-5">
+  <h2 id="microbench-title">Text shapes &amp; API microbenchmarks</h2>
+  <p class="subtitle">
+    {benchmarks.length} Criterion benchmarks across <code>count</code> and <code>api</code>, measuring CPU and allocation regressions on every pull request.
+  </p>
+
+  <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
+    <div>
+      <h3 class="text-base font-semibold tracking-tight">Throughput by text shape</h3>
+      <p class="subtitle">o200k_base estimate · decimal MB/s · higher is better</p>
+      <LineChart title="Estimated counting throughput by UTF-8 shape" labels={['1 KiB', '16 KiB']} series={shapeSeries} unit="MB/s" />
+      <p class="chart-note">
+        At 16 KiB, pure ASCII reached <strong>{number(ascii16k.mbPerSecond!, 0)} MB/s</strong> on the SIMD fast path,
+        compared with <strong>{number(latin16k.mbPerSecond!, 0)} MB/s</strong> on Latin-1 and
+        <strong>{number(cjk16k.mbPerSecond!, 0)} MB/s</strong> on CJK and emoji text.
+      </p>
+    </div>
+
+    <div>
+      <h3 class="text-base font-semibold tracking-tight">Key API benchmarks</h3>
+      <p class="subtitle">Median latency and throughput across core entry points</p>
+      <div class="overflow-x-auto">
+        <table class="load-table" aria-label="Key API microbenchmark medians">
+          <thead>
+            <tr>
+              <th scope="col">Benchmark</th>
+              <th scope="col">Median</th>
+              <th scope="col">MB/s</th>
+            </tr>
+          </thead>
+          <tbody>
+            {highlights.map(({ label, row }) => (
+              <tr>
+                <th scope="row" class="font-normal">{label}</th>
+                <td>{duration(row.medianNs)}</td>
+                <td>{row.mbPerSecond == null ? '—' : number(row.mbPerSecond, 1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="chart-note">
+        Each benchmark isolates setup and warm-up from the timed loop and builds with
+        <code>--no-default-features --features litetok</code>.
+      </p>
+    </div>
+  </div>
+
+  <details class="chart-values">
+    <summary>All {benchmarks.length} microbenchmarks</summary>
+    <div class="mt-4 space-y-5 overflow-x-auto">
+      {sections.map(section => (
+        <div>
+          <h4 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{section.title}</h4>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Benchmark ID</th>
+                <th scope="col">Median</th>
+                <th scope="col">MB/s</th>
+                <th scope="col">ms/MB</th>
+              </tr>
+            </thead>
+            <tbody>
+              {section.rows.map(row => (
+                <tr>
+                  <th scope="row" class="font-mono font-normal">{row.fullId}</th>
+                  <td>{duration(row.medianNs)}</td>
+                  <td>{row.mbPerSecond == null ? '—' : number(row.mbPerSecond, 1)}</td>
+                  <td>{row.msPerMB == null ? '—' : number(row.msPerMB, 2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </div>
+  </details>
+</section>

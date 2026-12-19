@@ -1,8 +1,10 @@
 ---
 import '../styles/site.css';
 import LineChart from '../components/LineChart.astro';
+import Microbench from '../components/Microbench.astro';
 import ModelSize from '../components/ModelSize.astro';
 import bench from '../../bench.json';
+import microbench from '../../microbench.json';
 
 const bands = ['short', 'medium', 'long'] as const;
 type Metrics = Record<typeof bands[number] | 'all', { n: number; mape: number }>;
@@ -82,7 +84,7 @@ const inline = loadRows.find(r => r.rps === peakRps && r.name === labels.litetok
     <div class="shell flex min-h-16 flex-wrap items-center justify-between gap-4 py-3">
       <a href="#top" class="flex items-center gap-2.5 text-xl font-bold tracking-tight"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>litetok</a>
       <nav aria-label="On this page" class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-        <a href="#throughput">CPU &amp; throughput</a><a href="#growing">Conversations</a><a href="#load">Request latency</a><a href="#accuracy">Accuracy</a><a href="#model-size">Model size</a>
+        <a href="#throughput">CPU &amp; throughput</a><a href="#growing">Conversations</a><a href="#load">Request latency</a><a href="#microbench">Microbenchmarks</a><a href="#accuracy">Accuracy</a><a href="#model-size">Model size</a>
       </nav>
     </div>
   </header>
@@ -168,6 +170,8 @@ const inline = loadRows.find(r => r.rps === peakRps && r.name === labels.litetok
       <p class="chart-note">At {number(peakRps)} offered requests/s, p99 was <strong>{number(control.p99, 2)} ms</strong> with counting disabled and <strong>{number(inline.p99, 2)} ms</strong> with litetok. Latency starts at the scheduled arrival, so a request that waits for earlier work carries that delay into p99. ¹ 100% CPU represents one occupied core. The simulation excludes network and inference time.</p>
     </section>
 
+    <Microbench />
+
     <section id="accuracy" class="panel mt-5">
       <h2>How close is the estimate?</h2>
       <p class="subtitle">Mean absolute percentage error against exact counts on held-out text · lower is better</p>
@@ -181,11 +185,15 @@ const inline = loadRows.find(r => r.rps === peakRps && r.name === labels.litetok
 
     <footer class="my-10 border-t border-border pt-6">
       <h2 class="text-2xl font-semibold tracking-tight">Measurement notes</h2>
-      <div class="mt-4 grid gap-5 md:grid-cols-2">
+      <div class="mt-4 grid gap-5 md:grid-cols-3">
         <p class="method-note"><strong>Native performance.</strong> {bench.host.cpu}, {bench.host.arch}, {bench.host.os} {bench.host.kernel}, {bench.measuredAt.slice(0, 10)} UTC. Measurements were taken on a shared development machine. Values are medians of {rounds} rounds. Each synthetic round has {number(requests)} requests and mixes prose, code and multilingual text. Each round starts with a fresh engine. Loading and warm-up are outside the timed interval.</p>
+        <p class="method-note"><strong>Microbenchmarks.</strong> {microbench.host.cpu}, {microbench.host.arch}, {microbench.host.os} {microbench.host.kernel}, {microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC. Generated with <code>npx nx run litetok-docs:microbench</code> from the Criterion targets in <code>litetok-bench</code>.</p>
         <p class="method-note"><strong>Accuracy and footprint.</strong> Accuracy comes from each shipped model’s frozen test report. Length bands use Unicode characters. The footprint counts inference data from the model files. Performance uses the registry-pinned {bench.tokenizer} vocabulary for every engine.</p>
       </div>
-      <a class="mt-5 inline-block text-sm font-medium text-primary underline underline-offset-4" href="bench.json" download>Download native measurements (JSON)</a>
+      <div class="mt-5 flex flex-wrap gap-6 text-sm font-medium">
+        <a class="text-primary underline underline-offset-4" href="bench.json" download>Download native measurements (JSON)</a>
+        <a class="text-primary underline underline-offset-4" href="microbench.json" download>Download microbenchmarks (JSON)</a>
+      </div>
     </footer>
   </main>
 </body>
