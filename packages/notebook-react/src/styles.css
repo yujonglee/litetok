@@ -7,7 +7,7 @@
   --code-foreground: var(--foreground);
   --code-comment: var(--subtle-foreground);
   --code-punctuation: var(--muted-foreground);
-  --code-keyword: oklch(0.269 0 0);
+  --code-keyword: var(--primary);
   --code-string: oklch(0.439 0 0);
   --code-constant: oklch(0.40 0 0);
   --code-function: oklch(0.32 0 0);
@@ -18,7 +18,6 @@
   --surface: oklch(0.175 0 0);
   --subtle-foreground: oklch(0.62 0 0);
   --border-strong: oklch(1 0 0 / 18%);
-  --code-keyword: oklch(0.922 0 0);
   --code-string: oklch(0.76 0 0);
   --code-constant: oklch(0.80 0 0);
   --code-function: oklch(0.87 0 0);
