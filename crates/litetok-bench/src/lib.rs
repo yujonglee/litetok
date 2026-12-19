@@ -2,9 +2,10 @@
 #[cfg(feature = "litetok")]
 pub mod engines;
 mod error;
+pub mod fixtures;
 mod workload;
 pub use error::{Error, Result};
-pub use workload::synthetic;
+pub use fixtures::synthetic;
 
 use cpu_time::{ProcessTime, ThreadTime};
 use serde_json::json;

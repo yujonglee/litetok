@@ -1,8 +1,10 @@
 ---
 import LineChart from './LineChart.astro';
+import { groupBenchmarks } from '../microbench.mjs';
 import snapshot from '../../microbench.json';
 
 const benchmarks = snapshot.benchmarks;
+const sections = groupBenchmarks(benchmarks);
 const byId = new Map(benchmarks.map(b => [b.fullId, b]));
 const must = (id: string) => {
   const row = byId.get(id);
@@ -44,29 +46,11 @@ const highlights = [
   { label: 'Exact count · o200k_base (16 KiB)', row: exactO200k16k },
 ];
 
-const sections = [
-  {
-    title: 'Text shapes (api)',
-    rows: benchmarks.filter(b => b.group === 'shapes'),
-  },
-  {
-    title: 'API & exact counting (api)',
-    rows: benchmarks.filter(b => b.suite === 'api' && b.group !== 'shapes'),
-  },
-  {
-    title: 'Repeat & replay (count)',
-    rows: benchmarks.filter(b => b.group.endsWith('/repeat') || b.group.endsWith('/replay')),
-  },
-  {
-    title: 'Growing conversations (count)',
-    rows: benchmarks.filter(b => b.group.includes('/growing/')),
-  },
-];
 ---
 <section id="microbench" aria-labelledby="microbench-title" class="panel mt-5">
-  <h2 id="microbench-title">Text shapes &amp; API microbenchmarks</h2>
+  <h2 id="microbench-title">API and workload microbenchmarks</h2>
   <p class="subtitle">
-    {benchmarks.length} Criterion benchmarks across <code>count</code> and <code>api</code>, measuring CPU and allocation regressions on every pull request.
+    Criterion wall-time medians on {snapshot.host.cpu} · {snapshot.measuredAt.slice(0, 10)} UTC · {snapshot.rustc}
   </p>
 
   <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
@@ -105,14 +89,16 @@ const sections = [
         </table>
       </div>
       <p class="chart-note">
-        Each benchmark isolates setup and warm-up from the timed loop and builds with
-        <code>--no-default-features --features litetok</code>.
+        Setup and warm-up happen before timing. On pull requests,
+        <a class="text-primary underline" href="https://app.codspeed.io/yujonglee/litetok">CodSpeed</a>
+        runs the same cases with CPU simulation and memory instrumentation.
       </p>
     </div>
   </div>
 
   <details class="chart-values">
     <summary>All {benchmarks.length} microbenchmarks</summary>
+    <p class="chart-note">Sizes are byte limits per prompt. Throughput uses all bytes in the iteration. For conversations, the final number is the turn count. One turn includes the initial prefix and has no history to reuse.</p>
     <div class="mt-4 space-y-5 overflow-x-auto">
       {sections.map(section => (
         <div>
@@ -122,8 +108,8 @@ const sections = [
               <tr>
                 <th scope="col">Benchmark ID</th>
                 <th scope="col">Median</th>
-                <th scope="col">MB/s</th>
-                <th scope="col">ms/MB</th>
+                {section.throughput && <th scope="col">MB/s</th>}
+                {section.throughput && <th scope="col">ms/MB</th>}
               </tr>
             </thead>
             <tbody>
@@ -131,8 +117,8 @@ const sections = [
                 <tr>
                   <th scope="row" class="font-mono font-normal">{row.fullId}</th>
                   <td>{duration(row.medianNs)}</td>
-                  <td>{row.mbPerSecond == null ? '—' : number(row.mbPerSecond, 1)}</td>
-                  <td>{row.msPerMB == null ? '—' : number(row.msPerMB, 2)}</td>
+                  {section.throughput && <td>{number(row.mbPerSecond, 1)}</td>}
+                  {section.throughput && <td>{number(row.msPerMB, 2)}</td>}
                 </tr>
               ))}
             </tbody>

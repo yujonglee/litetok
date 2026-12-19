@@ -33,11 +33,12 @@ jobs:
           channel: ${{ steps.tools.outputs.rust }}
           cache-target: release
           bins: cargo-codspeed
-      - run: cargo codspeed build -m simulation -m memory -p litetok-bench --no-default-features --features litetok --locked
-      - uses: CodSpeedHQ/action@v5
+      - run: cargo codspeed-build
+      - name: Measure CPU simulation and heap allocations
+        uses: CodSpeedHQ/action@v5
         with:
           mode: simulation,memory
-          run: cargo codspeed run -p litetok-bench
+          run: cargo codspeed-run
 
   size:
     runs-on: ubuntu-24.04

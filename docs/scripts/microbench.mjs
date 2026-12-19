@@ -1,90 +1,41 @@
-// Capture the Criterion microbenchmarks (`count` and `api`) into `docs/microbench.json`.
+// Capture the regression targets in a fresh Criterion directory on a quiet host.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { arch, cpus, platform, release, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { groupBenchmarks } from '../src/microbench.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const outPath = join(root, 'docs', 'microbench.json');
+const temporaryPath = `${outPath}.${process.pid}.tmp`;
 const directory = mkdtempSync(join(tmpdir(), 'litetok-microbench-'));
 
-const SUITES = ['count', 'api'];
-
-function collect(dir, found = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === 'new') {
-        try {
-          const meta = JSON.parse(readFileSync(join(full, 'benchmark.json'), 'utf8'));
-          const estimates = JSON.parse(readFileSync(join(full, 'estimates.json'), 'utf8'));
-          found.push({ meta, estimates });
-        } catch {
-          // Ignore non-benchmark directories such as `report`.
-        }
-      } else {
-        collect(full, found);
-      }
-    }
-  }
-  return found;
+function readResult(file) {
+  const meta = JSON.parse(readFileSync(file, 'utf8'));
+  const estimates = JSON.parse(readFileSync(join(dirname(file), 'estimates.json'), 'utf8'));
+  const medianNs = estimates.median.point_estimate;
+  const bytes = meta.throughput?.Bytes ?? null;
+  return {
+    group: meta.group_id,
+    name: meta.function_id ?? meta.group_id,
+    param: meta.value_str ?? null,
+    fullId: meta.full_id,
+    bytes,
+    medianNs,
+    mbPerSecond: bytes ? (bytes / (medianNs / 1e9)) / 1e6 : null,
+    msPerMB: bytes ? medianNs / bytes : null,
+  };
 }
 
-const childEnv = Object.fromEntries(
-  Object.entries(process.env).filter(([key]) => !key.startsWith('LITETOK_BENCH_')),
-);
-
 try {
-  const benchmarks = [];
-  for (const suite of SUITES) {
-    const suiteDir = join(directory, suite);
-    execFileSync(
-      'cargo',
-      [
-        'bench',
-        '--locked',
-        '-p',
-        'litetok-bench',
-        '--no-default-features',
-        '--features',
-        'litetok',
-        '--bench',
-        suite,
-        '--',
-        '--warm-up-time',
-        '0.3',
-        '--measurement-time',
-        '0.8',
-        '--sample-size',
-        '20',
-      ],
-      {
-        cwd: root,
-        env: { ...childEnv, CRITERION_HOME: suiteDir },
-        stdio: 'inherit',
-      },
-    );
+  execFileSync('cargo', [
+    'bench-regressions', '--', '--warm-up-time', '0.3', '--measurement-time', '0.8', '--sample-size', '20',
+  ], { cwd: root, env: { ...process.env, CRITERION_HOME: directory }, stdio: 'inherit' });
 
-    for (const { meta, estimates } of collect(suiteDir)) {
-      const medianNs = estimates.median.point_estimate;
-      const bytes = meta.throughput?.Bytes ?? null;
-      const mbPerSecond = bytes ? (bytes / (medianNs / 1e9)) / 1e6 : null;
-      const msPerMB = bytes ? medianNs / bytes : null;
-      benchmarks.push({
-        suite,
-        group: meta.group_id,
-        name: meta.function_id ?? meta.group_id,
-        param: meta.value_str ?? null,
-        fullId: meta.full_id,
-        bytes,
-        medianNs,
-        mbPerSecond,
-        msPerMB,
-      });
-    }
-  }
-
+  const results = globSync('**/new/benchmark.json', { cwd: directory })
+    .map(file => readResult(join(directory, file)));
+  const benchmarks = groupBenchmarks(results).flatMap(section => section.rows);
   benchmarks.sort((a, b) => a.suite.localeCompare(b.suite) || a.fullId.localeCompare(b.fullId));
 
   const rustc = execFileSync('rustc', ['--version'], { cwd: root, encoding: 'utf8' }).trim();
@@ -101,8 +52,10 @@ try {
     benchmarks,
   };
 
-  writeFileSync(outPath, JSON.stringify(snapshot, null, 2) + '\n');
+  writeFileSync(temporaryPath, JSON.stringify(snapshot, null, 2) + '\n');
+  renameSync(temporaryPath, outPath);
   console.log(`Wrote ${benchmarks.length} benchmarks to ${outPath}`);
 } finally {
+  rmSync(temporaryPath, { force: true });
   rmSync(directory, { recursive: true, force: true });
 }

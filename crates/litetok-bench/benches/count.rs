@@ -1,8 +1,63 @@
+//! One iteration processes a warm prompt set or a complete growing conversation.
 mod support;
 
 use criterion::{criterion_group, criterion_main, Criterion};
 use litetok::{PrefixEstimate, Tokenizer};
 use std::hint::black_box;
+use support::Selection;
+
+fn count(c: &mut Criterion) {
+    // CI and the docs snapshot use the litetok-only build. Local comparisons
+    // opt into environment overrides through the default engines feature.
+    let selection = if cfg!(feature = "engines") {
+        Selection::from_env("litetok")
+    } else {
+        Selection::new("litetok")
+    };
+    support::bench(c, &selection, litetok_bench::engines::load);
+    if selection.engine == "litetok" {
+        let tokenizer = Tokenizer::from_name(&selection.tokenizer).unwrap();
+        let group = format!("litetok/{}/growing", selection.tokenizer);
+        verified(c, &group, tokenizer);
+        append(c, &group, tokenizer);
+    }
+}
+
+fn append(c: &mut Criterion, group: &str, tokenizer: Tokenizer) {
+    support::growing(c, &format!("{group}/append"), || {
+        Box::new(move |conversation| {
+            let mut prefix = tokenizer.prefix();
+            for (_, suffix) in conversation.requests() {
+                prefix.append(black_box(suffix));
+                black_box(prefix.estimate());
+            }
+        })
+    });
+}
+
+fn verified(c: &mut Criterion, group: &str, tokenizer: Tokenizer) {
+    support::growing(c, &format!("{group}/verified"), || {
+        let mut check = VerifiedPrefix::new(tokenizer);
+        for text in [
+            "",
+            "hi 🐾",
+            "hi 🐾 again",
+            "hi 🐾 again",
+            "hi",
+            "edited",
+            "",
+            "1234",
+        ] {
+            assert_eq!(check.count(text), tokenizer.count_estimate(text));
+        }
+        Box::new(move |conversation| {
+            let mut cache = VerifiedPrefix::new(tokenizer);
+            for (request, _) in conversation.requests() {
+                black_box(cache.count(black_box(request)));
+            }
+        })
+    });
+}
 
 // One entry per active conversation. The stored bytes belong to the cache,
 // independent of the input buffer for the current request.
@@ -32,46 +87,6 @@ impl VerifiedPrefix {
             self.previous.push_str(request);
         }
         self.state.estimate()
-    }
-}
-
-fn count(c: &mut Criterion) {
-    support::bench(c, "litetok", litetok_bench::engines::load);
-    let env = support::Env::load();
-    if env.engine.as_deref().unwrap_or("litetok") == "litetok" {
-        let name = env.tokenizer.unwrap_or_else(|| "cl100k_base".into());
-        support::growing(c, &format!("litetok/{name}/growing/verified"), || {
-            let tokenizer = Tokenizer::from_name(&name).unwrap();
-            let mut check = VerifiedPrefix::new(tokenizer);
-            for text in [
-                "",
-                "hi 🐾",
-                "hi 🐾 again",
-                "hi 🐾 again",
-                "hi",
-                "edited",
-                "",
-                "1234",
-            ] {
-                assert_eq!(check.count(text), tokenizer.count_estimate(text));
-            }
-            Box::new(move |conversation| {
-                let mut cache = VerifiedPrefix::new(tokenizer);
-                for (request, _) in conversation.requests() {
-                    black_box(cache.count(black_box(request)));
-                }
-            })
-        });
-        support::growing(c, &format!("litetok/{name}/growing/append"), || {
-            let tokenizer = litetok::Tokenizer::from_name(&name).unwrap();
-            Box::new(move |conversation| {
-                let mut prefix = tokenizer.prefix();
-                for (_, suffix) in conversation.requests() {
-                    prefix.append(std::hint::black_box(suffix));
-                    std::hint::black_box(prefix.estimate());
-                }
-            })
-        });
     }
 }
 

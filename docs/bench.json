@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "estimator": "earlier table model",
   "measuredAt": "2026-12-03T08:01:28.803Z",
   "host": {
     "cpu": "Apple M5 Max",
