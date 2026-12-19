@@ -17,7 +17,11 @@ fn mean(values: impl Iterator<Item = f64>) -> f64 {
         sum += v;
         n += 1;
     }
-    sum / n as f64
+    if n == 0 {
+        0.0
+    } else {
+        sum / n as f64
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -32,7 +36,25 @@ impl Error {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LengthBand {
+    Short,
+    Medium,
+    Long,
+}
+
+impl LengthBand {
+    fn of(text: &str) -> Self {
+        match text.chars().count() {
+            0..=32 => Self::Short,
+            33..=127 => Self::Medium,
+            _ => Self::Long,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
 struct Summary {
     n: usize,
     mae: f64,
@@ -43,6 +65,16 @@ struct Summary {
 }
 
 fn summarize(errors: &[Error]) -> Summary {
+    if errors.is_empty() {
+        return Summary {
+            n: 0,
+            mae: 0.0,
+            mape: 0.0,
+            p90_ape: 0.0,
+            bias_tokens: 0.0,
+            over_rate: 0.0,
+        };
+    }
     let mut relative: Vec<_> = errors.iter().map(|e| e.relative(1)).collect();
     relative.sort_by(f64::total_cmp);
     let n = errors.len();
@@ -56,43 +88,47 @@ fn summarize(errors: &[Error]) -> Summary {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct Metrics {
     #[serde(flatten)]
-    groups: BTreeMap<String, Summary>,
+    domains: BTreeMap<String, Summary>,
+    #[serde(flatten)]
+    bands: BTreeMap<LengthBand, Summary>,
     all: Summary,
     score: f64,
 }
 
 pub fn metrics<'a>(samples: impl Iterator<Item = (&'a Row, usize, usize)>) -> Metrics {
-    let mut groups: BTreeMap<&str, Vec<Error>> = BTreeMap::new();
+    let mut domains: BTreeMap<&str, Vec<Error>> = BTreeMap::new();
+    let mut bands: BTreeMap<LengthBand, Vec<Error>> = BTreeMap::new();
     let errors: Vec<_> = samples
         .map(|(row, count, prediction)| {
             let error = Error {
                 tokens: count,
                 difference: prediction as f64 - count as f64,
             };
-            let band = match row.text.chars().count() {
-                0..=32 => "short",
-                33..=127 => "medium",
-                _ => "long",
-            };
-            groups.entry(&row.domain).or_default().push(error);
-            groups.entry(band).or_default().push(error);
+            domains.entry(&row.domain).or_default().push(error);
+            bands
+                .entry(LengthBand::of(&row.text))
+                .or_default()
+                .push(error);
             error
         })
         .collect();
     // Validation score gives each domain equal weight, with a five-token denominator floor.
     let score = mean(
-        groups
-            .iter()
-            .filter(|(name, _)| !["short", "medium", "long"].contains(name))
-            .map(|(_, members)| mean(members.iter().map(|e| e.relative(5)))),
+        domains
+            .values()
+            .map(|members| mean(members.iter().map(|e| e.relative(5)))),
     );
     Metrics {
-        groups: groups
+        domains: domains
             .into_iter()
             .map(|(k, members)| (k.to_owned(), summarize(&members)))
+            .collect(),
+        bands: bands
+            .into_iter()
+            .map(|(k, members)| (k, summarize(&members)))
             .collect(),
         all: summarize(&errors),
         score: round6(score),
@@ -100,6 +136,16 @@ pub fn metrics<'a>(samples: impl Iterator<Item = (&'a Row, usize, usize)>) -> Me
 }
 
 pub const MAX_TEST_MAPE: f64 = 0.10;
+
+pub fn passes_mape_gate(mape: f64) -> bool {
+    mape.is_finite() && mape <= MAX_TEST_MAPE
+}
+
+#[derive(Debug, Serialize)]
+pub struct GateReport {
+    pub max_test_mape: f64,
+    pub passed: bool,
+}
 
 pub struct Evaluation {
     pub test: Metrics,
@@ -141,7 +187,7 @@ impl Evaluation {
     }
 
     pub fn passed(&self) -> bool {
-        self.test.all.mape <= MAX_TEST_MAPE
+        passes_mape_gate(self.test.mape())
     }
 
     pub fn print(&self, name: &str) {
@@ -151,5 +197,46 @@ impl Evaluation {
             100.0 * self.baseline.all.mape,
             if self.passed() { "pass" } else { "FAIL" }
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(domain: &str, text: &str) -> Row {
+        Row {
+            text: text.to_owned(),
+            domain: domain.to_owned(),
+            fold: 0,
+        }
+    }
+
+    #[test]
+    fn gate_rejects_nan_inf_and_above_threshold() {
+        assert!(passes_mape_gate(0.0));
+        assert!(passes_mape_gate(MAX_TEST_MAPE));
+        assert!(!passes_mape_gate(MAX_TEST_MAPE + 1e-6));
+        assert!(!passes_mape_gate(f64::NAN));
+        assert!(!passes_mape_gate(f64::INFINITY));
+        assert!(!passes_mape_gate(f64::NEG_INFINITY));
+    }
+
+    #[test]
+    fn metrics_handles_empty_and_preserves_absent_bands() {
+        let empty = metrics(std::iter::empty());
+        assert_eq!(empty.all.n, 0);
+        assert_eq!(empty.score, 0.0);
+
+        let short_row = row("prose", "hello world");
+        let m = metrics(std::iter::once((&short_row, 2, 2)));
+        let json = serde_json::to_value(&m).unwrap();
+        let obj = json.as_object().unwrap();
+        assert!(obj.contains_key("prose"));
+        assert!(obj.contains_key("short"));
+        assert!(!obj.contains_key("medium"));
+        assert!(!obj.contains_key("long"));
+        assert!(obj.contains_key("all"));
+        assert!(obj.contains_key("score"));
     }
 }

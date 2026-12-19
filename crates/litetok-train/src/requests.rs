@@ -2,19 +2,32 @@
 use std::collections::{BTreeMap, HashMap};
 
 use litetok_core::{features, SingleUserEstimator, FEATURE_COUNT};
-use litetok_registry::Entry;
+use litetok_registry::{Entry, Source, TokenizerFamily};
 use ndarray::{Array1, Array2};
-use serde_json::json;
+use serde::Serialize;
 
 use crate::{
     dataset::{sha256_hex, Corpus},
     error::{Error, Result},
-    eval::{metrics, MAX_TEST_MAPE},
+    eval::{metrics, passes_mape_gate, GateReport, Metrics, MAX_TEST_MAPE},
     fit,
-    workspace::Stage,
+    training::{ArtifactBundle, TargetOutcome, TrainedArtifact},
 };
 
-pub fn train(entry: &Entry, pin: &str, corpus: &Corpus, stage: &Stage<'_>) -> Result<bool> {
+#[derive(Debug, Serialize)]
+pub struct RequestReport<'a> {
+    pub model: &'a str,
+    pub family: TokenizerFamily,
+    pub count: &'static str,
+    pub source: &'a Source,
+    pub corpus: &'a str,
+    pub train_rows: usize,
+    pub calibration: Metrics,
+    pub test: Metrics,
+    pub gate: GateReport,
+}
+
+pub fn train<'a>(entry: &'a Entry, pin: &str, corpus: &'a Corpus) -> Result<TargetOutcome<'a>> {
     let id = entry.id();
     let path = entry.counts_path();
     let bytes = match std::fs::read(&path) {
@@ -61,8 +74,11 @@ pub fn train(entry: &Entry, pin: &str, corpus: &Corpus, stage: &Stage<'_>) -> Re
     }
     let ys = Array1::from_iter(train.iter().map(|(_, n)| *n as f64));
     let coeffs = fit::fit(&xs, &ys);
+    let model = entry
+        .request_model()
+        .expect("SingleUserCounts entry has a request model");
     let spec = SingleUserEstimator {
-        id,
+        id: model,
         family: entry.family,
         weights: std::array::from_fn(|i| coeffs[i] as f32),
     };
@@ -74,19 +90,32 @@ pub fn train(entry: &Entry, pin: &str, corpus: &Corpus, stage: &Stage<'_>) -> Re
         )
     };
     let test = evaluate("test");
+    let passed = passes_mape_gate(test.mape());
     eprintln!(
-        "[{id}] single-user-message test MAPE {:.2}%",
-        test.mape() * 100.0
+        "[{id}] single-user-message test MAPE {:.2}% -> {}",
+        test.mape() * 100.0,
+        if passed { "pass" } else { "FAIL" }
     );
-    if test.mape() > MAX_TEST_MAPE {
-        return Ok(false);
+    if !passed {
+        return Ok(TargetOutcome::FailedGate);
     }
-    let report = json!({
-        "model": entry.request_model().unwrap().as_str(), "family": entry.family, "count": "one nonempty user text message, default settings",
-        "source": entry.source, "corpus": corpus.sha256, "train_rows": train.len(),
-        "calibration": evaluate("calibration"), "test": test,
-        "gate": {"max_test_mape": MAX_TEST_MAPE, "passed": true}
+    let report = Box::new(RequestReport {
+        model: model.as_str(),
+        family: entry.family,
+        count: "one nonempty user text message, default settings",
+        source: &entry.source,
+        corpus: &corpus.sha256,
+        train_rows: train.len(),
+        calibration: evaluate("calibration"),
+        test,
+        gate: GateReport {
+            max_test_mape: MAX_TEST_MAPE,
+            passed: true,
+        },
     });
-    stage.write_request(&spec, &entry.source, &report);
-    Ok(true)
+    Ok(TargetOutcome::Passed(ArtifactBundle {
+        id,
+        source: &entry.source,
+        artifact: TrainedArtifact::Request { spec, report },
+    }))
 }

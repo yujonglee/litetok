@@ -89,6 +89,8 @@ pub enum Error {
     RequestCoverage { id: String },
 
     // Installation.
+    #[error("{}: {message}", path.display())]
+    GoldenFile { path: PathBuf, message: String },
     #[error("cargo test -p litetok-runtime failed against the staged data; nothing installed")]
     StagedTestFailed,
     #[error("install failed: {0}")]

@@ -40,23 +40,26 @@ use std::process::ExitCode;
 
 use cli::Command;
 use error::{Error, Result};
-use training::Trainer;
+use training::{TargetOutcome, Trainer};
 use workspace::Workspace;
 
 fn run(command: Command) -> Result<()> {
     let workspace = Workspace::local()?;
     let entries = workspace.tokenizers(&command)?;
     let corpus = workspace.corpus()?;
-    let stage = workspace.stage()?;
     let trainer = Trainer::new(&corpus);
+    let mut passed = Vec::new();
     let mut failed = Vec::new();
 
     for entry in entries {
-        if !trainer.train(entry, &workspace, &stage)? {
-            failed.push(entry.id().as_str().to_owned());
+        match trainer.train(entry, &workspace)? {
+            TargetOutcome::Passed(bundle) => passed.push(bundle),
+            TargetOutcome::FailedGate | TargetOutcome::Ineligible => {
+                failed.push(entry.id().as_str().to_owned());
+            }
         }
     }
-    stage.install()?;
+    workspace.commit(&passed)?;
     if !failed.is_empty() {
         return Err(Error::Kept(failed));
     }
