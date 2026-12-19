@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util'
 import { releaseVersion } from 'nx/release'
 import semver from 'semver'
 import { crates, names } from '../.github/scripts/catalog.mts'
-import { manifests } from './manifests.mts'
+import { manifests } from '../.github/scripts/manifests.mts'
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,

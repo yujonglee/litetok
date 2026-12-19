@@ -2,8 +2,15 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { parse } from 'smol-toml'
-import { manifests, table } from '../../tools/manifests.mts'
-import { checkReleaseTag, mainBuilder, platforms, stable } from './catalog.mts'
+import { z } from 'zod'
+import { checkReleaseTag, mainBuilder, platforms, Version } from './catalog.mts'
+import { manifests } from './manifests.mts'
+
+const Mise = z.object({
+  tools: z.object({
+    node: Version, npm: Version, pnpm: Version, python: Version, maturin: Version, rust: z.object({ version: Version }),
+  }),
+})
 
 export function plan(env: NodeJS.ProcessEnv, onMain: () => void) {
   const { version } = manifests()
@@ -21,11 +28,8 @@ export function plan(env: NodeJS.ProcessEnv, onMain: () => void) {
     default:
       throw new Error('Unexpected release event')
   }
-  const pins = table(parse(readFileSync('mise.toml', 'utf8')).tools)
-  const tools = {
-    node: pins.node, npm: pins.npm, pnpm: pins.pnpm, rust: table(pins.rust).version, python: pins.python, maturin: pins.maturin,
-  }
-  for (const pin of Object.values(tools)) stable(pin)
+  const { rust, ...pins } = Mise.parse(parse(readFileSync('mise.toml', 'utf8'))).tools
+  const tools = { ...pins, rust: rust.version }
   const include = platforms.map(({ target, runner }) => ({
     target, runner, task: target === mainBuilder ? 'pack' : 'pack-native',
   }))

@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { mainBuilder, nativeNames, platforms, stable } from './catalog.mts'
+import { z } from 'zod'
+import { mainBuilder, nativeNames, type PackageName, Platform, platforms, Version } from './catalog.mts'
 import { verify } from './packages.mts'
 
-const { TARGET: target, VERSION: version } = process.env
-stable(version)
-assert(platforms.some(p => p.target === target), 'Expected a release target')
+const { TARGET: target, VERSION: version } = z.object({ TARGET: Platform, VERSION: Version }).parse(process.env)
 
-const pack = (dir: string, name: string) => {
+const pack = (dir: string, name: PackageName) => {
   execFileSync('npm', ['pack', dir, '--ignore-scripts', '--pack-destination', 'artifacts'], {
     stdio: 'inherit', shell: process.platform === 'win32',
   })
@@ -20,11 +19,11 @@ if (process.argv[2] === 'native') {
   const binary = 'litetok.' + target + '.node'
   copyFileSync(binary, 'npm/' + target + '/' + binary)
   mkdirSync('artifacts')
-  pack('./npm/' + target, 'litetok-' + target)
+  pack('./npm/' + target, `litetok-${target}`)
 } else {
   assert.equal(process.argv[2], 'main')
   assert.equal(target, mainBuilder)
-  const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+  const pkg = z.looseObject({ files: z.array(z.string()) }).parse(JSON.parse(readFileSync('package.json', 'utf8')))
   pkg.optionalDependencies = Object.fromEntries(nativeNames.map(name => [name, version]))
   mkdirSync('artifacts/main')
   for (const file of [...pkg.files, 'README.md']) copyFileSync(file, 'artifacts/main/' + file)

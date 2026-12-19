@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -71,6 +71,15 @@ test('the planner only accepts merged tags and explicit PyPI requests on main', 
   assert.throws(() => plan({ GITHUB_EVENT_NAME: 'pull_request_target' }, fail), /Unexpected/)
 })
 
+test('publish scripts only import each other, Node, and the production dependencies', () => {
+  const { dependencies } = JSON.parse(readFileSync('package.json', 'utf8'))
+  for (const file of readdirSync('.github/scripts').filter(name => name.endsWith('.mts'))) {
+    for (const [, specifier] of readFileSync(join('.github/scripts', file), 'utf8').matchAll(/ from '([^']+)'/g)) {
+      assert(/^(\.\/|node:)/.test(specifier) || specifier in dependencies, file + ' imports ' + specifier)
+    }
+  }
+})
+
 test('npm retries verify the whole batch and keep the main tarball last', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'litetok-npm-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
@@ -133,7 +142,7 @@ test('Rust retries skip matching archives and keep new crates and versions in th
 
 test('Rust retries stop on a yanked version or a failed registry check', async () => {
   const version = '1.2.3'
-  const yanked = async () => Response.json({ name: crates[0], vers: version, yanked: true })
+  const yanked = async () => Response.json({ name: crates[0], vers: version, cksum: '', yanked: true })
   await assert.rejects(unpublished(version, null, yanked), /was yanked/)
   const unavailable = async () => new Response(null, { status: 503 })
   await assert.rejects(unpublished(version, null, unavailable), /HTTP 503/)

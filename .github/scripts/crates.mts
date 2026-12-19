@@ -3,12 +3,13 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { metadata } from '../../tools/cargo.mts'
-import { checkReleaseTag, crates, stable } from './catalog.mts'
+import { z } from 'zod'
+import { metadata } from './cargo.mts'
+import { checkReleaseTag, type Crate, crates, Version } from './catalog.mts'
 
-type Crate = typeof crates[number]
+const Entry = z.object({ name: z.string(), vers: z.string(), cksum: z.string(), yanked: z.boolean() })
 
-export async function unpublished(version: string, archive: (name: Crate) => Buffer, request = fetch) {
+export async function unpublished(version: Version, archive: (name: Crate) => Buffer, request = fetch) {
   const pending: Crate[] = []
   for (const name of crates) {
     const response = await request('https://index.crates.io/li/te/' + name, { signal: AbortSignal.timeout(30000) })
@@ -17,7 +18,7 @@ export async function unpublished(version: string, archive: (name: Crate) => Buf
       continue
     }
     assert(response.ok, `Cannot check ${name} on crates.io (HTTP ${response.status})`)
-    const entries = (await response.text()).trim().split('\n').map(line => JSON.parse(line))
+    const entries = (await response.text()).trim().split('\n').map(line => Entry.parse(JSON.parse(line)))
     const entry = entries.find(row => row.vers === version)
     if (!entry) {
       pending.push(name)
@@ -36,8 +37,7 @@ if (import.meta.main) {
   const [, , mode] = process.argv
   assert(process.argv.length === 3 && (mode === '--dry-run' || mode === '--publish'))
   const { packages, target_directory } = metadata()
-  const version = packages.find(pkg => pkg.name === 'litetok')?.version
-  stable(version)
+  const version = Version.parse(packages.find(pkg => pkg.name === 'litetok')?.version)
   const publishable = packages.filter(pkg => pkg.publish === null || pkg.publish.includes('crates-io'))
   assert.deepEqual(new Set(publishable.map(pkg => pkg.name)), new Set(crates), 'Review the public crate list')
   for (const name of crates) {

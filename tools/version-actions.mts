@@ -6,8 +6,8 @@ import { join, sep } from 'node:path'
 import type { Tree } from '@nx/devkit'
 import { VersionActions } from 'nx/release'
 import semver from 'semver'
-import { crates, stable } from '../.github/scripts/catalog.mts'
-import { files, loader, manifests, table } from './manifests.mts'
+import { crates, Version } from '../.github/scripts/catalog.mts'
+import { files, loader, manifests, pin } from '../.github/scripts/manifests.mts'
 
 export default class WorkspaceVersion extends VersionActions {
   validManifestFilenames = ['Cargo.toml']
@@ -21,18 +21,18 @@ export default class WorkspaceVersion extends VersionActions {
   async readCurrentVersionOfDependency() { return { currentVersion: null, dependencyCollection: null } }
   async updateProjectDependencies() { return [] }
 
-  async updateProjectVersion(tree: Tree, next: string) {
+  async updateProjectVersion(tree: Tree, specifier: string) {
     const clean = () => assert(!execFileSync('git', ['status', '--porcelain', '--', ...files], { encoding: 'utf8' }),
       'Commit or stash pending version file changes first')
     clean()
-    const { version, source, cargo, pkg, deps, node, binding } = manifests()
-    stable(next)
+    const { version, source, cargo, node, binding } = manifests()
+    const next = Version.parse(specifier)
     assert(semver.gt(next, version), 'Expected a stable version greater than ' + version)
     const dir = mkdtempSync(join(tmpdir(), 'litetok-release-'))
     try {
       execFileSync('git', ['checkout-index', '--all', '--prefix=' + dir + sep])
-      pkg.version = next
-      for (const name of crates) table(deps[name]).version = '=' + next
+      cargo.workspace.package.version = next
+      for (const name of crates) pin(cargo, name).version = '=' + next
       writeFileSync(join(dir, 'Cargo.toml'), source
         .replace('version = "' + version + '"', 'version = "' + next + '"')
         .replaceAll('version = "=' + version + '"', 'version = "=' + next + '"'))
