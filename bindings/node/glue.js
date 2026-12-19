@@ -2,6 +2,9 @@
 
 const PAGE = 1 << 16
 const ENCODE_INTO_MAX = 4 << 20
+// Short strings encode directly into WASM memory in JS, avoiding TextEncoder.encodeInto's
+// C++ boundary crossing and result object allocation.
+const SHORT_UTF8_MAX = 24
 // What the module returns in place of a count.
 const TOO_LONG = -1
 const EMPTY = -2
@@ -34,8 +37,8 @@ export function create(instance) {
   const decoder = new TextDecoder()
   const key = Symbol()
 
-  const bytes = (ptr, len) => new Uint8Array(wasm.memory.buffer, ptr, len)
   const checked = (n) => {
+    if (n >= 0) return n
     if (n === TOO_LONG) throw invalid('text is longer than the estimator accepts')
     if (n === EMPTY) throw invalid('expected a nonempty user message')
     return n
@@ -48,60 +51,120 @@ export function create(instance) {
   const head = (stateSize + 15) & ~15
   let slot = 0
   let size = 0
+  let textPtr = 0
+  let stateView = new Uint8Array(0)
+  let textView = new Uint8Array(0)
+  let activePrefix = null
+  let flushActive = () => {}
 
   function reserve(len) {
     const need = head + len
-    if (need <= size) return
-    const end = wasm.memory.buffer.byteLength
+    if (len <= textView.length && textView.length !== 0) return
+    const buf = wasm.memory.buffer
+    const end = buf.byteLength
     if (slot + size !== end) {
+      if (activePrefix !== null) {
+        stateView = new Uint8Array(buf, slot, stateSize)
+        flushActive()
+      }
       slot = end
       size = 0
     }
-    const pages = Math.ceil((need - size) / PAGE)
-    wasm.memory.grow(pages)
-    size += pages * PAGE
+    if (need > size) {
+      const pages = Math.ceil((need - size) / PAGE)
+      wasm.memory.grow(pages)
+      size += pages * PAGE
+    }
+    const next = wasm.memory.buffer
+    stateView = new Uint8Array(next, slot, stateSize)
+    textPtr = slot + head
+    textView = new Uint8Array(next, textPtr, size - head)
   }
 
-  // Calls `call(ptr, len)` with the text as UTF-8 in the module's memory. A JavaScript string
-  // needs at most three bytes per UTF-16 unit, so most strings encode straight into place. A
-  // longer one is encoded first, to reserve only the bytes it has.
-  function withText(text, call) {
-    let utf8 = text
-    if (!(text instanceof Uint8Array)) {
-      const most = string(text).length * 3
-      if (most <= ENCODE_INTO_MAX) {
-        reserve(most)
-        return call(slot + head, encoder.encodeInto(text, bytes(slot + head, most)).written)
+  // Writes `text` as UTF-8 into the module's memory at `textPtr` and returns its byte length.
+  // Short BMP strings encode directly in JS; longer strings use `encodeInto` in place up to
+  // `ENCODE_INTO_MAX`, and very long strings are encoded first to reserve only their exact length.
+  function writeText(text) {
+    if (typeof text === 'string') {
+      const n = text.length
+      if (n === 0) return 0
+      const most = n * 3
+      if (n <= SHORT_UTF8_MAX) {
+        if (most > textView.length) reserve(most)
+        const dst = textView
+        let pos = 0
+        for (let i = 0; i < n; i++) {
+          const c = text.charCodeAt(i)
+          if (c < 0x80) {
+            dst[pos++] = c
+          } else if (c < 0x800) {
+            dst[pos++] = 0xc0 | (c >> 6)
+            dst[pos++] = 0x80 | (c & 0x3f)
+          } else if (c < 0xd800 || c >= 0xe000) {
+            dst[pos++] = 0xe0 | (c >> 12)
+            dst[pos++] = 0x80 | ((c >> 6) & 0x3f)
+            dst[pos++] = 0x80 | (c & 0x3f)
+          } else {
+            return encoder.encodeInto(text, dst).written
+          }
+        }
+        return pos
       }
-      utf8 = encoder.encode(text)
+      if (most <= ENCODE_INTO_MAX) {
+        if (most > textView.length) reserve(most)
+        return encoder.encodeInto(text, textView).written
+      }
+      const utf8 = encoder.encode(text)
+      if (utf8.length > textView.length) reserve(utf8.length)
+      textView.set(utf8)
+      return utf8.length
     }
-    reserve(utf8.length)
-    bytes(slot + head, utf8.length).set(utf8)
-    return call(slot + head, utf8.length)
+    if (text instanceof Uint8Array) {
+      const n = text.length
+      if (n === 0) return 0
+      if (n > textView.length) reserve(n)
+      textView.set(text)
+      return n
+    }
+    throw new TypeError('expected a string or a Uint8Array')
   }
 
   // The lines `write(ptr, cap)` leaves in the text buffer. It returns their length, which is
   // more than `cap` when they did not fit.
   function lines(write) {
     reserve(1024)
-    let len = write(slot + head, size - head)
+    let len = write(textPtr, size - head)
     if (len > size - head) {
       reserve(len)
-      len = write(slot + head, size - head)
+      len = write(textPtr, size - head)
     }
-    return decoder
-      .decode(bytes(slot + head, len))
-      .split('\n')
-      .filter(Boolean)
+    return decoder.decode(textView.subarray(0, len)).split('\n').filter(Boolean)
   }
 
   const rows = lines(wasm.tokenizers).map((line) => line.split(' '))
   const names = rows.map(([name]) => name)
+  const nameIndex = new Map(names.map((name, i) => [name, i]))
   const models = lines(wasm.request_models)
+  const modelIndex = new Map(models.map((model, i) => [model, i]))
 
   // A checkpoint lives in JavaScript as its bytes, so it is garbage collected like any object.
+  // The most recently used checkpoint stays live in `slot` to avoid redundant copies across
+  // back-to-back `append` and `estimate` calls.
   class PrefixEstimate {
     #state
+
+    static {
+      flushActive = () => {
+        if (activePrefix !== null) {
+          if (activePrefix.#state === null) {
+            activePrefix.#state = stateView.slice()
+          } else {
+            activePrefix.#state.set(stateView)
+          }
+          activePrefix = null
+        }
+      }
+    }
 
     constructor(given, state) {
       if (given !== key) throw new TypeError('use Tokenizer.prefix()')
@@ -109,20 +172,30 @@ export function create(instance) {
     }
 
     append(suffix) {
-      withText(suffix, (ptr, len) => {
-        bytes(slot, stateSize).set(this.#state)
-        checked(wasm.prefix_append(slot, ptr, len))
-        this.#state.set(bytes(slot, stateSize))
-      })
+      const len = writeText(suffix)
+      if (activePrefix !== this) {
+        if (stateView.length === 0) reserve(0)
+        flushActive()
+        stateView.set(this.#state)
+        activePrefix = this
+      }
+      checked(wasm.prefix_append(slot, textPtr, len))
     }
 
     estimate() {
-      bytes(slot, stateSize).set(this.#state)
+      if (activePrefix !== this) {
+        if (stateView.length === 0) reserve(0)
+        flushActive()
+        stateView.set(this.#state)
+        activePrefix = this
+      }
       return wasm.prefix_estimate(slot)
     }
 
     fork() {
-      return new PrefixEstimate(key, this.#state.slice())
+      if (stateView.length === 0) reserve(0)
+      const src = activePrefix === this ? stateView : this.#state
+      return new PrefixEstimate(key, src.slice())
     }
   }
 
@@ -130,10 +203,11 @@ export function create(instance) {
     #index
 
     constructor(name) {
-      this.#index = names.indexOf(string(name))
-      if (this.#index < 0) {
+      const index = nameIndex.get(string(name))
+      if (index === undefined) {
         throw invalid(`unknown tokenizer ${debug(name)}; supported: ${names.join(', ')}`)
       }
+      this.#index = index
     }
 
     static fromName(name) {
@@ -153,13 +227,17 @@ export function create(instance) {
     }
 
     countEstimate(text) {
-      return checked(withText(text, (ptr, len) => wasm.count_estimate(this.#index, ptr, len)))
+      const len = writeText(text)
+      return checked(wasm.count_estimate(this.#index, textPtr, len))
     }
 
     prefix() {
-      reserve(0)
+      if (stateView.length === 0) reserve(0)
+      flushActive()
       wasm.prefix_new(this.#index, slot)
-      return new PrefixEstimate(key, bytes(slot, stateSize).slice())
+      const prefix = new PrefixEstimate(key, null)
+      activePrefix = prefix
+      return prefix
     }
   }
 
@@ -167,9 +245,10 @@ export function create(instance) {
     PrefixEstimate,
     Tokenizer,
     estimateSingleUser(model, text) {
-      const index = models.indexOf(string(model))
-      if (index < 0) throw invalid(`unknown single-user-message model ${debug(model)}`)
-      return checked(withText(text, (ptr, len) => wasm.estimate_single_user(index, ptr, len)))
+      const index = modelIndex.get(string(model))
+      if (index === undefined) throw invalid(`unknown single-user-message model ${debug(model)}`)
+      const len = writeText(text)
+      return checked(wasm.estimate_single_user(index, textPtr, len))
     },
     requestModels: () => [...models],
     tokenizers: () => [...names],

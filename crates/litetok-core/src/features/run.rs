@@ -28,12 +28,26 @@ impl RunSet {
             every_third: None,
         }
     }
-
-    #[inline(always)]
-    pub fn contains(&self, class: u8) -> bool {
-        self.first <= class && class <= self.last
-    }
 }
+
+pub(super) const NO_RUN: u8 = RUN_SETS.len() as u8;
+
+/// Which [`RUN_SETS`] entry each class belongs to, or [`NO_RUN`] if none.
+pub(super) const CLASS_RUN_SET: [u8; 32] = {
+    let mut table = [NO_RUN; 32];
+    let mut k = 0;
+    while k < RUN_SETS.len() {
+        let set = &RUN_SETS[k];
+        let mut c = set.first as usize;
+        while c <= set.last as usize {
+            assert!(table[c] == NO_RUN, "RUN_SETS must be mutually disjoint");
+            table[c] = k as u8;
+            c += 1;
+        }
+        k += 1;
+    }
+    table
+};
 
 pub(super) const RUN_SETS: [RunSet; 4] = [
     RunSet {
@@ -67,7 +81,3 @@ pub(super) const AFTERS: [After; 1] = [After {
     class: UPPER,
     before: LOWER,
 }];
-
-/// Classes `first..=last` are other scripts: a character of one begins a script run unless
-/// the character before it has the same class.
-pub(super) const SCRIPTS: (u8, u8) = (HAN, OTHER_BYTES);
