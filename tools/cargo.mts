@@ -29,6 +29,7 @@ const CRATE_ROLES: Record<string, CrateRole> = {
   'litetok-registry': { scope: 'scope:core', type: 'type:data', runtime: 'runtime:nostd' },
   'litetok-core': { scope: 'scope:core', type: 'type:core', runtime: 'runtime:nostd' },
   'litetok-runtime': { scope: 'scope:core', type: 'type:core', runtime: 'runtime:nostd' },
+  'litetok-ffi': { scope: 'scope:core', type: 'type:bridge', runtime: 'runtime:std' },
   'litetok-napi': { scope: 'scope:core', type: 'type:bridge', runtime: 'runtime:std' },
   'litetok-pyo3': { scope: 'scope:core', type: 'type:bridge', runtime: 'runtime:std' },
   litetok: { scope: 'scope:core', type: 'type:facade', runtime: 'runtime:std' },
