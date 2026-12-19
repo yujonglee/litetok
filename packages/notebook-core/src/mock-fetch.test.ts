@@ -6,7 +6,7 @@ import { mockFetch } from './mock-fetch.ts';
 const lengths = 'https://api.example.com/v1/lengths';
 
 const fetch = mockFetch({
-  [`POST ${lengths}`]: async request => Response.json({ length: (await request.text()).length }, { status: 201 }),
+  [`POST ${lengths}`]: async (request) => Response.json({ length: (await request.text()).length }, { status: 201 }),
   [`GET ${lengths}`]: () => Response.json({ length: 0 }),
 });
 
@@ -28,5 +28,8 @@ test('a request with no handler fails without reaching the network', async () =>
 
 test('a kernel made without a fetch has none to import', async () => {
   const outputs = await javascriptKernel({})(`import { fetch } from 'notebook';`);
-  assert.deepEqual(outputs.map(output => output.kind), ['error']);
+  assert.deepEqual(
+    outputs.map((output) => output.kind),
+    ['error'],
+  );
 });

@@ -13,8 +13,10 @@ const { positionals, values } = parseArgs({
 const [next] = positionals
 assert(next && positionals.length === 1 && !(values.write && values['dry-run']), 'Expected X.Y.Z [--write | --dry-run]')
 const { version: current } = manifests()
-assert(semver.valid(next) === next && !semver.prerelease(next) && semver.gt(next, current),
-  'Expected a stable version greater than ' + current)
+assert(
+  semver.valid(next) === next && !semver.prerelease(next) && semver.gt(next, current),
+  'Expected a stable version greater than ' + current,
+)
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 assert.equal(git('rev-parse', '--is-shallow-repository'), 'false', 'Fetch full history to preview release notes')
@@ -26,5 +28,5 @@ assert.equal(workspaceVersion, next)
 
 console.log('## ' + next + '\n\n' + (notes || 'No changes since ' + current))
 console.log('\nPyPI  litetok ' + next)
-console.log('npm   ' + names.map(name => name + '@' + next).join(', '))
-console.log('Rust  ' + crates.map(name => name + '@' + next).join(', '))
+console.log('npm   ' + names.map((name) => name + '@' + next).join(', '))
+console.log('Rust  ' + crates.map((name) => name + '@' + next).join(', '))

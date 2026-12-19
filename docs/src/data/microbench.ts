@@ -5,7 +5,7 @@ import { groupBenchmarks } from '../microbench.mjs';
 export const microbench = snapshot;
 export const sections = groupBenchmarks(snapshot.benchmarks);
 
-const byId = new Map(snapshot.benchmarks.map(row => [row.fullId, row]));
+const byId = new Map(snapshot.benchmarks.map((row) => [row.fullId, row]));
 
 function must(id: string) {
   const row = byId.get(id);
@@ -27,7 +27,7 @@ const shapes = [
 
 export const shapeThroughput: readonly Series[] = shapes.map(([shape, name]) => ({
   name,
-  values: ['1024', '16384'].map(size => must(`shapes/${shape}/${size}`).mbPerSecond!),
+  values: ['1024', '16384'].map((size) => must(`shapes/${shape}/${size}`).mbPerSecond!),
 }));
 
 export const highlights = [

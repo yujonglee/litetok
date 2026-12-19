@@ -27,15 +27,16 @@ function weightBytes(name: string, reportPath: string): number {
 
 const named = Object.entries(reports).map(([path, json]) => {
   const report = z.union([TokenizerReport, RequestReport]).parse(json);
-  const [kind, name] = 'tokenizer' in report ? (['tokenizer', report.tokenizer] as const) : (['request', report.model] as const);
+  const [kind, name] =
+    'tokenizer' in report ? (['tokenizer', report.tokenizer] as const) : (['request', report.model] as const);
   return { kind, name, bytes: weightBytes(name, path) };
 });
 
 const byName = (a: ModelSize, b: ModelSize) => a.name.localeCompare(b.name);
 
 export const modelSizes: readonly ModelSize[] = [
-  ...named.filter(model => model.kind === 'tokenizer').toSorted(byName),
-  ...named.filter(model => model.kind === 'request'),
+  ...named.filter((model) => model.kind === 'tokenizer').toSorted(byName),
+  ...named.filter((model) => model.kind === 'request'),
 ].map(({ name, bytes }) => ({ name, bytes }));
 
 export const totalModelBytes = modelSizes.reduce((sum, model) => sum + model.bytes, 0);

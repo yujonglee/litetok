@@ -5,9 +5,9 @@ const aliases = ['md', 'mdx'];
 export function rawMdx(file) {
   return {
     name: 'raw-mdx',
-    applyToEnvironment: environment => environment.name === 'client',
+    applyToEnvironment: (environment) => environment.name === 'client',
     configureServer(server) {
-      const paths = aliases.map(alias => server.config.base + alias);
+      const paths = aliases.map((alias) => server.config.base + alias);
       server.middlewares.use(async (req, res, next) => {
         if (!['GET', 'HEAD'].includes(req.method) || !paths.includes(req.url.split('?')[0])) {
           return next();

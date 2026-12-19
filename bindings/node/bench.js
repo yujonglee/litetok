@@ -10,18 +10,9 @@ import * as node from 'litetok/node'
 import * as wasm from 'litetok/wasm'
 
 const shapes = [
-  [
-    'ascii',
-    'The quick brown fox jumps over the lazy dog, 12345 times! function foo(bar) { return bar + 1; }\n',
-  ],
-  [
-    'latin1',
-    'Le café déjà vu coûte 12345 francs, señor! function foo(bar) { return bar + 1; } über naïve\n',
-  ],
-  [
-    'utf16',
-    'The quick brown fox, 12345 times! こんにちは世界。 function foo(bar) { return bar + 1; }\n',
-  ],
+  ['ascii', 'The quick brown fox jumps over the lazy dog, 12345 times! function foo(bar) { return bar + 1; }\n'],
+  ['latin1', 'Le café déjà vu coûte 12345 francs, señor! function foo(bar) { return bar + 1; } über naïve\n'],
+  ['utf16', 'The quick brown fox, 12345 times! こんにちは世界。 function foo(bar) { return bar + 1; }\n'],
 ]
 
 const sizes = [16, 1 << 10, 16 << 10]

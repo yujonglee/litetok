@@ -13,7 +13,13 @@ export default defineConfig({
   integrations: [react(), mdx({ processor: satteri({ mdastPlugins: [codeFences] }) })],
   build: { inlineStylesheets: 'always' },
   fonts: [
-    { ...latin, name: 'Geist Variable', cssVariable: '--font-geist', weights: ['100 900'], options: { package: '@fontsource-variable/geist' } },
+    {
+      ...latin,
+      name: 'Geist Variable',
+      cssVariable: '--font-geist',
+      weights: ['100 900'],
+      options: { package: '@fontsource-variable/geist' },
+    },
     {
       ...latin,
       name: 'Geist Mono Variable',

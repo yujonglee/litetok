@@ -3,7 +3,9 @@ import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
 
 function affected(file, ...filters) {
-  return JSON.parse(execFileSync('npx', ['nx', 'show', 'projects', '--affected', '--files=' + file, '--json', ...filters]))
+  return JSON.parse(
+    execFileSync('npx', ['nx', 'show', 'projects', '--affected', '--files=' + file, '--json', ...filters]),
+  )
 }
 
 test('a Python binding edit only selects the Python test target', () => {
