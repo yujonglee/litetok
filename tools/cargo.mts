@@ -154,6 +154,9 @@ export const createNodes: CreateNodes<CargoPluginOptions> = [
           if (pkg.name === 'litetok-bench') {
             testInputs.push('!{projectRoot}/gigatoken/**/*')
           }
+          if (pkg.name === 'litetok-train') {
+            testInputs.push('!{projectRoot}/scripts/**/*', '!{projectRoot}/data/corpus/**/*')
+          }
 
           project.targets = {
             [testTargetName]: {

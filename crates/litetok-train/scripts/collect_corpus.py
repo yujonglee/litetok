@@ -142,7 +142,7 @@ def build():
     output = []
     for domain, source, title, text in docs:
         rank = counts[domain]
-        fingerprint = " ".join(text.split()).casefold()
+        fingerprint = " ".join(text.split()).lower()
         if rank >= 96 or fingerprint in seen_docs:
             continue
         split = (
@@ -171,7 +171,7 @@ def build():
                     rows.append(("excerpt", text[start : start + size]))
         samples = []
         for kind, sample in rows:
-            key = " ".join(sample.split()).casefold()
+            key = " ".join(sample.split()).lower()
             if key and key not in seen_rows:
                 seen_rows.add(key)
                 samples.append([kind, sample])

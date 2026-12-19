@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from check_corpus import check
+from check_corpus import check, check_fixtures
 from collect_corpus import document_line
 
 
@@ -78,3 +78,26 @@ class CorpusTest(unittest.TestCase):
         self.train.unlink()
         with self.assertRaisesRegex(ValueError, "missing splits: train"):
             check(self.directory)
+
+    def test_fixtures_validation(self):
+        fixtures = self.directory / "fixtures.jsonl"
+        fixtures.write_text(
+            json.dumps({"split": "train", "tag": "en", "text": "hello"})
+            + "\n"
+            + json.dumps({"split": "legacy_short", "tag": "ws", "text": "   "})
+            + "\n",
+            encoding="utf-8",
+        )
+        check_fixtures(fixtures)
+
+        for bad in (
+            "\n",
+            json.dumps({"split": "unknown", "tag": "en", "text": "hi"}) + "\n",
+            json.dumps({"split": "train", "tag": " ", "text": "hi"}) + "\n",
+            json.dumps({"split": "train", "tag": "en", "text": 123}) + "\n",
+            json.dumps({"split": "train", "tag": "en", "text": "hi", "extra": 1}) + "\n",
+        ):
+            with self.subTest(bad=bad):
+                fixtures.write_text(bad, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, r"fixtures\.jsonl:1:"):
+                    check_fixtures(fixtures)
