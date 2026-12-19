@@ -52,10 +52,10 @@ fn map_error(err: binding::Error) -> LitetokStatus {
         binding::Error::Runtime(litetok_runtime::Error::UnknownTokenizer { .. }) => {
             LitetokStatus::UnknownTokenizer
         }
-        #[cfg(feature = "exact")]
-        binding::Error::Runtime(litetok_runtime::Error::ExactUnavailable { .. }) => {
-            LitetokStatus::ExactUnavailable
-        }
+        // `litetok-runtime`'s `exact` feature can be unified on by another workspace crate even
+        // when `litetok-ffi`'s `exact` feature is off.
+        #[allow(unreachable_patterns)]
+        binding::Error::Runtime(_) => LitetokStatus::ExactUnavailable,
         binding::Error::TextTooLong => LitetokStatus::TextTooLong,
         binding::Error::UnknownModel(_) => LitetokStatus::UnknownModel,
         binding::Error::EmptyMessage => LitetokStatus::EmptyMessage,
