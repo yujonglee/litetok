@@ -132,6 +132,26 @@ Nx reads workspace members and local dependencies from Cargo, including optional
 
 The crates.io dry run is `npx nx run litetok-workspace:package-crates`. The separate `publish-crates` target uploads the public crates. GitHub Actions handles PyPI and npm releases in [release.yml](.github/workflows/release.yml).
 
+## Prepare a release
+
+For a regular release, start a branch from the latest `main` with full Git history. Pick a stable version greater than the one in `[workspace.package]` in `Cargo.toml`. From the root, preview the change and the commit subjects since the current version was introduced.
+
+```sh
+npx nx run litetok-workspace:prepare-release 0.3.1 --output-style=static
+```
+
+The preview runs Cargo and npm in a temporary checkout. It lists the PyPI project and the six npm packages in publication order. Use the output to draft the release notes. Once the preview looks right, write the changes to the release branch.
+
+```sh
+npx nx run litetok-workspace:prepare-release 0.3.1 --output-style=static --write
+git diff -- Cargo.toml Cargo.lock bindings/node/package.json bindings/node/package-lock.json bindings/node/native.js
+npx nx run litetok-workspace:check
+```
+
+The command updates the workspace version and exact local pins, refreshes the Cargo lockfile, and updates the Node manifest, lockfile, and version checks in the generated native loader. Python inherits the workspace version through maturin. Neither mode commits, tags, or publishes anything.
+
+Open a PR with those five files. Review the build-only artifacts before merging. A version increase on `main` triggers [release.yml](.github/workflows/release.yml) to publish through the `release` environment. The first release at the existing version uses the separate PyPI-only dispatch and local npm bootstrap. Finish that setup before merging a regular version bump.
+
 ## Reproduce
 
 Measure native token-count CPU cost, throughput and request latency with the [Rust benchmark harness](crates/litetok-bench/README.md).
