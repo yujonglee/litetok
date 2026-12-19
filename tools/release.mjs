@@ -15,7 +15,8 @@ const { positionals, values } = parseArgs({
 const [next] = positionals
 assert(positionals.length === 1 && !(values.write && values['dry-run']), 'Expected X.Y.Z [--write | --dry-run]')
 
-const files = ['Cargo.toml', 'Cargo.lock', 'bindings/node/package.json', 'bindings/node/package-lock.json']
+const loader = 'bindings/node/native.js'
+const files = ['Cargo.toml', 'Cargo.lock', 'bindings/node/package.json', 'bindings/node/package-lock.json', loader]
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 assert(!git('status', '--porcelain', '--', ...files), 'Commit or stash pending version file changes first')
 
@@ -45,6 +46,13 @@ const dir = mkdtempSync(join(tmpdir(), 'litetok-release-'))
 try {
   git('checkout-index', '--all', '--prefix=' + dir + sep)
   writeFileSync(join(dir, 'Cargo.toml'), updated)
+  const binding = readFileSync(loader, 'utf8')
+  const versions = [...binding.matchAll(/bindingPackageVersion !== '([^']+)'/g)]
+  assert(versions.length && versions.every(match => match[1] === current), 'Regenerate the native loader before releasing')
+  const updatedBinding = binding
+    .replaceAll(`bindingPackageVersion !== '${current}'`, `bindingPackageVersion !== '${next}'`)
+    .replaceAll(`expected ${current} but got`, `expected ${next} but got`)
+  writeFileSync(join(dir, loader), updatedBinding)
   execFileSync('cargo', ['update', '--workspace', '--quiet'], { cwd: dir })
   execFileSync('npm', ['version', next, '--ignore-scripts', '--no-git-tag-version'], {
     cwd: join(dir, 'bindings/node'),

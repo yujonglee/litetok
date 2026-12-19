@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -35,7 +35,7 @@ test('preview lists all packages and leaves the checkout and tags unchanged', t 
 })
 
 test('writing updates inherited versions, exact pins, and both lockfiles together', t => {
-  const { run, next, release, read } = checkout(t)
+  const { dir, run, next, release, read } = checkout(t)
   const before = parse(read('Cargo.lock'))
   const head = run('git', 'rev-parse', 'HEAD')
   release(next, '--write')
@@ -53,6 +53,18 @@ test('writing updates inherited versions, exact pins, and both lockfiles togethe
   assert.equal(npm.packages[''].version, next)
   assert.equal(JSON.parse(read('bindings/node/package.json')).version, next)
   assert.equal(run('git', 'rev-parse', 'HEAD'), head)
+
+  for (const name of names.slice(0, -1)) {
+    const path = join(dir, 'bindings/node/node_modules', name)
+    mkdirSync(path, { recursive: true })
+    writeFileSync(join(path, 'package.json'), JSON.stringify({ name, version: next }))
+    writeFileSync(join(path, 'index.js'), 'exports.tokenizers = () => ["ready"]')
+  }
+  const loaded = run(process.execPath, '-e', `
+    process.env.NAPI_RS_ENFORCE_VERSION_CHECK = '1'
+    import('./bindings/node/native.js').then(binding => console.log(binding.tokenizers()[0]))
+  `)
+  assert.equal(loaded.trim(), 'ready')
 })
 
 test('invalid release requests and uncommitted version edits cannot be written over', t => {
