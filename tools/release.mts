@@ -2,21 +2,17 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
 import { releaseVersion } from 'nx/release'
-import semver from 'semver'
-import { crates, names } from '../.github/scripts/catalog.mts'
+import { crates, names, parseNextVersion } from '../.github/scripts/catalog.mts'
 import { manifests } from '../.github/scripts/manifests.mts'
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: { write: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
 })
-const [next] = positionals
-assert(next && positionals.length === 1 && !(values.write && values['dry-run']), 'Expected X.Y.Z [--write | --dry-run]')
+const [rawNext] = positionals
+assert(rawNext && positionals.length === 1 && !(values.write && values['dry-run']), 'Expected X.Y.Z [--write | --dry-run]')
 const { version: current } = manifests()
-assert(
-  semver.valid(next) === next && !semver.prerelease(next) && semver.gt(next, current),
-  'Expected a stable version greater than ' + current,
-)
+const next = parseNextVersion(rawNext, current)
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 assert.equal(git('rev-parse', '--is-shallow-repository'), 'false', 'Fetch full history to preview release notes')

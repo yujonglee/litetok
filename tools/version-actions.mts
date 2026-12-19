@@ -5,13 +5,12 @@ import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import type { Tree } from '@nx/devkit'
 import { VersionActions } from 'nx/release'
-import semver from 'semver'
 import { z } from 'zod'
-import { crates, Version } from '../.github/scripts/catalog.mts'
+import { crates, parseNextVersion } from '../.github/scripts/catalog.mts'
 import { files, loader, manifests, nodeManifest, pin } from '../.github/scripts/manifests.mts'
 
 export default class WorkspaceVersion extends VersionActions {
-  validManifestFilenames = ['Cargo.toml']
+  validManifestFilenames = ['Cargo.toml', 'package.json']
   override excludeManifestsFromFormatting = true
 
   async readCurrentVersionFromSourceManifest() {
@@ -29,15 +28,19 @@ export default class WorkspaceVersion extends VersionActions {
   }
 
   async updateProjectVersion(tree: Tree, specifier: string) {
+    const { version, source, cargo, node, binding } = manifests()
+    const next = parseNextVersion(specifier, version)
+    const stagedCargo = tree.exists('Cargo.toml') ? tree.read('Cargo.toml', 'utf8') : null
+    if (stagedCargo?.includes(`[workspace.package]\nversion = "${next}"`)) {
+      return []
+    }
+
     const clean = () =>
       assert(
         !execFileSync('git', ['status', '--porcelain', '--', ...files], { encoding: 'utf8' }),
         'Commit or stash pending version file changes first',
       )
     clean()
-    const { version, source, cargo, node, binding } = manifests()
-    const next = Version.parse(specifier)
-    assert(semver.gt(next, version), 'Expected a stable version greater than ' + version)
     const dir = mkdtempSync(join(tmpdir(), 'litetok-release-'))
     try {
       execFileSync('git', ['checkout-index', '--all', '--prefix=' + dir + sep])
@@ -46,7 +49,7 @@ export default class WorkspaceVersion extends VersionActions {
       writeFileSync(
         join(dir, 'Cargo.toml'),
         source
-          .replace('version = "' + version + '"', 'version = "' + next + '"')
+          .replace('[workspace.package]\nversion = "' + version + '"', '[workspace.package]\nversion = "' + next + '"')
           .replaceAll('version = "=' + version + '"', 'version = "=' + next + '"'),
       )
       writeFileSync(

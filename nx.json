@@ -90,7 +90,7 @@
     "clean": { "cache": false }
   },
   "release": {
-    "projects": ["litetok-workspace"],
+    "projects": ["tag:release:crates", "tag:release:npm", "tag:release:pypi"],
     "projectsRelationship": "fixed",
     "releaseTag": { "pattern": "v{version}" },
     "version": {

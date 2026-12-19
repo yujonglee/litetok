@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { crates } from '../.github/scripts/catalog.mts'
 
 function nxJson(...args) {
   return JSON.parse(execFileSync('npx', ['nx', ...args, '--json'], { encoding: 'utf8' }))
@@ -68,4 +69,9 @@ test('inter-crate Cargo dependencies are static edges in the project graph', () 
   assert(coreEdge, 'expected litetok-runtime -> litetok-core edge')
   assert.equal(coreEdge.type, 'static')
   assert.deepEqual(graph.nodes['litetok-runtime'].data.implicitDependencies ?? [], [])
+})
+
+test('tag:release:crates matches the release catalog crate list', () => {
+  const tagged = nxJson('show', 'projects', '--projects=tag:release:crates')
+  assert.deepEqual(new Set(tagged), new Set(crates))
 })
