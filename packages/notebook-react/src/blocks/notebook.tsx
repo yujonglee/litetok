@@ -8,7 +8,7 @@ export function Root({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="notebook"
-      className={cn('flex h-dvh flex-col overflow-hidden bg-background text-foreground', className)}
+      className={cn('group/notebook flex h-dvh flex-col overflow-hidden bg-background text-foreground', className)}
       {...props}
     />
   );
@@ -174,7 +174,7 @@ export function Panel({ open = true, className, ...props }: PanelProps) {
       data-state={open ? 'open' : 'closed'}
       hidden={!open}
       className={cn(
-        'flex min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground max-md:max-h-[45dvh] md:w-80 md:rounded-3xl',
+        'flex min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground max-md:max-h-[45dvh] max-md:group-has-[[data-slot=notebook-drawer][data-state=open]]/notebook:max-h-[26dvh] md:w-80 md:rounded-3xl',
         className,
       )}
       {...props}
@@ -264,7 +264,7 @@ export function Drawer({ open = true, className, ...props }: DrawerProps) {
       data-state={open ? 'open' : 'closed'}
       hidden={!open}
       className={cn(
-        'mx-2 mb-1.5 flex max-h-[38dvh] min-h-32 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground sm:mx-4 sm:mb-2 sm:max-h-64 sm:min-h-40',
+        'mx-2 mb-1.5 flex max-h-[38dvh] min-h-32 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground max-md:group-has-[[data-slot=notebook-panel][data-state=open]]/notebook:max-h-[24dvh] max-md:group-has-[[data-slot=notebook-panel][data-state=open]]/notebook:min-h-24 sm:mx-4 sm:mb-2 sm:max-h-64 sm:min-h-40',
         className,
       )}
       {...props}
