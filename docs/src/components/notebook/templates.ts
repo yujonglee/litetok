@@ -24,13 +24,13 @@ export const codeTemplates: readonly CodeTemplate[] = [
     id: 'endpoints',
     label: 'Mocked provider fetch',
     description: 'Call local Anthropic & OpenAI count endpoints',
-    code: `import { fetch } from 'notebook';\nimport { requestModels } from 'litetok';\n\nconst [model] = requestModels();\nconst res = await fetch('https://api.anthropic.com/v1/messages/count_tokens', {\n  method: 'POST',\n  body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Hello from litetok!' }] }),\n});\nawait res.json();`,
+    code: `import { postJson } from 'notebook';\nimport { requestModels } from 'litetok';\n\nconst [model] = requestModels();\nawait postJson('https://api.anthropic.com/v1/messages/count_tokens', {\n  model,\n  messages: [{ role: 'user', content: 'Hello from litetok!' }],\n});`,
   },
   {
     id: 'bench',
     label: 'Benchmark table query',
     description: 'Filter or re-sort held-out benchmark passages',
-    code: `import { table } from 'notebook';\nimport { passages } from './data/bench';\n\ntable({\n  caption: 'Sorted by replay ms/MB',\n  columns: ['counter', 'first pass ms/MB', 'replay ms/MB'],\n  rows: [...passages]\n    .sort((a, b) => a.replayMsPerMB - b.replayMsPerMB)\n    .map(row => [row.label, row.firstPassMsPerMB.toFixed(2), row.replayMsPerMB.toFixed(2)]),\n});`,
+    code: `import { fmt, table } from 'notebook';\nimport { passages } from './data/bench';\n\ntable({\n  caption: 'Sorted by replay ms/MB',\n  data: passages,\n  sortBy: 'replayMsPerMB',\n  columns: [\n    { label: 'counter', value: 'label' },\n    { label: 'first pass ms/MB', value: 'firstPassMsPerMB', format: fmt.fixed(2) },\n    { label: 'replay ms/MB', value: 'replayMsPerMB', format: fmt.fixed(2) },\n  ],\n});`,
   },
   {
     id: 'blank',
@@ -61,7 +61,7 @@ export const codeSnippets: readonly CodeSnippet[] = [
     title: 'Compare all tokenizers (JS/TS)',
     lang: 'ts',
     runnable: true,
-    code: `import { table } from 'notebook';\nimport { Tokenizer, tokenizers } from 'litetok';\n\nconst text = 'One scan, 26 features, 104 bytes per tokenizer.';\ntable({\n  caption: 'Estimated tokens across compiled-in tokenizers',\n  columns: ['tokenizer', 'family', 'estimate'],\n  rows: tokenizers().map(name => {\n    const t = new Tokenizer(name);\n    return [name, t.family, String(t.countEstimate(text))];\n  }),\n});`,
+    code: `import { table } from 'notebook';\nimport { Tokenizer, tokenizers } from 'litetok';\n\nconst text = 'One scan, 26 features, 104 bytes per tokenizer.';\ntable({\n  caption: 'Estimated tokens across compiled-in tokenizers',\n  data: tokenizers().map(name => new Tokenizer(name)),\n  columns: [\n    { label: 'tokenizer', value: 'name' },\n    'family',\n    { label: 'estimate', value: t => t.countEstimate(text) },\n  ],\n});`,
   },
   {
     id: 'js-prefix',
@@ -88,7 +88,7 @@ export const codeSnippets: readonly CodeSnippet[] = [
 
 export const kernelModules: readonly KernelModuleInfo[] = [
   { name: 'litetok', exports: ['Tokenizer', 'PrefixEstimate', 'estimateSingleUser', 'requestModels', 'tokenizers'] },
-  { name: 'notebook', exports: ['table', 'lineChart', 'barChart', 'fetch'] },
+  { name: 'notebook', exports: ['table', 'lineChart', 'barChart', 'fmt', 'fetch', 'postJson'] },
   {
     name: './data/bench',
     exports: ['bench', 'passages', 'firstPassCpu', 'reuseThroughput', 'growingTime', 'loadRows'],
@@ -97,7 +97,6 @@ export const kernelModules: readonly KernelModuleInfo[] = [
   { name: './data/models', exports: ['modelSizes', 'totalModelBytes'] },
   { name: './data/reports', exports: ['tokenizerReports', 'requestReports'] },
   { name: './data/size', exports: ['packageSize', 'packages'] },
-  { name: './lib/format', exports: ['byteLimit', 'duration', 'fileSize', 'number'] },
 ];
 
 export const datasetFiles = [

@@ -100,19 +100,21 @@ On the first pass, litetok used **{number(litetokPassage.firstPassMsPerMB, 2)} m
 </ProseCell>
 
 ```ts cell id=speed-table
-import { table } from 'notebook';
+import { fmt, table } from 'notebook';
 import { passages } from './data/bench';
-
-const fastest = Math.min(...passages.map(row => row.firstPassMsPerMB));
 
 table({
   caption: 'CPU milliseconds per MB on held-out passages',
-  columns: ['counter', 'first pass ms/MB', 'replay ms/MB'],
-  rows: passages.map(row => [
-    row.firstPassMsPerMB === fastest ? { text: row.label, tone: 'primary' } : row.label,
-    row.firstPassMsPerMB.toFixed(2),
-    row.replayMsPerMB.toFixed(2),
-  ]),
+  data: passages,
+  columns: [
+    {
+      label: 'counter',
+      value: 'label',
+      tone: (row, { min }) => row.firstPassMsPerMB === min('firstPassMsPerMB') && 'primary',
+    },
+    { label: 'first pass ms/MB', value: 'firstPassMsPerMB', format: fmt.fixed(2) },
+    { label: 'replay ms/MB', value: 'replayMsPerMB', format: fmt.fixed(2) },
+  ],
 });
 ```
 
@@ -127,14 +129,14 @@ At {byteLimit(bench.protocol.cacheBytes)}, litetok used **{number(firstPassAtCac
 </ProseCell>
 
 ```ts cell id=first-pass-chart
-import { lineChart } from 'notebook';
+import { fmt, lineChart } from 'notebook';
 import { bench, firstPassCpu } from './data/bench';
-import { byteLimit } from './lib/format';
 
 lineChart({
   title: 'First-pass process CPU by prompt size',
   unit: 'ms/MB',
-  labels: bench.protocol.sizes.map(bytes => byteLimit(bytes)),
+  labels: bench.protocol.sizes,
+  labelFormat: fmt.byteLimit,
   series: firstPassCpu,
 });
 ```
@@ -172,19 +174,18 @@ All engines receive the same complete prompts. Every call starts on a fresh thre
 </ProseCell>
 
 ```ts cell id=request-local-table
-import { table } from 'notebook';
+import { fmt, table } from 'notebook';
 import { bench, engineLabels } from './data/bench';
-import { byteLimit, number } from './lib/format';
 
 table({
   caption: 'Median wall time per request with request-local caches',
-  columns: ['counter', 'prompt limit', 'counting µs', 'with setup & teardown µs'],
-  rows: bench.requestLocal.samples.map(sample => [
-    engineLabels[sample.engine],
-    byteLimit(sample.max_bytes),
-    number(sample.median_count_us, 2),
-    number(sample.median_lifecycle_us, 2),
-  ]),
+  data: bench.requestLocal.samples,
+  columns: [
+    { label: 'counter', value: sample => engineLabels[sample.engine] },
+    { label: 'prompt limit', value: 'max_bytes', format: fmt.byteLimit },
+    { label: 'counting µs', value: 'median_count_us', format: fmt.number(2) },
+    { label: 'with setup & teardown µs', value: 'median_lifecycle_us', format: fmt.number(2) },
+  ],
 });
 ```
 
@@ -207,7 +208,8 @@ import { bench, growingTime } from './data/bench';
 lineChart({
   title: 'Cumulative counting time by conversation length',
   unit: 'ms',
-  labels: bench.growing.turns.map(turns => (turns === 1 ? '1 turn' : `${turns} turns`)),
+  labels: bench.growing.turns,
+  labelFormat: turns => (turns === 1 ? '1 turn' : `${turns} turns`),
   series: growingTime,
 });
 ```
@@ -223,20 +225,19 @@ At {number(peakLoad.rps)} offered requests/s, p99 was **{number(peakLoad.control
 </ProseCell>
 
 ```ts cell id=load-table
-import { table } from 'notebook';
+import { fmt, table } from 'notebook';
 import { loadRows } from './data/bench';
-import { number } from './lib/format';
 
 table({
   caption: 'Request throughput, process CPU, and p99 latency under scheduled load',
-  columns: ['counter', 'offered req/s', 'completed req/s', 'CPU', 'p99 latency'],
-  rows: loadRows.map(row => [
-    row.counter === 'litetok' ? { text: row.label, tone: 'primary' } : row.label,
-    number(row.rps),
-    number(row.completedRps, 0),
-    `${number(row.cpuPercent)}%`,
-    `${number(row.p99Ms, 2)} ms`,
-  ]),
+  data: loadRows,
+  columns: [
+    { label: 'counter', value: 'label', tone: row => row.counter === 'litetok' && 'primary' },
+    { label: 'offered req/s', value: 'rps', format: fmt.number() },
+    { label: 'completed req/s', value: 'completedRps', format: fmt.number(0) },
+    { label: 'CPU', value: 'cpuPercent', format: fmt.unit('%') },
+    { label: 'p99 latency', value: 'p99Ms', format: fmt.unit('ms', 2) },
+  ],
 });
 ```
 
@@ -251,9 +252,8 @@ At 16 KiB, pure ASCII reached **{number(shapes16k.ascii.mbPerSecond, 0)} MB/s** 
 </ProseCell>
 
 ```ts cell id=microbench-chart
-import { lineChart, table } from 'notebook';
+import { fmt, lineChart, table } from 'notebook';
 import { highlights, microbench, sections, shapeThroughput } from './data/microbench';
-import { duration, number } from './lib/format';
 
 [
   lineChart({
@@ -264,23 +264,25 @@ import { duration, number } from './lib/format';
   }),
   table({
     caption: 'Key API microbenchmark medians',
-    columns: ['benchmark', 'median', 'MB/s'],
-    rows: highlights.map(({ label, row }) => [
-      label,
-      duration(row.medianNs),
-      row.mbPerSecond == null ? '—' : number(row.mbPerSecond, 1),
-    ]),
+    data: highlights,
+    columns: [
+      { label: 'benchmark', value: 'label' },
+      { label: 'median', value: ({ row }) => row.medianNs, format: fmt.duration },
+      { label: 'MB/s', value: ({ row }) => row.mbPerSecond, format: fmt.number(1) },
+    ],
   }),
   table({
     caption: `All ${microbench.benchmarks.length} microbenchmarks`,
-    columns: ['benchmark ID', 'group', 'median', 'MB/s', 'ms/MB'],
-    rows: sections.flatMap(section => section.rows.map(row => [
-      row.fullId,
-      section.title,
-      duration(row.medianNs),
-      section.throughput ? number(row.mbPerSecond, 1) : '—',
-      section.throughput ? number(row.msPerMB, 2) : '—',
-    ])),
+    data: sections.flatMap(section =>
+      section.rows.map(row => ({ ...row, group: section.title, throughput: section.throughput })),
+    ),
+    columns: [
+      { label: 'benchmark ID', value: 'fullId' },
+      'group',
+      { label: 'median', value: 'medianNs', format: fmt.duration },
+      { label: 'MB/s', value: row => (row.throughput ? row.mbPerSecond : null), format: fmt.number(1) },
+      { label: 'ms/MB', value: row => (row.throughput ? row.msPerMB : null), format: fmt.number(2) },
+    ],
     collapsed: true,
   }),
 ];
@@ -301,22 +303,20 @@ For {bench.tokenizer}, the mean error was **{number(100 * selectedReport.test.al
 </ProseCell>
 
 ```ts cell id=accuracy-table
-import { table } from 'notebook';
+import { fmt, table } from 'notebook';
 import { tokenizerReports } from './data/reports';
-
-const percent = value => `${(100 * value).toFixed(2)}%`;
 
 table({
   caption: 'Mean absolute percentage error on held-out text, litetok against characters divided by four',
-  columns: ['tokenizer', 'short', 'medium', 'long', 'all', 'chars ÷ 4'],
-  rows: tokenizerReports.map(report => [
-    report.tokenizer,
-    percent(report.test.short.mape),
-    percent(report.test.medium.mape),
-    percent(report.test.long.mape),
-    { text: percent(report.test.all.mape), tone: 'primary' },
-    { text: percent(report.test_chars_per_4.all.mape), tone: 'subtle' },
-  ]),
+  data: tokenizerReports,
+  columns: [
+    'tokenizer',
+    { label: 'short', value: r => r.test.short.mape, format: fmt.percent(2) },
+    { label: 'medium', value: r => r.test.medium.mape, format: fmt.percent(2) },
+    { label: 'long', value: r => r.test.long.mape, format: fmt.percent(2) },
+    { label: 'all', value: r => r.test.all.mape, format: fmt.percent(2), tone: 'primary' },
+    { label: 'chars ÷ 4', value: r => r.test_chars_per_4.all.mape, format: fmt.percent(2), tone: 'subtle' },
+  ],
 });
 ```
 
@@ -324,25 +324,24 @@ table({
 
 ## Counting through a provider endpoint
 
-[Claude](https://platform.claude.com/docs/en/build-with-claude/token-counting) and [OpenAI](https://developers.openai.com/api/docs/guides/token-counting) each count a request's input tokens over the network. In this notebook, `fetch` comes from `notebook` and never leaves the page. It answers both endpoints with litetok's estimates, so the cell shows the request shapes and not the providers' own counts.
+[Claude](https://platform.claude.com/docs/en/build-with-claude/token-counting) and [OpenAI](https://developers.openai.com/api/docs/guides/token-counting) each count a request's input tokens over the network. In this notebook, `fetch` and `postJson` come from `notebook` and never leave the page. They answer both endpoints with litetok's estimates, so the cell shows the request shapes and not the providers' own counts.
 
 The Claude answer is the estimate for a whole request with one user message. The OpenAI answer is the text alone under o200k_base, whichever model is named, without the tokens that frame a message.
 
 </ProseCell>
 
 ```ts cell id=provider-endpoints-table
-import { fetch, table } from 'notebook';
+import { postJson, table } from 'notebook';
 import { requestModels } from 'litetok';
 
 const text = 'Summarize this paragraph.';
-const post = (url, body) => fetch(url, { method: 'POST', body: JSON.stringify(body) }).then(response => response.json());
-
 const [claudeModel] = requestModels();
-const claude = await post('https://api.anthropic.com/v1/messages/count_tokens', {
+
+const claude = await postJson('https://api.anthropic.com/v1/messages/count_tokens', {
   model: claudeModel,
   messages: [{ role: 'user', content: text }],
 });
-const openai = await post('https://api.openai.com/v1/responses/input_tokens', {
+const openai = await postJson('https://api.openai.com/v1/responses/input_tokens', {
   model: 'gpt-6.3-astra',
   input: text,
 });
@@ -351,8 +350,8 @@ table({
   caption: 'Input tokens answered by the mocked count endpoints',
   columns: ['endpoint', 'model', 'input_tokens'],
   rows: [
-    ['POST /v1/messages/count_tokens', claudeModel, String(claude.input_tokens)],
-    ['POST /v1/responses/input_tokens', 'gpt-6.3-astra', String(openai.input_tokens)],
+    ['POST /v1/messages/count_tokens', claudeModel, claude.input_tokens],
+    ['POST /v1/responses/input_tokens', 'gpt-6.3-astra', openai.input_tokens],
   ],
 });
 ```
@@ -366,14 +365,16 @@ Uncompressed inference data: 26 weights per tokenizer, with no shared lookup tab
 </ProseCell>
 
 ```ts cell id=model-size-table
-import { table } from 'notebook';
+import { fmt, table } from 'notebook';
 import { modelSizes } from './data/models';
-import { number } from './lib/format';
 
 table({
   caption: 'Model size by tokenizer',
-  columns: ['tokenizer', 'model'],
-  rows: modelSizes.map(model => [model.name, `${number(model.bytes)} B`]),
+  data: modelSizes,
+  columns: [
+    { label: 'tokenizer', value: 'name' },
+    { label: 'model', value: 'bytes', format: fmt.unit('B', 0) },
+  ],
 });
 ```
 
@@ -388,33 +389,32 @@ The WASM module inside the npm package is **{fileSize(packageSize.artifactBytes.
 </ProseCell>
 
 ```ts cell id=package-size-chart
-import { barChart, table } from 'notebook';
+import { barChart, fmt, table } from 'notebook';
 import { packages } from './data/size';
-import { number } from './lib/format';
 
 const metric = 'downloadBytes';
-const rows = [...packages].sort((a, b) => a[metric] - b[metric]);
 
 [
   barChart({
     title: metric === 'downloadBytes' ? 'Download size' : 'Installed size',
     unit: 'KiB',
     scale: 'log',
-    bars: rows.map(item => ({
-      label: item.label,
-      value: item[metric] / 1024,
-      group: item.isLitetok ? 'litetok' : 'other packages',
-    })),
+    data: packages,
+    label: 'label',
+    value: item => item[metric] / 1024,
+    group: item => (item.isLitetok ? 'litetok' : 'other packages'),
+    sort: 'asc',
   }),
   table({
     caption: 'Package sizes including dependencies',
-    columns: ['package', 'version', 'download (B)', 'installed (B)'],
-    rows: rows.map(item => [
-      item.isLitetok ? { text: item.label, tone: 'primary' } : item.label,
-      item.version,
-      number(item.downloadBytes),
-      number(item.installedBytes),
-    ]),
+    data: packages,
+    sortBy: metric,
+    columns: [
+      { label: 'package', value: 'label', tone: item => item.isLitetok && 'primary' },
+      'version',
+      { label: 'download (B)', value: 'downloadBytes', format: fmt.number(0) },
+      { label: 'installed (B)', value: 'installedBytes', format: fmt.number(0) },
+    ],
     collapsed: true,
   }),
 ];

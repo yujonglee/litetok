@@ -112,3 +112,122 @@ test('an object that only looks like a chart description stays a plain result', 
   assert.equal(outputs.length, 1);
   assert.equal(outputs[0]?.kind, 'result');
 });
+
+test('declarative table supports data, columns, fmt, sortBy, null fallback, and context tones', async () => {
+  const outputs = await run(`import { fmt, table } from 'notebook';
+
+const data = [
+  { name: 'beta', ms: 2.5, rate: null, ratio: 0.1234 },
+  { name: 'alpha', ms: 1.2, rate: 420.5, ratio: 0.0456 },
+];
+
+table({
+  caption: 'Declarative metrics',
+  data,
+  sortBy: 'ms',
+  columns: [
+    { label: 'engine', value: 'name', tone: (row, { min }) => row.ms === min('ms') && 'primary' },
+    { label: 'latency', value: 'ms', format: fmt.unit('ms', 2) },
+    { label: 'throughput', value: 'rate', format: fmt.number(0) },
+    { label: 'error', value: 'ratio', format: fmt.percent(1), tone: 'subtle' },
+  ],
+});`);
+  assert.deepEqual(outputs, [
+    {
+      kind: 'display',
+      display: {
+        type: 'table',
+        caption: 'Declarative metrics',
+        columns: ['engine', 'latency', 'throughput', 'error'],
+        rows: [
+          [{ text: 'alpha', tone: 'primary' }, '1.2 ms', '421', { text: '4.6%', tone: 'subtle' }],
+          ['beta', '2.5 ms', '—', { text: '12.3%', tone: 'subtle' }],
+        ],
+      },
+    },
+  ]);
+});
+
+test('matrix table coerces numbers and nullish cells', async () => {
+  const outputs = await run(`import { table } from 'notebook';
+
+table({
+  caption: 'Counts',
+  columns: ['item', 'count', 'note'],
+  rows: [['a', 42, null]],
+});`);
+  assert.deepEqual(outputs, [
+    {
+      kind: 'display',
+      display: {
+        type: 'table',
+        caption: 'Counts',
+        columns: ['item', 'count', 'note'],
+        rows: [['a', '42', '—']],
+      },
+    },
+  ]);
+});
+
+test('declarative barChart and lineChart labelFormat normalize to standard displays', async () => {
+  const outputs = await run(`import { barChart, fmt, lineChart } from 'notebook';
+
+[
+  barChart({
+    title: 'Sizes',
+    unit: 'KiB',
+    scale: 'log',
+    data: [
+      { label: 'big', bytes: 4096, mine: false },
+      { label: 'small', bytes: 1024, mine: true },
+    ],
+    label: 'label',
+    value: item => item.bytes / 1024,
+    group: item => (item.mine ? 'mine' : 'other'),
+    sort: 'asc',
+  }),
+  lineChart({
+    title: 'By size',
+    unit: 'ms',
+    labels: [512, 2048],
+    labelFormat: fmt.byteLimit,
+    series: [{ name: 'a', values: [1, 2] }],
+  }),
+];`);
+  assert.deepEqual(outputs, [
+    {
+      kind: 'display',
+      display: {
+        type: 'bar-chart',
+        title: 'Sizes',
+        unit: 'KiB',
+        scale: 'log',
+        bars: [
+          { label: 'small', value: 1, group: 'mine' },
+          { label: 'big', value: 4, group: 'other' },
+        ],
+      },
+    },
+    {
+      kind: 'display',
+      display: {
+        type: 'line-chart',
+        title: 'By size',
+        unit: 'ms',
+        labels: ['512 B', '2 KiB'],
+        series: [{ name: 'a', values: [1, 2] }],
+      },
+    },
+  ]);
+});
+
+test('javascriptKernel options allow extending notebook exports without dropping built-ins', async () => {
+  const custom = javascriptKernel({
+    modules: { shapes },
+    notebook: { double: (n: number) => n * 2 },
+  });
+  const outputs = await custom(`import { double, fmt } from 'notebook';
+import { Square } from 'shapes';
+fmt.unit('cm²', 0)(double(new Square(3).area()));`);
+  assert.deepEqual(outputs, [{ kind: 'result', text: '"18 cm²"' }]);
+});
