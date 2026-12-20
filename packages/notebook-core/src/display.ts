@@ -29,15 +29,39 @@ export type CellTone = 'primary' | 'subtle';
 export type ToneResult = CellTone | false | null | undefined;
 export type TableCell = string | { readonly text: string; readonly tone: CellTone };
 
+export interface TableInteractiveOptions {
+  readonly filterable?: boolean;
+  readonly sortable?: boolean;
+  readonly rowsPerPage?: number;
+}
+
 export interface Table {
   readonly type: 'table';
   readonly caption: string;
   readonly columns: readonly string[];
   readonly rows: readonly (readonly TableCell[])[];
   readonly collapsed?: boolean;
+  readonly interactive?: TableInteractiveOptions;
 }
 
-export type Display = LineChart | BarChart | Table;
+export interface TabPanel {
+  readonly label: string;
+  readonly items: readonly Display[];
+}
+
+export interface TabsDisplay {
+  readonly type: 'tabs';
+  readonly tabs: readonly TabPanel[];
+  readonly defaultIndex?: number;
+}
+
+export interface GridDisplay {
+  readonly type: 'grid';
+  readonly columns: 1 | 2 | 3 | 4;
+  readonly items: readonly (readonly Display[])[];
+}
+
+export type Display = LineChart | BarChart | Table | TabsDisplay | GridDisplay;
 
 export type Accessor<T, V = unknown> = (keyof T & string) | ((row: T) => V);
 export type SortOrder = 'asc' | 'desc';
@@ -113,6 +137,33 @@ export interface DataTableSpec<T> {
 }
 
 export type TableSpec<T = Record<string, unknown>> = MatrixTableSpec | DataTableSpec<T>;
+
+export type DataTableOptions = {
+  readonly filterable?: boolean;
+  readonly sortable?: boolean;
+  readonly rowsPerPage?: number;
+  readonly includeIndex?: boolean;
+};
+
+export type InteractiveTableSpec<T = Record<string, unknown>> = TableSpec<T> & DataTableOptions;
+
+export type DisplayContent = Display | readonly Display[];
+
+export interface TabEntry {
+  readonly label: string;
+  readonly content: DisplayContent;
+}
+
+export type TabsSpec =
+  | readonly TabEntry[]
+  | Readonly<Record<string, DisplayContent>>
+  | { readonly tabs: readonly TabEntry[]; readonly defaultIndex?: number };
+
+export type GridColumns = 1 | 2 | 3 | 4;
+
+export type GridSpec =
+  | readonly DisplayContent[]
+  | { readonly columns?: GridColumns; readonly items: readonly DisplayContent[] };
 
 const DEFAULT_EMPTY = '—';
 const displays = new WeakSet<object>();
@@ -255,10 +306,76 @@ function buildTable<T = Record<string, unknown>>(spec: TableSpec<T>): Table {
   });
 }
 
+function buildDataTable<T = Record<string, unknown>>(spec: InteractiveTableSpec<T>): Table {
+  const base = buildTable(spec);
+  const columns = spec.includeIndex ? ['#', ...base.columns] : base.columns;
+  const rows = spec.includeIndex
+    ? base.rows.map((row, index) => [{ text: String(index), tone: 'subtle' as const }, ...row])
+    : base.rows;
+  const rowsPerPage = spec.rowsPerPage === undefined ? 25 : spec.rowsPerPage > 0 ? spec.rowsPerPage : undefined;
+  return declare({
+    ...base,
+    columns,
+    rows,
+    interactive: {
+      filterable: spec.filterable ?? true,
+      sortable: spec.sortable ?? true,
+      ...(rowsPerPage !== undefined ? { rowsPerPage } : {}),
+    },
+  });
+}
+
+function toDisplayList(content: DisplayContent): readonly Display[] {
+  const list = Array.isArray(content) ? content : [content];
+  if (!list.every(isDisplay)) {
+    throw new TypeError('widget content must be a notebook display (table, chart, or widget)');
+  }
+  return list;
+}
+
+function buildTabs(spec: TabsSpec): TabsDisplay {
+  let entries: readonly TabEntry[];
+  let defaultIndex: number | undefined;
+  if (Array.isArray(spec)) {
+    entries = spec;
+  } else if ('tabs' in spec && Array.isArray(spec.tabs)) {
+    entries = spec.tabs;
+    defaultIndex = typeof spec.defaultIndex === 'number' ? spec.defaultIndex : undefined;
+  } else {
+    entries = Object.entries(spec as Readonly<Record<string, DisplayContent>>).map(([label, content]) => ({
+      label,
+      content,
+    }));
+  }
+  return declare({
+    type: 'tabs',
+    tabs: entries.map((entry) => ({ label: entry.label, items: toDisplayList(entry.content) })),
+    ...(defaultIndex !== undefined ? { defaultIndex } : {}),
+  });
+}
+
+function buildGrid(spec: GridSpec, options?: { readonly columns?: GridColumns }): GridDisplay {
+  const isObject = !Array.isArray(spec) && 'items' in spec;
+  const items = isObject ? spec.items : spec;
+  const columns = (isObject ? spec.columns : options?.columns) ?? 2;
+  return declare({
+    type: 'grid',
+    columns,
+    items: items.map(toDisplayList),
+  });
+}
+
+export const widgets = {
+  tabs: buildTabs,
+  grid: buildGrid,
+} as const;
+
 // What a cell imports from 'notebook'. Each function only describes an output: the notebook
 // draws it, so a cell that returns one stays plain data.
 export const notebook = {
   lineChart: buildLineChart,
   barChart: buildBarChart,
   table: buildTable,
+  dataTable: buildDataTable,
+  widgets,
 };

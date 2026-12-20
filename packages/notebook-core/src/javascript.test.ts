@@ -261,6 +261,92 @@ table({
   ]);
 });
 
+test('display() emits multiple outputs in order and output.clear() resets earlier outputs', async () => {
+  const outputs = await run(`import { display, output, table } from 'notebook';
+
+console.log('stale');
+display('also stale');
+output.clear();
+console.log('kept');
+display(
+  table({ caption: 'First', columns: ['a'], rows: [[1]] }),
+  'between',
+);
+table({ caption: 'Second', columns: ['b'], rows: [[2]] });`);
+  assert.deepEqual(outputs, [
+    { kind: 'log', text: 'kept' },
+    { kind: 'display', display: { type: 'table', caption: 'First', columns: ['a'], rows: [['1']] } },
+    { kind: 'result', text: '"between"' },
+    { kind: 'display', display: { type: 'table', caption: 'Second', columns: ['b'], rows: [['2']] } },
+  ]);
+});
+
+test('dataTable sets interactive options and optional index column', async () => {
+  const outputs = await run(`import { dataTable } from 'notebook';
+
+dataTable({
+  caption: 'Interactive',
+  data: [{ name: 'a' }, { name: 'b' }],
+  columns: ['name'],
+  includeIndex: true,
+  rowsPerPage: 10,
+});`);
+  assert.deepEqual(outputs, [
+    {
+      kind: 'display',
+      display: {
+        type: 'table',
+        caption: 'Interactive',
+        columns: ['#', 'name'],
+        rows: [
+          [{ text: '0', tone: 'subtle' }, 'a'],
+          [{ text: '1', tone: 'subtle' }, 'b'],
+        ],
+        interactive: { filterable: true, sortable: true, rowsPerPage: 10 },
+      },
+    },
+  ]);
+});
+
+test('widgets.tabs and widgets.grid compose displays declaratively', async () => {
+  const outputs = await run(`import { table, widgets } from 'notebook';
+
+const t1 = table({ caption: 'One', columns: ['x'], rows: [[1]] });
+const t2 = table({ caption: 'Two', columns: ['y'], rows: [[2]] });
+
+widgets.tabs({
+  First: t1,
+  Second: widgets.grid([t1, t2], { columns: 2 }),
+});`);
+  assert.deepEqual(outputs, [
+    {
+      kind: 'display',
+      display: {
+        type: 'tabs',
+        tabs: [
+          {
+            label: 'First',
+            items: [{ type: 'table', caption: 'One', columns: ['x'], rows: [['1']] }],
+          },
+          {
+            label: 'Second',
+            items: [
+              {
+                type: 'grid',
+                columns: 2,
+                items: [
+                  [{ type: 'table', caption: 'One', columns: ['x'], rows: [['1']] }],
+                  [{ type: 'table', caption: 'Two', columns: ['y'], rows: [['2']] }],
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ]);
+});
+
 test('javascriptKernel options allow extending notebook exports without dropping built-ins', async () => {
   const custom = javascriptKernel({
     modules: { shapes },

@@ -252,10 +252,10 @@ At 16 KiB, pure ASCII reached **{number(shapes16k.ascii.mbPerSecond, 0)} MB/s** 
 </ProseCell>
 
 ```ts cell id=microbench-chart
-import { fmt, lineChart, table } from 'notebook';
+import { dataTable, display, fmt, lineChart, table } from 'notebook';
 import { highlights, microbench, sections, shapeThroughput } from './data/microbench';
 
-[
+display(
   lineChart({
     title: 'Estimated counting throughput by UTF-8 shape',
     unit: 'MB/s',
@@ -271,7 +271,7 @@ import { highlights, microbench, sections, shapeThroughput } from './data/microb
       { label: 'MB/s', value: ({ row }) => row.mbPerSecond, format: fmt.number(1) },
     ],
   }),
-  table({
+  dataTable({
     caption: `All ${microbench.benchmarks.length} microbenchmarks`,
     data: sections.flatMap(section =>
       section.rows.map(row => ({ ...row, group: section.title, throughput: section.throughput })),
@@ -285,7 +285,7 @@ import { highlights, microbench, sections, shapeThroughput } from './data/microb
     ],
     collapsed: true,
   }),
-];
+);
 ```
 
 <ProseCell id="accuracy" data-nav="Accuracy">
@@ -389,12 +389,12 @@ The WASM module inside the npm package is **{fileSize(packageSize.artifactBytes.
 </ProseCell>
 
 ```ts cell id=package-size-chart
-import { barChart, fmt, table } from 'notebook';
+import { barChart, dataTable, display, fmt } from 'notebook';
 import { packages } from './data/size';
 
 const metric = 'downloadBytes';
 
-[
+display(
   barChart({
     title: metric === 'downloadBytes' ? 'Download size' : 'Installed size',
     unit: 'KiB',
@@ -405,7 +405,7 @@ const metric = 'downloadBytes';
     group: item => (item.isLitetok ? 'litetok' : 'other packages'),
     sort: 'asc',
   }),
-  table({
+  dataTable({
     caption: 'Package sizes including dependencies',
     data: packages,
     sortBy: metric,
@@ -417,7 +417,7 @@ const metric = 'downloadBytes';
     ],
     collapsed: true,
   }),
-];
+);
 ```
 
 <ProseCell id="notes">
