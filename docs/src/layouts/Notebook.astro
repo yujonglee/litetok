@@ -5,7 +5,7 @@ import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@litetok/notebook-react/hotkeys';
 import * as Notebook from '@litetok/notebook-react/notebook';
 import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
-import GitHubStar from '../components/GitHubStar.astro';
+import { Star } from 'lucide-react';
 import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import SectionMenu, { type NotebookSection } from '../components/notebook/SectionMenu.astro';
@@ -90,7 +90,7 @@ const projectLinks = [
       <Notebook.Heading>
         <Notebook.Title>
           <span>{title}<span class="max-[480px]:sr-only">.ipynb</span></span>
-          <GitHubStar placement="title" />
+          <Star aria-hidden="true" className="size-4.5 fill-current text-warning" />
         </Notebook.Title>
         {sections.length > 0 && <SectionMenu sections={sections} aria-label="Notebook sections" />}
       </Notebook.Heading>
@@ -103,7 +103,6 @@ const projectLinks = [
             </a>
           ))}
         </nav>
-        <GitHubStar placement="header" />
         <ThemeToggle />
       </Notebook.Actions>
     </Notebook.Header>
