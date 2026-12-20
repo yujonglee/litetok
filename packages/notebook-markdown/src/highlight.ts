@@ -4,19 +4,19 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 
 const token = (scope: string[], variable: string, fontStyle?: string) => ({
   scope,
-  settings: { foreground: `var(--code-${variable})`, fontStyle },
+  settings: { foreground: `var(--${variable})`, fontStyle },
 });
 
 const theme: ThemeRegistration = {
   name: 'notebook',
   type: 'dark',
-  fg: 'var(--code-foreground)',
+  fg: 'var(--foreground)',
   bg: 'transparent',
   settings: [
-    token(['comment', 'punctuation.definition.comment'], 'comment', 'italic'),
+    token(['comment', 'punctuation.definition.comment'], 'muted-foreground', 'italic'),
     token(
       ['punctuation', 'meta.brace', 'keyword.operator', 'punctuation.accessor', 'punctuation.separator'],
-      'punctuation',
+      'muted-foreground',
     ),
     token(
       [
@@ -33,11 +33,11 @@ const theme: ThemeRegistration = {
         'variable.language.self',
         'variable.language.super',
       ],
-      'keyword',
+      'primary',
     ),
-    token(['string', 'punctuation.definition.string'], 'string'),
-    token(['punctuation.definition.template-expression'], 'punctuation'),
-    token(['constant', 'constant.numeric', 'constant.language', 'support.constant'], 'constant'),
+    token(['string', 'punctuation.definition.string'], 'code-string'),
+    token(['punctuation.definition.template-expression'], 'muted-foreground'),
+    token(['constant', 'constant.numeric', 'constant.language', 'support.constant'], 'code-constant'),
     token(
       [
         'variable.other.property',
@@ -46,11 +46,11 @@ const theme: ThemeRegistration = {
         'support.type.property-name',
         'entity.other.attribute-name',
       ],
-      'property',
+      'code-property',
     ),
     token(
       ['entity.name.function', 'support.function', 'meta.function-call.generic', 'entity.name.function.macro'],
-      'function',
+      'code-function',
     ),
     token(
       [
@@ -62,7 +62,7 @@ const theme: ThemeRegistration = {
         'support.type',
         'support.type.primitive',
       ],
-      'type',
+      'code-type',
     ),
     token(
       [
@@ -74,7 +74,7 @@ const theme: ThemeRegistration = {
         'entity.name.tag',
         'variable.parameter.option',
       ],
-      'special',
+      'code-special',
     ),
   ],
 };

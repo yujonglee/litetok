@@ -1,4 +1,5 @@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@litetok/ui/components/dialog';
+import { Kbd } from '@litetok/ui/components/kbd';
 import { cn } from '@litetok/ui/lib/utils';
 import {
   defineHotkey,
@@ -181,9 +182,9 @@ function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void 
                       {item.keys.map((key, index) => (
                         <span key={index} className="flex items-center gap-1.5">
                           {index > 0 && <span className="text-xs text-muted-foreground">or</span>}
-                          <kbd className="rounded-md border border-border-strong bg-muted px-2 py-0.5 font-mono text-xs text-foreground">
+                          <Kbd className="h-auto rounded-md border border-border-strong px-2 py-0.5 font-mono text-foreground">
                             {formatForDisplay(key)}
-                          </kbd>
+                          </Kbd>
                         </span>
                       ))}
                     </div>

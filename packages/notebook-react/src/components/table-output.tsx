@@ -17,7 +17,7 @@ import { useIsClient } from 'usehooks-ts';
 import { quickFade } from '@litetok/ui/lib/motion';
 
 const column = 'px-3 text-right font-normal first:pl-0 first:text-left';
-const tones = { primary: 'text-primary', subtle: 'text-subtle-foreground' } as const;
+const tones = { primary: 'text-primary', subtle: 'text-muted-foreground' } as const;
 const text = (cell: Cell) => (typeof cell === 'string' ? cell : cell.text);
 const tone = (cell: Cell) => (typeof cell === 'string' ? undefined : tones[cell.tone]);
 
@@ -28,7 +28,7 @@ function Grid({ display }: { display: TableDisplay }) {
       <TableHeader>
         <TableRow>
           {display.columns.map((name) => (
-            <TableHead key={name} scope="col" className={cn(column, 'text-subtle-foreground')}>
+            <TableHead key={name} scope="col" className={cn(column, 'text-muted-foreground')}>
               {name}
             </TableHead>
           ))}
@@ -61,7 +61,7 @@ export function TableOutput({ display }: { display: TableDisplay }) {
   if (!hydrated) {
     return (
       <details data-slot="table-output" className="border-t border-border pt-3">
-        <summary className="w-fit cursor-pointer font-mono text-xs text-subtle-foreground hover:text-foreground">
+        <summary className="w-fit cursor-pointer font-mono text-xs text-muted-foreground hover:text-foreground">
           {display.caption}
         </summary>
         <div className="pt-3">
@@ -77,7 +77,7 @@ export function TableOutput({ display }: { display: TableDisplay }) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((current) => !current)}
-        className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-xs text-subtle-foreground transition-colors hover:text-foreground"
+        className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
       >
         <m.span aria-hidden="true" animate={{ rotate: open ? 90 : 0 }} transition={quickFade} className="inline-flex">
           <ChevronRight className="size-3.5" />

@@ -24,7 +24,7 @@ export function Gutter({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="cell-gutter"
       aria-hidden="true"
-      className={cn('font-mono text-xs text-subtle-foreground max-sm:pl-1 sm:pt-3 sm:text-right', className)}
+      className={cn('font-mono text-xs text-muted-foreground max-sm:pl-1 sm:pt-3 sm:text-right', className)}
       {...props}
     />
   );
@@ -44,7 +44,7 @@ export function Body({ variant = 'frame', className, ...props }: CellBodyProps) 
         'data-[variant=frame]:border-border-strong data-[variant=frame]:bg-card',
         'data-[variant=plain]:group-hover/cell:border-border',
         'data-[variant=bare]:border-0',
-        'not-data-[variant=bare]:group-focus-within/cell:border-ring not-data-[variant=bare]:group-focus/cell:border-ring',
+        'not-data-[variant=bare]:group-focus-within/cell:border-primary not-data-[variant=bare]:group-focus/cell:border-primary',
         className,
       )}
       {...props}
@@ -63,7 +63,7 @@ export function Source({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="cell-source"
       className={cn(
-        'flex items-start gap-3 rounded-lg border border-border-strong bg-card px-3 py-2.5 transition-colors group-focus-within/cell:border-ring group-focus/cell:border-ring',
+        'flex items-start gap-3 rounded-lg border border-border-strong bg-card px-3 py-2.5 transition-colors group-focus-within/cell:border-primary group-focus/cell:border-primary',
         className,
       )}
       {...props}

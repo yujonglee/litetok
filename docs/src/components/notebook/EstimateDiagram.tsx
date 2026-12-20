@@ -74,7 +74,7 @@ export function EstimateDiagram({ columns }: EstimateDiagramProps) {
             <text x="16" y="28" className="fill-foreground text-[16px]">
               {stage.title}
             </text>
-            <text x="16" y="128" className="fill-subtle-foreground text-[12px]">
+            <text x="16" y="128" className="fill-muted-foreground text-[12px]">
               {stage.note}
             </text>
           </g>

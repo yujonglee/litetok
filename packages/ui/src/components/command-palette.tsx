@@ -190,7 +190,7 @@ export function Root({
 
 export function Content({
   title = "Command palette",
-  description = "Search and run notebook commands",
+  description = "Search and run commands",
   className,
   children,
 }: {
@@ -379,7 +379,7 @@ export function Item({
       }}
       className={cn(
         "flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground transition-colors outline-none",
-        "data-[state=active]:bg-accent data-[state=active]:text-accent-foreground",
+        "data-[state=active]:bg-muted data-[state=active]:text-foreground dark:data-[state=active]:bg-foreground/15",
         "[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
         className
       )}
