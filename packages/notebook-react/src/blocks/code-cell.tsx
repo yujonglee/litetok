@@ -9,9 +9,6 @@ import { useRunnable, type RunnableProps } from './runnable-code.tsx';
 export type CodeCellProps = RunnableProps &
   Omit<ComponentProps<'section'>, 'children'> & {
     defaultCollapsed?: boolean;
-    onMoveUp?: () => void;
-    onMoveDown?: () => void;
-    onDelete?: () => void;
   };
 
 export function CodeCell({
@@ -21,13 +18,7 @@ export function CodeCell({
   output,
   loadKernel,
   registry,
-  cellId,
   defaultCollapsed = false,
-  onSourceChange,
-  onMoveUp,
-  onMoveDown,
-  onDelete,
-  id,
   ...props
 }: CodeCellProps) {
   const sectionRef = useRef<HTMLElement>(null);
@@ -35,19 +26,12 @@ export function CodeCell({
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [pendingFocus, setPendingFocus] = useState(false);
 
-  const handleReset = useCallback(() => {
-    setCollapsed(defaultCollapsed);
-  }, [defaultCollapsed]);
+  const { source, setSource, outputs, revision, reset, control } = useRunnable({ code, output, loadKernel });
 
-  const { source, setSource, outputs, revision, reset, control } = useRunnable({
-    code,
-    output,
-    loadKernel,
-    cellId: cellId ?? id,
-    onSourceChange,
-    onReset: handleReset,
-    runOnPending: !onDelete,
-  });
+  const handleReset = () => {
+    reset();
+    setCollapsed(defaultCollapsed);
+  };
 
   const focusEditorElement = useCallback(() => {
     const editor =
@@ -75,7 +59,7 @@ export function CodeCell({
 
   return (
     <MotionProvider>
-      <Cell.Root ref={sectionRef} id={id} data-code-collapsed={collapsed ? 'true' : 'false'} {...props}>
+      <Cell.Root ref={sectionRef} data-code-collapsed={collapsed ? 'true' : 'false'} {...props}>
         <Cell.Gutter />
         <Cell.Body variant="bare">
           <Cell.Toolbar
@@ -83,10 +67,7 @@ export function CodeCell({
             codeCollapsed={collapsed}
             onToggleCode={() => setCollapsed((current) => !current)}
             onEdit={focusEditor}
-            onReset={onDelete ? undefined : reset}
-            onDelete={onDelete}
-            onMoveUp={onMoveUp}
-            onMoveDown={onMoveDown}
+            onReset={handleReset}
           />
           <Cell.Source data-state={collapsed ? 'collapsed' : 'expanded'}>
             <Cell.RunButton {...control} />

@@ -16,13 +16,13 @@ const isTitle = placement === 'title';
     'flex items-center rounded-full',
     isTitle
       ? '-m-1.5 shrink-0 p-1.5 text-warning hover:bg-muted'
-      : 'w-fit gap-2 bg-primary text-sm font-medium whitespace-nowrap text-primary-foreground no-underline hover:bg-primary/90',
-    placement === 'header' && 'h-8 px-2 sm:h-10 sm:px-4',
-    placement === 'content' && 'h-10 px-4',
+      : 'gap-2 bg-primary text-sm font-medium whitespace-nowrap text-primary-foreground no-underline hover:bg-primary/90',
+    placement === 'header' && 'size-10 justify-center max-sm:hidden lg:w-auto lg:px-4',
+    placement === 'content' && 'h-10 w-fit px-4',
   ]}
 >
   <Star aria-hidden="true" className={isTitle ? 'size-4.5 fill-current' : 'size-4'} />
-  <span class:list={{ 'sr-only': isTitle, 'max-sm:sr-only': placement === 'header' }}>Star on GitHub</span>
+  <span class:list={{ 'sr-only': isTitle, 'max-lg:sr-only': placement === 'header' }}>Star on GitHub</span>
 </a>
 
 <script>

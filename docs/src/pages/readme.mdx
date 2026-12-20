@@ -433,6 +433,6 @@ display(
 
 **Package sizes.** Measured on {packageSize.measuredAt.slice(0, 10)} UTC with Python {packageSize.python} and npm {packageSize.npm} using `npx nx run litetok-docs:size`. Downloads count each selected archive once. Installed sizes sum regular file lengths after a clean install with npm lifecycle scripts and Python bytecode compilation disabled. Runtime vocabulary downloads are excluded.
 
-Raw data: {datasetFiles.map(file => <a class="mr-3" href={file.href} download={file.name}>{file.name}</a>)}
+Raw data: {datasetFiles.map(file => <a class="mr-3 inline-block" href={file.href} download={file.name}>{file.name}</a>)}
 
 </ProseCell>

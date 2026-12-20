@@ -11,7 +11,6 @@ import {
   type UseHotkeyDefinition,
 } from '@tanstack/react-hotkeys';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNotebookWorkbench } from '../workbench.ts';
 
 export type NotebookSection = { id: string; label: string };
 
@@ -212,13 +211,12 @@ function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void 
 /**
  * Registers Colab-style notebook keyboard shortcuts via `@tanstack/react-hotkeys`,
  * reveals `#1`–`#9` section badges on `[data-section-menu]` while Mod/Alt is held,
- * wires `[data-notebook-action="run-all"]`, and renders the shortcuts cheatsheet modal.
+ * and renders the shortcuts cheatsheet modal.
  */
 export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
-  const { state } = useNotebookWorkbench();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const lastCellRef = useRef<HTMLElement | null>(null);
-  const canHandleHotkeys = () => !shortcutsOpen && !state.commandsOpen && !isInsideOverlay(document.activeElement);
+  const canHandleHotkeys = () => !shortcutsOpen && !isInsideOverlay(document.activeElement);
 
   const sectionBindings = useMemo<UseHotkeyDefinition[]>(
     () =>
@@ -258,24 +256,8 @@ export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
         if (cell) lastCellRef.current = cell;
       }
     };
-    const onClick = (event: MouseEvent) => {
-      if (!(event.target instanceof Element)) return;
-      const runAllTrigger = event.target.closest('[data-notebook-action="run-all"]');
-      if (runAllTrigger) {
-        runAllCells();
-        return;
-      }
-      const shortcutsTrigger = event.target.closest('[data-notebook-action="shortcuts"]');
-      if (shortcutsTrigger) {
-        setShortcutsOpen(true);
-      }
-    };
     document.addEventListener('focusin', onFocusIn);
-    document.addEventListener('click', onClick);
-    return () => {
-      document.removeEventListener('focusin', onFocusIn);
-      document.removeEventListener('click', onClick);
-    };
+    return () => document.removeEventListener('focusin', onFocusIn);
   }, []);
 
   const resolveCell = () => getActiveCell() ?? (lastCellRef.current?.isConnected ? lastCellRef.current : null);
@@ -381,12 +363,10 @@ export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
   );
 
   useHotkey(['Mod+M', 'H'], () => setShortcutsOpen((open) => !open), {
-    enabled: () => !state.commandsOpen,
     meta: { name: 'Toggle keyboard shortcuts' },
   });
 
   useHotkey('?', () => setShortcutsOpen((open) => !open), {
-    enabled: () => !state.commandsOpen,
     meta: { name: 'Toggle keyboard shortcuts' },
   });
 

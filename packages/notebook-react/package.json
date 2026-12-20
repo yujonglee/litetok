@@ -4,15 +4,12 @@
   "type": "module",
   "exports": {
     "./styles.css": "./src/styles.css",
-    "./workbench": "./src/workbench.ts",
     "./cell": "./src/components/cell.tsx",
     "./code-block": "./src/components/code-block.tsx",
     "./registry": "./src/components/registry.tsx",
     "./notebook": "./src/blocks/notebook.tsx",
     "./runnable-fence": "./src/blocks/runnable-fence.tsx",
-    "./hotkeys": "./src/blocks/hotkeys.tsx",
-    "./scratchpad": "./src/blocks/scratchpad.tsx",
-    "./panels": "./src/blocks/panels.tsx"
+    "./hotkeys": "./src/blocks/hotkeys.tsx"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",

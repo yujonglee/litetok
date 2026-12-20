@@ -5,11 +5,11 @@ import { ClientRouter } from 'astro:transitions';
 import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@litetok/notebook-react/hotkeys';
 import * as Notebook from '@litetok/notebook-react/notebook';
-import { siNpm, siPypi, siRust } from 'simple-icons';
+import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import GitHubStar from '../components/GitHubStar.astro';
 import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
-import Frame from '../components/notebook/Frame.astro';
+import { NotebookTabs } from '../components/notebook/NotebookTabs';
 import SectionMenu, { type NotebookSection } from '../components/notebook/SectionMenu.astro';
 import type { NotebookId } from '../components/notebook/templates';
 
@@ -30,10 +30,11 @@ const faviconSvg = `${base}favicon.svg`;
 const ogImagePath = `${base}favicon-256.png`;
 const ogImageUrl = Astro.site ? new URL(ogImagePath, Astro.site).href : ogImagePath;
 
-const registries = [
+const projectLinks = [
   { name: 'crates.io', href: 'https://crates.io/crates/litetok', icon: siRust },
   { name: 'PyPI', href: 'https://pypi.org/project/litetok/', icon: siPypi },
   { name: 'npm', href: 'https://www.npmjs.com/package/litetok', icon: siNpm },
+  { name: 'GitHub', href: 'https://github.com/yujonglee/litetok', icon: siGithub },
 ];
 ---
 <!doctype html>
@@ -77,17 +78,13 @@ const registries = [
   <link rel="icon" type="image/png" sizes="256x256" href={ogImagePath} />
   <ThemeManager />
   <ClientRouter />
-  <script>
-    import { resetWorkbench } from '@litetok/notebook-react/workbench';
-    document.addEventListener('astro:before-swap', resetWorkbench);
-  </script>
   <Font cssVariable="--font-geist" preload />
   <Font cssVariable="--font-bricolage-grotesque" preload />
   <Font cssVariable="--font-geist-mono" />
 </head>
 <body>
-  <Frame status="Ready" notebook={notebook} sections={sections}>
-    <Notebook.Header slot="header">
+  <Notebook.Root>
+    <Notebook.Header>
       <a
         href={firstSection}
         aria-label={title}
@@ -97,17 +94,17 @@ const registries = [
       </a>
       <Notebook.Heading>
         <Notebook.Title>
-          <span>litetok-{notebook}.ipynb</span>
+          <span>litetok<span class="max-[480px]:sr-only">-{notebook}.ipynb</span></span>
           <GitHubStar placement="title" />
         </Notebook.Title>
         {sections.length > 0 && <SectionMenu sections={sections} aria-label="Notebook sections" />}
       </Notebook.Heading>
-      <Notebook.Actions className="min-h-8">
-        <nav aria-label="Package registries" class="flex items-center md:gap-3">
-          {registries.map(registry => (
-            <a href={registry.href} class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground md:w-auto">
-              <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current"><path d={registry.icon.path} /></svg>
-              <span class="max-md:sr-only">{registry.name}</span>
+      <Notebook.Actions>
+        <nav aria-label="Project links" class="flex items-center gap-1 sm:gap-3">
+          {projectLinks.map(({ name, href, icon }) => (
+            <a href={href} class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground sm:size-10 md:w-auto">
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current"><path d={icon.path} /></svg>
+              <span class="max-md:sr-only">{name}</span>
             </a>
           ))}
         </nav>
@@ -116,8 +113,15 @@ const registries = [
       </Notebook.Actions>
     </Notebook.Header>
 
-    <slot />
+    <Notebook.Body>
+      <NotebookTabs client:load active={notebook} firstSection={firstSection} />
+      <Notebook.Canvas tabIndex={0}>
+        <Notebook.Content>
+          <slot />
+        </Notebook.Content>
+      </Notebook.Canvas>
+    </Notebook.Body>
     <NotebookHotkeys client:load sections={sections} />
-  </Frame>
+  </Notebook.Root>
 </body>
 </html>
