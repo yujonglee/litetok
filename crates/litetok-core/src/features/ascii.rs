@@ -659,7 +659,7 @@ impl FeatureState {
         self.counts[QUOTES as usize] += q_cnt;
         self.counts[PUNCT as usize] += punct_run.count_ones() as i32 - br_cnt - q_cnt;
 
-        let mut repeats = m.repeats.count_ones() as i32;
+        let mut repeats = (m.repeats & !lead).count_ones() as i32;
         if lead & 1 != 0 {
             let cp0 = (u32::from(rem[1] - 0xC0) << 6) | u32::from(rem[2] ^ 0x80);
             repeats += (cp0 == *last_cp) as i32;
@@ -762,6 +762,12 @@ mod tests {
                 b'a', 0xE9, 0xC3, 0xA9, b' ', 0xC3, b'x', 0x80, 0xC3, 0xA9, 0xC3, 0xA9, b' ', b'b',
                 b'c', b'd', b'e', b'f', b'g', b'h', b'i', b'j', b'k', b'l', b'm', b'n', b'o', b'p',
                 b'q', b'r', b's', b't', b'u', 0xC3, 0xA9, 0xC2, 0x80, 0xC9, 0xBF,
+            ],
+            // Block starting with a valid 2-byte char immediately after an invalid copy of its lead byte.
+            &[
+                0xC3, 0xC3, 0xA9, b'a', b'b', b'c', b'd', b'e', b'f', b'g', b'h', b'i', b'j', b'k',
+                b'l', b'm', b'n', b'o', b'p', b'q', b'r', b's', b't', b'u', b'v', b'w', b'x', b'y',
+                b'z', b'0', b'1', b'2', b'3', b'4', b'5', b'6', 0xC3, 0xA9,
             ],
         ];
         for &bytes in cases {
