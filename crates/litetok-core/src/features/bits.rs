@@ -96,7 +96,22 @@ mod tests {
             );
             run = if member { run + 1 } else { 0 };
         }
-        assert_eq!(pattern >> n, 0);
+        if n < 64 {
+            assert_eq!(pattern >> n, 0);
+        }
+    }
+
+    fn count_run(n: usize, members: u64, carry: u32, counts: impl Fn(u32) -> bool) -> u32 {
+        let mut run = carry;
+        let mut total = 0;
+        for p in 0..n {
+            let member = members >> p & 1 == 1;
+            if member && counts(run) {
+                total += 1;
+            }
+            run = if member { run + 1 } else { 0 };
+        }
+        total
     }
 
     fn masks(n: usize) -> impl Iterator<Item = u64> {
@@ -122,7 +137,7 @@ mod tests {
 
     #[test]
     fn patterns_match_a_bit_loop() {
-        for n in [1, 5, 16, 31, 32] {
+        for n in [1, 5, 16, 31, 32, 48, 64] {
             for members in masks(n) {
                 for carry in 0..=7 {
                     check(
@@ -134,18 +149,23 @@ mod tests {
                     );
                     assert_eq!(
                         past_seventh_count(members, carry),
-                        past_seventh(members, carry).count_ones()
+                        count_run(n, members, carry, |run| run >= 7),
+                        "past_seventh_count n={n}, members={members:#x}, carry={carry}"
                     );
-                    check(n, members, carry, past_seventh(members, carry), |run| {
-                        run >= 7
-                    });
-                    check(
-                        n,
-                        members,
-                        carry % 3,
-                        every_third(members, carry % 3),
-                        |run| run % 3 == 0,
-                    );
+                    if n <= 56 {
+                        check(n, members, carry, past_seventh(members, carry), |run| {
+                            run >= 7
+                        });
+                    }
+                    if n <= 46 {
+                        check(
+                            n,
+                            members,
+                            carry % 3,
+                            every_third(members, carry % 3),
+                            |run| run % 3 == 0,
+                        );
+                    }
                 }
                 let trailing = (0..n).rev().take_while(|p| members >> p & 1 == 1).count();
                 assert_eq!(ending(members, n) as usize, trailing);
@@ -155,17 +175,23 @@ mod tests {
 
     #[test]
     fn after_follows_the_other_class() {
-        for members in masks(32) {
-            let before = members.rotate_left(7) & 0xffff_ffff & !members;
-            for carry in [false, true] {
-                let pattern = after(members, before, carry);
-                for p in 0..32 {
-                    let previous = if p == 0 {
-                        carry
-                    } else {
-                        before >> (p - 1) & 1 == 1
-                    };
-                    assert_eq!(pattern >> p & 1 == 1, members >> p & 1 == 1 && previous);
+        for n in [1, 5, 16, 31, 32, 48, 64] {
+            let valid = u64::MAX >> (64 - n);
+            for members in masks(n) {
+                let before = members.rotate_left(7) & valid & !members;
+                for carry in [false, true] {
+                    let pattern = after(members, before, carry);
+                    for p in 0..n {
+                        let previous = if p == 0 {
+                            carry
+                        } else {
+                            before >> (p - 1) & 1 == 1
+                        };
+                        assert_eq!(pattern >> p & 1 == 1, members >> p & 1 == 1 && previous);
+                    }
+                    if n < 64 {
+                        assert_eq!(pattern >> n, 0);
+                    }
                 }
             }
         }
