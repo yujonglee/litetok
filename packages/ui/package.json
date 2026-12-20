@@ -12,6 +12,7 @@
     "./components/chart": "./src/components/chart.tsx",
     "./components/code-tabs": "./src/components/code-tabs.tsx",
     "./components/command-palette": "./src/components/command-palette.tsx",
+    "./components/data-table": "./src/components/data-table.tsx",
     "./components/dialog": "./src/components/dialog.tsx",
     "./components/dropdown-menu": "./src/components/dropdown-menu.tsx",
     "./components/input": "./src/components/input.tsx",
@@ -24,6 +25,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@tanstack/react-table": "catalog:",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "catalog:",

@@ -1,18 +1,8 @@
 import type { Table as TableDisplay, TableCell as Cell } from '@litetok/notebook-core';
-import { Button } from '@litetok/ui/components/button';
-import { Input } from '@litetok/ui/components/input';
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@litetok/ui/components/table';
+import { DataTable, type ColumnDef, type SortingFn } from '@litetok/ui/components/data-table';
 import { quickFade } from '@litetok/ui/lib/motion';
 import { cn } from '@litetok/ui/lib/utils';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useId, useMemo, useState } from 'react';
@@ -46,179 +36,57 @@ function parseSortableNumber(raw: string): number | null {
   return unit && unit in UNIT_SCALE ? value * (UNIT_SCALE[unit] ?? 1) : value;
 }
 
-function compareCells(leftRaw: string, rightRaw: string, direction: 'asc' | 'desc'): number {
-  const leftEmpty = !leftRaw.trim() || leftRaw.trim() === '—';
-  const rightEmpty = !rightRaw.trim() || rightRaw.trim() === '—';
-  if (leftEmpty && rightEmpty) return 0;
-  if (leftEmpty) return 1;
-  if (rightEmpty) return -1;
-  const factor = direction === 'desc' ? -1 : 1;
+const unitAwareSort: SortingFn<readonly Cell[]> = (rowA, rowB, columnId) => {
+  const leftRaw = String(rowA.getValue(columnId) ?? '');
+  const rightRaw = String(rowB.getValue(columnId) ?? '');
   const leftNum = parseSortableNumber(leftRaw);
   const rightNum = parseSortableNumber(rightRaw);
-  if (leftNum !== null && rightNum !== null) return (leftNum - rightNum) * factor;
+  if (leftNum !== null && rightNum !== null) return leftNum - rightNum;
   if (leftNum !== null) return -1;
   if (rightNum !== null) return 1;
-  return leftRaw.localeCompare(rightRaw, undefined, { numeric: true }) * factor;
-}
-
-type SortState = { readonly col: number; readonly dir: 'asc' | 'desc' } | null;
+  return leftRaw.localeCompare(rightRaw, undefined, { numeric: true });
+};
 
 function Grid({ display }: { display: TableDisplay }) {
   const interactive = display.interactive;
-  const filterable = Boolean(interactive?.filterable);
-  const sortable = Boolean(interactive?.sortable);
-  const rowsPerPage = interactive?.rowsPerPage;
+  const columns = useMemo<ColumnDef<readonly Cell[], string | undefined>[]>(
+    () =>
+      display.columns.map((name, colIndex) => ({
+        id: `col-${colIndex}`,
+        header: name,
+        accessorFn: (row) => {
+          const raw = text(row[colIndex] ?? '').trim();
+          return !raw || raw === '—' ? undefined : raw;
+        },
+        sortUndefined: 'last',
+        sortingFn: unitAwareSort,
+        enableHiding: colIndex > 0,
+        cell: ({ row }) => {
+          const cell = row.original[colIndex] ?? '';
+          const cellTone = tone(cell);
+          return cellTone ? <span className={cellTone}>{text(cell)}</span> : text(cell);
+        },
+      })),
+    [display.columns],
+  );
 
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<SortState>(null);
-  const [page, setPage] = useState(0);
-
-  const filtered = useMemo(() => {
-    if (!filterable) return display.rows;
-    const q = query.trim().toLowerCase();
-    if (!q) return display.rows;
-    return display.rows.filter((row) => row.some((cell) => text(cell).toLowerCase().includes(q)));
-  }, [display.rows, filterable, query]);
-
-  const sorted = useMemo(() => {
-    if (!sortable || !sort || sort.col >= display.columns.length) return filtered;
-    return [...filtered].sort((a, b) => compareCells(text(a[sort.col] ?? ''), text(b[sort.col] ?? ''), sort.dir));
-  }, [display.columns.length, filtered, sort, sortable]);
-
-  const pageCount = rowsPerPage ? Math.max(1, Math.ceil(sorted.length / rowsPerPage)) : 1;
-  const safePage = Math.min(page, pageCount - 1);
-  const visibleRows = rowsPerPage ? sorted.slice(safePage * rowsPerPage, (safePage + 1) * rowsPerPage) : sorted;
-
-  const toggleSort = (colIndex: number) => {
-    setPage(0);
-    setSort((current) => {
-      if (!current || current.col !== colIndex) return { col: colIndex, dir: 'asc' };
-      if (current.dir === 'asc') return { col: colIndex, dir: 'desc' };
-      return null;
-    });
-  };
+  const data = useMemo(() => [...display.rows], [display.rows]);
 
   return (
-    <div className="flex flex-col gap-2">
-      {filterable && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="relative w-full max-w-xs">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              type="search"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPage(0);
-              }}
-              placeholder="Filter rows..."
-              aria-label={`Filter ${display.caption}`}
-              className="h-7 pl-8 font-mono text-xs"
-            />
-          </div>
-          <span className="font-mono text-[11px] text-muted-foreground">
-            {filtered.length === display.rows.length
-              ? `${display.rows.length} rows`
-              : `${filtered.length} of ${display.rows.length} rows`}
-          </span>
-        </div>
-      )}
-
-      <Table className="font-mono text-xs tabular-nums sm:text-[13px]">
-        <TableCaption className="sr-only">{display.caption}</TableCaption>
-        <TableHeader>
-          <TableRow>
-            {display.columns.map((name, colIndex) => {
-              const activeSort = sortable && sort?.col === colIndex ? sort.dir : null;
-              return (
-                <TableHead
-                  key={`${name}-${colIndex}`}
-                  scope="col"
-                  aria-sort={activeSort === 'asc' ? 'ascending' : activeSort === 'desc' ? 'descending' : undefined}
-                  className={cn(column, 'h-9 text-muted-foreground sm:h-10')}
-                >
-                  {sortable ? (
-                    <button
-                      type="button"
-                      onClick={() => toggleSort(colIndex)}
-                      className={cn(
-                        'inline-flex cursor-pointer items-center gap-1 transition-colors hover:text-foreground',
-                        colIndex > 0 && 'flex-row-reverse',
-                        activeSort && 'text-foreground',
-                      )}
-                    >
-                      <span>{name}</span>
-                      {activeSort === 'asc' ? (
-                        <ArrowUp aria-hidden="true" className="size-3" />
-                      ) : activeSort === 'desc' ? (
-                        <ArrowDown aria-hidden="true" className="size-3" />
-                      ) : (
-                        <ArrowUpDown aria-hidden="true" className="size-3 opacity-40" />
-                      )}
-                    </button>
-                  ) : (
-                    name
-                  )}
-                </TableHead>
-              );
-            })}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {visibleRows.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={display.columns.length} className="py-4 text-center text-xs text-muted-foreground">
-                No matching rows.
-              </TableCell>
-            </TableRow>
-          ) : (
-            visibleRows.map(([head = '', ...cells], row) => (
-              <TableRow key={row}>
-                <TableHead scope="row" className={cn(column, tone(head))}>
-                  {text(head)}
-                </TableHead>
-                {cells.map((cell, at) => (
-                  <TableCell key={at} className={cn(column, tone(cell))}>
-                    {text(cell)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
-
-      {rowsPerPage && pageCount > 1 && (
-        <div className="flex items-center justify-between gap-2 border-t border-border pt-2 font-mono text-[11px] text-muted-foreground">
-          <span>
-            {safePage * rowsPerPage + 1}–{Math.min((safePage + 1) * rowsPerPage, sorted.length)} of {sorted.length}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={safePage === 0}
-              onClick={() => setPage((current) => Math.max(0, current - 1))}
-            >
-              <ChevronLeft aria-hidden="true" className="size-3.5" />
-              Prev
-            </Button>
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={safePage >= pageCount - 1}
-              onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
-            >
-              Next
-              <ChevronRight aria-hidden="true" className="size-3.5" />
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
+    <DataTable
+      columns={columns}
+      data={data}
+      caption={display.caption}
+      filterable={Boolean(interactive?.filterable)}
+      filterLabel={`Filter ${display.caption}`}
+      sortable={Boolean(interactive?.sortable)}
+      columnVisibility={Boolean(interactive) && display.columns.length > 2}
+      pageSize={interactive?.rowsPerPage}
+      firstColumnAsRowHeader
+      tableClassName="font-mono text-xs tabular-nums sm:text-[13px]"
+      headerCellClassName={cn(column, 'h-9 text-muted-foreground sm:h-10')}
+      cellClassName={column}
+    />
   );
 }
 
