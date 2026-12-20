@@ -90,7 +90,18 @@ export const kernelModules: readonly KernelModuleInfo[] = [
   { name: 'litetok', exports: ['Tokenizer', 'PrefixEstimate', 'estimateSingleUser', 'requestModels', 'tokenizers'] },
   {
     name: 'notebook',
-    exports: ['display', 'output', 'table', 'dataTable', 'lineChart', 'barChart', 'widgets', 'fmt', 'fetch', 'postJson'],
+    exports: [
+      'display',
+      'output',
+      'table',
+      'dataTable',
+      'lineChart',
+      'barChart',
+      'widgets',
+      'fmt',
+      'fetch',
+      'postJson',
+    ],
   },
   {
     name: './data/bench',
