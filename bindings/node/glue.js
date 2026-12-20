@@ -2,9 +2,18 @@
 
 const PAGE = 1 << 16
 const ENCODE_INTO_MAX = 4 << 20
-// Short strings encode directly into WASM memory in JS, avoiding TextEncoder.encodeInto's
-// C++ boundary crossing and result object allocation.
+// Short strings encode directly into WASM memory in JS, avoiding utf8Write / TextEncoder.encodeInto
+// call overhead and (for TextEncoder) result object allocation.
 const SHORT_UTF8_MAX = 24
+// Node/Bun/Compat runtimes expose `Buffer.prototype.utf8Write`, which writes UTF-8 directly into
+// a zero-copy view over WASM linear memory without allocating a `{ read, written }` result object.
+const FastBuffer =
+  typeof globalThis.Buffer === 'function' &&
+  typeof globalThis.Buffer.from === 'function' &&
+  typeof globalThis.Buffer.byteLength === 'function' &&
+  typeof globalThis.Buffer.prototype?.utf8Write === 'function'
+    ? globalThis.Buffer
+    : null
 // What the module returns in place of a count.
 const TOO_LONG = -1
 const EMPTY = -2
@@ -82,6 +91,7 @@ class Arena {
   #textPtr = 0
   #stateView = new Uint8Array(0)
   #textView = new Uint8Array(0)
+  #textBuf = null
   #activePrefix = null
 
   constructor(wasm, encoder) {
@@ -93,9 +103,11 @@ class Arena {
 
   #refreshViews() {
     const buffer = this.#wasm.memory.buffer
+    const textCap = this.#size - this.#head
     this.#stateView = new Uint8Array(buffer, this.#slot, this.#stateSize)
     this.#textPtr = this.#slot + this.#head
-    this.#textView = new Uint8Array(buffer, this.#textPtr, this.#size - this.#head)
+    this.#textView = new Uint8Array(buffer, this.#textPtr, textCap)
+    this.#textBuf = FastBuffer !== null ? FastBuffer.from(buffer, this.#textPtr, textCap) : null
   }
 
   #ensureSlot() {
@@ -136,9 +148,8 @@ class Arena {
   }
 
   activate(prefix) {
-    if (this.#activePrefix === prefix && this.#stateView.length !== 0) return
-    this.#ensureSlot()
     if (this.#activePrefix === prefix) return
+    this.#ensureSlot()
     this.evictActive()
     this.#stateView.set(prefix[STATE])
     this.#activePrefix = prefix
@@ -158,8 +169,9 @@ class Arena {
   }
 
   // Writes `text` as UTF-8 into the scratch buffer at `#textPtr` and returns its byte length.
-  // Short BMP strings encode directly in JS; longer strings use `encodeInto` in place up to
-  // `ENCODE_INTO_MAX`, and very long strings are encoded first to reserve only their exact length.
+  // Short BMP strings encode directly in JS; longer strings write in place via `Buffer.utf8Write`
+  // (when available) or `TextEncoder.encodeInto` up to `ENCODE_INTO_MAX`, and very long strings
+  // measure/encode first to reserve only their exact length.
   writeText(text) {
     if (typeof text === 'string') {
       const n = text.length
@@ -168,11 +180,21 @@ class Arena {
       if (n <= SHORT_UTF8_MAX) {
         if (most > this.#textView.length) this.reserve(most)
         const written = encodeShortUtf8(text, this.#textView)
-        return written >= 0 ? written : this.#encoder.encodeInto(text, this.#textView).written
+        if (written >= 0) return written
+        return this.#textBuf !== null
+          ? this.#textBuf.utf8Write(text, 0)
+          : this.#encoder.encodeInto(text, this.#textView).written
       }
       if (most <= ENCODE_INTO_MAX) {
         if (most > this.#textView.length) this.reserve(most)
-        return this.#encoder.encodeInto(text, this.#textView).written
+        return this.#textBuf !== null
+          ? this.#textBuf.utf8Write(text, 0)
+          : this.#encoder.encodeInto(text, this.#textView).written
+      }
+      if (FastBuffer !== null) {
+        const len = FastBuffer.byteLength(text, 'utf8')
+        if (len > this.#textView.length) this.reserve(len)
+        return this.#textBuf.utf8Write(text, 0)
       }
       const utf8 = this.#encoder.encode(text)
       if (utf8.length > this.#textView.length) this.reserve(utf8.length)
@@ -225,7 +247,7 @@ class Arena {
 
 export function create(instance) {
   const wasm = instance.exports
-  const arena = new Arena(wasm, new TextEncoder())
+  const arena = new Arena(wasm, FastBuffer !== null ? null : new TextEncoder())
   const decoder = new TextDecoder()
   const key = Symbol()
 
