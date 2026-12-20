@@ -60,7 +60,7 @@ unsafe fn text<'a>(ptr: *const u8, len: usize) -> &'a [u8] {
 }
 
 fn tokenizer_at(index: usize) -> Tokenizer {
-    Tokenizer::all().nth(index).unwrap()
+    Tokenizer::by_index(index).unwrap()
 }
 
 /// Text written to the host's buffer. Past the buffer's end it only measures.
