@@ -4,17 +4,16 @@
 
 Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
 
-- [Install](https://yujonglee.github.io/litetok/readme/#top)
-- [How it works](https://yujonglee.github.io/litetok/readme/#how)
-- [Speed](https://yujonglee.github.io/litetok/readme/#speed)
-- [Conversations](https://yujonglee.github.io/litetok/readme/#growing)
-- [Latency](https://yujonglee.github.io/litetok/readme/#load)
-- [Microbenchmarks](https://yujonglee.github.io/litetok/readme/#microbench)
-- [Accuracy](https://yujonglee.github.io/litetok/readme/#accuracy)
-- [Size](https://yujonglee.github.io/litetok/readme/#size)
-- [Data](https://yujonglee.github.io/litetok/data/)
+- [Install](https://yujonglee.github.io/litetok/#top)
+- [How it works](https://yujonglee.github.io/litetok/#how)
+- [Speed](https://yujonglee.github.io/litetok/#speed)
+- [Conversations](https://yujonglee.github.io/litetok/#growing)
+- [Latency](https://yujonglee.github.io/litetok/#load)
+- [Microbenchmarks](https://yujonglee.github.io/litetok/#microbench)
+- [Accuracy](https://yujonglee.github.io/litetok/#accuracy)
+- [Size](https://yujonglee.github.io/litetok/#size)
 
-## [First-pass process CPU by prompt size](https://yujonglee.github.io/litetok/readme/#first-pass-chart)
+## [First-pass process CPU by prompt size](https://yujonglee.github.io/litetok/#first-pass-chart)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/first-pass-chart-dark.png">
@@ -22,7 +21,7 @@ Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
   <img alt="First-pass process CPU by prompt size" src="assets/first-pass-chart-light.png">
 </picture>
 
-## [Throughput by prompt reuse](https://yujonglee.github.io/litetok/readme/#reuse-chart)
+## [Throughput by prompt reuse](https://yujonglee.github.io/litetok/#reuse-chart)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/reuse-chart-dark.png">
@@ -30,7 +29,7 @@ Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
   <img alt="Throughput by prompt reuse" src="assets/reuse-chart-light.png">
 </picture>
 
-## [Cumulative counting time by conversation length](https://yujonglee.github.io/litetok/readme/#growing-chart)
+## [Cumulative counting time by conversation length](https://yujonglee.github.io/litetok/#growing-chart)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/growing-chart-dark.png">
@@ -38,7 +37,7 @@ Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
   <img alt="Cumulative counting time by conversation length" src="assets/growing-chart-light.png">
 </picture>
 
-## [Estimated counting throughput by UTF-8 shape](https://yujonglee.github.io/litetok/readme/#microbench-chart)
+## [Estimated counting throughput by UTF-8 shape](https://yujonglee.github.io/litetok/#microbench-chart)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/microbench-chart-dark.png">
@@ -46,7 +45,7 @@ Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
   <img alt="Estimated counting throughput by UTF-8 shape" src="assets/microbench-chart-light.png">
 </picture>
 
-## [Download size](https://yujonglee.github.io/litetok/readme/#package-size-chart)
+## [Download size](https://yujonglee.github.io/litetok/#package-size-chart)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/package-size-chart-dark.png">

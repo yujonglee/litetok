@@ -26,14 +26,12 @@ const isTitle = placement === 'title';
 </a>
 
 <script>
-  document.addEventListener('astro:page-load', () => {
-    const header = document.querySelector<HTMLAnchorElement>('[data-github-star="header"]');
-    const content = document.querySelector('[data-github-star="content"]');
-    if (!header || !content) return;
+  const header = document.querySelector<HTMLAnchorElement>('[data-github-star="header"]');
+  const content = document.querySelector('[data-github-star="content"]');
+  if (header && content) {
     const observer = new IntersectionObserver(([entry]) => {
       if (entry) header.hidden = entry.isIntersecting;
     });
     observer.observe(content);
-    document.addEventListener('astro:before-swap', () => observer.disconnect(), { once: true });
-  });
+  }
 </script>
