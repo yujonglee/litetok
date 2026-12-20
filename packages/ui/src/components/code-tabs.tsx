@@ -106,7 +106,7 @@ export function Trigger({
           layoutId={motion.indicatorId}
           aria-hidden="true"
           transition={snappySpring}
-          className="pointer-events-none absolute inset-0 rounded-md bg-background shadow-sm dark:border dark:border-input dark:bg-input/30"
+          className="pointer-events-none absolute inset-0 rounded-md bg-background shadow-sm dark:border dark:border-border-strong dark:bg-card"
         />
       )}
       <span className="relative z-10">{children}</span>

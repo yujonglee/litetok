@@ -416,7 +416,7 @@ export function TerminalRepl({
         ) : (
           state.logs.map((entry) => (
             <div key={entry.id} className="flex items-start gap-2">
-              <span className="shrink-0 text-subtle-foreground">[{entry.cellId}]</span>
+              <span className="shrink-0 text-muted-foreground">[{entry.cellId}]</span>
               <span
                 className={cn(
                   'min-w-0 break-all whitespace-pre-wrap',

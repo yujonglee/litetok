@@ -66,7 +66,7 @@ function CopyIconButton({ text, label }: { text: string; label: string }) {
 
   return (
     <Button size="xs" variant="ghost" aria-label={label} onClick={handleCopy}>
-      {copied ? <Check aria-hidden="true" className="text-chart-3" /> : <Copy aria-hidden="true" />}
+      {copied ? <Check aria-hidden="true" className="text-success" /> : <Copy aria-hidden="true" />}
       <span>{copied ? 'Copied' : 'Copy'}</span>
     </Button>
   );
@@ -218,7 +218,7 @@ function MockedEndpointsPanel() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-start gap-2 rounded-xl border border-border bg-card p-3 text-xs text-muted-foreground">
-        <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-chart-3" />
+        <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
         <p>
           No API keys are needed. Cells that import <code className="font-mono text-foreground">fetch</code> from{' '}
           <code className="font-mono text-foreground">&apos;notebook&apos;</code> are answered locally in-browser by{' '}
@@ -238,7 +238,7 @@ function MockedEndpointsPanel() {
               </span>
             </div>
             <div className="font-mono text-[11px] break-all text-muted-foreground">{endpoint.body}</div>
-            <div className="text-[11px] text-subtle-foreground">
+            <div className="text-[11px] text-muted-foreground">
               Backed by <code className="font-mono text-foreground">{endpoint.backedBy}</code>
             </div>
           </div>

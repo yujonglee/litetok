@@ -72,7 +72,7 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
             {series.name}
           </label>
         ))}
-        <span className="ml-auto font-mono text-xs text-subtle-foreground">{display.unit}</span>
+        <span className="ml-auto font-mono text-xs text-muted-foreground">{display.unit}</span>
       </fieldset>
       <div ref={ref} className="my-4 h-60 sm:h-64">
         <Suspense>
@@ -126,7 +126,7 @@ export function BarChartOutput({ display }: { display: BarChartDisplay }) {
             {group}
           </span>
         ))}
-        <span className="ml-auto font-mono text-xs text-subtle-foreground">{display.unit}</span>
+        <span className="ml-auto font-mono text-xs text-muted-foreground">{display.unit}</span>
       </div>
       <div ref={ref} className="my-4" style={{ height: display.bars.length * 28 + 40 }}>
         <Suspense>

@@ -72,7 +72,7 @@ export function NotebookStatusbar({ metadata = [], status }: NotebookStatusbarPr
         </Notebook.StatusbarButton>
 
         {metadata.length > 0 && (
-          <Notebook.StatusbarItem className="flex-1 flex-wrap justify-center gap-x-5 gap-y-0.5 font-mono text-xs text-subtle-foreground max-lg:order-last max-lg:basis-full">
+          <Notebook.StatusbarItem className="flex-1 flex-wrap justify-center gap-x-5 gap-y-0.5 font-mono text-xs text-muted-foreground max-lg:order-last max-lg:basis-full">
             {metadata.map((item) => (
               <span key={item}>{item}</span>
             ))}
@@ -85,7 +85,7 @@ export function NotebookStatusbar({ metadata = [], status }: NotebookStatusbarPr
           >
             <span
               aria-hidden="true"
-              className={`size-1.5 rounded-full ${isRunning ? 'animate-pulse bg-primary' : 'bg-chart-3'}`}
+              className={`size-1.5 rounded-full ${isRunning ? 'animate-pulse bg-primary' : 'bg-success'}`}
             />
             <span role="status" aria-live="polite">
               {isRunning ? `Running (${state.runningCount})` : status}
