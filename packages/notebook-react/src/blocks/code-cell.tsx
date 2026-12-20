@@ -96,7 +96,7 @@ export function CodeCell({
                 data-slot="cell-code-toggle"
                 aria-expanded={false}
                 aria-controls={codeId}
-                onClick={() => setCollapsed(false)}
+                onClick={focusEditor}
                 className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-center rounded px-1.5 py-1 text-left font-mono text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
               >
                 <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />
