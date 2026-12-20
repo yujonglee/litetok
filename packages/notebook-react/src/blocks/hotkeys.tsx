@@ -142,6 +142,13 @@ function focusCellEditor(cell: HTMLElement): boolean {
     editorPre.focus();
     return true;
   }
+  const toggle = Array.from(cell.querySelectorAll<HTMLButtonElement>('[data-slot="cell-code-toggle"]')).find(
+    isVisibleElement,
+  );
+  if (toggle) {
+    toggle.click();
+    return true;
+  }
   return false;
 }
 

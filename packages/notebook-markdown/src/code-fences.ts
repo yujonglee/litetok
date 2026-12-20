@@ -6,7 +6,7 @@ const supported: ReadonlySet<string> = new Set(langs);
 // Turns each fenced code block into `<CodeFence>`, so fences share the notebook's highlighting.
 // A fence marked `run` (```ts run) is executed at build time and again live in the browser, and
 // one marked `cell` (```ts cell id=speed) is such a fence shown as a numbered code cell of its
-// own, which `id` makes linkable.
+// own, which `id` makes linkable and `collapsed` starts with its code hidden.
 export const codeFences = defineMdastPlugin({
   name: 'notebook-code-fences',
   code(node, ctx) {
@@ -15,6 +15,18 @@ export const codeFences = defineMdastPlugin({
     }
     const words = node.meta?.split(/\s+/) ?? [];
     const id = words.find((word) => word.startsWith('id='))?.slice('id='.length);
+    const collapsedWord = words.find((word) => word === 'collapsed' || word.startsWith('collapsed='));
+    if (
+      collapsedWord &&
+      collapsedWord !== 'collapsed' &&
+      collapsedWord !== 'collapsed=true' &&
+      collapsedWord !== 'collapsed=false'
+    ) {
+      throw new Error(
+        `code fence collapsed option must be collapsed, collapsed=true, or collapsed=false, got ${collapsedWord}`,
+      );
+    }
+    const collapsed = collapsedWord === 'collapsed' || collapsedWord === 'collapsed=true';
     ctx.replaceNode(node, {
       type: 'mdxJsxFlowElement',
       name: 'CodeFence',
@@ -24,6 +36,7 @@ export const codeFences = defineMdastPlugin({
         ...['run', 'cell']
           .filter((flag) => words.includes(flag))
           .map((name) => ({ type: 'mdxJsxAttribute' as const, name, value: null })),
+        ...(collapsed ? [{ type: 'mdxJsxAttribute' as const, name: 'collapsed', value: null }] : []),
         ...(id ? [{ type: 'mdxJsxAttribute' as const, name: 'id', value: id }] : []),
       ],
       children: [],

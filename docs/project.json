@@ -37,6 +37,16 @@
     "microbench": { "outputs": ["{projectRoot}/data/microbench.json"] },
     "size": {
       "outputs": ["{projectRoot}/data/size.json"]
+    },
+    "charts": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "outputs": ["{workspaceRoot}/assets", "{projectRoot}/dist/charts.json"]
+    },
+    "readme": {
+      "dependsOn": ["charts"],
+      "cache": false,
+      "outputs": ["{workspaceRoot}/README.md"]
     }
   }
 }
