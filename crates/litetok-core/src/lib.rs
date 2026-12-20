@@ -9,6 +9,7 @@ mod features;
 mod prefix;
 pub use prefix::PrefixEstimate;
 
+use features::FeatureState;
 pub use features::{features, FEATURE_COUNT, FEATURE_NAMES};
 use litetok_registry::TokenizerId;
 
@@ -40,11 +41,13 @@ impl<'a> Spec<'a> {
 
     /// The unrounded model output. Zero for empty input, which has no intercept.
     pub fn raw(&self, s: &[u8]) -> f64 {
-        self.predict(&features(s))
+        let mut state = FeatureState::default();
+        state.append(s);
+        self.predict_state(&state)
     }
 
-    fn predict(&self, features: &[f32; FEATURE_COUNT]) -> f64 {
-        f64::from(dot(features, &self.weights))
+    pub(crate) fn predict_state(&self, state: &FeatureState) -> f64 {
+        f64::from(state.dot(&self.weights))
     }
 
     /// Starts an empty append-only estimate with this model.
@@ -71,19 +74,11 @@ impl core::hash::Hash for Spec<'_> {
 fn round(e: f64) -> usize {
     if e >= 2_147_483_647.0 {
         i32::MAX as usize
-    } else if e < 1.0 {
-        1
-    } else {
+    } else if e >= 1.0 {
         (e + 0.5) as i32 as usize
+    } else {
+        1
     }
-}
-
-/// x[0]*w[0] + x[1]*w[1] + ... in f32, summed left to right.
-#[inline]
-fn dot(x: &[f32], w: &[f32]) -> f32 {
-    let mut terms = x.iter().zip(w).map(|(a, b)| a * b);
-    let first = terms.next().unwrap_or(0.0);
-    terms.fold(first, |acc, t| acc + t)
 }
 
 /// A model of total input tokens for a single nonempty user text message. The intercept
@@ -109,7 +104,9 @@ impl SingleUserEstimator<'_> {
             i32::try_from(bytes.len()).is_ok(),
             "text is longer than the estimator accepts"
         );
-        f64::from(dot(&features(bytes), &self.weights))
+        let mut state = FeatureState::default();
+        state.append(bytes);
+        f64::from(state.dot(&self.weights))
     }
 
     /// Estimated input tokens for one user message with default settings and no system prompt,

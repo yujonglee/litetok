@@ -34,7 +34,7 @@ impl FeatureState {
             target_feature = "sse2",
             target_feature = "simd128"
         ))]
-        if s.len() >= 12 {
+        if s.len() >= 32 {
             self.append_blocks(s);
             return;
         }
@@ -175,5 +175,15 @@ impl FeatureState {
 
     pub fn values(&self) -> [f32; FEATURE_COUNT] {
         core::array::from_fn(|i| self.counts[i] as f32)
+    }
+
+    /// `(counts[0] as f32) * weights[0] + ...` in `f32`, summed left to right.
+    #[inline]
+    pub(crate) fn dot(&self, weights: &[f32; FEATURE_COUNT]) -> f32 {
+        let mut acc = (self.counts[0] as f32) * weights[0];
+        for (&c, &w) in self.counts[1..FEATURE_COUNT].iter().zip(&weights[1..]) {
+            acc += (c as f32) * w;
+        }
+        acc
     }
 }
