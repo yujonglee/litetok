@@ -118,7 +118,7 @@ export function RunnableCode({ lang, html, ...runnable }: RunnableProps) {
 
   return (
     <MotionProvider>
-      <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start">
+      <div className="flex flex-col gap-3 px-3 py-2.5 sm:flex-row sm:items-start sm:px-4 sm:py-3">
         <CodeEditor
           value={source}
           onChange={setSource}
@@ -138,7 +138,7 @@ export function RunnableCode({ lang, html, ...runnable }: RunnableProps) {
           {running ? 'Running' : 'Run'}
         </Button>
       </div>
-      <Outputs outputs={outputs} revision={revision} className="border-t border-border px-4 py-3" />
+      <Outputs outputs={outputs} revision={revision} className="border-t border-border px-3 py-2.5 sm:px-4 sm:py-3" />
     </MotionProvider>
   );
 }

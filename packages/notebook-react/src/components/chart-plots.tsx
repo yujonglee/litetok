@@ -3,26 +3,52 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from 'rec
 
 type Row = Readonly<Record<string, string | number>>;
 
+export type PlotDensity = 'compact' | 'comfortable';
+
+function formatCompactValue(value: number, fallback: (value: number) => string) {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${Number((value / 1_000_000).toFixed(1))}M`;
+  if (abs >= 1_000) return `${Number((value / 1_000).toFixed(1))}k`;
+  return fallback(value);
+}
+
+function truncateLabel(value: string, maxChars: number) {
+  return value.length > maxChars ? `${value.slice(0, maxChars - 1)}…` : value;
+}
+
 export type LinePlotProps = {
   config: ChartConfig;
   data: readonly Row[];
   keys: readonly string[];
   formatValue: (value: number) => string;
+  density?: PlotDensity;
 };
 
-export function LinePlot({ config, data, keys, formatValue }: LinePlotProps) {
+export function LinePlot({ config, data, keys, formatValue, density = 'comfortable' }: LinePlotProps) {
+  const compact = density === 'compact';
+  const tick = compact ? { fontSize: 11 } : undefined;
   return (
     <ChartContainer config={config} className="aspect-auto h-full w-full font-mono">
       <LineChart data={[...data]} accessibilityLayer margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={false} />
-        <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} padding={{ left: 32, right: 32 }} />
+        <XAxis
+          dataKey="label"
+          tickLine={false}
+          axisLine={false}
+          tickMargin={compact ? 6 : 8}
+          padding={compact ? { left: 14, right: 14 } : { left: 32, right: 32 }}
+          interval={compact ? 'preserveStartEnd' : undefined}
+          minTickGap={compact ? 16 : undefined}
+          tick={tick}
+        />
         <YAxis
           width="auto"
           tickLine={false}
           axisLine={false}
-          tickMargin={8}
-          tickCount={6}
-          tickFormatter={formatValue}
+          tickMargin={compact ? 4 : 8}
+          tickCount={compact ? 5 : 6}
+          tickFormatter={compact ? (value) => formatCompactValue(Number(value), formatValue) : formatValue}
+          tick={tick}
         />
         <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
         {keys.map((key) => (
@@ -30,9 +56,9 @@ export function LinePlot({ config, data, keys, formatValue }: LinePlotProps) {
             key={key}
             dataKey={key}
             stroke={`var(--color-${key})`}
-            strokeWidth={2.5}
-            dot={{ r: 4, fill: `var(--color-${key})` }}
-            activeDot={{ r: 6 }}
+            strokeWidth={compact ? 2 : 2.5}
+            dot={{ r: compact ? 3 : 4, fill: `var(--color-${key})` }}
+            activeDot={{ r: compact ? 5 : 6 }}
             isAnimationActive={false}
           />
         ))}
@@ -47,9 +73,12 @@ export type BarPlotProps = {
   scale: 'linear' | 'log';
   ticks?: readonly number[];
   formatValue: (value: number) => string;
+  density?: PlotDensity;
 };
 
-export function BarPlot({ config, data, scale, ticks, formatValue }: BarPlotProps) {
+export function BarPlot({ config, data, scale, ticks, formatValue, density = 'comfortable' }: BarPlotProps) {
+  const compact = density === 'compact';
+  const tick = compact ? { fontSize: 11 } : undefined;
   const firstTick = ticks?.[0];
   const lastTick = ticks?.[ticks.length - 1];
   const domain: [number, number | 'auto'] =
@@ -60,7 +89,7 @@ export function BarPlot({ config, data, scale, ticks, formatValue }: BarPlotProp
         data={[...data]}
         layout="vertical"
         accessibilityLayer
-        margin={{ top: 0, right: 16, bottom: 0, left: 0 }}
+        margin={{ top: 0, right: compact ? 12 : 16, bottom: 0, left: 0 }}
       >
         <CartesianGrid horizontal={false} />
         <XAxis
@@ -71,13 +100,25 @@ export function BarPlot({ config, data, scale, ticks, formatValue }: BarPlotProp
           ticks={ticks ? [...ticks] : undefined}
           tickLine={false}
           axisLine={false}
-          tickMargin={8}
-          tickFormatter={formatValue}
+          tickMargin={compact ? 6 : 8}
+          minTickGap={compact ? 24 : undefined}
+          interval={compact ? 'preserveStartEnd' : undefined}
+          tickFormatter={compact ? (value) => formatCompactValue(Number(value), formatValue) : formatValue}
+          tick={tick}
           allowDataOverflow
         />
-        <YAxis type="category" dataKey="label" width="auto" tickLine={false} axisLine={false} tickMargin={8} />
+        <YAxis
+          type="category"
+          dataKey="label"
+          width={compact ? 142 : 'auto'}
+          tickLine={false}
+          axisLine={false}
+          tickMargin={compact ? 6 : 8}
+          tickFormatter={compact ? (value) => truncateLabel(String(value), 18) : undefined}
+          tick={tick}
+        />
         <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-        <Bar dataKey="value" radius={3} barSize={16} isAnimationActive={false} />
+        <Bar dataKey="value" radius={3} barSize={compact ? 14 : 16} isAnimationActive={false} />
       </BarChart>
     </ChartContainer>
   );

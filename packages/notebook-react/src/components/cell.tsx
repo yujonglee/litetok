@@ -11,7 +11,7 @@ export function Root({ className, ...props }: ComponentProps<'section'>) {
       data-slot="cell"
       tabIndex={-1}
       className={cn(
-        'group/cell relative grid scroll-mt-6 grid-cols-[minmax(0,1fr)] gap-2 outline-none sm:grid-cols-[3rem_minmax(0,1fr)]',
+        'group/cell relative grid scroll-mt-4 grid-cols-[minmax(0,1fr)] gap-1 outline-none sm:scroll-mt-6 sm:grid-cols-[3rem_minmax(0,1fr)] sm:gap-2',
         className,
       )}
       {...props}
@@ -55,7 +55,7 @@ export function Body({ variant = 'frame', className, ...props }: CellBodyProps) 
 export { Toolbar, type CellToolbarProps } from './cell-toolbar.tsx';
 
 export function Prose({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="cell-prose" className={cn('px-4 py-3', className)} {...props} />;
+  return <div data-slot="cell-prose" className={cn('px-3 py-2.5 sm:px-4 sm:py-3', className)} {...props} />;
 }
 
 export function Source({ className, ...props }: ComponentProps<'div'>) {
@@ -63,7 +63,7 @@ export function Source({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="cell-source"
       className={cn(
-        'flex items-start gap-3 rounded-lg border border-border-strong bg-card px-3 py-2.5 transition-colors group-focus-within/cell:border-primary group-focus/cell:border-primary',
+        'flex items-start gap-2 rounded-lg border border-border-strong bg-card px-2.5 py-2 transition-colors group-focus-within/cell:border-primary group-focus/cell:border-primary sm:gap-3 sm:px-3 sm:py-2.5',
         className,
       )}
       {...props}
@@ -92,5 +92,11 @@ export function RunButton({ className, ...props }: Omit<HTMLMotionProps<'button'
 }
 
 export function Output({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="cell-output" className={cn('px-3 pt-4 pb-2 sm:pl-13', className)} {...props} />;
+  return (
+    <div
+      data-slot="cell-output"
+      className={cn('px-1.5 pt-3 pb-1.5 sm:px-3 sm:pt-4 sm:pb-2 sm:pl-13', className)}
+      {...props}
+    />
+  );
 }

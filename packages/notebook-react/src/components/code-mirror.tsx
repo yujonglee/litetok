@@ -49,7 +49,7 @@ const theme = createTheme({
 
 const layout = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': { fontFamily: 'inherit', fontSize: '14px', lineHeight: '24px' },
+  '.cm-scroller': { fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit' },
   '.cm-content': { padding: '0' },
   '.cm-line': { padding: '0' },
 });
@@ -74,7 +74,7 @@ export function CodeMirror({ value, language, label, autoFocus, onChange, classN
   return (
     <ReactCodeMirror
       data-slot="code-editor"
-      className={cn('min-w-0 font-mono', className)}
+      className={cn('min-w-0 font-mono text-xs leading-5 sm:text-sm sm:leading-6', className)}
       value={value}
       onChange={onChange}
       autoFocus={autoFocus}

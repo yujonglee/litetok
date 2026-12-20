@@ -8,7 +8,7 @@ export function Root({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="notebook"
-      className={cn('flex h-dvh flex-col overflow-hidden bg-background text-foreground', className)}
+      className={cn('group/notebook flex h-dvh flex-col overflow-hidden bg-background text-foreground', className)}
       {...props}
     />
   );
@@ -19,7 +19,7 @@ export function Header({ className, ...props }: ComponentProps<'header'>) {
     <header
       data-slot="notebook-header"
       className={cn(
-        'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5 sm:pt-3',
+        'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 px-3 py-1.5 sm:gap-x-3 sm:gap-y-2 sm:px-5 sm:pt-3 sm:pb-2',
         className,
       )}
       {...props}
@@ -36,7 +36,7 @@ export function Title({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="notebook-title"
       className={cn(
-        'flex min-w-0 items-center gap-3 text-base font-semibold tracking-tight sm:text-lg [&>span]:truncate',
+        'flex min-w-0 items-center gap-2 text-base font-semibold tracking-tight sm:gap-3 sm:text-lg [&>span]:truncate',
         icons,
         className,
       )}
@@ -50,8 +50,8 @@ export function Menu({ className, ...props }: ComponentProps<'nav'>) {
     <nav
       data-slot="notebook-menu"
       className={cn(
-        'col-span-full row-start-2 flex gap-1 overflow-x-auto text-sm font-medium whitespace-nowrap text-muted-foreground [scrollbar-width:none]',
-        '[&_a]:relative [&_a]:rounded-lg [&_a]:px-3 [&_a]:py-1.5 [&_a:focus-visible]:-outline-offset-2',
+        'col-span-full row-start-2 flex gap-1 overflow-x-auto text-[13px] font-medium whitespace-nowrap text-muted-foreground [scrollbar-width:none] sm:text-sm',
+        '[&_a]:relative [&_a]:rounded-lg [&_a]:px-2.5 [&_a]:py-1 sm:[&_a]:px-3 sm:[&_a]:py-1.5 [&_a:focus-visible]:-outline-offset-2',
         '[&_a:hover]:bg-muted [&_a:hover]:text-foreground [&_a[aria-current=location]]:bg-primary/10 [&_a[aria-current=location]]:text-primary',
         className,
       )}
@@ -77,7 +77,7 @@ export function Toolbar({ className, ...props }: ComponentProps<'div'>) {
       aria-label="Notebook actions"
       data-slot="notebook-toolbar"
       className={cn(
-        'mx-3 flex flex-wrap items-center gap-1 rounded-3xl bg-muted px-2 py-1.5 text-sm font-medium whitespace-nowrap sm:mx-4',
+        'mx-2 flex flex-nowrap items-center gap-1 overflow-x-auto rounded-full bg-muted px-1.5 py-1 text-[13px] font-medium whitespace-nowrap [scrollbar-width:none] sm:mx-4 sm:flex-wrap sm:overflow-visible sm:rounded-3xl sm:px-2 sm:py-1.5 sm:text-sm',
         className,
       )}
       {...props}
@@ -106,7 +106,7 @@ export function ToolbarButton({ active, className, type = 'button', ...props }: 
       data-slot="notebook-toolbar-button"
       data-state={active ? 'open' : 'closed'}
       className={cn(
-        'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-foreground transition-colors',
+        'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-foreground transition-colors sm:px-2.5',
         'hover:bg-surface data-[state=open]:bg-surface data-popup-open:bg-surface',
         'disabled:pointer-events-none disabled:opacity-50',
         icons,
@@ -121,7 +121,7 @@ export function Body({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="notebook-body"
-      className={cn('flex min-h-0 flex-1 gap-3 px-3 py-3 max-md:flex-col sm:px-4', className)}
+      className={cn('flex min-h-0 flex-1 gap-2 px-2 py-2 max-md:flex-col sm:px-4 md:gap-3 md:py-3', className)}
       {...props}
     />
   );
@@ -133,7 +133,7 @@ export function Rail({ className, ...props }: ComponentProps<'aside'>) {
       aria-label="Notebook tools"
       data-slot="notebook-rail"
       className={cn(
-        'flex h-fit shrink-0 items-center gap-1.5 rounded-full bg-muted p-1.5 text-muted-foreground max-md:w-fit max-md:overflow-x-auto md:flex-col md:p-2 [&_svg]:size-5',
+        'flex h-fit shrink-0 items-center gap-1 rounded-2xl bg-muted px-1.5 py-1 text-muted-foreground max-md:w-full max-md:justify-between max-md:overflow-x-auto [scrollbar-width:none] md:w-fit md:flex-col md:gap-1.5 md:rounded-full md:p-2 [&_svg]:size-4 md:[&_svg]:size-5',
         className,
       )}
       {...props}
@@ -153,7 +153,7 @@ export function RailButton({ active = false, className, type = 'button', ...prop
       data-state={active ? 'open' : 'closed'}
       aria-pressed={active}
       className={cn(
-        'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors',
+        'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors md:size-9',
         'hover:bg-surface hover:text-foreground',
         'data-[state=open]:bg-primary/15 data-[state=open]:text-primary',
         className,
@@ -174,7 +174,7 @@ export function Panel({ open = true, className, ...props }: PanelProps) {
       data-state={open ? 'open' : 'closed'}
       hidden={!open}
       className={cn(
-        'flex min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-3xl border border-border bg-surface text-foreground max-md:max-h-80 md:w-80',
+        'flex min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground max-md:max-h-[45dvh] max-md:group-has-[[data-slot=notebook-drawer][data-state=open]]/notebook:max-h-[26dvh] md:w-80 md:rounded-3xl',
         className,
       )}
       {...props}
@@ -234,7 +234,10 @@ export function Canvas({ className, ...props }: ComponentProps<'main'>) {
   return (
     <main
       data-slot="notebook-canvas"
-      className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto rounded-3xl bg-surface px-2 py-6 sm:px-6', className)}
+      className={cn(
+        'min-h-0 min-w-0 flex-1 overflow-y-auto rounded-2xl bg-surface px-2 py-4 sm:rounded-3xl sm:px-6 sm:py-6',
+        className,
+      )}
       {...props}
     />
   );
@@ -244,7 +247,7 @@ export function Content({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="notebook-content"
-      className={cn('mx-auto flex max-w-5xl flex-col gap-3 pb-24', className)}
+      className={cn('mx-auto flex max-w-5xl flex-col gap-2.5 pb-16 sm:gap-3 sm:pb-24', className)}
       {...props}
     />
   );
@@ -261,7 +264,7 @@ export function Drawer({ open = true, className, ...props }: DrawerProps) {
       data-state={open ? 'open' : 'closed'}
       hidden={!open}
       className={cn(
-        'mx-3 mb-2 flex max-h-64 min-h-40 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground sm:mx-4',
+        'mx-2 mb-1.5 flex max-h-[38dvh] min-h-32 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-foreground max-md:group-has-[[data-slot=notebook-panel][data-state=open]]/notebook:max-h-[24dvh] max-md:group-has-[[data-slot=notebook-panel][data-state=open]]/notebook:min-h-24 sm:mx-4 sm:mb-2 sm:max-h-64 sm:min-h-40',
         className,
       )}
       {...props}
@@ -322,7 +325,7 @@ export function Statusbar({ className, ...props }: ComponentProps<'footer'>) {
     <footer
       data-slot="notebook-statusbar"
       className={cn(
-        'flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-3 text-sm whitespace-nowrap text-muted-foreground sm:px-5',
+        'flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 pb-2 text-xs whitespace-nowrap text-muted-foreground sm:gap-x-4 sm:px-5 sm:pb-3 sm:text-sm',
         className,
       )}
       {...props}

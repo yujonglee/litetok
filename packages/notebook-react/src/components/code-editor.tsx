@@ -50,7 +50,10 @@ export function CodeEditor({ fallback, lang, className, ...editor }: CodeEditorP
     <pre
       data-slot="code-editor"
       tabIndex={0}
-      className={cn('min-w-0 cursor-text overflow-x-auto font-mono text-sm leading-6 text-foreground', className)}
+      className={cn(
+        'min-w-0 cursor-text overflow-x-auto font-mono text-xs leading-5 text-foreground sm:text-sm sm:leading-6',
+        className,
+      )}
     >
       <code>{editor.value}</code>
     </pre>

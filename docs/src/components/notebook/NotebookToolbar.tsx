@@ -81,7 +81,7 @@ export function NotebookToolbar() {
           <Kbd className="hidden sm:inline-flex">⌘K</Kbd>
         </Notebook.ToolbarButton>
 
-        <div className="inline-flex items-center">
+        <div className="inline-flex shrink-0 items-center">
           <Notebook.ToolbarButton
             className="rounded-r-none pr-1.5"
             onClick={() => {
@@ -126,7 +126,7 @@ export function NotebookToolbar() {
           <span>Text</span>
         </Notebook.ToolbarButton>
 
-        <div className="inline-flex items-center">
+        <div className="inline-flex shrink-0 items-center">
           <Notebook.ToolbarButton className="rounded-r-none pr-1.5" disabled={isRunning} onClick={runAllCells}>
             {isRunning ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Play aria-hidden="true" />}
             <span>{isRunning ? 'Running…' : 'Run all'}</span>
