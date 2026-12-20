@@ -14,6 +14,21 @@ pub enum Error {
         /// The name that was asked for.
         name: String,
     },
+    /// Returned by [`Tokenizer::from_model`] for a model ID that is not in the catalog.
+    #[error("unknown model {name:?}")]
+    UnknownModel {
+        /// The model ID that was asked for.
+        name: String,
+    },
+    /// Returned by [`Tokenizer::from_model`] when a model's tokenizer is not compiled into this
+    /// build.
+    #[error("model {model:?} uses tokenizer {tokenizer:?}, which this build does not include")]
+    UnsupportedTokenizer {
+        /// The model ID that was asked for.
+        model: String,
+        /// The tokenizer ID the model resolved to.
+        tokenizer: &'static str,
+    },
     /// Returned by [`Tokenizer::encode`] and [`Tokenizer::count_exact`] for a tokenizer without
     /// a bundled vocabulary.
     #[cfg(feature = "exact")]
@@ -28,10 +43,11 @@ pub enum Error {
 }
 
 impl Error {
-    /// The tokenizer name that was asked for.
+    /// The tokenizer or model name that was asked for.
     pub fn name(&self) -> &str {
         match self {
-            Self::UnknownTokenizer { name } => name,
+            Self::UnknownTokenizer { name } | Self::UnknownModel { name } => name,
+            Self::UnsupportedTokenizer { model, .. } => model,
             #[cfg(feature = "exact")]
             Self::ExactUnavailable { name } => name,
         }

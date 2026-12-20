@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
-use litetok_registry::{CatalogEntry, LabelSource, ModelCatalog, TokenizerId};
+use litetok_registry::{
+    CatalogEntry, LabelSource, ModelCatalog, ModelId, ModelResolver, TokenizerId,
+};
 use sentencepiece::SentencePieceProcessor;
 use serde::Serialize;
 
@@ -14,13 +16,15 @@ use crate::{
 };
 
 fn catalog() -> Result<ModelCatalog> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../litetok-registry/families");
-    Ok(ModelCatalog::read(&path)?)
+    Ok(ModelCatalog::read(ModelCatalog::bundled_dir())?)
 }
 
 fn lookup<'a>(catalog: &'a ModelCatalog, model: &str) -> Result<&'a CatalogEntry> {
+    let id = ModelId::new(model)
+        .and_then(|model| catalog.resolve(model))
+        .ok_or_else(|| Error::UnknownModel(model.into()))?;
     catalog
-        .resolve(model)
+        .get(id.as_str())
         .ok_or_else(|| Error::UnknownModel(model.into()))
 }
 
@@ -63,61 +67,70 @@ fn select(
         .collect()
 }
 
-enum Counter {
-    Tiktoken(&'static tiktoken_rs::CoreBPE),
-    HuggingFace(Box<tokenizers::Tokenizer>),
-    SentencePiece(Box<SentencePieceProcessor>),
+pub trait RawCounter {
+    fn count(&self, text: &str) -> Result<usize>;
 }
 
-impl Counter {
-    fn load(source: &LabelSource, cache: &Path) -> Result<Self> {
-        let data = match source {
-            LabelSource::Tiktoken { encoding } => {
-                let bpe = match encoding.as_str() {
-                    "cl100k_base" => tiktoken_rs::cl100k_base_singleton(),
-                    "o200k_base" => tiktoken_rs::o200k_base_singleton(),
-                    "p50k_base" => tiktoken_rs::p50k_base_singleton(),
-                    "r50k_base" => tiktoken_rs::r50k_base_singleton(),
-                    _ => {
-                        return Err(Error::TiktokenReferenceLoad {
-                            encoding: encoding.clone(),
-                            message: "unsupported encoding".into(),
-                        })
-                    }
-                };
-                return Ok(Self::Tiktoken(bpe));
-            }
-            LabelSource::HuggingFace {
-                repo,
-                revision,
-                file,
-                sha256,
-            } => {
-                let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");
-                let data = labels::fetch(cache, &url, sha256)?;
-                if file.ends_with(".json") {
-                    let tokenizer = labels::raw_tokenizer(repo, &data)?;
-                    return Ok(Self::HuggingFace(Box::new(tokenizer)));
-                }
-                data
-            }
-            LabelSource::SentencePiece { url, sha256 } => labels::fetch(cache, url, sha256)?,
-        };
-        Ok(Self::SentencePiece(Box::new(
-            SentencePieceProcessor::from_serialized_proto(&data)?,
-        )))
-    }
+struct Tiktoken(&'static tiktoken_rs::CoreBPE);
 
+impl RawCounter for Tiktoken {
     fn count(&self, text: &str) -> Result<usize> {
-        match self {
-            Self::Tiktoken(bpe) => Ok(bpe.encode_ordinary(text).len()),
-            Self::HuggingFace(tokenizer) => Ok(tokenizer
-                .encode(text, false)
-                .map_err(Error::Tokenizer)?
-                .len()),
-            Self::SentencePiece(sp) => Ok(sp.encode(text)?.len()),
-        }
+        Ok(self.0.encode_ordinary(text).len())
     }
+}
+
+struct HuggingFace(tokenizers::Tokenizer);
+
+impl RawCounter for HuggingFace {
+    fn count(&self, text: &str) -> Result<usize> {
+        Ok(self.0.encode(text, false).map_err(Error::Tokenizer)?.len())
+    }
+}
+
+struct SentencePiece(SentencePieceProcessor);
+
+impl RawCounter for SentencePiece {
+    fn count(&self, text: &str) -> Result<usize> {
+        Ok(self.0.encode(text)?.len())
+    }
+}
+
+fn counter(source: &LabelSource, cache: &Path) -> Result<Box<dyn RawCounter>> {
+    let data = match source {
+        LabelSource::Tiktoken { encoding } => {
+            let bpe = match encoding.as_str() {
+                "cl100k_base" => tiktoken_rs::cl100k_base_singleton(),
+                "o200k_base" => tiktoken_rs::o200k_base_singleton(),
+                "p50k_base" => tiktoken_rs::p50k_base_singleton(),
+                "r50k_base" => tiktoken_rs::r50k_base_singleton(),
+                _ => {
+                    return Err(Error::TiktokenReferenceLoad {
+                        encoding: encoding.clone(),
+                        message: "unsupported encoding".into(),
+                    })
+                }
+            };
+            return Ok(Box::new(Tiktoken(bpe)));
+        }
+        LabelSource::HuggingFace {
+            repo,
+            revision,
+            file,
+            sha256,
+        } => {
+            let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");
+            let data = labels::fetch(cache, &url, sha256)?;
+            if file.ends_with(".json") {
+                let tokenizer = labels::raw_tokenizer(repo, &data)?;
+                return Ok(Box::new(HuggingFace(tokenizer)));
+            }
+            data
+        }
+        LabelSource::SentencePiece { url, sha256 } => labels::fetch(cache, url, sha256)?,
+    };
+    Ok(Box::new(SentencePiece(
+        SentencePieceProcessor::from_serialized_proto(&data)?,
+    )))
 }
 
 #[derive(Serialize)]
@@ -133,10 +146,9 @@ fn write_labels(
     corpus: &Corpus,
     id: TokenizerId<'_>,
     source: &LabelSource,
-    cache: &Path,
+    counter: &dyn RawCounter,
     out: &Path,
 ) -> Result<()> {
-    let counter = Counter::load(source, cache)?;
     let counts = corpus
         .splits()
         .map(|(name, rows)| {
@@ -171,7 +183,8 @@ pub fn generate(targets: Targets, out: &Path) -> Result<()> {
     let cache = training.join("cache");
     std::fs::create_dir_all(out)?;
     for (id, source) in selected {
-        write_labels(&corpus, id, source, &cache, out)?;
+        let counter = counter(source, &cache)?;
+        write_labels(&corpus, id, source, counter.as_ref(), out)?;
     }
     Ok(())
 }
@@ -242,7 +255,8 @@ prefixes = ["first-"]
             encoding: "p50k_base".into(),
         };
         let out = dir.path();
-        write_labels(&corpus, id, &source, out, out).unwrap();
+        let counter = counter(&source, out).unwrap();
+        write_labels(&corpus, id, &source, counter.as_ref(), out).unwrap();
         let bytes = fs::read(out.join("example.json")).unwrap();
         let data: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(data["tokenizer_id"], id.as_str());
@@ -253,6 +267,40 @@ prefixes = ["first-"]
                 .iter()
                 .map(|row| encoder.encode_ordinary(&row.text).len())
                 .collect();
+            assert_eq!(data["counts"][split], serde_json::json!(expected));
+        }
+    }
+
+    #[test]
+    fn write_labels_writes_fake_raw_counter_counts_in_split_order() {
+        struct ByteLenCounter;
+        impl RawCounter for ByteLenCounter {
+            fn count(&self, text: &str) -> Result<usize> {
+                Ok(text.len())
+            }
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("samples.jsonl");
+        let docs = ["train", "test", "validation", "calibration"].map(|split| {
+            serde_json::json!({
+                "source": split, "domain": "example", "split": split,
+                "samples": [["small", split], ["long", format!("{split}-extra")]]
+            })
+            .to_string()
+        });
+        fs::write(file, docs.join("\n")).unwrap();
+        let corpus =
+            dataset::load(dataset::source(None, dir.path()).unwrap().as_ref(), None).unwrap();
+        let id = TokenizerId::new("fake").unwrap();
+        let source = LabelSource::Tiktoken {
+            encoding: "p50k_base".into(),
+        };
+        write_labels(&corpus, id, &source, &ByteLenCounter, dir.path()).unwrap();
+        let bytes = fs::read(dir.path().join("fake.json")).unwrap();
+        let data: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        for (split, rows) in corpus.splits() {
+            let expected: Vec<_> = rows.iter().map(|row| row.text.len()).collect();
             assert_eq!(data["counts"][split], serde_json::json!(expected));
         }
     }
@@ -330,7 +378,7 @@ prefixes = ["first-"]
         };
         let cache = tempfile::tempdir().unwrap();
         fs::write(cache.path().join(sha256_hex(&bytes)), bytes).unwrap();
-        let counter = Counter::load(&source, cache.path()).unwrap();
+        let counter = counter(&source, cache.path()).unwrap();
         assert_eq!(counter.count("a<ref>b c d").unwrap(), 3);
         assert_eq!(counter.count(" ").unwrap(), 0);
     }

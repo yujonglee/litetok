@@ -6,7 +6,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result, TokenizerId};
+use crate::{Error, ModelId, ModelResolver, Result, TokenizerId};
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
@@ -162,6 +162,11 @@ fn paths(dir: &Path) -> Result<Vec<PathBuf>> {
 }
 
 impl ModelCatalog {
+    /// The model catalog shipped with this crate: `<kind>/<tokenizer_id>.toml`.
+    pub fn bundled_dir() -> &'static Path {
+        Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/families"))
+    }
+
     pub fn read(root: &Path) -> Result<Self> {
         let mut catalog = Self::default();
         for kind in paths(root)?.into_iter().filter(|p| p.is_dir()) {
@@ -211,7 +216,7 @@ impl ModelCatalog {
             return Err(invalid("duplicate tokenizer ID"));
         }
         let add = |index: &mut BTreeMap<String, String>, key: String| {
-            if key.is_empty() || key.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            if ModelId::new(&key).is_none() {
                 return Err(invalid("invalid model ID or prefix"));
             }
             if index.insert(key, id.as_str().to_owned()).is_some() {
@@ -245,19 +250,26 @@ impl ModelCatalog {
         self.entries.get(id)
     }
 
-    pub fn resolve(&self, model: &str) -> Option<&CatalogEntry> {
-        let id = self.models.get(model).or_else(|| {
-            self.prefixes
-                .iter()
-                .filter(|(prefix, _)| model.starts_with(prefix.as_str()))
-                .max_by_key(|(prefix, _)| prefix.len())
-                .map(|(_, id)| id)
-        })?;
-        self.get(id)
+    pub fn models(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {
+        self.models
+            .iter()
+            .map(|(model, id)| (model.as_str(), TokenizerId(id)))
     }
 
     pub fn entries(&self) -> impl Iterator<Item = &CatalogEntry> {
         self.entries.values()
+    }
+}
+
+impl ModelResolver for ModelCatalog {
+    fn exact(&self, model: &str) -> Option<TokenizerId<'_>> {
+        self.models.get(model).map(|id| TokenizerId(id))
+    }
+
+    fn prefixes(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {
+        self.prefixes
+            .iter()
+            .map(|(prefix, id)| (prefix.as_str(), TokenizerId(id)))
     }
 }
 
@@ -290,13 +302,11 @@ prefixes = ["{prefix}"]
         )
         .unwrap();
         let catalog = ModelCatalog::read(dir.path()).unwrap();
-        assert_eq!(
-            catalog.resolve("test-v2-special").unwrap().id().as_str(),
-            "known"
-        );
-        assert_eq!(catalog.resolve("test-v2-x").unwrap().id().as_str(), "new");
-        assert_eq!(catalog.resolve("test-x").unwrap().id().as_str(), "base");
-        assert!(catalog.resolve("base").is_none());
+        let resolve = |m| catalog.resolve(ModelId::new(m).unwrap());
+        assert_eq!(resolve("test-v2-special").unwrap().as_str(), "known");
+        assert_eq!(resolve("test-v2-x").unwrap().as_str(), "new");
+        assert_eq!(resolve("test-x").unwrap().as_str(), "base");
+        assert!(resolve("base").is_none());
     }
 
     #[test]
@@ -326,8 +336,9 @@ sha256 = "{}"
         assert!(ModelCatalog::read(dir.path()).is_err());
         fs::write(&file, format!("{header}{pin}")).unwrap();
         let catalog = ModelCatalog::read(dir.path()).unwrap();
+        let id = catalog.resolve(ModelId::new("org/model").unwrap()).unwrap();
         assert_eq!(
-            catalog.resolve("org/model").unwrap().label_source,
+            catalog.get(id.as_str()).unwrap().label_source,
             Some(LabelSource::HuggingFace {
                 repo: "org/model".into(),
                 revision: "c".repeat(40),

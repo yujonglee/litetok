@@ -283,6 +283,7 @@ mod tests {
     use crate::eval::{metrics, GateReport, MAX_TEST_MAPE};
     use crate::training::{FitReport, TokenizerReport};
     use litetok_core::{Spec, FEATURE_COUNT};
+    use litetok_registry::EstimatorId;
 
     fn setup_registry() -> (TempDir, Workspace) {
         let tmp = tempfile::tempdir().unwrap();
@@ -309,7 +310,7 @@ mod tests {
 
     fn dummy_bundle<'a>(entry: &'a Entry) -> ArtifactBundle<'a> {
         let spec = Spec {
-            id: entry.id(),
+            id: EstimatorId::new(entry.id().as_str()).unwrap(),
             weights: [0.25; FEATURE_COUNT],
         };
         let empty = || metrics(std::iter::empty());

@@ -1,8 +1,8 @@
 # Tokenizer registry
 
-The [model catalog](families/README.md) maps model IDs to tokenizer IDs for raw-text data generation. The trainer writes [one count file per measured tokenizer ID](../litetok-train/data/labels). The published crate and runtime retain the separate `tokenizers/` directory for trained entries.
+The [model catalog](families/README.md) maps model IDs (`ModelId`) to tokenizer IDs (`TokenizerId`) for both runtime `Tokenizer::from_model` lookup and raw-text data generation. The trainer writes [one count file per measured tokenizer ID](../litetok-train/data/labels). The published crate packages `families/*/*.toml` alongside `tokenizers/`, while trained weights and estimator assignment (`EstimatorId`) remain in `tokenizers/`.
 
-The `litetok-registry` crate owns `TokenizerId`, `TokenizerFamily`, and one directory per tokenizer, `tokenizers/<name>/`. Its hand-written `tokenizer.toml` pins the source, and the trainer writes the weights into `tokenizers/<name>/generated/`. For raw text, the directory name is the encoding or model family that callers pass to
+The `litetok-registry` crate owns `ModelId`, `TokenizerId`, `EstimatorId`, `TokenizerFamily`, the `ModelResolver` and `EstimatorAssignment` boundary traits, and one directory per estimator, `tokenizers/<name>/`. Its hand-written `tokenizer.toml` pins the source, and the trainer writes the weights into `tokenizers/<name>/generated/`. For raw text, the directory name is the encoding or model family that callers pass to
 `Tokenizer::from_name`, so adding a tokenizer never edits a shared list and two additions
 cannot conflict. The crate’s `catalog` feature exposes the validated entries and their source types to the runtime build script and trainer. Training can discover a new entry before its model exists.
 

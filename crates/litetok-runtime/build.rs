@@ -13,7 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use litetok_core::FEATURE_NAMES;
-use litetok_registry::{Registry, Source};
+use litetok_registry::{ModelCatalog, ModelResolver, Registry, Source};
 use serde::Deserialize;
 use toml::{Table, Value};
 
@@ -124,14 +124,14 @@ fn generate(target: &Path, options: &Options) {
         if let Some(model) = request {
             let model = model.as_str();
             requests.push((model, format!(
-                "crate::SingleUserEstimator {{ id: crate::TokenizerId::new({model:?}).unwrap(), family: crate::TokenizerFamily::{:?}, weights: [{}] }}",
+                "crate::SingleUserEstimator {{ id: crate::ModelId::new({model:?}).unwrap(), family: crate::TokenizerFamily::{:?}, weights: [{}] }}",
                 entry.family, bits.join(", ")
             )));
             continue;
         }
         writeln!(
             out,
-            "static SPEC{i}: crate::Spec = crate::Spec {{ id: crate::TokenizerId::new({name:?}).unwrap(), \
+            "static SPEC{i}: crate::Spec = crate::Spec {{ id: crate::EstimatorId::new({name:?}).unwrap(), \
              weights: [{}] }};",
             bits.join(", ")
         )
@@ -156,6 +156,46 @@ fn generate(target: &Path, options: &Options) {
         "pub static TOKENIZERS: [crate::Tokenizer; {}] = [{}];",
         specs.len(),
         specs.join(", ")
+    )
+    .unwrap();
+
+    let families = ModelCatalog::bundled_dir();
+    println!("cargo::rerun-if-changed={}", families.display());
+    for kind in fs::read_dir(families).unwrap_or_else(|e| panic!("{}: {e}", families.display())) {
+        let kind = kind.unwrap().path();
+        if !kind.is_dir() {
+            continue;
+        }
+        println!("cargo::rerun-if-changed={}", kind.display());
+        for entry in fs::read_dir(&kind).unwrap_or_else(|e| panic!("{}: {e}", kind.display())) {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|ext| ext == "toml") {
+                println!("cargo::rerun-if-changed={}", path.display());
+            }
+        }
+    }
+    let catalog =
+        ModelCatalog::read(families).unwrap_or_else(|e| panic!("{}: {e}", families.display()));
+    let models: Vec<String> = catalog
+        .models()
+        .map(|(model, id)| format!("({model:?}, {:?})", id.as_str()))
+        .collect();
+    let prefixes: Vec<String> = catalog
+        .prefixes()
+        .map(|(prefix, id)| format!("({prefix:?}, {:?})", id.as_str()))
+        .collect();
+    writeln!(
+        out,
+        "pub static MODELS: [(&str, &str); {}] = [{}];",
+        models.len(),
+        models.join(", ")
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "pub static PREFIXES: [(&str, &str); {}] = [{}];",
+        prefixes.len(),
+        prefixes.join(", ")
     )
     .unwrap();
     fs::write(target, out).unwrap();

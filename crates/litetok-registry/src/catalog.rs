@@ -5,7 +5,9 @@ use std::{
 
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
 
-use crate::{Error, Result, TokenizerFamily, TokenizerId};
+use crate::{
+    Error, EstimatorAssignment, EstimatorId, ModelId, Result, TokenizerFamily, TokenizerId,
+};
 
 /// The pinned inputs needed to reproduce the tokenizer's labels.
 #[derive(Debug, Deserialize, Serialize)]
@@ -114,10 +116,10 @@ impl Entry {
 
     /// The provider model whose single-user-message counts were measured, for a
     /// [`Source::SingleUserCounts`] entry.
-    pub fn request_model(&self) -> Option<TokenizerId<'_>> {
+    pub fn request_model(&self) -> Option<ModelId<'_>> {
         match &self.source {
             Source::SingleUserCounts { model, .. } => {
-                Some(TokenizerId(model.as_deref().unwrap_or(&self.name)))
+                Some(ModelId(model.as_deref().unwrap_or(&self.name)))
             }
             _ => None,
         }
@@ -222,7 +224,7 @@ impl Registry {
                 model: Some(model), ..
             } = &manifest.source
             {
-                if TokenizerId::new(model).is_none() {
+                if ModelId::new(model).is_none() {
                     return Err(invalid("invalid request model ID"));
                 }
             }
@@ -234,10 +236,11 @@ impl Registry {
             });
         }
         entries.sort_unstable_by(|a, b| a.name.cmp(&b.name));
-        let mut names: std::collections::HashSet<_> = entries.iter().map(|e| e.id()).collect();
+        let mut names: std::collections::HashSet<&str> =
+            entries.iter().map(|e| e.id().as_str()).collect();
         for entry in &entries {
             if let Some(model) = entry.request_model() {
-                if model != entry.id() && !names.insert(model) {
+                if model.as_str() != entry.id().as_str() && !names.insert(model.as_str()) {
                     return Err(Error::Manifest {
                         path: entry.dir.join(MANIFEST),
                         reason: "request model ID already used by another entry",
@@ -271,6 +274,17 @@ impl Registry {
                     .iter()
                     .find(|e| e.request_model().is_some_and(|id| id.as_str() == name))
             })
+    }
+}
+
+impl EstimatorAssignment for Registry {
+    fn estimator(&self, tokenizer: TokenizerId<'_>) -> Option<EstimatorId<'_>> {
+        self.entries
+            .binary_search_by(|entry| entry.name.as_str().cmp(tokenizer.as_str()))
+            .ok()
+            .map(|i| &self.entries[i])
+            .filter(|entry| entry.request_model().is_none())
+            .map(|entry| EstimatorId(&entry.name))
     }
 }
 
@@ -365,5 +379,22 @@ mod tests {
             assert!(matches!(err, Error::Toml { .. } | Error::Manifest { .. }));
             assert!(err.to_string().contains("new.v2"));
         }
+    }
+
+    #[test]
+    fn estimator_assignment_maps_raw_text_tokenizers_by_identity() {
+        let registry = Registry::read(Registry::bundled_dir()).unwrap();
+        assert_eq!(
+            registry.estimator(TokenizerId::new("o200k_base").unwrap()),
+            Some(EstimatorId::new("o200k_base").unwrap())
+        );
+        assert_eq!(
+            registry.estimator(TokenizerId::new("claude-4.7-5.x").unwrap()),
+            None
+        );
+        assert_eq!(
+            registry.estimator(TokenizerId::new("missing").unwrap()),
+            None
+        );
     }
 }

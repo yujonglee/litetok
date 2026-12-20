@@ -8,6 +8,7 @@ repository.workspace = true
 description = "Internal registry of tokenizer identities, pinned sources and trained weights. Depend on `litetok` instead."
 include = [
     "src/**",
+    "families/*/*.toml",
     "tokenizers/generated/**",
     "tokenizers/*/tokenizer.toml",
     "tokenizers/*/generated/**",

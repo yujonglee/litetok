@@ -11,13 +11,13 @@ pub use prefix::PrefixEstimate;
 
 use features::FeatureState;
 pub use features::{features, FEATURE_COUNT, FEATURE_NAMES};
-use litetok_registry::TokenizerId;
+use litetok_registry::{EstimatorId, ModelId};
 
-/// One tokenizer's model: a weight per feature. The `litetok-runtime` build script generates
+/// One estimator's model: a weight per feature. The `litetok-runtime` build script generates
 /// the embedded ones; training builds them in memory, so it evaluates exactly the code that ships.
 pub struct Spec<'a> {
-    /// The tokenizer the weights were trained for.
-    pub id: TokenizerId<'a>,
+    /// The estimator the weights belong to.
+    pub id: EstimatorId<'a>,
     /// One weight per feature, in [`FEATURE_NAMES`] order.
     pub weights: [f32; FEATURE_COUNT],
 }
@@ -86,7 +86,7 @@ fn round(e: f64) -> usize {
 #[derive(Debug)]
 pub struct SingleUserEstimator<'a> {
     /// The provider model ID.
-    pub id: TokenizerId<'a>,
+    pub id: ModelId<'a>,
     /// The segmentation algorithm its registry entry declares.
     pub family: litetok_registry::TokenizerFamily,
     /// One weight per feature, in [`FEATURE_NAMES`] order.

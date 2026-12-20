@@ -13,7 +13,7 @@ Qwen/Qwen2.5-7B    qwen3
 Qwen/Qwen3-8B      qwen3
 ```
 
-`ModelCatalog::resolve` looks up full, case-sensitive model IDs before trying the longest SDK prefix. Unknown IDs fail. `ModelCatalog::get` looks up a tokenizer ID directly. The two namespaces can overlap. For example, the SDK model ID `mistral-large-2411` maps to [mistral-sp-v7](bpe/mistral-sp-v7.toml), while [mistral-large-2411](bpe/mistral-large-2411.toml) names the Hugging Face export.
+`ModelResolver::resolve` (implemented by `ModelCatalog` and the runtime's `BundledCatalog`) looks up full, case-sensitive model IDs before trying the longest SDK prefix. Unknown IDs fail. `ModelCatalog::get` looks up a tokenizer ID directly. The two namespaces can overlap. For example, the SDK model ID `mistral-large-2411` maps to [mistral-sp-v7](bpe/mistral-sp-v7.toml), while [mistral-large-2411](bpe/mistral-large-2411.toml) names the Hugging Face export.
 
 ## Generating raw counts
 
@@ -26,7 +26,7 @@ cargo run --locked --release -p litetok-train -- labels --out target/labels qwen
 
 Both commands write `target/labels/qwen3.json` once per invocation. The [training data guide](../../litetok-train/data/README.md) covers the full export and split order. Entries without a measured source can resolve to an ID but cannot produce raw counts. Request counts stay keyed to the specific provider model and message shape that produced them.
 
-This catalog is separate from the [shipped registry](../tokenizers). It neither selects weights nor enables runtime tokenizers.
+This catalog drives runtime model-to-tokenizer lookup (`Tokenizer::from_model`), but stays separate from the [shipped registry](../tokenizers). It still selects no weights; which tokenizers have compiled-in estimators is determined separately by `EstimatorAssignment`.
 
 ## Findings from 20 December 2026
 

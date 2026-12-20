@@ -1,16 +1,19 @@
-//! Token counts selected by tokenizer name: a fast estimate, or the tokenizer's real encoding.
+//! Token counts selected by tokenizer name or model ID: a fast estimate, or the tokenizer's real
+//! encoding.
 //!
 //! ```
 //! use litetok::Tokenizer;
 //! # #[cfg(feature = "estimate")]
-//! if let Ok(tokenizer) = Tokenizer::from_name("o200k_base") {
+//! if let Ok(tokenizer) = Tokenizer::from_model("gpt-4o") {
+//!     assert_eq!(tokenizer, Tokenizer::from_name("o200k_base").unwrap());
 //!     assert!(tokenizer.count_estimate("Hello, world!") > 0);
 //! }
 //! ```
 //!
-//! Grab a [`Tokenizer`] by name, then call `count_estimate` (feature `estimate`, on by default)
-//! or `encode` and `count_exact` (feature `exact`). Mapping a model name such as `gpt-4o` to its
-//! tokenizer is left to the caller, and an unknown name is an error. [`Tokenizer::all`] lists
+//! Grab a [`Tokenizer`] by name ([`Tokenizer::from_name`]) or by provider/checkpoint model ID
+//! ([`Tokenizer::from_model`]), then call `count_estimate` (feature `estimate`, on by default)
+//! or `encode` and `count_exact` (feature `exact`). Unknown names or models, and models whose
+//! tokenizer is not compiled into the build, return an [`Error`]. [`Tokenizer::all`] lists
 //! the tokenizers compiled in; each one is a Cargo feature of the same name.
 //!
 //! An estimate is one linear model per tokenizer over 26 character and run counts from a single
