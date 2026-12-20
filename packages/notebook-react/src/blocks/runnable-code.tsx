@@ -36,8 +36,11 @@ export function useRunnable({
   loadKernel,
   cellId,
   onSourceChange,
+  onReset,
   runOnPending = true,
-}: Pick<RunnableProps, 'code' | 'output' | 'loadKernel' | 'cellId' | 'onSourceChange' | 'runOnPending'>) {
+}: Pick<RunnableProps, 'code' | 'output' | 'loadKernel' | 'cellId' | 'onSourceChange' | 'runOnPending'> & {
+  onReset?: () => void;
+}) {
   const ready = useIsClient();
   const [source, setSourceState] = useState(code);
   const [outputs, setOutputs] = useState(output);
@@ -95,7 +98,8 @@ export function useRunnable({
     setSource(code);
     setOutputs(output);
     setRevision((count) => count + 1);
-  }, [code, output, setSource]);
+    onReset?.();
+  }, [code, output, setSource, onReset]);
 
   useEffect(() => {
     if (runOnPending && hasPendingRunAll()) run();

@@ -7,7 +7,17 @@ import {
 } from '@litetok/ui/components/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@litetok/ui/components/tooltip';
 import { cn } from '@litetok/ui/lib/utils';
-import { ArrowDown, ArrowUp, EllipsisVertical, Link, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  EllipsisVertical,
+  Link,
+  Pencil,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import { AnimatePresence, type HTMLMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useRef, useState } from 'react';
@@ -17,6 +27,8 @@ import { focusAdjacentCell } from '../workbench.ts';
 
 export type CellToolbarProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
   copyText?: string;
+  codeCollapsed?: boolean;
+  onToggleCode?: () => void;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   onEdit?: () => void;
@@ -34,6 +46,8 @@ const action = cn(
 // `copyText` or, without it, what the cell shows.
 export function Toolbar({
   copyText,
+  codeCollapsed,
+  onToggleCode,
   onMoveUp,
   onMoveDown,
   onEdit,
@@ -141,6 +155,24 @@ export function Toolbar({
           </TooltipTrigger>
           <TooltipContent>Copy link to cell</TooltipContent>
         </Tooltip>
+        {onToggleCode && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={codeCollapsed ? 'Show code' : 'Hide code'}
+                  aria-expanded={!codeCollapsed}
+                  className={action}
+                  onClick={onToggleCode}
+                />
+              }
+            >
+              {codeCollapsed ? <ChevronsUpDown aria-hidden="true" /> : <ChevronsDownUp aria-hidden="true" />}
+            </TooltipTrigger>
+            <TooltipContent>{codeCollapsed ? 'Show code' : 'Hide code'}</TooltipContent>
+          </Tooltip>
+        )}
         {onEdit && (
           <Tooltip>
             <TooltipTrigger
@@ -193,6 +225,9 @@ export function Toolbar({
           <DropdownMenuContent align="end" className="min-w-44">
             <DropdownMenuItem onClick={copyLink}>Copy link to cell</DropdownMenuItem>
             <DropdownMenuItem onClick={copyCell}>Copy cell</DropdownMenuItem>
+            {onToggleCode && (
+              <DropdownMenuItem onClick={onToggleCode}>{codeCollapsed ? 'Show code' : 'Hide code'}</DropdownMenuItem>
+            )}
             {(onReset || onDelete) && <DropdownMenuSeparator />}
             {onReset && <DropdownMenuItem onClick={handleReset}>Reset cell</DropdownMenuItem>}
             {onDelete && (
