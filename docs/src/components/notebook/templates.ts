@@ -30,7 +30,7 @@ export const codeTemplates: readonly CodeTemplate[] = [
     id: 'bench',
     label: 'Benchmark table query',
     description: 'Filter or re-sort held-out benchmark passages',
-    code: `import { fmt, table } from 'notebook';\nimport { passages } from './data/bench';\n\ntable({\n  caption: 'Sorted by replay ms/MB',\n  data: passages,\n  sortBy: 'replayMsPerMB',\n  columns: [\n    { label: 'counter', value: 'label' },\n    { label: 'first pass ms/MB', value: 'firstPassMsPerMB', format: fmt.fixed(2) },\n    { label: 'replay ms/MB', value: 'replayMsPerMB', format: fmt.fixed(2) },\n  ],\n});`,
+    code: `import { dataTable, fmt } from 'notebook';\nimport { passages } from './data/bench';\n\ndataTable({\n  caption: 'Sorted by replay ms/MB',\n  data: passages,\n  sortBy: 'replayMsPerMB',\n  columns: [\n    { label: 'counter', value: 'label' },\n    { label: 'first pass ms/MB', value: 'firstPassMsPerMB', format: fmt.fixed(2) },\n    { label: 'replay ms/MB', value: 'replayMsPerMB', format: fmt.fixed(2) },\n  ],\n});`,
   },
   {
     id: 'blank',
@@ -88,7 +88,21 @@ export const codeSnippets: readonly CodeSnippet[] = [
 
 export const kernelModules: readonly KernelModuleInfo[] = [
   { name: 'litetok', exports: ['Tokenizer', 'PrefixEstimate', 'estimateSingleUser', 'requestModels', 'tokenizers'] },
-  { name: 'notebook', exports: ['table', 'lineChart', 'barChart', 'fmt', 'fetch', 'postJson'] },
+  {
+    name: 'notebook',
+    exports: [
+      'display',
+      'output',
+      'table',
+      'dataTable',
+      'lineChart',
+      'barChart',
+      'widgets',
+      'fmt',
+      'fetch',
+      'postJson',
+    ],
+  },
   {
     name: './data/bench',
     exports: ['bench', 'passages', 'firstPassCpu', 'reuseThroughput', 'growingTime', 'loadRows'],

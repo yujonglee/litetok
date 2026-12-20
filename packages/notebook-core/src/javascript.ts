@@ -98,8 +98,26 @@ async function run(source: string, modules: Modules): Promise<readonly Output[]>
     warn: print('error'),
     error: print('error'),
   };
+  const display = (...items: unknown[]): void => {
+    for (const item of items) {
+      lines.push(...results(item));
+    }
+  };
+  const output = {
+    clear: (): void => {
+      lines.length = 0;
+    },
+  };
+  const runModules: Modules = {
+    ...modules,
+    notebook: {
+      display,
+      output,
+      ...modules.notebook,
+    },
+  };
   try {
-    const value = await new AsyncFunction('__modules', 'console', compile(source, modules))(modules, console);
+    const value = await new AsyncFunction('__modules', 'console', compile(source, runModules))(runModules, console);
     return [...lines, ...results(value)];
   } catch (error) {
     return [
