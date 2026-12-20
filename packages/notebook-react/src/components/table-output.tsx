@@ -72,15 +72,16 @@ function Grid({ display }: { display: TableDisplay }) {
   const [page, setPage] = useState(0);
 
   const filtered = useMemo(() => {
+    if (!filterable) return display.rows;
     const q = query.trim().toLowerCase();
     if (!q) return display.rows;
     return display.rows.filter((row) => row.some((cell) => text(cell).toLowerCase().includes(q)));
-  }, [display.rows, query]);
+  }, [display.rows, filterable, query]);
 
   const sorted = useMemo(() => {
-    if (!sort) return filtered;
+    if (!sortable || !sort || sort.col >= display.columns.length) return filtered;
     return [...filtered].sort((a, b) => compareCells(text(a[sort.col] ?? ''), text(b[sort.col] ?? ''), sort.dir));
-  }, [filtered, sort]);
+  }, [display.columns.length, filtered, sort, sortable]);
 
   const pageCount = rowsPerPage ? Math.max(1, Math.ceil(sorted.length / rowsPerPage)) : 1;
   const safePage = Math.min(page, pageCount - 1);
@@ -129,7 +130,7 @@ function Grid({ display }: { display: TableDisplay }) {
         <TableHeader>
           <TableRow>
             {display.columns.map((name, colIndex) => {
-              const activeSort = sort?.col === colIndex ? sort.dir : null;
+              const activeSort = sortable && sort?.col === colIndex ? sort.dir : null;
               return (
                 <TableHead
                   key={`${name}-${colIndex}`}
