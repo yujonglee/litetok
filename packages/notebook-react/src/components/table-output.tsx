@@ -16,8 +16,7 @@ import { useId, useState } from 'react';
 import { useIsClient } from 'usehooks-ts';
 import { quickFade } from '@litetok/ui/lib/motion';
 
-const column =
-  'px-2 py-1.5 text-right font-normal first:sticky first:left-0 first:z-10 first:bg-surface first:pr-3 first:pl-0 first:text-left last:pr-0 sm:px-3 sm:py-2';
+const column = 'px-2 py-1.5 text-right font-normal first:pl-0 first:text-left last:pr-0 sm:px-3 sm:py-2';
 const tones = { primary: 'text-primary', subtle: 'text-muted-foreground' } as const;
 const text = (cell: Cell) => (typeof cell === 'string' ? cell : cell.text);
 const tone = (cell: Cell) => (typeof cell === 'string' ? undefined : tones[cell.tone]);
@@ -28,15 +27,9 @@ function Grid({ display }: { display: TableDisplay }) {
       <TableCaption className="sr-only">{display.caption}</TableCaption>
       <TableHeader>
         <TableRow>
-          {display.columns.map((name, index) => (
+          {display.columns.map((name) => (
             <TableHead key={name} scope="col" className={cn(column, 'h-9 text-muted-foreground sm:h-10')}>
-              {index === 0 ? (
-                <span className="block max-w-36 truncate sm:max-w-none" title={name}>
-                  {name}
-                </span>
-              ) : (
-                name
-              )}
+              {name}
             </TableHead>
           ))}
         </TableRow>
@@ -45,9 +38,7 @@ function Grid({ display }: { display: TableDisplay }) {
         {display.rows.map(([head = '', ...cells], row) => (
           <TableRow key={row}>
             <TableHead scope="row" className={cn(column, tone(head))}>
-              <span className="block max-w-36 truncate sm:max-w-none" title={text(head)}>
-                {text(head)}
-              </span>
+              {text(head)}
             </TableHead>
             {cells.map((cell, at) => (
               <TableCell key={at} className={cn(column, tone(cell))}>
