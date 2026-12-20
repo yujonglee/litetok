@@ -56,6 +56,8 @@ function compareCells(leftRaw: string, rightRaw: string, direction: 'asc' | 'des
   const leftNum = parseSortableNumber(leftRaw);
   const rightNum = parseSortableNumber(rightRaw);
   if (leftNum !== null && rightNum !== null) return (leftNum - rightNum) * factor;
+  if (leftNum !== null) return -1;
+  if (rightNum !== null) return 1;
   return leftRaw.localeCompare(rightRaw, undefined, { numeric: true }) * factor;
 }
 
