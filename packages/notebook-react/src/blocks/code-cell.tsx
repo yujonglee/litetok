@@ -90,7 +90,7 @@ export function CodeCell({
           />
           <Cell.Source data-state={collapsed ? 'collapsed' : 'expanded'}>
             <Cell.RunButton {...control} />
-            {collapsed ? (
+            {collapsed && (
               <button
                 type="button"
                 data-slot="cell-code-toggle"
@@ -105,18 +105,17 @@ export function CodeCell({
                   {lineCount} {lineCount === 1 ? 'line' : 'lines'}
                 </span>
               </button>
-            ) : (
-              <div id={codeId} className="min-w-0 flex-1">
-                <CodeEditor
-                  value={source}
-                  onChange={setSource}
-                  lang={lang}
-                  label="Code cell"
-                  fallback={html}
-                  className="pt-0.5"
-                />
-              </div>
             )}
+            <div id={codeId} hidden={collapsed} className="min-w-0 flex-1">
+              <CodeEditor
+                value={source}
+                onChange={setSource}
+                lang={lang}
+                label="Code cell"
+                fallback={html}
+                className="pt-0.5"
+              />
+            </div>
           </Cell.Source>
           {outputs.length > 0 && (
             <Cell.Output>
