@@ -1,0 +1,18 @@
+evidence = "measured"
+text_counts_sha256 = "869ead4bfccd94c4c873c15cf58543146627da73fa790613f586ebc4d6a35d3d"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "fc4f0bd70b3709312d9d1d9e5ba674794b6bc5abc17429897a540f93882f25fc"
+controls_sha256 = "4c6ed3ef21331a02b3a74282684b1f2d3387ee525fe411e5cea1d559c5d61f9e"
+
+[variant.checkpoints]
+"upstage/SOLAR-10.7B-v1.0" = "5a06298f374dae1fb918d73fba72c7722ce71d36"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "bf5305ee08ab38eba9028485a56093475343ba3e4834592a0b75f2d91b544c7d"
+controls_sha256 = "4c6ed3ef21331a02b3a74282684b1f2d3387ee525fe411e5cea1d559c5d61f9e"
+
+[variant.checkpoints]
+"Nexusflow/Starling-LM-7B-beta" = "39a4d501472dfede947ca5f4c5af0c1896d0361b"

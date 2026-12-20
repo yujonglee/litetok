@@ -1,0 +1,10 @@
+evidence = "measured"
+text_counts_sha256 = "870ef523e0286eaf225565f06ef33ed7d5935cb2ff38024a5a86a65f44fc815c"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "883975314d58743726347caaf2c32ac89afd5ad57222cffbc4f052f2ab27b2d7"
+controls_sha256 = "86da48a8acf09e56a745defbb4fe13180f18a50b01435d28680d8eab91fd3ef2"
+
+[variant.checkpoints]
+"ibm-granite/granite-4.2-8b" = "a7042144125ce5ae64f89610e8289647fc000b9a"

@@ -1,5 +1,7 @@
 # Tokenizer registry
 
+The [family index](families/README.md) groups model IDs by tokenizer evidence. Only entries under `tokenizers/` participate in training and runtime lookup.
+
 The `litetok-registry` crate owns `TokenizerId`, `TokenizerFamily`, and one directory per tokenizer, `tokenizers/<name>/`. Its hand-written `tokenizer.toml` pins the source, and the trainer writes the weights into `tokenizers/<name>/generated/`. For raw text, the directory name is the encoding or model family that callers pass to
 `Tokenizer::from_name`, so adding a tokenizer never edits a shared list and two additions
 cannot conflict. The crate’s `catalog` feature exposes the validated entries and their source types to the runtime build script and trainer. Training can discover a new entry before its model exists.
@@ -53,5 +55,4 @@ Names use lowercase letters, digits, `_`, `-` and `.`. Training (`cargo run --re
 tokenizer <name>`) downloads the source, checks its sha256 and writes `model.toml`, `golden.toml` and `report.json` into `tokenizers/<name>/generated/`. The build fails if a
 registered tokenizer has no data or if a
 tokenizer's `source.sha256` no longer matches the `source_sha256` its weights were trained from.
-Use the comment to record which other releases count identically; that is documentation, not
-an alias.
+Record other releases with matching counts in the family index.

@@ -1,0 +1,10 @@
+evidence = "measured"
+text_counts_sha256 = "b948d812695bdc2b837cfc06bc32387ea8cb44040fbd91ffe108c93a77d60f16"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "51922642a37b5aa79b25e7f9fa119c3c272ab580cd14acb3df165e5b80ed33c6"
+controls_sha256 = "9c42be2261310432b87f58f675c66309332190396a9cf3a08f3ad10486d4b75f"
+
+[variant.checkpoints]
+"tiiuae/Falcon-H1-7B-Instruct" = "41e72f27effbab80cd45b6e884688452253a3686"

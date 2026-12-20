@@ -1,0 +1,37 @@
+evidence = "measured"
+text_counts_sha256 = "b1e68c44dc0cd2e235e6d5edbf15634e1e1eea65ca17ff66ee8129a0ac359db5"
+note = "Gemma 3 and 4 differ on literal turn markers. The Gemma 4 JSON export also differs on two corpus samples."
+
+[[variant]]
+url = "https://storage.googleapis.com/gemma-data/tokenizers/tokenizer_gemma3.model"
+sha256 = "1299c11d7cf632ef3b4e11937501358ada021bbdf7c47638d13c0ee982f2e79c"
+controls_sha256 = "78746a6e6ca86b98102c3e3835609d2bc9fd907c438feba942b6078409259b37"
+reference = "https://github.com/googleapis/python-genai/blob/main/google/genai/_local_tokenizer_loader.py"
+models = [
+    "gemini-2.0-flash",
+    "gemini-2.0-flash-001",
+    "gemini-2.0-flash-lite",
+    "gemini-2.0-flash-lite-001",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash-lite-preview-06-17",
+    "gemini-2.5-flash-preview-04-17",
+    "gemini-2.5-flash-preview-05-20",
+    "gemini-2.5-pro",
+    "gemini-2.5-pro-exp-03-25",
+    "gemini-2.5-pro-preview-05-06",
+    "gemini-2.5-pro-preview-06-05",
+    "gemini-3-flash-preview",
+    "gemini-3-pro-preview",
+    "gemini-live-2.5-flash",
+]
+
+[[variant]]
+url = "https://storage.googleapis.com/gemma-data/tokenizers/tokenizer_gemma3n.model"
+sha256 = "e26b94de07f4e59fb781f6b68db3cea3f283176f3566568670237297674fae3f"
+controls_sha256 = "78746a6e6ca86b98102c3e3835609d2bc9fd907c438feba942b6078409259b37"
+
+[[variant]]
+url = "https://storage.googleapis.com/gemma-data/tokenizers/tokenizer_gemma4.model"
+sha256 = "9f318ac4dc02f8580e3f65ff0b37286e7c3d1e5d664737bb2c8ca812b5453162"
+controls_sha256 = "30132eeca240855d118340b9fd3c48dcdf96a62023a13d7b1c3fc251c3eff621"

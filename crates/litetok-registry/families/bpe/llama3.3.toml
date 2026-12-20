@@ -1,0 +1,8 @@
+evidence = "file"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "6b9e4e7fb171f92fd137b777cc2714bf87d11576700a1dcd7a399e7bbe39537b"
+
+[variant.checkpoints]
+"meta-llama/Llama-3.3-70B-Instruct" = "6f6073b423013f6a7d4d9f39144961bfbfbc386b"

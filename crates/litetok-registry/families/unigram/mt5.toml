@@ -1,0 +1,10 @@
+evidence = "measured"
+text_counts_sha256 = "463a8eacccf14e38cabb78683bc15d6f057c41265254df6f04e00ed9e60f7899"
+
+[[variant]]
+file = "spiece.model"
+sha256 = "ef78f86560d809067d12bac6c09f19a462cb3af3f54d2b8acbba26e1433125d6"
+controls_sha256 = "4eb8b47a38295bd0c13568b03d4a75df27f772d23d6ebedc655e95a30dff4cad"
+
+[variant.checkpoints]
+"google/mt5-small" = "73fb5dbe4756edadc8fbe8c769b0a109493acf7a"

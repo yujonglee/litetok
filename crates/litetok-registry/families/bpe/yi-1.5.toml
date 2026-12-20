@@ -1,0 +1,10 @@
+evidence = "measured"
+text_counts_sha256 = "a4fa8802fbbfd0113a1d040b4dbf5d79c8ddf0b21436aa5351e998a712c2694a"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "4c5b294ae0af51894980134a59f4e39ca824471acecd6996d50935876ed73cdf"
+controls_sha256 = "8e126ba4e29e8060aff026c788b635ca70480f416e132018c211cdae07898874"
+
+[variant.checkpoints]
+"01-ai/Yi-1.5-9B-Chat" = "1a0fc698cf883c4f5c325f026ca79f0ebd9955a5"

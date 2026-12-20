@@ -1,0 +1,36 @@
+evidence = "measured"
+text_counts_sha256 = "9778941abc23ceb257c79e2662d67f7a36110e992ea25a6a447c2c0cf6419b7e"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "c24618a1b3e6a38167beff1c72cffd126c3a66254347304b50547d12c5f25624"
+controls_sha256 = "eae8256f2073ff6fd00808805170b87afc755f2a784fa66a26fddcefe1b0a3d3"
+
+[variant.checkpoints]
+"EleutherAI/gpt-neox-20b" = "c292233c833e336628618a88a648727eb3dff0a7"
+"EleutherAI/pythia-12b" = "bb1e3e710cdf6b524461d543cfb5ba773f0a81b6"
+"EleutherAI/pythia-70m" = "a39f36b100fe8a5377810d56c3f4789b9c53ac42"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1"
+controls_sha256 = "865df4f28b088c2ece0d0b3b30f2e972fd4b3b6823b91bec3a4337a5372663da"
+
+[variant.checkpoints]
+"answerdotai/ModernBERT-base" = "8949b909ec900327062f0ebf497f51aef5e6f0c8"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "f6be7e4f0ee192755599bb2756cc57a44bd0456fe8c2aac7caab42628ca786d5"
+controls_sha256 = "eae8256f2073ff6fd00808805170b87afc755f2a784fa66a26fddcefe1b0a3d3"
+
+[variant.checkpoints]
+"allenai/OLMo-7B-hf" = "11fb3186a2e4f681edea621fa8b4345147a9db6a"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "a094266ac6c4982efba277bc251349a5a6d6ad37efb39a2a90f53d8be2a40a40"
+controls_sha256 = "eae8256f2073ff6fd00808805170b87afc755f2a784fa66a26fddcefe1b0a3d3"
+
+[variant.checkpoints]
+"allenai/OLMoE-1B-7B-0924" = "6d84c48581ece794365f2b8e9cfb043c68ade9c5"

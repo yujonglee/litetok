@@ -1,0 +1,10 @@
+evidence = "measured"
+text_counts_sha256 = "49917c1acd93896027593011654655ebba4d673563ab030af804fee2c3ff6020"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "7880d52ee8fec5458fb8f5e1647577d9473c8d6821a9ecc956c8af05b7fbcac6"
+controls_sha256 = "0b9e5bb4347da207797da8978d6780c156ffb73e77c0a5ad45334d01f18c8e59"
+
+[variant.checkpoints]
+"Snowflake/snowflake-arctic-instruct" = "be318cae5aba5291208f27d30991a5150500887d"

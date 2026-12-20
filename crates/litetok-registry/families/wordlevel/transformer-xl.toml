@@ -1,0 +1,5 @@
+evidence = "documented"
+
+[[mapping]]
+reference = "https://huggingface.co/docs/transformers/main/model_doc/transfo-xl"
+models = ["transfo-xl-wt103"]

@@ -1,0 +1,149 @@
+evidence = "measured"
+text_counts_sha256 = "208f88cc23648961375bebacc11dfff9566b0b3d1764923810d6161b2405d914"
+note = "Qwen2.5 and Qwen3 agree on text counts but differ on literal thinking tags."
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539"
+controls_sha256 = "3019ca39f724282ef6c496a43afdeb1bed780f229ff5d4b1008a80d64f4e1315"
+
+[variant.checkpoints]
+"MongoDB/rerank-2.5" = "5cf631991ecd82024c3dc64d8e34de27318d5b9e"
+"MongoDB/rerank-2.5-lite" = "cd39f6e7342335e12609121952aa3cc749628b3c"
+"MongoDB/voyage-3-large" = "d856baa31d0d467511b9f55f681bd2b17350a46c"
+"MongoDB/voyage-3.5" = "47c5de6b4f45822930dc3beae47ef9d50ec490ff"
+"MongoDB/voyage-3.5-lite" = "33312328aabd70772ce77188d404b2075291c4f2"
+"MongoDB/voyage-4" = "44f3b2ae4ddf33403ed4dd66bec3fa48ff7dbbf9"
+"MongoDB/voyage-4-large" = "bb931c2635a93efe400c24741363d8ff61d7bb32"
+"MongoDB/voyage-4-lite" = "0335ddf7698395712e3220733b4079006951cfef"
+"MongoDB/voyage-4-nano" = "587d8d6dcaec029a9779c2098d6af020e4a07c01"
+"MongoDB/voyage-code-3" = "fc45be56eee91614eb32585585acf252197b53a1"
+"MongoDB/voyage-context-3" = "ba00fc92d95c9f07c07017c457ad9a0c2b48e883"
+"MongoDB/voyage-multimodal-3.5" = "e33df0507cb152ea6fc576e5d96d9c51443e4191"
+"Qwen/Qwen2.5-0.5B" = "060db6499f32faf8b98477b0a26969ef7d8b9987"
+"Qwen/Qwen2.5-72B-Instruct" = "495f39366efef23836d0cfae4fbe635880d2be31"
+"Qwen/Qwen2.5-7B" = "d149729398750b98c0af14eb82c78cfe92750796"
+"Qwen/Qwen2.5-Coder-32B-Instruct" = "381fc969f78efac66bc87ff7ddeadb7e73c218a7"
+"Qwen/Qwen2.5-Math-7B" = "b101308fe89651ea5ce025f25317fea6fc07e96e"
+"Qwen/Qwen2.5-VL-72B-Instruct" = "89c86200743eec961a297729e7990e8f2ddbc4c5"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
+
+[variant.checkpoints]
+"Qwen/Qwen3-0.6B" = "c1899de289a04d12100db370d81485cdf75e47ca"
+"Qwen/Qwen3-1.7B" = "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+"Qwen/Qwen3-14B" = "40c069824f4251a91eefaf281ebe4c544efd3e18"
+"Qwen/Qwen3-235B-A22B" = "8efa61729e24bd65b1d152b5ab5409052aa80e65"
+"Qwen/Qwen3-235B-A22B-Instruct-2507" = "ac9c66cc9b46af7306746a9250f23d47083d689e"
+"Qwen/Qwen3-30B-A3B" = "ad44e777bcd18fa416d9da3bd8f70d33ebb85d39"
+"Qwen/Qwen3-30B-A3B-Instruct-2507" = "0d7cf23991f47feeb3a57ecb4c9cee8ea4a17bfe"
+"Qwen/Qwen3-32B" = "9216db5781bf21249d130ec9da846c4624c16137"
+"Qwen/Qwen3-4B" = "1cfa9a7208912126459214e8b04321603b3df60c"
+"Qwen/Qwen3-8B" = "b968826d9c46dd6066d109eabc6255188de91218"
+"Qwen/Qwen3-Next-80B-A3B-Instruct" = "9c7f2fbe84465e40164a94cc16cd30b6999b0cc7"
+"Qwen/Qwen3-Reranker-8B" = "77d193c791ed757ca307ee72715aa132723da912"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "f7c9b2dba4a296b1aa76c16a34b8225c0c118978400d4bb66bff0902d702f5b8"
+controls_sha256 = "60e7d08cad1fd2c4768815c802ea80c430902172f73ed4e8f1464ec94aa90b07"
+
+[variant.checkpoints]
+"MongoDB/voyage-3" = "5d7d7779cf11f3f2d235a99579bc510536e91cbb"
+"MongoDB/voyage-multimodal-3" = "1dea4a36f6c0b857c25147725895846e19cde93b"
+"Qwen/Qwen1.5-7B" = "831096e3a59a0789a541415da25ef195ceb802fe"
+"Qwen/Qwen2-7B" = "453ed1575b739b5b03ce3758b23befdb0967f40e"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "19564a48c4f71a2a1b937cce34c737a1e662b171c5f5d7edf641a15cd896f07d"
+controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
+
+[variant.checkpoints]
+"Qwen/Qwen3-Coder-30B-A3B-Instruct" = "b2cff646eb4bb1d68355c01b18ae02e7cf42d120"
+"Qwen/Qwen3-Coder-480B-A35B-Instruct" = "9d90cf8fca1bf7b7acca42d3fc9ae694a2194069"
+"Qwen/Qwen3-Coder-Next" = "a7fbcb5c0e12d62a448eaa0e260346bf5dcc0feb"
+"Qwen/QwQ-32B" = "976055f8c83f394f35dbd3ab09a285a984907bd0"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "88145e3c3249adc2546ede277e9819d6e405e19072456e4b521cbc724bd60773"
+controls_sha256 = "fd61346e8fc4e0239486b10dc3eb587d05b7f3b0a5854330f9c046513a8e194c"
+
+[variant.checkpoints]
+"deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B" = "ad9f0ae0864d7fbcd1cd905e3c6c5b069cc8b562"
+"deepseek-ai/DeepSeek-R1-Distill-Qwen-14B" = "1df8507178afcc1bef68cd8c393f61a886323761"
+"deepseek-ai/DeepSeek-R1-Distill-Qwen-32B" = "711ad2ea6aa40cfca18895e8aca02ab92df1a746"
+"deepseek-ai/DeepSeek-R1-Distill-Qwen-7B" = "916b56a44061fd5cd7d6a8fb632557ed4f724f60"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "ff15eb925890d6b71b5160de4b846fbd13178438ab463b38ecc953e8cd1dcb3e"
+controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
+
+[variant.checkpoints]
+"XiaomiMiMo/MiMo-V2.6-Flash-MOPD" = "a4e75e0c97f418be3bca40d6371c3a09638c0b94"
+"XiaomiMiMo/MiMo-V2.6-Flash-RL" = "9ab15d2b55a7c40b0886b26ca22ef3b52f1d9f92"
+"XiaomiMiMo/MiMo-V2.6-Pro-RL" = "c8cea722e6b03e0358b9e0ae3684b6d9c6fa01e8"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "a5d85b6dcc535e6b93115a9ef287e6132fdbf30270da6218194ba742261173c7"
+controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
+
+[variant.checkpoints]
+"Qwen/Qwen3-VL-235B-A22B-Instruct" = "710c13861be6c466e66de3f484069440b8f31389"
+"Qwen/Qwen3-VL-30B-A3B-Instruct" = "9c4b90e1e4ba969fd3b5378b57d966d725f1b86c"
+"Qwen/Qwen3-VL-8B-Instruct" = "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "a12e3ba5d5e0ad173cf7b408ab8534c6be8cbc6a146714e9c7dc8cf2346603b1"
+controls_sha256 = "60e7d08cad1fd2c4768815c802ea80c430902172f73ed4e8f1464ec94aa90b07"
+
+[variant.checkpoints]
+"MongoDB/rerank-2" = "c2cad1842d91a789027f2ecceaad5b8db3410f15"
+"MongoDB/rerank-2-lite" = "699832288892915aa724d51a7013b3189da8ac77"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "0327721d51d744a802ba638105e92adf603f1f9cd7ce7b3a3defc7c518c708c1"
+controls_sha256 = "8a2c046e278267e9fb1e7598eb141ab61d76793539337a57e642edf9fc446393"
+
+[variant.checkpoints]
+"reflection/Beam-1.0-501B-A23B" = "26ffcbfd40e0167180348f80658bc36f33fe9b10"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "47d3a3ffb1ff38eb6a22f8a2d207306bfa3ea2499ff70df4baeaa559bf7453c7"
+controls_sha256 = "cfc095bf0f13316f04d87f15c9885f3cd69b0978403fa11774441ae742609ce4"
+
+[variant.checkpoints]
+"deepseek-ai/DeepSeek-R1-0528-Qwen3-8B" = "6e8885a6ff5c1dc5201574c8fd700323f23c25fa"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "83cdf8c3a34f68862319cb1810ee7b1e2c0a44e0864ae930194ddb76bb7feb8d"
+controls_sha256 = "3019ca39f724282ef6c496a43afdeb1bed780f229ff5d4b1008a80d64f4e1315"
+
+[variant.checkpoints]
+"Qwen/Qwen3-Embedding-8B" = "1d8ad4ca9b3dd8059ad90a75d4983776a23d44af"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "9c5ae00e602b8860cbd784ba82a8aa14e8feecec692e7076590d014d7b7fdafa"
+controls_sha256 = "3019ca39f724282ef6c496a43afdeb1bed780f229ff5d4b1008a80d64f4e1315"
+
+[variant.checkpoints]
+"ByteDance-Seed/UI-TARS-1.5-7B" = "683d002dd99d8f95104d31e70391a39348857f4e"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "2a6a814c406eb5c55379c32ab90f87fa63d098896b5335c513bc3ee1094dfdaf"
+controls_sha256 = "60e7d08cad1fd2c4768815c802ea80c430902172f73ed4e8f1464ec94aa90b07"
+
+[variant.checkpoints]
+"MongoDB/voyage-3-lite" = "0a7e3b82581fa95f989c39293ab2554f4d3deb07"

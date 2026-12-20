@@ -1,0 +1,8 @@
+evidence = "file"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "ac2f41ef2444dec82fdc90e334f80543f298535005fe78aec7e8311ef86f84d0"
+
+[variant.checkpoints]
+"meta-models/Muse-Spark-Open-816B-A42B" = "a604fa753b672b5dca3304d8648cf756120e29db"

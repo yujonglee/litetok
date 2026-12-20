@@ -11,7 +11,7 @@ include = [
     "tokenizers/generated/**",
     "tokenizers/*/tokenizer.toml",
     "tokenizers/*/generated/**",
-    "README.md",
+    "/README.md",
     "LICENSE",
 ]
 

@@ -1,0 +1,8 @@
+evidence = "vocabulary"
+
+[[variant]]
+file = "vocab.txt"
+git_blob = "fb140275c155a9c7c5a3b3e0e77a9e839594a938"
+
+[variant.checkpoints]
+"google/bert_uncased_L-2_H-128_A-2" = "30b0a37ccaaa32f332884b96992754e246e48c5f"

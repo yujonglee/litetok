@@ -1,0 +1,10 @@
+evidence = "measured"
+text_counts_sha256 = "4f9a8941535c0b84d2c63aaa32fa099f6d85abd8c9e051816c0cd53d307c451e"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "fe2ebbbbde2985be723e0ce18217853e4020c5e9d35bd07be2c27ab9d3ead57a"
+controls_sha256 = "4f3026c8ade579e33498df1573d88d5edcd1f18a72e946c574cc087f4a42b1a8"
+
+[variant.checkpoints]
+"google/flan-t5-base" = "7bcac572ce56db69c1ea7c8af255c5d7c9672fc2"

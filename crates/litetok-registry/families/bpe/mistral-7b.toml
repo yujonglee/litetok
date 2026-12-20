@@ -1,0 +1,29 @@
+evidence = "measured"
+text_counts_sha256 = "629ff484b68bdb634518b5dce2778d66cfc76c2f9fed7a4649e0503d95f64e10"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "11c08db21487c885d8c792180f0be237f6a261b89a46f128a6a80a3aa4bd1720"
+controls_sha256 = "ac0716bb99dd6e55e59cf8e1851cac381eadc058e418bd630320622a770d358b"
+
+[variant.checkpoints]
+"mistralai/Mistral-7B-Instruct-v0.2" = "f34bdf28eac2f42ef39caa783a0790ca99ba9bc8"
+"mistralai/Mistral-7B-v0.1" = "27d67f1b5f57dc0953326b2601d68371d40ea8da"
+"mistralai/Mixtral-8x7B-Instruct-v0.1" = "602298b38fe326f77cfaa480a57cd0494aaf3bfb"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "e553af6fff7d7ad76e830608b218c5c0b0822998d5a1a96099a74cd3c1cb1a49"
+controls_sha256 = "37d7e02dbe0e09aa89302c69f7a89c114553794bf40c72aaf30b3b6227985880"
+
+[variant.checkpoints]
+"mistralai/Mistral-7B-Instruct-v0.3" = "c170c708c41dac9275d15a8fff4eca08d52bab71"
+"mistralai/Mixtral-8x22B-Instruct-v0.1" = "cc88a6cc19fbd17d9f1c0ee0b0d70a748dce698d"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "5bbd20ebc1349f5e40b5e585330c6eb100810586de46ea22c830f7861eaa1fcc"
+controls_sha256 = "37d7e02dbe0e09aa89302c69f7a89c114553794bf40c72aaf30b3b6227985880"
+
+[variant.checkpoints]
+"mistralai/Codestral-22B-v0.1" = "28b1c1a51dabe9d86ca8c41420ada1984632498f"

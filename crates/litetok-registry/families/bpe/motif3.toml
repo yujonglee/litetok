@@ -1,0 +1,10 @@
+evidence = "measured"
+text_counts_sha256 = "af0df6da14381e66b4a8035e4550d7e0831e2ed46393d3f9b1c4bd5d2c909916"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "956d8a693e0ede5283c803aba3fe1d4b46b202d9faac007f947c6f5b61ce7864"
+controls_sha256 = "f57dbfb16b99590deacca2cb38bb8c581459f583d647a35e77184025f88b5274"
+
+[variant.checkpoints]
+"Motif-Technologies/Motif-3" = "2ed2ed5cfabffa10fdabb2fc0d0288f8e6de893a"

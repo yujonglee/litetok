@@ -1,0 +1,8 @@
+evidence = "file"
+
+[[variant]]
+file = "tekken.json"
+sha256 = "386b1f98fba69b38c3de512a4eb602dc69a95dae0e54e6ce048ea3e29a2627a8"
+
+[variant.checkpoints]
+"mistralai/Pixtral-12B-2409" = "a5ca2b7a9421a35ea24411c46e970758b8d3c6a7"

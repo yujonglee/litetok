@@ -1,0 +1,10 @@
+evidence = "measured"
+text_counts_sha256 = "1b4b9f76cc8ec2997dd86b76101e3a460caf2a4fd7fe14add9213bdc32849f40"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "c93b11a3d64e1cd925d2264178fce1741f31bf44d20ee1f2259ea2bdd01f8282"
+controls_sha256 = "b2d6e506b791652852c337990ab7f8158dc5814634bebf036b049cdd00e7ea95"
+
+[variant.checkpoints]
+"Amazon-FMR/Ergo" = "6c3135eb42c8ef2ae46eb693e1a503f57432ff26"
