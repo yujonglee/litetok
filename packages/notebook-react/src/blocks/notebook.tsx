@@ -1,6 +1,7 @@
 import { cn } from '@litetok/ui/lib/utils';
 import type { ComponentProps } from 'react';
 
+const frameRadius = 'rounded-2xl sm:rounded-3xl';
 const icons = "[&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 export function Root({ className, ...props }: ComponentProps<'div'>) {
@@ -49,7 +50,8 @@ export function Menu({ className, ...props }: ComponentProps<'nav'>) {
     <nav
       data-slot="notebook-menu"
       className={cn(
-        'col-span-full row-start-2 flex gap-1 scroll-px-1 overflow-x-auto rounded-full bg-toolbar p-1 text-[13px] font-medium whitespace-nowrap [scrollbar-width:none] sm:text-sm',
+        frameRadius,
+        'col-span-full row-start-2 flex gap-1 scroll-px-1 overflow-x-auto bg-toolbar p-1 text-[13px]/4 font-medium whitespace-nowrap [scrollbar-width:none] sm:text-sm',
         '[&_a]:relative [&_a]:rounded-full [&_a]:px-2.5 [&_a]:py-1 sm:[&_a]:px-3 sm:[&_a]:py-1.5 [&_a:focus-visible]:-outline-offset-2',
         '[&_a:hover]:bg-foreground/10 [&_a[aria-current=location]]:bg-primary/15 [&_a[aria-current=location]]:text-primary',
         className,
@@ -74,7 +76,8 @@ export function Body({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="notebook-body"
       className={cn(
-        'mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface sm:mx-3 sm:mb-3 sm:rounded-4xl',
+        frameRadius,
+        'mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden bg-surface sm:mx-3 sm:mb-3',
         className,
       )}
       {...props}
