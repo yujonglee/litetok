@@ -16,19 +16,20 @@ import { useId, useState } from 'react';
 import { useIsClient } from 'usehooks-ts';
 import { quickFade } from '@litetok/ui/lib/motion';
 
-const column = 'px-3 text-right font-normal first:pl-0 first:text-left';
+const column =
+  'px-2 py-1.5 text-right font-normal first:sticky first:left-0 first:z-10 first:bg-surface first:pr-3 first:pl-0 first:text-left last:pr-0 sm:px-3 sm:py-2';
 const tones = { primary: 'text-primary', subtle: 'text-muted-foreground' } as const;
 const text = (cell: Cell) => (typeof cell === 'string' ? cell : cell.text);
 const tone = (cell: Cell) => (typeof cell === 'string' ? undefined : tones[cell.tone]);
 
 function Grid({ display }: { display: TableDisplay }) {
   return (
-    <Table className="font-mono text-[13px] tabular-nums">
+    <Table className="font-mono text-xs tabular-nums sm:text-[13px]">
       <TableCaption className="sr-only">{display.caption}</TableCaption>
       <TableHeader>
         <TableRow>
           {display.columns.map((name) => (
-            <TableHead key={name} scope="col" className={cn(column, 'text-muted-foreground')}>
+            <TableHead key={name} scope="col" className={cn(column, 'h-9 text-muted-foreground sm:h-10')}>
               {name}
             </TableHead>
           ))}
