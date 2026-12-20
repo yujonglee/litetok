@@ -3,6 +3,7 @@ import { Button } from '@litetok/ui/components/button';
 import { Textarea } from '@litetok/ui/components/textarea';
 import { useEffect, useRef, useState } from 'react';
 import * as Cell from '../components/cell.tsx';
+import type { AnyDisplayRegistry } from '../components/registry.tsx';
 import {
   moveScratchpadCell,
   removeScratchpadCell,
@@ -75,9 +76,10 @@ function ScratchpadNote({
 
 export type ScratchpadCellsProps = {
   loadKernel: () => Promise<Kernel>;
+  registry?: AnyDisplayRegistry;
 };
 
-export function ScratchpadCells({ loadKernel }: ScratchpadCellsProps) {
+export function ScratchpadCells({ loadKernel, registry }: ScratchpadCellsProps) {
   const { state } = useNotebookWorkbench();
   const prevCountRef = useRef(0);
 
@@ -113,6 +115,7 @@ export function ScratchpadCells({ loadKernel }: ScratchpadCellsProps) {
             lang="ts"
             output={[]}
             loadKernel={loadKernel}
+            registry={registry}
             onSourceChange={(next) => updateScratchpadCell(cell.id, { code: next })}
             onMoveUp={canMoveUp ? () => moveScratchpadCell(cell.id, 'up') : undefined}
             onMoveDown={canMoveDown ? () => moveScratchpadCell(cell.id, 'down') : undefined}

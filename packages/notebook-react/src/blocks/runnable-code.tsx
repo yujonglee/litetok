@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { useIsClient } from 'usehooks-ts';
 import { CodeEditor } from '../components/code-editor.tsx';
 import { Outputs } from '../components/outputs.tsx';
+import type { AnyDisplayRegistry } from '../components/registry.tsx';
 import { hasPendingRunAll, recordExecution, setCellRunning, subscribeCellCommand } from '../workbench.ts';
 
 export type RunnableProps = {
@@ -15,6 +16,7 @@ export type RunnableProps = {
   html?: HighlightedHtml;
   output: readonly Output[];
   loadKernel: () => Promise<Kernel>;
+  registry?: AnyDisplayRegistry;
   cellId?: string;
   onSourceChange?: (next: string) => void;
   runOnPending?: boolean;
@@ -110,7 +112,7 @@ export function useRunnable({
   };
 }
 
-export function RunnableCode({ lang, html, ...runnable }: RunnableProps) {
+export function RunnableCode({ lang, html, registry, ...runnable }: RunnableProps) {
   const { source, setSource, outputs, revision, control, running } = useRunnable({
     ...runnable,
     cellId: runnable.cellId ?? 'quickstart',
@@ -138,7 +140,12 @@ export function RunnableCode({ lang, html, ...runnable }: RunnableProps) {
           {running ? 'Running' : 'Run'}
         </Button>
       </div>
-      <Outputs outputs={outputs} revision={revision} className="border-t border-border px-3 py-2.5 sm:px-4 sm:py-3" />
+      <Outputs
+        outputs={outputs}
+        revision={revision}
+        registry={registry}
+        className="border-t border-border px-3 py-2.5 sm:px-4 sm:py-3"
+      />
     </MotionProvider>
   );
 }

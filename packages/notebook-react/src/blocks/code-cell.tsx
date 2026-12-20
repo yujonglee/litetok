@@ -18,6 +18,7 @@ export function CodeCell({
   html,
   output,
   loadKernel,
+  registry,
   cellId,
   onSourceChange,
   onMoveUp,
@@ -69,7 +70,7 @@ export function CodeCell({
           </Cell.Source>
           {outputs.length > 0 && (
             <Cell.Output>
-              <Outputs outputs={outputs} revision={revision} />
+              <Outputs outputs={outputs} revision={revision} registry={registry} />
             </Cell.Output>
           )}
         </Cell.Body>

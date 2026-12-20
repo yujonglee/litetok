@@ -7,6 +7,7 @@
     "./workbench": "./src/workbench.ts",
     "./cell": "./src/components/cell.tsx",
     "./code-block": "./src/components/code-block.tsx",
+    "./registry": "./src/components/registry.tsx",
     "./notebook": "./src/blocks/notebook.tsx",
     "./runnable-fence": "./src/blocks/runnable-fence.tsx",
     "./hotkeys": "./src/blocks/hotkeys.tsx",

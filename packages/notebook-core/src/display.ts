@@ -1,3 +1,5 @@
+import { defineCatalog, displayEntry, isDisplay, type DisplayNode } from './catalog.ts';
+
 export interface Series {
   readonly name: string;
   readonly values: readonly number[];
@@ -61,7 +63,19 @@ export interface GridDisplay {
   readonly items: readonly (readonly Display[])[];
 }
 
-export type Display = LineChart | BarChart | Table | TabsDisplay | GridDisplay;
+export type BuiltinDisplay = LineChart | BarChart | Table | TabsDisplay | GridDisplay;
+
+export type Display = DisplayNode;
+
+export const builtinCatalog = defineCatalog({
+  'line-chart': displayEntry<LineChart>({ description: 'Multi-series line chart' }),
+  'bar-chart': displayEntry<BarChart>({ description: 'Grouped bar chart with linear or log scale' }),
+  table: displayEntry<Table>({ description: 'Static or interactive sortable/filterable table' }),
+  tabs: displayEntry<TabsDisplay>({ description: 'Tabbed container of nested displays', slots: ['tabs'] }),
+  grid: displayEntry<GridDisplay>({ description: 'Responsive multi-column grid of displays', slots: ['items'] }),
+});
+
+export type BuiltinCatalogSchema = typeof builtinCatalog.entries;
 
 export type Accessor<T, V = unknown> = (keyof T & string) | ((row: T) => V);
 export type SortOrder = 'asc' | 'desc';
@@ -166,16 +180,6 @@ export type GridSpec =
   | { readonly columns?: GridColumns; readonly items: readonly DisplayContent[] };
 
 const DEFAULT_EMPTY = '—';
-const displays = new WeakSet<object>();
-
-function declare<D extends Display>(display: D): D {
-  displays.add(display);
-  return display;
-}
-
-export function isDisplay(value: unknown): value is Display {
-  return typeof value === 'object' && value !== null && displays.has(value);
-}
 
 function read<T, V>(row: T, accessor: Accessor<T, V>): V {
   return typeof accessor === 'function' ? accessor(row) : (row[accessor] as V);
@@ -204,7 +208,7 @@ function toCell(input: TableCellInput, empty: string): TableCell {
 
 function buildLineChart<L = string>(spec: LineChartSpec<L>): LineChart {
   const labels = 'labelFormat' in spec ? spec.labels.map(spec.labelFormat) : spec.labels;
-  return declare({
+  return builtinCatalog.declare({
     type: 'line-chart',
     title: spec.title,
     unit: spec.unit,
@@ -215,7 +219,7 @@ function buildLineChart<L = string>(spec: LineChartSpec<L>): LineChart {
 
 function buildBarChart<T = Record<string, unknown>>(spec: BarChartSpec<T>): BarChart {
   if (!('data' in spec)) {
-    return declare({ ...spec, type: 'bar-chart' });
+    return builtinCatalog.declare({ ...spec, type: 'bar-chart' });
   }
   const byValue = spec.sort === 'asc' || spec.sort === 'desc';
   const rows = byValue ? spec.data : sortRows(spec.data, spec.sort);
@@ -228,7 +232,7 @@ function buildBarChart<T = Record<string, unknown>>(spec: BarChartSpec<T>): BarC
     const factor = spec.sort === 'desc' ? -1 : 1;
     bars.sort((a, b) => (a.value - b.value) * factor);
   }
-  return declare({
+  return builtinCatalog.declare({
     type: 'bar-chart',
     title: spec.title,
     unit: spec.unit,
@@ -249,7 +253,7 @@ function numericValues<T>(rows: readonly T[], accessor: Accessor<T, number | nul
 function buildTable<T = Record<string, unknown>>(spec: TableSpec<T>): Table {
   const fallback = spec.empty ?? DEFAULT_EMPTY;
   if (!('data' in spec)) {
-    return declare({
+    return builtinCatalog.declare({
       type: 'table',
       caption: spec.caption,
       columns: spec.columns,
@@ -297,7 +301,7 @@ function buildTable<T = Record<string, unknown>>(spec: TableSpec<T>): Table {
     });
   });
 
-  return declare({
+  return builtinCatalog.declare({
     type: 'table',
     caption: spec.caption,
     columns,
@@ -313,7 +317,7 @@ function buildDataTable<T = Record<string, unknown>>(spec: InteractiveTableSpec<
     ? base.rows.map((row, index) => [{ text: String(index), tone: 'subtle' as const }, ...row])
     : base.rows;
   const rowsPerPage = spec.rowsPerPage === undefined ? 25 : spec.rowsPerPage > 0 ? spec.rowsPerPage : undefined;
-  return declare({
+  return builtinCatalog.declare({
     ...base,
     columns,
     rows,
@@ -347,7 +351,7 @@ function buildTabs(spec: TabsSpec): TabsDisplay {
       content,
     }));
   }
-  return declare({
+  return builtinCatalog.declare({
     type: 'tabs',
     tabs: entries.map((entry) => ({ label: entry.label, items: toDisplayList(entry.content) })),
     ...(defaultIndex !== undefined ? { defaultIndex } : {}),
@@ -358,7 +362,7 @@ function buildGrid(spec: GridSpec, options?: { readonly columns?: GridColumns })
   const isObject = !Array.isArray(spec) && 'items' in spec;
   const items = isObject ? spec.items : spec;
   const columns = (isObject ? spec.columns : options?.columns) ?? 2;
-  return declare({
+  return builtinCatalog.declare({
     type: 'grid',
     columns,
     items: items.map(toDisplayList),

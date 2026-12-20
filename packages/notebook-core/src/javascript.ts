@@ -6,7 +6,8 @@ import {
   type ModuleDeclaration,
   type Statement,
 } from 'acorn';
-import { isDisplay, notebook } from './display.ts';
+import type { AnyDisplayCatalog } from './catalog.ts';
+import { builtinCatalog, notebook } from './display.ts';
 import { fmt } from './format.ts';
 import type { Kernel, Output } from './kernel.ts';
 
@@ -17,6 +18,7 @@ export interface KernelOptions {
   readonly modules?: Modules;
   readonly fetch?: typeof globalThis.fetch;
   readonly notebook?: Module;
+  readonly catalog?: AnyDisplayCatalog;
 }
 
 const AsyncFunction = (async () => {}).constructor as new (
@@ -75,16 +77,16 @@ function compile(source: string, modules: Modules): string {
   return [...imports, ...statements].join('\n');
 }
 
-// A display, or a list of them, is shown as declared. Any other value shows as text.
-function results(value: unknown): readonly Output[] {
+// A display in the active catalog, or a list of them, is shown as declared. Any other value shows as text.
+function results(value: unknown, catalog: AnyDisplayCatalog): readonly Output[] {
   if (value === undefined) return [];
-  if (isDisplay(value)) return [{ kind: 'display', display: value }];
-  if (Array.isArray(value) && value.length > 0 && value.every(isDisplay))
+  if (catalog.is(value)) return [{ kind: 'display', display: value }];
+  if (Array.isArray(value) && value.length > 0 && value.every((item) => catalog.is(item)))
     return value.map((display) => ({ kind: 'display', display }));
   return [{ kind: 'result', text: format(value) }];
 }
 
-async function run(source: string, modules: Modules): Promise<readonly Output[]> {
+async function run(source: string, modules: Modules, catalog: AnyDisplayCatalog): Promise<readonly Output[]> {
   const lines: Output[] = [];
   const print =
     (kind: 'log' | 'error') =>
@@ -100,7 +102,7 @@ async function run(source: string, modules: Modules): Promise<readonly Output[]>
   };
   const display = (...items: unknown[]): void => {
     for (const item of items) {
-      lines.push(...results(item));
+      lines.push(...results(item, catalog));
     }
   };
   const output = {
@@ -118,7 +120,7 @@ async function run(source: string, modules: Modules): Promise<readonly Output[]>
   };
   try {
     const value = await new AsyncFunction('__modules', 'console', compile(source, runModules))(runModules, console);
-    return [...lines, ...results(value)];
+    return [...lines, ...results(value, catalog)];
   } catch (error) {
     return [
       ...lines,
@@ -141,7 +143,9 @@ function createPostJson(fetchFn: typeof globalThis.fetch) {
 function isKernelOptions(value: Modules | KernelOptions): value is KernelOptions {
   const keys = Object.keys(value);
   if (keys.length === 0) return false;
-  if (!keys.every((key) => key === 'modules' || key === 'fetch' || key === 'notebook')) return false;
+  if (!keys.every((key) => key === 'modules' || key === 'fetch' || key === 'notebook' || key === 'catalog')) {
+    return false;
+  }
   if ('fetch' in value && value.fetch !== undefined && typeof value.fetch !== 'function') return false;
   return true;
 }
@@ -162,6 +166,7 @@ export function javascriptKernel(
         ? modulesOrOptions
         : { modules: modulesOrOptions };
   const fetchFn = options.fetch;
+  const catalog = options.catalog ?? builtinCatalog;
   const builtinNotebook: Module = {
     ...notebook,
     fmt,
@@ -172,5 +177,5 @@ export function javascriptKernel(
     ...options.modules,
     notebook: builtinNotebook,
   };
-  return (source) => run(source, available);
+  return (source) => run(source, available, catalog);
 }
