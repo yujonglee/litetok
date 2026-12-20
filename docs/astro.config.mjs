@@ -39,7 +39,7 @@ export default defineConfig({
     },
   ],
   vite: {
-    plugins: [tailwindcss(), rawMdx(new URL('./src/pages/index.mdx', import.meta.url))],
+    plugins: [tailwindcss(), rawMdx(new URL('./src/pages/readme.mdx', import.meta.url))],
     ssr: { noExternal: [/^@base-ui\//] },
   },
 });

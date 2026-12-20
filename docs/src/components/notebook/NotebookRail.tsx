@@ -27,7 +27,15 @@ import {
   TextSearch,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { codeSnippets, codeTemplates, dataCellLinks, datasetFiles, kernelModules, mockEndpoints } from './templates';
+import {
+  codeSnippets,
+  codeTemplates,
+  dataCellLinks,
+  datasetFiles,
+  kernelModules,
+  mockEndpoints,
+  type NotebookId,
+} from './templates';
 
 export type TokenizerSummary = {
   readonly name: string;
@@ -306,7 +314,7 @@ function FilesPanel() {
   );
 }
 
-function DataPanel({ tokenizers }: { tokenizers: readonly TokenizerSummary[] }) {
+function DataPanel({ notebook, tokenizers }: NotebookRailProps) {
   const [filter, setFilter] = useState('');
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -356,7 +364,7 @@ function DataPanel({ tokenizers }: { tokenizers: readonly TokenizerSummary[] }) 
         <div className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
           Charts &amp; tables in notebook
         </div>
-        {dataCellLinks.map((item) => (
+        {dataCellLinks[notebook].map((item) => (
           <button
             key={item.id}
             type="button"
@@ -375,10 +383,11 @@ function DataPanel({ tokenizers }: { tokenizers: readonly TokenizerSummary[] }) 
 }
 
 export type NotebookRailProps = {
+  notebook: NotebookId;
   tokenizers: readonly TokenizerSummary[];
 };
 
-export function NotebookRail({ tokenizers }: NotebookRailProps) {
+export function NotebookRail({ notebook, tokenizers }: NotebookRailProps) {
   const { state } = useNotebookWorkbench();
   const activeItem = railItems.find((item) => item.id === state.panel) ?? null;
 
@@ -426,7 +435,7 @@ export function NotebookRail({ tokenizers }: NotebookRailProps) {
               {activeItem.id === 'inspector' && <TokenInspectorPanel />}
               {activeItem.id === 'endpoints' && <MockedEndpointsPanel />}
               {activeItem.id === 'files' && <FilesPanel />}
-              {activeItem.id === 'data' && <DataPanel tokenizers={tokenizers} />}
+              {activeItem.id === 'data' && <DataPanel notebook={notebook} tokenizers={tokenizers} />}
             </Notebook.PanelBody>
           </>
         )}

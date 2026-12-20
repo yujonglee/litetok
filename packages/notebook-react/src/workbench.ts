@@ -56,7 +56,7 @@ let commandVersion = 0;
 let lastRunAllVersion = 0;
 let lastResetAllVersion = 0;
 
-let state: WorkbenchState = {
+const initialState: WorkbenchState = {
   panel: null,
   drawer: null,
   commandsOpen: false,
@@ -65,6 +65,21 @@ let state: WorkbenchState = {
   logs: [],
   runningCount: 0,
 };
+
+let state = initialState;
+let session = new AbortController();
+
+// Client-side navigation can replace a notebook while its cells are still running.
+export function notebookSignal() {
+  return session.signal;
+}
+
+export function resetWorkbench() {
+  session.abort();
+  session = new AbortController();
+  lastResetAllVersion = ++commandVersion;
+  setState(() => initialState);
+}
 
 const listeners = new Set<Listener>();
 const commandListeners = new Set<CommandListener>();

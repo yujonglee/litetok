@@ -46,11 +46,12 @@ jobs:
       - if: steps.affected.outputs.run == 'true'
         run: mise exec -- pnpm nx run litetok-docs:build --output-style=static -- --base /litetok
       - if: steps.affected.outputs.run == 'true'
-        run: test -s docs/dist/index.html
-      - if: steps.affected.outputs.run == 'true'
-        run: cmp docs/src/pages/index.mdx docs/dist/md
-      - if: steps.affected.outputs.run == 'true'
-        run: cmp docs/src/pages/index.mdx docs/dist/mdx
+        run: |
+          grep -Fq 'url=/litetok/readme/' docs/dist/index.html
+          grep -Fq 'litetok-readme.ipynb' docs/dist/readme/index.html
+          grep -Fq 'litetok-data.ipynb' docs/dist/data/index.html
+          cmp docs/src/pages/readme.mdx docs/dist/md
+          cmp docs/src/pages/readme.mdx docs/dist/mdx
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
         with:
