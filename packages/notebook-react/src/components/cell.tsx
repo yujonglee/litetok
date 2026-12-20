@@ -40,11 +40,10 @@ export function Body({ variant = 'frame', className, ...props }: CellBodyProps) 
       data-slot="cell-body"
       data-variant={variant}
       className={cn(
-        'relative min-w-0 rounded-lg border border-transparent transition-colors sm:col-start-2',
-        'data-[variant=frame]:border-border-strong data-[variant=frame]:bg-card',
-        'data-[variant=plain]:group-hover/cell:border-border',
-        'data-[variant=bare]:border-0',
-        'not-data-[variant=bare]:group-focus-within/cell:border-primary not-data-[variant=bare]:group-focus/cell:border-primary',
+        'relative min-w-0 rounded-lg transition-colors sm:col-start-2',
+        variant !== 'bare' && 'border group-focus-within/cell:border-primary!',
+        variant === 'frame' && 'border-border group-hover/cell:border-border-strong',
+        variant === 'plain' && 'border-transparent group-hover/cell:border-border',
         className,
       )}
       {...props}
@@ -55,19 +54,12 @@ export function Body({ variant = 'frame', className, ...props }: CellBodyProps) 
 export { Toolbar, type CellToolbarProps } from './cell-toolbar.tsx';
 
 export function Prose({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="cell-prose" className={cn('px-3 py-2.5 sm:px-4 sm:py-3', className)} {...props} />;
+  return <div data-slot="cell-prose" className={cn('px-2 py-3', className)} {...props} />;
 }
 
 export function Source({ className, ...props }: ComponentProps<'div'>) {
   return (
-    <div
-      data-slot="cell-source"
-      className={cn(
-        'flex items-start gap-2 rounded-lg border border-border-strong bg-card px-2.5 py-2 transition-colors group-focus-within/cell:border-primary group-focus/cell:border-primary sm:gap-3 sm:px-3 sm:py-2.5',
-        className,
-      )}
-      {...props}
-    />
+    <div data-slot="cell-source" className={cn('flex items-start gap-2 px-2.5 py-2 sm:gap-3', className)} {...props} />
   );
 }
 
@@ -95,7 +87,7 @@ export function Output({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="cell-output"
-      className={cn('px-1.5 pt-3 pb-1.5 sm:px-3 sm:pt-4 sm:pb-2 sm:pl-13', className)}
+      className={cn('border-t border-divider px-2.5 py-2 sm:pl-12.5', className)}
       {...props}
     />
   );

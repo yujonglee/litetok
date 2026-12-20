@@ -18,7 +18,7 @@ export function Header({ className, ...props }: ComponentProps<'header'>) {
     <header
       data-slot="notebook-header"
       className={cn(
-        'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 p-2 sm:gap-x-3 sm:px-4 sm:pt-3',
+        'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 p-2 sm:gap-x-3 sm:px-3 sm:pt-4',
         className,
       )}
       {...props}
@@ -35,7 +35,7 @@ export function Title({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="notebook-title"
       className={cn(
-        'flex min-w-0 items-center gap-2 text-base font-semibold tracking-tight sm:gap-3 sm:text-lg [&>span]:truncate',
+        'flex min-w-0 items-center gap-2 text-base font-medium tracking-tight sm:gap-3 sm:text-lg [&>span]:truncate',
         icons,
         className,
       )}
@@ -49,9 +49,9 @@ export function Menu({ className, ...props }: ComponentProps<'nav'>) {
     <nav
       data-slot="notebook-menu"
       className={cn(
-        'col-span-full row-start-2 flex gap-1 overflow-x-auto text-[13px] font-medium whitespace-nowrap text-muted-foreground [scrollbar-width:none] sm:text-sm',
-        '[&_a]:relative [&_a]:rounded-lg [&_a]:px-2.5 [&_a]:py-1 sm:[&_a]:px-3 sm:[&_a]:py-1.5 [&_a:focus-visible]:-outline-offset-2',
-        '[&_a:hover]:bg-muted [&_a:hover]:text-foreground [&_a[aria-current=location]]:bg-primary/10 [&_a[aria-current=location]]:text-primary',
+        'col-span-full row-start-2 flex gap-1 scroll-px-1 overflow-x-auto rounded-full bg-toolbar p-1 text-[13px] font-medium whitespace-nowrap [scrollbar-width:none] sm:text-sm',
+        '[&_a]:relative [&_a]:rounded-full [&_a]:px-2.5 [&_a]:py-1 sm:[&_a]:px-3 sm:[&_a]:py-1.5 [&_a:focus-visible]:-outline-offset-2',
+        '[&_a:hover]:bg-foreground/10 [&_a[aria-current=location]]:bg-primary/15 [&_a[aria-current=location]]:text-primary',
         className,
       )}
       {...props}
@@ -74,7 +74,7 @@ export function Body({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="notebook-body"
       className={cn(
-        'mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface sm:mx-4 sm:mb-4 sm:rounded-3xl',
+        'mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface sm:mx-3 sm:mb-3 sm:rounded-4xl',
         className,
       )}
       {...props}
@@ -96,7 +96,7 @@ export function Content({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="notebook-content"
-      className={cn('mx-auto flex max-w-5xl flex-col gap-2.5 pb-16 sm:gap-3 sm:pb-24', className)}
+      className={cn('mx-auto flex max-w-6xl flex-col gap-2.5 pb-16 sm:gap-3 sm:pb-24', className)}
       {...props}
     />
   );

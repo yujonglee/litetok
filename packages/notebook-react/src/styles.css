@@ -2,16 +2,15 @@
 
 @layer components {
   [data-section-menu][data-hotkey-hints="true"] [data-slot="section-hint"] { @apply scale-100 opacity-100; }
-  [data-slot="code-fence"] + [data-slot="code-fence"] { border-top: 1px solid var(--border); }
+  [data-slot="code-fence"] + [data-slot="code-fence"] { border-top: 1px solid var(--divider); }
   [data-slot="notebook-content"] { counter-reset: cell; }
   [data-slot="cell-gutter"]:empty::before { counter-increment: cell; content: "[" counter(cell) "]"; }
-  [data-slot="cell-prose"] { @apply text-[15px] leading-[1.65] text-foreground/80 sm:text-base sm:leading-7; }
+  [data-slot="cell-prose"] { @apply text-[15px] leading-relaxed sm:text-base/relaxed; }
   [data-slot="cell-prose"] > * + * { @apply mt-3; }
-  [data-slot="cell-prose"] h1 { @apply font-heading text-[2.125rem] leading-[1.08] font-bold tracking-[-0.03em] text-foreground sm:text-5xl sm:leading-[1.05] md:text-6xl; }
-  [data-slot="cell-prose"] h1 + p { @apply mt-3.5 text-base leading-7 sm:mt-5 sm:text-lg sm:leading-8; }
-  [data-slot="cell-prose"] h2 { @apply font-heading text-2xl leading-tight font-semibold tracking-tight text-foreground sm:text-3xl; }
+  [data-slot="cell-prose"] h1 { @apply font-heading text-3xl leading-tight font-semibold tracking-tight sm:text-4xl; }
+  [data-slot="cell-prose"] h2 { @apply font-heading text-2xl leading-tight font-semibold tracking-tight; }
   [data-slot="cell-prose"] h3 { @apply font-heading text-lg font-semibold text-foreground sm:text-xl; }
-  [data-slot="cell-prose"] p { @apply max-w-prose; }
+  [data-slot="cell-prose"] p { @apply max-w-[90ch]; }
   [data-slot="cell-prose"] strong { @apply font-semibold text-foreground; }
   [data-slot="cell-prose"] a { @apply text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary; }
   [data-slot="cell-prose"] :not(pre) > code { @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em] break-words text-foreground; }

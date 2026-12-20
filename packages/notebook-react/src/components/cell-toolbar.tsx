@@ -85,7 +85,7 @@ export function Toolbar({
         transition={snappySpring}
         data-slot="cell-toolbar"
         className={cn(
-          'absolute -top-3.5 right-3 z-10 flex items-center gap-1 rounded-md border border-border bg-muted px-1.5 py-0.5 text-muted-foreground shadow-md [&_svg]:size-4',
+          'absolute -top-4 right-3 z-10 flex items-center gap-1 rounded-lg bg-surface px-1.5 py-1 text-muted-foreground shadow-sm ring-1 ring-divider [&_svg]:size-4',
           // Keep the actions in the tab order even in cells with no other focusable content.
           'pointer-events-none opacity-0 group-hover/cell:pointer-events-auto group-hover/cell:opacity-100',
           'group-focus-within/cell:pointer-events-auto group-focus-within/cell:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100',

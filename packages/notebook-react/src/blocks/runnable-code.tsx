@@ -90,7 +90,7 @@ export function RunnableCode({ lang, html, registry, ...runnable }: RunnableProp
         outputs={outputs}
         revision={revision}
         registry={registry}
-        className="border-t border-border px-3 py-2.5 sm:px-4 sm:py-3"
+        className="border-t border-divider px-3 py-2.5 sm:px-4 sm:py-3"
       />
     </MotionProvider>
   );
