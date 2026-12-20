@@ -5,37 +5,11 @@ import { CodeEditor } from '../components/code-editor.tsx';
 import { Outputs } from '../components/outputs.tsx';
 import { useRunnable, type RunnableProps } from './runnable-code.tsx';
 
-export type CodeCellProps = RunnableProps &
-  Omit<ComponentProps<'section'>, 'children'> & {
-    onMoveUp?: () => void;
-    onMoveDown?: () => void;
-    onDelete?: () => void;
-  };
+export type CodeCellProps = RunnableProps & Omit<ComponentProps<'section'>, 'children'>;
 
-export function CodeCell({
-  code,
-  lang,
-  html,
-  output,
-  loadKernel,
-  registry,
-  cellId,
-  onSourceChange,
-  onMoveUp,
-  onMoveDown,
-  onDelete,
-  id,
-  ...props
-}: CodeCellProps) {
+export function CodeCell({ code, lang, html, output, loadKernel, registry, ...props }: CodeCellProps) {
   const sectionRef = useRef<HTMLElement>(null);
-  const { source, setSource, outputs, revision, reset, control } = useRunnable({
-    code,
-    output,
-    loadKernel,
-    cellId: cellId ?? id,
-    onSourceChange,
-    runOnPending: !onDelete,
-  });
+  const { source, setSource, outputs, revision, reset, control } = useRunnable({ code, output, loadKernel });
 
   const focusEditor = () => {
     const editor =
@@ -46,17 +20,10 @@ export function CodeCell({
 
   return (
     <MotionProvider>
-      <Cell.Root ref={sectionRef} id={id} {...props}>
+      <Cell.Root ref={sectionRef} {...props}>
         <Cell.Gutter />
         <Cell.Body variant="bare">
-          <Cell.Toolbar
-            copyText={source}
-            onEdit={focusEditor}
-            onReset={onDelete ? undefined : reset}
-            onDelete={onDelete}
-            onMoveUp={onMoveUp}
-            onMoveDown={onMoveDown}
-          />
+          <Cell.Toolbar copyText={source} onEdit={focusEditor} onReset={reset} />
           <Cell.Source>
             <Cell.RunButton {...control} />
             <CodeEditor

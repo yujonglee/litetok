@@ -3,18 +3,11 @@ import { Button } from '@litetok/ui/components/button';
 import { MotionProvider, snappySpring } from '@litetok/ui/lib/motion';
 import { Play } from 'lucide-react';
 import * as m from 'motion/react-m';
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { useIsClient } from 'usehooks-ts';
 import { CodeEditor } from '../components/code-editor.tsx';
 import { Outputs } from '../components/outputs.tsx';
 import type { AnyDisplayRegistry } from '../components/registry.tsx';
-import {
-  hasPendingRunAll,
-  notebookSignal,
-  recordExecution,
-  setCellRunning,
-  subscribeCellCommand,
-} from '../workbench.ts';
 
 export type RunnableProps = {
   code: string;
@@ -23,108 +16,53 @@ export type RunnableProps = {
   output: readonly Output[];
   loadKernel: () => Promise<Kernel>;
   registry?: AnyDisplayRegistry;
-  cellId?: string;
-  onSourceChange?: (next: string) => void;
-  runOnPending?: boolean;
 };
 
 // Starts from the code and its build-time output. The kernel downloads on the first run, or
 // earlier through `warm` when the reader reaches for the run control.
-export function useRunnable({
-  code,
-  output,
-  loadKernel,
-  cellId,
-  onSourceChange,
-  runOnPending = true,
-}: Pick<RunnableProps, 'code' | 'output' | 'loadKernel' | 'cellId' | 'onSourceChange' | 'runOnPending'>) {
+export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'code' | 'output' | 'loadKernel'>) {
   const ready = useIsClient();
-  const [source, setSourceState] = useState(code);
+  const [source, setSource] = useState(code);
   const [outputs, setOutputs] = useState(output);
   const [revision, setRevision] = useState(0);
   const [running, startRun] = useTransition();
 
-  const sourceRef = useRef(source);
-  sourceRef.current = source;
-
-  const setSource = useCallback(
-    (next: string) => {
-      setSourceState(next);
-      onSourceChange?.(next);
-    },
-    [onSourceChange],
-  );
-
-  const warm = useCallback(() => {
+  const warm = () => {
     loadKernel().catch(() => {});
-  }, [loadKernel]);
+  };
 
-  const run = useCallback(
-    () =>
-      startRun(async () => {
-        const signal = notebookSignal();
-        const currentSource = sourceRef.current;
-        const startedAt = performance.now();
-        setCellRunning(1);
-        try {
-          const next = await loadKernel().then(
-            (kernel) => kernel(currentSource),
-            (error: unknown): readonly Output[] => [{ kind: 'error', text: `the kernel could not load: ${error}` }],
-          );
-          if (signal.aborted) return;
-          const durationMs = performance.now() - startedAt;
-          recordExecution({
-            cellId: cellId ?? 'code-cell',
-            source: currentSource,
-            outputs: next,
-            durationMs,
-            timestamp: Date.now(),
-          });
-          startRun(() => {
-            setOutputs(next);
-            setRevision((count) => count + 1);
-          });
-        } finally {
-          if (!signal.aborted) setCellRunning(-1);
-        }
-      }),
-    [loadKernel, cellId],
-  );
+  const run = () => {
+    startRun(async () => {
+      const next = await loadKernel().then(
+        (kernel) => kernel(source),
+        (error: unknown): readonly Output[] => [{ kind: 'error', text: `the kernel could not load: ${error}` }],
+      );
+      startRun(() => {
+        setOutputs(next);
+        setRevision((count) => count + 1);
+      });
+    });
+  };
 
-  const reset = useCallback(() => {
+  const reset = () => {
     setSource(code);
     setOutputs(output);
     setRevision((count) => count + 1);
-  }, [code, output, setSource]);
-
-  useEffect(() => {
-    if (runOnPending && hasPendingRunAll()) run();
-    return subscribeCellCommand((command) => {
-      if (command === 'run-all') run();
-      else if (command === 'reset-all') reset();
-    });
-  }, [run, reset, runOnPending]);
-
-  const dirty = source !== code || revision > 0;
+  };
 
   return {
     source,
     setSource,
     outputs,
     revision,
-    run,
     reset,
-    dirty,
     control: { onClick: run, onPointerEnter: warm, onFocus: warm, disabled: !ready || running },
     running,
   };
 }
 
 export function RunnableCode({ lang, html, registry, ...runnable }: RunnableProps) {
-  const { source, setSource, outputs, revision, control, running } = useRunnable({
-    ...runnable,
-    cellId: runnable.cellId ?? 'quickstart',
-  });
+  const { source, setSource, outputs, revision, control, running } = useRunnable(runnable);
 
   return (
     <MotionProvider>

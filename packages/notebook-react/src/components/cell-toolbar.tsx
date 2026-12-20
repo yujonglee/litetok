@@ -7,21 +7,17 @@ import {
 } from '@litetok/ui/components/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@litetok/ui/components/tooltip';
 import { cn } from '@litetok/ui/lib/utils';
-import { ArrowDown, ArrowUp, EllipsisVertical, Link, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, EllipsisVertical, Link, Pencil, RotateCcw } from 'lucide-react';
 import { AnimatePresence, type HTMLMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useRef, useState } from 'react';
 import { useCopyToClipboard, useTimeout } from 'usehooks-ts';
 import { MotionProvider, quickFade, snappySpring } from '@litetok/ui/lib/motion';
-import { focusAdjacentCell } from '../workbench.ts';
 
 export type CellToolbarProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
   copyText?: string;
-  onMoveUp?: () => void;
-  onMoveDown?: () => void;
   onEdit?: () => void;
   onReset?: () => void;
-  onDelete?: () => void;
 };
 
 const slot = 'grid size-6 place-items-center rounded';
@@ -32,16 +28,7 @@ const action = cn(
 
 // Acts on the cell it sits in: the link points at that cell's `id`, and the copied text is
 // `copyText` or, without it, what the cell shows.
-export function Toolbar({
-  copyText,
-  onMoveUp,
-  onMoveDown,
-  onEdit,
-  onReset,
-  onDelete,
-  className,
-  ...props
-}: CellToolbarProps) {
+export function Toolbar({ copyText, onEdit, onReset, className, ...props }: CellToolbarProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<'Copied' | 'Copy failed' | 'Reset'>();
   const [, write] = useCopyToClipboard();
@@ -56,14 +43,14 @@ export function Toolbar({
   };
   const copyCell = () => copy(copyText ?? cell()?.querySelector<HTMLElement>('[data-slot=cell-body]')?.innerText ?? '');
 
-  const handleUp = () => {
-    if (onMoveUp) onMoveUp();
-    else focusAdjacentCell(ref.current, 'prev');
-  };
-
-  const handleDown = () => {
-    if (onMoveDown) onMoveDown();
-    else focusAdjacentCell(ref.current, 'next');
+  const focusAdjacentCell = (offset: -1 | 1) => {
+    const current = cell();
+    if (!current) return;
+    const root = current.closest('[data-slot="notebook"]') ?? document;
+    const cells = Array.from(root.querySelectorAll<HTMLElement>('[data-slot="cell"]'));
+    const target = cells[cells.indexOf(current) + offset];
+    target?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    target?.focus({ preventScroll: true });
   };
 
   const handleReset = () => {
@@ -108,30 +95,25 @@ export function Toolbar({
             render={
               <button
                 type="button"
-                aria-label={onMoveUp ? 'Move cell up' : 'Previous cell'}
+                aria-label="Previous cell"
                 className={action}
-                onClick={handleUp}
+                onClick={() => focusAdjacentCell(-1)}
               />
             }
           >
             <ArrowUp aria-hidden="true" />
           </TooltipTrigger>
-          <TooltipContent>{onMoveUp ? 'Move cell up' : 'Previous cell'}</TooltipContent>
+          <TooltipContent>Previous cell</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger
             render={
-              <button
-                type="button"
-                aria-label={onMoveDown ? 'Move cell down' : 'Next cell'}
-                className={action}
-                onClick={handleDown}
-              />
+              <button type="button" aria-label="Next cell" className={action} onClick={() => focusAdjacentCell(1)} />
             }
           >
             <ArrowDown aria-hidden="true" />
           </TooltipTrigger>
-          <TooltipContent>{onMoveDown ? 'Move cell down' : 'Next cell'}</TooltipContent>
+          <TooltipContent>Next cell</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger
@@ -151,23 +133,7 @@ export function Toolbar({
             <TooltipContent>Edit cell</TooltipContent>
           </Tooltip>
         )}
-        {onDelete ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label="Delete cell"
-                  className={cn(action, 'hover:text-destructive')}
-                  onClick={onDelete}
-                />
-              }
-            >
-              <Trash2 aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent>Delete cell</TooltipContent>
-          </Tooltip>
-        ) : onReset ? (
+        {onReset && (
           <Tooltip>
             <TooltipTrigger
               render={<button type="button" aria-label="Reset cell" className={action} onClick={handleReset} />}
@@ -176,7 +142,7 @@ export function Toolbar({
             </TooltipTrigger>
             <TooltipContent>Reset cell</TooltipContent>
           </Tooltip>
-        ) : null}
+        )}
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger
@@ -193,13 +159,8 @@ export function Toolbar({
           <DropdownMenuContent align="end" className="min-w-44">
             <DropdownMenuItem onClick={copyLink}>Copy link to cell</DropdownMenuItem>
             <DropdownMenuItem onClick={copyCell}>Copy cell</DropdownMenuItem>
-            {(onReset || onDelete) && <DropdownMenuSeparator />}
+            {onReset && <DropdownMenuSeparator />}
             {onReset && <DropdownMenuItem onClick={handleReset}>Reset cell</DropdownMenuItem>}
-            {onDelete && (
-              <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                Delete cell
-              </DropdownMenuItem>
-            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </m.div>

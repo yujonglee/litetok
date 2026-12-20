@@ -30,7 +30,7 @@ export function NotebookTabs({ active, firstSection = '' }: NotebookTabsProps) {
               value={file.id}
               nativeButton={false}
               render={<a href={href} aria-current={isActive ? 'page' : undefined} />}
-              className="h-full flex-none gap-1.5 rounded-none px-2.5 py-1.5 font-mono text-xs font-medium group-data-horizontal/tabs:after:bottom-0 after:bg-primary sm:px-3"
+              className="h-full flex-none gap-1 rounded-none px-1.5 py-1.5 font-mono text-xs font-medium group-data-horizontal/tabs:after:bottom-0 after:bg-primary sm:gap-1.5 sm:px-3"
             >
               <Icon aria-hidden="true" className="size-3.5" />
               <span>{file.filename}</span>
