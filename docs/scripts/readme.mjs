@@ -11,7 +11,7 @@ const { values } = parseArgs({
 const base = new URL(values['base-url']);
 if (!base.pathname.endsWith('/')) base.pathname += '/';
 
-const page = new URL('../src/pages/readme.mdx', import.meta.url);
+const page = new URL('../src/pages/index.mdx', import.meta.url);
 const { content, frontmatter } = parseFrontmatter(await readFile(page, 'utf8'));
 // Use the notebook menu's labels and permalinks, including heading fallbacks.
 const renderer = await satteri({ mdastPlugins: [notebookSections] }).createMdxRenderer({ syntaxHighlight: false }, {});
@@ -20,8 +20,7 @@ await renderer.process(content, fileURLToPath(page), frontmatter);
 const { title, description, sections } = frontmatter;
 if (!title || !description || !sections?.length)
   throw new Error('Expected a title, description and notebook sections.');
-const links = sections.map(({ id, label }) => `- [${label}](${new URL('readme/#' + encodeURIComponent(id), base)})`);
-links.push(`- [Data](${new URL('data/', base)})`);
+const links = sections.map(({ id, label }) => `- [${label}](${new URL('#' + encodeURIComponent(id), base)})`);
 
 const chartsManifest = new URL('../dist/charts.json', import.meta.url);
 let charts;
@@ -34,7 +33,7 @@ try {
 const escapeHtml = (value) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
 const chartBlocks = charts.map(({ sectionId, title: chartTitle, light, dark }) => {
-  const href = new URL('readme/#' + encodeURIComponent(sectionId), base);
+  const href = new URL('#' + encodeURIComponent(sectionId), base);
   return `## [${chartTitle}](${href})
 
 <picture>

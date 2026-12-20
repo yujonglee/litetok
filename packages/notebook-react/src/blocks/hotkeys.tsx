@@ -119,10 +119,7 @@ function jumpToSection(id: string) {
   if (!target) return;
   const hash = `#${encodeURIComponent(id)}`;
   if (location.hash !== hash) {
-    // Let client routers own the history entry just as they do for menu clicks.
-    const link = document.querySelector<HTMLAnchorElement>(`[data-section-menu] a[href="${hash}"]`);
-    if (link) link.click();
-    else history.pushState(null, '', hash);
+    history.pushState(null, '', hash);
   }
   target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const cell = target.closest<HTMLElement>('[data-slot="cell"]');

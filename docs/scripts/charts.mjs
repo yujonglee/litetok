@@ -199,9 +199,9 @@ async function connectCdp(wsUrl) {
 
 async function generateCharts() {
   try {
-    await access(join(distDir, 'readme', 'index.html'));
+    await access(join(distDir, 'index.html'));
   } catch {
-    throw new Error('Missing docs/dist/readme/index.html. Run `pnpm nx run litetok-docs:build` first.');
+    throw new Error('Missing docs/dist/index.html. Run `pnpm nx run litetok-docs:build` first.');
   }
 
   const chromePath = await findChrome();
@@ -225,7 +225,7 @@ async function generateCharts() {
     });
 
     const loaded = cdp.once('Page.loadEventFired');
-    await cdp.send('Page.navigate', { url: `${baseUrl}/readme/` });
+    await cdp.send('Page.navigate', { url: `${baseUrl}/` });
     await loaded;
 
     // Wait for fonts, scroll every section and chart figure into view so lazy islands
@@ -263,7 +263,7 @@ async function generateCharts() {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
       const figures = [...document.querySelectorAll('figure[data-slot="chart-output"]')];
-      if (figures.length === 0) throw new Error('No chart-output figures found on /readme/.');
+      if (figures.length === 0) throw new Error('No chart-output figures found on the notebook page.');
       for (const fig of figures) {
         const svg = fig.querySelector('svg.recharts-surface');
         const rect = svg?.getBoundingClientRect();
