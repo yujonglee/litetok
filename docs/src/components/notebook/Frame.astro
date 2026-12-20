@@ -5,6 +5,7 @@ import { modelSizes } from '../../data/models';
 import { requestReports, tokenizerReports } from '../../data/reports';
 import { NotebookRail, type TokenizerSummary } from './NotebookRail';
 import { NotebookStatusbar } from './NotebookStatusbar';
+import { NotebookTabs } from './NotebookTabs';
 import { NotebookToolbar } from './NotebookToolbar';
 import { Scratchpad } from './Scratchpad';
 import type { NotebookSection } from './SectionMenu.astro';
@@ -22,6 +23,7 @@ export type Props = Omit<ComponentProps<typeof Notebook.Root>, 'children'> & {
 };
 
 const { notebook, sections, status, metadata = [], ...props } = Astro.props;
+const firstSection = sections[0]?.id ? `#${encodeURIComponent(sections[0].id)}` : '';
 
 const mapeByName = new Map<string, number>([
   ...tokenizerReports.map((report) => [report.tokenizer, report.test.all.mape * 100] as const),
@@ -44,12 +46,15 @@ const tokenizers: readonly TokenizerSummary[] = modelSizes.map((model) => ({
     <slot name="rail">
       <NotebookRail client:load notebook={notebook} tokenizers={tokenizers} />
     </slot>
-    <Notebook.Canvas tabIndex={0}>
-      <Notebook.Content>
-        <slot />
-        <Scratchpad client:load />
-      </Notebook.Content>
-    </Notebook.Canvas>
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface sm:rounded-3xl">
+      <NotebookTabs client:load active={notebook} firstSection={firstSection} />
+      <Notebook.Canvas tabIndex={0} className="rounded-none sm:rounded-none">
+        <Notebook.Content>
+          <slot />
+          <Scratchpad client:load />
+        </Notebook.Content>
+      </Notebook.Canvas>
+    </div>
   </Notebook.Body>
 
   <slot name="statusbar">

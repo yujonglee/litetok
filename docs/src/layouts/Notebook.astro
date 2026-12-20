@@ -11,7 +11,7 @@ import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import Frame from '../components/notebook/Frame.astro';
 import SectionMenu, { type NotebookSection } from '../components/notebook/SectionMenu.astro';
-import { notebooks, type NotebookId } from '../components/notebook/templates';
+import type { NotebookId } from '../components/notebook/templates';
 
 interface Props {
   frontmatter: {
@@ -100,18 +100,7 @@ const registries = [
           <span>litetok-{notebook}.ipynb</span>
           <GitHubStar placement="title" />
         </Notebook.Title>
-        <div class="col-span-full row-start-2 flex items-center gap-2">
-          <nav aria-label="Notebooks" class="flex shrink-0 gap-1 border-r border-border pr-2 text-[13px] font-medium sm:text-sm">
-            {Object.entries(notebooks).map(([id, label]) => (
-              <a
-                href={id === notebook ? firstSection : `${base}${id}/`}
-                aria-current={id === notebook ? 'page' : undefined}
-                class="rounded-lg px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background sm:px-3 sm:py-1.5"
-              >{label}</a>
-            ))}
-          </nav>
-          {sections.length > 0 && <SectionMenu sections={sections} aria-label="Notebook sections" />}
-        </div>
+        {sections.length > 0 && <SectionMenu sections={sections} aria-label="Notebook sections" />}
       </Notebook.Heading>
       <Notebook.Actions className="min-h-8">
         <nav aria-label="Package registries" class="flex items-center md:gap-3">

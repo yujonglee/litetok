@@ -1,7 +1,19 @@
 import type { KernelModuleInfo } from '@litetok/notebook-react/panels';
 
-export const notebooks = { readme: 'README', data: 'Data' };
+export const notebooks = { readme: 'README', data: 'Data' } as const;
 export type NotebookId = keyof typeof notebooks;
+
+const baseUrl = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+export const notebookFiles = [
+  { id: 'readme', label: notebooks.readme, filename: 'litetok-readme.ipynb', href: `${baseUrl}readme/` },
+  { id: 'data', label: notebooks.data, filename: 'litetok-data.ipynb', href: `${baseUrl}data/` },
+] as const satisfies readonly {
+  readonly id: NotebookId;
+  readonly label: string;
+  readonly filename: string;
+  readonly href: string;
+}[];
 
 export type CodeTemplate = {
   readonly id: string;
