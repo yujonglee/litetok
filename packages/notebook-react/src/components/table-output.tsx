@@ -28,9 +28,15 @@ function Grid({ display }: { display: TableDisplay }) {
       <TableCaption className="sr-only">{display.caption}</TableCaption>
       <TableHeader>
         <TableRow>
-          {display.columns.map((name) => (
+          {display.columns.map((name, index) => (
             <TableHead key={name} scope="col" className={cn(column, 'h-9 text-muted-foreground sm:h-10')}>
-              {name}
+              {index === 0 ? (
+                <span className="block max-w-36 truncate sm:max-w-none" title={name}>
+                  {name}
+                </span>
+              ) : (
+                name
+              )}
             </TableHead>
           ))}
         </TableRow>
@@ -39,7 +45,9 @@ function Grid({ display }: { display: TableDisplay }) {
         {display.rows.map(([head = '', ...cells], row) => (
           <TableRow key={row}>
             <TableHead scope="row" className={cn(column, tone(head))}>
-              {text(head)}
+              <span className="block max-w-36 truncate sm:max-w-none" title={text(head)}>
+                {text(head)}
+              </span>
             </TableHead>
             {cells.map((cell, at) => (
               <TableCell key={at} className={cn(column, tone(cell))}>
