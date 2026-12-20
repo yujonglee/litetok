@@ -109,6 +109,8 @@
     "criterion": { "cache": false },
     "codspeed": { "cache": false },
     "size": { "cache": false },
+    "charts": { "cache": false },
+    "readme": { "cache": false },
     "train": { "cache": false },
     "clean": { "cache": false }
   },
