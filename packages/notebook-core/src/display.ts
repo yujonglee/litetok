@@ -87,8 +87,8 @@ export interface MatrixTableSpec {
 export interface TableContext<T> {
   readonly rows: readonly T[];
   readonly index: number;
-  readonly min: (accessor: Accessor<T, number>) => number;
-  readonly max: (accessor: Accessor<T, number>) => number;
+  readonly min: (accessor: Accessor<T, number | null | undefined>) => number;
+  readonly max: (accessor: Accessor<T, number | null | undefined>) => number;
 }
 
 export interface ColumnObjectSpec<T> {
@@ -186,6 +186,15 @@ function buildBarChart<T = Record<string, unknown>>(spec: BarChartSpec<T>): BarC
   });
 }
 
+function numericValues<T>(rows: readonly T[], accessor: Accessor<T, number | null | undefined>): number[] {
+  const values: number[] = [];
+  for (const row of rows) {
+    const raw = read(row, accessor);
+    if (typeof raw === 'number' && Number.isFinite(raw)) values.push(raw);
+  }
+  return values;
+}
+
 function buildTable<T = Record<string, unknown>>(spec: TableSpec<T>): Table {
   const fallback = spec.empty ?? DEFAULT_EMPTY;
   if (!('data' in spec)) {
@@ -199,20 +208,20 @@ function buildTable<T = Record<string, unknown>>(spec: TableSpec<T>): Table {
   }
 
   const rows = sortRows(spec.data, spec.sortBy);
-  const mins = new Map<Accessor<T, number>, number>();
-  const maxs = new Map<Accessor<T, number>, number>();
-  const min = (accessor: Accessor<T, number>) => {
+  const mins = new Map<Accessor<T, number | null | undefined>, number>();
+  const maxs = new Map<Accessor<T, number | null | undefined>, number>();
+  const min = (accessor: Accessor<T, number | null | undefined>) => {
     let cached = mins.get(accessor);
     if (cached === undefined) {
-      cached = Math.min(...rows.map((row) => Number(read(row, accessor))));
+      cached = Math.min(...numericValues(rows, accessor));
       mins.set(accessor, cached);
     }
     return cached;
   };
-  const max = (accessor: Accessor<T, number>) => {
+  const max = (accessor: Accessor<T, number | null | undefined>) => {
     let cached = maxs.get(accessor);
     if (cached === undefined) {
-      cached = Math.max(...rows.map((row) => Number(read(row, accessor))));
+      cached = Math.max(...numericValues(rows, accessor));
       maxs.set(accessor, cached);
     }
     return cached;

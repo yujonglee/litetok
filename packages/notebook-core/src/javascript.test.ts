@@ -221,6 +221,46 @@ test('declarative barChart and lineChart labelFormat normalize to standard displ
   ]);
 });
 
+test('declarative table min/max ignore null and undefined measurements', async () => {
+  const outputs = await run(`import { table } from 'notebook';
+
+const data = [
+  { name: 'missing-null', val: null },
+  { name: 'missing-undef', val: undefined },
+  { name: 'low', val: 10 },
+  { name: 'high', val: 50 },
+];
+
+table({
+  caption: 'Sparse extrema',
+  data,
+  columns: [
+    {
+      label: 'name',
+      value: 'name',
+      tone: (row, { min, max }) => (row.val === min('val') ? 'primary' : row.val === max('val') ? 'subtle' : false),
+    },
+    'val',
+  ],
+});`);
+  assert.deepEqual(outputs, [
+    {
+      kind: 'display',
+      display: {
+        type: 'table',
+        caption: 'Sparse extrema',
+        columns: ['name', 'val'],
+        rows: [
+          ['missing-null', '—'],
+          ['missing-undef', '—'],
+          [{ text: 'low', tone: 'primary' }, '10'],
+          [{ text: 'high', tone: 'subtle' }, '50'],
+        ],
+      },
+    },
+  ]);
+});
+
 test('javascriptKernel options allow extending notebook exports without dropping built-ins', async () => {
   const custom = javascriptKernel({
     modules: { shapes },
