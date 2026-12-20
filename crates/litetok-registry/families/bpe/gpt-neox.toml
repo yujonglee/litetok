@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "EleutherAI/gpt-neox-20b"
 text_counts_sha256 = "9778941abc23ceb257c79e2662d67f7a36110e992ea25a6a447c2c0cf6419b7e"
 
 [[variant]]

@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "tencent/Hy-MT2-1.8B"
 text_counts_sha256 = "53827a1f67e17d8343c1ed8237f85df97822dd4152f8968dec93bb06c53cc692"
 
 [[variant]]

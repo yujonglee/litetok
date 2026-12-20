@@ -15,8 +15,12 @@ use core::fmt;
 mod catalog;
 mod error;
 #[cfg(feature = "catalog")]
+mod models;
+#[cfg(feature = "catalog")]
 pub use catalog::{Entry, Registry, Source, GENERATED, GENERATED_DIR, MANIFEST};
 pub use error::{Error, Result};
+#[cfg(feature = "catalog")]
+pub use models::{CatalogEntry, LabelSource, ModelCatalog};
 
 /// Segmentation algorithm used by a tokenizer, independent of its file format.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]

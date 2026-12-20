@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "Motif-Technologies/Motif-3"
 text_counts_sha256 = "af0df6da14381e66b4a8035e4550d7e0831e2ed46393d3f9b1c4bd5d2c909916"
 
 [[variant]]

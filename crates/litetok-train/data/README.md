@@ -4,10 +4,27 @@
 | --- | --- |
 | `corpus/*.jsonl` | The frozen corpus, one file per language or kind of text: `english`, `korean`, `japanese`, `chinese`, `arabic`, `russian`, `python`, `javascript`, `json`, `prompts`. |
 | `fixtures.jsonl` | The original handwritten samples, added to the corpus after it is read. |
+| `labels/<tokenizer_id>.json` | Exact raw-text counts for one measured tokenizer ID across all splits. |
 
 Provider-reported counts for tokenizers that cannot be run locally live with their registry entry, in `crates/litetok-registry/tokenizers/<name>/counts.json`.
 
 The trainer reads every `*.jsonl` file in `corpus/`. Ordinary Cargo builds and tests use the packaged weights and never read it.
+
+## Rebuild the raw-text labels
+
+The trainer needs CMake and a C++ compiler for SentencePiece. Run from the repository root with `LITETOK_CORPUS` and `LITETOK_CORPUS_SHA256` unset to reproduce the checked-in files.
+
+```sh
+cargo run --locked --release -p litetok-train -- labels --out crates/litetok-train/data/labels --all
+```
+
+`--all` selects the [catalog](../../litetok-registry/families/README.md) entries with a measured label source. To generate a subset, replace `--all` with tokenizer IDs or `--model` followed by full model IDs. An explicit selection that includes an unknown or unmeasured entry fails before generation. Each output file is replaced atomically. An interrupted batch can be resumed by naming the remaining IDs. Use a separate output directory for a different corpus.
+
+Each file records `tokenizer_id`, the source, `corpus_sha256`, `fixtures_sha256`, and `counts`. Within each split, `counts[split][i]` labels `corpus.split(split)[i]` from the trainer. The frozen corpus comes first, then the supplemental fixtures in file order after duplicate removal. The two hashes cover the corpus snapshot and the exact fixture file respectively. A zero count is valid if the tokenizer normalizes a sample away.
+
+The generator uses the encoding bundled with tiktoken-rs or verifies the SHA-256 of a downloaded tokenizer before caching it. It encodes each sample independently without padding, truncation, added BOS/EOS, or chat formatting. It preserves the trainer's handling of literal special strings in Hugging Face tokenizers. The [survey](../../litetok-registry/families/probes.toml) has separate edge cases and control probes, which are excluded from the training files.
+
+This command only generates counts. The existing `tokenizer` command still labels its inputs, fits weights, and checks accuracy separately.
 
 ## Corpus format
 

@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "mistralai/Mistral-Large-Instruct-2411"
 text_counts_sha256 = "9fde7fddb0e87083ffc4f2fced7d150e2fccf78f90481b6b37d5716cce2d793b"
 
 [[variant]]

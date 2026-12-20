@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "https://storage.googleapis.com/gemma-data/tokenizers/tokenizer_gemma3.model"
 text_counts_sha256 = "b1e68c44dc0cd2e235e6d5edbf15634e1e1eea65ca17ff66ee8129a0ac359db5"
 note = "Gemma 3 and 4 differ on literal turn markers. The Gemma 4 JSON export also differs on two corpus samples."
 

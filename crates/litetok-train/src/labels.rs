@@ -124,7 +124,7 @@ fn tiktoken_pattern(encoding: &str) -> Option<&'static str> {
     }
 }
 
-fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>> {
+pub(crate) fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>> {
     let path = cache.join(sha256);
     if let Ok(data) = std::fs::read(&path) {
         if sha256_hex(&data) == sha256 {
@@ -234,6 +234,19 @@ fn parse_tiktoken_ranks<S: std::hash::BuildHasher + Default>(
     Ok((ranks, pieces))
 }
 
+pub(crate) fn raw_tokenizer(name: &str, data: &[u8]) -> Result<tokenizers::Tokenizer> {
+    let mut tokenizer = tokenizers::Tokenizer::from_bytes(data).map_err(|source| {
+        EligibilityError::InvalidTokenizerFile {
+            name: name.into(),
+            source,
+        }
+    })?;
+    tokenizer.set_encode_special_tokens(true);
+    tokenizer.with_truncation(None).map_err(Error::Tokenizer)?;
+    tokenizer.with_padding(None);
+    Ok(tokenizer)
+}
+
 impl Labeler {
     fn load(entry: &Entry, cache: &Path) -> Result<Labeler> {
         let name = entry.id().as_str().to_owned();
@@ -273,12 +286,7 @@ impl Labeler {
             } => {
                 let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");
                 let data = fetch(cache, &url, sha256)?;
-                let mut tokenizer = tokenizers::Tokenizer::from_bytes(&data).map_err(|source| {
-                    EligibilityError::InvalidTokenizerFile {
-                        name: name.clone(),
-                        source,
-                    }
-                })?;
+                let tokenizer = raw_tokenizer(&name, &data)?;
                 let actual = match tokenizer.get_model() {
                     ModelWrapper::BPE(_) => TokenizerFamily::Bpe,
                     ModelWrapper::WordPiece(_) => TokenizerFamily::WordPiece,
@@ -293,9 +301,6 @@ impl Labeler {
                     }
                     .into());
                 }
-                tokenizer.set_encode_special_tokens(true);
-                tokenizer.with_truncation(None).map_err(Error::Tokenizer)?;
-                tokenizer.with_padding(None);
                 if matches!(
                     actual,
                     TokenizerFamily::WordPiece | TokenizerFamily::Unigram

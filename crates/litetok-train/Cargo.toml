@@ -10,7 +10,7 @@ description = "Trains litetok's model data from the frozen corpus and each token
 scope = "scope:training"
 type = "type:app"
 runtime = "runtime:std"
-testInputExclusions = ["!{projectRoot}/scripts/**/*", "!{projectRoot}/data/corpus/**/*"]
+testInputExclusions = ["!{projectRoot}/scripts/**/*"]
 
 [[bin]]
 name = "litetok-train"
@@ -25,6 +25,7 @@ envy.workspace = true
 fs2.workspace = true
 ndarray.workspace = true
 pico-args.workspace = true
+sentencepiece.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }
 tempfile.workspace = true

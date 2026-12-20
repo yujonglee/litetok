@@ -76,6 +76,15 @@ pub enum Error {
     #[error("add crates/litetok-registry/tokenizers/{0}/tokenizer.toml to register {0}")]
     Unregistered(String),
 
+    #[error("unknown model ID {0:?}")]
+    UnknownModel(String),
+    #[error("unknown catalog tokenizer ID {0:?}")]
+    UnknownTokenizer(String),
+    #[error("{0} has no verified raw-text label source")]
+    NoLabelSource(String),
+    #[error(transparent)]
+    SentencePiece(#[from] sentencepiece::SentencePieceError),
+
     // Labeling operational / integrity failures (hard errors).
     #[error("{url}: {message}")]
     Fetch { url: String, message: String },

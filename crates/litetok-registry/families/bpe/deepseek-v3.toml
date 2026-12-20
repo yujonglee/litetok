@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "deepseek-ai/DeepSeek-V3"
 text_counts_sha256 = "fd53c200ddaa26079fb0bb60bad89196ffcf217d2abb56263b9f6348b70efce0"
 note = "DeepSeek V4.1 treats control spellings in user text differently from controls inserted by its chat template."
 reference = "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/main/encoding/README.md"

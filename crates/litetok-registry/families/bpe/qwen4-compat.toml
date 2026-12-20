@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "Qwen/Qwen4-35B-A3B"
 text_counts_sha256 = "6e535600d682092238d716e3f7d057e7b2a9e9f1d741bb41f5a053e9c0139506"
 note = "Only the compatibility export was measured. Qwen4 uses a separate chat renderer."
 reference = "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/README-tokenizer.md"

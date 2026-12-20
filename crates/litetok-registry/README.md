@@ -1,6 +1,6 @@
 # Tokenizer registry
 
-The [family index](families/README.md) groups model IDs by tokenizer evidence. Only entries under `tokenizers/` participate in training and runtime lookup.
+The [model catalog](families/README.md) maps model IDs to tokenizer IDs for raw-text data generation. The trainer writes [one count file per measured tokenizer ID](../litetok-train/data/labels). The published crate and runtime retain the separate `tokenizers/` directory for trained entries.
 
 The `litetok-registry` crate owns `TokenizerId`, `TokenizerFamily`, and one directory per tokenizer, `tokenizers/<name>/`. Its hand-written `tokenizer.toml` pins the source, and the trainer writes the weights into `tokenizers/<name>/generated/`. For raw text, the directory name is the encoding or model family that callers pass to
 `Tokenizer::from_name`, so adding a tokenizer never edits a shared list and two additions
@@ -55,4 +55,4 @@ Names use lowercase letters, digits, `_`, `-` and `.`. Training (`cargo run --re
 tokenizer <name>`) downloads the source, checks its sha256 and writes `model.toml`, `golden.toml` and `report.json` into `tokenizers/<name>/generated/`. The build fails if a
 registered tokenizer has no data or if a
 tokenizer's `source.sha256` no longer matches the `source_sha256` its weights were trained from.
-Record other releases with matching counts in the family index.
+Record other releases with matching counts in the model catalog.

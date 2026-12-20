@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "Qwen/Qwen3-8B"
 text_counts_sha256 = "208f88cc23648961375bebacc11dfff9566b0b3d1764923810d6161b2405d914"
 note = "Qwen2.5 and Qwen3 agree on text counts but differ on literal thinking tags."
 

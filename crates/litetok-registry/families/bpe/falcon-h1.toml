@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "tiiuae/Falcon-H1-7B-Instruct"
 text_counts_sha256 = "b948d812695bdc2b837cfc06bc32387ea8cb44040fbd91ffe108c93a77d60f16"
 
 [[variant]]

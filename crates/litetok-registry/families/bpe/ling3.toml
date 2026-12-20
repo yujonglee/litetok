@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "inclusionAI/Ling-3.0-flash"
 text_counts_sha256 = "3e5db9ca0db200dc2fa4e2230bd23661836e556dceca5a637cd794a4c5cb16dd"
 
 [[variant]]

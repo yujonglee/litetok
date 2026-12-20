@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "CohereLabs/command-a-plus-05-2026-bf16"
 text_counts_sha256 = "d5a842d7c50d91a5f686bae5743635a44f3914d3e5d9ac4e698666439218e756"
 
 [[variant]]

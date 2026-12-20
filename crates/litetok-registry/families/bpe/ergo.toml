@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "Amazon-FMR/Ergo"
 text_counts_sha256 = "1b4b9f76cc8ec2997dd86b76101e3a460caf2a4fd7fe14add9213bdc32849f40"
 
 [[variant]]

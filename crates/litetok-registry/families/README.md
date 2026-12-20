@@ -1,10 +1,32 @@
-# Tokenizer families
+# Model IDs and tokenizer IDs
 
-Use this index to find models that might share a plain-text estimator. The runtime and trainer read the [shipped registry](../tokenizers) separately. Adding a file here creates no alias and ships no weights.
+Each `<kind>/<tokenizer_id>.toml` names one tokenizer for counting raw text. The folder identifies the algorithm or input representation. The filename supplies a globally unique tokenizer ID. A file can list many checkpoint IDs, provider model IDs, and SDK prefixes.
 
-Each `<algorithm>/<name>.toml` describes one group. The directory names distinguish BPE, WordPiece, Unigram, and WordLevel. The research index also covers bytes, characters, and byte patches. `unknown` means we have no verified segmentation algorithm.
+Resolve model IDs from the repository root with the trainer CLI.
 
-From the repository root, find the group for a checkpoint or model with `git grep -l -F 'Qwen/Qwen3-8B' -- 'crates/litetok-registry/families/*/*.toml'`.
+```sh
+cargo run --locked --release -p litetok-train -- resolve Qwen/Qwen2.5-7B Qwen/Qwen3-8B
+```
+
+```text
+Qwen/Qwen2.5-7B    qwen3
+Qwen/Qwen3-8B      qwen3
+```
+
+`ModelCatalog::resolve` looks up full, case-sensitive model IDs before trying the longest SDK prefix. Unknown IDs fail. `ModelCatalog::get` looks up a tokenizer ID directly. The two namespaces can overlap. For example, the SDK model ID `mistral-large-2411` maps to [mistral-sp-v7](bpe/mistral-sp-v7.toml), while [mistral-large-2411](bpe/mistral-large-2411.toml) names the Hugging Face export.
+
+## Generating raw counts
+
+Measured IDs have one explicit `label_source` naming a pinned checkpoint, tiktoken encoding, or SentencePiece URL from the file. A second model using this tokenizer needs only a mapping. The source stays fixed when new aliases are added.
+
+```sh
+cargo run --locked --release -p litetok-train -- labels --out target/labels --model Qwen/Qwen2.5-7B Qwen/Qwen3-8B
+cargo run --locked --release -p litetok-train -- labels --out target/labels qwen3
+```
+
+Both commands write `target/labels/qwen3.json` once per invocation. The [training data guide](../../litetok-train/data/README.md) covers the full export and split order. Entries without a measured source can resolve to an ID but cannot produce raw counts. Request counts stay keyed to the specific provider model and message shape that produced them.
+
+This catalog is separate from the [shipped registry](../tokenizers). It neither selects weights nor enables runtime tokenizers.
 
 ## Findings from 20 December 2026
 
@@ -19,9 +41,11 @@ I compared 148 local encodings on 4,826 inputs. They produced 65 distinct sequen
 | [Gemma SentencePiece](bpe/gemma3-sp.toml) | Gemma 3, 3n, and 4 agree on text. Gemma 4 handles turn markers differently. Google's local SDK selects [the E4B JSON](bpe/gemma4-json.toml) for three Gemini IDs. |
 | [Claude](unknown/claude-4.7-5.x.toml) | The provider identifies a tokenizer generation. Only `claude-sonnet-5-5` supplied the single-user counts for the shipped estimator. |
 
+The survey allows literal strings to match special tokens already in Hugging Face files. The trainer counts them as ordinary text. In the frozen corpus this changes two Nemotron Omni counts containing `<ref>` and one Yi 1.5 count containing HTML tags. Nemotron Omni and Mistral Nemo therefore have equal training labels on this snapshot but retain separate IDs and source pins.
+
 ## Adding a model
 
-Look for its tokenizer file hash first. If it matches a variant, add the Hugging Face repository ID and full revision under `[variant.checkpoints]`. A checkpoint's source is `https://huggingface.co/<repository>/blob/<revision>/<file>`. A different file gets its own `[[variant]]`, even if the measured counts match. Keep different text counts in separate files.
+Look for its tokenizer file hash first. If it matches a variant, add the full Hugging Face repository ID and full revision under `[variant.checkpoints]`. A checkpoint's source is `https://huggingface.co/<repository>/blob/<revision>/<file>`. A different file gets its own `[[variant]]`, even if the measured counts match. Keep different text counts in separate files. Before labeling a new tokenizer ID, verify its counts and select the pinned source with `label_source`.
 
 | `evidence` | What membership means |
 |---|---|

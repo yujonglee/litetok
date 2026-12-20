@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "upstage/SOLAR-10.7B-v1.0"
 text_counts_sha256 = "869ead4bfccd94c4c873c15cf58543146627da73fa790613f586ebc4d6a35d3d"
 
 [[variant]]

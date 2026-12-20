@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "o200k_base"
 text_counts_sha256 = "34a1f640f1605520c8c753aa161748f7b5ce3543c988efba5fe238486b4f0342"
 note = "Harmony shares ordinary ranks with o200k_base and defines extra controls. No GPT-6 rule was verified."
 reference = "https://github.com/openai/gpt-oss/blob/main/gpt_oss/tokenizer.py"

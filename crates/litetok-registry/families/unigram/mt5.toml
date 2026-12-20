@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "google/mt5-small"
 text_counts_sha256 = "463a8eacccf14e38cabb78683bc15d6f057c41265254df6f04e00ed9e60f7899"
 
 [[variant]]

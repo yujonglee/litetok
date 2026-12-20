@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "albert/albert-base-v2"
 text_counts_sha256 = "e0d0d259cb6d9c8d9952f4040b1fd456cbf3c40cdd095cd781027954197bade6"
 
 [[variant]]

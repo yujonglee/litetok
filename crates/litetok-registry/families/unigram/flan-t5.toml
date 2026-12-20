@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "google/flan-t5-base"
 text_counts_sha256 = "4f9a8941535c0b84d2c63aaa32fa099f6d85abd8c9e051816c0cd53d307c451e"
 
 [[variant]]

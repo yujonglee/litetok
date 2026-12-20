@@ -1,0 +1,337 @@
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::Path;
+
+use litetok_registry::{CatalogEntry, LabelSource, ModelCatalog, TokenizerId};
+use sentencepiece::SentencePieceProcessor;
+use serde::Serialize;
+
+use crate::{
+    cli::Targets,
+    dataset::{sha256_hex, Corpus},
+    error::{Error, Result},
+    labels, workspace,
+};
+
+fn catalog() -> Result<ModelCatalog> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../litetok-registry/families");
+    Ok(ModelCatalog::read(&path)?)
+}
+
+fn lookup<'a>(catalog: &'a ModelCatalog, model: &str) -> Result<&'a CatalogEntry> {
+    catalog
+        .resolve(model)
+        .ok_or_else(|| Error::UnknownModel(model.into()))
+}
+
+pub fn resolve(models: &[String]) -> Result<()> {
+    let catalog = catalog()?;
+    for model in models {
+        println!("{model}\t{}", lookup(&catalog, model)?.id());
+    }
+    Ok(())
+}
+
+fn select(
+    catalog: &ModelCatalog,
+    targets: Targets,
+) -> Result<BTreeMap<TokenizerId<'_>, &LabelSource>> {
+    let entries = match targets {
+        Targets::AllMeasured => catalog
+            .entries()
+            .filter(|entry| entry.label_source.is_some())
+            .collect::<Vec<_>>(),
+        Targets::Models(models) => models
+            .iter()
+            .map(|model| lookup(catalog, model))
+            .collect::<Result<_>>()?,
+        Targets::Tokenizers(ids) => ids
+            .into_iter()
+            .map(|id| catalog.get(&id).ok_or(Error::UnknownTokenizer(id)))
+            .collect::<Result<_>>()?,
+    };
+    entries
+        .into_iter()
+        .map(|entry| {
+            let id = entry.id();
+            let source = entry
+                .label_source
+                .as_ref()
+                .ok_or_else(|| Error::NoLabelSource(id.to_string()))?;
+            Ok((id, source))
+        })
+        .collect()
+}
+
+enum Counter {
+    Tiktoken(&'static tiktoken_rs::CoreBPE),
+    HuggingFace(Box<tokenizers::Tokenizer>),
+    SentencePiece(Box<SentencePieceProcessor>),
+}
+
+impl Counter {
+    fn load(source: &LabelSource, cache: &Path) -> Result<Self> {
+        let data = match source {
+            LabelSource::Tiktoken { encoding } => {
+                let bpe = match encoding.as_str() {
+                    "cl100k_base" => tiktoken_rs::cl100k_base_singleton(),
+                    "o200k_base" => tiktoken_rs::o200k_base_singleton(),
+                    "p50k_base" => tiktoken_rs::p50k_base_singleton(),
+                    "r50k_base" => tiktoken_rs::r50k_base_singleton(),
+                    _ => {
+                        return Err(Error::TiktokenReferenceLoad {
+                            encoding: encoding.clone(),
+                            message: "unsupported encoding".into(),
+                        })
+                    }
+                };
+                return Ok(Self::Tiktoken(bpe));
+            }
+            LabelSource::HuggingFace {
+                repo,
+                revision,
+                file,
+                sha256,
+            } => {
+                let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");
+                let data = labels::fetch(cache, &url, sha256)?;
+                if file.ends_with(".json") {
+                    let tokenizer = labels::raw_tokenizer(repo, &data)?;
+                    return Ok(Self::HuggingFace(Box::new(tokenizer)));
+                }
+                data
+            }
+            LabelSource::SentencePiece { url, sha256 } => labels::fetch(cache, url, sha256)?,
+        };
+        Ok(Self::SentencePiece(Box::new(
+            SentencePieceProcessor::from_serialized_proto(&data)?,
+        )))
+    }
+
+    fn count(&self, text: &str) -> Result<usize> {
+        match self {
+            Self::Tiktoken(bpe) => Ok(bpe.encode_ordinary(text).len()),
+            Self::HuggingFace(tokenizer) => Ok(tokenizer
+                .encode(text, false)
+                .map_err(Error::Tokenizer)?
+                .len()),
+            Self::SentencePiece(sp) => Ok(sp.encode(text)?.len()),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct Labels<'a> {
+    tokenizer_id: &'a str,
+    source: &'a LabelSource,
+    corpus_sha256: &'a str,
+    fixtures_sha256: String,
+    counts: BTreeMap<&'static str, Vec<usize>>,
+}
+
+fn write_labels(
+    corpus: &Corpus,
+    id: TokenizerId<'_>,
+    source: &LabelSource,
+    cache: &Path,
+    out: &Path,
+) -> Result<()> {
+    let counter = Counter::load(source, cache)?;
+    let counts = corpus
+        .splits()
+        .map(|(name, rows)| {
+            let values = rows
+                .iter()
+                .map(|row| counter.count(&row.text))
+                .collect::<Result<Vec<_>>>()?;
+            Ok((name, values))
+        })
+        .collect::<Result<_>>()?;
+    let labels = Labels {
+        tokenizer_id: id.as_str(),
+        source,
+        corpus_sha256: &corpus.sha256,
+        fixtures_sha256: sha256_hex(include_bytes!("../data/fixtures.jsonl")),
+        counts,
+    };
+    let mut file = tempfile::NamedTempFile::new_in(out)?;
+    file.write_all(&serde_json::to_vec(&labels)?)?;
+    file.write_all(b"\n")?;
+    let path = out.join(format!("{id}.json"));
+    file.persist(&path).map_err(|e| e.error)?;
+    println!("{}", path.display());
+    Ok(())
+}
+
+pub fn generate(targets: Targets, out: &Path) -> Result<()> {
+    let catalog = catalog()?;
+    let selected = select(&catalog, targets)?;
+    let training = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let corpus = workspace::load_corpus(training)?;
+    let cache = training.join("cache");
+    std::fs::create_dir_all(out)?;
+    for (id, source) in selected {
+        write_labels(&corpus, id, source, &cache, out)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dataset;
+    use std::fs;
+
+    #[test]
+    fn model_aliases_select_one_source_and_unmeasured_models_cannot_generate_labels() {
+        let root = tempfile::tempdir().unwrap();
+        let bpe = root.path().join("bpe");
+        fs::create_dir(&bpe).unwrap();
+        let manifest = format!(
+            r#"
+evidence = "measured"
+label_source = "p50k_base"
+text_counts_sha256 = "{}"
+
+[[variant]]
+encoding = "p50k_base"
+models = ["first", "second"]
+prefixes = ["first-"]
+"#,
+            "c".repeat(64)
+        );
+        fs::write(bpe.join("example.toml"), manifest).unwrap();
+        fs::write(
+            bpe.join("other.toml"),
+            "evidence = 'documented'\n[[mapping]]\nmodels = ['example']",
+        )
+        .unwrap();
+        let catalog = ModelCatalog::read(root.path()).unwrap();
+        let aliases = Targets::Models(vec!["first".into(), "first-latest".into(), "second".into()]);
+        let selected = select(&catalog, aliases).unwrap();
+        assert_eq!(selected.len(), 1);
+        assert_eq!(
+            selected,
+            select(&catalog, Targets::Tokenizers(vec!["example".into()])).unwrap()
+        );
+        assert_eq!(selected, select(&catalog, Targets::AllMeasured).unwrap());
+        assert!(
+            matches!(select(&catalog, Targets::Models(vec!["example".into()])),Err(Error::NoLabelSource(id)) if id == "other")
+        );
+        assert!(matches!(
+            select(&catalog, Targets::Models(vec!["missing".into()])),
+            Err(Error::UnknownModel(_))
+        ));
+    }
+
+    #[test]
+    fn exported_counts_follow_the_dataset_and_include_fixtures() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("samples.jsonl");
+        let docs = ["train", "test", "validation", "calibration"].map(|split| {
+            serde_json::json!({
+                "source": split, "domain": "example", "split": split,
+                "samples": [["small", split], ["long", format!("{} {split}", "The quick brown fox ".repeat(50))]]
+            }).to_string()
+        });
+        fs::write(file, docs.join("\n")).unwrap();
+        let corpus =
+            dataset::load(dataset::source(None, dir.path()).unwrap().as_ref(), None).unwrap();
+        let id = TokenizerId::new("example").unwrap();
+        let source = LabelSource::Tiktoken {
+            encoding: "p50k_base".into(),
+        };
+        let out = dir.path();
+        write_labels(&corpus, id, &source, out, out).unwrap();
+        let bytes = fs::read(out.join("example.json")).unwrap();
+        let data: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(data["tokenizer_id"], id.as_str());
+        assert_eq!(data["corpus_sha256"], corpus.sha256);
+        let encoder = tiktoken_rs::p50k_base_singleton();
+        for (split, rows) in corpus.splits() {
+            let expected: Vec<_> = rows
+                .iter()
+                .map(|row| encoder.encode_ordinary(&row.text).len())
+                .collect();
+            assert_eq!(data["counts"][split], serde_json::json!(expected));
+        }
+    }
+
+    #[test]
+    fn every_measured_tokenizer_has_current_labels_for_each_split() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
+        let source = dataset::source(None, &root.join("corpus")).unwrap();
+        let corpus = dataset::load(source.as_ref(), None).unwrap();
+        let fixtures = sha256_hex(include_bytes!("../data/fixtures.jsonl"));
+        let catalog = catalog().unwrap();
+        let mut pending = select(&catalog, Targets::AllMeasured).unwrap();
+        for entry in fs::read_dir(root.join("labels")).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|ext| ext != "json") {
+                continue;
+            }
+            let bytes = fs::read(&path).unwrap();
+            let data: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            let stem = path.file_stem().unwrap().to_str().unwrap();
+            let id = catalog.get(stem).unwrap().id();
+            let source = pending
+                .remove(&id)
+                .unwrap_or_else(|| panic!("unexpected labels for {id}"));
+            assert_eq!(data["tokenizer_id"], stem);
+            assert_eq!(data["source"], serde_json::json!(source), "{id}");
+            assert_eq!(data["corpus_sha256"], corpus.sha256, "{id}");
+            assert_eq!(data["fixtures_sha256"], fixtures, "{id}");
+            for (split, rows) in corpus.splits() {
+                let counts = data["counts"][split].as_array().unwrap();
+                assert_eq!(counts.len(), rows.len(), "{id} {split}");
+                assert!(counts.iter().all(serde_json::Value::is_u64), "{id} {split}");
+            }
+        }
+        assert!(
+            pending.is_empty(),
+            "missing labels for {:?}",
+            pending.keys()
+        );
+    }
+
+    #[test]
+    fn special_strings_are_counted_as_ordinary_input_without_padding_or_truncation() {
+        use tokenizers::models::wordlevel::WordLevel;
+        use tokenizers::pre_tokenizers::whitespace::WhitespaceSplit;
+        use tokenizers::{AddedToken, PaddingParams, PaddingStrategy, Tokenizer, TruncationParams};
+
+        let mut tokenizer = Tokenizer::new(
+            WordLevel::builder()
+                .vocab([("<unk>".to_owned(), 0)].into_iter().collect())
+                .unk_token("<unk>".into())
+                .build()
+                .unwrap(),
+        );
+        tokenizer.with_pre_tokenizer(Some(WhitespaceSplit));
+        tokenizer
+            .add_special_tokens([AddedToken::from("<ref>", true)])
+            .unwrap();
+        tokenizer.with_padding(Some(PaddingParams {
+            strategy: PaddingStrategy::Fixed(8),
+            ..Default::default()
+        }));
+        tokenizer
+            .with_truncation(Some(TruncationParams {
+                max_length: 2,
+                ..Default::default()
+            }))
+            .unwrap();
+        let bytes = tokenizer.to_string(false).unwrap().into_bytes();
+        let source = LabelSource::HuggingFace {
+            repo: "org/example".into(),
+            file: "tokenizer.json".into(),
+            revision: "a".repeat(40),
+            sha256: sha256_hex(&bytes),
+        };
+        let cache = tempfile::tempdir().unwrap();
+        fs::write(cache.path().join(sha256_hex(&bytes)), bytes).unwrap();
+        let counter = Counter::load(&source, cache.path()).unwrap();
+        assert_eq!(counter.count("a<ref>b c d").unwrap(), 3);
+        assert_eq!(counter.count(" ").unwrap(), 0);
+    }
+}

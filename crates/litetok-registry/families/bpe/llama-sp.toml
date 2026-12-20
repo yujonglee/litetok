@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "hf-internal-testing/llama-tokenizer"
 text_counts_sha256 = "1de95ee8c1f601cb285e9c38dd0f1e5b7363e21853576008788b94808c89bae2"
 
 [[variant]]

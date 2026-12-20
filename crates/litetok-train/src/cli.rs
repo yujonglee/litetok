@@ -1,35 +1,70 @@
+use std::path::PathBuf;
+
 use litetok_registry::TokenizerFamily;
 use pico_args::Arguments;
 
-pub const USAGE: &str =
-    "usage: litetok-train tokenizer NAME... | tokenizer --all | tokenizer --family FAMILY";
+pub const USAGE: &str = "usage:
+  litetok-train resolve MODEL_ID...
+  litetok-train labels --out DIR (TOKENIZER_ID... | --model MODEL_ID... | --all)
+  litetok-train tokenizer (NAME... | --all | --family FAMILY)";
 
 pub enum Command {
+    Train(Selection),
+    Resolve(Vec<String>),
+    Labels { targets: Targets, out: PathBuf },
+}
+
+pub enum Selection {
     AllTokenizers,
     Family(TokenizerFamily),
     Tokenizers(Vec<String>),
 }
 
+pub enum Targets {
+    AllMeasured,
+    Models(Vec<String>),
+    Tokenizers(Vec<String>),
+}
+
+fn valid_names(names: &[String]) -> bool {
+    !names.is_empty()
+        && names
+            .iter()
+            .all(|name| !name.is_empty() && !name.starts_with('-'))
+}
+
 impl Command {
     pub fn parse(mut args: Arguments) -> Option<Self> {
-        let subcommand = args.subcommand().ok().flatten()?;
-        match subcommand.as_str() {
-            "tokenizer" => {
-                let names: Vec<_> = args
-                    .finish()
-                    .into_iter()
-                    .map(|name| name.into_string().ok())
-                    .collect::<Option<_>>()?;
-                match names.as_slice() {
-                    [] => None,
-                    [flag] if flag == "--all" => Some(Self::AllTokenizers),
-                    [flag, family] if flag == "--family" => {
-                        Some(Self::Family(family.parse().ok()?))
+        let command = args.subcommand().ok().flatten()?;
+        let args = args
+            .finish()
+            .into_iter()
+            .map(|s| s.into_string().ok())
+            .collect::<Option<Vec<_>>>()?;
+        match (command.as_str(), args.as_slice()) {
+            ("resolve", models) if valid_names(models) => Some(Self::Resolve(args)),
+            ("labels", [flag, out, names @ ..])
+                if flag == "--out" && !out.is_empty() && !out.starts_with('-') =>
+            {
+                let targets = match names {
+                    [flag] if flag == "--all" => Targets::AllMeasured,
+                    [flag, models @ ..] if flag == "--model" && valid_names(models) => {
+                        Targets::Models(models.to_vec())
                     }
-                    _ if names.iter().any(|name| name.starts_with('-')) => None,
-                    _ => Some(Self::Tokenizers(names)),
-                }
+                    ids if valid_names(ids) => Targets::Tokenizers(ids.to_vec()),
+                    _ => return None,
+                };
+                Some(Self::Labels {
+                    targets,
+                    out: out.into(),
+                })
             }
+            ("tokenizer", names) => Some(Self::Train(match names {
+                [flag] if flag == "--all" => Selection::AllTokenizers,
+                [flag, family] if flag == "--family" => Selection::Family(family.parse().ok()?),
+                ids if valid_names(ids) => Selection::Tokenizers(args),
+                _ => return None,
+            })),
             _ => None,
         }
     }
@@ -44,18 +79,46 @@ mod tests {
     }
 
     #[test]
+    fn catalog_selection() {
+        let command = parse(&["labels", "--out", "dir", "--model", "a", "b"]);
+        let Some(Command::Labels {
+            targets: Targets::Models(ids),
+            out,
+        }) = command
+        else {
+            panic!("expected a model selection");
+        };
+        assert_eq!(ids, ["a", "b"]);
+        assert_eq!(out, std::path::Path::new("dir"));
+        let command = parse(&["labels", "--out", "dir", "a"]);
+        assert!(
+            matches!(command, Some(Command::Labels { targets: Targets::Tokenizers(ids), .. }) if ids == ["a"])
+        );
+        for flags in [
+            &["resolve"][..],
+            &["labels", "--all"],
+            &["labels", "--out", "dir", "--model"],
+            &["labels", "--out", "dir", "--all", "a"],
+        ] {
+            assert!(parse(flags).is_none(), "expected None for {flags:?}");
+        }
+    }
+
+    #[test]
     fn tokenizer_selection() {
         assert!(matches!(
             parse(&["tokenizer", "--all"]),
-            Some(Command::AllTokenizers)
+            Some(Command::Train(Selection::AllTokenizers))
         ));
         assert!(
-            matches!(parse(&["tokenizer", "b", "a"]), Some(Command::Tokenizers(names)) if names == ["b", "a"])
+            matches!(parse(&["tokenizer", "b", "a"]), Some(Command::Train(Selection::Tokenizers(names))) if names == ["b", "a"])
         );
         assert!(parse(&["tokenizer"]).is_none());
         assert!(matches!(
             parse(&["tokenizer", "--family", "wordpiece"]),
-            Some(Command::Family(TokenizerFamily::WordPiece))
+            Some(Command::Train(Selection::Family(
+                TokenizerFamily::WordPiece
+            )))
         ));
         for flags in [
             &["--help"][..],

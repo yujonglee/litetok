@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "google-bert/bert-base-cased"
 text_counts_sha256 = "66a878d4027e55efea50fe45b363ae67bb7c0ebc4165a13e94452aaa214e997f"
 
 [[variant]]

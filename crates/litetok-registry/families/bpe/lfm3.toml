@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "LiquidAI/LFM2.5-24B-A2B"
 text_counts_sha256 = "a530d9506270a9ae9e132e58829c1576b7878fb584cdc8f4ac1a3c533467739b"
 
 [[variant]]

@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "MongoDB/voyage-finance-2"
 text_counts_sha256 = "e906b88d3ddb3180031d371f28c69b74ecbdd56cac93de5ffabcaf8f0de64587"
 
 [[variant]]

@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "google-t5/t5-base"
 text_counts_sha256 = "8ab775633913605f568f7f77cee7c0fada517694512dfc7973bcf903b8c61d73"
 
 [[variant]]
