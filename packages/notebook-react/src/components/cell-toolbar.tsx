@@ -12,8 +12,8 @@ import { AnimatePresence, type HTMLMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useRef, useState } from 'react';
 import { useCopyToClipboard, useTimeout } from 'usehooks-ts';
-import { MotionProvider, quickFade, snappySpring } from './motion.tsx';
-import { focusAdjacentCell } from './workbench.ts';
+import { MotionProvider, quickFade, snappySpring } from '@litetok/ui/lib/motion';
+import { focusAdjacentCell } from '../workbench.ts';
 
 export type CellToolbarProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
   copyText?: string;

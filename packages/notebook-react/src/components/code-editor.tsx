@@ -1,10 +1,9 @@
 import type { Extension } from '@codemirror/state';
-import type { Lang } from '@litetok/notebook-core';
+import type { HighlightedHtml, Lang } from '@litetok/notebook-core';
 import { cn } from '@litetok/ui/lib/utils';
 import { lazy, startTransition, Suspense, useState } from 'react';
 import { CodeBlock } from './code-block.tsx';
 import type { CodeMirrorProps } from './code-mirror.tsx';
-import type { HighlightedHtml } from '@litetok/notebook-markdown/highlight';
 
 const editor = (language: () => Promise<Extension>) =>
   lazy(async () => {

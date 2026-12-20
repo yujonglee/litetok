@@ -31,6 +31,11 @@
             "bannedExternalImports": ["react", "react/*", "react-dom*"]
           },
           {
+            "allSourceTags": ["scope:notebook", "runtime:react"],
+            "onlyDependOnLibsWithTags": ["*"],
+            "bannedExternalImports": ["shiki", "shiki/*", "@shikijs/*", "satteri"]
+          },
+          {
             "allSourceTags": ["scope:notebook", "type:core", "runtime:isomorphic"],
             "onlyDependOnLibsWithTags": ["*"],
             "bannedExternalImports": ["node:*"]

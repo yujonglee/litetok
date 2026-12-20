@@ -1,8 +1,8 @@
+import { MotionProvider } from '@litetok/ui/lib/motion';
 import { useRef, type ComponentProps } from 'react';
-import * as Cell from './cell.tsx';
-import { CodeEditor } from './code-editor.tsx';
-import { MotionProvider } from './motion.tsx';
-import { Outputs } from './outputs.tsx';
+import * as Cell from '../components/cell.tsx';
+import { CodeEditor } from '../components/code-editor.tsx';
+import { Outputs } from '../components/outputs.tsx';
 import { useRunnable, type RunnableProps } from './runnable-code.tsx';
 
 export type CodeCellProps = RunnableProps &

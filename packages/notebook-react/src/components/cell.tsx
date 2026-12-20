@@ -3,7 +3,7 @@ import { Play } from 'lucide-react';
 import type { HTMLMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';
 import type { ComponentProps } from 'react';
-import { snappySpring } from './motion.tsx';
+import { snappySpring } from '@litetok/ui/lib/motion';
 
 export function Root({ className, ...props }: ComponentProps<'section'>) {
   return (

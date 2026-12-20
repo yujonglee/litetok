@@ -1,4 +1,4 @@
-import type { Lang } from '@litetok/notebook-core';
+import type { HighlightedHtml, Lang } from '@litetok/notebook-core';
 import { createHighlighterCore, type ThemeRegistration } from 'shiki/core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 
@@ -91,8 +91,7 @@ const highlighter = createHighlighterCore({
   engine: createJavaScriptRegexEngine(),
 });
 
-declare const highlighted: unique symbol;
-export type HighlightedHtml = string & { readonly [highlighted]: true };
+export type { HighlightedHtml } from '@litetok/notebook-core';
 
 export async function highlight(code: string, lang: Lang): Promise<HighlightedHtml> {
   return (await highlighter).codeToHtml(code, { lang, theme: theme.name! }) as HighlightedHtml;

@@ -4,17 +4,14 @@
   "type": "module",
   "exports": {
     "./styles.css": "./src/styles.css",
-    "./notebook": "./src/notebook.tsx",
-    "./cell": "./src/cell.tsx",
-    "./code-tabs": "./src/code-tabs.tsx",
-    "./code-block": "./src/code-block.tsx",
-    "./runnable-fence": "./src/runnable-fence.tsx",
-    "./hotkeys": "./src/hotkeys.tsx",
-    "./motion": "./src/motion.tsx",
     "./workbench": "./src/workbench.ts",
-    "./command-palette": "./src/command-palette.tsx",
-    "./scratchpad": "./src/scratchpad.tsx",
-    "./panels": "./src/panels.tsx"
+    "./cell": "./src/components/cell.tsx",
+    "./code-block": "./src/components/code-block.tsx",
+    "./notebook": "./src/blocks/notebook.tsx",
+    "./runnable-fence": "./src/blocks/runnable-fence.tsx",
+    "./hotkeys": "./src/blocks/hotkeys.tsx",
+    "./scratchpad": "./src/blocks/scratchpad.tsx",
+    "./panels": "./src/blocks/panels.tsx"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",
@@ -26,7 +23,6 @@
     "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
     "@litetok/notebook-core": "workspace:*",
-    "@litetok/notebook-markdown": "workspace:*",
     "@litetok/ui": "workspace:*",
     "@tanstack/hotkeys": "^1.0.1",
     "@tanstack/react-hotkeys": "^1.0.1",
