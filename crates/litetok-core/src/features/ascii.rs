@@ -160,6 +160,11 @@ const _: () = {
     assert!(
         AFTERS[0].index == CASE_CHANGES && AFTERS[0].class == UPPER && AFTERS[0].before == LOWER
     );
+    let mut cp = 0x0080u32;
+    while cp <= 0x027F {
+        assert!(feature_class_2byte(cp) == LATIN_OTHER);
+        cp += 1;
+    }
 };
 
 #[derive(Clone, Copy)]
@@ -244,6 +249,38 @@ where
     V::Signed: SimdInt<S, Element = i8, ByteVector = V>,
 {
     v.bitcast::<V::Signed>().simd_lt(0i8).any_true()
+}
+
+/// Checks if the first `n` bytes (`V::LEN` or `V::LEN - 1` when a lead byte straddles the block
+/// boundary) consist solely of ASCII and valid 2-byte `LATIN_OTHER` (`0xC2..=0xC9`, `0x80..=0xBF`)
+/// sequences.
+#[inline(always)]
+fn classify_latin1_utf8<S: Simd, V>(v: V) -> Option<(usize, u64, u64)>
+where
+    V: SimdInt<S, Element = u8, ByteVector = V>,
+    V::Signed: SimdInt<S, Element = i8, ByteVector = V>,
+{
+    let width = V::LEN;
+    let non_ascii = v.bitcast::<V::Signed>().simd_lt(0i8).to_bitmask();
+    let lead_raw = (v + 128u8.wrapping_sub(0xC2))
+        .bitcast::<V::Signed>()
+        .simd_lt(-128i8 + 8)
+        .to_bitmask();
+    let cont = v.bitcast::<V::Signed>().simd_lt(-64i8).to_bitmask();
+
+    let last_bit = 1u64 << (width - 1);
+    let (n, lead, non_ascii) = if lead_raw & last_bit != 0 {
+        let valid = last_bit - 1;
+        (width - 1, lead_raw & valid, non_ascii & valid)
+    } else {
+        (width, lead_raw, non_ascii)
+    };
+
+    if (lead << 1) == cont && (lead | cont) == non_ascii {
+        Some((n, lead, cont))
+    } else {
+        None
+    }
 }
 
 #[inline(always)]
@@ -437,16 +474,21 @@ impl FeatureState {
                 carry.write_back(self, rem[0]);
                 i = s.len() - (rem.len() - 1);
             } else {
-                // Keep neighboring mixed blocks in one scalar run. The decoder can
-                // consume past the nominal end to finish a multibyte character.
-                let mut stop = i + width;
-                while let Some(next) = s.get(stop..stop + width) {
-                    if !has_non_ascii(V::from_slice(simd, next)) {
-                        break;
+                let consumed = self.scan_latin1::<S, V>(simd, rem);
+                if consumed > 0 {
+                    i += consumed;
+                } else {
+                    // Keep neighboring mixed blocks in one scalar run. The decoder can
+                    // consume past the nominal end to finish a multibyte character.
+                    let mut stop = i + width;
+                    while let Some(next) = s.get(stop..stop + width) {
+                        if !has_non_ascii(V::from_slice(simd, next)) {
+                            break;
+                        }
+                        stop += width;
                     }
-                    stop += width;
+                    i += self.append_scalar(&s[i..], stop - i);
                 }
-                i += self.append_scalar(&s[i..], stop - i);
             }
         }
         // The last partial block, padded with zeros that the lane count masks off.
@@ -520,6 +562,162 @@ impl FeatureState {
             bits::after(m.upper, m.lower, carry.prev_lower).count_ones() as i32;
         carry.prev_lower = (m.lower >> (n - 1)) & 1 != 0;
     }
+
+    /// Scans a contiguous run of blocks containing only ASCII and valid 2-byte `LATIN_OTHER`
+    /// (`0xC2..=0xC9`, `0x80..=0xBF`) sequences. Kept out of line so the pure-ASCII loop keeps its
+    /// exact register allocation and stack frame on both x86_64 and wasm32.
+    #[inline(never)]
+    fn scan_latin1<S: Simd, V>(&mut self, simd: S, mut rem: &[u8]) -> usize
+    where
+        V: SimdInt<S, Element = u8, ByteVector = V>,
+        V::Signed: SimdInt<S, Element = i8, ByteVector = V>,
+    {
+        simd.vectorize(
+            #[inline(always)]
+            || {
+                let width = V::LEN;
+                let start_len = rem.len();
+                let mut lanes = V::from_slice(simd, &rem[1..1 + width]);
+                let Some((mut n, mut lead, mut cont)) = classify_latin1_utf8(lanes) else {
+                    return 0;
+                };
+
+                let lut_lo = V::from_slice(simd, &LUT_LO_32[..width]);
+                let lut_hi = V::from_slice(simd, &LUT_HI_32[..width]);
+                let mask_0f = V::splat(simd, 0x0f);
+                let mut carry = ScanCarry::from_state(self);
+                let mut last_cp = self.last;
+
+                loop {
+                    let prev = V::from_slice(simd, &rem[..width]);
+                    let mut m = classify_lanes(lanes, prev, lut_lo, lut_hi, mask_0f);
+                    if n != width {
+                        m = m.mask(u64::MAX >> (64 - n));
+                    }
+                    self.accumulate_latin1_masks(m, n, lead, cont, rem, &mut carry, &mut last_cp);
+                    rem = &rem[n..];
+                    if rem.len() <= width {
+                        break;
+                    }
+                    lanes = V::from_slice(simd, &rem[1..1 + width]);
+                    if !has_non_ascii(lanes) {
+                        // Hand off multi-block ASCII runs to the 64-byte pure-ASCII loop,
+                        // while absorbing isolated single ASCII blocks inside Latin-1 prose.
+                        if rem.len() > width * 2
+                            && !has_non_ascii(V::from_slice(simd, &rem[1 + width..1 + width * 2]))
+                        {
+                            break;
+                        }
+                        (n, lead, cont) = (width, 0, 0);
+                        continue;
+                    }
+                    let Some(next) = classify_latin1_utf8(lanes) else {
+                        break;
+                    };
+                    (n, lead, cont) = next;
+                }
+
+                self.runs = [carry.word, carry.space, carry.punct, carry.digit];
+                self.last = last_cp;
+                self.prev = if last_cp < 0x80 {
+                    i32::from(ASCII_CLASS[last_cp as usize])
+                } else {
+                    i32::from(LATIN_OTHER)
+                };
+                start_len - rem.len()
+            },
+        )
+    }
+
+    #[inline(always)]
+    #[allow(clippy::too_many_arguments)]
+    fn accumulate_latin1_masks(
+        &mut self,
+        m: BlockMasks,
+        n: usize,
+        lead: u64,
+        cont: u64,
+        rem: &[u8],
+        carry: &mut ScanCarry,
+        last_cp: &mut u32,
+    ) {
+        let valid = u64::MAX >> (64 - n);
+        let words_raw = m.lower | m.upper | lead | cont;
+        let whitespace = m.spaces | m.tabs | m.newlines;
+        let punct_run = valid ^ (words_raw | whitespace | m.digits);
+
+        let br_cnt = m.brackets.count_ones() as i32;
+        let q_cnt = m.quotes.count_ones() as i32;
+        let latin_cnt = lead.count_ones() as i32;
+        self.counts[LOWER as usize] += m.lower.count_ones() as i32;
+        self.counts[UPPER as usize] += m.upper.count_ones() as i32;
+        self.counts[LATIN_OTHER as usize] += latin_cnt;
+        self.counts[SPACES as usize] += m.spaces.count_ones() as i32;
+        self.counts[TABS as usize] += m.tabs.count_ones() as i32;
+        self.counts[NEWLINES as usize] += m.newlines.count_ones() as i32;
+        self.counts[BRACKETS as usize] += br_cnt;
+        self.counts[QUOTES as usize] += q_cnt;
+        self.counts[PUNCT as usize] += punct_run.count_ones() as i32 - br_cnt - q_cnt;
+
+        let mut repeats = m.repeats.count_ones() as i32;
+        if lead & 1 != 0 {
+            let cp0 = (u32::from(rem[1] - 0xC0) << 6) | u32::from(rem[2] ^ 0x80);
+            repeats += (cp0 == *last_cp) as i32;
+        }
+        let mut adj = lead & (lead << 2);
+        while adj != 0 {
+            let k = adj.trailing_zeros() as usize;
+            adj &= adj - 1;
+            repeats += (rem[k - 1] == rem[k + 1] && rem[k] == rem[k + 2]) as i32;
+        }
+        self.counts[REPEATS] += repeats;
+
+        // Word runs + tail (LOWER | UPPER | LATIN_OTHER).
+        let carry_word = carry.word;
+        self.counts[WORD_RUNS] += bits::starts(words_raw, carry_word != 0).count_ones() as i32;
+        let mut w = words_raw;
+        let mut c = cont;
+        while c != 0 {
+            let b = c & c.wrapping_neg();
+            let lo = b - 1;
+            w = (w & lo) | ((w >> 1) & !lo);
+            c = (c ^ b) >> 1;
+        }
+        let n_chars = n - latin_cnt as usize;
+        let valid_chars = u64::MAX >> (64 - n_chars);
+        let end = bits::ending(w, n_chars) as i32;
+        carry.word = if w == valid_chars {
+            carry_word + end
+        } else {
+            end
+        };
+        self.counts[WORD_TAIL] += bits::past_seventh_count(w, carry_word.min(7) as u32) as i32;
+
+        // Space runs (SPACES | TABS | NEWLINES).
+        self.counts[SPACE_RUNS] += accumulate_run(whitespace, valid, n, &mut carry.space);
+
+        // Punct runs (BRACKETS | QUOTES | PUNCT).
+        self.counts[PUNCT_RUNS] += accumulate_run(punct_run, valid, n, &mut carry.punct);
+
+        // Digit groups (DIGIT_GROUPS).
+        if m.digits != 0 {
+            self.counts[DIGIT_GROUPS as usize] +=
+                accumulate_digit_chunk(m.digits, n, &mut carry.digit);
+        } else {
+            carry.digit = 0;
+        }
+
+        // Case changes (UPPER after LOWER).
+        self.counts[CASE_CHANGES] +=
+            bits::after(m.upper, m.lower, carry.prev_lower).count_ones() as i32;
+        carry.prev_lower = (m.lower >> (n - 1)) & 1 != 0;
+
+        *last_cp = if (cont >> (n - 1)) & 1 != 0 {
+            (u32::from(rem[n - 1] - 0xC0) << 6) | u32::from(rem[n] ^ 0x80)
+        } else {
+            u32::from(rem[n])
+        };
+    }
 }
 
 /// The widest block, in bytes.
@@ -540,5 +738,49 @@ mod tests {
         super::super::tests::exercise_appends(
             |state, bytes| dispatch!(level, simd => state.scan::<_, u8x32<_>>(simd, bytes)),
         );
+    }
+
+    #[test]
+    fn latin1_edge_cases_match_scalar() {
+        let level = level();
+        let cases: &[&[u8]] = &[
+            // Dense Latin-1 prose spanning multiple 16/32-byte blocks.
+            "Le café déjà vu coûte 12345 francs, señor! Über naïve résumé avec unités et dates.\n"
+                .repeat(4)
+                .leak()
+                .as_bytes(),
+            // Repeated 2-byte characters, including across block boundaries (15, 16, 31, 32).
+            "éééééééééééééééééééééééééééééééééééééééé".as_bytes(),
+            "aaaaaaaaaaaaaaaééaaaaaaaaaaaaaaéébbbbbbbbbbbbbbéé".as_bytes(),
+            // Long words mixing ASCII and Latin-1 (word_tail + carry across blocks).
+            "développementrésuménaïvecoûteunités1234567890caféAéB".as_bytes(),
+            // Straddling lead byte at byte 16 and byte 32, plus U+027F (0xC9 0xBF) boundary.
+            "0123456789abcdefé0123456789abcdeé0123456789abcdef\u{027F}\u{0280}\u{02B0}end"
+                .as_bytes(),
+            // Invalid UTF-8 bytes adjacent to valid 2-byte Latin-1 sequences.
+            &[
+                b'a', 0xE9, 0xC3, 0xA9, b' ', 0xC3, b'x', 0x80, 0xC3, 0xA9, 0xC3, 0xA9, b' ', b'b',
+                b'c', b'd', b'e', b'f', b'g', b'h', b'i', b'j', b'k', b'l', b'm', b'n', b'o', b'p',
+                b'q', b'r', b's', b't', b'u', 0xC3, 0xA9, 0xC2, 0x80, 0xC9, 0xBF,
+            ],
+        ];
+        for &bytes in cases {
+            let mut scalar = FeatureState::default();
+            scalar.append_scalar(bytes, bytes.len());
+            for width_16 in [true, false] {
+                let mut simd_state = FeatureState::default();
+                if width_16 {
+                    dispatch!(level, simd => simd_state.scan::<_, u8x16<_>>(simd, bytes));
+                } else {
+                    dispatch!(level, simd => simd_state.scan::<_, u8x32<_>>(simd, bytes));
+                }
+                assert_eq!(
+                    simd_state.values(),
+                    scalar.values(),
+                    "mismatch for width_16={width_16}, len={}",
+                    bytes.len()
+                );
+            }
+        }
     }
 }
