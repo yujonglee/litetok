@@ -35,12 +35,14 @@ mod model {
 
 /// Every single-user-message estimator compiled in, sorted by provider model ID.
 #[cfg(feature = "estimate")]
+#[inline]
 pub fn request_estimators() -> &'static [SingleUserEstimator<'static>] {
     &model::REQUESTS
 }
 
 /// Looks up a single-user-message estimator by its exact provider model ID.
 #[cfg(feature = "estimate")]
+#[inline]
 pub fn request_estimator(model: &str) -> Option<&'static SingleUserEstimator<'static>> {
     let requests = request_estimators();
     requests
@@ -66,42 +68,62 @@ pub type PrefixEstimate = litetok_core::PrefixEstimate<'static>;
 
 impl Tokenizer {
     /// Looks up a tokenizer by its registry name, such as `"o200k_base"`.
+    #[inline]
     pub fn from_name(name: &str) -> Result<Self> {
-        model::TOKENIZERS
-            .binary_search_by(|tokenizer| tokenizer.name().cmp(name))
+        Self::index_of(name)
             .map(|i| model::TOKENIZERS[i])
-            .map_err(|_| Error::UnknownTokenizer {
+            .ok_or_else(|| Error::UnknownTokenizer {
                 name: name.to_string(),
             })
     }
 
     /// Looks up a tokenizer by its registry ID.
+    #[inline]
     pub fn from_id(id: TokenizerId<'_>) -> Result<Self> {
         Self::from_name(id.as_str())
     }
 
+    /// Returns the tokenizer at `index` in [`Tokenizer::all`], or `None` if out of bounds.
+    #[inline]
+    pub fn by_index(index: usize) -> Option<Self> {
+        model::TOKENIZERS.get(index).copied()
+    }
+
+    /// Returns the index of the tokenizer named `name` in [`Tokenizer::all`], or `None` if unknown.
+    #[inline]
+    pub fn index_of(name: &str) -> Option<usize> {
+        model::TOKENIZERS
+            .binary_search_by(|tokenizer| tokenizer.name().cmp(name))
+            .ok()
+    }
+
     /// The registry ID.
+    #[inline]
     pub fn id(self) -> TokenizerId<'static> {
         self.id
     }
 
     /// The segmentation algorithm its registry entry declares.
+    #[inline]
     pub fn family(self) -> TokenizerFamily {
         self.family
     }
 
     /// Every tokenizer compiled in, sorted by name.
+    #[inline]
     pub fn all() -> impl ExactSizeIterator<Item = Tokenizer> {
         model::TOKENIZERS.iter().copied()
     }
 
     /// The registry name, such as `"o200k_base"`.
+    #[inline]
     pub fn name(self) -> &'static str {
         self.id.as_str()
     }
 
     /// Whether `encode` and `count_exact` work for this tokenizer in this build. Always false
     /// without the `exact` feature.
+    #[inline]
     pub fn supports_exact(self) -> bool {
         #[cfg(feature = "exact")]
         return self.exact.is_some();
@@ -113,6 +135,7 @@ impl Tokenizer {
 #[cfg(feature = "estimate")]
 impl Tokenizer {
     /// Starts an empty text prefix. Append the exact serialized suffix on each turn.
+    #[inline]
     pub fn prefix(self) -> PrefixEstimate {
         self.model.prefix()
     }
@@ -124,6 +147,7 @@ impl Tokenizer {
     /// # Panics
     ///
     /// If a text is longer than `i32::MAX` bytes.
+    #[inline]
     pub fn count_estimate(self, input: impl Countable) -> usize {
         let mut total = input.overhead();
         input.texts(&mut |text| total += self.model.estimate_bytes(text.as_bytes()));
@@ -135,12 +159,14 @@ impl Tokenizer {
     /// # Panics
     ///
     /// If `bytes` is longer than `i32::MAX` bytes.
+    #[inline]
     pub fn count_estimate_bytes(self, bytes: &[u8]) -> usize {
         self.model.estimate_bytes(bytes)
     }
 
     #[doc(hidden)]
     /// The unrounded model output.
+    #[inline]
     pub fn raw(self, s: &[u8]) -> f64 {
         self.model.raw(s)
     }
@@ -202,12 +228,16 @@ mod tests {
     fn lookup() {
         let names: Vec<_> = all().iter().map(|t| t.name()).collect();
         assert!(names.windows(2).all(|w| w[0] < w[1]));
-        for t in all() {
+        for (index, t) in all().into_iter().enumerate() {
+            assert_eq!(Tokenizer::by_index(index), Some(t));
+            assert_eq!(Tokenizer::index_of(t.name()), Some(index));
             assert_eq!(Tokenizer::from_id(t.id()), Ok(t));
             assert_eq!(TokenizerId::new(t.name()), Some(t.id()));
             assert_eq!(Tokenizer::from_name(t.name()), Ok(t));
             assert_eq!(t.name().parse::<Tokenizer>(), Ok(t));
         }
+        assert_eq!(Tokenizer::by_index(all().len()), None);
+        assert_eq!(Tokenizer::index_of("o200k"), None);
         let err = Tokenizer::from_name("o200k").unwrap_err();
         assert_eq!(err.name(), "o200k");
         // A build without `all-tokenizers` has only the tokenizers its features name.

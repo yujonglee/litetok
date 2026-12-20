@@ -35,10 +35,12 @@ pub enum Error {
 
 /// The estimator indexes bytes with `i32`.
 #[cfg(feature = "estimate")]
+#[inline]
 fn check_len(len: usize) -> Result<()> {
-    match i32::try_from(len) {
-        Ok(_) => Ok(()),
-        Err(_) => Err(Error::TextTooLong),
+    if len <= i32::MAX as usize {
+        Ok(())
+    } else {
+        Err(Error::TextTooLong)
     }
 }
 
@@ -54,6 +56,7 @@ pub fn repr(tokenizer: Tokenizer) -> String {
 
 /// Estimated token count for text, without special tokens.
 #[cfg(feature = "estimate")]
+#[inline]
 pub fn count_estimate(tokenizer: Tokenizer, text: impl AsRef<[u8]>) -> Result<usize> {
     let text = text.as_ref();
     check_len(text.len())?;
@@ -62,6 +65,7 @@ pub fn count_estimate(tokenizer: Tokenizer, text: impl AsRef<[u8]>) -> Result<us
 
 /// The token IDs for text passed as UTF-8 bytes.
 #[cfg(feature = "exact")]
+#[inline]
 pub fn encode(tokenizer: Tokenizer, text: &[u8]) -> Result<Vec<u32>> {
     let text = core::str::from_utf8(text).map_err(|_| Error::InvalidUtf8)?;
     Ok(tokenizer.encode(text)?)
@@ -69,6 +73,7 @@ pub fn encode(tokenizer: Tokenizer, text: &[u8]) -> Result<Vec<u32>> {
 
 /// Exact token count for text passed as UTF-8 bytes: the length of [`encode`].
 #[cfg(feature = "exact")]
+#[inline]
 pub fn count_exact(tokenizer: Tokenizer, text: &[u8]) -> Result<usize> {
     let text = core::str::from_utf8(text).map_err(|_| Error::InvalidUtf8)?;
     Ok(tokenizer.count_exact(text)?)
@@ -76,15 +81,19 @@ pub fn count_exact(tokenizer: Tokenizer, text: &[u8]) -> Result<usize> {
 
 /// Appends `suffix` to an append-only estimate, keeping its total length within the estimator's limit.
 #[cfg(feature = "estimate")]
+#[inline]
 pub fn append(prefix: &mut PrefixEstimate, suffix: impl AsRef<[u8]>) -> Result<()> {
     let suffix = suffix.as_ref();
-    check_len(prefix.byte_len().saturating_add(suffix.len()))?;
+    if suffix.len() > i32::MAX as usize - prefix.byte_len() {
+        return Err(Error::TextTooLong);
+    }
     prefix.append_bytes(suffix);
     Ok(())
 }
 
 /// Estimated input tokens of one nonempty user message for a calibrated provider model.
 #[cfg(feature = "estimate")]
+#[inline]
 pub fn estimate_single_user(model: &str, text: impl AsRef<[u8]>) -> Result<usize> {
     let estimator =
         request_estimator(model).ok_or_else(|| Error::UnknownModel(String::from(model)))?;
