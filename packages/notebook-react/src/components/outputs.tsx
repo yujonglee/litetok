@@ -19,9 +19,11 @@ const gridCols = {
 } as const;
 
 function TabsOutput({ display }: { display: TabsDisplay }) {
-  const defaultValue = String(display.defaultIndex ?? 0);
+  const defaultIndex =
+    display.tabs.length > 0 ? Math.min(Math.max(display.defaultIndex ?? 0, 0), display.tabs.length - 1) : 0;
+  const defaultValue = String(defaultIndex);
   return (
-    <Tabs data-slot="tabs-output" defaultValue={defaultValue} className="min-w-0">
+    <Tabs key={defaultValue} data-slot="tabs-output" defaultValue={defaultValue} className="min-w-0">
       <TabsList>
         {display.tabs.map((tab, index) => (
           <TabsTrigger key={`${tab.label}-${index}`} value={String(index)} className="font-mono text-xs">
