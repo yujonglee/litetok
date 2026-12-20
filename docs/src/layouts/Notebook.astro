@@ -70,8 +70,8 @@ const projectLinks = [
     }}
   />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" type="image/svg+xml" href={faviconSvg} />
   <link rel="icon" type="image/png" sizes="256x256" href={ogImagePath} />
+  <link rel="icon" type="image/svg+xml" href={faviconSvg} />
   <ThemeManager />
   <Font cssVariable="--font-geist" preload />
   <Font cssVariable="--font-bricolage-grotesque" preload />
@@ -80,12 +80,11 @@ const projectLinks = [
 <body>
   <Notebook.Root>
     <Notebook.Header>
-      <a
-        href={firstSection}
-        aria-label={title}
-        class="flex h-6 -skew-x-12 items-end gap-0.5 px-1 sm:h-7 [&>i]:w-1.5 [&>i]:rounded-full [&>i]:bg-primary sm:[&>i]:w-2"
-      >
-        <i class="h-[45%]"></i><i class="h-[72%]"></i><i class="h-full"></i>
+      <a href={firstSection} aria-label={title} class="px-0.5">
+        <span
+          class="block size-6 bg-primary sm:size-8"
+          style={`mask: url('${faviconSvg}') center / contain no-repeat`}
+        ></span>
       </a>
       <Notebook.Heading>
         <Notebook.Title>
