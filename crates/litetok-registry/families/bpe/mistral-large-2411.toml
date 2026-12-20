@@ -1,0 +1,11 @@
+evidence = "measured"
+label_source = "mistralai/Mistral-Large-Instruct-2411"
+text_counts_sha256 = "9fde7fddb0e87083ffc4f2fced7d150e2fccf78f90481b6b37d5716cce2d793b"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "2482d54bc351bc5f9ccc899ffd51b8d6cbe0fc1987e8a81a2d7c3670c0b666fc"
+controls_sha256 = "37d7e02dbe0e09aa89302c69f7a89c114553794bf40c72aaf30b3b6227985880"
+
+[variant.checkpoints]
+"mistralai/Mistral-Large-Instruct-2411" = "d1490ce9ce24d80866a4d7269f1b67fc0c07829f"

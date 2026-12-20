@@ -1,0 +1,54 @@
+evidence = "measured"
+label_source = "NousResearch/Meta-Llama-3.1-8B"
+text_counts_sha256 = "b232da61be4f39dfc62ccf0e08b8ac35e0da4684b646197dd04fc2d5ac99e29c"
+note = "SmolLM3 differs on one corpus sample and is listed separately."
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "79e3e522635f3171300913bb421464a87de6222182a0570b9b2ccba2a964b2b4"
+controls_sha256 = "459934f3c246079e44cc06c377afe3bd131bbda87428dd627a4e8d857094d73e"
+
+[variant.checkpoints]
+"aion-labs/Aion-RP-Llama-3.1-8B" = "a5aa9152edc978c991977d2717b4eec3a9a82e91"
+"meta-llama/Llama-3.1-70B-Instruct" = "1605565b47bb9346c5515c34102e054115b4f98b"
+"meta-llama/Llama-3.1-8B-Instruct" = "0e9e39f249a16976918f6564b8830bc894c89659"
+"meta-llama/Llama-3.2-1B" = "4e20de362430cd3b72f300e6b0f18e50e7166e08"
+"meta-llama/Llama-3.2-3B-Instruct" = "0cb88a4f764b7a12671c53f0838cd831a0843b95"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "76e48799b099d43365bd24ccd8ecc5aedac831718da780552f03b0a6eb4412aa"
+controls_sha256 = "459934f3c246079e44cc06c377afe3bd131bbda87428dd627a4e8d857094d73e"
+
+[variant.checkpoints]
+"meta-llama/Llama-3.1-405B" = "b906e4dc842aa489c962f9db26554dcfdde901fe"
+"meta-llama/Llama-3.1-70B" = "349b2ddb53ce8f2849a6c168a81980ab25258dac"
+"meta-llama/Llama-3.1-8B" = "d04e592bb4f6aa9cfee91e2e20afa771667e1d4b"
+"NousResearch/Meta-Llama-3.1-8B" = "1f47e50cdbe801ad8a5174156ec3a0655108fb9f"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "e134af98b985517b4f068e3755ae90d4e9cd2d45d328325dc503f1c6b2d06cc7"
+controls_sha256 = "459934f3c246079e44cc06c377afe3bd131bbda87428dd627a4e8d857094d73e"
+
+[variant.checkpoints]
+"meta-llama/Meta-Llama-3-70B" = "c82494877ce7f6d7d317c56ec081328e382c72fe"
+"meta-llama/Meta-Llama-3-8B" = "8cde5ca8380496c9a6cc7ef3a8b46a0372a1d920"
+"Sao10K/L3-8B-Lunaris-v1" = "8479c2a7ee119c935b9a02c921cc2a85b698dfe8"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "b9c9eb63a8e03059914880f918cd28a880dec8b6e15e4461e1ff677e3743dbb8"
+controls_sha256 = "ad8f87bc657a830abff951d45ae999c0b1efdc6e4123ffa538037f2052a96484"
+
+[variant.checkpoints]
+"deepseek-ai/DeepSeek-R1-Distill-Llama-70B" = "b1c0b44b4369b597ad119a196caf79a9c40e141e"
+"deepseek-ai/DeepSeek-R1-Distill-Llama-8B" = "6a6f4aa4197940add57724a7707d069478df56b1"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "39e4573a56ca97b0233ddc2dd63f634aeee35b84f352d2ce2aaa5992735cfcad"
+controls_sha256 = "da087cdf169aa6e4f1772f88ca435edc41c95fcae0b08b429f5a71c1d53f65d0"
+
+[variant.checkpoints]
+"NousResearch/Hermes-4-405B" = "88e3dce03c4a5535e2f4a2bcc08e939a2b302f82"

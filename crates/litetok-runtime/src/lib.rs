@@ -13,7 +13,9 @@ use core::str::FromStr;
 
 #[cfg(feature = "estimate")]
 pub use litetok_core::SingleUserEstimator;
-pub use litetok_registry::{TokenizerFamily, TokenizerId};
+pub use litetok_registry::{
+    EstimatorAssignment, EstimatorId, ModelId, ModelResolver, TokenizerFamily, TokenizerId,
+};
 
 // Compatibility for callers of the original low-level estimator API.
 #[cfg(feature = "estimate")]
@@ -21,8 +23,10 @@ pub use litetok_registry::{TokenizerFamily, TokenizerId};
 pub use litetok_core::{features, Spec, FEATURE_COUNT};
 
 pub mod binding;
+mod catalog;
 mod countable;
 mod error;
+pub use catalog::BundledCatalog;
 pub use countable::{Countable, Framing, Message, Messages};
 pub use error::{Error, Result};
 
@@ -83,6 +87,27 @@ impl Tokenizer {
         Self::from_name(id.as_str())
     }
 
+    /// Looks up a tokenizer by provider or checkpoint model ID, such as `"gpt-4o"`.
+    ///
+    /// Exact model IDs take precedence over the longest matching prefix. Models whose tokenizer
+    /// is not compiled into this build return [`Error::UnsupportedTokenizer`].
+    #[inline]
+    pub fn from_model(model: &str) -> Result<Self> {
+        static CATALOG: BundledCatalog = BundledCatalog;
+        let id = ModelId::new(model)
+            .and_then(|model| CATALOG.resolve(model))
+            .ok_or_else(|| Error::UnknownModel {
+                name: model.to_string(),
+            })?;
+        CATALOG
+            .estimator(id)
+            .and_then(|_| Self::index_of(id.as_str()).map(|i| model::TOKENIZERS[i]))
+            .ok_or_else(|| Error::UnsupportedTokenizer {
+                model: model.to_string(),
+                tokenizer: id.as_str(),
+            })
+    }
+
     /// Returns the tokenizer at `index` in [`Tokenizer::all`], or `None` if out of bounds.
     #[inline]
     pub fn by_index(index: usize) -> Option<Self> {
@@ -134,6 +159,12 @@ impl Tokenizer {
 
 #[cfg(feature = "estimate")]
 impl Tokenizer {
+    /// The estimator whose weights this tokenizer uses.
+    #[inline]
+    pub fn estimator(self) -> EstimatorId<'static> {
+        self.model.id
+    }
+
     /// Starts an empty text prefix. Append the exact serialized suffix on each turn.
     #[inline]
     pub fn prefix(self) -> PrefixEstimate {

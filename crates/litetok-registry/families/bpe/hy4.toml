@@ -1,0 +1,12 @@
+evidence = "measured"
+label_source = "tencent/Hy4"
+text_counts_sha256 = "74af230242904e7c430b645cdca314385987c487f93a3940059300be60a69eb4"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "2e3f3d22065c2be5765ce99ab2410411ae338b32ce809ea20dcdb61d00198e83"
+controls_sha256 = "fc188781fe58ab386600298086438a0eece63ffaa6e8283d584d986d219314f9"
+
+[variant.checkpoints]
+"tencent/Hy4" = "d5189e504c89ca3bcf58a2d1b58e5a9f2ecdbe3d"
+"tencent/Hy4-flash" = "1e3e4005da28b6ef7f53c1298b09c8e00bfc659e"

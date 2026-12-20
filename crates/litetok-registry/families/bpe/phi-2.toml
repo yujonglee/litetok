@@ -1,0 +1,11 @@
+evidence = "measured"
+label_source = "microsoft/phi-2"
+text_counts_sha256 = "58079d8ef11af4a6db2ea682b9f30055d912bff54e3e53d2c6286d9755d280cc"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "337da36be7a71a6e88aa9148967a7bc8736f4b47c7de8e19ba92b89e80734cfc"
+controls_sha256 = "616695fdabf6c6ca34451bc93ff16ae9b34d60ff6485efcaf6bb70118fb84e3a"
+
+[variant.checkpoints]
+"microsoft/phi-2" = "810d367871c1d460086d9f82db8696f2e0a0fcd0"

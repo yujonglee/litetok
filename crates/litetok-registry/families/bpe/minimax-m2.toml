@@ -1,0 +1,31 @@
+evidence = "measured"
+label_source = "MiniMaxAI/MiniMax-M2"
+text_counts_sha256 = "01e65174ca0122bdf8255c313a98049b7ddd238180a0eafbe8751f0554b4d212"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "757622126525aeeb131756849d93298070ff3f0319c455ec8c5bb0f6b1cebbe8"
+controls_sha256 = "128ffbe06ec86b1f01f4add7f5cdc04da7241dd38361a59dc11395477c7dc991"
+
+[variant.checkpoints]
+"MiniMaxAI/MiniMax-M2" = "2a6104622dd83ee7e424e7d218736021a56745bd"
+"MiniMaxAI/MiniMax-M2.1" = "369ab97103ad5fa93f79081d1733529520d408fa"
+"MiniMaxAI/MiniMax-M2.5" = "36f171c15db66576b4b40a4011eb77fe9ac770c2"
+"MiniMaxAI/MiniMax-M2.7" = "0a6536713b0b03f3be97494e5cf8d22f668a3164"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "bb1f1626cf01448f1e3b6036d0a061ffc66c91d9046aada14ea23a5441b5ad6e"
+controls_sha256 = "61d311bf6e5215a2e95a2eea1d193414632df14df49577ba8ad482efddfb244b"
+
+[variant.checkpoints]
+"MiniMaxAI/MiniMax-M3" = "8f11016727d9e05be3ca12d45ce8ad88ccb2bafe"
+"MiniMaxAI/MiniMax-M3.1-Flash" = "ce7f4df87d2e05262f5775f373dac4772f134041"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "369f547b736fad84af7c5bd8523ab1414b7116b5d167d84a10cf37c45dc79348"
+controls_sha256 = "2a2fb713bb6c812adbeb5e572b9deb25c6f58a8268934748cadc66434ea74be6"
+
+[variant.checkpoints]
+"MiniMaxAI/MiniMax-M1-80k" = "8d1494b1a260e22040d5b9b2eb332eb44500b34d"

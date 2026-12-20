@@ -1,0 +1,17 @@
+evidence = "measured"
+label_source = "zai-org/GLM-4.7-Flash"
+text_counts_sha256 = "097c88cbe7d49bf75c456354f7699f4f6fc2bc8014329191390e283225b012bd"
+note = "GLM 4.7 Flash and GLM 5 share a file. GLM 4.7 is in glm-4."
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "19e773648cb4e65de8660ea6365e10acca112d42a854923df93db4a6f333a82d"
+controls_sha256 = "16f200f59406266e7508b4bd2c13bf1f26f0f63be386a1954e12d2c6c5fef252"
+
+[variant.checkpoints]
+"zai-org/GLM-4.7-Flash" = "7dd20894a642a0aa287e9827cb1a1f7f91386b67"
+"zai-org/GLM-5" = "c183ef8c61faee82855eca1ed9bb3a9a7ce3b0b2"
+"zai-org/GLM-5.1" = "26e1bd6e011feb778d25ae34b09b07074139d92d"
+"zai-org/GLM-5.2" = "cf457fa734ab149ffef225f80893eb38c6ff5cdc"
+"zai-org/GLM-5.3" = "ba32f8c19c8738e2c57c71798c601d477a7bf844"
+"zai-org/GLM-5.3-Flash" = "46a050bec13002ad29ee795c16e61cf4fa3c4a9c"

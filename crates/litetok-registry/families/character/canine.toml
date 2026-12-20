@@ -1,0 +1,5 @@
+evidence = "documented"
+
+[[mapping]]
+reference = "https://huggingface.co/docs/transformers/model_doc/canine"
+models = ["google/canine-c", "google/canine-s"]

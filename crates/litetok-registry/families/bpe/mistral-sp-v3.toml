@@ -1,0 +1,11 @@
+evidence = "documented"
+
+[[mapping]]
+reference = "https://github.com/mistralai/mistral-common/blob/v1.11.2/src/mistral_common/tokens/tokenizers/mistral.py#L406-L423"
+models = [
+    "codestral-2405",
+    "codestral-mamba-2407",
+    "mistral-large-2407",
+    "mistral-tiny-2407",
+    "open-mixtral-8x22b-2404",
+]

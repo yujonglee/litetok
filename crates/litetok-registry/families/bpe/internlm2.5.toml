@@ -1,0 +1,11 @@
+evidence = "measured"
+label_source = "internlm/internlm2_5-7b-chat"
+text_counts_sha256 = "0fc8be64b86a9f873e0ea4ef7238dfbb5a219eb55624086da7b58d594d0dd2c2"
+
+[[variant]]
+file = "tokenizer.model"
+sha256 = "f868398fc4e05ee1e8aeba95ddf18ddcc45b8bce55d5093bead5bbf80429b48b"
+controls_sha256 = "30c649af43ea481065ede49a1319bd4f78b486c14cb59a6de40b12a6e0efb7a6"
+
+[variant.checkpoints]
+"internlm/internlm2_5-7b-chat" = "eb72b541689b0432dade0435feb339b89fdd39ff"

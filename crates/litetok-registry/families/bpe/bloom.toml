@@ -1,0 +1,12 @@
+evidence = "measured"
+label_source = "bigscience/bloom"
+text_counts_sha256 = "f9ecfa47ad6a8b745581d30304855c4f316584b706aa85ac00f20f296f6da3e6"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "3fa39cd4b1500feb205bcce3b9703a4373414cafe4970e0657b413f7ddd2a9d3"
+controls_sha256 = "d44dcce0f8fb42c9d009e842bc4e255692687feab6f214f42ee8d2e68249dec5"
+
+[variant.checkpoints]
+"bigscience/bloom" = "7f10a99ce7c08f03c7719a586cb2cbda1433ac05"
+"bigscience/bloomz-560m" = "a2845d7e13dd12efae154a9f1c63fcc2e0cc4b05"

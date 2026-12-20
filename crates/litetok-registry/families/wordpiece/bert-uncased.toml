@@ -1,0 +1,40 @@
+evidence = "measured"
+label_source = "google-bert/bert-base-uncased"
+text_counts_sha256 = "43fbe5a4d8675ed803dba8c7a80316a0633df537fb758d50887c659829e94672"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"
+controls_sha256 = "08e3bc97d1d16510d1e6e886649cfbcd607939e787b4cd3d2455ab08d2e3af5e"
+
+[variant.checkpoints]
+"BAAI/bge-large-en-v1.5" = "d4aa6901d3a41ba39fb536a557fa166f842b0e09"
+"intfloat/e5-large-v2" = "f169b11e22de13617baa190a028a32f3493550b6"
+"mixedbread-ai/mxbai-embed-large-v1" = "b33106f585b9ce46904ad7443a3b52b7a63e231c"
+"nomic-ai/nomic-embed-text-v1.5" = "e9b6763023c676ca8431644204f50c2b100d9aab"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "ce64fce797c24f68df90b40a3f74f579b336a493db14bd583fd520ea0d8c9a98"
+controls_sha256 = "08e3bc97d1d16510d1e6e886649cfbcd607939e787b4cd3d2455ab08d2e3af5e"
+
+[variant.checkpoints]
+"distilbert/distilbert-base-uncased" = "12040accade4e8a0f71eabdb258fecc2e7e948be"
+"google-bert/bert-base-uncased" = "86b5e0934494bd15c9632b12f734a8a67f723594"
+"google-bert/bert-large-uncased" = "6da4b6a26a1877e173fca3225479512db81a5e5b"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"
+controls_sha256 = "08e3bc97d1d16510d1e6e886649cfbcd607939e787b4cd3d2455ab08d2e3af5e"
+
+[variant.checkpoints]
+"sentence-transformers/all-MiniLM-L6-v2" = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "b8be2c30ba5dd723a6d5ee26d013da103d5408d92ddcb23747622f9e48f1d842"
+controls_sha256 = "88f55b79b128d97cc505fd26565102534b5c06b0e9c3e2e87cbbd5af8bb1a361"
+
+[variant.checkpoints]
+"sentence-transformers/all-mpnet-base-v2" = "e8c3b32edf5434bc2275fc9bab85f82640a19130"

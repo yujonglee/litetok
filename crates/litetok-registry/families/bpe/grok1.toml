@@ -1,0 +1,5 @@
+evidence = "documented"
+
+[[mapping]]
+reference = "https://github.com/xai-org/grok-1"
+models = ["grok-1"]

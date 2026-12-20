@@ -1,0 +1,11 @@
+evidence = "measured"
+label_source = "albert/albert-base-v2"
+text_counts_sha256 = "e0d0d259cb6d9c8d9952f4040b1fd456cbf3c40cdd095cd781027954197bade6"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "6e2aa3d5ca4c6841bc36a5028179cb4d63c129931fa18fce38fdb38cec4d2ac3"
+controls_sha256 = "8cba3ecbf238226d225dd3450780dc5f7756d4a7c1d092a6fb8390e58d96b0b5"
+
+[variant.checkpoints]
+"albert/albert-base-v2" = "8e2f239c5f8a2c0f253781ca60135db913e5c80c"

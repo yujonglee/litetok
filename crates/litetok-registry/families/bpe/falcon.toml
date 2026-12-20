@@ -1,0 +1,12 @@
+evidence = "measured"
+label_source = "tiiuae/falcon-40b"
+text_counts_sha256 = "5db4f1bbcc998931bf20fff5f9354613ffc080549a963acb85dc1fd7d59c0def"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "d6c5cdac1421ea998722aa88ea1cb630b2a9ec63bf8a85331bb3d9d321507186"
+controls_sha256 = "58667933f55b7c9ffb0a662fd47234b79c2864665936c482cf4f0a45fba4e628"
+
+[variant.checkpoints]
+"tiiuae/falcon-40b" = "05ab2ee8d6b593bdbab17d728de5c028a7a94d83"
+"tiiuae/falcon-7b" = "ec89142b67d748a1865ea4451372db8313ada0d8"

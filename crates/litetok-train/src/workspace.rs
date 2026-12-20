@@ -12,7 +12,7 @@ use std::{
 use tempfile::TempDir;
 
 use crate::{
-    cli::Command,
+    cli::Selection,
     dataset::{self, Corpus},
     error::{Error, Result},
     files::{self, GoldenTexts},
@@ -48,6 +48,12 @@ pub struct Workspace {
     training: PathBuf,
 }
 
+pub fn load_corpus(training: &Path) -> Result<Corpus> {
+    let env = Env::load()?;
+    let source = dataset::source(env.corpus.map(Into::into), &training.join("data/corpus"))?;
+    dataset::load(source.as_ref(), env.corpus_sha256.as_deref())
+}
+
 impl Workspace {
     pub fn local() -> Result<Self> {
         let training = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -69,25 +75,20 @@ impl Workspace {
     }
 
     pub fn corpus(&self) -> Result<Corpus> {
-        let env = Env::load()?;
-        let source = dataset::source(
-            env.corpus.map(Into::into),
-            &self.training.join("data/corpus"),
-        )?;
-        dataset::load(source.as_ref(), env.corpus_sha256.as_deref())
+        load_corpus(&self.training)
     }
 
-    pub fn tokenizers(&self, command: &Command) -> Result<Vec<&Entry>> {
+    pub fn tokenizers(&self, command: &Selection) -> Result<Vec<&Entry>> {
         match command {
-            Command::AllTokenizers => Ok(self.registry.entries().iter().collect()),
-            Command::Family(family) => {
+            Selection::AllTokenizers => Ok(self.registry.entries().iter().collect()),
+            Selection::Family(family) => {
                 let entries: Vec<_> = self.registry.by_family(*family).collect();
                 if entries.is_empty() {
                     return Err(Error::EmptyFamily(*family));
                 }
                 Ok(entries)
             }
-            Command::Tokenizers(names) => names
+            Selection::Tokenizers(names) => names
                 .iter()
                 .map(|name| {
                     self.registry
@@ -282,6 +283,7 @@ mod tests {
     use crate::eval::{metrics, GateReport, MAX_TEST_MAPE};
     use crate::training::{FitReport, TokenizerReport};
     use litetok_core::{Spec, FEATURE_COUNT};
+    use litetok_registry::EstimatorId;
 
     fn setup_registry() -> (TempDir, Workspace) {
         let tmp = tempfile::tempdir().unwrap();
@@ -308,7 +310,7 @@ mod tests {
 
     fn dummy_bundle<'a>(entry: &'a Entry) -> ArtifactBundle<'a> {
         let spec = Spec {
-            id: entry.id(),
+            id: EstimatorId::new(entry.id().as_str()).unwrap(),
             weights: [0.25; FEATURE_COUNT],
         };
         let empty = || metrics(std::iter::empty());

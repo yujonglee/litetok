@@ -1,0 +1,35 @@
+evidence = "measured"
+label_source = "hf-internal-testing/llama-tokenizer"
+text_counts_sha256 = "1de95ee8c1f601cb285e9c38dd0f1e5b7363e21853576008788b94808c89bae2"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "8eea70c4866c4f1320ba096fc986ac82038a8374dbe135212ba7628835b4a6f1"
+controls_sha256 = "f6a91eebb545381073353c194e857e8e659eb97e719bed24a5f5c1cd80754801"
+
+[variant.checkpoints]
+"hf-internal-testing/llama-tokenizer" = "d02ad6cb9dd2c2296a6332199fa2fdca5938fef0"
+
+[[variant]]
+file = "tokenizer.model"
+sha256 = "9e556afd44213b6bd1be2b850ebbbd98f5481437a8021afaf58ee7fb1818d347"
+controls_sha256 = "ec2e58925b397d2ad1d00733e63fec00dcd0bc0971fd3a1e4218462a038946d5"
+
+[variant.checkpoints]
+"Gryphe/MythoMax-L2-13b" = "58e77dd48a65176f97f6f376c93efe9caad9c130"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "072ab882d6c7192a42f78790945d16c064691321a73251a4b18f6a380f0fbe39"
+controls_sha256 = "459517e3690ba2e1fbe7450c3e1d81b5ab337d7105e27310f30b0b5712a4dab8"
+
+[variant.checkpoints]
+"microsoft/Phi-3-mini-4k-instruct" = "f39ac1d28e925b323eae81227eaba4464caced4e"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "9e2ae3d66819f163cdcfedba5078f3a3af8118c2712491ed60912f77886bda6f"
+controls_sha256 = "459517e3690ba2e1fbe7450c3e1d81b5ab337d7105e27310f30b0b5712a4dab8"
+
+[variant.checkpoints]
+"microsoft/Phi-3.5-mini-instruct" = "2fe192450127e6a83f7441aef6e3ca586c338b77"

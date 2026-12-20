@@ -1,0 +1,20 @@
+evidence = "measured"
+label_source = "https://storage.googleapis.com/gemma-data/tokenizers/tokenizer_gemma2.model"
+text_counts_sha256 = "459398477252c936f479763ef4131f3c735881127539e30a4245b1d8e06e47c9"
+
+[[variant]]
+url = "https://storage.googleapis.com/gemma-data/tokenizers/tokenizer_gemma2.model"
+sha256 = "61a7b147390c64585d6c3543dd6fc636906c9af3865a5548f27f31aee1d4c8e2"
+controls_sha256 = "78746a6e6ca86b98102c3e3835609d2bc9fd907c438feba942b6078409259b37"
+reference = "https://github.com/googleapis/python-aiplatform/blob/main/vertexai/tokenization/_tokenizer_loading.py"
+models = [
+    "gemini-1.0-pro",
+    "gemini-1.0-pro-001",
+    "gemini-1.0-pro-002",
+    "gemini-1.5-flash",
+    "gemini-1.5-flash-001",
+    "gemini-1.5-flash-002",
+    "gemini-1.5-pro",
+    "gemini-1.5-pro-001",
+    "gemini-1.5-pro-002",
+]

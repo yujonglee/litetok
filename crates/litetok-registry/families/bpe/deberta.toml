@@ -1,0 +1,8 @@
+evidence = "vocabulary"
+
+[[variant]]
+file = "vocab.json"
+git_blob = "c3972d7e638fc3560500bc0bd5bd2d18291eb79e"
+
+[variant.checkpoints]
+"microsoft/deberta-base" = "0d1b43ccf21b5acd9f4e5f7b077fa698f05cf195"

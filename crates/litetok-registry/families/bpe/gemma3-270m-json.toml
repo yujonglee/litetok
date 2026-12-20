@@ -1,0 +1,8 @@
+evidence = "file"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "7d4046bf0505a327dd5a0abbb427ecd4fc82f99c2ceaa170bc61ecde12809b0c"
+
+[variant.checkpoints]
+"google/gemma-3-270m-it" = "ac82b4e820549b854eebf28ce6dedaf9fdfa17b3"

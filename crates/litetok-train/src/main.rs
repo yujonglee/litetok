@@ -22,6 +22,7 @@ mod cli;
 #[cfg(test)]
 #[path = "../research/boundary_table.rs"]
 mod context;
+mod counts;
 mod dataset;
 mod error;
 mod eval;
@@ -44,8 +45,13 @@ use training::{TargetOutcome, Trainer};
 use workspace::Workspace;
 
 fn run(command: Command) -> Result<()> {
+    let selection = match command {
+        Command::Resolve(models) => return counts::resolve(&models),
+        Command::Labels { targets, out } => return counts::generate(targets, &out),
+        Command::Train(selection) => selection,
+    };
     let workspace = Workspace::local()?;
-    let entries = workspace.tokenizers(&command)?;
+    let entries = workspace.tokenizers(&selection)?;
     let corpus = workspace.corpus()?;
     let trainer = Trainer::new(&corpus);
     let mut passed = Vec::new();

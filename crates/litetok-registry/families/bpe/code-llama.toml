@@ -1,0 +1,8 @@
+evidence = "file"
+
+[[variant]]
+file = "tokenizer.json"
+git_blob = "6b25321d89e21832a89e6273834eab0e4378a53b"
+
+[variant.checkpoints]
+"meta-llama/CodeLlama-7b-hf" = "b462c3c99b077d341db691ec780a33156f3c1472"

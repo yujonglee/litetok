@@ -1,0 +1,8 @@
+evidence = "ranks"
+
+[[variant]]
+file = "tokenizer.model"
+sha256 = "5a493598071550244b2ee7f26118f3edec2150b9dfa967929a99052ac83fe716"
+
+[variant.checkpoints]
+"zai-org/glm-4-9b-chat" = "bd8234fe5e0c09c48637a92abb0c797cb5fa0e73"

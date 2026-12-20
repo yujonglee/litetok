@@ -1,0 +1,11 @@
+evidence = "measured"
+label_source = "HuggingFaceTB/SmolLM3-3B"
+text_counts_sha256 = "274f29555fe0b755e6aeafc9682808d932ced7df9502e344f24291e17edc2384"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "7b6a500b662a34eb3f0374db856ba4ad7de4c81040571d78dc0d357238930005"
+controls_sha256 = "4ca04a9a723379818fba3adfb5eed9fb44f0a134c991f1f4e47210e222a1d7ce"
+
+[variant.checkpoints]
+"HuggingFaceTB/SmolLM3-3B" = "fcdab600285a1a9288ed2b08a38e2499bb9cca79"

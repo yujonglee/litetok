@@ -1,0 +1,31 @@
+evidence = "measured"
+label_source = "Qwen/Qwen3.5-9B"
+text_counts_sha256 = "06d1590b0849f9c515fab176e2bcf8750365fb6411273dfea58816b8f55852e9"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
+
+[variant.checkpoints]
+"Qwen/Qwen3.5-0.8B" = "2fc06364715b967f1860aea9cf38778875588b17"
+"Qwen/Qwen3.5-122B-A10B" = "dc4d348443bc740c68e2d77492492c11606384d5"
+"Qwen/Qwen3.5-27B" = "81a287ca484a5e71148f5beb7f367bb5286d70f9"
+"Qwen/Qwen3.5-2B" = "15852e8c16360a2fea060d615a32b45270f8a8fc"
+"Qwen/Qwen3.5-35B-A3B" = "2508b2437e382c605eb0fc52b83f5545960f6b4a"
+"Qwen/Qwen3.5-397B-A17B" = "8472618112abcbd45acbcdc58436aff4233c23f7"
+"Qwen/Qwen3.5-4B" = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+"Qwen/Qwen3.5-9B" = "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
+"Qwen/Qwen3.6-27B" = "1cda14dd71a3f47115850eb790f416f165da1cb5"
+"Qwen/Qwen3.6-35B-A3B" = "345d467b117d1fd5eda9b879a5988de9ae5f47a7"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3"
+controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
+
+[variant.checkpoints]
+"Qwen/Qwen3.8-2.4T-A95B" = "4f885e51d6bbfee5866446d56d3f96f336c39723"
+"Qwen/Qwen3.8-27B" = "37561816e66b5b9153b1b64c10968c18c1e6f4a0"
+"Qwen/Qwen3.8-Flash-Next" = "812d96e10a0dd82b69d749e68693698cf6c36daa"
+"RadixArk/DaisyRose-27B" = "64a4ec665091bb0c1931babce4e97e686eef3c5c"

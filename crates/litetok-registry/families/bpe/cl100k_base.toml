@@ -1,0 +1,80 @@
+evidence = "measured"
+label_source = "cl100k_base"
+text_counts_sha256 = "84a70d2362c4267fd3368ded3a893f31a52688b8af383157ff39743ba0a60ef0"
+note = "The more specific ft:gpt-4o prefix takes precedence over ft:gpt-4."
+
+[[variant]]
+encoding = "cl100k_base"
+controls_sha256 = "18d377ede08159063376e253d5be83abb5d40a9a91fd8bfdca305d8e19f7446d"
+reference = "https://github.com/openai/tiktoken/blob/main/tiktoken/model.py"
+models = [
+    "babbage-002",
+    "davinci-002",
+    "gpt-3.5",
+    "gpt-3.5-turbo",
+    "gpt-35-turbo",
+    "gpt-4",
+    "text-embedding-3-large",
+    "text-embedding-3-small",
+    "text-embedding-ada-002",
+]
+prefixes = [
+    "ft:babbage-002",
+    "ft:davinci-002",
+    "ft:gpt-3.5-turbo",
+    "ft:gpt-4",
+    "gpt-3.5-turbo-",
+    "gpt-35-turbo-",
+    "gpt-4-",
+]
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "73fd5254624f39a88e3faac6a8e11300fc3c735ed37880d4f4f08db898eaecca"
+controls_sha256 = "80f427b4b2b97690f2fbcf97b464134657474c43fa0e0a3610cae02c7c891861"
+
+[variant.checkpoints]
+"allenai/OLMo-2-1124-7B" = "7df9a82518afdecae4e8c026b27adccc8c1f0032"
+"allenai/Olmo-3-32B-Think" = "f2edda15216e738ef2bb73771e11890e152b2112"
+"ricursiveAI/Ripple-65B-Preview" = "d58dbcf43344e27494a40cec6727e180450f4a6b"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "e2bad66439538cb4d5a7580680932432ed9ece9d3b8577e675512bdf11599253"
+controls_sha256 = "93a0624b0f28b6dcbfc1ea7da51bce7005c9c7231b4e9db6ab4e82a7f2c1775a"
+
+[variant.checkpoints]
+"ibm-granite/granite-4.0-h-micro" = "d5f01a3ea75f088947be3aae039f4ad52837dfde"
+"ibm-granite/granite-4.0-h-small" = "b8c0982bab7fde4eb48110f5a069527c008fab39"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "7738a25c46a6043a0e2e605138851baa450269ce9d800af6ca9bf6192e45510c"
+controls_sha256 = "80f427b4b2b97690f2fbcf97b464134657474c43fa0e0a3610cae02c7c891861"
+
+[variant.checkpoints]
+"allenai/Olmo-3-7B-Instruct" = "6e5971d9eba42665f5bd5a0fcf047f299ce1dccc"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "9f38d05d9d25756bb2f181ab5a0cebcd59e638df10336fc7ed1010f7296d0298"
+controls_sha256 = "80f427b4b2b97690f2fbcf97b464134657474c43fa0e0a3610cae02c7c891861"
+
+[variant.checkpoints]
+"microsoft/phi-4" = "2db69c1c3e91a05d2c64a3185acfbaf36f744e25"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "b28a32dcbbb2779573aa8e345457e7b10f470ccfd262d01672c2469698cbd4f7"
+controls_sha256 = "c5a17bdfaabb847e140bd4bc2ecebc6eb42d21e1722139316380dee9ecfb0225"
+
+[variant.checkpoints]
+"microsoft/Phi-4-reasoning" = "1de18ec97600877ce63dbf60c73b998da99f0195"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "dd72f298f5c40d5beb51ee6192b0ae5b992b729a229012df6dcc78bc4a140f12"
+controls_sha256 = "150a5a879350e4e51af5e68acd5a03de4801e574e31c1c121068ecc6adef5177"
+
+[variant.checkpoints]
+"RekaAI/reka-flash-3" = "8d251ecb02eca9f0f4aa052b29ef922628d2806f"

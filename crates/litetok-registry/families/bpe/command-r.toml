@@ -1,0 +1,10 @@
+evidence = "file"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "c69a7ea6c0927dfac8c349186ebcf0466a4723c21cbdb2e850cf559f0bee92b8"
+
+[variant.checkpoints]
+"CohereLabs/aya-expanse-8b" = "5062468bf9bc0c6035fd64e06274333ec127d980"
+"CohereLabs/c4ai-command-r-plus-08-2024" = "e808c1a2249354ca211c9f08d1338e5039f633f8"
+"CohereLabs/c4ai-command-r-v01" = "760ddb6c203d87ebdbe3c9785b49570e1bf95585"

@@ -11,12 +11,20 @@ extern crate alloc;
 use alloc::borrow::ToOwned;
 use core::fmt;
 
+mod boundary;
 #[cfg(feature = "catalog")]
 mod catalog;
 mod error;
+mod id;
+#[cfg(feature = "catalog")]
+mod models;
+pub use boundary::{EstimatorAssignment, ModelResolver};
 #[cfg(feature = "catalog")]
 pub use catalog::{Entry, Registry, Source, GENERATED, GENERATED_DIR, MANIFEST};
 pub use error::{Error, Result};
+pub use id::{EstimatorId, ModelId, TokenizerId};
+#[cfg(feature = "catalog")]
+pub use models::{CatalogEntry, LabelSource, ModelCatalog};
 
 /// Segmentation algorithm used by a tokenizer, independent of its file format.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -71,52 +79,5 @@ impl core::str::FromStr for TokenizerFamily {
         .into_iter()
         .find(|family| family.as_str() == name)
         .ok_or_else(|| Error::UnknownFamily(name.to_owned()))
-    }
-}
-
-/// A tokenizer name, independent of whether a model has been trained for it.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct TokenizerId<'a>(&'a str);
-
-impl<'a> TokenizerId<'a> {
-    /// Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.
-    /// A valid name is not necessarily registered.
-    pub const fn new(name: &'a str) -> Option<Self> {
-        let bytes = name.as_bytes();
-        if matches!(bytes, b"" | b"." | b"..") {
-            return None;
-        }
-        let mut i = 0;
-        while i < bytes.len() {
-            if !matches!(bytes[i], b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-' | b'.') {
-                return None;
-            }
-            i += 1;
-        }
-        Some(Self(name))
-    }
-
-    /// The name.
-    pub const fn as_str(self) -> &'a str {
-        self.0
-    }
-}
-
-impl fmt::Display for TokenizerId<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn id_is_one_safe_filename_stem() {
-        assert_eq!(TokenizerId::new("v2.a-b_c").unwrap().as_str(), "v2.a-b_c");
-        for invalid in ["", ".", "..", "../new", "x/y", "A", "a b"] {
-            assert!(TokenizerId::new(invalid).is_none());
-        }
     }
 }

@@ -1,0 +1,81 @@
+evidence = "measured"
+label_source = "deepseek-ai/DeepSeek-V3"
+text_counts_sha256 = "fd53c200ddaa26079fb0bb60bad89196ffcf217d2abb56263b9f6348b70efce0"
+note = "DeepSeek V4.1 treats control spellings in user text differently from controls inserted by its chat template."
+reference = "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/main/encoding/README.md"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b"
+controls_sha256 = "4b37d2c0ae080e4b78745510a2dc4e0932cdf369d52cf4b194877c9435f76422"
+
+[variant.checkpoints]
+"deepseek-ai/DeepSeek-V4-Flash-Vision-Exp" = "6821d6ad3681a4b137b066b76094fa82ebd0a380"
+"deepseek-ai/DeepSeek-V4.1-Flash" = "314113f8a7dadb388215396ba5fbee2c610a04d6"
+"deepseek-ai/DeepSeek-V4.1-Flash-1017" = "08c8657f02291e11b6f6b63e0e16014f8e748518"
+"deepseek-ai/DeepSeek-V4.1-Flash-1214" = "1589ebaad349c28fa53ee02584ff0b48c1728522"
+"nex-agi/Nex-IC" = "d59a72b05251cbc5533a788ce2bd6dd1dba428f8"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "8f9f37ca37fdc4f5fd36d5cf4d3b0e8392edb4e894fd10cc0d70b4957c8633cf"
+controls_sha256 = "4b37d2c0ae080e4b78745510a2dc4e0932cdf369d52cf4b194877c9435f76422"
+
+[variant.checkpoints]
+"deepseek-ai/DeepSeek-V4-Flash" = "60d8d70770c6776ff598c94bb586a859a38244f1"
+"deepseek-ai/DeepSeek-V4-Flash-0731" = "7872f01b1d1fe23eabc4c98b48bffcef5a386062"
+"deepseek-ai/DeepSeek-V4-Pro" = "b5968e9190ef611bbf34a7229255be88a0e937c1"
+"deepseek-ai/DeepSeek-V4-Pro-0813" = "72e1d3230f6c080a530b0a1d46f8eb4602340597"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "ecb6f9fc369894346f0511f4074ca75cee5cd5f3b06d02f1ba35fcd39f8e121d"
+controls_sha256 = "4b37d2c0ae080e4b78745510a2dc4e0932cdf369d52cf4b194877c9435f76422"
+
+[variant.checkpoints]
+"deepseek-ai/DeepSeek-R1" = "56d4cbbb4d29f4355bab4b9a39ccb717a14ad5ad"
+"deepseek-ai/DeepSeek-R1-0528" = "4236a6af538feda4548eca9ab308586007567f52"
+"tngtech/DeepSeek-TNG-R1T2-Chimera" = "748c3e0469acd9e7ac6abfafe4acf4e04119f6fb"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "32b34a41212e92f62e859cbbea121ae705a1fabbf157d9acf22d134ecd8dcf70"
+controls_sha256 = "4b37d2c0ae080e4b78745510a2dc4e0932cdf369d52cf4b194877c9435f76422"
+
+[variant.checkpoints]
+"deepseek-ai/DeepSeek-V3.1" = "c0781d039fb7a1ba2abc4add0bdc293e92d2b8db"
+"deepseek-ai/DeepSeek-V3.1-Terminus" = "19510d6dc61f79dbd925bd51ee8a9081c509a4b6"
+"deepseek-ai/DeepSeek-V3.2-Exp" = "194c67e12b1b0d6df0ef373ddcf215bc84027409"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "621ac2e32d0dba658404412318818aaa8ce8cda492e59830109d8da6b517fb41"
+controls_sha256 = "bab5d3805241510ba12d9ac9de50d6130fb0f13b5b30b80bc63cecafab8472d1"
+
+[variant.checkpoints]
+"deepseek-ai/DeepSeek-V3" = "e815299b0bcbac849fa540c768ef21845365c9eb"
+"deepseek-ai/DeepSeek-V3-0324" = "e9b33add76883f293d6bf61f6bd89b497e80e335"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "cd050be35cae877f8f0aa847f45aa87e23835a56ca32b29b28545597852784e5"
+controls_sha256 = "4b37d2c0ae080e4b78745510a2dc4e0932cdf369d52cf4b194877c9435f76422"
+
+[variant.checkpoints]
+"deepseek-ai/DeepSeek-V3.2" = "a7e62ac04ecb2c0a54d736dc46601c5606cf10a6"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "d530214eb867f380ca0f76c1f2064439b4b1bd6e5056cbff1100fb4088b695ac"
+controls_sha256 = "4b37d2c0ae080e4b78745510a2dc4e0932cdf369d52cf4b194877c9435f76422"
+
+[variant.checkpoints]
+"PrimeIntellect/INTELLECT-4" = "443d0b7be99c37a3fd7a7bbdce1fb29ccb8c3a57"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "b564c620eb77fa11d0926011c2202347d6cfc358d79724ee04ae7007e13636f0"
+controls_sha256 = "bdd1f6ce8c099d1b38eed7a662278d93909b9badd1b2b2be10b06af00f5f2b8a"
+
+[variant.checkpoints]
+"stepfun-ai/Step-3.7-Flash" = "5f6244077ac62e04eec3f320501ff8c2b293373a"

@@ -1,0 +1,11 @@
+evidence = "measured"
+label_source = "MongoDB/voyage-finance-2"
+text_counts_sha256 = "e906b88d3ddb3180031d371f28c69b74ecbdd56cac93de5ffabcaf8f0de64587"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "cf7ef17d26468676030d667b82c9ccb94b24a91c15751b4f82dbbd04fd30909d"
+controls_sha256 = "830b2bf5412559e5d6d5485d0822452ef55fea75f60f2c53e63c79e23a0c8998"
+
+[variant.checkpoints]
+"MongoDB/voyage-finance-2" = "5354e8ce3b4b879a476df11ddabf3c4ec8a55571"

@@ -1,0 +1,11 @@
+evidence = "measured"
+label_source = "google-bert/bert-base-cased"
+text_counts_sha256 = "66a878d4027e55efea50fe45b363ae67bb7c0ebc4165a13e94452aaa214e997f"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "5b3360be30cdf39081153cf9d30bfb0503c011462fc9f77f097127c83ef0f4d9"
+controls_sha256 = "08e3bc97d1d16510d1e6e886649cfbcd607939e787b4cd3d2455ab08d2e3af5e"
+
+[variant.checkpoints]
+"google-bert/bert-base-cased" = "cd5ef92a9fb2f889e972770a36d4ed042daf221e"

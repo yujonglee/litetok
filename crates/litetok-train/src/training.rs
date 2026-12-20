@@ -1,7 +1,7 @@
 //! Fit and evaluate one tokenizer against the corpus.
 
 use litetok_core::{SingleUserEstimator, Spec, FEATURE_COUNT};
-use litetok_registry::{Entry, Source, TokenizerFamily, TokenizerId};
+use litetok_registry::{Entry, EstimatorId, Source, TokenizerFamily, TokenizerId};
 use ndarray::{Array1, Array2};
 use serde::Serialize;
 
@@ -105,7 +105,7 @@ impl<'a> Trainer<'a> {
         let ys = Array1::from_iter(train.iter().map(|s| s.count as f64));
         let coeffs = fit::fit(&xs, &ys);
         let spec = Spec {
-            id,
+            id: EstimatorId::new(id.as_str()).unwrap(),
             weights: std::array::from_fn(|j| coeffs[j] as f32),
         };
         let scores = Evaluation::measure(&spec, &labels);

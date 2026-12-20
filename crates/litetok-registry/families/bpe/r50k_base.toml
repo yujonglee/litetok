@@ -1,0 +1,60 @@
+evidence = "measured"
+label_source = "r50k_base"
+text_counts_sha256 = "0c76764514fa4f6eff291cb7abd7a9fdb34435e3685760ce5f03c26acf796b8c"
+
+[[variant]]
+encoding = "r50k_base"
+controls_sha256 = "0178ce68c86fc46bed1f354111b52d340697db02e0b2ed829138a55e113b115d"
+reference = "https://github.com/openai/tiktoken/blob/main/tiktoken/model.py"
+models = [
+    "ada",
+    "babbage",
+    "code-search-ada-code-001",
+    "code-search-babbage-code-001",
+    "curie",
+    "davinci",
+    "text-ada-001",
+    "text-babbage-001",
+    "text-curie-001",
+    "text-davinci-001",
+    "text-search-ada-doc-001",
+    "text-search-babbage-doc-001",
+    "text-search-curie-doc-001",
+    "text-search-davinci-doc-001",
+    "text-similarity-ada-001",
+    "text-similarity-babbage-001",
+    "text-similarity-curie-001",
+    "text-similarity-davinci-001",
+]
+
+[[variant]]
+encoding = "gpt2"
+controls_sha256 = "0178ce68c86fc46bed1f354111b52d340697db02e0b2ed829138a55e113b115d"
+reference = "https://github.com/openai/tiktoken/blob/main/tiktoken/model.py"
+models = ["gpt-2", "gpt2"]
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+controls_sha256 = "616695fdabf6c6ca34451bc93ff16ae9b34d60ff6485efcaf6bb70118fb84e3a"
+
+[variant.checkpoints]
+"openai-community/gpt2" = "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+"openai-community/gpt2-xl" = "15ea56dee5df4983c59b2538573817e1667135e2"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "847bbeab6174d66a88898f729d52fa8d355fafe1bea101cf960dd404581df70e"
+controls_sha256 = "d65fb4f6d43ba7f9e4c1266308ebb008bbbfe0e4fb39f414fe7d59a5475d66cb"
+
+[variant.checkpoints]
+"facebook/bart-large" = "cb48c1365bd826bd521f650dc2e0940aee54720c"
+"FacebookAI/roberta-base" = "e2da8e2f811d1448a5b465c236feacd80ffbac7b"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "f758fc1ee05a0775387ad8fa3983fab0c40e4a05cf6b7aea00a29e696cd6205c"
+controls_sha256 = "616695fdabf6c6ca34451bc93ff16ae9b34d60ff6485efcaf6bb70118fb84e3a"
+
+[variant.checkpoints]
+"EleutherAI/gpt-j-6b" = "47e169305d2e8376be1d31e765533382721b2cc1"

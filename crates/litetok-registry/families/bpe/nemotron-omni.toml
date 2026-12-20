@@ -1,0 +1,19 @@
+evidence = "measured"
+label_source = "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16"
+text_counts_sha256 = "4851508dd9fad82903bc2e1efc5a98e667b8006b84e0bb74bb5eca648b90bf87"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "e5e7dc84d72e8f248321611c3d6dce23407b135f55f8caf5b26119798d12f85f"
+controls_sha256 = "466596c0899196a01326f9a318208212ce55852797df2df6cddb239587e88b28"
+
+[variant.checkpoints]
+"nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16" = "e5e9932441de940c9a62185c870ea5bcd4cd24e2"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "d0432ad8b1c2984a2e2dca82e1933e3fd5628df6e95c51fba4c3ee9950dce299"
+controls_sha256 = "466596c0899196a01326f9a318208212ce55852797df2df6cddb239587e88b28"
+
+[variant.checkpoints]
+"nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16" = "fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe"

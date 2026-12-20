@@ -1,0 +1,8 @@
+evidence = "file"
+
+[[variant]]
+file = "tokenizer.json"
+sha256 = "953b2730d23ca19e7dca96f75f3e10b497bb679290b06d8981190bff2039fc72"
+
+[variant.checkpoints]
+"CohereLabs/c4ai-command-r7b-12-2024" = "4f3d0aa6856e322f2f4480fe65420d5d53d297b8"

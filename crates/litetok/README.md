@@ -1,19 +1,20 @@
 # litetok
 
-Token counts selected by tokenizer name, such as `cl100k_base`, `o200k_base` or `llama3`.
+Token counts selected by tokenizer name (`cl100k_base`, `o200k_base`, `llama3`) or model ID (`gpt-4o`).
 Grab a tokenizer, then ask it for a
 fast estimate or for the exact encoding.
 
 ```rust
 use litetok::Tokenizer;
 
-let tokenizer = Tokenizer::from_name("o200k_base")?;
+let tokenizer = Tokenizer::from_model("gpt-4o")?;    // resolves to o200k_base
+let tokenizer = Tokenizer::from_name("o200k_base")?; // or look up by tokenizer name directly
 let n = tokenizer.count_estimate("Hello, world!");   // feature `estimate`, on by default
 let ids = tokenizer.encode("Hello, world!")?;        // feature `exact`: [13225, 11, 2375, 0]
 let n = tokenizer.count_exact("Hello, world!")?;     // feature `exact`: 4
 ```
 
-An unknown name is an error; litetok does not map model names or fall back to another tokenizer.
+An unknown tokenizer name or model ID returns an error; a known model whose tokenizer is not compiled into the build returns `Error::UnsupportedTokenizer` without falling back to another tokenizer.
 
 ## What can be counted
 
