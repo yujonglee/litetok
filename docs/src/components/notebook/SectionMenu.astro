@@ -50,13 +50,26 @@ const { sections, ...props } = Astro.props;
     const content = canvas.querySelector('[data-slot="notebook-content"]');
     const observer = new ResizeObserver(update);
     if (content) observer.observe(content);
-    document.addEventListener('astro:before-swap', () => observer.disconnect(), { once: true });
-    // Browsers can restore the URL fragment on reload but leave the nested
-    // scroll container at the top. Respect any position already restored.
-    if (!canvas.scrollTop && location.hash) {
+    // ClientRouter restores window scroll on Back/Forward. The notebook scrolls
+    // inside its own canvas, and fragment-only navigation skips astro:page-load.
+    const restoreSection = () => {
+      if (!location.hash) {
+        canvas.scrollTop = 0;
+        return;
+      }
       const target = sections.find(({ link }) => link.hash === location.hash)?.cell;
       (target ?? canvas.querySelector(':target'))?.scrollIntoView();
-    }
+    };
+    window.addEventListener('hashchange', restoreSection);
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        observer.disconnect();
+        window.removeEventListener('hashchange', restoreSection);
+      },
+      { once: true },
+    );
+    if (!canvas.scrollTop && location.hash) restoreSection();
     update();
   }
 
