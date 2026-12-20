@@ -6,13 +6,14 @@ export type CodeFenceProps = {
   lang: Lang;
   run?: boolean;
   cell?: boolean;
+  collapsed?: boolean;
   id?: string;
 };
 
 // Keep highlighting and the initial run on the server. Only the resulting
 // props cross the hydration boundary, never the kernel or its loader.
 export async function prepareCodeFence(
-  { code, lang, run, cell, id }: CodeFenceProps,
+  { code, lang, run, cell, collapsed, id }: CodeFenceProps,
   loadKernel: () => Promise<Kernel>,
 ) {
   const html = await highlight(code, lang);
@@ -26,6 +27,6 @@ export async function prepareCodeFence(
   }
 
   const props = { code, lang, html, output };
-  if (cell) return { kind: 'cell' as const, props: { ...props, id } };
+  if (cell) return { kind: 'cell' as const, props: { ...props, id, ...(collapsed ? { defaultCollapsed: true } : {}) } };
   return { kind: 'run' as const, props };
 }
