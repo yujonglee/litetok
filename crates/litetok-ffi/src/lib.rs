@@ -17,7 +17,7 @@ use core::ptr;
 use litetok_runtime::binding;
 use litetok_runtime::Tokenizer;
 #[cfg(feature = "estimate")]
-use litetok_runtime::{request_estimators, PrefixEstimate};
+use litetok_runtime::{request_estimator, request_estimators, PrefixEstimate};
 
 #[cfg(feature = "estimate")]
 const _: () = assert!(!core::mem::needs_drop::<PrefixEstimate>());
@@ -47,6 +47,7 @@ pub enum LitetokStatus {
 }
 
 #[cfg(any(feature = "estimate", feature = "exact"))]
+#[inline]
 fn map_error(err: binding::Error) -> LitetokStatus {
     match err {
         binding::Error::Runtime(litetok_runtime::Error::UnknownTokenizer { .. }) => {
@@ -63,6 +64,7 @@ fn map_error(err: binding::Error) -> LitetokStatus {
     }
 }
 
+#[inline]
 unsafe fn slice_from_raw<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], LitetokStatus> {
     if len == 0 {
         return Ok(&[]);
@@ -73,8 +75,9 @@ unsafe fn slice_from_raw<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], Lit
     Ok(core::slice::from_raw_parts(ptr, len))
 }
 
+#[inline]
 fn tokenizer_at(index: usize) -> Option<Tokenizer> {
-    Tokenizer::all().nth(index)
+    Tokenizer::by_index(index)
 }
 
 /// Returns a static, NUL-terminated English description for `status`.
@@ -122,7 +125,7 @@ pub unsafe extern "C" fn litetok_tokenizer_find(
     let Ok(name_str) = core::str::from_utf8(bytes) else {
         return LitetokStatus::UnknownTokenizer;
     };
-    match Tokenizer::all().position(|t| t.name() == name_str) {
+    match Tokenizer::index_of(name_str) {
         Some(index) => {
             *out_index = index;
             LitetokStatus::Ok
@@ -314,7 +317,7 @@ pub unsafe extern "C" fn litetok_estimate_single_user(
         Ok(b) => b,
         Err(status) => return status,
     };
-    if i32::try_from(bytes.len()).is_err() {
+    if bytes.len() > i32::MAX as usize {
         return LitetokStatus::TextTooLong;
     }
     match estimator.estimate_bytes(bytes) {
@@ -356,12 +359,18 @@ pub unsafe extern "C" fn litetok_estimate_single_user_by_name(
         Ok(b) => b,
         Err(status) => return status,
     };
-    match binding::estimate_single_user(model_str, text_bytes) {
-        Ok(tokens) => {
+    let Some(estimator) = request_estimator(model_str) else {
+        return LitetokStatus::UnknownModel;
+    };
+    if text_bytes.len() > i32::MAX as usize {
+        return LitetokStatus::TextTooLong;
+    }
+    match estimator.estimate_bytes(text_bytes) {
+        Some(tokens) => {
             *out_tokens = tokens;
             LitetokStatus::Ok
         }
-        Err(err) => map_error(err),
+        None => LitetokStatus::EmptyMessage,
     }
 }
 
@@ -437,13 +446,24 @@ pub unsafe extern "C" fn litetok_prefix_append(
         Ok(b) => b,
         Err(status) => return status,
     };
-    let mut prefix = state.cast::<PrefixEstimate>().read_unaligned();
-    match binding::append(&mut prefix, bytes) {
-        Ok(()) => {
-            state.cast::<PrefixEstimate>().write_unaligned(prefix);
-            LitetokStatus::Ok
+    if bytes.is_empty() {
+        return LitetokStatus::Ok;
+    }
+    let ptr = state.cast::<PrefixEstimate>();
+    if ptr.is_aligned() {
+        match binding::append(&mut *ptr, bytes) {
+            Ok(()) => LitetokStatus::Ok,
+            Err(err) => map_error(err),
         }
-        Err(err) => map_error(err),
+    } else {
+        let mut prefix = ptr.read_unaligned();
+        match binding::append(&mut prefix, bytes) {
+            Ok(()) => {
+                ptr.write_unaligned(prefix);
+                LitetokStatus::Ok
+            }
+            Err(err) => map_error(err),
+        }
     }
 }
 
@@ -468,8 +488,12 @@ pub unsafe extern "C" fn litetok_prefix_estimate(
     if state_len < size_of::<PrefixEstimate>() {
         return LitetokStatus::BufferTooSmall;
     }
-    let prefix = state.cast::<PrefixEstimate>().read_unaligned();
-    *out_tokens = prefix.estimate();
+    let ptr = state.cast::<PrefixEstimate>();
+    *out_tokens = if ptr.is_aligned() {
+        (*ptr).estimate()
+    } else {
+        ptr.read_unaligned().estimate()
+    };
     LitetokStatus::Ok
 }
 
@@ -494,8 +518,12 @@ pub unsafe extern "C" fn litetok_prefix_byte_len(
     if state_len < size_of::<PrefixEstimate>() {
         return LitetokStatus::BufferTooSmall;
     }
-    let prefix = state.cast::<PrefixEstimate>().read_unaligned();
-    *out_len = prefix.byte_len();
+    let ptr = state.cast::<PrefixEstimate>();
+    *out_len = if ptr.is_aligned() {
+        (*ptr).byte_len()
+    } else {
+        ptr.read_unaligned().byte_len()
+    };
     LitetokStatus::Ok
 }
 
@@ -738,6 +766,34 @@ mod tests {
             unsafe { litetok_prefix_append(forked.as_mut_ptr(), size, ptr::null(), 0) },
             LitetokStatus::Ok
         );
+
+        // Aligned buffer exercises the zero-copy fast path.
+        let mut aligned = vec![0usize; size.div_ceil(size_of::<usize>())];
+        let aligned_ptr = aligned.as_mut_ptr().cast::<u8>();
+        assert_eq!(
+            unsafe { litetok_prefix_init(idx, aligned_ptr, size) },
+            LitetokStatus::Ok
+        );
+        assert_eq!(
+            unsafe { litetok_prefix_append(aligned_ptr, size, part1.as_ptr(), part1.len()) },
+            LitetokStatus::Ok
+        );
+        assert_eq!(
+            unsafe { litetok_prefix_append(aligned_ptr, size, part2.as_ptr(), part2.len()) },
+            LitetokStatus::Ok
+        );
+        let mut aligned_est = 0;
+        let mut aligned_len = 0;
+        assert_eq!(
+            unsafe { litetok_prefix_estimate(aligned_ptr, size, &mut aligned_est) },
+            LitetokStatus::Ok
+        );
+        assert_eq!(
+            unsafe { litetok_prefix_byte_len(aligned_ptr, size, &mut aligned_len) },
+            LitetokStatus::Ok
+        );
+        assert_eq!(aligned_est, tok.count_estimate_bytes(text));
+        assert_eq!(aligned_len, text.len());
     }
 
     #[cfg(feature = "estimate")]
