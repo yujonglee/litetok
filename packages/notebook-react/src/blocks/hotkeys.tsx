@@ -10,7 +10,7 @@ import {
   type UseHotkeyDefinition,
 } from '@tanstack/react-hotkeys';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNotebookWorkbench } from './workbench.ts';
+import { useNotebookWorkbench } from '../workbench.ts';
 
 export type NotebookSection = { id: string; label: string };
 

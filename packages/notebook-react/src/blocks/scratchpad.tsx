@@ -2,15 +2,15 @@ import type { Kernel } from '@litetok/notebook-core';
 import { Button } from '@litetok/ui/components/button';
 import { Textarea } from '@litetok/ui/components/textarea';
 import { useEffect, useRef, useState } from 'react';
-import * as Cell from './cell.tsx';
-import { CodeCell } from './code-cell.tsx';
+import * as Cell from '../components/cell.tsx';
 import {
   moveScratchpadCell,
   removeScratchpadCell,
   updateScratchpadCell,
   useNotebookWorkbench,
   type ScratchpadTextCell,
-} from './workbench.ts';
+} from '../workbench.ts';
+import { CodeCell } from './code-cell.tsx';
 
 function ScratchpadNote({
   cell,

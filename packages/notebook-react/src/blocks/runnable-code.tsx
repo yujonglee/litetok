@@ -1,14 +1,13 @@
-import type { Kernel, Lang, Output } from '@litetok/notebook-core';
+import type { HighlightedHtml, Kernel, Lang, Output } from '@litetok/notebook-core';
 import { Button } from '@litetok/ui/components/button';
+import { MotionProvider, snappySpring } from '@litetok/ui/lib/motion';
 import { Play } from 'lucide-react';
 import * as m from 'motion/react-m';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { useIsClient } from 'usehooks-ts';
-import { CodeEditor } from './code-editor.tsx';
-import type { HighlightedHtml } from '@litetok/notebook-markdown/highlight';
-import { MotionProvider, snappySpring } from './motion.tsx';
-import { Outputs } from './outputs.tsx';
-import { hasPendingRunAll, recordExecution, setCellRunning, subscribeCellCommand } from './workbench.ts';
+import { CodeEditor } from '../components/code-editor.tsx';
+import { Outputs } from '../components/outputs.tsx';
+import { hasPendingRunAll, recordExecution, setCellRunning, subscribeCellCommand } from '../workbench.ts';
 
 export type RunnableProps = {
   code: string;

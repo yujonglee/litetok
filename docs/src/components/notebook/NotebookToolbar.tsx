@@ -1,4 +1,3 @@
-import * as CommandPalette from '@litetok/notebook-react/command-palette';
 import * as Notebook from '@litetok/notebook-react/notebook';
 import {
   addCodeCell,
@@ -11,6 +10,7 @@ import {
   setCommandsOpen,
   useNotebookWorkbench,
 } from '@litetok/notebook-react/workbench';
+import * as CommandPalette from '@litetok/ui/components/command-palette';
 import {
   DropdownMenu,
   DropdownMenuContent,

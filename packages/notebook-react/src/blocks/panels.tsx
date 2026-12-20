@@ -5,7 +5,7 @@ import { Input } from '@litetok/ui/components/input';
 import { cn } from '@litetok/ui/lib/utils';
 import { ChevronDown, ChevronUp, CornerDownLeft, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent } from 'react';
-import { clearLogs, recordExecution, scrollToCell, useNotebookWorkbench } from './workbench.ts';
+import { clearLogs, recordExecution, scrollToCell, useNotebookWorkbench } from '../workbench.ts';
 
 export type TocEntry = {
   readonly id: string;

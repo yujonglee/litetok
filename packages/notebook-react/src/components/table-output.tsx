@@ -14,7 +14,7 @@ import { AnimatePresence } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useId, useState } from 'react';
 import { useIsClient } from 'usehooks-ts';
-import { quickFade } from './motion.tsx';
+import { quickFade } from '@litetok/ui/lib/motion';
 
 const column = 'px-3 text-right font-normal first:pl-0 first:text-left';
 const tones = { primary: 'text-primary', subtle: 'text-subtle-foreground' } as const;

@@ -12,4 +12,3 @@ Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
 - [Microbenchmarks](https://yujonglee.github.io/litetok/#microbench)
 - [Accuracy](https://yujonglee.github.io/litetok/#accuracy)
 - [Size](https://yujonglee.github.io/litetok/#size)
-- [Development](DEVELOPMENT.md)

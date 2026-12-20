@@ -1,4 +1,4 @@
-import { MotionProvider } from '@litetok/notebook-react/motion';
+import { MotionProvider } from '@litetok/ui/lib/motion';
 import { cn } from '@litetok/ui/lib/utils';
 import * as m from 'motion/react-m';
 import { useSyncExternalStore } from 'react';
