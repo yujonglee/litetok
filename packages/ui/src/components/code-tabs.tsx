@@ -75,7 +75,7 @@ export function List({ className, ...props }: ListProps) {
   return (
     <TabsList
       data-slot="code-tabs-list"
-      className={cn("border border-border", className)}
+      className={cn("rounded-full bg-toolbar", className)}
       {...props}
     />
   )
@@ -95,8 +95,8 @@ export function Trigger({
       data-slot="code-tabs-trigger"
       value={value}
       className={cn(
-        "px-3 font-mono text-xs",
-        "data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent",
+        "cursor-pointer rounded-full px-3 text-xs text-muted-foreground",
+        "data-active:bg-transparent data-active:text-primary dark:data-active:border-transparent dark:data-active:bg-transparent dark:data-active:text-primary group-data-[variant=default]/tabs-list:data-active:shadow-none",
         className
       )}
       {...props}
@@ -106,7 +106,7 @@ export function Trigger({
           layoutId={motion.indicatorId}
           aria-hidden="true"
           transition={snappySpring}
-          className="pointer-events-none absolute inset-0 rounded-md bg-background shadow-sm dark:border dark:border-border-strong dark:bg-card"
+          className="pointer-events-none absolute inset-0 rounded-full bg-primary/15"
         />
       )}
       <span className="relative z-10">{children}</span>
@@ -121,7 +121,7 @@ export function Content({ className, ...props }: ContentProps) {
       data-slot="code-tabs-content"
       keepMounted
       className={cn(
-        "overflow-hidden rounded-lg border border-border-strong bg-muted",
+        "overflow-hidden rounded-lg border border-border transition-colors focus-within:border-primary hover:not-focus-within:border-border-strong",
         className
       )}
       {...props}

@@ -61,7 +61,7 @@ export function CodeCell({
     <MotionProvider>
       <Cell.Root ref={sectionRef} data-code-collapsed={collapsed ? 'true' : 'false'} {...props}>
         <Cell.Gutter />
-        <Cell.Body variant="bare">
+        <Cell.Body>
           <Cell.Toolbar
             copyText={source}
             codeCollapsed={collapsed}
