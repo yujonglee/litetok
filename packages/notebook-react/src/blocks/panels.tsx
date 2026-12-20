@@ -5,7 +5,7 @@ import { Input } from '@litetok/ui/components/input';
 import { cn } from '@litetok/ui/lib/utils';
 import { ChevronDown, ChevronUp, CornerDownLeft, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent } from 'react';
-import { clearLogs, recordExecution, scrollToCell, useNotebookWorkbench } from '../workbench.ts';
+import { clearLogs, notebookSignal, recordExecution, scrollToCell, useNotebookWorkbench } from '../workbench.ts';
 
 export type TocEntry = {
   readonly id: string;
@@ -360,9 +360,11 @@ export function TerminalRepl({
     setCommand('');
     const source = preamble && !/^\s*import\b/m.test(trimmed) ? `${preamble}\n${trimmed}` : trimmed;
     const startedAt = performance.now();
+    const signal = notebookSignal();
     try {
       const kernel = await loadKernel();
       const outputs = await kernel(source);
+      if (signal.aborted) return;
       recordExecution({
         cellId: 'terminal',
         source: trimmed,
@@ -371,6 +373,7 @@ export function TerminalRepl({
         timestamp: Date.now(),
       });
     } catch (error) {
+      if (signal.aborted) return;
       recordExecution({
         cellId: 'terminal',
         source: trimmed,

@@ -1,5 +1,8 @@
 import type { KernelModuleInfo } from '@litetok/notebook-react/panels';
 
+export const notebooks = { readme: 'README', data: 'Data' };
+export type NotebookId = keyof typeof notebooks;
+
 export type CodeTemplate = {
   readonly id: string;
   readonly label: string;
@@ -114,10 +117,10 @@ export const kernelModules: readonly KernelModuleInfo[] = [
 ];
 
 export const datasetFiles = [
-  { name: 'bench.json', href: 'bench.json', description: 'Native throughput, cache reuse, and load benchmarks' },
-  { name: 'microbench.json', href: 'microbench.json', description: 'Criterion API and UTF-8 shape microbenchmarks' },
-  { name: 'size.json', href: 'size.json', description: 'Download and installed package sizes across runtimes' },
-] as const;
+  { name: 'bench.json', description: 'Native throughput, cache reuse, and load benchmarks' },
+  { name: 'microbench.json', description: 'Criterion API and UTF-8 shape microbenchmarks' },
+  { name: 'size.json', description: 'Download and installed package sizes across runtimes' },
+].map((file) => ({ ...file, href: import.meta.env.BASE_URL.replace(/\/?$/, '/') + file.name }));
 
 export const mockEndpoints = [
   {
@@ -134,7 +137,7 @@ export const mockEndpoints = [
   },
 ] as const;
 
-export const dataCellLinks = [
+const readmeCellLinks = [
   { id: 'speed-table', label: 'Held-out passages (ms/MB)', kind: 'Table' },
   { id: 'first-pass-chart', label: 'First-pass CPU by prompt size', kind: 'Chart' },
   { id: 'reuse-chart', label: 'Throughput by prompt reuse', kind: 'Chart' },
@@ -148,7 +151,12 @@ export const dataCellLinks = [
   { id: 'package-size-chart', label: 'Package & WASM artifact sizes', kind: 'Chart + Table' },
 ] as const;
 
-export const notebookSections = [
+export const dataCellLinks = {
+  readme: readmeCellLinks,
+  data: [{ id: 'rounds-table', label: 'Held-out passages by round', kind: 'Table' }],
+} as const;
+
+export const readmeSections = [
   { id: 'top', label: 'Install & Quickstart' },
   { id: 'how', label: 'How the estimate works' },
   { id: 'speed', label: 'Counting held-out passages' },

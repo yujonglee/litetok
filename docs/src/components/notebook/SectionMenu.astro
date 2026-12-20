@@ -21,9 +21,9 @@ const { sections, ...props } = Astro.props;
 </Menu>
 
 <script>
-  for (const menu of document.querySelectorAll('[data-section-menu]')) {
+  function setupMenu(menu: Element) {
     const canvas = menu.closest('[data-slot="notebook"]')?.querySelector('[data-slot="notebook-canvas"]');
-    if (!canvas) continue;
+    if (!canvas) return;
     const sections = Array.from(menu.querySelectorAll('a'), (link) => ({
       link,
       cell: document.getElementById(decodeURIComponent(link.hash.slice(1))),
@@ -48,18 +48,32 @@ const { sections, ...props } = Astro.props;
 
     canvas.addEventListener('scroll', update);
     const content = canvas.querySelector('[data-slot="notebook-content"]');
-    if (content) new ResizeObserver(update).observe(content);
-    // Browsers can restore the URL fragment on reload but leave the nested
-    // scroll container at the top. Respect any position already restored.
-    window.addEventListener(
-      'pageshow',
+    const observer = new ResizeObserver(update);
+    if (content) observer.observe(content);
+    // ClientRouter restores window scroll on Back/Forward. The notebook scrolls
+    // inside its own canvas, and fragment-only navigation skips astro:page-load.
+    const restoreSection = () => {
+      if (!location.hash) {
+        canvas.scrollTop = 0;
+        return;
+      }
+      const target = sections.find(({ link }) => link.hash === location.hash)?.cell;
+      (target ?? canvas.querySelector(':target'))?.scrollIntoView();
+    };
+    window.addEventListener('hashchange', restoreSection);
+    document.addEventListener(
+      'astro:before-swap',
       () => {
-        if (canvas.scrollTop || !location.hash) return;
-        const target = sections.find(({ link }) => link.hash === location.hash)?.cell;
-        (target ?? canvas.querySelector(':target'))?.scrollIntoView();
+        observer.disconnect();
+        window.removeEventListener('hashchange', restoreSection);
       },
       { once: true },
     );
+    if (!canvas.scrollTop && location.hash) restoreSection();
     update();
   }
+
+  document.addEventListener('astro:page-load', () => {
+    document.querySelectorAll('[data-section-menu]').forEach(setupMenu);
+  });
 </script>

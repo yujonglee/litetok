@@ -1,3 +1,4 @@
+import type { NotebookSection } from '@litetok/notebook-react/hotkeys';
 import * as Notebook from '@litetok/notebook-react/notebook';
 import {
   addCodeCell,
@@ -43,7 +44,7 @@ import {
   Table,
   TextSearch,
 } from 'lucide-react';
-import { codeTemplates, datasetFiles, notebookSections } from './templates';
+import { codeTemplates, datasetFiles } from './templates';
 
 function copyText(text: string) {
   void navigator.clipboard?.writeText(text).catch(() => {});
@@ -58,7 +59,7 @@ declare global {
   }
 }
 
-export function NotebookToolbar() {
+export function NotebookToolbar({ sections }: { sections: readonly NotebookSection[] }) {
   const { state } = useNotebookWorkbench();
   const isRunning = state.runningCount > 0;
 
@@ -271,7 +272,7 @@ export function NotebookToolbar() {
             </CommandPalette.Group>
 
             <CommandPalette.Group heading="Sections">
-              {notebookSections.map((section) => (
+              {sections.map((section) => (
                 <CommandPalette.Item
                   key={section.id}
                   label={section.label}

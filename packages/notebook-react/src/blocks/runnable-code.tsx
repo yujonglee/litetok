@@ -8,7 +8,13 @@ import { useIsClient } from 'usehooks-ts';
 import { CodeEditor } from '../components/code-editor.tsx';
 import { Outputs } from '../components/outputs.tsx';
 import type { AnyDisplayRegistry } from '../components/registry.tsx';
-import { hasPendingRunAll, recordExecution, setCellRunning, subscribeCellCommand } from '../workbench.ts';
+import {
+  hasPendingRunAll,
+  notebookSignal,
+  recordExecution,
+  setCellRunning,
+  subscribeCellCommand,
+} from '../workbench.ts';
 
 export type RunnableProps = {
   code: string;
@@ -56,6 +62,7 @@ export function useRunnable({
   const run = useCallback(
     () =>
       startRun(async () => {
+        const signal = notebookSignal();
         const currentSource = sourceRef.current;
         const startedAt = performance.now();
         setCellRunning(1);
@@ -64,6 +71,7 @@ export function useRunnable({
             (kernel) => kernel(currentSource),
             (error: unknown): readonly Output[] => [{ kind: 'error', text: `the kernel could not load: ${error}` }],
           );
+          if (signal.aborted) return;
           const durationMs = performance.now() - startedAt;
           recordExecution({
             cellId: cellId ?? 'code-cell',
@@ -77,7 +85,7 @@ export function useRunnable({
             setRevision((count) => count + 1);
           });
         } finally {
-          setCellRunning(-1);
+          if (!signal.aborted) setCellRunning(-1);
         }
       }),
     [loadKernel, cellId],

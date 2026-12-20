@@ -4,11 +4,12 @@
 
 Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
 
-- [Install](https://yujonglee.github.io/litetok/#top)
-- [How it works](https://yujonglee.github.io/litetok/#how)
-- [Speed](https://yujonglee.github.io/litetok/#speed)
-- [Conversations](https://yujonglee.github.io/litetok/#growing)
-- [Latency](https://yujonglee.github.io/litetok/#load)
-- [Microbenchmarks](https://yujonglee.github.io/litetok/#microbench)
-- [Accuracy](https://yujonglee.github.io/litetok/#accuracy)
-- [Size](https://yujonglee.github.io/litetok/#size)
+- [Install](https://yujonglee.github.io/litetok/readme/#top)
+- [How it works](https://yujonglee.github.io/litetok/readme/#how)
+- [Speed](https://yujonglee.github.io/litetok/readme/#speed)
+- [Conversations](https://yujonglee.github.io/litetok/readme/#growing)
+- [Latency](https://yujonglee.github.io/litetok/readme/#load)
+- [Microbenchmarks](https://yujonglee.github.io/litetok/readme/#microbench)
+- [Accuracy](https://yujonglee.github.io/litetok/readme/#accuracy)
+- [Size](https://yujonglee.github.io/litetok/readme/#size)
+- [Data](https://yujonglee.github.io/litetok/data/)

@@ -74,6 +74,7 @@ const { defaultTheme = 'auto' } = Astro.props;
     }
 
     applyTheme(getTheme());
+    document.addEventListener('astro:after-swap', () => applyTheme(getTheme()));
     return { setTheme, getTheme, getSystemTheme, getDefaultTheme };
   })();
 </script>

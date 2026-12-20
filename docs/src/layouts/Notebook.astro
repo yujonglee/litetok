@@ -1,6 +1,7 @@
 ---
 import '../styles/notebook.css';
 import { Font } from 'astro:assets';
+import { ClientRouter } from 'astro:transitions';
 import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@litetok/notebook-react/hotkeys';
 import * as Notebook from '@litetok/notebook-react/notebook';
@@ -10,18 +11,20 @@ import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import Frame from '../components/notebook/Frame.astro';
 import SectionMenu, { type NotebookSection } from '../components/notebook/SectionMenu.astro';
+import { notebooks, type NotebookId } from '../components/notebook/templates';
 
 interface Props {
   frontmatter: {
     title: string;
     description: string;
-    filename: string;
+    notebook: NotebookId;
     sections?: NotebookSection[];
     seo?: SEOProps;
   };
 }
 
-const { title, description, filename, sections = [], seo } = Astro.props.frontmatter;
+const { title, description, notebook, sections = [], seo } = Astro.props.frontmatter;
+const firstSection = `#${encodeURIComponent(sections[0]?.id ?? '')}`;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const faviconSvg = `${base}favicon.svg`;
 const ogImagePath = `${base}favicon-256.png`;
@@ -73,15 +76,20 @@ const registries = [
   <link rel="icon" type="image/svg+xml" href={faviconSvg} />
   <link rel="icon" type="image/png" sizes="256x256" href={ogImagePath} />
   <ThemeManager />
+  <ClientRouter />
+  <script>
+    import { resetWorkbench } from '@litetok/notebook-react/workbench';
+    document.addEventListener('astro:before-swap', resetWorkbench);
+  </script>
   <Font cssVariable="--font-geist" preload />
   <Font cssVariable="--font-bricolage-grotesque" preload />
   <Font cssVariable="--font-geist-mono" />
 </head>
 <body>
-  <Frame status="Ready">
+  <Frame status="Ready" notebook={notebook} sections={sections}>
     <Notebook.Header slot="header">
       <a
-        href={`#${encodeURIComponent(sections[0]?.id ?? '')}`}
+        href={firstSection}
         aria-label={title}
         class="flex h-6 -skew-x-12 items-end gap-0.5 px-1 sm:h-7 [&>i]:w-1.5 [&>i]:rounded-full [&>i]:bg-primary sm:[&>i]:w-2"
       >
@@ -89,10 +97,21 @@ const registries = [
       </a>
       <Notebook.Heading>
         <Notebook.Title>
-          <span>{filename}</span>
+          <span>litetok-{notebook}.ipynb</span>
           <GitHubStar placement="title" />
         </Notebook.Title>
-        {sections.length > 0 && <SectionMenu sections={sections} aria-label="Notebook sections" />}
+        <div class="col-span-full row-start-2 flex items-center gap-2">
+          <nav aria-label="Notebooks" class="flex shrink-0 gap-1 border-r border-border pr-2 text-[13px] font-medium sm:text-sm">
+            {Object.entries(notebooks).map(([id, label]) => (
+              <a
+                href={id === notebook ? firstSection : `${base}${id}/`}
+                aria-current={id === notebook ? 'page' : undefined}
+                class="rounded-lg px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background sm:px-3 sm:py-1.5"
+              >{label}</a>
+            ))}
+          </nav>
+          {sections.length > 0 && <SectionMenu sections={sections} aria-label="Notebook sections" />}
+        </div>
       </Notebook.Heading>
       <Notebook.Actions className="min-h-8">
         <nav aria-label="Package registries" class="flex items-center md:gap-3">

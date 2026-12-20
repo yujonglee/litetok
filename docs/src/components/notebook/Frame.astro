@@ -7,17 +7,21 @@ import { NotebookRail, type TokenizerSummary } from './NotebookRail';
 import { NotebookStatusbar } from './NotebookStatusbar';
 import { NotebookToolbar } from './NotebookToolbar';
 import { Scratchpad } from './Scratchpad';
+import type { NotebookSection } from './SectionMenu.astro';
+import { readmeSections, type NotebookId } from './templates';
 
 // Compose the header and metadata with slots or props. The toolbar, rail, and
 // statusbar slots let consumers replace the default interactive controls.
 export type Props = Omit<ComponentProps<typeof Notebook.Root>, 'children'> & {
+  notebook: NotebookId;
+  sections: readonly NotebookSection[];
   /** Text at the end of the default status bar. */
   status?: string;
   /** Metadata strings shown centered in the default status bar. */
   metadata?: readonly string[];
 };
 
-const { status, metadata = [], ...props } = Astro.props;
+const { notebook, sections, status, metadata = [], ...props } = Astro.props;
 
 const mapeByName = new Map<string, number>([
   ...tokenizerReports.map((report) => [report.tokenizer, report.test.all.mape * 100] as const),
@@ -33,12 +37,12 @@ const tokenizers: readonly TokenizerSummary[] = modelSizes.map((model) => ({
 <Notebook.Root {...props}>
   <slot name="header" />
   <slot name="toolbar">
-    <NotebookToolbar client:load />
+    <NotebookToolbar client:load sections={notebook === 'readme' ? readmeSections : sections} />
   </slot>
 
   <Notebook.Body>
     <slot name="rail">
-      <NotebookRail client:load tokenizers={tokenizers} />
+      <NotebookRail client:load notebook={notebook} tokenizers={tokenizers} />
     </slot>
     <Notebook.Canvas tabIndex={0}>
       <Notebook.Content>

@@ -1,0 +1,53 @@
+---
+layout: ../layouts/Notebook.astro
+title: litetok data
+description: Download litetok benchmark results and package sizes, and inspect individual measurement rounds.
+notebook: data
+---
+
+import GitHubStar from '../components/GitHubStar.astro';
+import CodeFence from '../components/notebook/CodeFence.astro';
+import ProseCell from '../components/notebook/ProseCell.astro';
+import { datasetFiles } from '../components/notebook/templates';
+import { bench } from '../data/bench';
+
+<ProseCell id="downloads" data-nav="Downloads">
+
+<GitHubStar placement="content" />
+
+# Benchmark data<span class="text-primary">.</span>
+
+Download the JSON snapshots behind the README tables and charts.
+
+<ul>
+  {datasetFiles.map(file => (
+    <li><a href={file.href} download={file.name}>{file.name}</a> — {file.description}</li>
+  ))}
+</ul>
+
+</ProseCell>
+
+<ProseCell id="rounds" data-nav="Raw measurements">
+
+## Held-out passages by round
+
+Each round counts {bench.heldOut.requests} passages with {bench.tokenizer}. Filter by `varied` for the first pass or `replay` for a second pass over the same text. The README reports the median across {bench.protocol.rounds} rounds.
+
+</ProseCell>
+
+```ts cell id=rounds-table
+import { dataTable, fmt } from 'notebook';
+import { bench, engineLabels } from './data/bench';
+
+dataTable({
+  caption: 'CPU time and throughput by counter, pass and round',
+  data: bench.heldOut.samples,
+  columns: [
+    { label: 'counter', value: row => engineLabels[row.engine] },
+    { label: 'pass', value: 'case' },
+    'round',
+    { label: 'CPU ms/MB', value: 'cpuMsPerMB', format: fmt.fixed(2) },
+    { label: 'MB/s', value: 'mbPerSecond', format: fmt.fixed(2) },
+  ],
+});
+```
