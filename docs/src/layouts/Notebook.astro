@@ -5,7 +5,7 @@ import { ClientRouter } from 'astro:transitions';
 import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@litetok/notebook-react/hotkeys';
 import * as Notebook from '@litetok/notebook-react/notebook';
-import { siNpm, siPypi, siRust } from 'simple-icons';
+import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import GitHubStar from '../components/GitHubStar.astro';
 import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
@@ -30,10 +30,11 @@ const faviconSvg = `${base}favicon.svg`;
 const ogImagePath = `${base}favicon-256.png`;
 const ogImageUrl = Astro.site ? new URL(ogImagePath, Astro.site).href : ogImagePath;
 
-const registries = [
+const projectLinks = [
   { name: 'crates.io', href: 'https://crates.io/crates/litetok', icon: siRust },
   { name: 'PyPI', href: 'https://pypi.org/project/litetok/', icon: siPypi },
   { name: 'npm', href: 'https://www.npmjs.com/package/litetok', icon: siNpm },
+  { name: 'GitHub', href: 'https://github.com/yujonglee/litetok', icon: siGithub },
 ];
 ---
 <!doctype html>
@@ -103,11 +104,11 @@ const registries = [
         {sections.length > 0 && <SectionMenu sections={sections} aria-label="Notebook sections" />}
       </Notebook.Heading>
       <Notebook.Actions className="min-h-8">
-        <nav aria-label="Package registries" class="flex items-center md:gap-3">
-          {registries.map(registry => (
-            <a href={registry.href} class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground md:w-auto">
-              <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current"><path d={registry.icon.path} /></svg>
-              <span class="max-md:sr-only">{registry.name}</span>
+        <nav aria-label="Project links" class="flex items-center md:gap-3">
+          {projectLinks.map(({ name, href, icon }) => (
+            <a href={href} class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground md:w-auto">
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current"><path d={icon.path} /></svg>
+              <span class="max-md:sr-only">{name}</span>
             </a>
           ))}
         </nav>
