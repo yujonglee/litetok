@@ -132,7 +132,9 @@ export type DisplayRendererProps = {
 
 export function DisplayRenderer({ display, registry }: DisplayRendererProps) {
   const active = useDisplayRegistry(registry);
-  const Component = active[display.type] as DisplayComponent<Display> | undefined;
+  const Component = Object.hasOwn(active, display.type)
+    ? (active[display.type] as DisplayComponent<Display> | undefined)
+    : undefined;
   if (!Component) return <UnknownDisplay display={display} />;
   return <Component display={display} render={(child) => <DisplayRenderer display={child} registry={active} />} />;
 }
