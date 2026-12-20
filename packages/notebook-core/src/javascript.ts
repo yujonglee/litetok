@@ -7,10 +7,17 @@ import {
   type Statement,
 } from 'acorn';
 import { isDisplay, notebook } from './display.ts';
+import { fmt } from './format.ts';
 import type { Kernel, Output } from './kernel.ts';
 
 export type Module = Readonly<Record<string, unknown>>;
 export type Modules = Readonly<Record<string, Module>>;
+
+export interface KernelOptions {
+  readonly modules?: Modules;
+  readonly fetch?: typeof globalThis.fetch;
+  readonly notebook?: Module;
+}
 
 const AsyncFunction = (async () => {}).constructor as new (
   ...params: string[]
@@ -102,9 +109,50 @@ async function run(source: string, modules: Modules): Promise<readonly Output[]>
   }
 }
 
+function createPostJson(fetchFn: typeof globalThis.fetch) {
+  return async (url: string | URL, body: unknown): Promise<unknown> => {
+    const response = await fetchFn(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return response.json();
+  };
+}
+
+function isKernelOptions(value: Modules | KernelOptions): value is KernelOptions {
+  const keys = Object.keys(value);
+  if (keys.length === 0) return false;
+  if (!keys.every((key) => key === 'modules' || key === 'fetch' || key === 'notebook')) return false;
+  if ('fetch' in value && value.fetch !== undefined && typeof value.fetch !== 'function') return false;
+  return true;
+}
+
 // Runs JavaScript cells that may import only 'notebook' and the modules given here, keyed by
-// import specifier. With `fetch`, 'notebook' also exports it, so cells call it and not the network.
-export function javascriptKernel(modules: Modules, fetch?: typeof globalThis.fetch): Kernel {
-  const available = { notebook: fetch ? { ...notebook, fetch } : notebook, ...modules };
+// import specifier. With `fetch`, 'notebook' also exports `fetch` and `postJson`, so cells call
+// the consumer's router and never the network.
+export function javascriptKernel(options: KernelOptions): Kernel;
+export function javascriptKernel(modules: Modules, fetch?: typeof globalThis.fetch): Kernel;
+export function javascriptKernel(
+  modulesOrOptions: Modules | KernelOptions,
+  legacyFetch?: typeof globalThis.fetch,
+): Kernel {
+  const options: KernelOptions =
+    legacyFetch !== undefined
+      ? { modules: modulesOrOptions as Modules, fetch: legacyFetch }
+      : isKernelOptions(modulesOrOptions)
+        ? modulesOrOptions
+        : { modules: modulesOrOptions };
+  const fetchFn = options.fetch;
+  const builtinNotebook: Module = {
+    ...notebook,
+    fmt,
+    ...(fetchFn ? { fetch: fetchFn, postJson: createPostJson(fetchFn) } : {}),
+    ...options.notebook,
+  };
+  const available: Modules = {
+    ...options.modules,
+    notebook: builtinNotebook,
+  };
   return (source) => run(source, available);
 }

@@ -1,5 +1,4 @@
 import { javascriptKernel } from '@litetok/notebook-core';
-import * as format from '@litetok/notebook-core/format';
 import * as litetok from 'litetok/wasm';
 import * as bench from '../data/bench';
 import * as microbench from '../data/microbench';
@@ -16,7 +15,6 @@ const modules = {
   './data/models': models,
   './data/reports': reports,
   './data/size': size,
-  './lib/format': format,
 };
 
-export const kernel = javascriptKernel(modules, fetch);
+export const kernel = javascriptKernel({ modules, fetch });

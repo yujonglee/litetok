@@ -32,4 +32,17 @@ test('a kernel made without a fetch has none to import', async () => {
     outputs.map((output) => output.kind),
     ['error'],
   );
+  const postOutputs = await javascriptKernel({})(`import { postJson } from 'notebook';`);
+  assert.deepEqual(
+    postOutputs.map((output) => output.kind),
+    ['error'],
+  );
+});
+
+test('postJson posts JSON through the configured fetch router', async () => {
+  const run = javascriptKernel({ fetch });
+  const outputs = await run(`import { postJson } from 'notebook';
+const res = await postJson('${lengths}', { hello: 'world' });
+res.length;`);
+  assert.deepEqual(outputs, [{ kind: 'result', text: String(JSON.stringify({ hello: 'world' }).length) }]);
 });
