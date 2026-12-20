@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@12.30.1",
   "scripts": {
-    "readme": "node docs/scripts/readme.mjs"
+    "readme": "pnpm nx run litetok-docs:readme"
   },
   "dependencies": {
     "smol-toml": "catalog:",
