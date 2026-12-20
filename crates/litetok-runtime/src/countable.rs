@@ -14,58 +14,69 @@ pub trait Countable {
     fn texts(&self, each: &mut dyn FnMut(&str));
 
     /// Tokens added on top of the texts, such as chat message framing.
+    #[inline]
     fn overhead(&self) -> usize {
         0
     }
 }
 
 impl Countable for str {
+    #[inline]
     fn texts(&self, each: &mut dyn FnMut(&str)) {
         each(self)
     }
 }
 
 impl Countable for String {
+    #[inline]
     fn texts(&self, each: &mut dyn FnMut(&str)) {
         each(self)
     }
 }
 
 impl<T: Countable + ?Sized> Countable for &T {
+    #[inline]
     fn texts(&self, each: &mut dyn FnMut(&str)) {
         (**self).texts(each)
     }
 
+    #[inline]
     fn overhead(&self) -> usize {
         (**self).overhead()
     }
 }
 
 impl<T: Countable> Countable for [T] {
+    #[inline]
     fn texts(&self, each: &mut dyn FnMut(&str)) {
         self.iter().for_each(|item| item.texts(each))
     }
 
+    #[inline]
     fn overhead(&self) -> usize {
         self.iter().map(Countable::overhead).sum()
     }
 }
 
 impl<T: Countable, const N: usize> Countable for [T; N] {
+    #[inline]
     fn texts(&self, each: &mut dyn FnMut(&str)) {
         self.as_slice().texts(each)
     }
 
+    #[inline]
     fn overhead(&self) -> usize {
         self.as_slice().overhead()
     }
 }
 
 impl<T: Countable> Countable for Vec<T> {
+    #[inline]
     fn texts(&self, each: &mut dyn FnMut(&str)) {
         self.as_slice().texts(each)
     }
 
+    #[inline]
     fn overhead(&self) -> usize {
         self.as_slice().overhead()
     }
@@ -118,6 +129,7 @@ pub struct Messages<'a> {
 }
 
 impl Countable for Messages<'_> {
+    #[inline]
     fn texts(&self, each: &mut dyn FnMut(&str)) {
         for message in self.messages {
             each(message.role);
@@ -128,8 +140,13 @@ impl Countable for Messages<'_> {
         }
     }
 
+    #[inline]
     fn overhead(&self) -> usize {
-        let names = self.messages.iter().filter(|m| m.name.is_some()).count();
+        let names = if self.framing.per_name == 0 {
+            0
+        } else {
+            self.messages.iter().filter(|m| m.name.is_some()).count()
+        };
         self.framing.per_message * self.messages.len()
             + self.framing.per_name * names
             + self.framing.reply
