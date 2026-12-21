@@ -4,6 +4,7 @@ import { Font } from 'astro:assets';
 import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@litetok/notebook-react/hotkeys';
 import * as Notebook from '@litetok/notebook-react/notebook';
+import { NotebookShare } from '@litetok/notebook-react/share';
 import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import { Star } from 'lucide-react';
 import ThemeManager from '../components/ThemeManager.astro';
@@ -110,6 +111,11 @@ const projectLinks = [
           ))}
         </nav>
         <ThemeToggle />
+        <NotebookShare
+          client:load
+          notebookName={`${title}.ipynb`}
+          owner={{ name: 'yujonglee', subtitle: 'github.com/yujonglee/litetok', initials: 'Y' }}
+        />
       </Notebook.Actions>
     </Notebook.Header>
 
