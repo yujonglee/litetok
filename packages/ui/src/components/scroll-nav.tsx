@@ -313,7 +313,20 @@ export function useScrollSpy({
     }
 
     const onPageShow = () => syncFromHash(true)
-    const onHashChange = () => syncFromHash(false)
+    const onHashChange = (event: HashChangeEvent) => {
+      if (location.hash) {
+        syncFromHash(false)
+        return
+      }
+      // The router restores window scroll, but our sections scroll inside
+      // their own container. Handle Back from a section to the page root.
+      const previous = new URL(event.oldURL).hash
+      if (currentIds.some((id) => `#${encodeURIComponent(id)}` === previous)) {
+        clearLock()
+        container.scrollTo({ top: 0, behavior: "instant" })
+        setValue(currentIds[0])
+      }
+    }
 
     if (document.readyState === "complete") onPageShow()
     else window.addEventListener("pageshow", onPageShow, { once: true })
