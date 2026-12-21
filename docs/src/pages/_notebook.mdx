@@ -143,7 +143,7 @@ where $\sigma_j^{(t)} = \sqrt{\sum_i \alpha_i^{(t)} x_{ij}^2 \big/ \sum_i \alpha
 
 <ProseCell id="accuracy">
 
-### Accuracy compared with `len(text) / 4`
+### <span id="still-using-lentext--4">Accuracy compared with `len(text) / 4`</span>
 
 <ul>
   <li><strong>{bench.tokenizer} error (MAPE)</strong>: <strong>{number(100 * selectedReport.test.all.mape, 2)}%</strong> with stopdividingbyfour vs <strong>{number(100 * selectedReport.test_chars_per_4.all.mape, 2)}%</strong> with <code>chars ÷ 4</code> on held-out text.</li>
@@ -321,7 +321,7 @@ display(
 
 ## Size
 
-### Model weights (104 bytes per tokenizer)
+### <span id="104-bytes-per-tokenizer">Model weights (104 bytes per tokenizer)</span>
 
 - **Per model**: 26 uncompressed float weights, no shared lookup table.
 - **Total**: all {modelSizes.length} bundled models take **{number(totalModelBytes)} B** (runtime code and binary overhead excluded).
