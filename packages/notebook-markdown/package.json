@@ -5,15 +5,18 @@
   "exports": {
     "./code-fence": "./src/code-fence.ts",
     "./code-fences": "./src/code-fences.ts",
-    "./highlight": "./src/highlight.ts"
+    "./highlight": "./src/highlight.ts",
+    "./math": "./src/math.ts"
   },
   "dependencies": {
     "@litetok/notebook-core": "workspace:*",
     "@shikijs/langs": "^4.6.1",
+    "katex": "^0.19.1",
     "satteri": "^0.11.7",
     "shiki": "^4.6.1"
   },
   "devDependencies": {
+    "@types/katex": "^0.16.8",
     "typescript": "catalog:"
   }
 }

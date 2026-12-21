@@ -8,6 +8,7 @@ import { byteLimit, fileSize, number } from '@litetok/notebook-core/format';
 import CodeFence from '../components/notebook/CodeFence.astro';
 import ContentCell from '../components/notebook/ContentCell.astro';
 import EstimateDiagram from '../components/notebook/EstimateDiagram.astro';
+import OpenAIDocsExcerpt from '../components/notebook/OpenAIDocsExcerpt.astro';
 import ProseCell from '../components/notebook/ProseCell.astro';
 import { Quickstart } from '../components/notebook/Quickstart';
 import { bench, cheapestExactPassage, firstPassAtCacheSize, passages, peakLoad } from '../data/bench';
@@ -100,8 +101,11 @@ table({
 
 ## One scan, 26 features, 104 bytes
 
-- **Offline training**: exact tokenizers label real text; litetok fits 26 float weights to those counts.
-- **Runtime**: select the tokenizer's 104-byte weight vector, scan UTF-8 once, and return a single dot product.
+- **Runtime**: one UTF-8 scan extracts a feature vector $\phi(s) \in \mathbb{R}^{26}$—an intercept ($\phi_0 = 1$), 17 character and script counts, and 8 run/transition counts—then takes a single dot product with the tokenizer's 26 `f32` weights $\mathbf{w} \in \mathbb{R}^{26}$ ($26 \times 4 = 104\text{ B}$).
+
+$$
+\hat{y}(s) = \begin{cases} 0 & s = \varepsilon \\ \operatorname{clamp}\!\left(\left\lfloor \mathbf{w}^\top \phi(s) + \tfrac{1}{2} \right\rfloor,\, 1,\, 2^{31}-1\right) & s \neq \varepsilon \end{cases}
+$$
 
 </ProseCell>
 
@@ -109,6 +113,30 @@ table({
   <div class="sm:hidden"><EstimateDiagram columns={2} /></div>
   <div class="max-sm:hidden"><EstimateDiagram columns={4} /></div>
 </ContentCell>
+
+<ProseCell id="training">
+
+### Offline training (IRLS for MAPE)
+
+Exact tokenizers label a multilingual training corpus with true counts $y_i$. Because the model is linear with 26 weights, litetok minimizes training MAPE directly—no gradient descent or ML framework:
+
+$$
+\min_{\mathbf{w} \in \mathbb{R}^{26}} \sum_{i=1}^{n} \frac{|y_i - \mathbf{x}_i^\top \mathbf{w}|}{s_i}, \qquad s_i = \max(1, y_i)
+$$
+
+The trainer solves this deterministically via $60$ rounds of Iteratively Reweighted Least Squares (IRLS). Each step updates sample weights with a $5\%$ residual floor and solves a column-RMS-scaled weighted ridge system ($\lambda = 0.01$, intercept $w_0$ unpenalized):
+
+$$
+\alpha_i^{(t)} = \frac{1}{s_i \cdot \max\!\left(|y_i - \mathbf{x}_i^\top \mathbf{w}^{(t-1)}|,\; 0.05\,s_i\right)}
+$$
+
+$$
+\mathbf{w}^{(t)} = \arg\min_{\mathbf{w} \in \mathbb{R}^{26}} \sum_{i=1}^{n} \alpha_i^{(t)} \bigl(y_i - \mathbf{x}_i^\top \mathbf{w}\bigr)^2 + \lambda \sum_{j=1}^{25} \bigl(\sigma_j^{(t)} w_j\bigr)^2
+$$
+
+where $\sigma_j^{(t)} = \sqrt{\sum_i \alpha_i^{(t)} x_{ij}^2 \big/ \sum_i \alpha_i^{(t)}}$ is the weighted RMS of feature $j$. Each round is an exact $26 \times 26$ linear solve; the fitted weights are stored as `f32` ($104\text{ B}$).
+
+</ProseCell>
 
 <ProseCell id="accuracy">
 
@@ -124,6 +152,10 @@ table({
 </ul>
 
 </ProseCell>
+
+<ContentCell id="openai-docs-ref" body={{ variant: 'bare' }}>
+  <OpenAIDocsExcerpt />
+</ContentCell>
 
 ```ts cell id=accuracy-table
 import { fmt, table } from 'notebook';

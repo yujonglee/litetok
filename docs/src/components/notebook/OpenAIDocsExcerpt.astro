@@ -1,0 +1,154 @@
+---
+import { ArrowUpRight, Check, Copy } from 'lucide-react';
+
+const sourceUrl =
+  'https://developers.openai.com/api/docs/guides/token-counting#:~:text=estimates%20like%20characters%20/%204%20are%20inaccurate';
+const displayPath = 'developers.openai.com/api/docs/guides/token-counting';
+const referenceText = [
+  '> **Why use the token counting API?**',
+  '>',
+  '> Local tokenizers like tiktoken work for plain text, but they have limitations:',
+  '>',
+  '> - **Images and files** are not supported—estimates like `characters / 4` are inaccurate',
+  '> - **Tools and schemas** add tokens that are hard to count locally',
+  '> - **Model-specific behavior** can change tokenization (for example, reasoning, caching)',
+  '>',
+  `> — OpenAI Developers, Token counting (${sourceUrl})`,
+].join('\n');
+---
+
+<openai-docs-excerpt data-copy-text={referenceText} class="block">
+  <figure
+    data-slot="openai-docs-excerpt"
+    class="overflow-hidden rounded-lg border border-[#e5e5e5] bg-[#ffffff] text-[#0d0d0d] dark:border-[#262626] dark:bg-[#0a0a0a] dark:text-[#f5f5f5]"
+  >
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e5e5] bg-[#fafafa] px-4 py-2.5 text-xs dark:border-[#262626] dark:bg-[#111111]"
+    >
+      <a
+        href={sourceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="group inline-flex items-center gap-1.5 font-medium text-[#0d0d0d] no-underline hover:underline dark:text-[#f5f5f5]"
+      >
+        <span class="font-semibold tracking-tight">OpenAI Developers</span>
+        <span aria-hidden="true" class="text-[#737373]">/</span>
+        <span class="text-[#525252] group-hover:text-[#0d0d0d] dark:text-[#a3a3a3] dark:group-hover:text-[#f5f5f5]">
+          Token counting
+        </span>
+        <ArrowUpRight
+          aria-hidden="true"
+          className="size-3.5 text-[#737373] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#0d0d0d] dark:group-hover:text-[#f5f5f5]"
+        />
+      </a>
+    </div>
+
+    <blockquote cite={sourceUrl} class="px-5 py-4 text-[14.5px] leading-relaxed sm:px-6 sm:py-5 sm:text-[15px]">
+      <p class="font-sans text-[18px] leading-snug font-semibold tracking-[-0.015em] text-[#0d0d0d] sm:text-[20px] dark:text-[#f5f5f5]">
+        Why use the token counting API?
+      </p>
+      <p class="mt-2.5 text-[#374151] dark:text-[#d4d4d4]">
+        Local tokenizers like{' '}
+        <a
+          href="https://github.com/openai/tiktoken"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-[#0d0d0d] underline decoration-current/50 underline-offset-4 hover:decoration-current dark:text-[#f5f5f5]"
+        >
+          tiktoken
+        </a>{' '}
+        work for plain text, but they have limitations:
+      </p>
+      <ul class="mt-3 list-disc space-y-2 pl-5 text-[#374151] marker:text-[#737373] dark:text-[#d4d4d4] dark:marker:text-[#737373]">
+        <li>
+          <strong class="font-semibold text-[#0d0d0d] dark:text-[#f5f5f5]">Images and files</strong> are not
+          supported—<mark
+            class="rounded-[3px] bg-[#2563eb]/18 px-1 py-0.5 text-[#0d0d0d] dark:bg-[#3b82f6]/35 dark:text-[#f5f5f5]"
+            >estimates like{' '}
+            <code
+              class="rounded-md border border-black/12 bg-black/5 px-1.5 py-0.5 font-mono text-[0.86em] text-[#0d0d0d] dark:border-white/15 dark:bg-white/10 dark:text-[#f5f5f5]"
+              >characters / 4</code
+            >{' '}
+            are inaccurate</mark
+          >
+        </li>
+        <li>
+          <strong class="font-semibold text-[#0d0d0d] dark:text-[#f5f5f5]">Tools and schemas</strong> add tokens that
+          are hard to count locally
+        </li>
+        <li>
+          <strong class="font-semibold text-[#0d0d0d] dark:text-[#f5f5f5]">Model-specific behavior</strong> can change
+          tokenization (for example, reasoning, caching)
+        </li>
+      </ul>
+    </blockquote>
+
+    <figcaption
+      class="flex flex-wrap items-center justify-between gap-2 border-t border-[#e5e5e5] bg-[#fafafa] px-4 py-2 text-xs dark:border-[#262626] dark:bg-[#111111]"
+    >
+      <a
+        href={sourceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex min-w-0 items-center gap-1 truncate font-mono text-[11.5px] text-[#525252] no-underline hover:text-[#0d0d0d] hover:underline dark:text-[#a3a3a3] dark:hover:text-[#f5f5f5]"
+      >
+        <span class="truncate">{displayPath}</span>
+        <ArrowUpRight aria-hidden="true" className="size-3 shrink-0" />
+      </a>
+      <button
+        type="button"
+        data-copy-ref
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#d4d4d4] bg-[#ffffff] px-2.5 py-1 font-sans text-xs font-medium text-[#0d0d0d] transition-colors hover:bg-[#f5f5f5] dark:border-[#333333] dark:bg-[#f5f5f5] dark:text-[#0a0a0a] dark:hover:bg-[#e5e5e5]"
+      >
+        <span data-icon-copy class="inline-flex items-center"><Copy aria-hidden="true" className="size-3.5" /></span>
+        <span data-icon-check class="hidden items-center"><Check aria-hidden="true" className="size-3.5" /></span>
+        <span data-copy-label>Copy reference</span>
+      </button>
+    </figcaption>
+  </figure>
+</openai-docs-excerpt>
+
+<script is:inline>
+  if (!customElements.get('openai-docs-excerpt')) {
+    customElements.define(
+      'openai-docs-excerpt',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.button = this.querySelector('button[data-copy-ref]');
+          this.label = this.querySelector('[data-copy-label]');
+          this.copyIcon = this.querySelector('[data-icon-copy]');
+          this.checkIcon = this.querySelector('[data-icon-check]');
+          this.onClick = () => this.copy();
+          this.button?.addEventListener('click', this.onClick);
+        }
+
+        disconnectedCallback() {
+          this.button?.removeEventListener('click', this.onClick);
+          if (this.timer) window.clearTimeout(this.timer);
+        }
+
+        async copy() {
+          const text = this.getAttribute('data-copy-text') || '';
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            return;
+          }
+          if (this.label) this.label.textContent = 'Copied';
+          this.copyIcon?.classList.add('hidden');
+          this.copyIcon?.classList.remove('inline-flex');
+          this.checkIcon?.classList.remove('hidden');
+          this.checkIcon?.classList.add('inline-flex');
+          if (this.timer) window.clearTimeout(this.timer);
+          this.timer = window.setTimeout(() => {
+            if (this.label) this.label.textContent = 'Copy reference';
+            this.copyIcon?.classList.remove('hidden');
+            this.copyIcon?.classList.add('inline-flex');
+            this.checkIcon?.classList.add('hidden');
+            this.checkIcon?.classList.remove('inline-flex');
+          }, 1800);
+        }
+      },
+    );
+  }
+</script>

@@ -33,6 +33,7 @@
     "@tailwindcss/vite": "catalog:",
     "astro": "^7.5.2",
     "astro-seo": "^1.2.0",
+    "katex": "^0.19.1",
     "litetok": "workspace:*",
     "lucide-react": "catalog:",
     "motion": "catalog:",
