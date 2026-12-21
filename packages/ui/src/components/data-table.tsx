@@ -14,6 +14,7 @@ import {
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table"
+import { focusRing } from "../lib/styles"
 import { cn } from "../lib/utils"
 import {
   ArrowDown,
@@ -43,7 +44,10 @@ import {
   TableRow,
 } from "./table"
 
-export type DataTableProps<TData, TValue = unknown> = {
+export type DataTableProps<TData, TValue = unknown> = Omit<
+  React.ComponentProps<"div">,
+  "children"
+> & {
   columns: ColumnDef<TData, TValue>[]
   data: TData[]
   caption?: string
@@ -55,7 +59,6 @@ export type DataTableProps<TData, TValue = unknown> = {
   pageSize?: number
   emptyMessage?: string
   firstColumnAsRowHeader?: boolean
-  className?: string
   tableClassName?: string
   headerCellClassName?: string
   cellClassName?: string
@@ -77,6 +80,7 @@ function DataTable<TData, TValue = unknown>({
   tableClassName,
   headerCellClassName,
   cellClassName,
+  ...props
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [globalFilter, setGlobalFilter] = React.useState("")
@@ -147,14 +151,18 @@ function DataTable<TData, TValue = unknown>({
     <div
       data-slot="data-table"
       className={cn("flex flex-col gap-2", className)}
+      {...props}
     >
       {showToolbar && (
         <div
           data-slot="data-table-toolbar"
           className="flex flex-wrap items-center justify-between gap-2"
         >
-          {filterable ? (
-            <div className="relative w-full max-w-xs">
+          {filterable && (
+            <div
+              data-slot="data-table-filter"
+              className="relative w-full max-w-xs"
+            >
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -170,13 +178,16 @@ function DataTable<TData, TValue = unknown>({
                 className="h-7 pl-8 font-mono text-xs"
               />
             </div>
-          ) : (
-            <div />
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             {filterable && (
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span
+                data-slot="data-table-count"
+                aria-live="polite"
+                aria-atomic="true"
+                className="font-mono text-[11px] text-muted-foreground"
+              >
                 {filteredRowCount === totalRowCount
                   ? `${totalRowCount} rows`
                   : `${filteredRowCount} of ${totalRowCount} rows`}
@@ -185,6 +196,7 @@ function DataTable<TData, TValue = unknown>({
             {hideableColumns.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger
+                  data-slot="data-table-column-toggle"
                   render={
                     <Button
                       size="xs"
@@ -226,29 +238,40 @@ function DataTable<TData, TValue = unknown>({
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header, colIndex) => {
+              {headerGroup.headers.map((header) => {
                 const canSort = sortable && header.column.getCanSort()
                 const sorted = canSort ? header.column.getIsSorted() : false
+                const alignRight =
+                  (
+                    header.column.columnDef.meta as
+                      | { align?: "left" | "right" }
+                      | undefined
+                  )?.align === "right"
                 return (
                   <TableHead
                     key={header.id}
                     scope="col"
                     aria-sort={
-                      sorted === "asc"
-                        ? "ascending"
-                        : sorted === "desc"
-                          ? "descending"
-                          : undefined
+                      !canSort
+                        ? undefined
+                        : sorted === "asc"
+                          ? "ascending"
+                          : sorted === "desc"
+                            ? "descending"
+                            : "none"
                     }
                     className={headerCellClassName}
                   >
                     {header.isPlaceholder ? null : canSort ? (
                       <button
                         type="button"
+                        data-slot="data-table-sort-trigger"
+                        data-state={sorted || "none"}
                         onClick={header.column.getToggleSortingHandler()}
                         className={cn(
-                          "inline-flex cursor-pointer items-center gap-1 transition-colors hover:text-foreground",
-                          colIndex > 0 && "flex-row-reverse",
+                          "inline-flex cursor-pointer items-center gap-1 rounded-sm transition-colors hover:text-foreground",
+                          focusRing,
+                          alignRight && "flex-row-reverse",
                           sorted && "text-foreground"
                         )}
                       >
@@ -285,6 +308,7 @@ function DataTable<TData, TValue = unknown>({
           {rows.length === 0 ? (
             <TableRow>
               <TableCell
+                data-slot="data-table-empty"
                 colSpan={visibleColumnCount}
                 className="py-4 text-center text-xs text-muted-foreground"
               >
@@ -322,11 +346,12 @@ function DataTable<TData, TValue = unknown>({
       </Table>
 
       {pageSize && pageCount > 1 && (
-        <div
+        <nav
           data-slot="data-table-pagination"
+          aria-label="Table pagination"
           className="flex items-center justify-between gap-2 border-t border-border pt-2 font-mono text-[11px] text-muted-foreground"
         >
-          <span>
+          <span aria-live="polite" aria-atomic="true">
             {currentPageIndex * pageSize + 1}–
             {Math.min((currentPageIndex + 1) * pageSize, filteredRowCount)} of{" "}
             {filteredRowCount}
@@ -335,6 +360,7 @@ function DataTable<TData, TValue = unknown>({
             <Button
               size="xs"
               variant="ghost"
+              aria-label="Previous page"
               disabled={!table.getCanPreviousPage()}
               onClick={() => table.previousPage()}
             >
@@ -344,6 +370,7 @@ function DataTable<TData, TValue = unknown>({
             <Button
               size="xs"
               variant="ghost"
+              aria-label="Next page"
               disabled={!table.getCanNextPage()}
               onClick={() => table.nextPage()}
             >
@@ -351,7 +378,7 @@ function DataTable<TData, TValue = unknown>({
               <ChevronRight aria-hidden="true" className="size-3.5" />
             </Button>
           </div>
-        </div>
+        </nav>
       )}
     </div>
   )
