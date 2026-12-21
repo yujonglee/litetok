@@ -5,6 +5,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  DialogTrigger,
 } from '@stopdividingbyfour/ui/components/dialog';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
@@ -119,25 +120,26 @@ export function Share({ worker, className }: { worker: string; className?: strin
     >
       <TooltipProvider delay={200}>
         <Tooltip>
-          <TooltipTrigger
+          <DialogTrigger
             render={
-              <Button
-                type="button"
-                data-slot="notebook-share-button"
-                aria-label="Share token estimate"
-                aria-haspopup="dialog"
-                aria-expanded={open}
-                onClick={() => setOpen(true)}
-                className={cn(
-                  'h-7 shrink-0 gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium max-[480px]:size-7 max-[480px]:px-0 sm:h-10 sm:gap-2 sm:px-4 sm:text-sm',
-                  className,
-                )}
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    data-slot="notebook-share-button"
+                    aria-label="Share token estimate"
+                    className={cn(
+                      'h-7 shrink-0 gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium max-[480px]:size-7 max-[480px]:px-0 sm:h-10 sm:gap-2 sm:px-4 sm:text-sm',
+                      className,
+                    )}
+                  />
+                }
               />
             }
           >
             <Share2 aria-hidden="true" className="size-3.5 sm:size-4" />
             <span className="max-[480px]:sr-only">Share</span>
-          </TooltipTrigger>
+          </DialogTrigger>
           <TooltipContent side="bottom" sideOffset={6}>
             Share token estimate
           </TooltipContent>

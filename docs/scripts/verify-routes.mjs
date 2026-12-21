@@ -62,6 +62,14 @@ try {
   for (const route of ['', 'md', 'mdx', 'og.png']) {
     const res = await fetchWithRetry(`${preview}/${route}`);
     assert.equal(res.status, 200, `GET ${preview}/${route} failed with ${res.status}`);
+    if (route === '') {
+      assert.equal(res.headers.get('cache-control'), 'no-store', `GET ${preview}/ must set Cache-Control: no-store`);
+      assert.equal(
+        res.headers.get('cloudflare-cdn-cache-control'),
+        'public, max-age=300',
+        `GET ${preview}/ must set Cloudflare-CDN-Cache-Control: public, max-age=300`,
+      );
+    }
     const body = Buffer.from(await res.arrayBuffer());
     await writeFile(join(outDir, route || 'index.html'), body);
   }
@@ -93,6 +101,12 @@ try {
 
   const sharePageRes = await fetch(`${preview}/s/${id}`);
   assert.equal(sharePageRes.status, 200, `GET /s/${id} failed with ${sharePageRes.status}`);
+  assert.equal(sharePageRes.headers.get('cache-control'), 'no-store', `GET /s/${id} must set Cache-Control: no-store`);
+  assert.equal(
+    sharePageRes.headers.get('cloudflare-cdn-cache-control'),
+    'public, max-age=300',
+    `GET /s/${id} must set Cloudflare-CDN-Cache-Control: public, max-age=300`,
+  );
   const shareHtml = await sharePageRes.text();
   assert.ok(shareHtml.includes('&lt;script&gt;example&lt;/script&gt;'), 'share HTML did not escape script tag');
   assert.ok(shareHtml.includes('o200k_base'), 'share HTML missing selected tokenizer');
@@ -104,7 +118,25 @@ try {
 
   const shareOgRes = await fetch(`${preview}/s/${id}/og.png`);
   assert.equal(shareOgRes.status, 200, `GET /s/${id}/og.png failed with ${shareOgRes.status}`);
+  assert.equal(
+    shareOgRes.headers.get('cloudflare-cdn-cache-control'),
+    'public, max-age=86400',
+    `GET /s/${id}/og.png must set Cloudflare-CDN-Cache-Control: public, max-age=86400`,
+  );
   assertPng1200x630(Buffer.from(await shareOgRes.arrayBuffer()), `/s/${id}/og.png`);
+
+  const missingShareRes = await fetch(`${preview}/s/nonexistent`);
+  assert.equal(missingShareRes.status, 404, `GET /s/nonexistent failed with ${missingShareRes.status}`);
+  assert.equal(
+    missingShareRes.headers.get('cache-control'),
+    'no-store',
+    'GET /s/nonexistent must set Cache-Control: no-store',
+  );
+  assert.equal(
+    missingShareRes.headers.get('cloudflare-cdn-cache-control'),
+    'no-store',
+    'GET /s/nonexistent must set Cloudflare-CDN-Cache-Control: no-store',
+  );
 
   console.log(`Verified Worker routes at ${preview}${exportDir ? ` and exported Pages mirror to ${exportDir}` : ''}`);
 } finally {
