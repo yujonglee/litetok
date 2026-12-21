@@ -3,6 +3,7 @@
   "defaultBase": "main",
   "plugins": [
     "./tools/cargo.mts",
+    "./tools/cloudflare.mts",
     {
       "plugin": "@nx/js/typescript",
       "include": ["packages/**/*"],

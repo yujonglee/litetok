@@ -6,7 +6,9 @@
   "implicitDependencies": ["litetok-registry"],
   "targets": {
     "build": {
-      "dependsOn": ["^build:wasm"],
+      "command": "astro build",
+      "options": { "cwd": "{projectRoot}" },
+      "dependsOn": ["^build:wasm", "cf-types"],
       "cache": true,
       "inputs": [
         "production",
@@ -18,8 +20,25 @@
       ],
       "outputs": ["{projectRoot}/.cloudflare/output", "{projectRoot}/dist"]
     },
+    "build-pages": {
+      "command": "astro build --site \"${PAGES_SITE:-https://yujonglee.github.io}\" --base \"${PAGES_BASE:-/litetok}\"",
+      "options": { "cwd": "{projectRoot}" },
+      "dependsOn": ["^build:wasm", "cf-types"],
+      "cache": true,
+      "inputs": [
+        "production",
+        "^production",
+        "jsRuntime",
+        { "env": "NODE_ENV" },
+        { "env": "PUBLIC_PLAUSIBLE_SCRIPT_URL" },
+        { "env": "PAGES_SITE" },
+        { "env": "PAGES_BASE" },
+        { "dependentTasksOutputFiles": "**/*" }
+      ],
+      "outputs": ["{projectRoot}/.cloudflare/output", "{projectRoot}/dist"]
+    },
     "typecheck": {
-      "dependsOn": ["^typecheck", "^build:wasm"],
+      "dependsOn": ["^typecheck", "^build:wasm", "cf-types"],
       "inputs": [
         "default",
         "^production",
@@ -32,11 +51,10 @@
       "dependsOn": ["^build:wasm"],
       "inputs": ["default", "^production", "jsRuntime", { "dependentTasksOutputFiles": "**/*" }]
     },
-    "migrate-local": { "cache": false },
     "dev": {
       "command": "astro dev",
       "options": { "cwd": "{projectRoot}" },
-      "dependsOn": ["^build:wasm", "migrate-local"],
+      "dependsOn": ["^build:wasm", "cf-types", "migrate-local"],
       "continuous": true
     },
     "preview": {
@@ -50,6 +68,18 @@
       "options": { "cwd": "{projectRoot}" },
       "dependsOn": ["migrate-local"],
       "continuous": true
+    },
+    "preview-pages": {
+      "command": "astro preview --host 127.0.0.1 --port 4321 --base \"${PAGES_BASE:-/litetok}\"",
+      "options": { "cwd": "{projectRoot}" },
+      "dependsOn": ["build-pages", "migrate-local"],
+      "continuous": true
+    },
+    "verify-routes": {
+      "command": "node scripts/verify-routes.mjs",
+      "options": { "cwd": "{projectRoot}" },
+      "dependsOn": ["preview-pages"],
+      "cache": false
     },
     "bench": { "outputs": ["{projectRoot}/data/bench.json"] },
     "microbench": { "outputs": ["{projectRoot}/data/microbench.json"] },

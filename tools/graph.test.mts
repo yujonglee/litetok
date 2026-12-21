@@ -129,3 +129,15 @@ test('workflow selectors each identify a single project at the expected root', (
     )
   }
 })
+
+test('cloudflare plugin infers Worker and D1 targets for litetok-docs', () => {
+  const project = nxJson<{ targets: Record<string, { executor?: string; options?: { command?: string } }> }>(
+    'show',
+    'project',
+    'litetok-docs',
+  )
+  for (const target of ['cf-types', 'migrate', 'migrate-local', 'verify-worker', 'deploy']) {
+    assert(project.targets[target], `expected inferred target litetok-docs:${target}`)
+    assert.equal(project.targets[target].executor, 'nx:run-commands', target)
+  }
+})
