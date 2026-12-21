@@ -1,9 +1,0 @@
----
-import { shares } from '../../lib/share-store';
-import Notebook from '../index.mdx';
-
-const share = await shares.get(Astro.params.id!);
-if (!share) return new Response('Snapshot not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
-Astro.locals.share = share;
----
-<Notebook />

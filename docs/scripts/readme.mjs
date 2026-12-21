@@ -12,7 +12,7 @@ const { values } = parseArgs({
 const base = new URL(values['base-url']);
 if (!base.pathname.endsWith('/')) base.pathname += '/';
 
-const page = new URL('../src/pages/index.mdx', import.meta.url);
+const page = new URL('../src/pages/_notebook.mdx', import.meta.url);
 const { content, frontmatter } = parseFrontmatter(await readFile(page, 'utf8'));
 // Use the notebook menu's labels and permalinks, including heading fallbacks.
 const renderer = await satteri({ mdastPlugins: [notebookSections] }).createMdxRenderer({ syntaxHighlight: false }, {});

@@ -1,4 +1,4 @@
-import fences from '../pages/index.mdx?fences';
+import fences from '../pages/_notebook.mdx?fences';
 
 export const notebookCells: Record<string, string> = {};
 for (const fence of fences.values()) {

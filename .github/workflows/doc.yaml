@@ -62,8 +62,8 @@ jobs:
           file pages/og.png | grep -Fq 'PNG image data, 1200 x 630'
           test ! -e pages/readme
           test ! -e pages/data
-          cmp docs/src/pages/index.mdx pages/md
-          cmp docs/src/pages/index.mdx pages/mdx
+          cmp docs/src/pages/_notebook.mdx pages/md
+          cmp docs/src/pages/_notebook.mdx pages/mdx
           preview="http://127.0.0.1:4321$base"
           id=$(curl -fsS -H 'Content-Type: application/json' -d '{"edits":{"load-table":"<script>example</script>"},"locale":"en"}' "$preview/api/shares" | jq -er .id)
           curl -fsS "$preview/s/$id" -o "$RUNNER_TEMP/share.html"

@@ -2,6 +2,7 @@
 
 declare namespace Cloudflare {
   interface Env {
+    ASSETS: Fetcher;
     SHARES: D1Database;
     SHARE_WRITES: RateLimit;
   }
@@ -9,7 +10,7 @@ declare namespace Cloudflare {
 
 declare namespace App {
   interface Locals {
-    share?: import('./lib/shares').Share;
+    readOnly?: boolean;
   }
 }
 
