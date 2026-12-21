@@ -43,6 +43,7 @@ describe('docs Worker routes', () => {
 
     const html = await res.text();
     expect(html).toContain('data-slot="notebook-canvas"');
+    expect(html).toContain('data-slot="try-estimator"');
     expect(html).toContain(`property="og:image" content="${site}/og.png"`);
   });
 
@@ -98,15 +99,29 @@ describe('docs Worker routes', () => {
     expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('no-store');
   });
 
-  it('rejects cross-origin POST /api/shares requests', async () => {
-    const res = await fetch(`${preview}/api/shares`, {
+  it('renders an on-demand 1200x630 Open Graph PNG preview without storing a share', async () => {
+    const res = await fetch(`${preview}/api/shares/og.png`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: 'https://example.com',
-      },
-      body: JSON.stringify({ text: 'hello', tokenizer: 'o200k_base', locale: 'en' }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'こんにちは世界！', tokenizer: 'o200k_base', locale: 'en' }),
     });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/png');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expectPng1200x630(Buffer.from(await res.arrayBuffer()));
+  });
+
+  it('rejects cross-origin POST /api/shares and /api/shares/og.png requests', async () => {
+    for (const path of ['/api/shares', '/api/shares/og.png']) {
+      const res = await fetch(`${preview}${path}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://example.com',
+        },
+        body: JSON.stringify({ text: 'hello', tokenizer: 'o200k_base', locale: 'en' }),
+      });
+      expect(res.status).toBe(403);
+    }
   });
 });
