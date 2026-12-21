@@ -53,7 +53,7 @@ export function Menu({ className, ...props }: ComponentProps<'nav'>) {
         frameRadius,
         'col-span-full row-start-2 flex gap-1 scroll-px-1 overflow-x-auto bg-toolbar p-1 text-[13px]/4 font-medium whitespace-nowrap [scrollbar-width:none] sm:text-sm',
         '[&_a]:relative [&_a]:rounded-full [&_a]:px-2.5 [&_a]:py-1 sm:[&_a]:px-3 sm:[&_a]:py-1.5 [&_a:focus-visible]:-outline-offset-2',
-        '[&_a:hover]:bg-foreground/10 [&_a[aria-current=location]]:bg-primary/15 [&_a[aria-current=location]]:text-primary',
+        '[&_a:not([aria-current]):hover]:bg-foreground/10 [&_a[aria-current=location]]:text-primary',
         className,
       )}
       {...props}
