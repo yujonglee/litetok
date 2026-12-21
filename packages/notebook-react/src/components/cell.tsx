@@ -5,7 +5,9 @@ import type { HTMLMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';
 import type { ComponentProps } from 'react';
 
-export function Root({ className, ...props }: ComponentProps<'section'>) {
+export type CellRootProps = ComponentProps<'section'>;
+
+export function Root({ className, ...props }: CellRootProps) {
   return (
     <section
       data-slot="cell"
@@ -19,7 +21,9 @@ export function Root({ className, ...props }: ComponentProps<'section'>) {
   );
 }
 
-export function Gutter({ className, ...props }: ComponentProps<'div'>) {
+export type CellGutterProps = ComponentProps<'div'>;
+
+export function Gutter({ className, ...props }: CellGutterProps) {
   return (
     <div
       data-slot="cell-gutter"
@@ -73,11 +77,15 @@ export function Body({ variant = 'frame', className, ...props }: CellBodyProps) 
 
 export { Toolbar, type CellToolbarProps } from './cell-toolbar.tsx';
 
-export function Prose({ className, ...props }: ComponentProps<'div'>) {
+export type CellProseProps = ComponentProps<'div'>;
+
+export function Prose({ className, ...props }: CellProseProps) {
   return <div data-slot="cell-prose" className={cn('px-2 py-3', className)} {...props} />;
 }
 
-export function Source({ className, ...props }: ComponentProps<'div'>) {
+export type CellSourceProps = ComponentProps<'div'>;
+
+export function Source({ className, ...props }: CellSourceProps) {
   return (
     <div
       data-slot="cell-source"
@@ -90,7 +98,9 @@ export function Source({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-export function RunButton({ className, ...props }: Omit<HTMLMotionProps<'button'>, 'children' | 'type'>) {
+export type CellRunButtonProps = Omit<HTMLMotionProps<'button'>, 'children' | 'type'>;
+
+export function RunButton({ className, ...props }: CellRunButtonProps) {
   return (
     <m.button
       type="button"
@@ -110,7 +120,9 @@ export function RunButton({ className, ...props }: Omit<HTMLMotionProps<'button'
   );
 }
 
-export function Output({ className, ...props }: ComponentProps<'div'>) {
+export type CellOutputProps = ComponentProps<'div'>;
+
+export function Output({ className, ...props }: CellOutputProps) {
   return (
     <div
       data-slot="cell-output"

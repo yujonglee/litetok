@@ -1,4 +1,5 @@
-import * as Diagram from '@stopdividingbyfour/notebook-react/diagram';
+import * as Diagram from '@stopdividingbyfour/ui/components/diagram';
+import { easeOut } from '@stopdividingbyfour/ui/lib/motion';
 import * as m from 'motion/react-m';
 
 export type EstimateDiagramProps = {
@@ -9,6 +10,23 @@ const featureCount = 26;
 const heights = Array.from({ length: featureCount }, (_, i) => 8 + ((i * 37 + 11) % 41));
 const weights = Array.from({ length: featureCount }, (_, i) => ((i * 53 + 7) % 47) - 18);
 const bar = (i: number) => 18 + i * 5.2;
+
+const barVariants = {
+  hidden: { scaleY: 0 },
+  visible: {
+    scaleY: 1,
+    transition: { duration: 0.25, ease: easeOut },
+  },
+} as const;
+
+const formulaVariants = {
+  hidden: { opacity: 0, y: 4 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.28, ease: easeOut },
+  },
+} as const;
 
 export function EstimateDiagram({ columns }: EstimateDiagramProps) {
   return (
@@ -35,7 +53,7 @@ export function EstimateDiagram({ columns }: EstimateDiagramProps) {
 
       <Diagram.Node id="scan">
         <Diagram.NodeTitle>one scan</Diagram.NodeTitle>
-        <Diagram.NodeContent>
+        <Diagram.NodeContent stagger={0.01}>
           {heights.map((h, i) => (
             <m.rect
               key={i}
@@ -46,13 +64,7 @@ export function EstimateDiagram({ columns }: EstimateDiagramProps) {
               rx="1"
               className="fill-chart-2"
               style={{ transformBox: 'fill-box', transformOrigin: 'bottom' }}
-              variants={{
-                hidden: { scaleY: 0 },
-                visible: {
-                  scaleY: 1,
-                  transition: { duration: 0.25, delay: 0.18 + i * 0.01, ease: Diagram.DIAGRAM_EASE },
-                },
-              }}
+              variants={barVariants}
             />
           ))}
         </Diagram.NodeContent>
@@ -61,7 +73,7 @@ export function EstimateDiagram({ columns }: EstimateDiagramProps) {
 
       <Diagram.Node id="weights">
         <Diagram.NodeTitle>weights</Diagram.NodeTitle>
-        <Diagram.NodeContent>
+        <Diagram.NodeContent stagger={0.01}>
           <line x1="14" y1="84" x2="156" y2="84" className="stroke-border" />
           {weights.map((w, i) => (
             <m.rect
@@ -73,13 +85,7 @@ export function EstimateDiagram({ columns }: EstimateDiagramProps) {
               rx="1"
               className={w > 0 ? 'fill-primary' : 'fill-chart-4'}
               style={{ transformBox: 'fill-box', transformOrigin: w > 0 ? 'bottom' : 'top' }}
-              variants={{
-                hidden: { scaleY: 0 },
-                visible: {
-                  scaleY: 1,
-                  transition: { duration: 0.25, delay: 0.42 + i * 0.01, ease: Diagram.DIAGRAM_EASE },
-                },
-              }}
+              variants={barVariants}
             />
           ))}
         </Diagram.NodeContent>
@@ -89,16 +95,7 @@ export function EstimateDiagram({ columns }: EstimateDiagramProps) {
       <Diagram.Node id="estimate">
         <Diagram.NodeTitle>estimate</Diagram.NodeTitle>
         <Diagram.NodeContent>
-          <m.g
-            variants={{
-              hidden: { opacity: 0, y: 4 },
-              visible: {
-                opacity: 1,
-                y: 0,
-                transition: { duration: 0.28, delay: 0.68, ease: Diagram.DIAGRAM_EASE },
-              },
-            }}
-          >
+          <m.g variants={formulaVariants}>
             <text x="16" y="78" className="fill-muted-foreground text-[15px]">
               Σ fᵢ · wᵢ
             </text>
