@@ -33,7 +33,7 @@
     "@litetok/notebook-markdown": "workspace:*",
     "@litetok/notebook-react": "workspace:*",
     "@litetok/ui": "workspace:*",
-    "@plausible-analytics/tracker": "^0.4.7",
+    "@t3-oss/env-core": "^0.13.11",
     "@tailwindcss/vite": "catalog:",
     "astro": "^7.5.2",
     "astro-seo": "^1.2.0",
@@ -44,7 +44,8 @@
     "react-dom": "catalog:",
     "simple-icons": "^16.41.0",
     "smol-toml": "catalog:",
-    "tailwindcss": "catalog:"
+    "tailwindcss": "catalog:",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@astrojs/check": "catalog:",

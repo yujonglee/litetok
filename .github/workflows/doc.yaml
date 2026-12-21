@@ -45,6 +45,8 @@ jobs:
         run: mise exec -- pnpm nx run-many -t lint typecheck test -p tag:scope:docs --output-style=static
       - name: Verify the Worker routes and export a GitHub Pages mirror
         if: steps.affected.outputs.run == 'true'
+        env:
+          PUBLIC_PLAUSIBLE_SCRIPT_URL: ${{ vars.PAGES_PLAUSIBLE_SCRIPT_URL }}
         run: |
           base="/${GITHUB_REPOSITORY#*/}"
           site="https://${GITHUB_REPOSITORY_OWNER,,}.github.io"
@@ -72,7 +74,10 @@ jobs:
           grep -Fq "property=\"og:image\" content=\"$site$base/s/$id/og.png\"" "$RUNNER_TEMP/share.html"
           curl -fsS "$preview/s/$id/og.png" -o "$RUNNER_TEMP/share.png"
           file "$RUNNER_TEMP/share.png" | grep -Fq 'PNG image data, 1200 x 630'
-      - if: steps.affected.outputs.run == 'true'
+      - name: Build and verify the Worker
+        if: steps.affected.outputs.run == 'true'
+        env:
+          PUBLIC_PLAUSIBLE_SCRIPT_URL: ${{ vars.PLAUSIBLE_SCRIPT_URL }}
         run: |
           mise exec -- pnpm nx run-many -t build -p tag:scope:docs --output-style=static
           mise exec -- pnpm --dir docs exec cf deploy --prebuilt --dry-run
