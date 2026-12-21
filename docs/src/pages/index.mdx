@@ -21,25 +21,24 @@ export const selectedReport = tokenizerReports.find(report => report.tokenizer =
 
 <ProseCell id="why" data-nav="Why">
 
-# The cost of counting tokens<span class="text-primary">.</span>
+# Stop counting tokens. Estimate instead<span class="text-primary">.</span>
 
-Counting exact tokens on the request path has real costs:
+Most servers only need a token budget—for routing, rate limiting, prompt trimming, or cost estimates—not an exact BPE parse.
 
-- **Closed-source tokenizers** (such as Claude and newer OpenAI models) do not ship local vocabularies, so exact counts require a network round-trip to a provider endpoint.
-- **Local exact tokenizers** avoid the network, but run BPE regexes and table lookups over every request—consuming CPU, inflating tail latency, and pulling megabytes of vocabulary data into memory and package bundles.
-- **Rule-of-thumb heuristics** like `characters ÷ 4` are fast, but drift sharply on code, punctuation, and non-ASCII text.
-
-When a server only needs a token budget—for routing, rate limiting, prompt trimming, or cost estimates—litetok estimates the count directly from UTF-8 text. One scan, 26 features, and **104 bytes** of weights per tokenizer. No network call, no vocabulary, no lookup table.
+- **Closed-source tokenizers** (Claude, newer OpenAI models): no local vocabulary, so exact counts mean a network round-trip.
+- **Local BPE tokenizers**: burn CPU, spike p99 latency, and drag megabytes of vocabulary tables into memory and package bundles.
+- **`len(text) / 4`**: fast, but wrong—drifts sharply on code, punctuation, and non-ASCII text.
+- **litetok**: one UTF-8 scan, 26 features, and **104 bytes** of weights per tokenizer. No network call, no vocabulary, no lookup table.
 
 </ProseCell>
 
 <ProseCell id="load">
 
-## What does counting add to a request?
+## What counting adds to request latency
 
-One simulated worker, {byteLimit(bench.protocol.loadBytes)} varied prompts, and {bench.protocol.workUs} µs of other CPU work per request. The control runs the same worker with counting disabled.
-
-At {number(peakLoad.rps)} offered requests/s, p99 was **{number(peakLoad.control.p99Ms, 2)} ms** with counting disabled and **{number(peakLoad.litetok.p99Ms, 2)} ms** with litetok. Latency starts at the scheduled arrival, so a request that waits for earlier work carries that delay into p99. 100% CPU represents one occupied core. The simulation excludes network and inference time.
+- **Setup**: 1 simulated worker, {byteLimit(bench.protocol.loadBytes)} varied prompts, {bench.protocol.workUs} µs of other CPU work per request (network and inference excluded).
+- **At {number(peakLoad.rps)} req/s**: p99 is **{number(peakLoad.control.p99Ms, 2)} ms** with counting off vs **{number(peakLoad.litetok.p99Ms, 2)} ms** with litetok.
+- **Queueing effect**: latency starts at scheduled arrival, so slow tokenization spills into subsequent requests. 100% CPU = one occupied core.
 
 </ProseCell>
 
@@ -62,11 +61,11 @@ table({
 
 <ProseCell id="provider-endpoints">
 
-## Counting through a provider endpoint
+## Skip the network round-trip
 
-[Claude](https://platform.claude.com/docs/en/build-with-claude/token-counting) and [OpenAI](https://developers.openai.com/api/docs/guides/token-counting) each count a request's input tokens over the network. In this notebook, `fetch` and `postJson` come from `notebook` and never leave the page. They answer both endpoints with litetok's estimates, so the cell shows the request shapes and not the providers' own counts.
-
-The Claude answer is the estimate for a whole request with one user message. The OpenAI answer is the text alone under o200k_base, whichever model is named, without the tokens that frame a message.
+- [Claude](https://platform.claude.com/docs/en/build-with-claude/token-counting) and [OpenAI](https://developers.openai.com/api/docs/guides/token-counting) count input tokens over HTTP—adding network latency and rate limits before inference even starts.
+- Below, `postJson` is mocked in-page with litetok estimates (no requests leave the browser).
+- **Claude**: full single-user request estimate. **OpenAI**: raw text under `o200k_base` without message framing.
 
 </ProseCell>
 
@@ -98,9 +97,10 @@ table({
 
 <ProseCell id="how" data-nav="How it works">
 
-## How the estimate works
+## One scan, 26 features, 104 bytes
 
-During training, the exact tokenizer supplies the true count of each text and litetok fits 26 weights to those counts. At runtime, the tokenizer ID picks its weights and a single dot product returns the estimate.
+- **Offline training**: exact tokenizers label real text; litetok fits 26 float weights to those counts.
+- **Runtime**: select the tokenizer's 104-byte weight vector, scan UTF-8 once, and return a single dot product.
 
 </ProseCell>
 
@@ -111,15 +111,16 @@ During training, the exact tokenizer supplies the true count of each text and li
 
 <ProseCell id="accuracy">
 
-## How close is the estimate?
+## Still using `len(text) / 4`?
 
-Mean absolute percentage error against exact counts on held-out text, by input length, next to the usual `characters ÷ 4` rule of thumb. Short is at most 32 characters, medium is 33 to 127, and long is 128 or more.
-
-For {bench.tokenizer}, the mean error was **{number(100 * selectedReport.test.all.mape, 2)}%** across all lengths, compared with {number(100 * selectedReport.test_chars_per_4.all.mape, 2)}% for character count divided by four. Averages can hide individual misses. For example, `こんにちは` is one token in cl100k_base and litetok estimates five. Use the exact tokenizer when enforcing a hard context limit.
-
-{requestReports.map(report => (
-  <p>{report.model} estimates the total input tokens for one user text message. Mean absolute percentage error was {number(100 * report.test.all.mape, 2)}% on {report.test.all.n} held-out requests.</p>
-))}
+<ul>
+  <li><strong>{bench.tokenizer} error (MAPE)</strong>: <strong>{number(100 * selectedReport.test.all.mape, 2)}%</strong> with litetok vs <strong>{number(100 * selectedReport.test_chars_per_4.all.mape, 2)}%</strong> with <code>chars ÷ 4</code> on held-out text.</li>
+  <li><strong>Length bands</strong>: short (≤ 32 chars), medium (33–127), long (≥ 128).</li>
+  {requestReports.map(report => (
+    <li><strong>{report.model}</strong>: {number(100 * report.test.all.mape, 2)}% MAPE across {report.test.all.n} held-out single-user requests.</li>
+  ))}
+  <li><strong>Hard limits</strong>: averages hide individual misses (<code>こんにちは</code> is 1 token in <code>cl100k_base</code>, litetok estimates 5). Use an exact tokenizer when enforcing strict context boundaries.</li>
+</ul>
 
 </ProseCell>
 
@@ -143,11 +144,11 @@ table({
 
 <ProseCell id="performance" data-nav="Performance">
 
-## Counting held-out passages
+## Cold-text CPU cost
 
-CPU milliseconds per decimal MB on {bench.heldOut.requests} passages of at least {bench.heldOut.minCodePoints} characters, {bench.tokenizer}, {bench.host.cpu}. Lower is better.
-
-On the first pass, litetok used **{number(litetokPassage.firstPassMsPerMB, 2)} ms/MB**. The most CPU-efficient exact engine on that pass was {cheapestExactPassage.label} at **{number(cheapestExactPassage.firstPassMsPerMB, 2)} ms/MB**. Replay measures the same {number(bench.heldOut.inputBytes)} bytes after a full warm-up pass.
+- **Workload**: {bench.heldOut.requests} held-out passages (≥ {bench.heldOut.minCodePoints} chars), {bench.tokenizer}, {bench.host.cpu}. Lower is better.
+- **First pass**: litetok uses **{number(litetokPassage.firstPassMsPerMB, 2)} ms/MB** vs **{number(cheapestExactPassage.firstPassMsPerMB, 2)} ms/MB** for the fastest exact engine ({cheapestExactPassage.label}).
+- **Replay**: same {number(bench.heldOut.inputBytes)} bytes after a full warm-up pass.
 
 </ProseCell>
 
@@ -172,11 +173,10 @@ table({
 
 <ProseCell id="first-pass">
 
-## CPU cost on a first pass
+## First-pass CPU by prompt size
 
-CPU milliseconds per decimal MB by prompt size. Lower is better.
-
-At {byteLimit(bench.protocol.cacheBytes)}, litetok used **{number(firstPassAtCacheSize.litetok, 2)} ms/MB**. The lowest exact-counter cost here was {number(firstPassAtCacheSize.exact.msPerMB, 2)} ms/MB with {firstPassAtCacheSize.exact.label}. The synthetic prompts vary their order and identifiers but reuse eight text fragments, so even first-pass inputs can share cached pieces.
+- **At {byteLimit(bench.protocol.cacheBytes)}**: litetok uses **{number(firstPassAtCacheSize.litetok, 2)} ms/MB** vs **{number(firstPassAtCacheSize.exact.msPerMB, 2)} ms/MB** for {firstPassAtCacheSize.exact.label} (lowest exact counter).
+- **Metric**: CPU milliseconds per decimal MB (lower is better). Synthetic prompts vary order and IDs while reusing eight text fragments.
 
 </ProseCell>
 
@@ -195,11 +195,10 @@ lineChart({
 
 <ProseCell id="request-local">
 
-## Full prompts with request-local caches
+## Per-request wall time
 
-Median wall time per request, {bench.requestLocal.tokenizer}, {bench.requestLocal.cpu}.
-
-All engines receive the same complete prompts. Every call starts on a fresh thread using the loaded model. The exact tokenizers can reuse pieces within that call. Counting excludes creating the worker and forking the tokenizer. The last column includes those costs. Each median covers {bench.requestLocal.samples[0].requests} synthetic prompts.
+- **Setup**: {bench.requestLocal.samples[0].requests} complete prompts per median, fresh thread per call, {bench.requestLocal.tokenizer}, {bench.requestLocal.cpu}.
+- **Counting µs**: tokenization only (excludes worker creation and tokenizer fork). **With setup & teardown µs**: full request lifecycle.
 
 </ProseCell>
 
@@ -221,11 +220,11 @@ table({
 
 <ProseCell id="microbench">
 
-## API and workload microbenchmarks
+## Throughput by UTF-8 shape
 
-Criterion wall-time medians on {microbench.host.cpu}, {microbench.measuredAt.slice(0, 10)} UTC, {microbench.rustc}. The chart shows o200k_base estimate throughput by text shape in decimal MB/s, where higher is better. In the full list, sizes are byte limits per prompt and throughput uses all bytes in the iteration. For conversations, the final number is the turn count.
-
-At 16 KiB, pure ASCII reached **{number(shapes16k.ascii.mbPerSecond, 0)} MB/s** on the SIMD fast path, compared with **{number(shapes16k.latin1.mbPerSecond, 0)} MB/s** on Latin-1 and **{number(shapes16k.cjk.mbPerSecond, 0)} MB/s** on CJK and emoji text. Setup and warm-up happen before timing. On pull requests, [CodSpeed](https://app.codspeed.io/yujonglee/litetok) runs the same cases with CPU simulation and memory instrumentation.
+- **16 KiB `o200k_base`**: **{number(shapes16k.ascii.mbPerSecond, 0)} MB/s** ASCII (SIMD fast path), **{number(shapes16k.latin1.mbPerSecond, 0)} MB/s** Latin-1, **{number(shapes16k.cjk.mbPerSecond, 0)} MB/s** CJK and emoji.
+- **Method**: Criterion wall-time medians on {microbench.host.cpu} ({microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC), setup and warm-up excluded.
+- **PR tracking**: [CodSpeed](https://app.codspeed.io/yujonglee/litetok) runs the same suite with CPU simulation and memory instrumentation.
 
 </ProseCell>
 
@@ -268,9 +267,10 @@ display(
 
 <ProseCell id="size" data-nav="Size">
 
-## Model size
+## 104 bytes per tokenizer
 
-Uncompressed inference data: 26 weights per tokenizer, with no shared lookup table. All {modelSizes.length} models together use **{number(totalModelBytes)} B** for weights. Runtime code and binary overhead are excluded.
+- **Per model**: 26 uncompressed float weights, no shared lookup table.
+- **Total**: all {modelSizes.length} bundled models take **{number(totalModelBytes)} B** (runtime code and binary overhead excluded).
 
 </ProseCell>
 
@@ -290,11 +290,11 @@ table({
 
 <ProseCell id="package-size">
 
-## Package and artifact size
+## Download and install size
 
-Each download includes the package and its runtime dependencies for **{packageSize.target}**. The default npm install includes a native addon. Use `npm install --omit=optional litetok` for the WASM-only install.
-
-The WASM module inside the npm package is **{fileSize(packageSize.artifactBytes.wasm_raw)}** raw and **{fileSize(packageSize.artifactBytes.wasm_gzip)}** gzipped. Change `metric` to `'installedBytes'` and run the cell to compare installed files.
+- **Target**: **{packageSize.target}**, including runtime dependencies.
+- **WASM module**: **{fileSize(packageSize.artifactBytes.wasm_raw)}** raw, **{fileSize(packageSize.artifactBytes.wasm_gzip)}** gzipped. Use `npm install --omit=optional litetok` to skip the native addon.
+- **Compare installed size**: change `metric` to `'installedBytes'` and run the cell.
 
 </ProseCell>
 
@@ -334,7 +334,7 @@ display(
 
 ## Install
 
-Available for JavaScript/TypeScript (native addon or WASM), Python, and Rust.
+Native addon or WASM for JS/TS, wheels for Python, crate for Rust.
 
 <Quickstart client:load className="mt-6">
 <div slot="js">
@@ -387,14 +387,10 @@ let n = tokenizer.count_estimate("Hello, world!");
 
 ## Measurement notes
 
-**Native performance.** Captured with `npx nx run litetok-docs:bench`. {bench.estimator}, {bench.host.cpu}, {bench.host.arch}, {bench.host.os} {bench.host.kernel}, {bench.measuredAt.slice(0, 10)} UTC. Measurements were taken on a shared development machine. Values are medians of {bench.protocol.rounds} rounds. Each synthetic round has {number(bench.protocol.requests)} requests and mixes prose, code, and multilingual text. Each round starts with a fresh engine. Loading and warm-up are outside the timed interval.
-
-**Microbenchmarks.** {microbench.host.cpu}, {microbench.host.arch}, {microbench.host.os} {microbench.host.kernel}, {microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC. Generated with `npx nx run litetok-docs:microbench` from the Criterion targets in `litetok-bench`.
-
-**Accuracy and footprint.** Accuracy comes from each shipped model’s frozen test report. Length bands use Unicode characters. The footprint counts inference data from the model files. Performance uses the registry-pinned {bench.tokenizer} vocabulary for every engine.
-
-**Package sizes.** Measured on {packageSize.measuredAt.slice(0, 10)} UTC with Python {packageSize.python} and npm {packageSize.npm} using `npx nx run litetok-docs:size`. Downloads count each selected archive once. Installed sizes sum regular file lengths after a clean install with npm lifecycle scripts and Python bytecode compilation disabled. Runtime vocabulary downloads are excluded.
-
-Raw data: <a href="bench.json" download>native measurements</a>, <a href="microbench.json" download>microbenchmarks</a>, and <a href="size.json" download>package sizes</a> (JSON).
+- **Native performance**: `npx nx run litetok-docs:bench` ({bench.estimator}, {bench.host.cpu}, {bench.host.arch}, {bench.host.os} {bench.host.kernel}, {bench.measuredAt.slice(0, 10)} UTC). Medians of {bench.protocol.rounds} rounds × {number(bench.protocol.requests)} mixed prompts; fresh engine per round, loading and warm-up excluded.
+- **Microbenchmarks**: `npx nx run litetok-docs:microbench` ({microbench.host.cpu}, {microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC) from Criterion targets in `litetok-bench`.
+- **Accuracy & footprint**: frozen test reports per shipped model, Unicode char length bands, registry-pinned {bench.tokenizer} vocabulary across all engines.
+- **Package sizes**: `npx nx run litetok-docs:size` ({packageSize.measuredAt.slice(0, 10)} UTC, Python {packageSize.python}, npm {packageSize.npm}); clean install with lifecycle scripts and bytecode compilation disabled, runtime vocab downloads excluded.
+- **Raw data**: <a href="bench.json" download>bench.json</a> · <a href="microbench.json" download>microbench.json</a> · <a href="size.json" download>size.json</a>
 
 </ProseCell>
