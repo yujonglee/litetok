@@ -18,8 +18,7 @@ export const notebookSections = {
     const sections = (frontmatter.sections ??= []);
     if (sections.some((section) => section.id === id)) throw new Error(`Duplicate notebook section #${id}`);
     // Keep the heading slug distinct from the cell permalink (e.g. #size).
-    const headingId = `${id}-heading`;
-    if (heading) ctx.setProperty(heading, 'data', { hProperties: { id: headingId } });
-    sections.push({ id, label: label.trim(), headingId });
+    if (heading) ctx.setProperty(heading, 'data', { hProperties: { id: `${id}-heading` } });
+    sections.push({ id, label: label.trim() });
   },
 };
