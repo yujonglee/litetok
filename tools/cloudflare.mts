@@ -58,12 +58,40 @@ export const createNodes: CreateNodes<CloudflarePluginOptions> = [
         const configInputs: NonNullable<TargetConfiguration['inputs']> = [
           `{projectRoot}/${configBase}`,
           '{projectRoot}/package.json',
+          '{workspaceRoot}/tools/cloudflare.mts',
           'jsRuntime',
           { externalDependencies: ['cf'] },
         ]
         if (existsSync(join(projectDir, 'project.mjs'))) {
           configInputs.splice(2, 0, '{projectRoot}/project.mjs')
         }
+
+        const deployTarget: TargetConfiguration =
+          hasMigrations && d1DatabaseId
+            ? {
+                executor: 'nx:run-commands',
+                options: {
+                  cwd: '{projectRoot}',
+                  parallel: false,
+                  commands: [`cf d1 migrations apply ${d1DatabaseId}`, 'cf deploy --prebuilt'],
+                },
+                dependsOn: ['build', verifyWorkerTargetName],
+                cache: false,
+                metadata: {
+                  technologies: ['cloudflare'],
+                  description: 'Verify prebuilt Worker, apply remote D1 migrations, and deploy to Cloudflare',
+                },
+              }
+            : {
+                command: 'cf deploy --prebuilt',
+                options: { cwd: '{projectRoot}' },
+                dependsOn: ['build', verifyWorkerTargetName],
+                cache: false,
+                metadata: {
+                  technologies: ['cloudflare'],
+                  description: 'Verify prebuilt Worker and deploy to Cloudflare',
+                },
+              }
 
         const targets: NonNullable<ProjectConfiguration['targets']> = {
           [typesTargetName]: {
@@ -88,16 +116,7 @@ export const createNodes: CreateNodes<CloudflarePluginOptions> = [
               description: 'Validate prebuilt Cloudflare Worker bundle with cf deploy --prebuilt --dry-run',
             },
           },
-          [deployTargetName]: {
-            command: 'cf deploy --prebuilt',
-            options: { cwd: '{projectRoot}' },
-            dependsOn: hasMigrations ? ['build', migrateTargetName] : ['build'],
-            cache: false,
-            metadata: {
-              technologies: ['cloudflare'],
-              description: 'Deploy prebuilt Worker to Cloudflare',
-            },
-          },
+          [deployTargetName]: deployTarget,
         }
 
         if (hasMigrations && d1DatabaseId) {
