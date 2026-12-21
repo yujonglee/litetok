@@ -125,7 +125,7 @@ jobs:
           maturin-version: v${{ fromJSON(needs.plan.outputs.tools).maturin }}
           rust-toolchain: ${{ fromJSON(needs.plan.outputs.tools).rust }}
           manylinux: '2_28'
-          cache: kache
+          sccache: true
           args: --release --locked -m bindings/python/Cargo.toml --out wheels
       - name: Install and exercise the built wheel
         env:
