@@ -3,7 +3,15 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { parse } from 'smol-toml'
 import { z } from 'zod'
-import { checkReleaseTag, mainBuilder, Platform, platforms, Version } from '../../tools/lib/catalog.mts'
+import {
+  checkReleaseTag,
+  mainBuilder,
+  nativeName,
+  packageName,
+  Platform,
+  platforms,
+  Version,
+} from '../../tools/lib/catalog.mts'
 import { manifests } from '../../tools/lib/manifests.mts'
 
 const Mise = z.object({
@@ -50,6 +58,7 @@ export function plan(env: NodeJS.ProcessEnv, onMain: () => void) {
   const include = builders.map(({ target, runner }) => ({
     target,
     runner,
+    native: nativeName(target),
     task: target === mainBuilder ? 'pack' : 'pack-native',
   }))
   return { version, tools, matrix: { include }, sizePlatform }
@@ -61,6 +70,7 @@ if (import.meta.main) {
   )
   const lines = [
     `version=${version}`,
+    `package_name=${packageName}`,
     `tools=${JSON.stringify(tools)}`,
     `matrix=${JSON.stringify(matrix)}`,
     `size_platform=${JSON.stringify(sizePlatform)}`,

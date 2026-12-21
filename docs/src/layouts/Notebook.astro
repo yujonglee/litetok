@@ -10,6 +10,7 @@ import { Star } from 'lucide-react';
 import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import SectionMenu, { type NotebookSection } from '../components/notebook/SectionMenu.astro';
+import { owner, packageName, repository } from '../../project.mjs';
 
 interface Props {
   frontmatter: {
@@ -27,11 +28,11 @@ const faviconSvg = `${base}favicon.svg`;
 const ogImagePath = `${base}favicon-256.png`;
 const ogImageUrl = Astro.site ? new URL(ogImagePath, Astro.site).href : ogImagePath;
 
-const githubUrl = 'https://github.com/yujonglee/litetok';
+const githubUrl = `https://github.com/${repository}`;
 const projectLinks = [
-  { name: 'crates.io', href: 'https://crates.io/crates/litetok', icon: siRust },
-  { name: 'PyPI', href: 'https://pypi.org/project/litetok/', icon: siPypi },
-  { name: 'npm', href: 'https://www.npmjs.com/package/litetok', icon: siNpm },
+  { name: 'crates.io', href: `https://crates.io/crates/${packageName}`, icon: siRust },
+  { name: 'PyPI', href: `https://pypi.org/project/${packageName}/`, icon: siPypi },
+  { name: 'npm', href: `https://www.npmjs.com/package/${packageName}`, icon: siNpm },
   { name: 'GitHub', href: githubUrl, icon: siGithub },
 ];
 ---
@@ -93,7 +94,7 @@ const projectLinks = [
           <span>{title}<span class="max-[480px]:sr-only">.ipynb</span></span>
           <a
             href={githubUrl}
-            aria-label="Star litetok on GitHub"
+            aria-label={`Star ${packageName} on GitHub`}
             class="-m-1 flex rounded-full p-1 transition hover:bg-warning/10 motion-safe:hover:scale-110"
           >
             <Star aria-hidden="true" className="size-4.5 fill-current text-warning" />
@@ -114,7 +115,7 @@ const projectLinks = [
         <NotebookShare
           client:load
           notebookName={`${title}.ipynb`}
-          owner={{ name: 'yujonglee', subtitle: 'github.com/yujonglee/litetok', initials: 'Y' }}
+          owner={{ name: owner, subtitle: `github.com/${repository}`, initials: owner.charAt(0).toUpperCase() }}
         />
       </Notebook.Actions>
     </Notebook.Header>

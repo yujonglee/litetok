@@ -35,16 +35,16 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          projects=$(mise exec -- pnpm nx show projects --affected --projects=litetok-docs --json)
+          projects=$(mise exec -- pnpm nx show projects --affected --projects=tag:scope:docs --json)
           if [ "$projects" != "[]" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.affected.outputs.run == 'true'
-        run: mise exec -- pnpm nx run-many -t lint typecheck test -p litetok-docs --output-style=static
+        run: mise exec -- pnpm nx run-many -t lint typecheck test -p tag:scope:docs --output-style=static
       - if: steps.affected.outputs.run == 'true'
-        run: mise exec -- pnpm nx run litetok-docs:build --output-style=static -- --base /litetok
+        run: mise exec -- pnpm nx run-many -t build -p tag:scope:docs --output-style=static -- --base "/${GITHUB_REPOSITORY#*/}"
       - if: steps.affected.outputs.run == 'true'
         run: |
           grep -Fq 'data-slot="notebook-canvas"' docs/dist/index.html

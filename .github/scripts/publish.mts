@@ -3,16 +3,15 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
-import { checkReleaseTag, Version } from '../../tools/lib/catalog.mts'
+import { checkReleaseTag, npmRegistry, Version } from '../../tools/lib/catalog.mts'
 import { verifiedTarballs } from '../../tools/lib/packages.mts'
 
-const registry = 'https://registry.npmjs.org/'
 const Published = z.object({ dist: z.object({ integrity: z.string() }) })
 
 export async function pendingTarballs(directory: string, version: Version, request = fetch) {
   const pending: string[] = []
   for (const { name, file } of verifiedTarballs(directory, version)) {
-    const response = await request(registry + name + '/' + version, { signal: AbortSignal.timeout(30000) })
+    const response = await request(npmRegistry + name + '/' + version, { signal: AbortSignal.timeout(30000) })
     if (response.status === 404) {
       pending.push(file)
       continue
@@ -30,7 +29,7 @@ if (import.meta.main) {
   assert(!process.env.NX_DRY_RUN, 'Cannot upload in a dry run')
   checkReleaseTag(version, process.env)
   for (const file of await pendingTarballs(directory, version)) {
-    execFileSync('npm', ['publish', file, '--ignore-scripts', '--access=public', '--registry=' + registry], {
+    execFileSync('npm', ['publish', file, '--ignore-scripts', '--access=public', '--registry=' + npmRegistry], {
       stdio: 'inherit',
     })
   }

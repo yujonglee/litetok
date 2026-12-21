@@ -10,6 +10,7 @@ import { REQUIRED_TAG_PREFIXES, TAG_SCHEMAS } from './lib/tags.mts'
 interface GraphNode {
   type: string
   data: {
+    root: string
     tags?: string[]
     implicitDependencies?: string[]
   }
@@ -110,4 +111,21 @@ test('inter-crate Cargo dependencies are static edges in the project graph', () 
 test('tag:release:crates matches the release catalog crate list', () => {
   const tagged = nxJson<string[]>('show', 'projects', '--projects=tag:release:crates')
   assert.deepEqual(new Set(tagged), new Set(crates))
+})
+
+test('workflow selectors each identify a single project at the expected root', () => {
+  const nodes = Object.values(projectGraph().nodes)
+  for (const [tag, root] of Object.entries({
+    'scope:workspace': '.',
+    'scope:docs': 'docs',
+    'release:npm': 'bindings/node',
+    'release:pypi': 'bindings/python',
+  })) {
+    const matches = nodes.filter(({ data }) => data.tags?.includes(tag))
+    assert.deepEqual(
+      matches.map(({ data }) => data.root),
+      [root],
+      tag,
+    )
+  }
 })

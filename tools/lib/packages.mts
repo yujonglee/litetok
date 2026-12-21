@@ -2,11 +2,20 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { z } from 'zod'
-import { names, nativeNames, type PackageName, Version } from './catalog.mts'
+import {
+  names,
+  nativeBinary,
+  nativeNames,
+  packageName,
+  type PackageName,
+  Platform,
+  Version,
+  wasmFile,
+} from './catalog.mts'
 
 const Package = z.discriminatedUnion('name', [
   z.object({
-    name: z.literal('litetok'),
+    name: z.literal(packageName),
     version: Version,
     optionalDependencies: z.record(z.string(), z.string()),
     exports: z.object({ './node': z.object({ default: z.string().regex(/^\.\/[\w-]+\.js$/) }) }),
@@ -20,15 +29,16 @@ export function verify(file: string, name: PackageName, version: Version) {
   const files = tar('-tf', file).split(/\r?\n/)
   assert.equal(pkg.name, name)
   assert.equal(pkg.version, version)
-  if (pkg.name === 'litetok') {
+  if (pkg.name === packageName) {
     assert.deepEqual(pkg.optionalDependencies, Object.fromEntries(nativeNames.map((n) => [n, version])))
     const addon = pkg.exports['./node'].default.slice(2)
-    for (const entry of ['litetok.wasm', 'wasm-bytes.js', 'native.js', addon, 'wasm.js', 'index.d.ts']) {
+    for (const entry of [wasmFile, 'wasm-bytes.js', 'native.js', addon, 'wasm.js', 'index.d.ts']) {
       assert(files.includes('package/' + entry), entry)
     }
     assert(!files.some((f) => f.endsWith('.node')))
   } else {
-    assert.equal(pkg.main, 'litetok.' + pkg.name.slice('litetok-'.length) + '.node')
+    const target = Platform.parse(pkg.name.slice(packageName.length + 1))
+    assert.equal(pkg.main, nativeBinary(target))
     assert(files.includes('package/' + pkg.main))
   }
 }
