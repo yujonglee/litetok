@@ -1,11 +1,12 @@
 ---
-import { env } from '../lib/env';
+import { env, proxyScriptUrl } from '../lib/env';
 
-const src = env.PUBLIC_PLAUSIBLE_SCRIPT_URL;
+const src = proxyScriptUrl ? '/a/script.js' : env.PUBLIC_PLAUSIBLE_SCRIPT_URL;
+const endpoint = proxyScriptUrl ? '/a/event' : undefined;
 const host = Astro.site?.hostname;
 ---
 {import.meta.env.PROD && src && host && (
-  <script is:inline data-host={host} data-src={src}>
+  <script is:inline data-host={host} data-src={src} data-endpoint={endpoint}>
     if (location.hostname === document.currentScript.dataset.host) {
       // Queue calls until Plausible's async script loads.
       const plausible = window.plausible ||= function () {
@@ -14,11 +15,12 @@ const host = Astro.site?.hostname;
       plausible.init ||= function (options) {
         plausible.o = options || {};
       };
-      plausible.init();
+      const { src, endpoint } = document.currentScript.dataset;
+      plausible.init(endpoint ? { endpoint: new URL(endpoint, location.origin).href } : {});
 
       const script = document.createElement('script');
       script.async = true;
-      script.src = document.currentScript.dataset.src;
+      script.src = src;
       document.head.append(script);
     }
   </script>
