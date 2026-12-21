@@ -10,78 +10,77 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { useForm } from '@tanstack/react-form';
-import { ArrowUpRight, Check, Copy, Link2, Share2, X } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
-import { Tokenizer, tokenizers } from 'stopdividingbyfour/wasm';
+import { ArrowUpRight, Check, Copy, Link2, Pencil, Share2, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { tokenizers } from 'stopdividingbyfour/wasm';
 import { z } from 'zod';
-import { DEFAULT_TOKENIZER, MAX_TEXT_BYTES } from '../../lib/shares';
-
-const SAMPLE_TEXT = `function estimateBudget(prompt: string, maxTokens = 4096) {
-  return prompt.length / 4 <= maxTokens; // drifts on code & non-ASCII
-}`;
+import {
+  createShareLink,
+  fetchShareOgBlob,
+  getEstimatorDraft,
+  getServerEstimatorDraft,
+  setEstimatorText,
+  setEstimatorTokenizer,
+  setShareDialogOpen,
+  subscribeEstimatorDraft,
+  validateShareText,
+} from '../../lib/estimator-draft';
+import { MAX_TEXT_BYTES } from '../../lib/shares';
 
 const TOKENIZER_LIST = tokenizers();
+const ENCODER = new TextEncoder();
 
 const shareFormSchema = z.object({
   text: z
     .string()
     .refine((value) => value.trim().length > 0, 'Enter text to share.')
-    .refine((value) => new TextEncoder().encode(value).byteLength <= MAX_TEXT_BYTES, 'Keep shared text under 32 KiB.'),
+    .refine((value) => ENCODER.encode(value).byteLength <= MAX_TEXT_BYTES, 'Keep shared text under 32 KiB.'),
   tokenizer: z.string().refine((value) => TOKENIZER_LIST.includes(value), 'Select a supported tokenizer.'),
 });
 
-function computePreview(text: string, tokenizer: string) {
-  const bytes = new TextEncoder().encode(text).byteLength;
-  const chars = Array.from(text).length;
-  const naive = Math.ceil(chars / 4);
-  const tokens = text.trim().length > 0 ? new Tokenizer(tokenizer).countEstimate(text) : 0;
-  return { bytes, chars, naive, tokens };
-}
-
-async function createShare(worker: string, text: string, tokenizer: string): Promise<string> {
-  const base = new URL(worker, window.location.href);
-  const response = await fetch(new URL('api/shares', base), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, tokenizer, locale: navigator.language }),
-  });
-  if (response.status === 413) throw new Error('Keep shared text under 32 KiB.');
-  if (response.status === 429) throw new Error('Too many shares. Try again in a minute.');
-  if (!response.ok) throw new Error('Could not create share link. Try again.');
-  const { id } = await response.json<{ id: string }>();
-  return new URL('s/' + id, base).href;
+function draftKey(text: string, tokenizer: string): string {
+  return `${tokenizer}\0${text}`;
 }
 
 export function Share({ worker, className }: { worker: string; className?: string }) {
-  const [open, setOpen] = useState(false);
+  const draft = useSyncExternalStore(subscribeEstimatorDraft, getEstimatorDraft, getServerEstimatorDraft);
+  const open = draft.shareDialogOpen;
+
   const [copied, setCopied] = useState(false);
-  const [shareLink, setShareLink] = useState<string>();
+  const [editingText, setEditingText] = useState(false);
+  const [shareLink, setShareLink] = useState<{ key: string; url: string }>();
   const [submitError, setSubmitError] = useState<string>();
+  const [ogPreview, setOgPreview] = useState<{ key: string; url: string }>();
+  const [ogLoading, setOgLoading] = useState(false);
+  const [ogError, setOgError] = useState<string>();
+  const ogUrlRef = useRef<string | undefined>(undefined);
   const textId = useId();
 
   const form = useForm({
     defaultValues: {
-      text: SAMPLE_TEXT,
-      tokenizer: DEFAULT_TOKENIZER,
+      text: draft.text,
+      tokenizer: draft.tokenizer,
     },
     validators: {
       onChange: shareFormSchema,
       onSubmit: shareFormSchema,
     },
     listeners: {
-      onChange: () => {
-        setShareLink(undefined);
+      onChange: ({ formApi }) => {
         setSubmitError(undefined);
+        const { text, tokenizer } = formApi.state.values;
+        if (text !== getEstimatorDraft().text) setEstimatorText(text, true);
+        if (tokenizer !== getEstimatorDraft().tokenizer) setEstimatorTokenizer(tokenizer);
       },
     },
     onSubmit: async ({ value, formApi }) => {
       setSubmitError(undefined);
       try {
-        const url = await createShare(worker, value.text, value.tokenizer);
+        const url = await createShareLink(worker, value.text, value.tokenizer);
         if (formApi.state.values.text !== value.text || formApi.state.values.tokenizer !== value.tokenizer) {
           return;
         }
-        setShareLink(url);
+        setShareLink({ key: draftKey(value.text, value.tokenizer), url });
         navigator.clipboard?.writeText(url).then(
           () => setCopied(true),
           () => {},
@@ -94,6 +93,69 @@ export function Share({ worker, className }: { worker: string; className?: strin
       }
     },
   });
+
+  // Keep form in sync whenever the draft changes from the inline playground.
+  useEffect(() => {
+    if (form.state.values.text !== draft.text) {
+      form.setFieldValue('text', draft.text);
+    }
+    if (form.state.values.tokenizer !== draft.tokenizer) {
+      form.setFieldValue('tokenizer', draft.tokenizer);
+    }
+  }, [draft.text, draft.tokenizer, form]);
+
+  // Revoke object URL on unmount.
+  useEffect(() => {
+    return () => {
+      if (ogUrlRef.current) URL.revokeObjectURL(ogUrlRef.current);
+    };
+  }, []);
+
+  // Fetch the OG social card image on demand only while the Share dialog is open.
+  const currentKey = draftKey(draft.text, draft.tokenizer);
+  const textValidationError = validateShareText(draft.text);
+
+  useEffect(() => {
+    if (!open) return;
+    if (textValidationError) {
+      setOgLoading(false);
+      setOgError(undefined);
+      return;
+    }
+    if (ogPreview?.key === currentKey) {
+      setOgLoading(false);
+      setOgError(undefined);
+      return;
+    }
+
+    const controller = new AbortController();
+    setOgLoading(true);
+    setOgError(undefined);
+
+    const delayMs = editingText ? 250 : 0;
+    const timer = window.setTimeout(() => {
+      fetchShareOgBlob(worker, draft.text, draft.tokenizer, controller.signal)
+        .then((blob) => {
+          if (controller.signal.aborted) return;
+          const nextUrl = URL.createObjectURL(blob);
+          const prevUrl = ogUrlRef.current;
+          ogUrlRef.current = nextUrl;
+          setOgPreview({ key: currentKey, url: nextUrl });
+          setOgLoading(false);
+          if (prevUrl) URL.revokeObjectURL(prevUrl);
+        })
+        .catch((cause) => {
+          if (controller.signal.aborted) return;
+          setOgLoading(false);
+          setOgError(cause instanceof Error ? cause.message : 'Could not render preview image.');
+        });
+    }, delayMs);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [open, currentKey, draft.text, draft.tokenizer, editingText, ogPreview?.key, textValidationError, worker]);
 
   useEffect(() => {
     if (!copied) return;
@@ -110,12 +172,21 @@ export function Share({ worker, className }: { worker: string; className?: strin
     }
   };
 
+  const activeShareUrl = shareLink?.key === currentKey ? shareLink.url : undefined;
+  const activeOgUrl = !textValidationError ? ogPreview?.url : undefined;
+  const showEditor = editingText || Boolean(textValidationError);
+  const bytes = ENCODER.encode(draft.text).byteLength;
+  const chars = Array.from(draft.text).length;
+
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setCopied(false);
+        setShareDialogOpen(next);
+        if (!next) {
+          setCopied(false);
+          setEditingText(false);
+        }
       }}
     >
       <TooltipProvider delay={200}>
@@ -149,7 +220,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
       <DialogContent
         data-slot="notebook-share-modal"
         showCloseButton={false}
-        className="max-h-[calc(100dvh-2rem)] gap-4 overflow-x-hidden overflow-y-auto rounded-2xl border border-border-strong bg-card p-5 shadow-xl ring-0 sm:max-w-[500px] sm:p-6"
+        className="max-h-[calc(100dvh-2rem)] gap-4 overflow-x-hidden overflow-y-auto rounded-2xl border border-border-strong bg-card p-5 shadow-xl ring-0 sm:max-w-[520px] sm:p-6"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
@@ -157,7 +228,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
               Share token estimate
             </DialogTitle>
             <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
-              Creates a public link with this text and its estimates across tokenizers.
+              Creates a public link with your text and estimates across tokenizers.
             </DialogDescription>
           </div>
           <DialogClose
@@ -183,11 +254,9 @@ export function Share({ worker, className }: { worker: string; className?: strin
           }}
           className="flex min-w-0 flex-col gap-4"
         >
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor={textId} className="text-xs font-medium text-muted-foreground">
-                Tokenizer
-              </label>
+              <span className="text-xs font-medium text-muted-foreground">Tokenizer</span>
               <form.Field name="tokenizer">
                 {(field) => (
                   <div
@@ -221,64 +290,87 @@ export function Share({ worker, className }: { worker: string; className?: strin
               </form.Field>
             </div>
 
-            <form.Field name="text">
-              {(field) => {
-                const fieldError =
-                  field.state.meta.isTouched && !field.state.meta.isValid
-                    ? field.state.meta.errors
-                        .map((error) => (typeof error === 'string' ? error : error?.message))
-                        .filter(Boolean)
-                        .join(' ')
-                    : undefined;
-                return (
-                  <>
-                    <textarea
-                      id={textId}
-                      name={field.name}
-                      rows={5}
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(event) => field.handleChange(event.target.value)}
-                      aria-invalid={Boolean(fieldError)}
-                      placeholder="Paste text or code to estimate and share…"
-                      className="w-full resize-y rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 font-mono text-xs leading-5 text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none aria-invalid:border-destructive"
-                    />
-                    {fieldError && (
-                      <p role="alert" className="text-xs text-destructive">
-                        {fieldError}
-                      </p>
-                    )}
-                  </>
-                );
-              }}
-            </form.Field>
+            <div
+              data-slot="notebook-share-og-preview"
+              className="relative aspect-[1200/630] w-full overflow-hidden rounded-xl border border-border-strong bg-surface"
+            >
+              {activeOgUrl ? (
+                <img
+                  src={activeOgUrl}
+                  alt={`Open Graph preview for ${draft.tokenizer} token estimate`}
+                  className={cn(
+                    'block size-full object-cover transition-opacity duration-150',
+                    ogLoading && 'opacity-60',
+                  )}
+                />
+              ) : (
+                <div className="flex size-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
+                  {ogError ?? (ogLoading ? 'Rendering preview card…' : 'Enter text to preview the share card.')}
+                </div>
+              )}
+              {ogLoading && activeOgUrl && (
+                <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-card/90 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground shadow-xs">
+                  Updating…
+                </span>
+              )}
+            </div>
 
-            <form.Subscribe selector={(state) => [state.values.text, state.values.tokenizer] as const}>
-              {([text, tokenizer]) => {
-                const preview = computePreview(text, tokenizer);
-                return (
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-muted-foreground">
-                    <div className="flex items-center gap-2 tabular-nums">
-                      <span className="font-medium text-primary">
-                        ~{preview.tokens.toLocaleString('en-US')} {preview.tokens === 1 ? 'token' : 'tokens'}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>len/4: {preview.naive.toLocaleString('en-US')}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{preview.chars.toLocaleString('en-US')} chars</span>
-                    </div>
-                    <span
-                      className={cn(
-                        'font-mono text-[11px] tabular-nums',
-                        preview.bytes > MAX_TEXT_BYTES && 'font-medium text-destructive',
-                      )}
-                    >
-                      {preview.bytes.toLocaleString('en-US')} B / 32 KiB
-                    </span>
-                  </div>
-                );
-              }}
-            </form.Subscribe>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface/60 px-3 py-2">
+                <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
+                  <span className="min-w-0 flex-1 truncate font-mono text-foreground">
+                    {draft.text.trim() ? draft.text.replace(/\s+/g, ' ').trim() : 'No text entered'}
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+                    {chars.toLocaleString('en-US')} chars · {bytes.toLocaleString('en-US')} B
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingText((prev) => !prev)}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                >
+                  <Pencil aria-hidden="true" className="size-3" />
+                  <span>{showEditor ? 'Done' : 'Edit'}</span>
+                </button>
+              </div>
+
+              {showEditor && (
+                <form.Field name="text">
+                  {(field) => {
+                    const fieldError = !field.state.meta.isValid
+                      ? field.state.meta.errors
+                          .map((error) => (typeof error === 'string' ? error : error?.message))
+                          .filter(Boolean)
+                          .join(' ')
+                      : undefined;
+                    return (
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor={textId} className="sr-only">
+                          Text to estimate and share
+                        </label>
+                        <textarea
+                          id={textId}
+                          name={field.name}
+                          rows={4}
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          aria-invalid={Boolean(fieldError)}
+                          placeholder="Paste text or code to estimate and share…"
+                          className="w-full resize-y rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 font-mono text-xs leading-5 text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none aria-invalid:border-destructive"
+                        />
+                        {fieldError && (
+                          <p role="alert" className="text-xs text-destructive">
+                            {fieldError}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  }}
+                </form.Field>
+              )}
+            </div>
           </div>
 
           {submitError && (
@@ -287,14 +379,14 @@ export function Share({ worker, className }: { worker: string; className?: strin
             </p>
           )}
 
-          {shareLink ? (
+          {activeShareUrl ? (
             <div className="flex min-w-0 items-center gap-1.5 overflow-hidden rounded-xl border border-border-strong bg-surface p-1.5 pl-3">
-              <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">{shareLink}</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">{activeShareUrl}</span>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => handleCopy(shareLink)}
+                onClick={() => handleCopy(activeShareUrl)}
                 className="h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs"
               >
                 {copied ? (
@@ -305,8 +397,8 @@ export function Share({ worker, className }: { worker: string; className?: strin
                 {copied ? 'Copied' : 'Copy'}
               </Button>
               <a
-                href={shareLink}
-                onClick={() => setOpen(false)}
+                href={activeShareUrl}
+                onClick={() => setShareDialogOpen(false)}
                 className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 Open

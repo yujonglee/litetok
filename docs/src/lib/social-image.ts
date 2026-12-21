@@ -63,7 +63,9 @@ function formatDelta(percent: number) {
   return percent > 0 ? `len/4 +${percent}% over` : `len/4 ${Math.abs(percent)}% under`;
 }
 
-function snapshotData(share: Share) {
+type SocialImageShare = Pick<Share, 'text' | 'tokenizer' | 'createdAt'>;
+
+function snapshotData(share: SocialImageShare) {
   const pixels = Buffer.from(background);
   const summary = estimateShare(share);
   const tokenLabel = `~${summary.primary.tokens.toLocaleString('en-US')} ${summary.primary.tokens === 1 ? 'token' : 'tokens'}`;
@@ -76,9 +78,9 @@ function snapshotData(share: Share) {
   return deflateSync(pixels, { level: 1 });
 }
 
-export function socialImage(share?: Share) {
+export function socialImage(share?: SocialImageShare, cacheControl = 'public, max-age=3600') {
   const data = chunk('IDAT', share ? snapshotData(share) : Buffer.from(artwork.home, 'base64'));
   return new Response(Buffer.concat([prefix, data, end]), {
-    headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' },
+    headers: { 'Content-Type': 'image/png', 'Cache-Control': cacheControl },
   });
 }

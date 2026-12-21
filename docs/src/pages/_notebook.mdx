@@ -11,6 +11,7 @@ import DocsExcerpt from '../components/notebook/DocsExcerpt.astro';
 import EstimateDiagram from '../components/notebook/EstimateDiagram.astro';
 import ProseCell from '../components/notebook/ProseCell.astro';
 import { Quickstart } from '../components/notebook/Quickstart';
+import { TryEstimator } from '../components/notebook/TryEstimator';
 import { bench, cheapestExactPassage, firstPassAtCacheSize, passages, peakLoad } from '../data/bench';
 import { microbench, shapes16k } from '../data/microbench';
 import { modelSizes, totalModelBytes } from '../data/models';
@@ -35,6 +36,10 @@ Most servers only need a token budget—for routing, rate limiting, prompt trimm
 - **stopdividingbyfour**: one UTF-8 scan, 26 features, and **104 bytes** of weights per tokenizer. No network call, no vocabulary, no lookup table.
 
 </ProseCell>
+
+<ContentCell id="try" body={{ variant: 'editable', className: 'overflow-hidden' }}>
+  <TryEstimator client:load />
+</ContentCell>
 
 <ProseCell id="load">
 
