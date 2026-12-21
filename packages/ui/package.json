@@ -2,6 +2,9 @@
   "name": "@stopdividingbyfour/ui",
   "private": true,
   "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
   "exports": {
     "./globals.css": "./src/styles/globals.css",
     "./lib/motion": "./src/lib/motion.tsx",

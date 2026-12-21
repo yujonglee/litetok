@@ -66,6 +66,43 @@
       }
     },
     {
+      "files": ["packages/ui/src/generated/**/*.{ts,tsx}"],
+      "rules": {
+        "@nx/enforce-module-boundaries": [
+          "error",
+          {
+            "allow": ["^#/generated/"],
+            "allowCircularSelfDependency": false,
+            "banTransitiveDependencies": true,
+            "checkNestedExternalImports": true,
+            "depConstraints": [
+              {
+                "sourceTag": "scope:ui",
+                "onlyDependOnLibsWithTags": ["*"],
+                "bannedExternalImports": ["astro", "astro/*", "@astrojs/*", "stopdividingbyfour", "stopdividingbyfour/*", "shiki*", "@codemirror/*", "acorn", "satteri"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/ui/src/lib/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["#/generated/*", "../generated/*", "./generated/*"],
+                "message": "Only generated files and public UI modules in packages/ui/src/components/ may import from generated/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": [
         "bindings/node/*.test.{js,mjs,ts}",
         "bindings/node/*.test-d.ts",
