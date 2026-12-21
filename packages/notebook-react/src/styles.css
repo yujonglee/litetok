@@ -1,7 +1,6 @@
 @source "./";
 
 @layer components {
-  [data-section-menu][data-hotkey-hints="true"] [data-slot="section-hint"] { @apply scale-100 opacity-100; }
   [data-slot="code-fence"] + [data-slot="code-fence"] { border-top: 1px solid var(--divider); }
   [data-slot="notebook-content"] { counter-reset: cell; }
   [data-slot="cell-gutter"]:empty::before { counter-increment: cell; content: "[" counter(cell) "]"; }

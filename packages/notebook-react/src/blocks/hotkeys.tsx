@@ -1,32 +1,11 @@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@litetok/ui/components/dialog';
 import { Kbd } from '@litetok/ui/components/kbd';
-import { cn } from '@litetok/ui/lib/utils';
-import {
-  defineHotkey,
-  useFormatForDisplay,
-  useHotkey,
-  useHotkeyHint,
-  useHotkeys,
-  type RegisterableHotkey,
-  type UseHotkeyDefinition,
-} from '@tanstack/react-hotkeys';
-import { useEffect, useMemo, useRef, useState } from 'react';
-
-export type NotebookSection = { id: string; label: string };
-
-export type NotebookHotkeysProps = {
-  /** Ordered notebook sections shown in the header navigation. */
-  sections?: readonly NotebookSection[];
-};
-
-const SECTION_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
-
-type SectionDigit = (typeof SECTION_DIGITS)[number];
+import { useFormatForDisplay, useHotkey, type RegisterableHotkey } from '@tanstack/react-hotkeys';
+import { useEffect, useRef, useState } from 'react';
 
 type ShortcutEntry = {
   keys: readonly RegisterableHotkey[];
   label: string;
-  note?: string;
 };
 
 type ShortcutGroup = {
@@ -53,11 +32,8 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
-    title: 'Sections & help',
-    items: [
-      { keys: ['Mod+1', 'Alt+1'], label: 'Jump to section #1–#9', note: 'Hold Mod or Alt to preview #1–#9' },
-      { keys: [['Mod+M', 'H'], '?'], label: 'Toggle keyboard shortcuts' },
-    ],
+    title: 'Help',
+    items: [{ keys: [['Mod+M', 'H'], '?'], label: 'Toggle keyboard shortcuts' }],
   },
 ];
 
@@ -114,18 +90,6 @@ function runAllCells() {
   }
 }
 
-function jumpToSection(id: string) {
-  const target = document.getElementById(id);
-  if (!target) return;
-  const hash = `#${encodeURIComponent(id)}`;
-  if (location.hash !== hash) {
-    history.pushState(null, '', hash);
-  }
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const cell = target.closest<HTMLElement>('[data-slot="cell"]');
-  cell?.focus({ preventScroll: true });
-}
-
 function focusCellEditor(cell: HTMLElement): boolean {
   const cmContent = Array.from(cell.querySelectorAll<HTMLElement>('.cm-content')).find(isVisibleElement);
   if (cmContent) {
@@ -169,7 +133,7 @@ function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void 
         <div className="border-b border-border px-5 py-3.5 pr-12">
           <DialogTitle className="text-sm font-semibold tracking-tight">Keyboard shortcuts</DialogTitle>
           <DialogDescription className="sr-only">
-            Keyboard shortcuts for navigating sections and running notebook cells.
+            Keyboard shortcuts for navigating and running notebook cells.
           </DialogDescription>
         </div>
 
@@ -180,10 +144,7 @@ function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void 
               <ul className="flex flex-col gap-1.5">
                 {group.items.map((item) => (
                   <li key={item.label} className="flex items-center justify-between gap-4 py-1 text-sm">
-                    <div className="flex min-w-0 flex-col">
-                      <span className="text-foreground">{item.label}</span>
-                      {item.note && <span className="text-xs text-muted-foreground">{item.note}</span>}
-                    </div>
+                    <span className="min-w-0 text-foreground">{item.label}</span>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {item.keys.map((key, index) => (
                         <span key={index} className="flex items-center gap-1.5">
@@ -205,46 +166,10 @@ function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void 
   );
 }
 
-/**
- * Registers Colab-style notebook keyboard shortcuts via `@tanstack/react-hotkeys`,
- * reveals `#1`–`#9` section badges on `[data-section-menu]` while Mod/Alt is held,
- * and renders the shortcuts cheatsheet modal.
- */
-export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
+export function NotebookHotkeys() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const lastCellRef = useRef<HTMLElement | null>(null);
   const canHandleHotkeys = () => !shortcutsOpen && !isInsideOverlay(document.activeElement);
-
-  const sectionBindings = useMemo<UseHotkeyDefinition[]>(
-    () =>
-      sections.slice(0, SECTION_DIGITS.length).map((section, index) => {
-        const digit: SectionDigit = SECTION_DIGITS[index]!;
-        return defineHotkey({
-          hotkey: { default: `Mod+${digit}`, alternates: [`Alt+${digit}`] },
-          callback: () => jumpToSection(section.id),
-          options: {
-            capture: true,
-            ignoreInputs: false,
-            preventDefault: true,
-            meta: { name: `Jump to ${section.label}` },
-          },
-        });
-      }),
-    [sections],
-  );
-
-  useHotkeys(sectionBindings);
-
-  const showModHints = useHotkeyHint('Mod+1', { delay: 100 });
-  const showAltHints = useHotkeyHint('Alt+1', { delay: 100 });
-  const showSectionHints = showModHints || showAltHints;
-
-  useEffect(() => {
-    const menus = document.querySelectorAll<HTMLElement>('[data-section-menu]');
-    for (const menu of menus) {
-      menu.dataset.hotkeyHints = showSectionHints ? 'true' : 'false';
-    }
-  }, [showSectionHints]);
 
   useEffect(() => {
     const onFocusIn = (event: FocusEvent) => {
@@ -368,19 +293,4 @@ export function NotebookHotkeys({ sections = [] }: NotebookHotkeysProps) {
   });
 
   return <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />;
-}
-
-export function SectionHintBadge({ index, className }: { index: number; className?: string }) {
-  return (
-    <kbd
-      data-slot="section-hint"
-      aria-hidden="true"
-      className={cn(
-        'pointer-events-none absolute top-0 right-0.5 inline-flex scale-90 items-center rounded bg-primary px-1 font-mono text-[10px] leading-3.5 font-semibold text-primary-foreground opacity-0 shadow-xs transition-[opacity,transform] duration-150',
-        className,
-      )}
-    >
-      #{index}
-    </kbd>
-  );
 }

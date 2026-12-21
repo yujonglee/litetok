@@ -26,11 +26,12 @@ const faviconSvg = `${base}favicon.svg`;
 const ogImagePath = `${base}favicon-256.png`;
 const ogImageUrl = Astro.site ? new URL(ogImagePath, Astro.site).href : ogImagePath;
 
+const githubUrl = 'https://github.com/yujonglee/litetok';
 const projectLinks = [
   { name: 'crates.io', href: 'https://crates.io/crates/litetok', icon: siRust },
   { name: 'PyPI', href: 'https://pypi.org/project/litetok/', icon: siPypi },
   { name: 'npm', href: 'https://www.npmjs.com/package/litetok', icon: siNpm },
-  { name: 'GitHub', href: 'https://github.com/yujonglee/litetok', icon: siGithub },
+  { name: 'GitHub', href: githubUrl, icon: siGithub },
 ];
 ---
 <!doctype html>
@@ -89,7 +90,13 @@ const projectLinks = [
       <Notebook.Heading>
         <Notebook.Title>
           <span>{title}<span class="max-[480px]:sr-only">.ipynb</span></span>
-          <Star aria-hidden="true" className="size-4.5 fill-current text-warning" />
+          <a
+            href={githubUrl}
+            aria-label="Star litetok on GitHub"
+            class="-m-1 flex rounded-full p-1 transition hover:bg-warning/10 motion-safe:hover:scale-110"
+          >
+            <Star aria-hidden="true" className="size-4.5 fill-current text-warning" />
+          </a>
         </Notebook.Title>
         {sections.length > 0 && <SectionMenu sections={sections} aria-label="Notebook sections" />}
       </Notebook.Heading>
@@ -113,7 +120,7 @@ const projectLinks = [
         </Notebook.Content>
       </Notebook.Canvas>
     </Notebook.Body>
-    <NotebookHotkeys client:load sections={sections} />
+    <NotebookHotkeys client:load />
   </Notebook.Root>
 </body>
 </html>
