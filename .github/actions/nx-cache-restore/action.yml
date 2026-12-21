@@ -1,5 +1,5 @@
 name: Restore Nx cache
-description: Restore .nx/cache from GitHub Actions cache.
+description: Restore the Nx cache and SQLite index under ~/.nx from GitHub Actions cache.
 
 inputs:
   scope:
@@ -15,8 +15,16 @@ runs:
   steps:
     - uses: actions/cache/restore@v6
       with:
-        path: .nx/cache
+        path: |
+          ~/.nx
+          !~/.nx/tmp
         key: nx-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
         restore-keys: |
           nx-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-
           ${{ inputs.fallback-scope != '' && format('nx-{0}-{1}-{2}-', inputs.fallback-scope, runner.os, runner.arch) || '' }}
+    - shell: bash
+      run: |
+        if [ -d "$HOME/.nx" ]; then
+          chmod 700 "$HOME/.nx"
+          find "$HOME/.nx" -mindepth 1 -maxdepth 2 -type d -exec chmod 700 {} +
+        fi

@@ -1,5 +1,5 @@
 name: Save Nx cache
-description: Prune stale .nx/cache entries and save .nx/cache to GitHub Actions cache.
+description: Flush the Nx daemon, prune stale cache artifacts, and save ~/.nx to GitHub Actions cache.
 
 inputs:
   scope:
@@ -11,11 +11,14 @@ runs:
   steps:
     - shell: bash
       run: |
-        if [ -d .nx/cache ]; then
-          find .nx/cache -type f -mtime +7 -delete
-          find .nx/cache -mindepth 1 -type d -empty -delete
+        mise exec -- pnpm nx daemon --stop >/dev/null 2>&1 || true
+        if [ -d "$HOME/.nx" ]; then
+          find "$HOME/.nx" -path '*/cache/*' -type f -mtime +7 -delete
+          find "$HOME/.nx" -path '*/cache/*' -type d -empty -delete
         fi
     - uses: actions/cache/save@v6
       with:
-        path: .nx/cache
+        path: |
+          ~/.nx
+          !~/.nx/tmp
         key: nx-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
