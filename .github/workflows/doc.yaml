@@ -24,16 +24,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: nrwl/nx-set-shas@v5
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01
-        with:
-          version: '2026.11.14'
-          cache: false
-      - run: mise exec -- pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-workspace
       - id: affected
         env:
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "${NX_BASE:-}" ] || [ "$NX_BASE" = "${NX_HEAD:-}" ] || ! git diff --quiet "$NX_BASE" "$NX_HEAD" -- .github/workflows/doc.yaml; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "${NX_BASE:-}" ] || [ "$NX_BASE" = "${NX_HEAD:-}" ] || ! git diff --quiet "$NX_BASE" "$NX_HEAD" -- .github/actions .github/workflows/doc.yaml; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -43,6 +39,17 @@ jobs:
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
+      - if: steps.affected.outputs.run == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          cmd-format: mise exec -- {0}
+          shared-key: docs-wasm
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - if: steps.affected.outputs.run == 'true'
+        uses: ./.github/actions/nx-cache-restore
+        with:
+          scope: docs
+          fallback-scope: workspace
       - name: Lint, typecheck, and test docs before deployment
         if: github.event_name != 'pull_request' && steps.affected.outputs.run == 'true'
         run: mise exec -- pnpm nx run-many -t lint typecheck test -p tag:scope:docs --output-style=static
@@ -71,6 +78,10 @@ jobs:
         if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
         with:
           path: pages
+      - if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
+        uses: ./.github/actions/nx-cache-save
+        with:
+          scope: docs
 
   deploy:
     needs: build

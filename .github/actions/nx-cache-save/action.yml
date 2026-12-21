@@ -1,0 +1,19 @@
+name: Save Nx cache
+description: Stop the Nx daemon and save ~/.nx to GitHub Actions cache.
+
+inputs:
+  scope:
+    description: Cache key scope (for example, workspace or docs).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: mise exec -- pnpm nx daemon --stop >/dev/null 2>&1 || true
+    - uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.nx
+          !~/.nx/tmp
+        key: nx-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
