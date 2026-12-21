@@ -8,9 +8,11 @@ import {
 } from '@stopdividingbyfour/ui/components/dialog';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
+import { useForm } from '@tanstack/react-form';
 import { ArrowUpRight, Check, Copy, Link2, Share2, X } from 'lucide-react';
-import { useActionState, useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Tokenizer, tokenizers } from 'stopdividingbyfour/wasm';
+import { z } from 'zod';
 import { DEFAULT_TOKENIZER, MAX_TEXT_BYTES } from '../../lib/shares';
 
 const SAMPLE_TEXT = `function estimateBudget(prompt: string, maxTokens = 4096) {
@@ -19,10 +21,21 @@ const SAMPLE_TEXT = `function estimateBudget(prompt: string, maxTokens = 4096) {
 
 const TOKENIZER_LIST = tokenizers();
 
-type ShareActionState =
-  | { status: 'idle' }
-  | { status: 'success'; key: string; url: string }
-  | { status: 'error'; key: string; message: string };
+const shareFormSchema = z.object({
+  text: z
+    .string()
+    .refine((value) => value.trim().length > 0, 'Enter text to share.')
+    .refine((value) => new TextEncoder().encode(value).byteLength <= MAX_TEXT_BYTES, 'Keep shared text under 32 KiB.'),
+  tokenizer: z.string().refine((value) => TOKENIZER_LIST.includes(value), 'Select a supported tokenizer.'),
+});
+
+function computePreview(text: string, tokenizer: string) {
+  const bytes = new TextEncoder().encode(text).byteLength;
+  const chars = Array.from(text).length;
+  const naive = Math.ceil(chars / 4);
+  const tokens = text.trim().length > 0 ? new Tokenizer(tokenizer).countEstimate(text) : 0;
+  return { bytes, chars, naive, tokens };
+}
 
 async function createShare(worker: string, text: string, tokenizer: string): Promise<string> {
   const base = new URL(worker, window.location.href);
@@ -40,52 +53,52 @@ async function createShare(worker: string, text: string, tokenizer: string): Pro
 
 export function Share({ worker, className }: { worker: string; className?: string }) {
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState(SAMPLE_TEXT);
-  const [tokenizer, setTokenizer] = useState(DEFAULT_TOKENIZER);
   const [copied, setCopied] = useState(false);
+  const [shareLink, setShareLink] = useState<string>();
+  const [submitError, setSubmitError] = useState<string>();
   const textId = useId();
-  const inputKey = `${tokenizer}:${text}`;
 
-  const [actionState, submitShare, isPending] = useActionState<ShareActionState, FormData>(
-    async (_prev, formData) => {
-      const nextText = String(formData.get('text') ?? '');
-      const nextTokenizer = String(formData.get('tokenizer') ?? DEFAULT_TOKENIZER);
-      const key = `${nextTokenizer}:${nextText}`;
+  const form = useForm({
+    defaultValues: {
+      text: SAMPLE_TEXT,
+      tokenizer: DEFAULT_TOKENIZER,
+    },
+    validators: {
+      onChange: shareFormSchema,
+      onSubmit: shareFormSchema,
+    },
+    listeners: {
+      onChange: () => {
+        setShareLink(undefined);
+        setSubmitError(undefined);
+      },
+    },
+    onSubmit: async ({ value, formApi }) => {
+      setSubmitError(undefined);
       try {
-        const url = await createShare(worker, nextText, nextTokenizer);
+        const url = await createShare(worker, value.text, value.tokenizer);
+        if (formApi.state.values.text !== value.text || formApi.state.values.tokenizer !== value.tokenizer) {
+          return;
+        }
+        setShareLink(url);
         navigator.clipboard?.writeText(url).then(
           () => setCopied(true),
           () => {},
         );
-        return { status: 'success', key, url };
       } catch (cause) {
-        return {
-          status: 'error',
-          key,
-          message: cause instanceof Error ? cause.message : 'Could not create share link.',
-        };
+        if (formApi.state.values.text !== value.text || formApi.state.values.tokenizer !== value.tokenizer) {
+          return;
+        }
+        setSubmitError(cause instanceof Error ? cause.message : 'Could not create share link.');
       }
     },
-    { status: 'idle' },
-  );
+  });
 
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(false), 1800);
     return () => window.clearTimeout(timer);
   }, [copied]);
-
-  const preview = useMemo(() => {
-    const bytes = new TextEncoder().encode(text).byteLength;
-    const chars = Array.from(text).length;
-    const naive = Math.ceil(chars / 4);
-    const tokens = text.trim().length > 0 ? new Tokenizer(tokenizer).countEstimate(text) : 0;
-    return { bytes, chars, naive, tokens };
-  }, [text, tokenizer]);
-
-  const valid = text.trim().length > 0 && preview.bytes <= MAX_TEXT_BYTES;
-  const activeLink = actionState.status === 'success' && actionState.key === inputKey ? actionState.url : undefined;
-  const activeError = actionState.status === 'error' && actionState.key === inputKey ? actionState.message : undefined;
 
   const handleCopy = async (url: string) => {
     try {
@@ -160,86 +173,126 @@ export function Share({ worker, className }: { worker: string; className?: strin
           </DialogClose>
         </div>
 
-        <form action={submitShare} className="flex min-w-0 flex-col gap-4">
-          <input type="hidden" name="tokenizer" value={tokenizer} />
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void form.handleSubmit();
+          }}
+          className="flex min-w-0 flex-col gap-4"
+        >
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor={textId} className="text-xs font-medium text-muted-foreground">
                 Tokenizer
               </label>
-              <div
-                role="radiogroup"
-                aria-label="Primary tokenizer"
-                className="inline-flex flex-wrap items-center gap-1 rounded-full bg-toolbar p-1"
-              >
-                {TOKENIZER_LIST.map((name) => {
-                  const selected = name === tokenizer;
-                  return (
-                    <button
-                      key={name}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setTokenizer(name)}
+              <form.Field name="tokenizer">
+                {(field) => (
+                  <div
+                    role="radiogroup"
+                    aria-label="Primary tokenizer"
+                    className="inline-flex flex-wrap items-center gap-1 rounded-full bg-toolbar p-1"
+                  >
+                    {TOKENIZER_LIST.map((name) => {
+                      const selected = name === field.state.value;
+                      return (
+                        <button
+                          key={name}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => field.handleChange(name)}
+                          onBlur={field.handleBlur}
+                          className={cn(
+                            'cursor-pointer rounded-full px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+                            selected
+                              ? 'bg-card font-medium text-foreground shadow-xs'
+                              : 'text-muted-foreground hover:text-foreground',
+                          )}
+                        >
+                          {name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </form.Field>
+            </div>
+
+            <form.Field name="text">
+              {(field) => {
+                const fieldError =
+                  field.state.meta.isTouched && !field.state.meta.isValid
+                    ? field.state.meta.errors
+                        .map((error) => (typeof error === 'string' ? error : error?.message))
+                        .filter(Boolean)
+                        .join(' ')
+                    : undefined;
+                return (
+                  <>
+                    <textarea
+                      id={textId}
+                      name={field.name}
+                      rows={5}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => field.handleChange(event.target.value)}
+                      aria-invalid={Boolean(fieldError)}
+                      placeholder="Paste text or code to estimate and share…"
+                      className="w-full resize-y rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 font-mono text-xs leading-5 text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none aria-invalid:border-destructive"
+                    />
+                    {fieldError && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {fieldError}
+                      </p>
+                    )}
+                  </>
+                );
+              }}
+            </form.Field>
+
+            <form.Subscribe selector={(state) => [state.values.text, state.values.tokenizer] as const}>
+              {([text, tokenizer]) => {
+                const preview = computePreview(text, tokenizer);
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-2 tabular-nums">
+                      <span className="font-medium text-primary">
+                        ~{preview.tokens.toLocaleString('en-US')} {preview.tokens === 1 ? 'token' : 'tokens'}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>len/4: {preview.naive.toLocaleString('en-US')}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{preview.chars.toLocaleString('en-US')} chars</span>
+                    </div>
+                    <span
                       className={cn(
-                        'cursor-pointer rounded-full px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
-                        selected
-                          ? 'bg-card font-medium text-foreground shadow-xs'
-                          : 'text-muted-foreground hover:text-foreground',
+                        'font-mono text-[11px] tabular-nums',
+                        preview.bytes > MAX_TEXT_BYTES && 'font-medium text-destructive',
                       )}
                     >
-                      {name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <textarea
-              id={textId}
-              name="text"
-              rows={5}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="Paste text or code to estimate and share…"
-              className="w-full resize-y rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 font-mono text-xs leading-5 text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none"
-            />
-
-            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-muted-foreground">
-              <div className="flex items-center gap-2 tabular-nums">
-                <span className="font-medium text-primary">
-                  ~{preview.tokens.toLocaleString('en-US')} {preview.tokens === 1 ? 'token' : 'tokens'}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>len/4: {preview.naive.toLocaleString('en-US')}</span>
-                <span aria-hidden="true">·</span>
-                <span>{preview.chars.toLocaleString('en-US')} chars</span>
-              </div>
-              <span
-                className={cn(
-                  'font-mono text-[11px] tabular-nums',
-                  preview.bytes > MAX_TEXT_BYTES && 'font-medium text-destructive',
-                )}
-              >
-                {preview.bytes.toLocaleString('en-US')} B / 32 KiB
-              </span>
-            </div>
+                      {preview.bytes.toLocaleString('en-US')} B / 32 KiB
+                    </span>
+                  </div>
+                );
+              }}
+            </form.Subscribe>
           </div>
 
-          {activeError && (
+          {submitError && (
             <p role="alert" className="text-xs text-destructive">
-              {activeError}
+              {submitError}
             </p>
           )}
 
-          {activeLink ? (
+          {shareLink ? (
             <div className="flex min-w-0 items-center gap-1.5 overflow-hidden rounded-xl border border-border-strong bg-surface p-1.5 pl-3">
-              <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">{activeLink}</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">{shareLink}</span>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => handleCopy(activeLink)}
+                onClick={() => handleCopy(shareLink)}
                 className="h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs"
               >
                 {copied ? (
@@ -250,7 +303,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
                 {copied ? 'Copied' : 'Copy'}
               </Button>
               <a
-                href={activeLink}
+                href={shareLink}
                 onClick={() => setOpen(false)}
                 className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
               >
@@ -259,16 +312,20 @@ export function Share({ worker, className }: { worker: string; className?: strin
               </a>
             </div>
           ) : (
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <Button
-                type="submit"
-                disabled={!valid || isPending}
-                className="h-9 gap-2 rounded-full px-4 text-sm font-medium"
-              >
-                <Link2 aria-hidden="true" className="size-4" />
-                {isPending ? 'Creating link…' : 'Create & copy link'}
-              </Button>
-            </div>
+            <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
+              {([canSubmit, isSubmitting]) => (
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <Button
+                    type="submit"
+                    disabled={!canSubmit || isSubmitting}
+                    className="h-9 gap-2 rounded-full px-4 text-sm font-medium"
+                  >
+                    <Link2 aria-hidden="true" className="size-4" />
+                    {isSubmitting ? 'Creating link…' : 'Create & copy link'}
+                  </Button>
+                </div>
+              )}
+            </form.Subscribe>
           )}
         </form>
       </DialogContent>
