@@ -110,9 +110,7 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
     label,
     ...Object.fromEntries(display.series.map((series, index) => [keys[index], series.values[at]])),
   }));
-  const visibleValues = display.series
-    .filter((series) => !hidden.has(series.name))
-    .flatMap((series) => series.values);
+  const visibleValues = display.series.filter((series) => !hidden.has(series.name)).flatMap((series) => series.values);
   const ticks = display.scale === 'log' ? logTicks(visibleValues, compact ? 6 : 8) : undefined;
   const scale = ticks ? 'log' : 'linear';
   const unitLabel = scale === 'log' ? `${display.unit} · log` : display.unit;
