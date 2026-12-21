@@ -744,8 +744,7 @@ export function Edge({
   const geo = connectorGeometry(source, target)
   const resolvedDelay = delay ?? timing.start + source.index * timing.step
   const resolvedMarker =
-    markerEnd ??
-    `url(#${tone === "accent" ? `${markerId}-accent` : markerId})`
+    markerEnd ?? `url(#${tone === "accent" ? `${markerId}-accent` : markerId})`
   const resolvedVariants = variants ?? {
     hidden: { pathLength: 0, opacity: 0 },
     visible: {
