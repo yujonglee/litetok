@@ -31,6 +31,7 @@
     "@stopdividingbyfour/ui": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
     "@tailwindcss/vite": "catalog:",
+    "@tanstack/react-form": "catalog:",
     "astro": "^7.5.2",
     "astro-seo": "^1.2.0",
     "katex": "^0.19.1",
