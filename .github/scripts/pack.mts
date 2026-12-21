@@ -3,7 +3,17 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
-import { mainBuilder, nativeNames, type PackageName, Platform, platforms, Version } from '../../tools/lib/catalog.mts'
+import {
+  mainBuilder,
+  nativeBinary,
+  nativeName,
+  nativeNames,
+  packageName,
+  type PackageName,
+  Platform,
+  platforms,
+  Version,
+} from '../../tools/lib/catalog.mts'
 import { verify } from '../../tools/lib/packages.mts'
 
 const { TARGET: target, VERSION: version } = z.object({ TARGET: Platform, VERSION: Version }).parse(process.env)
@@ -21,10 +31,10 @@ const [mode] = z.tuple([z.enum(['native', 'main'])]).parse(positionals)
 
 if (mode === 'native') {
   assert.deepEqual(readdirSync('npm').sort(), platforms.map((p) => p.target).sort())
-  const binary = 'litetok.' + target + '.node'
+  const binary = nativeBinary(target)
   copyFileSync(binary, 'npm/' + target + '/' + binary)
   mkdirSync('artifacts')
-  pack('./npm/' + target, `litetok-${target}`)
+  pack('./npm/' + target, nativeName(target))
 } else {
   assert.equal(target, mainBuilder)
   const pkg = z.looseObject({ files: z.array(z.string()) }).parse(JSON.parse(readFileSync('package.json', 'utf8')))
@@ -32,5 +42,5 @@ if (mode === 'native') {
   mkdirSync('artifacts/main')
   for (const file of [...pkg.files, 'README.md']) copyFileSync(file, 'artifacts/main/' + file)
   writeFileSync('artifacts/main/package.json', JSON.stringify(pkg, null, 2))
-  pack('./artifacts/main', 'litetok')
+  pack('./artifacts/main', packageName)
 }

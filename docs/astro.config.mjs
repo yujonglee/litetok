@@ -6,12 +6,13 @@ import { codeFences } from '@litetok/notebook-markdown/code-fences';
 import tailwindcss from '@tailwindcss/vite';
 import { notebookSections } from './plugins/notebook-sections.mjs';
 import { rawMdx } from './plugins/raw-mdx.mjs';
+import { site } from './project.mjs';
 
 const installed = fontProviders.npm({ remote: false });
 const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
 
 export default defineConfig({
-  site: 'https://yujonglee.github.io',
+  site,
   integrations: [react(), mdx({ processor: satteri({ mdastPlugins: [codeFences, notebookSections] }) })],
   build: { inlineStylesheets: 'always' },
   fonts: [

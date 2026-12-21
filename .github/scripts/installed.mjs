@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import * as wasm from 'litetok'
-import * as node from 'litetok/node'
 
+const { PACKAGE_NAME, NATIVE_PACKAGE } = process.env
+assert(PACKAGE_NAME && NATIVE_PACKAGE)
+const wasm = await import(PACKAGE_NAME)
+const node = await import(PACKAGE_NAME + '/node')
 const require = createRequire(import.meta.url)
-const binary = require.resolve('litetok-' + process.argv[2])
+const binary = require.resolve(NATIVE_PACKAGE)
 assert(binary.endsWith('.node'))
 assert.equal(require.cache[binary]?.exports.Tokenizer, node.Tokenizer)
 const text = 'Hello, world!'

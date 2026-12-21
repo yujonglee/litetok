@@ -7,13 +7,17 @@ export const Version = z
   .brand<'Version'>()
 export type Version = z.infer<typeof Version>
 
+// Public registry names are independent of the repository and private Nx project names.
+export const packageName = 'litetok'
+export const npmRegistry = 'https://registry.npmjs.org/'
+export const wasmFile = `${packageName}.wasm`
 export const crates = [
-  'litetok-registry',
-  'litetok-core',
-  'litetok-runtime',
-  'litetok-napi',
-  'litetok-pyo3',
-  'litetok',
+  `${packageName}-registry`,
+  `${packageName}-core`,
+  `${packageName}-runtime`,
+  `${packageName}-napi`,
+  `${packageName}-pyo3`,
+  packageName,
 ] as const
 export type Crate = (typeof crates)[number]
 
@@ -27,8 +31,10 @@ export const platforms = [
 export const Platform = z.literal(platforms.map(({ target }) => target))
 export type Platform = z.infer<typeof Platform>
 export const mainBuilder: Platform = 'linux-x64-gnu'
-export const nativeNames = platforms.map(({ target }) => `litetok-${target}` as const)
-export const names = [...nativeNames, 'litetok' as const]
+export const nativeName = (target: Platform) => `${packageName}-${target}` as const
+export const nativeBinary = (target: Platform) => `${packageName}.${target}.node`
+export const nativeNames = platforms.map(({ target }) => nativeName(target))
+export const names = [...nativeNames, packageName]
 export type PackageName = (typeof names)[number]
 
 export function checkReleaseTag(version: Version, env: NodeJS.ProcessEnv) {

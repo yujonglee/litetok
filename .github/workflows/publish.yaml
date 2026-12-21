@@ -67,7 +67,7 @@ jobs:
           PNPM_VERSION: ${{ fromJSON(needs.check.outputs.tools).pnpm }}
         run: |
           npm install --global "pnpm@$PNPM_VERSION" --ignore-scripts
-          pnpm install --prod --frozen-lockfile --ignore-scripts --filter litetok-workspace
+          pnpm install --prod --frozen-lockfile --ignore-scripts --filter .
       - uses: actions/download-artifact@v5
         with:
           name: npm-tarballs

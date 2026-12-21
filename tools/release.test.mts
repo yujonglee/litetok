@@ -16,8 +16,19 @@ import { join, resolve } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import semver from 'semver'
 import { parse } from 'smol-toml'
-import { checkReleaseTag, crates, mainBuilder, names, platforms, Version, type Crate } from './lib/catalog.mts'
-import { unpublished } from '../.github/scripts/crates.mts'
+import {
+  checkReleaseTag,
+  crates,
+  mainBuilder,
+  names,
+  nativeNames,
+  packageName,
+  platforms,
+  Version,
+  type Crate,
+} from './lib/catalog.mts'
+import { manifests } from './lib/manifests.mts'
+import { crateIndexUrl, unpublished } from '../.github/scripts/crates.mts'
 import { plan } from '../.github/scripts/plan.mts'
 import { pendingTarballs } from '../.github/scripts/publish.mts'
 
@@ -56,7 +67,7 @@ test('preview lists all packages and leaves the checkout and tags unchanged', (t
   const preview = release(next)
   assert(preview.includes('## ' + next))
   assert(preview.includes('fix: preserve empty inputs'))
-  assert(preview.includes('PyPI  litetok ' + next))
+  assert(preview.includes('PyPI  ' + packageName + ' ' + next))
   for (const name of names) assert(preview.includes(name + '@' + next))
   const { packages } = JSON.parse(run('cargo', 'metadata', '--locked', '--no-deps', '--format-version', '1')) as {
     packages: Array<{ name: string; publish: string[] | null }>
@@ -67,6 +78,13 @@ test('preview lists all packages and leaves the checkout and tags unchanged', (t
   assert.equal(release(next, '--dry-run'), preview)
   assert.equal(run('git', 'status', '--porcelain'), '')
   assert.equal(run('git', 'tag'), tags)
+})
+
+test('release planning rejects a stale native loader even when its version matches', (t) => {
+  const { dir, read } = checkout(t)
+  const loader = 'bindings/node/native.js'
+  writeFileSync(join(dir, loader), read(loader).replaceAll(packageName + '-' + mainBuilder, 'previous-name'))
+  assert.throws(() => manifests(dir), /Missing package/)
 })
 
 test('only a matching tag push can publish Rust and npm in Actions', () => {
@@ -103,6 +121,10 @@ test('the release planner only accepts merged tags and explicit PyPI requests on
   const pr = { GITHUB_EVENT_NAME: 'pull_request' }
   const fail = () => assert.fail('Unexpected ancestry check')
   const { version, matrix } = plan(pr, fail)
+  assert.deepEqual(
+    matrix.include.map((job) => job.native),
+    nativeNames,
+  )
   assert.deepEqual(
     matrix.include.map((job) => job.target),
     platforms.map((p) => p.target),
@@ -162,21 +184,22 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const version = Version.parse('1.2.3')
   const archive = (name: string) => join(dir, name + '-' + version + '.tgz')
-  const native = names.slice(0, -1)
   for (const name of names) {
     const cwd = join(dir, name)
     const root = join(cwd, 'package')
     mkdirSync(root, { recursive: true })
-    const main = name.replace('litetok-', 'litetok.') + '.node'
+    const main = name.replace(packageName + '-', packageName + '.') + '.node'
     const fields =
-      name === 'litetok'
+      name === packageName
         ? {
             exports: { './node': { default: './addon.js' } },
-            optionalDependencies: Object.fromEntries(native.map((n) => [n, version])),
+            optionalDependencies: Object.fromEntries(nativeNames.map((n) => [n, version])),
           }
         : { main }
     const files =
-      name === 'litetok' ? ['litetok.wasm', 'wasm-bytes.js', 'native.js', 'addon.js', 'wasm.js', 'index.d.ts'] : [main]
+      name === packageName
+        ? [packageName + '.wasm', 'wasm-bytes.js', 'native.js', 'addon.js', 'wasm.js', 'index.d.ts']
+        : [main]
     for (const file of files) writeFileSync(join(root, file), name)
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name, version, ...fields }))
     execFileSync('tar', ['-czf', archive(name), 'package'], { cwd })
@@ -192,9 +215,9 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
   }
   const fresh = await pendingTarballs(dir, version, missing)
   assert.deepEqual(fresh, names.map(archive))
-  assert.equal(fresh.at(-1), archive('litetok'))
+  assert.equal(fresh.at(-1), archive(packageName))
   assert.deepEqual(await pendingTarballs(dir, version, complete), [])
-  const firstNative = native[0]
+  const firstNative = nativeNames[0]
   assert(firstNative)
   const partial: typeof fetch = (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
@@ -203,7 +226,9 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
   assert.deepEqual(await pendingTarballs(dir, version, partial), fresh.slice(1))
   const conflict: typeof fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    return url.includes('/litetok/') ? Response.json({ dist: { integrity: 'different' } }) : missing(input, init)
+    return url.includes('/' + packageName + '/')
+      ? Response.json({ dist: { integrity: 'different' } })
+      : missing(input, init)
   }
   await assert.rejects(pendingTarballs(dir, version, conflict), /different contents/)
   await assert.rejects(
@@ -212,20 +237,30 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
   )
 })
 
+test('crates.io sparse index paths follow the crate name', () => {
+  assert.equal(crateIndexUrl('litetok'), 'https://index.crates.io/li/te/litetok')
+  assert.equal(crateIndexUrl('example-core'), 'https://index.crates.io/ex/am/example-core')
+  assert.equal(crateIndexUrl('a'), 'https://index.crates.io/1/a')
+  assert.equal(crateIndexUrl('ab'), 'https://index.crates.io/2/ab')
+  assert.equal(crateIndexUrl('Abc'), 'https://index.crates.io/3/a/abc')
+})
+
 test('Rust retries skip matching archives and keep new crates and versions in the release', async () => {
   const version = Version.parse('1.2.3')
+  const runtime = packageName + '-runtime'
   const archive = (name: Crate) => Buffer.from(name)
   const index: typeof fetch = async (input) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const name = new URL(url).pathname.split('/').at(-1) as Crate
-    if (name === 'litetok') return new Response(null, { status: 404 })
+    assert.equal(url, crateIndexUrl(name))
+    if (name === packageName) return new Response(null, { status: 404 })
     const cksum = createHash('sha256').update(archive(name)).digest('hex')
-    const versions = name === 'litetok-runtime' ? ['1.2.2'] : ['1.2.2', version]
+    const versions = name === runtime ? ['1.2.2'] : ['1.2.2', version]
     return new Response(versions.map((vers) => JSON.stringify({ name, vers, cksum, yanked: false })).join('\n'))
   }
-  assert.deepEqual(await unpublished(version, archive, index), ['litetok-runtime', 'litetok'])
+  assert.deepEqual(await unpublished(version, archive, index), [runtime, packageName])
   assert.deepEqual(await unpublished(Version.parse('1.2.4'), archive, index), crates)
-  assert.deepEqual(await unpublished(Version.parse('1.2.2'), archive, index), ['litetok'])
+  assert.deepEqual(await unpublished(Version.parse('1.2.2'), archive, index), [packageName])
   const complete: typeof fetch = async (input) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const name = new URL(url).pathname.split('/').at(-1) as Crate
@@ -277,7 +312,7 @@ test('writing updates Cargo and Node versions without changing pnpm dependencies
   assert.equal(run('git', 'rev-parse', 'HEAD'), head)
   assert.equal(run('git', 'diff', '--cached', '--name-only'), '')
 
-  for (const name of names.slice(0, -1)) {
+  for (const name of nativeNames) {
     const path = join(dir, 'bindings/node/node_modules', name)
     mkdirSync(path, { recursive: true })
     writeFileSync(join(path, 'package.json'), JSON.stringify({ name, version: next }))
@@ -314,9 +349,9 @@ test('the release planner passes the same tool versions to hosted and container 
   execFileSync(process.execPath, ['.github/scripts/plan.mts'], {
     env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_OUTPUT: output },
   })
-  const line = readFileSync(output, 'utf8')
-    .split('\n')
-    .find((row) => row.startsWith('tools='))
+  const lines = readFileSync(output, 'utf8').split('\n')
+  assert(lines.includes('package_name=' + packageName))
+  const line = lines.find((row) => row.startsWith('tools='))
   assert(line)
   const { tools } = parse(readFileSync('mise.toml', 'utf8')) as unknown as {
     tools: Record<string, string | { version: string }> & { rust: { version: string } }
