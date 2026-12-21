@@ -1,0 +1,137 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { basename, dirname, join, sep } from 'node:path'
+import { createNodesFromFiles, type CreateNodes, type ProjectConfiguration, type TargetConfiguration } from '@nx/devkit'
+import { z } from 'zod'
+
+export const name = 'litetok-cloudflare'
+
+export interface CloudflarePluginOptions {
+  typesTargetName?: string
+  migrateTargetName?: string
+  migrateLocalTargetName?: string
+  verifyWorkerTargetName?: string
+  deployTargetName?: string
+}
+
+const PackageConfigSchema = z.object({
+  config: z
+    .object({
+      d1DatabaseId: z.string().min(1).optional(),
+      sharesDatabaseId: z.string().min(1).optional(),
+    })
+    .optional(),
+})
+
+function toPosix(path: string): string {
+  return path.split(sep).join('/')
+}
+
+function readD1DatabaseId(projectDir: string): string | undefined {
+  const pkgPath = join(projectDir, 'package.json')
+  if (!existsSync(pkgPath)) return undefined
+  try {
+    const parsed = PackageConfigSchema.safeParse(JSON.parse(readFileSync(pkgPath, 'utf8')))
+    if (!parsed.success) return undefined
+    return parsed.data.config?.d1DatabaseId ?? parsed.data.config?.sharesDatabaseId
+  } catch {
+    return undefined
+  }
+}
+
+export const createNodes: CreateNodes<CloudflarePluginOptions> = [
+  '**/cloudflare.config.{ts,mts,mjs,js}',
+  (configFiles, options, context) => {
+    const typesTargetName = options?.typesTargetName ?? 'cf-types'
+    const migrateTargetName = options?.migrateTargetName ?? 'migrate'
+    const migrateLocalTargetName = options?.migrateLocalTargetName ?? 'migrate-local'
+    const verifyWorkerTargetName = options?.verifyWorkerTargetName ?? 'verify-worker'
+    const deployTargetName = options?.deployTargetName ?? 'deploy'
+
+    return createNodesFromFiles(
+      (configFile) => {
+        const root = toPosix(dirname(configFile))
+        const projectDir = join(context.workspaceRoot, root)
+        const configBase = basename(configFile)
+        const d1DatabaseId = readD1DatabaseId(projectDir)
+        const hasMigrations = Boolean(d1DatabaseId && existsSync(join(projectDir, 'migrations')))
+
+        const configInputs: NonNullable<TargetConfiguration['inputs']> = [
+          `{projectRoot}/${configBase}`,
+          '{projectRoot}/package.json',
+          'jsRuntime',
+          { externalDependencies: ['cf'] },
+        ]
+        if (existsSync(join(projectDir, 'project.mjs'))) {
+          configInputs.splice(2, 0, '{projectRoot}/project.mjs')
+        }
+
+        const targets: NonNullable<ProjectConfiguration['targets']> = {
+          [typesTargetName]: {
+            command: 'cf workers types',
+            options: { cwd: '{projectRoot}' },
+            cache: true,
+            inputs: configInputs,
+            outputs: ['{projectRoot}/.cloudflare/types'],
+            metadata: {
+              technologies: ['cloudflare'],
+              description: 'Generate Cloudflare Workers binding and runtime types from cloudflare.config',
+            },
+          },
+          [verifyWorkerTargetName]: {
+            command: 'cf deploy --prebuilt --dry-run',
+            options: { cwd: '{projectRoot}' },
+            dependsOn: ['build'],
+            cache: true,
+            inputs: [...configInputs, { dependentTasksOutputFiles: '**/*' }],
+            metadata: {
+              technologies: ['cloudflare'],
+              description: 'Validate prebuilt Cloudflare Worker bundle with cf deploy --prebuilt --dry-run',
+            },
+          },
+          [deployTargetName]: {
+            command: 'cf deploy --prebuilt',
+            options: { cwd: '{projectRoot}' },
+            dependsOn: hasMigrations ? ['build', migrateTargetName] : ['build'],
+            cache: false,
+            metadata: {
+              technologies: ['cloudflare'],
+              description: 'Deploy prebuilt Worker to Cloudflare',
+            },
+          },
+        }
+
+        if (hasMigrations && d1DatabaseId) {
+          targets[migrateTargetName] = {
+            command: `cf d1 migrations apply ${d1DatabaseId}`,
+            options: { cwd: '{projectRoot}' },
+            cache: false,
+            metadata: {
+              technologies: ['cloudflare'],
+              description: 'Apply Cloudflare D1 migrations to remote database',
+            },
+          }
+          targets[migrateLocalTargetName] = {
+            command: `cf d1 migrations apply ${d1DatabaseId} --local`,
+            options: { cwd: '{projectRoot}' },
+            cache: false,
+            metadata: {
+              technologies: ['cloudflare'],
+              description: 'Apply Cloudflare D1 migrations to local simulated database',
+            },
+          }
+        }
+
+        return {
+          projects: {
+            [root]: {
+              targets,
+            },
+          },
+        }
+      },
+      configFiles,
+      options,
+      context,
+    )
+  },
+]

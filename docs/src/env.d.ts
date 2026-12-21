@@ -1,10 +1,6 @@
-/// <reference types="@cloudflare/workers-types" />
-
 declare namespace Cloudflare {
   interface Env {
     ASSETS: Fetcher;
-    SHARES: D1Database;
-    SHARE_WRITES: RateLimit;
   }
 }
 

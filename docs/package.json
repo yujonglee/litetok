@@ -6,11 +6,7 @@
     "sharesDatabaseId": "8e2acb1f-9133-4cdd-b8ab-d17f6a0ada0b"
   },
   "scripts": {
-    "migrate": "cf d1 migrations apply $npm_package_config_sharesDatabaseId",
-    "migrate-local": "pnpm migrate --local",
-    "dev": "mise exec -- pnpm nx run litetok-docs:dev",
     "build": "astro build",
-    "preview": "mise exec -- pnpm nx run litetok-docs:preview-built",
     "typecheck": "astro check",
     "test": "node --test 'src/**/*.test.ts'",
     "bench": "node scripts/benchmark.mjs",
