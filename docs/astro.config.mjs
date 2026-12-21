@@ -10,7 +10,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { socialCards } from './plugins/social-cards.mjs';
 import { notebookFences } from './plugins/notebook-fences.mjs';
 import { notebookSections } from './plugins/notebook-sections.mjs';
-import { packageName, pagesUrl, repository, site } from './project.mjs';
+import { packageName, repository, site } from './project.mjs';
 
 const installed = fontProviders.npm({ remote: false });
 const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
@@ -65,7 +65,7 @@ export default defineConfig({
   ],
   vite: {
     // Read the package manifest at build time, outside the Workers runtime.
-    define: { __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site, pagesUrl }) },
+    define: { __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site }) },
     plugins: [tailwindcss(), notebookFences(), socialCards()],
     ssr: {
       noExternal: [/^@base-ui\//],

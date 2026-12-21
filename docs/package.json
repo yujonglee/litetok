@@ -35,13 +35,13 @@
     "astro": "^7.5.2",
     "astro-seo": "^1.2.0",
     "katex": "^0.19.1",
-    "stopdividingbyfour": "workspace:*",
     "lucide-react": "catalog:",
     "motion": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "simple-icons": "^16.41.0",
     "smol-toml": "catalog:",
+    "stopdividingbyfour": "workspace:*",
     "tailwindcss": "catalog:",
     "zod": "4.6.7"
   },
@@ -52,6 +52,7 @@
     "@types/react-dom": "catalog:",
     "cf": "^1.2.0",
     "typescript": "catalog:",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }

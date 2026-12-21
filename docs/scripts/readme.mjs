@@ -4,10 +4,10 @@ import { parseArgs } from 'node:util';
 import { satteri } from '@astrojs/markdown-satteri';
 import { parseFrontmatter } from 'astro/markdown';
 import { notebookSections } from '../plugins/notebook-sections.mjs';
-import { pagesUrl } from '../project.mjs';
+import { site } from '../project.mjs';
 
 const { values } = parseArgs({
-  options: { 'base-url': { type: 'string', default: pagesUrl } },
+  options: { 'base-url': { type: 'string', default: site } },
 });
 const base = new URL(values['base-url']);
 if (!base.pathname.endsWith('/')) base.pathname += '/';
