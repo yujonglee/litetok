@@ -28,7 +28,9 @@ const ScrollNavContext = createContext<ScrollNavContextValue | null>(null)
 function useScrollNavContext() {
   const ctx = useContext(ScrollNavContext)
   if (!ctx) {
-    throw new Error("ScrollNav components must be rendered within ScrollNav.Root")
+    throw new Error(
+      "ScrollNav components must be rendered within ScrollNav.Root"
+    )
   }
   return ctx
 }
@@ -153,7 +155,10 @@ export function Link({
     onClick?.(event)
     if (!isPlainClick(event)) return
     event.preventDefault()
-    if (typeof window !== "undefined" && window.location.hash !== resolvedHref) {
+    if (
+      typeof window !== "undefined" &&
+      window.location.hash !== resolvedHref
+    ) {
       window.history.pushState(null, "", resolvedHref)
     }
     select(value)
@@ -228,7 +233,9 @@ export function useScrollSpy({
       setValue(id)
       if (!container || !target) return
 
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      const reduced = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches
       if (reduced) {
         clearLock()
         target.scrollIntoView({ behavior: "auto", block: "start" })
@@ -254,7 +261,8 @@ export function useScrollSpy({
     const resolveActive = () => {
       const atBottom =
         container.scrollHeight > container.clientHeight &&
-        container.scrollTop + container.clientHeight >= container.scrollHeight - 2
+        container.scrollTop + container.clientHeight >=
+          container.scrollHeight - 2
       if (atBottom) {
         for (let i = targets.length - 1; i >= 0; i--) {
           const el = targets[i]
@@ -314,7 +322,9 @@ export function useScrollSpy({
     container.addEventListener("scrollend", onScrollEnd)
     container.addEventListener("wheel", onUserInterrupt, { passive: true })
     container.addEventListener("touchstart", onUserInterrupt, { passive: true })
-    container.addEventListener("pointerdown", onUserInterrupt, { passive: true })
+    container.addEventListener("pointerdown", onUserInterrupt, {
+      passive: true,
+    })
     window.addEventListener("hashchange", onHashChange)
 
     const observer = new ResizeObserver(() => {

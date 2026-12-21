@@ -64,10 +64,7 @@ export function Menu({ className, ...props }: ComponentProps<'nav'>) {
   );
 }
 
-export type SectionMenuProps = Omit<
-  ScrollNav.RootProps,
-  'value' | 'defaultValue' | 'onValueChange' | 'children'
-> & {
+export type SectionMenuProps = Omit<ScrollNav.RootProps, 'value' | 'defaultValue' | 'onValueChange' | 'children'> & {
   sections: readonly NotebookSection[];
 };
 
@@ -76,9 +73,8 @@ export function SectionMenu({ sections, className, ...props }: SectionMenuProps)
   const spy = ScrollNav.useScrollSpy({
     ids: sections.map(({ id }) => id),
     getContainer: () =>
-      menuRef.current
-        ?.closest('[data-slot="notebook"]')
-        ?.querySelector<HTMLElement>('[data-slot="notebook-canvas"]') ?? null,
+      menuRef.current?.closest('[data-slot="notebook"]')?.querySelector<HTMLElement>('[data-slot="notebook-canvas"]') ??
+      null,
     getContent: (container) => container.querySelector('[data-slot="notebook-content"]'),
   });
 
