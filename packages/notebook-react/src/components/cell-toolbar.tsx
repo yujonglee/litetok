@@ -27,6 +27,8 @@ import { MotionProvider, quickFade, snappySpring } from '@litetok/ui/lib/motion'
 export type CellToolbarProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
   copyText?: string;
   codeCollapsed?: boolean;
+  editing?: boolean;
+  modified?: boolean;
   onToggleCode?: () => void;
   onEdit?: () => void;
   onReset?: () => void;
@@ -42,6 +44,8 @@ const action = cn(
 export function Toolbar({
   copyText,
   codeCollapsed,
+  editing,
+  modified,
   onToggleCode,
   onEdit,
   onReset,
@@ -94,7 +98,7 @@ export function Toolbar({
         {...props}
       >
         <AnimatePresence mode="popLayout">
-          {status && (
+          {status ? (
             <m.span
               key={status}
               layout
@@ -107,6 +111,21 @@ export function Toolbar({
             >
               {status}
             </m.span>
+          ) : (
+            editing && (
+              <m.span
+                key="editing"
+                layout
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                transition={quickFade}
+                className="inline-flex items-center gap-1.5 rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary"
+              >
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+                Editing
+              </m.span>
+            )
           )}
         </AnimatePresence>
         <Tooltip>
@@ -163,21 +182,40 @@ export function Toolbar({
         {onEdit && (
           <Tooltip>
             <TooltipTrigger
-              render={<button type="button" aria-label="Edit cell" className={action} onClick={onEdit} />}
+              render={
+                <button
+                  type="button"
+                  aria-label="Edit cell"
+                  aria-pressed={editing || undefined}
+                  className={cn(
+                    action,
+                    editing &&
+                      'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary dark:hover:bg-primary/20',
+                  )}
+                  onClick={onEdit}
+                />
+              }
             >
               <Pencil aria-hidden="true" />
             </TooltipTrigger>
-            <TooltipContent>Edit cell</TooltipContent>
+            <TooltipContent>{editing ? 'Editing cell' : 'Edit cell'}</TooltipContent>
           </Tooltip>
         )}
         {onReset && (
           <Tooltip>
             <TooltipTrigger
-              render={<button type="button" aria-label="Reset cell" className={action} onClick={handleReset} />}
+              render={
+                <button
+                  type="button"
+                  aria-label="Reset cell"
+                  className={cn(action, modified && 'text-primary hover:text-primary')}
+                  onClick={handleReset}
+                />
+              }
             >
               <RotateCcw aria-hidden="true" />
             </TooltipTrigger>
-            <TooltipContent>Reset cell</TooltipContent>
+            <TooltipContent>{modified ? 'Reset modified cell' : 'Reset cell'}</TooltipContent>
           </Tooltip>
         )}
         <DropdownMenu>

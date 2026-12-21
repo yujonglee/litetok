@@ -13,10 +13,10 @@ const theme = createTheme({
   settings: {
     background: 'transparent',
     foreground: 'var(--foreground)',
-    caret: 'var(--foreground)',
+    caret: 'var(--primary)',
     selection: 'color-mix(in oklab, var(--primary) 30%, transparent)',
     selectionMatch: 'transparent',
-    lineHighlight: 'transparent',
+    lineHighlight: 'color-mix(in oklab, var(--primary) 10%, transparent)',
     gutterBackground: 'transparent',
     gutterBorder: 'transparent',
   },
@@ -50,6 +50,7 @@ const theme = createTheme({
 
 const layout = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
+  '&:not(.cm-focused) .cm-activeLine': { backgroundColor: 'transparent' },
   '.cm-scroller': { fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit' },
   '.cm-content': { padding: '0' },
   '.cm-line': { padding: '0' },
@@ -58,7 +59,7 @@ const layout = EditorView.theme({
 const basicSetup = {
   lineNumbers: false,
   foldGutter: false,
-  highlightActiveLine: false,
+  highlightActiveLine: true,
   highlightActiveLineGutter: false,
 };
 

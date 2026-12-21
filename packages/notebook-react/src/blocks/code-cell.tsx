@@ -1,6 +1,7 @@
 import { MotionProvider } from '@litetok/ui/lib/motion';
-import { ChevronRight } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState, type ComponentProps } from 'react';
+import { cn } from '@litetok/ui/lib/utils';
+import { ChevronRight, Pencil } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState, type ComponentProps, type FocusEvent } from 'react';
 import * as Cell from '../components/cell.tsx';
 import { CodeEditor } from '../components/code-editor.tsx';
 import { Outputs } from '../components/outputs.tsx';
@@ -24,13 +25,21 @@ export function CodeCell({
   const sectionRef = useRef<HTMLElement>(null);
   const codeId = useId();
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  const [editing, setEditing] = useState(false);
   const [pendingFocus, setPendingFocus] = useState(false);
 
   const { source, setSource, outputs, revision, reset, control } = useRunnable({ code, output, loadKernel });
+  const modified = source !== code;
 
   const handleReset = () => {
     reset();
     setCollapsed(defaultCollapsed);
+  };
+
+  const handleEditorBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      setEditing(false);
+    }
   };
 
   const focusEditorElement = useCallback(() => {
@@ -61,20 +70,37 @@ export function CodeCell({
     <MotionProvider>
       <Cell.Root
         ref={sectionRef}
+        data-editable="true"
+        data-editing={editing ? 'true' : undefined}
         data-code-collapsed={collapsed ? 'true' : 'false'}
-        data-cell-edit={source !== code ? source : undefined}
+        data-cell-edit={modified ? source : undefined}
         {...props}
       >
         <Cell.Gutter />
-        <Cell.Body>
+        <Cell.Body variant="editable">
           <Cell.Toolbar
             copyText={source}
             codeCollapsed={collapsed}
+            editing={editing}
+            modified={modified}
             onToggleCode={() => setCollapsed((current) => !current)}
             onEdit={focusEditor}
             onReset={handleReset}
           />
           <Cell.Source data-state={collapsed ? 'collapsed' : 'expanded'}>
+            {!collapsed && (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none absolute top-2 right-3 hidden items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] transition-opacity select-none sm:inline-flex',
+                  'group-hover/cell:opacity-0 group-focus-within/cell:opacity-0',
+                  modified ? 'bg-primary/12 text-primary' : 'text-muted-foreground/70',
+                )}
+              >
+                <Pencil className="size-3" />
+                {modified ? 'Modified' : 'Editable'}
+              </span>
+            )}
             <Cell.RunButton {...control} />
             {collapsed && (
               <button
@@ -92,7 +118,13 @@ export function CodeCell({
                 </span>
               </button>
             )}
-            <div id={codeId} hidden={collapsed} className="min-w-0 flex-1">
+            <div
+              id={codeId}
+              hidden={collapsed}
+              className="min-w-0 flex-1"
+              onFocus={() => setEditing(true)}
+              onBlur={handleEditorBlur}
+            >
               <CodeEditor
                 value={source}
                 onChange={setSource}
