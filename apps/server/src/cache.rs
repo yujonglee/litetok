@@ -1,7 +1,7 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use moka::future::Cache;
-use stopdividingbyfour_tokenizers::fetch;
+use stopdividingbyfour_tokenizers::fetch_from_mirrors;
 use tokenizers::Tokenizer;
 use tokio::{sync::Semaphore, task::spawn_blocking};
 
@@ -35,7 +35,7 @@ impl TokenizerCache {
     pub async fn get(
         &self,
         digest: &str,
-        url: String,
+        urls: impl IntoIterator<Item = String>,
     ) -> Result<Tokenizer, Arc<tokenizers::Error>> {
         // Aliases and concurrent requests share one initialization. Failed loads can retry.
         self.entries
@@ -43,10 +43,11 @@ impl TokenizerCache {
                 let permit = self.loads.clone().acquire_owned().await?;
                 let directory = self.directory.clone();
                 let digest = digest.to_owned();
+                let urls: Vec<_> = urls.into_iter().collect();
                 spawn_blocking(move || {
                     // Keep the permit until parsing finishes even if the client disconnects.
                     let _permit = permit;
-                    let data = fetch(&directory, &url, &digest)?;
+                    let data = fetch_from_mirrors(&directory, &urls, &digest)?;
                     Ok(Loaded {
                         tokenizer: tokenizers::from_bytes(&data)?,
                         file_bytes: data.len().try_into()?,

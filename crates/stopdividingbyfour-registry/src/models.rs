@@ -2,6 +2,7 @@ use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use serde::{Deserialize, Serialize};
@@ -49,7 +50,7 @@ pub struct ModelCatalog {
 #[derive(Debug)]
 struct ModelTarget {
     tokenizer: String,
-    checkpoint: Option<Box<LabelSource>>,
+    checkpoints: Arc<[LabelSource]>,
 }
 
 #[derive(Deserialize)]
@@ -226,15 +227,13 @@ impl ModelCatalog {
         if manifest.variant.is_empty() && manifest.mapping.is_empty() {
             return Err(invalid("expected a variant or model mapping"));
         }
-        let add = |index: &mut BTreeMap<String, ModelTarget>,
-                   key: String,
-                   checkpoint: Option<LabelSource>| {
+        let add = |index: &mut BTreeMap<String, ModelTarget>, key: String, checkpoints| {
             if ModelId::new(&key).is_none() {
                 return Err(invalid("invalid model ID or prefix"));
             }
             let target = ModelTarget {
                 tokenizer: id.as_str().to_owned(),
-                checkpoint: checkpoint.map(Box::new),
+                checkpoints,
             };
             if index.insert(key, target).is_some() {
                 return Err(invalid("duplicate model ID or prefix"));
@@ -243,35 +242,28 @@ impl ModelCatalog {
         };
         for mapping in manifest.mapping {
             for model in mapping.models {
-                add(&mut self.models, model, None)?;
+                add(&mut self.models, model, Arc::default())?;
             }
         }
         for variant in manifest.variant {
-            // Reuse the group's download location when it pins identical bytes.
-            let checkpoint = |repo: &str| match &entry.label_source {
-                Some(LabelSource::HuggingFace { sha256, .. })
-                    if variant.sha256.as_ref() == Some(sha256) =>
-                {
-                    None
-                }
-                _ => variant.checkpoint(repo),
-            };
+            // All checkpoints in one variant pin the same bytes. Keep their download
+            // locations together because some repositories require authentication.
+            let mut pins = Vec::new();
             for (repo, revision) in &variant.checkpoints {
                 if !valid_path(repo) || repo.split('/').count() != 2 || !hex(revision, 40) {
                     return Err(invalid("expected owner/repository and a pinned revision"));
                 }
-                add(&mut self.models, repo.clone(), checkpoint(repo))?;
+                if let Some(pin) = variant.checkpoint(repo) {
+                    pins.push(pin);
+                }
             }
-            for model in &variant.models {
-                let source = variant
-                    .checkpoints
-                    .keys()
-                    .next()
-                    .and_then(|repo| checkpoint(repo));
-                add(&mut self.models, model.clone(), source)?;
+            pins.sort_by_key(|pin| Some(pin) != entry.label_source.as_ref());
+            let pins: Arc<[LabelSource]> = pins.into();
+            for model in variant.checkpoints.into_keys().chain(variant.models) {
+                add(&mut self.models, model, pins.clone())?;
             }
             for prefix in variant.prefixes {
-                add(&mut self.prefixes, prefix, None)?;
+                add(&mut self.prefixes, prefix, pins.clone())?;
             }
         }
         if self.entries.insert(entry.name.clone(), entry).is_some() {
@@ -284,9 +276,11 @@ impl ModelCatalog {
         self.entries.get(id)
     }
 
-    /// Returns a checkpoint pin only when it differs from the group's label source.
-    pub fn checkpoint_override(&self, model: &str) -> Option<&LabelSource> {
-        self.models.get(model)?.checkpoint.as_deref()
+    /// Byte-identical download locations for a specific checkpoint or SDK model ID.
+    pub fn checkpoints(&self, model: &str) -> &[LabelSource] {
+        self.models
+            .get(model)
+            .map_or(&[], |target| &target.checkpoints)
     }
 
     pub fn models(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {

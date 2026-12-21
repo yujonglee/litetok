@@ -102,29 +102,34 @@ impl App {
         if let Mode::Estimate = mode {
             return compiled.map(Counter::Estimate).ok_or(ApiError::Unsupported);
         }
-        let checkpoint = model.and_then(|id| self.catalog.checkpoint_override(id));
-        if checkpoint.is_none() {
+        let mut sources = model.map_or(&[][..], |id| self.catalog.checkpoints(id));
+        if sources.is_empty() {
             if let Some(tokenizer) = compiled.filter(|t| t.supports_exact()) {
                 return Ok(Counter::Bundled(tokenizer));
             }
+            let group = entry
+                .and_then(|entry| entry.label_source.as_ref())
+                .ok_or(ApiError::Unsupported)?;
+            sources = match group {
+                LabelSource::HuggingFace { repo, .. } => self.catalog.checkpoints(repo),
+                _ => return Err(ApiError::Unsupported),
+            };
         }
-        let source = checkpoint.or_else(|| entry?.label_source.as_ref());
-        let Some(LabelSource::HuggingFace {
-            repo,
-            revision,
-            file,
-            sha256,
-        }) = source
-        else {
+        let Some(LabelSource::HuggingFace { file, sha256, .. }) = sources.first() else {
             return Err(ApiError::Unsupported);
         };
         // Mistral's tekken.json uses a different schema from Hugging Face tokenizer.json.
         if !file.ends_with(".json") || file.rsplit('/').next() == Some("tekken.json") {
             return Err(ApiError::Unsupported);
         }
-        let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");
+        let urls = sources.iter().filter_map(|source| match source {
+            LabelSource::HuggingFace { repo, revision, .. } => Some(format!(
+                "https://huggingface.co/{repo}/resolve/{revision}/{file}"
+            )),
+            _ => None,
+        });
         self.cache
-            .get(sha256, url)
+            .get(sha256, urls)
             .await
             .map(Counter::HuggingFace)
             .map_err(|error| {

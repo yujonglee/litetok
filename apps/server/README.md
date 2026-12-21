@@ -22,7 +22,7 @@ Unknown IDs return 404. A known tokenizer without the requested mode returns 422
 
 ## Cache and configuration
 
-The first Hugging Face request checks the file on disk and downloads it if missing or corrupt. The server verifies SHA-256 before parsing. Concurrent requests for one digest share a load, with at most two loads and 32 requests in progress. Parsed tokenizers expire after 15 idle minutes. In-flight requests retain their handles and the files stay on disk.
+The first Hugging Face request checks the file on disk and downloads it if missing or corrupt. If a repository requires authentication or returns 404, the server tries other catalog pins for the same file. It verifies SHA-256 before parsing. Concurrent requests for one digest share a load, with at most two loads and 32 requests in progress. Parsed tokenizers expire after 15 idle minutes. In-flight requests retain their handles and the files stay on disk.
 
 - `BIND_ADDR` defaults to `127.0.0.1:3000`.
 - `TOKENIZER_CATALOG_DIR` defaults to the registry's `families` directory in the build checkout. Copy that directory and set this variable when running the binary elsewhere.

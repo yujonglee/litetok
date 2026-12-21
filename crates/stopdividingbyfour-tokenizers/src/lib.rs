@@ -19,6 +19,23 @@ pub enum Error {
     },
 }
 
+/// Try another pin for the same file when a repository is private or unavailable.
+pub fn fetch_from_mirrors(cache: &Path, urls: &[String], sha256: &str) -> Result<Vec<u8>, Error> {
+    let Some((last, others)) = urls.split_last() else {
+        return Err(std::io::Error::from(std::io::ErrorKind::InvalidInput).into());
+    };
+    for url in others {
+        match fetch(cache, url, sha256) {
+            Err(Error::Fetch {
+                source: ureq::Error::StatusCode(401 | 403 | 404),
+                ..
+            }) => continue,
+            result => return result,
+        }
+    }
+    fetch(cache, last, sha256)
+}
+
 /// Read a registry-pinned file, atomically replacing missing or corrupt cache entries.
 pub fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>, Error> {
     let path = cache.join(sha256);

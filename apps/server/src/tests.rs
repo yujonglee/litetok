@@ -141,11 +141,18 @@ async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempD
         sha256 = "{variant_digest}"
         [variant.checkpoints]
         "org/variant" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        "org/mirror" = "cccccccccccccccccccccccccccccccccccccccc"
     "#
         ),
     )
     .unwrap();
     let catalog = ModelCatalog::read(dir.path()).unwrap();
+    let mirrors = catalog.checkpoints("org/variant");
+    assert_eq!(mirrors.len(), 2);
+    assert_eq!(mirrors, catalog.checkpoints("org/mirror"));
+    assert!(mirrors.iter().all(
+        |pin| matches!(pin, LabelSource::HuggingFace { sha256, .. } if *sha256 == variant_digest)
+    ));
     let cache = TokenizerCache::new(dir.path().into(), 1024, Duration::from_secs(60));
     let app = router(Arc::new(App::new(catalog, cache)));
     let (status, body) = request(
@@ -179,7 +186,7 @@ async fn concurrent_misses_share_one_load_and_failed_loads_can_retry(
 ) {
     let (dir, digest) = vocabulary;
     let cache = TokenizerCache::new(dir.path().into(), 1024, Duration::from_secs(60));
-    let load = || cache.get(&digest, "invalid-url".into());
+    let load = || cache.get(&digest, ["invalid-url".into()]);
     fs::write(dir.path().join(&digest), b"corrupt").unwrap();
     assert!(load().await.is_err());
     fs::write(dir.path().join(&digest), WORDS).unwrap();
@@ -192,9 +199,9 @@ async fn concurrent_misses_share_one_load_and_failed_loads_can_retry(
 async fn idle_eviction_keeps_in_flight_handles_alive(vocabulary: (TempDir, String)) {
     let (dir, digest) = vocabulary;
     let cache = TokenizerCache::new(dir.path().into(), 1024, Duration::from_millis(5));
-    let first = cache.get(&digest, "invalid-url".into()).await.unwrap();
+    let first = cache.get(&digest, ["invalid-url".into()]).await.unwrap();
     tokio::time::sleep(Duration::from_millis(20)).await;
-    let second = cache.get(&digest, "invalid-url".into()).await.unwrap();
+    let second = cache.get(&digest, ["invalid-url".into()]).await.unwrap();
     assert!(!ptr::eq(first.get_model(), second.get_model()));
     assert_eq!(count_raw(&first, "hello").unwrap(), 1);
 }
