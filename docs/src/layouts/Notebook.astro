@@ -76,6 +76,14 @@ const projectLinks = [
   <link rel="icon" type="image/png" sizes="256x256" href={ogImagePath} />
   <link rel="icon" type="image/svg+xml" href={faviconSvg} />
   <ThemeManager />
+  <script>
+    import { init } from '@plausible-analytics/tracker';
+
+    const domain = new URL(import.meta.env.SITE).hostname;
+    if (import.meta.env.PROD && location.hostname === domain) {
+      init({ domain });
+    }
+  </script>
   <Font cssVariable="--font-geist" preload />
   <Font cssVariable="--font-bricolage-grotesque" preload />
   <Font cssVariable="--font-geist-mono" />

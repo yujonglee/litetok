@@ -25,6 +25,7 @@
     "@litetok/notebook-markdown": "workspace:*",
     "@litetok/notebook-react": "workspace:*",
     "@litetok/ui": "workspace:*",
+    "@plausible-analytics/tracker": "^0.4.7",
     "@tailwindcss/vite": "catalog:",
     "astro": "^7.4.14",
     "astro-seo": "^1.2.0",
