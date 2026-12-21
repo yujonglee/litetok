@@ -131,13 +131,30 @@ test('workflow selectors each identify a single project at the expected root', (
 })
 
 test('cloudflare plugin infers Worker and D1 targets for litetok-docs', () => {
-  const project = nxJson<{ targets: Record<string, { executor?: string; options?: { command?: string } }> }>(
-    'show',
-    'project',
-    'litetok-docs',
-  )
+  const project = nxJson<{
+    targets: Record<
+      string,
+      {
+        executor?: string
+        dependsOn?: string[]
+        options?: { command?: string; commands?: string[]; parallel?: boolean }
+      }
+    >
+  }>('show', 'project', 'litetok-docs')
   for (const target of ['cf-types', 'migrate', 'migrate-local', 'verify-worker', 'deploy']) {
     assert(project.targets[target], `expected inferred target litetok-docs:${target}`)
     assert.equal(project.targets[target].executor, 'nx:run-commands', target)
   }
+
+  const deploy = project.targets.deploy
+  assert(deploy)
+  assert.deepEqual(deploy.dependsOn, ['build', 'verify-worker'])
+  assert.equal(deploy.options?.parallel, false)
+  assert.equal(deploy.options?.commands?.length, 2)
+  assert.match(deploy.options?.commands?.[0] ?? '', /^cf d1 migrations apply /)
+  assert.equal(deploy.options?.commands?.[1], 'cf deploy --prebuilt')
+})
+
+test('cloudflare plugin edits mark litetok-docs as affected', () => {
+  assert(affected('tools/cloudflare.mts', '--projects=tag:scope:docs').includes('litetok-docs'))
 })
