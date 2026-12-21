@@ -78,13 +78,13 @@ jobs:
           targets: wasm32-unknown-unknown
           cache-target: release
       - run: npm install --global "pnpm@${{ needs.tools.outputs.pnpm }}" --ignore-scripts
-      - run: pnpm install --filter litetok --frozen-lockfile --ignore-scripts
-      - run: pnpm --filter litetok run build
+      - run: pnpm install --filter ./bindings/node --frozen-lockfile --ignore-scripts
+      - run: pnpm --filter ./bindings/node run build
       - name: Measure Node and WASM bindings
         uses: CodSpeedHQ/action@v5
         with:
           mode: simulation,memory
-          run: pnpm --filter litetok run bench
+          run: pnpm --filter ./bindings/node run bench
 
   benchmarks-python:
     needs: tools

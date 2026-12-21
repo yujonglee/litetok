@@ -20,13 +20,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
 
-def measure_profile(name, files, version):
+def measure_profile(name, files, package_name, version):
     with TemporaryDirectory() as tmp:
         directory = Path(tmp)
         if "wheel" in files:
             if len(files) != 1:
                 raise ValueError("Python profiles require exactly one wheel")
-            installed = install_python(directory, files["wheel"].parent, f"litetok=={version}")
+            installed = install_python(directory, files["wheel"].parent, f"{package_name}=={version}")
             ecosystem = "python"
         elif "npm_main" in files:
             (directory / "package.json").write_text('{"private":true}')
@@ -42,7 +42,7 @@ def measure_profile(name, files, version):
         else:
             raise ValueError(f"Profile {name} requires wheel or npm_main")
     return {
-        "name": "litetok", "version": version, "profile": name, "ecosystem": ecosystem,
+        "name": package_name, "version": version, "profile": name, "ecosystem": ecosystem,
         "downloadBytes": sum(path.stat().st_size for path in files.values()),
         "installedBytes": installed,
     }
@@ -50,29 +50,34 @@ def measure_profile(name, files, version):
 
 def measure_release(directory, config):
     version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+    package_name = json.loads((ROOT / "bindings/node/package.json").read_text())["name"]
+    python_name = tomllib.loads((ROOT / "bindings/python/pyproject.toml").read_text())["project"]["name"]
+    if python_name != package_name:
+        raise ValueError("PyPI and npm package names must match")
     target = config["target"]
+    native_name = f"{package_name}-{target}"
     wheels = list((directory / f"wheel-{target}").glob("*.whl"))
-    if len(wheels) != 1 or not wheels[0].name.startswith(f"litetok-{version}-"):
-        raise ValueError(f"Expected one litetok {version} wheel for {target}, found {wheels}")
+    if len(wheels) != 1 or not wheels[0].name.startswith(f"{package_name}-{version}-"):
+        raise ValueError(f"Expected one {package_name} {version} wheel for {target}, found {wheels}")
     npm = directory / "npm-tarballs"
     archives = {
         "wheel": wheels[0],
-        "npm_main": npm / f"litetok-{version}.tgz",
-        "npm_native": npm / f"litetok-{target}-{version}.tgz",
+        "npm_main": npm / f"{package_name}-{version}.tgz",
+        "npm_native": npm / f"{native_name}-{version}.tgz",
     }
     sizes = {key: path.stat().st_size for key, path in archives.items()}
     with tarfile.open(archives["npm_main"]) as package:
-        wasm = package.extractfile("package/litetok.wasm").read()
+        wasm = package.extractfile(f"package/{package_name}.wasm").read()
         manifest = json.load(package.extractfile("package/package.json"))
-        if manifest["optionalDependencies"][f"litetok-{target}"] != version:
+        if manifest["optionalDependencies"][native_name] != version:
             raise ValueError("Native dependency does not match the release")
     with tarfile.open(archives["npm_native"]) as package:
-        native = package.extractfile(f"package/litetok.{target}.node").read()
+        native = package.extractfile(f"package/{package_name}.{target}.node").read()
     for name, binary in [("wasm", wasm), ("native", native)]:
         sizes[f"{name}_raw"] = len(binary)
         sizes[f"{name}_gzip"] = len(gzip.compress(binary, compresslevel=9, mtime=0))
     packages = [
-        measure_profile(name, {key: archives[key] for key in keys}, version)
+        measure_profile(name, {key: archives[key] for key in keys}, package_name, version)
         for name, keys in config["profiles"].items()
     ]
     return {

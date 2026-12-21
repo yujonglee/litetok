@@ -35,27 +35,29 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          projects=$(mise exec -- pnpm nx show projects --affected --projects=litetok-docs --json)
+          projects=$(mise exec -- pnpm nx show projects --affected --projects=tag:scope:docs --json)
           if [ "$projects" != "[]" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.affected.outputs.run == 'true'
-        run: mise exec -- pnpm nx run-many -t lint typecheck test -p litetok-docs --output-style=static
+        run: mise exec -- pnpm nx run-many -t lint typecheck test -p tag:scope:docs --output-style=static
       - name: Verify the Worker routes and export a GitHub Pages mirror
         if: steps.affected.outputs.run == 'true'
         run: |
-          mise exec -- pnpm nx run litetok-docs:build --output-style=static -- --site https://yujonglee.github.io --base /litetok
-          cp -R docs/.cloudflare/output/v1/workers/default/assets/litetok pages
-          mise exec -- pnpm --filter litetok-docs exec astro preview --host 127.0.0.1 --port 4321 --base /litetok &
+          base="/${GITHUB_REPOSITORY#*/}"
+          site="https://${GITHUB_REPOSITORY_OWNER}.github.io"
+          mise exec -- pnpm nx run-many -t build -p tag:scope:docs --output-style=static -- --site "$site" --base "$base"
+          cp -R "docs/.cloudflare/output/v1/workers/default/assets$base" pages
+          mise exec -- pnpm --dir docs exec astro preview --host 127.0.0.1 --port 4321 --base "$base" &
           preview_pid=$!
           trap 'kill "$preview_pid"' EXIT
           for route in '' md mdx og.png; do
-            curl -fsS --retry 5 --retry-connrefused "http://127.0.0.1:4321/litetok/$route" -o "pages/${route:-index.html}"
+            curl -fsS --retry 5 --retry-connrefused "http://127.0.0.1:4321$base/$route" -o "pages/${route:-index.html}"
           done
           grep -Fq 'data-slot="notebook-canvas"' pages/index.html
-          grep -Fq 'property="og:image" content="https://yujonglee.github.io/litetok/og.png"' pages/index.html
+          grep -Fq "property=\"og:image\" content=\"$site$base/og.png\"" pages/index.html
           file pages/og.png | grep -Fq 'PNG image data, 1200 x 630'
           test ! -e pages/readme
           test ! -e pages/data
@@ -63,8 +65,8 @@ jobs:
           cmp docs/src/pages/index.mdx pages/mdx
       - if: steps.affected.outputs.run == 'true'
         run: |
-          mise exec -- pnpm nx run litetok-docs:build --output-style=static
-          mise exec -- pnpm --filter litetok-docs exec cf deploy --prebuilt --dry-run
+          mise exec -- pnpm nx run-many -t build -p tag:scope:docs --output-style=static
+          mise exec -- pnpm --dir docs exec cf deploy --prebuilt --dry-run
       - name: Deploy the Worker on main when Cloudflare credentials are configured
         if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
         env:
@@ -72,7 +74,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
-            mise exec -- pnpm --filter litetok-docs exec cf deploy --prebuilt
+            mise exec -- pnpm --dir docs exec cf deploy --prebuilt
           fi
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'

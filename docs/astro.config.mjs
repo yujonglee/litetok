@@ -8,12 +8,13 @@ import { codeFences } from '@litetok/notebook-markdown/code-fences';
 import tailwindcss from '@tailwindcss/vite';
 import { notebookFences } from './plugins/notebook-fences.mjs';
 import { notebookSections } from './plugins/notebook-sections.mjs';
+import { owner, packageName, repository, site } from './project.mjs';
 
 const installed = fontProviders.npm({ remote: false });
 const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
 
 export default defineConfig({
-  site: 'https://litetok-docs.fastrepl.workers.dev',
+  site,
   output: 'server',
   adapter: cloudflare({ imageService: 'passthrough' }),
   cache: { provider: cacheCloudflare() },
@@ -45,6 +46,8 @@ export default defineConfig({
     },
   ],
   vite: {
+    // Read the package manifest at build time, outside the Workers runtime.
+    define: { __NOTEBOOK_PROJECT__: JSON.stringify({ owner, packageName, repository }) },
     plugins: [tailwindcss(), notebookFences()],
     ssr: {
       noExternal: [/^@base-ui\//],
