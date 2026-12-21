@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { cp, existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { pagesUrl, repo } from '../project.mjs';
@@ -40,6 +40,17 @@ async function fetchWithRetry(url, init, attempts = 30, delayMs = 250) {
 }
 
 const exportDir = process.env.PAGES_OUT ? resolve(workspaceRoot, process.env.PAGES_OUT) : null;
+if (exportDir) {
+  const relFromExportToWorkspace = relative(exportDir, workspaceRoot);
+  const relFromExportToDocs = relative(exportDir, docsDir);
+  const containsWorkspace = relFromExportToWorkspace === '' || !relFromExportToWorkspace.startsWith('..');
+  const containsDocs = relFromExportToDocs === '' || !relFromExportToDocs.startsWith('..');
+  assert.equal(
+    containsWorkspace || containsDocs,
+    false,
+    `PAGES_OUT (${exportDir}) must not point to or contain the workspace or docs directory`,
+  );
+}
 const outDir = exportDir ?? (await mkdtemp(join(tmpdir(), 'litetok-pages-')));
 
 try {
