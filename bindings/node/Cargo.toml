@@ -1,5 +1,5 @@
 [package]
-name = "litetok-node"
+name = "stopdividingbyfour-node"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,7 +13,7 @@ test = false
 doctest = false
 
 [dependencies]
-litetok = { workspace = true, features = ["napi"] }
+stopdividingbyfour = { workspace = true, features = ["napi"] }
 # dyn-symbols: Node-API symbols are looked up at load time, so workspace test binaries that
 # link napi through feature unification still link.
 napi = { workspace = true, features = ["napi4", "dyn-symbols"] }

@@ -1,9 +1,9 @@
 {
   "$schema": "../node_modules/nx/schemas/project-schema.json",
-  "name": "litetok-docs",
+  "name": "@stopdividingbyfour/docs",
   "projectType": "application",
   "tags": ["scope:docs", "type:app", "lang:ts", "runtime:astro", "release:private"],
-  "implicitDependencies": ["litetok-registry"],
+  "implicitDependencies": ["stopdividingbyfour-registry"],
   "targets": {
     "build": {
       "command": "astro build",
@@ -15,13 +15,14 @@
         "^production",
         "jsRuntime",
         { "env": "NODE_ENV" },
+        { "env": "DOCS_WORKER_NAME" },
         { "env": "PUBLIC_PLAUSIBLE_SCRIPT_URL" },
         { "dependentTasksOutputFiles": "**/*" }
       ],
       "outputs": ["{projectRoot}/.cloudflare/output", "{projectRoot}/dist"]
     },
     "build-pages": {
-      "command": "astro build --site \"${PAGES_SITE:-https://yujonglee.github.io}\" --base \"${PAGES_BASE:-/litetok}\"",
+      "command": "astro build --site \"${PAGES_SITE:-https://yujonglee.github.io}\" --base \"${PAGES_BASE:-/stopdividingbyfour}\"",
       "options": { "cwd": "{projectRoot}" },
       "dependsOn": ["^build:wasm", "cf-types"],
       "cache": true,
@@ -30,6 +31,7 @@
         "^production",
         "jsRuntime",
         { "env": "NODE_ENV" },
+        { "env": "DOCS_WORKER_NAME" },
         { "env": "PUBLIC_PLAUSIBLE_SCRIPT_URL" },
         { "env": "PAGES_SITE" },
         { "env": "PAGES_BASE" },
@@ -70,7 +72,7 @@
       "continuous": true
     },
     "preview-pages": {
-      "command": "astro preview --host 127.0.0.1 --port 4321 --base \"${PAGES_BASE:-/litetok}\"",
+      "command": "astro preview --host 127.0.0.1 --port 4321 --base \"${PAGES_BASE:-/stopdividingbyfour}\"",
       "options": { "cwd": "{projectRoot}" },
       "dependsOn": ["build-pages", "migrate-local"],
       "continuous": true

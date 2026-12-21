@@ -321,16 +321,16 @@ importers:
       '@fontsource/bricolage-grotesque':
         specifier: ^5.3.2
         version: 5.3.2
-      '@litetok/notebook-core':
+      '@stopdividingbyfour/notebook-core':
         specifier: workspace:*
         version: link:../packages/notebook-core
-      '@litetok/notebook-markdown':
+      '@stopdividingbyfour/notebook-markdown':
         specifier: workspace:*
         version: link:../packages/notebook-markdown
-      '@litetok/notebook-react':
+      '@stopdividingbyfour/notebook-react':
         specifier: workspace:*
         version: link:../packages/notebook-react
-      '@litetok/ui':
+      '@stopdividingbyfour/ui':
         specifier: workspace:*
         version: link:../packages/ui
       '@t3-oss/env-core':
@@ -348,7 +348,7 @@ importers:
       katex:
         specifier: ^0.19.1
         version: 0.19.1
-      litetok:
+      stopdividingbyfour:
         specifier: workspace:*
         version: link:../bindings/node
       lucide-react:
@@ -413,7 +413,7 @@ importers:
 
   packages/notebook-markdown:
     dependencies:
-      '@litetok/notebook-core':
+      '@stopdividingbyfour/notebook-core':
         specifier: workspace:*
         version: link:../notebook-core
       '@shikijs/langs':
@@ -462,10 +462,10 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
-      '@litetok/notebook-core':
+      '@stopdividingbyfour/notebook-core':
         specifier: workspace:*
         version: link:../notebook-core
-      '@litetok/ui':
+      '@stopdividingbyfour/ui':
         specifier: workspace:*
         version: link:../ui
       '@tanstack/hotkeys':

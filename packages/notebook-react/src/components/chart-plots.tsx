@@ -1,5 +1,10 @@
-import type { ChartScale } from '@litetok/notebook-core';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@litetok/ui/components/chart';
+import type { ChartScale } from '@stopdividingbyfour/notebook-core';
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '@stopdividingbyfour/ui/components/chart';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import { formatCompactTick, formatTooltipValue } from './chart-scale.ts';
 

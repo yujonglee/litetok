@@ -1,0 +1,24 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "stopdividingbyfour-train",
+  "projectType": "application",
+  "targets": {
+    "check-corpus": {
+      "command": "python crates/stopdividingbyfour-train/scripts/check_corpus.py",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/data/corpus/*.jsonl",
+        "{projectRoot}/data/fixtures.jsonl",
+        "{projectRoot}/scripts/*.py",
+        "pythonRuntime"
+      ]
+    },
+    "test-scripts": {
+      "command": "python -m unittest discover -s crates/stopdividingbyfour-train/scripts",
+      "cache": true,
+      "inputs": ["{projectRoot}/scripts/*.py", "pythonRuntime"]
+    },
+    "fmt-corpus": { "command": "python crates/stopdividingbyfour-train/scripts/check_corpus.py --write" },
+    "train": { "command": "cargo run --locked --release -p stopdividingbyfour-train -- tokenizer" }
+  }
+}

@@ -26,7 +26,7 @@ export function SocialCard(share: boolean) {
           <circle cx="27.5" cy="6.5" r="3.25" />
           <circle cx="4.5" cy="25.5" r="3.25" />
         </svg>
-        litetok
+        stopdividingbyfour
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', fontSize: 94, lineHeight: 1.04, marginTop: 88 }}>
         <div>{share ? 'Shared notebook' : 'Stop counting tokens.'}</div>

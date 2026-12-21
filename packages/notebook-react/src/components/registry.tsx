@@ -8,9 +8,9 @@ import {
   type DisplayNode,
   type GridDisplay,
   type TabsDisplay,
-} from '@litetok/notebook-core';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@litetok/ui/components/tabs';
-import { cn, cva } from '@litetok/ui/lib/utils';
+} from '@stopdividingbyfour/notebook-core';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@stopdividingbyfour/ui/components/tabs';
+import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 import { createContext, Fragment, useContext, type ReactNode } from 'react';
 import { BarChartOutput, LineChartOutput } from './chart-output.tsx';
 import { TableOutput } from './table-output.tsx';

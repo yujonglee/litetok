@@ -1,5 +1,5 @@
-import type { Output } from '@litetok/notebook-core';
-import { cn, cva } from '@litetok/ui/lib/utils';
+import type { Output } from '@stopdividingbyfour/notebook-core';
+import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 import * as m from 'motion/react-m';
 import type { ComponentProps } from 'react';
 import { DisplayRenderer, type AnyDisplayRegistry } from './registry.tsx';

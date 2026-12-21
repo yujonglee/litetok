@@ -1,5 +1,5 @@
-import { javascriptKernel } from '@litetok/notebook-core';
-import * as litetok from 'litetok/wasm';
+import { javascriptKernel } from '@stopdividingbyfour/notebook-core';
+import * as stopdividingbyfour from 'stopdividingbyfour/wasm';
 import * as bench from '../data/bench';
 import * as microbench from '../data/microbench';
 import * as models from '../data/models';
@@ -8,8 +8,8 @@ import * as size from '../data/size';
 import { fetch } from './fetch';
 
 const modules = {
-  litetok,
-  'litetok/wasm': litetok,
+  stopdividingbyfour,
+  'stopdividingbyfour/wasm': stopdividingbyfour,
   './data/bench': bench,
   './data/microbench': microbench,
   './data/models': models,

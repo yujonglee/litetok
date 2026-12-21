@@ -1,0 +1,34 @@
+[package]
+name = "stopdividingbyfour-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "C ABI bindings for stopdividingbyfour, for linking from C, Go, C#, Java/Kotlin, and other FFI hosts"
+publish = false
+
+[package.metadata.nx]
+scope = "scope:core"
+type = "type:bridge"
+runtime = "runtime:std"
+
+[lib]
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[features]
+default = ["estimate", "all-tokenizers"]
+estimate = ["stopdividingbyfour-runtime/estimate"]
+exact = ["stopdividingbyfour-runtime/exact"]
+all-tokenizers = ["stopdividingbyfour-runtime/all-tokenizers"]
+cl100k_base = ["stopdividingbyfour-runtime/cl100k_base"]
+"claude-4.7-5.x" = ["stopdividingbyfour-runtime/claude-4.7-5.x"]
+claude-sonnet-5-5 = ["claude-4.7-5.x"]
+llama3 = ["stopdividingbyfour-runtime/llama3"]
+o200k_base = ["stopdividingbyfour-runtime/o200k_base"]
+
+[dependencies]
+stopdividingbyfour-runtime = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+cbindgen.workspace = true

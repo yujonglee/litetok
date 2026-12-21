@@ -1,5 +1,5 @@
 {
-  "name": "litetok",
+  "name": "stopdividingbyfour",
   "version": "0.0.1",
   "description": "Fast token count estimates by tokenizer name",
   "keywords": [
@@ -10,7 +10,7 @@
     "estimate"
   ],
   "license": "MIT",
-  "repository": "github:yujonglee/litetok",
+  "repository": "github:yujonglee/stopdividingbyfour",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -32,7 +32,7 @@
   "files": [
     "glue.js",
     "index.d.ts",
-    "litetok.wasm",
+    "stopdividingbyfour.wasm",
     "native.js",
     "addon.js",
     "wasm-bytes.js",
@@ -40,7 +40,7 @@
     "wasm.workerd.js"
   ],
   "napi": {
-    "binaryName": "litetok",
+    "binaryName": "stopdividingbyfour",
     "targets": [
       "aarch64-apple-darwin",
       "x86_64-apple-darwin",

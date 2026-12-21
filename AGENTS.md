@@ -27,6 +27,6 @@
 - Run all Nx tasks via `mise exec -- pnpm nx ...` (never `npx nx`).
 - Every Nx project must carry exactly one tag from each closed dimension in `tools/lib/tags.mts`: `scope:*`, `type:*`, `lang:*`, `runtime:*`, `release:*` (enforced by `tools/graph.test.mts`).
 - Inter-project dependency boundaries live solely in `nx.json` (`@nx/conformance/enforce-project-boundaries`); `.oxlintrc.json` enforces JS/TS external, runtime, and entry-point rules.
-- Application projects (`litetok-docs`, `litetok-bench`, `litetok-train`) must set `"projectType": "application"` and cannot be depended on by any project.
+- Application projects (`@stopdividingbyfour/docs`, `stopdividingbyfour-bench`, `stopdividingbyfour-train`) must set `"projectType": "application"` and cannot be depended on by any project.
 - Never publish directly via `nx release publish`; all releases go through `.github/workflows/publish.yaml`.
-- Before finishing changes, verify `mise exec -- pnpm nx conformance:check`, `mise exec -- pnpm nx sync:check`, and `mise exec -- pnpm nx run litetok-workspace:tooling`.
+- Before finishing changes, verify `mise exec -- pnpm nx conformance:check`, `mise exec -- pnpm nx sync:check`, and `mise exec -- pnpm nx run @stopdividingbyfour/workspace:tooling`.

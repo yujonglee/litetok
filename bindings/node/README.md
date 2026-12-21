@@ -1,9 +1,9 @@
-# litetok
+# stopdividingbyfour
 
 Fast token count estimates selected by tokenizer name, such as `cl100k_base`, `o200k_base` or `llama3`.
 
 ```js
-import { Tokenizer, tokenizers } from 'litetok'
+import { Tokenizer, tokenizers } from 'stopdividingbyfour'
 
 const tokenizer = new Tokenizer('o200k_base')
 tokenizer.countEstimate('Hello, world!') // fast, approximate
@@ -24,13 +24,13 @@ The package is ESM-only and has two builds of the same Rust code with the same A
 
 | Import | Build | Runs in |
 |---|---|---|
-| `litetok`, `litetok/wasm` | WebAssembly, about 10 KB, inlined | Node, Bun, Deno, browsers, Cloudflare Workers |
-| `litetok/node` | Native addon, one optional package per platform | Node, Bun |
+| `stopdividingbyfour`, `stopdividingbyfour/wasm` | WebAssembly, about 10 KB, inlined | Node, Bun, Deno, browsers, Cloudflare Workers |
+| `stopdividingbyfour/node` | Native addon, one optional package per platform | Node, Bun |
 
-The WebAssembly build is the default because it needs nothing from the platform. Neither is faster throughout: the native addon is about 1.5 times faster on long text, and the WebAssembly build is faster on short strings, where its lower call overhead shows. The WebAssembly build uses WebAssembly SIMD, which every current runtime has. On Cloudflare Workers the `workerd` export condition imports `litetok.wasm` as a module, since Workers cannot compile WebAssembly from bytes.
+The WebAssembly build is the default because it needs nothing from the platform. Neither is faster throughout: the native addon is about 1.5 times faster on long text, and the WebAssembly build is faster on short strings, where its lower call overhead shows. The WebAssembly build uses WebAssembly SIMD, which every current runtime has. On Cloudflare Workers the `workerd` export condition imports `stopdividingbyfour.wasm` as a module, since Workers cannot compile WebAssembly from bytes.
 
 The package is estimate-only. Exact encoding is in the Rust crate, behind its `exact` feature.
 
 ## Develop
 
-From the repository root, run `pnpm install --frozen-lockfile` and `pnpm exec nx run litetok-node:build`. The build needs the `wasm32-unknown-unknown` Rust target. The WebAssembly module is built without `std`, an allocator or panic messages, then optimized with Binaryen. `pnpm exec nx run litetok-node:test` runs the same tests against each entry and checks that they agree. `pnpm exec nx run litetok-node:bench` times both entries across text shapes and sizes.
+From the repository root, run `pnpm install --frozen-lockfile` and `pnpm exec nx run stopdividingbyfour-node:build`. The build needs the `wasm32-unknown-unknown` Rust target. The WebAssembly module is built without `std`, an allocator or panic messages, then optimized with Binaryen. `pnpm exec nx run stopdividingbyfour-node:test` runs the same tests against each entry and checks that they agree. `pnpm exec nx run stopdividingbyfour-node:bench` times both entries across text shapes and sizes.

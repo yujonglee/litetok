@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-import * as main from 'litetok'
+import * as main from 'stopdividingbyfour'
 import * as native from './native.js'
-import * as node from 'litetok/node'
-import * as wasm from 'litetok/wasm'
+import * as node from 'stopdividingbyfour/node'
+import * as wasm from 'stopdividingbyfour/wasm'
 
 const invalid = { code: 'InvalidArg' }
 const texts = [
@@ -17,20 +17,20 @@ const texts = [
   'The quick brown fox, 12345 times! こんにちは世界。\n'.repeat(40000),
 ]
 
-for (const [entry, litetok] of Object.entries({ node, wasm })) {
+for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
   test(`${entry}: tokenizer`, () => {
-    const tokenizer = new litetok.Tokenizer('o200k_base')
+    const tokenizer = new stopdividingbyfour.Tokenizer('o200k_base')
     assert.equal(tokenizer.name, 'o200k_base')
     assert.equal(tokenizer.family, 'bpe')
     assert.ok(tokenizer.countEstimate('Hello, world!') > 0)
     assert.equal(tokenizer.countEstimate(''), 0)
     assert.equal(String(tokenizer), 'Tokenizer("o200k_base")')
-    assert.equal(litetok.Tokenizer.fromName('llama3').name, 'llama3')
-    assert.ok(litetok.tokenizers().includes('o200k_base'))
+    assert.equal(stopdividingbyfour.Tokenizer.fromName('llama3').name, 'llama3')
+    assert.ok(stopdividingbyfour.tokenizers().includes('o200k_base'))
   })
 
   test(`${entry}: prefix matches a full rescan`, () => {
-    const tokenizer = new litetok.Tokenizer('llama3')
+    const tokenizer = new stopdividingbyfour.Tokenizer('llama3')
     const prefix = tokenizer.prefix()
     assert.equal(prefix.estimate(), 0)
     prefix.append('Hello, ')
@@ -41,7 +41,7 @@ for (const [entry, litetok] of Object.entries({ node, wasm })) {
   })
 
   test(`${entry}: interleaved prefixes, forks, and large buffer growth`, () => {
-    const tokenizer = new litetok.Tokenizer('o200k_base')
+    const tokenizer = new stopdividingbyfour.Tokenizer('o200k_base')
     const p1 = tokenizer.prefix()
     const p2 = tokenizer.prefix()
     const chunkA = 'alpha 🐾 '
@@ -71,7 +71,7 @@ for (const [entry, litetok] of Object.entries({ node, wasm })) {
   })
 
   test(`${entry}: text as UTF-8 bytes`, () => {
-    const tokenizer = new litetok.Tokenizer('o200k_base')
+    const tokenizer = new stopdividingbyfour.Tokenizer('o200k_base')
     const encoder = new TextEncoder()
     for (const text of texts) {
       const bytes = encoder.encode(text)
@@ -81,25 +81,25 @@ for (const [entry, litetok] of Object.entries({ node, wasm })) {
       b.append(text)
       assert.equal(a.estimate(), b.estimate())
     }
-    const [model] = litetok.requestModels()
+    const [model] = stopdividingbyfour.requestModels()
     assert.equal(
-      litetok.estimateSingleUser(model, encoder.encode('Summarize this.')),
-      litetok.estimateSingleUser(model, 'Summarize this.'),
+      stopdividingbyfour.estimateSingleUser(model, encoder.encode('Summarize this.')),
+      stopdividingbyfour.estimateSingleUser(model, 'Summarize this.'),
     )
     // Invalid sequences are counted byte by byte.
     assert.ok(tokenizer.countEstimate(new Uint8Array([0xff, 0xfe, 0x41, 0xc3])) > 0)
-    assert.throws(() => litetok.estimateSingleUser(model, new Uint8Array()), invalid)
+    assert.throws(() => stopdividingbyfour.estimateSingleUser(model, new Uint8Array()), invalid)
   })
 
   test(`${entry}: single user message`, () => {
-    const [model] = litetok.requestModels()
-    assert.ok(litetok.estimateSingleUser(model, 'Summarize this paragraph.') > 0)
+    const [model] = stopdividingbyfour.requestModels()
+    assert.ok(stopdividingbyfour.estimateSingleUser(model, 'Summarize this paragraph.') > 0)
   })
 
   test(`${entry}: errors carry InvalidArg`, () => {
-    assert.throws(() => new litetok.Tokenizer('nope'), invalid)
-    assert.throws(() => litetok.estimateSingleUser('nope', 'x'), invalid)
-    assert.throws(() => litetok.estimateSingleUser(litetok.requestModels()[0], ''), invalid)
+    assert.throws(() => new stopdividingbyfour.Tokenizer('nope'), invalid)
+    assert.throws(() => stopdividingbyfour.estimateSingleUser('nope', 'x'), invalid)
+    assert.throws(() => stopdividingbyfour.estimateSingleUser(stopdividingbyfour.requestModels()[0], ''), invalid)
   })
 }
 

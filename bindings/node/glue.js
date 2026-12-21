@@ -1,4 +1,4 @@
-// The litetok API over an instance of the WebAssembly module built from `bindings/wasm`.
+// The stopdividingbyfour API over an instance of the WebAssembly module built from `bindings/wasm`.
 
 const PAGE = 1 << 16
 const ENCODE_INTO_MAX = 4 << 20

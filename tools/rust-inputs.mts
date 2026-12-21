@@ -20,14 +20,14 @@ function hashPath(hash: ReturnType<typeof createHash>, targetPath: string): void
 const hash = createHash('sha256')
 const flags = Object.entries(process.env)
   .filter(([name]) =>
-    /^(CARGO_(BUILD|TARGET|PROFILE|ENCODED_RUSTFLAGS)|RUSTFLAGS|RUSTDOCFLAGS|RUST_TEST_|PYO3_|CC$|CFLAGS$|CXX$|CXXFLAGS$|UPDATE_HEADER$|LITETOK_CORPUS_SHA256$)/.test(
+    /^(CARGO_(BUILD|TARGET|PROFILE|ENCODED_RUSTFLAGS)|RUSTFLAGS|RUSTDOCFLAGS|RUST_TEST_|PYO3_|CC$|CFLAGS$|CXX$|CXXFLAGS$|UPDATE_HEADER$|STOPDIVIDINGBYFOUR_CORPUS_SHA256$)/.test(
       name,
     ),
   )
   .sort(([a], [b]) => a.localeCompare(b))
 hash.update(JSON.stringify(flags)).update('\0')
 
-for (const envName of ['LITETOK_REGISTRY_DIR', 'LITETOK_CORPUS'] as const) {
+for (const envName of ['STOPDIVIDINGBYFOUR_REGISTRY_DIR', 'STOPDIVIDINGBYFOUR_CORPUS'] as const) {
   const dir = process.env[envName]
   if (dir) {
     hash.update(`${envName}=`)

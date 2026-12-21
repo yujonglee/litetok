@@ -1,5 +1,5 @@
-import type { ChartScale } from '@litetok/notebook-core';
-import { number } from '@litetok/notebook-core/format';
+import type { ChartScale } from '@stopdividingbyfour/notebook-core';
+import { number } from '@stopdividingbyfour/notebook-core/format';
 
 const LOG_LADDERS: readonly (readonly number[])[] = [[1, 2, 5], [1, 3], [1]];
 

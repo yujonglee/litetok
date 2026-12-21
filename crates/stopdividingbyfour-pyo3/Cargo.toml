@@ -1,0 +1,27 @@
+[package]
+name = "stopdividingbyfour-pyo3"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Internal PyO3 bindings. Depend on `stopdividingbyfour` with the `pyo3` feature instead."
+keywords = ["tokenizer", "tokens", "llm", "pyo3", "python"]
+categories = ["text-processing"]
+
+[package.metadata.nx]
+scope = "scope:core"
+type = "type:bridge"
+runtime = "runtime:std"
+
+# Set through the `stopdividingbyfour` crate's features of the same name; not meant to be chosen directly.
+[features]
+default = []
+estimate = ["stopdividingbyfour-runtime/estimate"]
+exact = ["stopdividingbyfour-runtime/exact"]
+
+[dependencies]
+stopdividingbyfour-runtime = { workspace = true, features = ["std"] }
+# No abi3 or extension-module here: the extension that links this crate chooses them.
+pyo3.workspace = true
+thiserror = { workspace = true, features = ["std"] }

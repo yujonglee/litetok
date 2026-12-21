@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { satteri } from '@astrojs/markdown-satteri';
-import { prepareCodeFence } from '@litetok/notebook-markdown/code-fence';
-import { codeFences } from '@litetok/notebook-markdown/code-fences';
+import { prepareCodeFence } from '@stopdividingbyfour/notebook-markdown/code-fence';
+import { codeFences } from '@stopdividingbyfour/notebook-markdown/code-fences';
 import { parseFrontmatter } from 'astro/markdown';
 import { createServer } from 'vite';
 

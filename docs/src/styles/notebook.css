@@ -1,5 +1,5 @@
-@import "@litetok/ui/globals.css";
-@import "@litetok/notebook-react/styles.css";
+@import "@stopdividingbyfour/ui/globals.css";
+@import "@stopdividingbyfour/notebook-react/styles.css";
 @import "katex/dist/katex.min.css";
 
 @source "../";

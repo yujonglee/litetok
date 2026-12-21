@@ -1,6 +1,6 @@
-import * as ScrollNav from '@litetok/ui/components/scroll-nav';
-import { iconSvg } from '@litetok/ui/lib/styles';
-import { cn } from '@litetok/ui/lib/utils';
+import * as ScrollNav from '@stopdividingbyfour/ui/components/scroll-nav';
+import { iconSvg } from '@stopdividingbyfour/ui/lib/styles';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { useRef, type ComponentProps } from 'react';
 
 const frameRadius = 'rounded-2xl sm:rounded-3xl';

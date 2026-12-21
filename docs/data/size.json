@@ -6,9 +6,9 @@
   "pip": "26.3",
   "npm": "11.21.3",
   "artifacts": {
-    "wheel": "litetok-0.0.1-cp310-abi3-manylinux_2_28_x86_64.whl",
-    "npm_main": "litetok-0.0.1.tgz",
-    "npm_native": "litetok-linux-x64-gnu-0.0.1.tgz"
+    "wheel": "stopdividingbyfour-0.0.1-cp310-abi3-manylinux_2_28_x86_64.whl",
+    "npm_main": "stopdividingbyfour-0.0.1.tgz",
+    "npm_native": "stopdividingbyfour-linux-x64-gnu-0.0.1.tgz"
   },
   "artifactBytes": {
     "wheel": 270062,
@@ -25,7 +25,7 @@
   },
   "packages": [
     {
-      "name": "litetok",
+      "name": "stopdividingbyfour",
       "version": "0.0.1",
       "profile": "python",
       "ecosystem": "python",
@@ -33,7 +33,7 @@
       "installedBytes": 669686
     },
     {
-      "name": "litetok",
+      "name": "stopdividingbyfour",
       "version": "0.0.1",
       "profile": "npm_default",
       "ecosystem": "npm",
@@ -41,7 +41,7 @@
       "installedBytes": 786596
     },
     {
-      "name": "litetok",
+      "name": "stopdividingbyfour",
       "version": "0.0.1",
       "profile": "npm_wasm_only",
       "ecosystem": "npm",

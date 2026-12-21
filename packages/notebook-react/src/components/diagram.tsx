@@ -1,5 +1,5 @@
-import { MotionProvider } from '@litetok/ui/lib/motion';
-import { cn } from '@litetok/ui/lib/utils';
+import { MotionProvider } from '@stopdividingbyfour/ui/lib/motion';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import type { SVGMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';
 import {

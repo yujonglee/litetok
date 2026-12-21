@@ -34,7 +34,7 @@ The ReLU hidden layer reduced mean test MAPE by **0.059 points** (change −0.12
 
 Each interval uses 20,000 seeded percentile bootstrap draws of whole source documents, stratified by the ten domains. Each draw retains all excerpts and all tokenizer predictions from a sampled document. Each split has 120 documents, 12 per domain. The intervals describe variation across documents for these fitted models and fixed tokenizer IDs. Repeated use of this public benchmark, selection among multiple candidates, variation from retraining and shifts in gateway traffic are outside their scope.
 
-To reproduce the intervals, add `LITETOK_REPORT_ROW_ERRORS=1` to the experiment command, redirect stdout to a log file, then run `python3 crates/litetok-train/research/paired_errors.py PATH_TO_LOG` with NumPy installed. Use `--corpus` to supply a local copy of the same pinned archive if it is outside the default cache.
+To reproduce the intervals, add `STOPDIVIDINGBYFOUR_REPORT_ROW_ERRORS=1` to the experiment command, redirect stdout to a log file, then run `python3 crates/stopdividingbyfour-train/research/paired_errors.py PATH_TO_LOG` with NumPy installed. Use `--corpus` to supply a local copy of the same pinned archive if it is outside the default cache.
 
 ## What was fitted
 
@@ -60,11 +60,11 @@ Sizes are uncompressed parameter bytes. They exclude code and metadata. The byte
 
 ## Reproduce
 
-Run from the workspace root with the pinned corpus in `crates/litetok-train/data/corpus/`.
+Run from the workspace root with the pinned corpus in `crates/stopdividingbyfour-train/data/corpus/`.
 
 ```sh
-LITETOK_CORPUS_SHA256=541a0a101cfd8f53097861174e108df24bc7ffb2a0963526467126761f261297 \
-  cargo test --locked --release -p litetok-train compare_feature_candidates -- --ignored --nocapture
+STOPDIVIDINGBYFOUR_CORPUS_SHA256=541a0a101cfd8f53097861174e108df24bc7ffb2a0963526467126761f261297 \
+  cargo test --locked --release -p stopdividingbyfour-train compare_feature_candidates -- --ignored --nocapture
 ```
 
-The `metric` rows give per-ID MAPE, rate of undercounts greater than 10%, and 95th percentile undercount, all in percent. The `cpu` rows give thread nanoseconds per byte. [Rust experiment](../../crates/litetok-train/research/feature_candidates.rs)
+The `metric` rows give per-ID MAPE, rate of undercounts greater than 10%, and 95th percentile undercount, all in percent. The `cpu` rows give thread nanoseconds per byte. [Rust experiment](../../crates/stopdividingbyfour-train/research/feature_candidates.rs)

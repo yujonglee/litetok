@@ -1,5 +1,5 @@
-import { snappySpring } from '@litetok/ui/lib/motion';
-import { cn, cva, type VariantProps } from '@litetok/ui/lib/utils';
+import { snappySpring } from '@stopdividingbyfour/ui/lib/motion';
+import { cn, cva, type VariantProps } from '@stopdividingbyfour/ui/lib/utils';
 import { Play } from 'lucide-react';
 import type { HTMLMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';

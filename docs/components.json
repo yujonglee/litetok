@@ -14,8 +14,8 @@
     "components": "@/components",
     "hooks": "@/hooks",
     "lib": "@/lib",
-    "utils": "@litetok/ui/lib/utils",
-    "ui": "@litetok/ui/components"
+    "utils": "@stopdividingbyfour/ui/lib/utils",
+    "ui": "@stopdividingbyfour/ui/components"
   },
   "rtl": false,
   "menuColor": "default",

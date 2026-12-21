@@ -153,7 +153,7 @@ async function connectCdp(wsUrl) {
 
 async function generateCharts() {
   const chromePath = await findChrome();
-  const userDataDir = await mkdtemp(join(tmpdir(), 'litetok-charts-chrome-'));
+  const userDataDir = await mkdtemp(join(tmpdir(), 'stopdividingbyfour-charts-chrome-'));
   const server = await preview({ server: { host: '127.0.0.1', port: 0 } });
   const baseUrl = `http://127.0.0.1:${server.server.address().port}`;
   let child;

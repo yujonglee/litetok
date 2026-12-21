@@ -2,9 +2,9 @@
 import '../styles/notebook.css';
 import { Font } from 'astro:assets';
 import { SEO, type SEOProps } from 'astro-seo';
-import { NotebookHotkeys } from '@litetok/notebook-react/hotkeys';
-import * as Notebook from '@litetok/notebook-react/notebook';
-import { SectionMenu, type NotebookSection } from '@litetok/notebook-react/notebook';
+import { NotebookHotkeys } from '@stopdividingbyfour/notebook-react/hotkeys';
+import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
+import { SectionMenu, type NotebookSection } from '@stopdividingbyfour/notebook-react/notebook';
 import { Share } from '../components/notebook/Share';
 import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import { Star } from 'lucide-react';
@@ -23,7 +23,7 @@ interface Props {
 
 const { sections = [], seo } = Astro.props.frontmatter;
 const readOnly = Astro.locals.readOnly;
-const title = readOnly ? 'Shared notebook · litetok' : Astro.props.frontmatter.title;
+const title = readOnly ? 'Shared notebook · stopdividingbyfour' : Astro.props.frontmatter.title;
 const description = Astro.props.frontmatter.description;
 const firstSection = `#${encodeURIComponent(sections[0]?.id ?? '')}`;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
@@ -98,8 +98,8 @@ const projectLinks = [
         ></span>
       </a>
       <Notebook.Heading>
-        <Notebook.Title>
-          <span>{title}<span class="max-[480px]:sr-only">.ipynb</span></span>
+        <Notebook.Title className="max-sm:col-span-2">
+          <span>{title}.ipynb</span>
           <a
             href={githubUrl}
             aria-label={`Star ${packageName} on GitHub`}
@@ -108,14 +108,14 @@ const projectLinks = [
             <Star aria-hidden="true" className="size-4.5 fill-current text-warning" />
           </a>
         </Notebook.Title>
-        {sections.length > 0 && <SectionMenu client:load sections={sections} />}
+        {sections.length > 0 && <SectionMenu client:load sections={sections} className="max-sm:row-start-3" />}
       </Notebook.Heading>
-      <Notebook.Actions className="gap-2.5 md:gap-4">
-        <nav aria-label="Project links" class="flex items-center gap-1 sm:gap-0 md:gap-4">
+      <Notebook.Actions className="gap-2.5 max-sm:col-span-full max-sm:row-start-2 md:gap-4">
+        <nav aria-label="Project links" class="flex items-center gap-1 max-sm:mr-auto sm:gap-0 lg:gap-4">
           {projectLinks.map(({ name, href, icon }) => (
-            <a href={href} class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground sm:size-10 md:w-auto">
+            <a href={href} class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground sm:size-10 lg:w-auto">
               <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current"><path d={icon.path} /></svg>
-              <span class="max-md:sr-only">{name}</span>
+              <span class="max-lg:sr-only">{name}</span>
             </a>
           ))}
         </nav>

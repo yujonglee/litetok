@@ -8,6 +8,6 @@ export const packages = snapshot.packages.map((pkg) => {
   return {
     ...pkg,
     label: `${ecosystem} · ${pkg.name}${option}`,
-    isLitetok: pkg.name === 'litetok',
+    isStopDividingByFour: pkg.name === 'stopdividingbyfour',
   };
 });

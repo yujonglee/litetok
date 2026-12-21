@@ -11,7 +11,9 @@ import { measureGrowing } from './growing.mjs';
 
 process.chdir(fileURLToPath(new URL('../..', import.meta.url)));
 const tokenizer = 'llama3';
-const source = parse(readFileSync(`crates/litetok-registry/tokenizers/${tokenizer}/tokenizer.toml`, 'utf8')).source;
+const source = parse(
+  readFileSync(`crates/stopdividingbyfour-registry/tokenizers/${tokenizer}/tokenizer.toml`, 'utf8'),
+).source;
 function readOption(flag, envName, description) {
   const index = process.argv.indexOf(flag);
   const value = (index >= 0 ? process.argv[index + 1] : undefined) ?? process.env[envName];
@@ -21,11 +23,15 @@ function readOption(flag, envName, description) {
   return value;
 }
 
-const model = readOption('--model', 'LITETOK_BENCH_MODEL', `tokenizer.json matching sha256 ${source.sha256}`);
+const model = readOption(
+  '--model',
+  'STOPDIVIDINGBYFOUR_BENCH_MODEL',
+  `tokenizer.json matching sha256 ${source.sha256}`,
+);
 if (createHash('sha256').update(readFileSync(model)).digest('hex') !== source.sha256)
   throw new Error(`Expected the registry-pinned ${tokenizer} tokenizer.json`);
 
-const giga = 'crates/litetok-bench/gigatoken';
+const giga = 'crates/stopdividingbyfour-bench/gigatoken';
 const rounds = 3;
 const requests = 1000;
 const sizes = [256, 4096, 16384];
@@ -33,7 +39,7 @@ const cacheBytes = 4096;
 const loadBytes = 16384;
 const workUs = 500;
 const rates = [800, 1750];
-const engines = ['litetok', 'hf', 'tokie', 'gigatoken'];
+const engines = ['stopdividingbyfour', 'hf', 'tokie', 'gigatoken'];
 const cpu = [];
 const load = [];
 
@@ -51,10 +57,10 @@ function binary(args, name) {
   if (!artifact) throw new Error(`Cargo did not produce ${name}`);
   return artifact.executable;
 }
-const stable = binary(['build', '-p', 'litetok-bench'], 'litetok-bench');
+const stable = binary(['build', '-p', 'stopdividingbyfour-bench'], 'stopdividingbyfour-bench');
 const nightly = binary(
   ['+nightly', '-Zprofile-rustflags', 'build', '--manifest-path', giga + '/Cargo.toml'],
-  'litetok-bench-gigatoken',
+  'stopdividingbyfour-bench-gigatoken',
 );
 
 function run(engine, args, count = requests) {
@@ -100,11 +106,11 @@ for (const engine of engines) {
 }
 
 const report = JSON.parse(
-  readFileSync(`crates/litetok-registry/tokenizers/${tokenizer}/generated/report.json`, 'utf8'),
+  readFileSync(`crates/stopdividingbyfour-registry/tokenizers/${tokenizer}/generated/report.json`, 'utf8'),
 );
-// Same order and digest as litetok-dataset: documents sorted by the SHA-256 of their source.
+// Same order and digest as stopdividingbyfour-dataset: documents sorted by the SHA-256 of their source.
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
-const corpusDir = readOption('--corpus', 'LITETOK_CORPUS', 'held-out corpus directory');
+const corpusDir = readOption('--corpus', 'STOPDIVIDINGBYFOUR_CORPUS', 'held-out corpus directory');
 const lines = readdirSync(corpusDir)
   .filter((name) => name.endsWith('.jsonl'))
   .flatMap((name) => readFileSync(resolve(corpusDir, name), 'utf8').split('\n'))
@@ -127,7 +133,7 @@ const heldOut = {
   inputBytes: passages.reduce((n, text) => n + Buffer.byteLength(text), 0),
   samples: [],
 };
-const scratch = mkdtempSync(resolve(tmpdir(), 'litetok-bench-'));
+const scratch = mkdtempSync(resolve(tmpdir(), 'stopdividingbyfour-bench-'));
 try {
   const path = resolve(scratch, 'passages.jsonl');
   writeFileSync(path, passages.map((s) => JSON.stringify(s)).join('\n') + '\n', { mode: 0o600 });
@@ -154,11 +160,11 @@ try {
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }
-if (new Set(heldOut.samples.filter((r) => r.engine !== 'litetok').map((r) => r.tokenSum)).size !== 1)
+if (new Set(heldOut.samples.filter((r) => r.engine !== 'stopdividingbyfour').map((r) => r.tokenSum)).size !== 1)
   throw new Error('Exact counts disagree on held-out passages');
 
 for (const rps of rates) {
-  for (const engine of ['noop', 'litetok', 'gigatoken']) {
+  for (const engine of ['noop', 'stopdividingbyfour', 'gigatoken']) {
     const rows = run(engine, [
       '--case',
       'varied',
@@ -182,7 +188,7 @@ for (const rps of rates) {
 }
 
 // Detect mismatched vocabularies or accidental workload changes before publishing.
-for (const row of cpu.filter((row) => row.engine !== 'litetok')) {
+for (const row of cpu.filter((row) => row.engine !== 'stopdividingbyfour')) {
   const reference = cpu.find(
     (r) => r.engine === 'hf' && r.bytes === row.bytes && r.case === row.case && r.round === row.round,
   );
@@ -192,7 +198,7 @@ for (const row of cpu.filter((row) => row.engine !== 'litetok')) {
 
 const versions = {};
 for (const [file, names] of [
-  ['Cargo.lock', ['litetok', 'tokenizers', 'tokie']],
+  ['Cargo.lock', ['stopdividingbyfour', 'tokenizers', 'tokie']],
   [giga + '/Cargo.lock', ['gigatoken']],
 ]) {
   for (const pkg of parse(readFileSync(file, 'utf8')).package.filter((p) => names.includes(p.name))) {
@@ -221,7 +227,7 @@ const snapshot = {
     rates,
     engines,
     input:
-      'Deterministic mixed-text prompts generated by litetok-bench. Each case and round starts with a new tokenizer.',
+      'Deterministic mixed-text prompts generated by stopdividingbyfour-bench. Each case and round starts with a new tokenizer.',
     aggregation:
       'Median of per-round metrics. p99 is measured from scheduled arrival through completion on a single worker.',
   },

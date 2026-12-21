@@ -54,7 +54,7 @@ export async function renderNotebook(context: APIContext, share?: Share) {
   }
 
   const cells = Object.entries(share.cells);
-  const description = `Read-only snapshot of ${cells.length} LiteTok code cells from ${share.createdAt.slice(0, 10)}.`;
+  const description = `Read-only snapshot of ${cells.length} stopdividingbyfour code cells from ${share.createdAt.slice(0, 10)}.`;
   const previous = cells.filter(([id]) => !Object.hasOwn(notebookCells, id));
 
   return page

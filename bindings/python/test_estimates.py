@@ -3,7 +3,7 @@
 import random
 import unittest
 
-import litetok
+import stopdividingbyfour
 
 
 def cases():
@@ -20,9 +20,9 @@ def cases():
 
 class EstimateTests(unittest.TestCase):
     def test_prefixes_match_full_scans(self):
-        self.assertIn("llama3", litetok.tokenizers())
-        for name in litetok.tokenizers():
-            tokenizer = litetok.Tokenizer(name)
+        self.assertIn("llama3", stopdividingbyfour.tokenizers())
+        for name in stopdividingbyfour.tokenizers():
+            tokenizer = stopdividingbyfour.Tokenizer(name)
             for index, text in enumerate(cases()):
                 with self.subTest(tokenizer=name, case=index):
                     count = tokenizer.count_estimate(text)
@@ -41,30 +41,30 @@ class EstimateTests(unittest.TestCase):
                     self.assertEqual(prefix.estimate(), tokenizer.count_estimate(text[:split]))
 
     def test_single_user_messages(self):
-        self.assertTrue(litetok.request_models())
-        for model in litetok.request_models():
+        self.assertTrue(stopdividingbyfour.request_models())
+        for model in stopdividingbyfour.request_models():
             for index, text in enumerate(cases()):
                 with self.subTest(model=model, case=index):
                     if text:
-                        count = litetok.estimate_single_user(model, text)
+                        count = stopdividingbyfour.estimate_single_user(model, text)
                         self.assertIsInstance(count, int)
                         self.assertGreater(count, 0)
                     else:
                         with self.assertRaisesRegex(ValueError, "nonempty user message"):
-                            litetok.estimate_single_user(model, text)
+                            stopdividingbyfour.estimate_single_user(model, text)
 
     def test_error_paths_and_surface(self):
         with self.assertRaises(ValueError):
-            litetok.Tokenizer("not-a-real-tokenizer")
+            stopdividingbyfour.Tokenizer("not-a-real-tokenizer")
         with self.assertRaises(ValueError):
-            litetok.Tokenizer.from_name("not-a-real-tokenizer")
+            stopdividingbyfour.Tokenizer.from_name("not-a-real-tokenizer")
         with self.assertRaises(ValueError):
-            litetok.estimate_single_user("not-a-real-model", "hello")
+            stopdividingbyfour.estimate_single_user("not-a-real-model", "hello")
         with self.assertRaises(TypeError):
-            litetok.PrefixEstimate()
+            stopdividingbyfour.PrefixEstimate()
 
-        for name in litetok.tokenizers():
-            tokenizer = litetok.Tokenizer.from_name(name)
+        for name in stopdividingbyfour.tokenizers():
+            tokenizer = stopdividingbyfour.Tokenizer.from_name(name)
             self.assertEqual(tokenizer.name, name)
             self.assertIn(tokenizer.family, {"bpe", "wordpiece", "unigram", "wordlevel"})
 
@@ -73,17 +73,17 @@ class EstimateTests(unittest.TestCase):
         import tomllib
 
         repo_root = pathlib.Path(__file__).resolve().parents[2]
-        texts_path = repo_root / "crates" / "litetok-runtime" / "tests" / "golden.toml"
+        texts_path = repo_root / "crates" / "stopdividingbyfour-runtime" / "tests" / "golden.toml"
         if not texts_path.is_file():
             self.skipTest("golden.toml not present in wheel-only environment")
 
         texts = tomllib.loads(texts_path.read_text(encoding="utf-8"))["texts"]
-        for name in litetok.tokenizers():
-            golden_path = repo_root / "crates" / "litetok-registry" / "tokenizers" / name / "generated" / "golden.toml"
+        for name in stopdividingbyfour.tokenizers():
+            golden_path = repo_root / "crates" / "stopdividingbyfour-registry" / "tokenizers" / name / "generated" / "golden.toml"
             if not golden_path.is_file():
                 continue
             expected = tomllib.loads(golden_path.read_text(encoding="utf-8"))["estimates"]
-            tokenizer = litetok.Tokenizer(name)
+            tokenizer = stopdividingbyfour.Tokenizer(name)
             actual = [tokenizer.count_estimate(text) for text in texts]
             with self.subTest(tokenizer=name):
                 self.assertEqual(actual, expected)

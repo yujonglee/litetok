@@ -9,7 +9,7 @@ import { groupBenchmarks } from '../src/microbench.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const outPath = join(root, 'docs', 'data', 'microbench.json');
 const temporaryPath = `${outPath}.${process.pid}.tmp`;
-const directory = mkdtempSync(join(tmpdir(), 'litetok-microbench-'));
+const directory = mkdtempSync(join(tmpdir(), 'stopdividingbyfour-microbench-'));
 
 function readResult(file) {
   const meta = JSON.parse(readFileSync(file, 'utf8'));

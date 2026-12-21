@@ -1,5 +1,5 @@
 {
-  "name": "@litetok/notebook-react",
+  "name": "@stopdividingbyfour/notebook-react",
   "private": true,
   "type": "module",
   "exports": {
@@ -23,8 +23,8 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
-    "@litetok/notebook-core": "workspace:*",
-    "@litetok/ui": "workspace:*",
+    "@stopdividingbyfour/notebook-core": "workspace:*",
+    "@stopdividingbyfour/ui": "workspace:*",
     "@tanstack/hotkeys": "^1.0.1",
     "@tanstack/react-hotkeys": "^1.0.1",
     "@uiw/codemirror-themes": "^4.25.14",

@@ -66,12 +66,12 @@
       "rust",
       "{workspaceRoot}/crates/**/Cargo.toml",
       "{workspaceRoot}/crates/**/*.rs",
-      "{workspaceRoot}/crates/litetok-ffi/cbindgen.toml",
-      "{workspaceRoot}/crates/litetok-ffi/include/**/*",
-      "{workspaceRoot}/crates/litetok-ffi/tests/**/*",
-      "{workspaceRoot}/crates/litetok-registry/tokenizers/**/*",
-      "{workspaceRoot}/crates/litetok-runtime/tests/**/*",
-      "{workspaceRoot}/crates/litetok-train/data/fixtures.jsonl",
+      "{workspaceRoot}/crates/stopdividingbyfour-ffi/cbindgen.toml",
+      "{workspaceRoot}/crates/stopdividingbyfour-ffi/include/**/*",
+      "{workspaceRoot}/crates/stopdividingbyfour-ffi/tests/**/*",
+      "{workspaceRoot}/crates/stopdividingbyfour-registry/tokenizers/**/*",
+      "{workspaceRoot}/crates/stopdividingbyfour-runtime/tests/**/*",
+      "{workspaceRoot}/crates/stopdividingbyfour-train/data/fixtures.jsonl",
       "{workspaceRoot}/bindings/**/Cargo.toml",
       "{workspaceRoot}/bindings/**/*.rs"
     ]

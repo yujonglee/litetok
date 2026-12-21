@@ -52,7 +52,7 @@ WildChat supplies one language label per conversation. These sets can contain co
 | llama3 | Japanese | 73 | 42.19% | -37.44% | 15.77% | 6.53% | 80.8% / 9.6% |
 | llama3 | Korean | 132 | 39.05% | -37.42% | 11.67% | 5.44% | 92.4% / 9.8% |
 
-As a separate prose check, the existing Llama 3 reference report measured characters ÷ 4 at 16.25% MAPE on 70 English Wikipedia excerpts, versus 67.49% on Chinese, 61.53% on Japanese, and 62.08% on Korean. The Japanese and Korean chat slices are small enough that their exact percentages warrant caution. [Reference evaluation](../../crates/litetok-registry/tokenizers/llama3/generated/report.json)
+As a separate prose check, the existing Llama 3 reference report measured characters ÷ 4 at 16.25% MAPE on 70 English Wikipedia excerpts, versus 67.49% on Chinese, 61.53% on Japanese, and 62.08% on Korean. The Japanese and Korean chat slices are small enough that their exact percentages warrant caution. [Reference evaluation](../../crates/stopdividingbyfour-registry/tokenizers/llama3/generated/report.json)
 
 ## Budget decisions
 
@@ -91,15 +91,15 @@ Median single-thread CPU time across seven measured rounds after one warm-up. Th
 Use Python 3.12 with PyArrow, NumPy and Transformers 4.57.6 for data preparation. The scripts download immutable revisions; WildChat, SWE-agent and LongBench inputs are SHA-256 checked. The Rust harness runs on the host for which CPU results are needed. The directory argument holds large local artifacts and must be mounted read/write when running inside a container.
 
 ```sh
-workdir=/tmp/litetok-conversation-study
-study=crates/litetok-train/research/conversations
+workdir=/tmp/stopdividingbyfour-conversation-study
+study=crates/stopdividingbyfour-train/research/conversations
 python3 "$study/prepare.py" "$workdir"
 python3 "$study/prepare.py" "$workdir" --agents
 python3 "$study/prepare.py" "$workdir" --longbench
-LITETOK_CONVERSATIONS="$workdir" \
-LITETOK_CORPUS_SHA256=541a0a101cfd8f53097861174e108df24bc7ffb2a0963526467126761f261297 \
-  cargo test --locked --release -p litetok-train compare_table_free_conversations -- --ignored --nocapture
+STOPDIVIDINGBYFOUR_CONVERSATIONS="$workdir" \
+STOPDIVIDINGBYFOUR_CORPUS_SHA256=541a0a101cfd8f53097861174e108df24bc7ffb2a0963526467126761f261297 \
+  cargo test --locked --release -p stopdividingbyfour-train compare_table_free_conversations -- --ignored --nocapture
 python3 "$study/report.py" "$workdir"
 ```
 
-The report includes results for every measured head, the 2,048 through 131,072 input budgets, length and language strata, and fallback decisions. [Preparation](../../crates/litetok-train/research/conversations/prepare.py) · [Native scorer](../../crates/litetok-train/research/conversations/replay.rs) · [Evaluation](../../crates/litetok-train/research/conversations/report.py)
+The report includes results for every measured head, the 2,048 through 131,072 input budgets, length and language strata, and fallback decisions. [Preparation](../../crates/stopdividingbyfour-train/research/conversations/prepare.py) · [Native scorer](../../crates/stopdividingbyfour-train/research/conversations/replay.rs) · [Evaluation](../../crates/stopdividingbyfour-train/research/conversations/report.py)

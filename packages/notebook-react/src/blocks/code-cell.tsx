@@ -1,5 +1,5 @@
-import { MotionProvider } from '@litetok/ui/lib/motion';
-import { cn } from '@litetok/ui/lib/utils';
+import { MotionProvider } from '@stopdividingbyfour/ui/lib/motion';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { ChevronRight, Pencil } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type ComponentProps, type FocusEvent } from 'react';
 import * as Cell from '../components/cell.tsx';

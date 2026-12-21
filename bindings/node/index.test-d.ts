@@ -4,21 +4,21 @@ import type {
   estimateSingleUser as defaultEstimateSingleUser,
   requestModels as defaultRequestModels,
   tokenizers as defaultTokenizers,
-} from 'litetok'
+} from 'stopdividingbyfour'
 import type {
   PrefixEstimate as NodePrefixEstimate,
   Tokenizer as NodeTokenizer,
   estimateSingleUser as nodeEstimateSingleUser,
   requestModels as nodeRequestModels,
   tokenizers as nodeTokenizers,
-} from 'litetok/node'
+} from 'stopdividingbyfour/node'
 import type {
   PrefixEstimate as WasmPrefixEstimate,
   Tokenizer as WasmTokenizer,
   estimateSingleUser as wasmEstimateSingleUser,
   requestModels as wasmRequestModels,
   tokenizers as wasmTokenizers,
-} from 'litetok/wasm'
+} from 'stopdividingbyfour/wasm'
 
 type AssertSame<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never
 

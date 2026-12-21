@@ -1069,150 +1069,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
-name = "litetok"
-version = "0.0.1"
-dependencies = [
- "litetok-napi",
- "litetok-pyo3",
- "litetok-runtime",
-]
-
-[[package]]
-name = "litetok-bench"
-version = "0.0.0"
-dependencies = [
- "codspeed-criterion-compat",
- "cpu-time",
- "litetok",
- "pico-args",
- "serde_json",
- "thiserror",
- "tiktoken-rs",
- "tokenizers",
- "tokie",
-]
-
-[[package]]
-name = "litetok-core"
-version = "0.0.1"
-dependencies = [
- "fearless_simd",
- "litetok-registry",
-]
-
-[[package]]
-name = "litetok-dataset"
-version = "0.0.0"
-dependencies = [
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror",
-]
-
-[[package]]
-name = "litetok-ffi"
-version = "0.0.1"
-dependencies = [
- "cbindgen",
- "litetok-runtime",
-]
-
-[[package]]
-name = "litetok-napi"
-version = "0.0.1"
-dependencies = [
- "litetok-runtime",
- "napi",
- "napi-derive",
- "thiserror",
-]
-
-[[package]]
-name = "litetok-node"
-version = "0.0.1"
-dependencies = [
- "litetok",
- "napi",
- "napi-build",
- "napi-derive",
-]
-
-[[package]]
-name = "litetok-pyo3"
-version = "0.0.1"
-dependencies = [
- "litetok-runtime",
- "pyo3",
- "thiserror",
-]
-
-[[package]]
-name = "litetok-python"
-version = "0.0.1"
-dependencies = [
- "litetok",
- "pyo3",
- "pyo3-build-config",
-]
-
-[[package]]
-name = "litetok-registry"
-version = "0.0.1"
-dependencies = [
- "serde",
- "tempfile",
- "thiserror",
- "toml",
-]
-
-[[package]]
-name = "litetok-runtime"
-version = "0.0.1"
-dependencies = [
- "envy",
- "litetok-core",
- "litetok-registry",
- "serde",
- "thiserror",
- "tiktoken-rs",
- "toml",
-]
-
-[[package]]
-name = "litetok-train"
-version = "0.0.0"
-dependencies = [
- "base64 0.22.1",
- "cpu-time",
- "envy",
- "flate2",
- "fs2",
- "litetok-core",
- "litetok-dataset",
- "litetok-registry",
- "ndarray",
- "pico-args",
- "sentencepiece",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "tiktoken-rs",
- "tokenizers",
- "toml",
- "ureq",
-]
-
-[[package]]
-name = "litetok-wasm"
-version = "0.0.1"
-dependencies = [
- "litetok-runtime",
-]
-
-[[package]]
 name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2005,6 +1861,150 @@ checksum = "2a3fe7c28c6512e766b0874335db33c94ad7b8f9054228ae1c2abd47ce7d335e"
 dependencies = [
  "approx",
  "num-traits",
+]
+
+[[package]]
+name = "stopdividingbyfour"
+version = "0.0.1"
+dependencies = [
+ "stopdividingbyfour-napi",
+ "stopdividingbyfour-pyo3",
+ "stopdividingbyfour-runtime",
+]
+
+[[package]]
+name = "stopdividingbyfour-bench"
+version = "0.0.0"
+dependencies = [
+ "codspeed-criterion-compat",
+ "cpu-time",
+ "pico-args",
+ "serde_json",
+ "stopdividingbyfour",
+ "thiserror",
+ "tiktoken-rs",
+ "tokenizers",
+ "tokie",
+]
+
+[[package]]
+name = "stopdividingbyfour-core"
+version = "0.0.1"
+dependencies = [
+ "fearless_simd",
+ "stopdividingbyfour-registry",
+]
+
+[[package]]
+name = "stopdividingbyfour-dataset"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "stopdividingbyfour-ffi"
+version = "0.0.1"
+dependencies = [
+ "cbindgen",
+ "stopdividingbyfour-runtime",
+]
+
+[[package]]
+name = "stopdividingbyfour-napi"
+version = "0.0.1"
+dependencies = [
+ "napi",
+ "napi-derive",
+ "stopdividingbyfour-runtime",
+ "thiserror",
+]
+
+[[package]]
+name = "stopdividingbyfour-node"
+version = "0.0.1"
+dependencies = [
+ "napi",
+ "napi-build",
+ "napi-derive",
+ "stopdividingbyfour",
+]
+
+[[package]]
+name = "stopdividingbyfour-pyo3"
+version = "0.0.1"
+dependencies = [
+ "pyo3",
+ "stopdividingbyfour-runtime",
+ "thiserror",
+]
+
+[[package]]
+name = "stopdividingbyfour-python"
+version = "0.0.1"
+dependencies = [
+ "pyo3",
+ "pyo3-build-config",
+ "stopdividingbyfour",
+]
+
+[[package]]
+name = "stopdividingbyfour-registry"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "tempfile",
+ "thiserror",
+ "toml",
+]
+
+[[package]]
+name = "stopdividingbyfour-runtime"
+version = "0.0.1"
+dependencies = [
+ "envy",
+ "serde",
+ "stopdividingbyfour-core",
+ "stopdividingbyfour-registry",
+ "thiserror",
+ "tiktoken-rs",
+ "toml",
+]
+
+[[package]]
+name = "stopdividingbyfour-train"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "cpu-time",
+ "envy",
+ "flate2",
+ "fs2",
+ "ndarray",
+ "pico-args",
+ "sentencepiece",
+ "serde",
+ "serde_json",
+ "stopdividingbyfour-core",
+ "stopdividingbyfour-dataset",
+ "stopdividingbyfour-registry",
+ "tempfile",
+ "thiserror",
+ "tiktoken-rs",
+ "tokenizers",
+ "toml",
+ "ureq",
+]
+
+[[package]]
+name = "stopdividingbyfour-wasm"
+version = "0.0.1"
+dependencies = [
+ "stopdividingbyfour-runtime",
 ]
 
 [[package]]

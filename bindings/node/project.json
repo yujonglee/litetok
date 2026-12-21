@@ -1,22 +1,22 @@
 {
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "name": "litetok-node",
+  "name": "stopdividingbyfour-node",
   "projectType": "library",
   "tags": ["scope:bindings", "type:binding", "lang:ts", "runtime:isomorphic", "release:npm"],
-  "implicitDependencies": ["litetok-wasm"],
+  "implicitDependencies": ["stopdividingbyfour-wasm"],
   "targets": {
     "build:wasm": {
       "cache": true,
       "inputs": [
         "rust",
         "jsRuntime",
-        { "input": "production", "projects": ["litetok-wasm"] },
-        { "input": "production", "projects": ["litetok-wasm"], "dependencies": true },
+        { "input": "production", "projects": ["stopdividingbyfour-wasm"] },
+        { "input": "production", "projects": ["stopdividingbyfour-wasm"], "dependencies": true },
         { "externalDependencies": ["binaryen"] },
         "{projectRoot}/build-wasm.js",
         "{projectRoot}/package.json"
       ],
-      "outputs": ["{projectRoot}/litetok.wasm", "{projectRoot}/wasm-bytes.js"]
+      "outputs": ["{projectRoot}/stopdividingbyfour.wasm", "{projectRoot}/wasm-bytes.js"]
     },
     "build:node": {
       "cache": false,

@@ -1,11 +1,11 @@
-import type { Series } from '@litetok/notebook-core';
+import type { Series } from '@stopdividingbyfour/notebook-core';
 import { z } from 'astro/zod';
 import raw from '../../data/bench.json';
 
 const count = z.number().int().nonnegative();
 const positive = z.number().positive();
 
-export const Engine = z.enum(['litetok', 'hf', 'tokie', 'gigatoken']);
+export const Engine = z.enum(['stopdividingbyfour', 'hf', 'tokie', 'gigatoken']);
 export type Engine = z.infer<typeof Engine>;
 export const Counter = z.enum([...Engine.options, 'noop']);
 export type Counter = z.infer<typeof Counter>;
@@ -92,7 +92,7 @@ export type Bench = z.infer<typeof Bench>;
 export const bench: Bench = Bench.parse(raw);
 
 export const engineLabels: Readonly<Record<Counter, string>> = {
-  litetok: 'litetok',
+  stopdividingbyfour: 'stopdividingbyfour',
   hf: 'Hugging Face',
   tokie: 'Tokie',
   gigatoken: 'Gigatoken',
@@ -143,10 +143,10 @@ function cheapest<T>(rows: readonly T[], cost: (row: T) => number): T {
   return best;
 }
 
-const exactEngines = engines.filter((engine) => engine !== 'litetok');
+const exactEngines = engines.filter((engine) => engine !== 'stopdividingbyfour');
 
 export const cheapestExactPassage: PassageRow = cheapest(
-  passages.filter((row) => row.engine !== 'litetok'),
+  passages.filter((row) => row.engine !== 'stopdividingbyfour'),
   (row) => row.firstPassMsPerMB,
 );
 
@@ -156,7 +156,7 @@ export const firstPassCpu: readonly Series[] = engines.map((engine) => ({
 }));
 
 export const firstPassAtCacheSize = {
-  litetok: cpu('litetok', cacheBytes, 'varied', 'cpuMsPerMB'),
+  stopdividingbyfour: cpu('stopdividingbyfour', cacheBytes, 'varied', 'cpuMsPerMB'),
   exact: cheapest(
     exactEngines.map((engine) => ({
       label: engineLabels[engine],
@@ -179,9 +179,9 @@ export const gigatokenReuse = {
 };
 
 const growingModes = [
-  ['litetok', 'verified', 'litetok · verify prefix'],
-  ['litetok', 'append', 'litetok · known suffix'],
-  ['litetok', 'full', 'litetok · rescan'],
+  ['stopdividingbyfour', 'verified', 'stopdividingbyfour · verify prefix'],
+  ['stopdividingbyfour', 'append', 'stopdividingbyfour · known suffix'],
+  ['stopdividingbyfour', 'full', 'stopdividingbyfour · rescan'],
   ['gigatoken', 'full', 'Gigatoken · rescan'],
 ] as const;
 
@@ -229,4 +229,4 @@ function atPeak(counter: Counter): LoadRow {
   return row;
 }
 
-export const peakLoad = { rps: peakRps, control: atPeak('noop'), litetok: atPeak('litetok') };
+export const peakLoad = { rps: peakRps, control: atPeak('noop'), stopdividingbyfour: atPeak('stopdividingbyfour') };

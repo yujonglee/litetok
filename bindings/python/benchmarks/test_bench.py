@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-import litetok
+import stopdividingbyfour
 
 SHAPES = {
     "ascii": (
@@ -32,7 +32,7 @@ def _repeated(sample: str, chars: int) -> str:
     return (sample * repeats)[:chars]
 
 
-_TOKENIZER = litetok.Tokenizer("o200k_base")
+_TOKENIZER = stopdividingbyfour.Tokenizer("o200k_base")
 _TEXTS = {
     (shape, size): _repeated(sample, size)
     for shape, sample in SHAPES.items()
@@ -68,5 +68,5 @@ def test_prefix_8(benchmark) -> None:
 
 def test_estimate_single_user(benchmark) -> None:
     text = _TEXTS[("ascii", 1024)]
-    result = benchmark(litetok.estimate_single_user, "claude-sonnet-5-5", text)
+    result = benchmark(stopdividingbyfour.estimate_single_user, "claude-sonnet-5-5", text)
     assert result > 0

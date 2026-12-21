@@ -1,4 +1,4 @@
-//! The native addon behind the `litetok` npm package's `litetok/node` entry.
-//! The classes live in `litetok::napi` so other addons can embed the same API.
+//! The native addon behind the `stopdividingbyfour` npm package's `stopdividingbyfour/node` entry.
+//! The classes live in `stopdividingbyfour::napi` so other addons can embed the same API.
 
-pub use litetok::napi::*;
+pub use stopdividingbyfour::napi::*;

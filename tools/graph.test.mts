@@ -36,7 +36,7 @@ function affected(file: string, ...filters: string[]): string[] {
 }
 
 function projectGraph(): ProjectGraph {
-  const dir = mkdtempSync(join(tmpdir(), 'litetok-graph-'))
+  const dir = mkdtempSync(join(tmpdir(), 'stopdividingbyfour-graph-'))
   const file = join(dir, 'graph.json')
   try {
     execFileSync('pnpm', ['nx', 'graph', '--file=' + file], { stdio: 'pipe' })
@@ -47,7 +47,7 @@ function projectGraph(): ProjectGraph {
 }
 
 test('a Python binding edit only selects the Python test target', () => {
-  assert.deepEqual(affected('bindings/python/src/lib.rs', '--with-target=test'), ['litetok-python'])
+  assert.deepEqual(affected('bindings/python/src/lib.rs', '--with-target=test'), ['stopdividingbyfour-python'])
 })
 
 test('workspace tooling edits do not select unrelated binding tests', () => {
@@ -55,21 +55,28 @@ test('workspace tooling edits do not select unrelated binding tests', () => {
 })
 
 test('the npm package consumes the WASM build', () => {
-  assert(affected('bindings/wasm/src/lib.rs').includes('litetok-node'))
+  assert(affected('bindings/wasm/src/lib.rs').includes('stopdividingbyfour-node'))
 })
 
 test('the docs and both bindings consume registry data', () => {
-  const projects = affected('crates/litetok-registry/tokenizers/llama3/generated/model.toml')
-  for (const name of ['litetok-docs', 'litetok-python', 'litetok-node']) assert(projects.includes(name), name)
+  const projects = affected('crates/stopdividingbyfour-registry/tokenizers/llama3/generated/model.toml')
+  for (const name of ['@stopdividingbyfour/docs', 'stopdividingbyfour-python', 'stopdividingbyfour-node'])
+    assert(projects.includes(name), name)
 })
 
 test('a shared Cargo.lock change reaches Rust crate tests and both bindings', () => {
   const projects = affected('Cargo.lock')
-  assert(projects.includes('litetok-node'))
-  assert(projects.includes('litetok-python'))
+  assert(projects.includes('stopdividingbyfour-node'))
+  assert(projects.includes('stopdividingbyfour-python'))
 
   const testProjects = affected('Cargo.lock', '--with-target=test')
-  for (const name of ['litetok-core', 'litetok-runtime', 'litetok-bench', 'litetok-train', 'litetok-node']) {
+  for (const name of [
+    'stopdividingbyfour-core',
+    'stopdividingbyfour-runtime',
+    'stopdividingbyfour-bench',
+    'stopdividingbyfour-train',
+    'stopdividingbyfour-node',
+  ]) {
     assert(testProjects.includes(name), `expected ${name}:test to be affected by Cargo.lock`)
   }
 })
@@ -94,18 +101,18 @@ test('every Nx project carries all five closed architectural tag dimensions', ()
 
 test('application projects have projectType application in the project graph', () => {
   const graph = projectGraph()
-  for (const app of ['litetok-docs', 'litetok-bench', 'litetok-train']) {
+  for (const app of ['@stopdividingbyfour/docs', 'stopdividingbyfour-bench', 'stopdividingbyfour-train']) {
     assert.equal(graph.nodes[app]?.type, 'app', `expected ${app} to have graph node type "app"`)
   }
 })
 
 test('inter-crate Cargo dependencies are static edges in the project graph', () => {
   const graph = projectGraph()
-  const runtimeDeps = graph.dependencies['litetok-runtime'] ?? []
-  const coreEdge = runtimeDeps.find((dep) => dep.target === 'litetok-core')
-  assert(coreEdge, 'expected litetok-runtime -> litetok-core edge')
+  const runtimeDeps = graph.dependencies['stopdividingbyfour-runtime'] ?? []
+  const coreEdge = runtimeDeps.find((dep) => dep.target === 'stopdividingbyfour-core')
+  assert(coreEdge, 'expected stopdividingbyfour-runtime -> stopdividingbyfour-core edge')
   assert.equal(coreEdge.type, 'static')
-  assert.deepEqual(graph.nodes['litetok-runtime']?.data.implicitDependencies ?? [], [])
+  assert.deepEqual(graph.nodes['stopdividingbyfour-runtime']?.data.implicitDependencies ?? [], [])
 })
 
 test('tag:release:crates matches the release catalog crate list', () => {
@@ -130,7 +137,7 @@ test('workflow selectors each identify a single project at the expected root', (
   }
 })
 
-test('cloudflare plugin infers Worker and D1 targets for litetok-docs', () => {
+test('cloudflare plugin infers Worker and D1 targets for @stopdividingbyfour/docs', () => {
   const project = nxJson<{
     targets: Record<
       string,
@@ -140,9 +147,9 @@ test('cloudflare plugin infers Worker and D1 targets for litetok-docs', () => {
         options?: { command?: string; commands?: string[]; parallel?: boolean }
       }
     >
-  }>('show', 'project', 'litetok-docs')
+  }>('show', 'project', '@stopdividingbyfour/docs')
   for (const target of ['cf-types', 'migrate', 'migrate-local', 'verify-worker', 'deploy']) {
-    assert(project.targets[target], `expected inferred target litetok-docs:${target}`)
+    assert(project.targets[target], `expected inferred target @stopdividingbyfour/docs:${target}`)
     assert.equal(project.targets[target].executor, 'nx:run-commands', target)
   }
 
@@ -155,6 +162,6 @@ test('cloudflare plugin infers Worker and D1 targets for litetok-docs', () => {
   assert.equal(deploy.options?.commands?.[1], 'cf deploy --prebuilt')
 })
 
-test('cloudflare plugin edits mark litetok-docs as affected', () => {
-  assert(affected('tools/cloudflare.mts', '--projects=tag:scope:docs').includes('litetok-docs'))
+test('cloudflare plugin edits mark @stopdividingbyfour/docs as affected', () => {
+  assert(affected('tools/cloudflare.mts', '--projects=tag:scope:docs').includes('@stopdividingbyfour/docs'))
 })

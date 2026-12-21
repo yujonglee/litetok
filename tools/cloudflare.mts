@@ -3,7 +3,7 @@ import { basename, dirname, join, sep } from 'node:path'
 import { createNodesFromFiles, type CreateNodes, type ProjectConfiguration, type TargetConfiguration } from '@nx/devkit'
 import { z } from 'zod'
 
-export const name = 'litetok-cloudflare'
+export const name = 'stopdividingbyfour-cloudflare'
 
 export interface CloudflarePluginOptions {
   typesTargetName?: string
@@ -59,6 +59,7 @@ export const createNodes: CreateNodes<CloudflarePluginOptions> = [
           `{projectRoot}/${configBase}`,
           '{projectRoot}/package.json',
           '{workspaceRoot}/tools/cloudflare.mts',
+          { env: 'DOCS_WORKER_NAME' },
           'jsRuntime',
           { externalDependencies: ['cf'] },
         ]

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import * as wasm from 'litetok'
-import * as native from 'litetok/node'
+import * as wasm from 'stopdividingbyfour'
+import * as native from 'stopdividingbyfour/node'
 
 // Replay the same inputs against local builds and every installed platform package.
 function* cases() {
