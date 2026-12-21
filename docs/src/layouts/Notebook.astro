@@ -20,11 +20,11 @@ interface Props {
 }
 
 const { title, description, sections = [], seo } = Astro.props.frontmatter;
+const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href;
 const firstSection = `#${encodeURIComponent(sections[0]?.id ?? '')}`;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const faviconSvg = `${base}favicon.svg`;
-const ogImagePath = `${base}favicon-256.png`;
-const ogImageUrl = Astro.site ? new URL(ogImagePath, Astro.site).href : ogImagePath;
+const ogImageUrl = new URL(`${base}og.png`, Astro.site ?? Astro.url).href;
 
 const githubUrl = 'https://github.com/yujonglee/litetok';
 const projectLinks = [
@@ -39,6 +39,7 @@ const projectLinks = [
 <head>
   <SEO
     charset="utf-8"
+    canonical={canonical}
     title={title}
     description={description}
     {...seo}
@@ -47,6 +48,7 @@ const projectLinks = [
       basic: {
         title,
         type: 'article',
+        url: canonical,
         image: ogImageUrl,
         ...seo?.openGraph?.basic,
       },
@@ -55,23 +57,23 @@ const projectLinks = [
         ...seo?.openGraph?.optional,
       },
       image: {
-        width: 256,
-        height: 256,
-        alt: title,
+        width: 1200,
+        height: 630,
+        alt: description,
         ...seo?.openGraph?.image,
       },
     }}
     twitter={{
-      card: 'summary',
+      card: 'summary_large_image',
       title,
       description,
       image: ogImageUrl,
-      imageAlt: title,
+      imageAlt: description,
       ...seo?.twitter,
     }}
   />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" type="image/png" sizes="256x256" href={ogImagePath} />
+  <link rel="icon" type="image/png" sizes="256x256" href={`${base}favicon-256.png`} />
   <link rel="icon" type="image/svg+xml" href={faviconSvg} />
   <ThemeManager />
   <Font cssVariable="--font-geist" preload />
