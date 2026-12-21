@@ -2,12 +2,11 @@ pub mod estimate;
 pub mod hf;
 pub mod tiktoken;
 
-use std::str::FromStr;
-
 use serde::{Deserialize, Serialize};
 use stopdividingbyfour::{Countable, Tokenizer};
 use stopdividingbyfour_registry::{LabelSource, ModelCatalog, ModelId};
 use stopdividingbyfour_tokenizers::hf::Error as HfError;
+use strum::{EnumString, IntoStaticStr};
 use tokio::{sync::OwnedSemaphorePermit, task::spawn_blocking};
 
 use self::{
@@ -19,8 +18,11 @@ use crate::error::ApiError;
 
 const INLINE_ESTIMATE_BYTES: usize = 64 * 1024;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, EnumString, IntoStaticStr,
+)]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum Mode {
     #[default]
     Auto,
@@ -28,51 +30,21 @@ pub enum Mode {
     Exact,
 }
 
-impl FromStr for Mode {
-    type Err = ();
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "auto" => Ok(Self::Auto),
-            "estimate" => Ok(Self::Estimate),
-            "exact" => Ok(Self::Exact),
-            _ => Err(()),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, IntoStaticStr)]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum ResolvedMode {
     Estimate,
     Exact,
 }
 
-impl ResolvedMode {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Estimate => "estimate",
-            Self::Exact => "exact",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, IntoStaticStr)]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum EngineKind {
     Estimate,
     Tiktoken,
     HuggingFace,
-}
-
-impl EngineKind {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Estimate => "estimate",
-            Self::Tiktoken => "tiktoken",
-            Self::HuggingFace => "huggingface",
-        }
-    }
 }
 
 pub enum Selector<'a> {

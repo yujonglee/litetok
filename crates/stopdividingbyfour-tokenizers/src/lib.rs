@@ -8,7 +8,7 @@ use std::{fs, io::Write, path::Path, time::Duration};
 use sha2::{Digest, Sha256};
 
 pub use hf::{count_raw, raw_options};
-pub use tiktoken::{encoding as tiktoken, CoreBPE};
+pub use tiktoken::{encoding as tiktoken, CoreBPE, Encoding};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

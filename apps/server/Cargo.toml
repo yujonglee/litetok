@@ -21,6 +21,7 @@ serde_json = { workspace = true }
 stopdividingbyfour = { workspace = true }
 stopdividingbyfour-registry = { workspace = true, features = ["catalog"] }
 stopdividingbyfour-tokenizers = { workspace = true }
+strum = { workspace = true }
 tokio = { workspace = true }
 ureq = { workspace = true }
 

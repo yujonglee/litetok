@@ -66,11 +66,11 @@ pub fn json_with_metadata<T: Serialize>(body: T, result: &CountResult) -> Respon
     }
     headers.insert(
         HEADER_RESOLVED_MODE,
-        HeaderValue::from_static(result.mode.as_str()),
+        HeaderValue::from_static(result.mode.into()),
     );
     headers.insert(
         HEADER_ENGINE,
-        HeaderValue::from_static(result.engine.as_str()),
+        HeaderValue::from_static(result.engine.into()),
     );
     response
 }

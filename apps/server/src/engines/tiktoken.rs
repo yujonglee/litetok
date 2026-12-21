@@ -1,26 +1,29 @@
+use std::str::FromStr;
+
 use stopdividingbyfour::Countable;
 use stopdividingbyfour_registry::LabelSource;
-use stopdividingbyfour_tokenizers::tiktoken::{encoding, CoreBPE};
+use stopdividingbyfour_tokenizers::tiktoken::Encoding;
 
 #[derive(Clone, Copy)]
-pub struct TiktokenCounter(&'static CoreBPE);
+pub struct TiktokenCounter(Encoding);
 
 impl TiktokenCounter {
     pub fn from_name(name: &str) -> Option<Self> {
-        encoding(name).map(Self)
+        Encoding::from_str(name).ok().map(Self)
     }
 
     pub fn from_sources(sources: &[LabelSource]) -> Option<Self> {
         sources.iter().find_map(|source| match source {
-            LabelSource::Tiktoken { encoding: name } => Self::from_name(name),
+            LabelSource::Tiktoken { encoding } => Self::from_name(encoding),
             _ => None,
         })
     }
 
     pub fn count(&self, input: &(impl Countable + ?Sized)) -> usize {
+        let bpe = self.0.bpe();
         let mut total = input.overhead();
         input.texts(&mut |text| {
-            total += self.0.encode_ordinary(text).len();
+            total += bpe.encode_ordinary(text).len();
         });
         total
     }

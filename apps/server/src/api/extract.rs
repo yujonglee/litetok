@@ -113,18 +113,14 @@ impl Header for TokenCountModeHeader {
         let raw = value.to_str().map_err(|_| HeaderError::invalid())?.trim();
         Mode::from_str(raw)
             .map(Self)
-            .map_err(|()| HeaderError::invalid())
+            .map_err(|_| HeaderError::invalid())
     }
 
     fn encode<E>(&self, values: &mut E)
     where
         E: Extend<HeaderValue>,
     {
-        values.extend(std::iter::once(HeaderValue::from_static(match self.0 {
-            Mode::Auto => "auto",
-            Mode::Estimate => "estimate",
-            Mode::Exact => "exact",
-        })));
+        values.extend(std::iter::once(HeaderValue::from_static(self.0.into())));
     }
 }
 
