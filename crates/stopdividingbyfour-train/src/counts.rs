@@ -7,7 +7,7 @@ use serde::Serialize;
 use stopdividingbyfour_registry::{
     CatalogEntry, LabelSource, ModelCatalog, ModelId, ModelResolver, TokenizerId,
 };
-use stopdividingbyfour_tokenizers::{count_raw, fetch};
+use stopdividingbyfour_tokenizers::{count_raw, fetch, tiktoken};
 
 use crate::{
     cli::Targets,
@@ -97,18 +97,10 @@ impl RawCounter for SentencePiece {
 fn counter(source: &LabelSource, cache: &Path) -> Result<Box<dyn RawCounter>> {
     let data = match source {
         LabelSource::Tiktoken { encoding } => {
-            let bpe = match encoding.as_str() {
-                "cl100k_base" => tiktoken_rs::cl100k_base_singleton(),
-                "o200k_base" => tiktoken_rs::o200k_base_singleton(),
-                "p50k_base" => tiktoken_rs::p50k_base_singleton(),
-                "r50k_base" => tiktoken_rs::r50k_base_singleton(),
-                _ => {
-                    return Err(Error::TiktokenReferenceLoad {
-                        encoding: encoding.clone(),
-                        message: "unsupported encoding".into(),
-                    })
-                }
-            };
+            let bpe = tiktoken(encoding).ok_or_else(|| Error::TiktokenReferenceLoad {
+                encoding: encoding.clone(),
+                message: "unsupported encoding".into(),
+            })?;
             return Ok(Box::new(Tiktoken(bpe)));
         }
         LabelSource::HuggingFace {

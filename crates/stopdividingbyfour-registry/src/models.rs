@@ -257,6 +257,11 @@ impl ModelCatalog {
                     pins.push(pin);
                 }
             }
+            if let Some(encoding) = &variant.encoding {
+                pins.push(LabelSource::Tiktoken {
+                    encoding: encoding.clone(),
+                });
+            }
             pins.sort_by_key(|pin| Some(pin) != entry.label_source.as_ref());
             let pins: Arc<[LabelSource]> = pins.into();
             for model in variant.checkpoints.into_keys().chain(variant.models) {
@@ -276,11 +281,27 @@ impl ModelCatalog {
         self.entries.get(id)
     }
 
-    /// Byte-identical download locations for a specific checkpoint or SDK model ID.
-    pub fn checkpoints(&self, model: &str) -> &[LabelSource] {
+    /// Resolves a model ID to its tokenizer ID and variant-specific label sources,
+    /// checking exact matches first and then the longest matching prefix.
+    pub fn resolve_target(&self, model: ModelId<'_>) -> Option<(TokenizerId<'_>, &[LabelSource])> {
+        let model = model.as_str();
         self.models
             .get(model)
-            .map_or(&[], |target| &target.checkpoints)
+            .or_else(|| {
+                self.prefixes
+                    .iter()
+                    .filter(|(prefix, _)| model.starts_with(prefix.as_str()))
+                    .max_by_key(|(prefix, _)| prefix.len())
+                    .map(|(_, target)| target)
+            })
+            .map(|target| (TokenizerId(&target.tokenizer), target.checkpoints.as_ref()))
+    }
+
+    /// Byte-identical download locations or encoding sources for a model or checkpoint ID.
+    pub fn checkpoints(&self, model: &str) -> &[LabelSource] {
+        ModelId::new(model)
+            .and_then(|id| self.resolve_target(id))
+            .map_or(&[], |(_, sources)| sources)
     }
 
     pub fn models(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {

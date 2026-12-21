@@ -18,7 +18,7 @@ pub struct TokenizerCache {
 }
 
 impl TokenizerCache {
-    pub fn new(directory: PathBuf, capacity: u64, idle: Duration) -> Self {
+    pub fn new(directory: PathBuf, capacity: u64, idle: Duration, max_loads: usize) -> Self {
         // Serialized size is a stable proxy for the relative cost of different vocabularies.
         let entries = Cache::builder()
             .max_capacity(capacity)
@@ -28,7 +28,7 @@ impl TokenizerCache {
         Self {
             directory,
             entries,
-            loads: Arc::new(Semaphore::new(2)),
+            loads: Arc::new(Semaphore::new(max_loads.max(1))),
         }
     }
 

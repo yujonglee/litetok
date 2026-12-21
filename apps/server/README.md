@@ -2,29 +2,68 @@
 
 Run from the repository root with `cargo run --locked --release -p stopdividingbyfour-server`.
 
+## Endpoints
+
+### `POST /count` (native)
+
+Takes `mode` (`auto`, `estimate`, or `exact`, defaulting to `auto`), exactly one of `model` or `tokenizer`, and exactly one of `text`, `texts`, or `messages`.
+
 ```sh
 curl -H 'Content-Type: application/json' \
-  -d '{"model":"meta-llama/Llama-3.1-8B","mode":"exact","text":"Hello, world!"}' \
+  -d '{"model":"gpt-4o","mode":"exact","text":"Hello, world!"}' \
   http://127.0.0.1:3000/count
 ```
 
 ```json
-{"tokenizer":"llama3","mode":"exact","count":4}
+{"tokenizer":"o200k_base","mode":"exact","engine":"tiktoken","count":4}
 ```
 
-`POST /count` takes raw UTF-8 `text`, a `mode`, and exactly one of `model` or `tokenizer`.
-The JSON body limit is 2 MiB with a 30-second read timeout. Literal special-token strings count as text. Counts exclude chat templates, padding, truncation and automatically inserted tokens.
+### `POST /v1/responses/input_tokens` (OpenAI Responses shape)
 
-- `estimate` uses the compiled Rust estimator.
-- `exact` uses the model's pinned Hugging Face JSON when available. Selecting a tokenizer directly or using an alias without its own pin uses the bundled encoder or the [catalog](../../crates/stopdividingbyfour-registry/families/README.md)'s group source. For example, `Qwen/Qwen2.5-7B` and `Qwen/Qwen3-8B` share the `qwen3` estimator but count `<think>` differently.
+Accepts `model`, `input` (string or message/function-call items), `instructions`, and `tools`. Returns `{"object":"response.input_tokens","input_tokens":N}` with `X-Tokenizer`, `X-Token-Count-Mode`, and `X-Token-Count-Engine` response headers.
 
-Unknown IDs return 404. A known tokenizer without the requested mode returns 422. A failed load or a busy server returns 503 and the caller can retry.
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o","input":"Tell me a joke."}' \
+  http://127.0.0.1:3000/v1/responses/input_tokens
+```
+
+### `POST /v1/messages/count_tokens` (Anthropic Messages shape)
+
+Accepts `model`, `system` (string or text blocks), `messages` (text, thinking, `tool_use`, `tool_result`), and `tools`. Returns `{"input_tokens":N}` with the same metadata headers and Anthropic-formatted error responses.
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"model":"claude-sonnet-5-5","system":"You are a scientist","messages":[{"role":"user","content":"Hello, Claude"}]}' \
+  http://127.0.0.1:3000/v1/messages/count_tokens
+```
+
+Both provider endpoints default to `auto` mode (exact via `tiktoken` or Hugging Face when available, falling back to the `stopdividingbyfour` estimator for closed models like Claude). Override per request with `?mode=exact|estimate|auto` or the `X-Token-Count-Mode` header. Image, file, and PDF blocks return `422`.
+
+### `GET /healthz`
+
+Returns `{"status":"ok"}`.
+
+### Optional upstream passthrough routes
+
+When `OPENAI_API_KEY` is set, the router also registers `POST /v1/passthrough/responses/input_tokens`, forwarding raw JSON requests to `OPENAI_BASE_URL` (default `https://api.openai.com`). When `ANTHROPIC_API_KEY` is set, it also registers `POST /v1/passthrough/messages/count_tokens`, forwarding raw JSON requests to `ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`) with `ANTHROPIC_VERSION` (default `2023-06-01`, or the caller's `anthropic-version` header). Unconfigured passthrough routes are not registered.
+
+## Engines
+
+- **`estimate`** (`stopdividingbyfour`): Compiled linear-regression estimator; works for all compiled tokenizers including closed models. Small payloads run inline without spawning a blocking task.
+- **`tiktoken`** (`tiktoken-rs`): Exact BPE for `o200k_base`, `o200k_harmony`, `cl100k_base`, `p50k_base`, `p50k_edit`, `r50k_base`, and `gpt2`.
+- **`huggingface`** (`tokenizers`): Exact tokenization from pinned Hugging Face `tokenizer.json` files loaded on demand with SHA-256 verification and mirror fallback. Literal special-token strings count as text; padding, truncation, and chat templates are disabled.
 
 ## Cache and configuration
 
-The first Hugging Face request checks the file on disk and downloads it if missing or corrupt. If a repository requires authentication or returns 404, the server tries other catalog pins for the same file. It verifies SHA-256 before parsing. Concurrent requests for one digest share a load, with at most two loads and 32 requests in progress. Parsed tokenizers expire after 15 idle minutes. In-flight requests retain their handles and the files stay on disk.
+Concurrent requests for one digest share a single load. Parsed tokenizers expire after idle timeout or under capacity pressure; in-flight requests retain their handles and files stay on disk.
 
 - `BIND_ADDR` defaults to `127.0.0.1:3000`.
-- `TOKENIZER_CATALOG_DIR` defaults to the registry's `families` directory in the build checkout. Copy that directory and set this variable when running the binary elsewhere.
-- `TOKENIZER_CACHE_DIR` defaults to `target/tokenizers`. To prepopulate it, name each verified file by its lowercase SHA-256 digest.
-- `TOKENIZER_CACHE_BYTES` defaults to 134217728 (128 MiB). The cache weights each parsed Hugging Face tokenizer by its serialized file size. Actual process memory can be higher.
+- `TOKENIZER_CATALOG_DIR` defaults to the registry's `families` directory in the build checkout.
+- `TOKENIZER_CACHE_DIR` defaults to `target/tokenizers`. Prepopulate files named by lowercase SHA-256 digest.
+- `TOKENIZER_CACHE_BYTES` defaults to `134217728` (128 MiB).
+- `TOKENIZER_CACHE_IDLE_SECS` defaults to `900` (15 minutes).
+- `MAX_CONCURRENT_REQUESTS` defaults to `32`.
+- `MAX_CONCURRENT_LOADS` defaults to `2`.
+- `BODY_LIMIT_BYTES` defaults to `2097152` (2 MiB).
+- `BODY_TIMEOUT_SECS` defaults to `30`.

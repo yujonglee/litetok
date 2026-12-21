@@ -53,7 +53,7 @@ tiktoken-rs = "0.12.1"
 tokenizers = { version = "1.0.0", features = ["regex"] }
 # 1.0 doesn't expose byte offsets yet. Only the trainer's offset labeler needs 0.x.
 tokenizers-offsets = { package = "tokenizers", version = "=0.23.2", default-features = false, features = ["onig"] }
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokie = { version = "0.2.1", default-features = false }
 toml = "0.9"
 tower = { version = "0.5", features = ["util"] }
