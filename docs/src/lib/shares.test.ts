@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readBoundedJson } from './shares.ts';
+import { DEFAULT_TOKENIZER, MAX_TEXT_BYTES, readBoundedJson, shareInputFrom } from './shares.ts';
 
 test('readBoundedJson accepts valid JSON without Content-Length', async () => {
   const req = new Request('https://example.com/api/shares', {
@@ -53,4 +53,19 @@ test('readBoundedJson returns invalid for malformed JSON', async () => {
     body: '{not-json',
   });
   assert.deepEqual(await readBoundedJson(req, 1024), { status: 'invalid' });
+});
+
+test('shareInputFrom accepts valid text share with defaults', () => {
+  assert.deepEqual(shareInputFrom({ text: 'Hello, world!' }, ['o200k_base', 'cl100k_base']), {
+    text: 'Hello, world!',
+    tokenizer: DEFAULT_TOKENIZER,
+    locale: 'en',
+  });
+});
+
+test('shareInputFrom rejects blank text, unknown tokenizers, and oversized payloads', () => {
+  const supported = ['o200k_base'];
+  assert.equal(shareInputFrom({ text: '   ' }, supported), null);
+  assert.equal(shareInputFrom({ text: 'hello', tokenizer: 'unknown' }, supported), null);
+  assert.equal(shareInputFrom({ text: 'a'.repeat(MAX_TEXT_BYTES + 1) }, supported), null);
 });

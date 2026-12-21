@@ -1,0 +1,258 @@
+---
+import { ArrowLeft, Copy, Link2 } from 'lucide-react';
+import Notebook from '../../layouts/Notebook.astro';
+import { estimateShare } from '../../lib/share-estimates';
+import { shares } from '../../lib/share-store';
+
+const id = Astro.params.id ?? '';
+const share = await shares.get(id);
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href;
+const ogImage = canonical.replace(/\/$/, '') + '/og.png';
+
+if (!share) {
+  Astro.response.status = 404;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+} else {
+  Astro.response.headers.set('Cache-Control', 'public, max-age=300');
+}
+
+const summary = share ? estimateShare(share) : null;
+
+function formatDate(createdAt: string) {
+  const parsed = new Date(createdAt.includes('T') ? createdAt : createdAt.replace(' ', 'T') + 'Z');
+  if (Number.isNaN(parsed.getTime())) return createdAt.slice(0, 10);
+  return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(parsed);
+}
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  return `${(bytes / 1024).toFixed(1)} KiB`;
+}
+
+function formatDeltaBadge(percent: number) {
+  if (percent === 0) return 'Matches len/4';
+  return percent > 0 ? `len/4 is +${percent}% over` : `len/4 is ${Math.abs(percent)}% under`;
+}
+
+const savedDate = share ? formatDate(share.createdAt) : '';
+const pageTitle = summary
+  ? `~${summary.primary.tokens.toLocaleString('en-US')} tokens (${summary.primary.name}) · stopdividingbyfour`
+  : 'Share not found · stopdividingbyfour';
+const description = summary
+  ? `Estimated ${summary.primary.tokens.toLocaleString('en-US')} tokens with ${summary.primary.name} for ${summary.chars.toLocaleString('en-US')} chars (len/4 guesses ${summary.naiveDiv4.toLocaleString('en-US')}).`
+  : 'This shared token estimate link is invalid or no longer available.';
+---
+<Notebook
+  frontmatter={{
+    title: 'stopdividingbyfour',
+    description,
+  }}
+  shareMode={true}
+  pageTitle={pageTitle}
+  canonical={canonical}
+  ogImage={share ? ogImage : undefined}
+>
+  <div
+    slot="toolbar"
+    class="col-span-full row-start-2 flex min-h-8 items-center justify-between gap-2 rounded-2xl bg-toolbar px-3 py-1 text-xs text-muted-foreground max-sm:row-start-3 sm:min-h-10 sm:rounded-3xl sm:px-4 sm:text-sm"
+  >
+    {share && summary ? (
+      <>
+        <div class="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap">
+          <span class="truncate font-medium text-foreground">Shared estimate</span>
+          <span aria-hidden="true" class="shrink-0">·</span>
+          <span class="shrink-0 font-mono text-xs text-foreground">{summary.primary.name}</span>
+          <span aria-hidden="true" class="shrink-0 max-sm:hidden">·</span>
+          <span class="shrink-0 max-sm:hidden">Saved {savedDate}</span>
+        </div>
+        <button
+          type="button"
+          data-copy-url
+          class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <Link2 aria-hidden="true" className="size-3.5" />
+          <span data-copy-label>Copy link</span>
+        </button>
+      </>
+    ) : (
+      <div class="flex items-center gap-2">
+        <span class="font-medium text-foreground">Share not found</span>
+      </div>
+    )}
+  </div>
+
+  {share && summary ? (
+    <div class="mx-auto flex w-full max-w-4xl flex-col gap-5 sm:gap-6">
+      <section aria-label="Estimate summary" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="flex flex-col gap-1 rounded-xl border border-primary/35 bg-primary/[0.04] p-4 dark:bg-primary/[0.08]">
+          <span class="text-xs font-medium text-muted-foreground">
+            Estimated tokens · <span class="font-mono text-foreground">{summary.primary.name}</span>
+          </span>
+          <div class="font-heading text-3xl font-semibold tracking-tight text-primary tabular-nums sm:text-4xl">
+            ~{summary.primary.tokens.toLocaleString('en-US')}
+          </div>
+          <span class="text-xs text-muted-foreground">
+            {summary.primary.charsPerToken.toFixed(2)} chars/token · {summary.primary.family.toUpperCase()}
+          </span>
+        </div>
+
+        <div class="flex flex-col gap-1 rounded-xl border border-border bg-card p-4">
+          <span class="text-xs font-medium text-muted-foreground">
+            Naive <code class="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">len(text) / 4</code>
+          </span>
+          <div class="font-heading text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl">
+            {summary.naiveDiv4.toLocaleString('en-US')}
+          </div>
+          <span class="text-xs font-medium text-muted-foreground">
+            {formatDeltaBadge(summary.naiveErrorPercent)}
+          </span>
+        </div>
+
+        <div class="flex flex-col gap-1 rounded-xl border border-border bg-card p-4">
+          <span class="text-xs font-medium text-muted-foreground">Input size</span>
+          <div class="font-heading text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl">
+            {summary.chars.toLocaleString('en-US')}
+          </div>
+          <span class="text-xs text-muted-foreground">
+            chars · {formatBytes(summary.bytes)} · {summary.lines} {summary.lines === 1 ? 'line' : 'lines'}
+          </span>
+        </div>
+      </section>
+
+      <section aria-label="Shared text" class="overflow-hidden rounded-xl border border-border bg-card">
+        <div class="flex items-center justify-between gap-3 border-b border-divider bg-toolbar/55 px-4 py-2.5 dark:bg-toolbar/85">
+          <div class="flex items-center gap-2 text-xs font-medium text-foreground">
+            <span>Shared text</span>
+            <span class="font-mono text-muted-foreground">{formatBytes(summary.bytes)}</span>
+          </div>
+          <button
+            type="button"
+            data-copy-text
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Copy aria-hidden="true" className="size-3.5" />
+            <span data-copy-label>Copy text</span>
+          </button>
+        </div>
+        <pre
+          data-shared-text
+          class="max-h-[28rem] overflow-auto px-4 py-3.5 font-mono text-xs leading-6 whitespace-pre-wrap break-words text-foreground sm:text-sm sm:leading-6"
+        >{'\n' + share.text}</pre>
+      </section>
+
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <section aria-label="All tokenizers" class="overflow-hidden rounded-xl border border-border bg-card lg:col-span-2">
+          <div class="border-b border-divider bg-toolbar/40 px-4 py-2.5">
+            <h2 class="text-xs font-semibold tracking-tight text-foreground">Across tokenizers</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-left text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-divider text-xs text-muted-foreground">
+                  <th class="px-4 py-2 font-medium">Tokenizer</th>
+                  <th class="px-3 py-2 font-medium">Family</th>
+                  <th class="px-3 py-2 text-right font-medium">Tokens</th>
+                  <th class="px-4 py-2 text-right font-medium">Chars / tok</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-divider">
+                {summary.tokenizers.map((row) => {
+                  const selected = row.name === summary.primary.name;
+                  return (
+                    <tr class={selected ? 'bg-primary/[0.05] font-medium dark:bg-primary/[0.1]' : undefined}>
+                      <td class="px-4 py-2 font-mono text-xs text-foreground">
+                        <span>{row.name}</span>
+                        {selected && (
+                          <span class="ml-2 rounded bg-primary/12 px-1.5 py-0.5 font-sans text-[10px] font-medium text-primary">
+                            selected
+                          </span>
+                        )}
+                      </td>
+                      <td class="px-3 py-2 font-mono text-xs text-muted-foreground">{row.family}</td>
+                      <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                        {row.tokens.toLocaleString('en-US')}
+                      </td>
+                      <td class="px-4 py-2 text-right font-mono tabular-nums text-muted-foreground">
+                        {row.charsPerToken.toFixed(2)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-label="Single-message request estimates" class="overflow-hidden rounded-xl border border-border bg-card">
+          <div class="border-b border-divider bg-toolbar/40 px-4 py-2.5">
+            <h2 class="text-xs font-semibold tracking-tight text-foreground">Request estimates</h2>
+          </div>
+          <ul class="divide-y divide-divider text-xs sm:text-sm">
+            {summary.models.map((item) => (
+              <li class="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span class="truncate font-mono text-xs text-foreground">{item.model}</span>
+                <span class="shrink-0 font-mono font-medium tabular-nums text-foreground">
+                  {item.tokens.toLocaleString('en-US')}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p class="border-t border-divider px-4 py-2.5 text-[11px] text-muted-foreground">
+            Estimated input tokens for a single user message including provider framing.
+          </p>
+        </section>
+      </div>
+    </div>
+  ) : (
+    <section class="mx-auto my-12 flex max-w-md flex-col items-center gap-4 rounded-2xl border border-border bg-card px-6 py-10 text-center sm:my-20">
+      <span class="rounded-full bg-muted px-2.5 py-0.5 font-mono text-xs font-medium text-muted-foreground">404</span>
+      <div class="flex flex-col gap-1.5">
+        <h1 class="font-heading text-2xl font-semibold tracking-tight text-foreground">Share not found</h1>
+        <p class="text-sm text-muted-foreground">
+          This shared token estimate link is invalid or no longer available.
+        </p>
+      </div>
+      <a
+        href={base}
+        class="mt-1 inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        <span>Open notebook</span>
+      </a>
+    </section>
+  )}
+</Notebook>
+
+<script is:inline>
+  (() => {
+    const wire = () => {
+      const copyWithFeedback = (button, getText) => {
+        if (!button || button.dataset.wired) return;
+        button.dataset.wired = 'true';
+        const label = button.querySelector('[data-copy-label]');
+        const initial = label?.textContent || '';
+        let timer;
+        button.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(getText());
+            if (label) label.textContent = 'Copied';
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+              if (label) label.textContent = initial;
+            }, 1600);
+          } catch {}
+        });
+      };
+
+      copyWithFeedback(document.querySelector('[data-copy-url]'), () => location.href);
+      copyWithFeedback(
+        document.querySelector('[data-copy-text]'),
+        () => document.querySelector('[data-shared-text]')?.textContent || '',
+      );
+    };
+
+    wire();
+    document.addEventListener('astro:page-load', wire);
+  })();
+</script>

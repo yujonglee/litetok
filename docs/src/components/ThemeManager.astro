@@ -42,11 +42,16 @@ const { defaultTheme = 'auto' } = Astro.props;
       return theme === 'auto' ? systemTheme : theme;
     }
 
-    function applyTheme(theme) {
+    function applyToDocument(doc, theme) {
       const resolvedTheme = resolveTheme(theme);
-      document.documentElement.dataset.theme = resolvedTheme;
-      document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
-      document.documentElement.style.colorScheme = resolvedTheme;
+      doc.documentElement.dataset.theme = resolvedTheme;
+      doc.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
+      doc.documentElement.style.colorScheme = resolvedTheme;
+      return resolvedTheme;
+    }
+
+    function applyTheme(theme) {
+      const resolvedTheme = applyToDocument(document, theme);
       document.dispatchEvent(
         new CustomEvent('theme-changed', {
           detail: { theme, resolvedTheme, systemTheme, defaultTheme },
@@ -74,6 +79,12 @@ const { defaultTheme = 'auto' } = Astro.props;
     }
 
     applyTheme(getTheme());
+    document.addEventListener('astro:before-swap', (event) => {
+      if (event.newDocument) applyToDocument(event.newDocument, getTheme());
+    });
+    document.addEventListener('astro:after-swap', () => {
+      applyTheme(getTheme());
+    });
     return { setTheme, getTheme, getSystemTheme, getDefaultTheme };
   })();
 </script>

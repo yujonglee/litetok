@@ -84,7 +84,7 @@ try {
   const shareRes = await fetch(`${preview}/api/shares`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ edits: { 'load-table': '<script>example</script>' }, locale: 'en' }),
+    body: JSON.stringify({ text: '<script>example</script>', tokenizer: 'o200k_base', locale: 'en' }),
   });
   assert.equal(shareRes.status, 201, `POST /api/shares failed with ${shareRes.status}`);
   const { id } = await shareRes.json();
@@ -95,8 +95,8 @@ try {
   assert.equal(sharePageRes.status, 200, `GET /s/${id} failed with ${sharePageRes.status}`);
   const shareHtml = await sharePageRes.text();
   assert.ok(shareHtml.includes('&lt;script&gt;example&lt;/script&gt;'), 'share HTML did not escape script tag');
-  assert.ok(shareHtml.includes(`href="${base}/bench.json"`), 'share HTML missing base-prefixed bench.json href');
-  assert.equal(shareHtml.includes('data-slot="cell-run-button"'), false, 'share HTML must be read-only');
+  assert.ok(shareHtml.includes('o200k_base'), 'share HTML missing selected tokenizer');
+  assert.equal(shareHtml.includes('data-slot="cell-run-button"'), false, 'share HTML must not include runnable cells');
   assert.ok(
     shareHtml.includes(`property="og:image" content="${site}${base}/s/${id}/og.png"`),
     'share HTML missing expected og:image',
