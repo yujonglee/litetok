@@ -189,6 +189,7 @@ test('declarative barChart and lineChart labelFormat normalize to standard displ
   lineChart({
     title: 'By size',
     unit: 'ms',
+    scale: 'log',
     labels: [512, 2048],
     labelFormat: fmt.byteLimit,
     series: [{ name: 'a', values: [1, 2] }],
@@ -214,6 +215,7 @@ test('declarative barChart and lineChart labelFormat normalize to standard displ
         type: 'line-chart',
         title: 'By size',
         unit: 'ms',
+        scale: 'log',
         labels: ['512 B', '2 KiB'],
         series: [{ name: 'a', values: [1, 2] }],
       },

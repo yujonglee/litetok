@@ -187,6 +187,7 @@ import { bench, firstPassCpu } from './data/bench';
 lineChart({
   title: 'First-pass process CPU by prompt size',
   unit: 'ms/MB',
+  scale: 'log',
   labels: bench.protocol.sizes,
   labelFormat: fmt.byteLimit,
   series: firstPassCpu,

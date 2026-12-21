@@ -1,5 +1,7 @@
 import { defineCatalog, displayEntry, isDisplay, type DisplayNode } from './catalog.ts';
 
+export type ChartScale = 'linear' | 'log';
+
 export interface Series {
   readonly name: string;
   readonly values: readonly number[];
@@ -9,6 +11,7 @@ export interface LineChart {
   readonly type: 'line-chart';
   readonly title: string;
   readonly unit: string;
+  readonly scale?: ChartScale;
   readonly labels: readonly string[];
   readonly series: readonly Series[];
 }
@@ -23,7 +26,7 @@ export interface BarChart {
   readonly type: 'bar-chart';
   readonly title: string;
   readonly unit: string;
-  readonly scale?: 'linear' | 'log';
+  readonly scale?: ChartScale;
   readonly bars: readonly Bar[];
 }
 
@@ -68,7 +71,7 @@ export type BuiltinDisplay = LineChart | BarChart | Table | TabsDisplay | GridDi
 export type Display = DisplayNode;
 
 export const builtinCatalog = defineCatalog({
-  'line-chart': displayEntry<LineChart>({ description: 'Multi-series line chart' }),
+  'line-chart': displayEntry<LineChart>({ description: 'Multi-series line chart with linear or log scale' }),
   'bar-chart': displayEntry<BarChart>({ description: 'Grouped bar chart with linear or log scale' }),
   table: displayEntry<Table>({ description: 'Static or interactive sortable/filterable table' }),
   tabs: displayEntry<TabsDisplay>({ description: 'Tabbed container of nested displays', slots: ['tabs'] }),
@@ -88,6 +91,7 @@ export type LineChartSpec<L = string> =
   | {
       readonly title: string;
       readonly unit: string;
+      readonly scale?: ChartScale;
       readonly labels: readonly L[];
       readonly labelFormat: (label: L) => string;
       readonly series: readonly Series[];
@@ -98,7 +102,7 @@ export type BarChartSpec<T = Record<string, unknown>> =
   | {
       readonly title: string;
       readonly unit: string;
-      readonly scale?: 'linear' | 'log';
+      readonly scale?: ChartScale;
       readonly data: readonly T[];
       readonly label: Accessor<T, string>;
       readonly value: Accessor<T, number>;
@@ -212,6 +216,7 @@ function buildLineChart<L = string>(spec: LineChartSpec<L>): LineChart {
     type: 'line-chart',
     title: spec.title,
     unit: spec.unit,
+    ...(spec.scale !== undefined ? { scale: spec.scale } : {}),
     labels,
     series: spec.series,
   });

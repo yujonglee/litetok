@@ -21,6 +21,7 @@ export {
   type BuiltinCatalogSchema,
   type BuiltinDisplay,
   type CellTone,
+  type ChartScale,
   type ColumnObjectSpec,
   type ColumnSpec,
   type DataTableOptions,
