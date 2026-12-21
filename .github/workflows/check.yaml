@@ -38,8 +38,29 @@ jobs:
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01
         with:
           version: '2026.11.14'
-          cache: false
+      - &pnpm-store
+        id: pnpm-store
+        run: echo "dir=$(mise exec -- pnpm store path)" >> "$GITHUB_OUTPUT"
+      - &cache-pnpm
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.pnpm-store.outputs.dir }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-${{ runner.arch }}-
       - run: mise exec -- pnpm install --frozen-lockfile
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cmd-format: mise exec -- {0}
+          shared-key: check-workspace
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Restore Nx cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .nx/cache
+          key: nx-workspace-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: |
+            nx-workspace-${{ runner.os }}-${{ runner.arch }}-
       - name: Check workspace sync
         run: mise exec -- pnpm nx sync:check
       - name: Check project boundaries
@@ -60,6 +81,19 @@ jobs:
           mise exec -- pnpm nx run-many -t check-corpus test-scripts --projects=tag:scope:training --output-style=static
       - if: github.event_name != 'workflow_dispatch'
         run: mise exec -- pnpm nx run-many -t package-crates --projects=tag:scope:workspace --output-style=static
+      - name: Prune stale Nx cache entries
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if [ -d .nx/cache ]; then
+            find .nx/cache -type f -mtime +7 -delete
+            find .nx/cache -mindepth 1 -type d -empty -delete
+          fi
+      - name: Save Nx cache
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: .nx/cache
+          key: nx-workspace-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
   plan:
     runs-on: ubuntu-24.04
@@ -78,6 +112,8 @@ jobs:
           persist-credentials: false
       - uses: nrwl/nx-set-shas@v5
       - *setup-mise
+      - *pnpm-store
+      - *cache-pnpm
       - run: mise exec -- pnpm install --frozen-lockfile --ignore-scripts
       - id: plan
         env:
@@ -117,6 +153,7 @@ jobs:
           maturin-version: v${{ fromJSON(needs.plan.outputs.tools).maturin }}
           rust-toolchain: ${{ fromJSON(needs.plan.outputs.tools).rust }}
           manylinux: '2_28'
+          cache: kache
           args: --release --locked -m bindings/python/Cargo.toml --out wheels
       - name: Install and exercise the built wheel
         env:
@@ -160,12 +197,19 @@ jobs:
           NPM_VERSION: ${{ fromJSON(needs.plan.outputs.tools).npm }}
         run: npm install --global "npm@$NPM_VERSION" --ignore-scripts
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+      - if: matrix.task == 'pack'
+        run: rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: pack-${{ matrix.target }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - env:
           PNPM_VERSION: ${{ fromJSON(needs.plan.outputs.tools).pnpm }}
         run: npm install --global "pnpm@$PNPM_VERSION" --ignore-scripts
+      - id: pnpm-store
+        run: echo "dir=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+      - *cache-pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - if: matrix.task == 'pack'
-        run: rustup target add wasm32-unknown-unknown
       - env:
           TARGET: ${{ matrix.target }}
           VERSION: ${{ needs.plan.outputs.version }}

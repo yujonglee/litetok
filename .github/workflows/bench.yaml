@@ -49,8 +49,12 @@ jobs:
       - uses: moonrepo/setup-rust@v1
         with:
           channel: ${{ needs.tools.outputs.rust }}
-          cache-target: release
+          cache: false
           bins: cargo-codspeed
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: bench-rust
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo codspeed-build
       - name: Measure CPU simulation and heap allocations
         uses: CodSpeedHQ/action@v5
@@ -76,8 +80,20 @@ jobs:
         with:
           channel: ${{ needs.tools.outputs.rust }}
           targets: wasm32-unknown-unknown
-          cache-target: release
+          cache: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: bench-node
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm install --global "pnpm@${{ needs.tools.outputs.pnpm }}" --ignore-scripts
+      - id: pnpm-store
+        run: echo "dir=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.pnpm-store.outputs.dir }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-${{ runner.arch }}-
       - run: pnpm install --filter ./bindings/node --frozen-lockfile --ignore-scripts
       - run: pnpm --filter ./bindings/node run build
       - name: Measure Node and WASM bindings
@@ -99,10 +115,16 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ needs.tools.outputs.python }}
+          cache: pip
+          cache-dependency-path: bindings/python/pyproject.toml
       - uses: moonrepo/setup-rust@v1
         with:
           channel: ${{ needs.tools.outputs.rust }}
-          cache-target: release
+          cache: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: bench-python
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: python -m pip install "maturin==${{ needs.tools.outputs.maturin }}" --group bindings/python/pyproject.toml:bench
       - run: maturin build --release --locked -m bindings/python/Cargo.toml --out wheels
       - run: python -m pip install --no-deps wheels/*.whl
