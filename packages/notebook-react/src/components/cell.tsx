@@ -24,24 +24,39 @@ export function Gutter({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="cell-gutter"
       aria-hidden="true"
-      className={cn('font-mono text-xs text-muted-foreground max-sm:pl-1 sm:pt-3 sm:text-right', className)}
+      className={cn(
+        'font-mono text-xs text-muted-foreground transition-colors group-focus-within/cell:text-primary max-sm:pl-1 sm:pt-3 sm:text-right',
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export const cellBodyVariants = cva('relative min-w-0 rounded-lg transition-colors sm:col-start-2', {
-  variants: {
-    variant: {
-      frame: 'border border-border group-focus-within/cell:border-primary! group-hover/cell:border-border-strong',
-      plain: 'border border-transparent group-focus-within/cell:border-primary! group-hover/cell:border-border',
-      bare: '',
+export const cellBodyVariants = cva(
+  'relative min-w-0 rounded-lg transition-[border-color,box-shadow,background-color] sm:col-start-2',
+  {
+    variants: {
+      variant: {
+        editable: [
+          'border border-border',
+          'before:pointer-events-none before:absolute before:inset-y-px before:left-0 before:z-1 before:w-[3px] before:rounded-l-[calc(var(--radius)-1px)] before:bg-primary/45 before:transition-colors',
+          'group-hover/cell:border-primary/60 group-hover/cell:before:bg-primary/80',
+          'group-focus-within/cell:border-primary! group-focus-within/cell:ring-1 group-focus-within/cell:ring-primary/25 group-focus-within/cell:before:bg-primary',
+          'has-[[data-slot=code-editor]:focus-within]:ring-2 has-[[data-slot=code-editor]:focus-within]:ring-primary/35',
+        ],
+        frame:
+          'border border-border group-focus-within/cell:border-border-strong! group-hover/cell:border-border-strong',
+        plain:
+          'border border-transparent group-focus-within/cell:border-border-strong! group-hover/cell:border-divider',
+        bare: '',
+      },
+    },
+    defaultVariants: {
+      variant: 'frame',
     },
   },
-  defaultVariants: {
-    variant: 'frame',
-  },
-});
+);
 
 export type CellBodyProps = ComponentProps<'div'> & VariantProps<typeof cellBodyVariants>;
 
@@ -64,7 +79,14 @@ export function Prose({ className, ...props }: ComponentProps<'div'>) {
 
 export function Source({ className, ...props }: ComponentProps<'div'>) {
   return (
-    <div data-slot="cell-source" className={cn('flex items-start gap-2 px-2.5 py-2 sm:gap-3', className)} {...props} />
+    <div
+      data-slot="cell-source"
+      className={cn(
+        'relative flex items-start gap-2 rounded-t-[calc(var(--radius)-1px)] bg-toolbar/55 py-2.5 pr-2.5 pl-3.5 transition-colors last:rounded-b-[calc(var(--radius)-1px)] focus-within:bg-toolbar/80 dark:bg-toolbar/85 dark:focus-within:bg-toolbar sm:gap-3',
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
