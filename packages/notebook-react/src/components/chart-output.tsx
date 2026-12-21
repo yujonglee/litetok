@@ -13,6 +13,16 @@ import { TableOutput } from './table-output.tsx';
 const LinePlot = lazy(() => import('./chart-plots.tsx').then((module) => ({ default: module.LinePlot })));
 const BarPlot = lazy(() => import('./chart-plots.tsx').then((module) => ({ default: module.BarPlot })));
 
+function ChartPlaceholder() {
+  return (
+    <div
+      data-slot="chart-placeholder"
+      aria-hidden="true"
+      className="h-full w-full rounded-lg bg-muted/60 motion-safe:animate-pulse"
+    />
+  );
+}
+
 function useVisibleOnce() {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -94,8 +104,8 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
       }
     >
       <div ref={ref} className="my-3 h-52 sm:my-4 sm:h-64">
-        <Suspense>
-          {mounted && visible && (
+        {mounted && visible ? (
+          <Suspense fallback={<ChartPlaceholder />}>
             <LinePlot
               config={config}
               data={data}
@@ -109,8 +119,10 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
               formatValue={formatTickValue}
               density={compact ? 'compact' : 'comfortable'}
             />
-          )}
-        </Suspense>
+          </Suspense>
+        ) : (
+          <ChartPlaceholder />
+        )}
       </div>
     </ChartFrame>
   );
@@ -144,8 +156,8 @@ export function BarChartOutput({ display }: { display: BarChartDisplay }) {
       }))}
     >
       <div ref={ref} className="my-3 sm:my-4" style={{ height: display.bars.length * 28 + 40 }}>
-        <Suspense>
-          {mounted && visible && (
+        {mounted && visible ? (
+          <Suspense fallback={<ChartPlaceholder />}>
             <BarPlot
               config={config}
               data={data}
@@ -155,8 +167,10 @@ export function BarChartOutput({ display }: { display: BarChartDisplay }) {
               formatValue={formatTickValue}
               density={compact ? 'compact' : 'comfortable'}
             />
-          )}
-        </Suspense>
+          </Suspense>
+        ) : (
+          <ChartPlaceholder />
+        )}
       </div>
     </ChartFrame>
   );

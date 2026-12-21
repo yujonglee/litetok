@@ -8,6 +8,7 @@ import { SectionMenu, type NotebookSection } from '@stopdividingbyfour/notebook-
 import { Share } from '../components/notebook/Share';
 import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import { Star } from 'lucide-react';
+import Logo from '../assets/logo.svg';
 import Plausible from '../components/Plausible.astro';
 import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
@@ -92,10 +93,7 @@ const projectLinks = [
   <Notebook.Root>
     <Notebook.Header>
       <a href={firstSection} aria-label={title} class="px-0.5">
-        <span
-          class="block size-6 bg-primary sm:size-8"
-          style={`mask: url('${faviconSvg}') center / contain no-repeat`}
-        ></span>
+        <Logo aria-hidden="true" class="block size-6 text-primary sm:size-8" />
       </a>
       <Notebook.Heading>
         <Notebook.Title className="max-sm:col-span-2">
