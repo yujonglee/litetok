@@ -8,7 +8,7 @@ import { codeFences } from '@litetok/notebook-markdown/code-fences';
 import tailwindcss from '@tailwindcss/vite';
 import { notebookFences } from './plugins/notebook-fences.mjs';
 import { notebookSections } from './plugins/notebook-sections.mjs';
-import { owner, packageName, repository, site } from './project.mjs';
+import { packageName, pagesUrl, repository, site } from './project.mjs';
 
 const installed = fontProviders.npm({ remote: false });
 const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
@@ -16,7 +16,7 @@ const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
 export default defineConfig({
   site,
   output: 'server',
-  adapter: cloudflare({ imageService: 'passthrough' }),
+  adapter: cloudflare({ imageService: 'passthrough', persistState: { path: '../.alchemy/miniflare' } }),
   cache: { provider: cacheCloudflare() },
   session: false,
   integrations: [react(), mdx({ processor: satteri({ mdastPlugins: [codeFences, notebookSections] }) })],
@@ -47,7 +47,7 @@ export default defineConfig({
   ],
   vite: {
     // Read the package manifest at build time, outside the Workers runtime.
-    define: { __NOTEBOOK_PROJECT__: JSON.stringify({ owner, packageName, repository }) },
+    define: { __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site, pagesUrl }) },
     plugins: [tailwindcss(), notebookFences()],
     ssr: {
       noExternal: [/^@base-ui\//],

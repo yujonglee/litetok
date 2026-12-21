@@ -59,7 +59,12 @@ export function CodeCell({
 
   return (
     <MotionProvider>
-      <Cell.Root ref={sectionRef} data-code-collapsed={collapsed ? 'true' : 'false'} {...props}>
+      <Cell.Root
+        ref={sectionRef}
+        data-code-collapsed={collapsed ? 'true' : 'false'}
+        data-cell-edit={source !== code ? source : undefined}
+        {...props}
+      >
         <Cell.Gutter />
         <Cell.Body>
           <Cell.Toolbar

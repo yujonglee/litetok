@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
+    "migrate": "pnpm --dir .. exec node alchemy.run.mjs",
+    "dev": "pnpm migrate && astro dev",
     "build": "astro build",
-    "preview": "astro preview",
+    "preview": "pnpm migrate && astro preview",
     "typecheck": "astro check",
     "test": "node --test 'src/**/*.test.ts'",
     "bench": "node scripts/benchmark.mjs",
@@ -42,6 +43,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "catalog:",
+    "@cloudflare/workers-types": "5.20261216.1",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "cf": "^1.2.0",

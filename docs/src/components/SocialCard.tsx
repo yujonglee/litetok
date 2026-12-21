@@ -1,4 +1,6 @@
-export function SocialCard() {
+import type { Share } from '../lib/shares';
+
+export function SocialCard(share?: Share) {
   return (
     <div
       style={{
@@ -29,10 +31,16 @@ export function SocialCard() {
         litetok
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', fontSize: 94, lineHeight: 1.04, marginTop: 88 }}>
-        <div>Stop counting tokens.</div>
-        <div style={{ color: '#0117be' }}>Estimate instead.</div>
+        <div>{share ? 'Shared notebook' : 'Stop counting tokens.'}</div>
+        <div style={{ color: '#0117be' }}>
+          {share ? `${Object.keys(share.cells).length} code cells` : 'Estimate instead.'}
+        </div>
       </div>
-      <div style={{ fontSize: 38, color: '#494f69', marginTop: 62 }}>One UTF-8 scan · 104 bytes per tokenizer</div>
+      <div style={{ fontSize: 38, color: '#494f69', marginTop: 62 }}>
+        {share
+          ? `Snapshot ${share.id.slice(0, 8)} · ${share.createdAt.slice(0, 10)}`
+          : 'One UTF-8 scan · 104 bytes per tokenizer'}
+      </div>
     </div>
   );
 }

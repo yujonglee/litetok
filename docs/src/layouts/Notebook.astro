@@ -4,7 +4,7 @@ import { Font } from 'astro:assets';
 import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@litetok/notebook-react/hotkeys';
 import * as Notebook from '@litetok/notebook-react/notebook';
-import { NotebookShare } from '@litetok/notebook-react/share';
+import { Share } from '../components/notebook/Share';
 import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import { Star } from 'lucide-react';
 import ThemeManager from '../components/ThemeManager.astro';
@@ -20,14 +20,21 @@ interface Props {
   };
 }
 
-const { title, description, sections = [], seo } = Astro.props.frontmatter;
+const { sections = [], seo } = Astro.props.frontmatter;
+const share = Astro.locals.share;
+const title = share ? 'Shared notebook · litetok' : Astro.props.frontmatter.title;
+const description = share
+  ? `Read-only snapshot of ${Object.keys(share.cells).length} LiteTok code cells from ${share.createdAt.slice(0, 10)}.`
+  : Astro.props.frontmatter.description;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href;
 const firstSection = `#${encodeURIComponent(sections[0]?.id ?? '')}`;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const faviconSvg = `${base}favicon.svg`;
-const ogImageUrl = new URL(`${base}og.png`, Astro.site ?? Astro.url).href;
+const imagePath = share ? `s/${share.id}/og.png` : 'og.png';
+const ogImageUrl = new URL(base + imagePath, Astro.site ?? Astro.url).href;
 
-const { owner, packageName, repository } = __NOTEBOOK_PROJECT__;
+const { packageName, repository, site, pagesUrl } = __NOTEBOOK_PROJECT__;
+const worker = Astro.site?.origin === new URL(pagesUrl).origin ? site : new URL(base, Astro.url).href;
 const githubUrl = `https://github.com/${repository}`;
 const projectLinks = [
   { name: 'crates.io', href: `https://crates.io/crates/${packageName}`, icon: siRust },
@@ -45,6 +52,7 @@ const projectLinks = [
     title={title}
     description={description}
     {...seo}
+    noindex={share ? true : seo?.noindex}
     openGraph={{
       ...seo?.openGraph,
       basic: {
@@ -114,11 +122,9 @@ const projectLinks = [
           ))}
         </nav>
         <ThemeToggle />
-        <NotebookShare
-          client:load
-          notebookName={`${title}.ipynb`}
-          owner={{ name: owner, subtitle: `github.com/${repository}`, initials: owner.charAt(0).toUpperCase() }}
-        />
+        {share
+          ? <a href={base} class="rounded-full bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">Open original</a>
+          : <Share client:load notebookName={`${title}.ipynb`} worker={worker} />}
       </Notebook.Actions>
     </Notebook.Header>
 

@@ -1,4 +1,4 @@
-import { defineConfig } from 'cf/config';
+import { bindings, defineConfig } from 'cf/config';
 import { workerName } from './project.mjs';
 
 export default defineConfig({
@@ -6,6 +6,10 @@ export default defineConfig({
     name: workerName,
     compatibilityDate: '2026-12-16',
     entrypoint: '@astrojs/cloudflare/entrypoints/server',
+    env: {
+      SHARES: bindings.d1({ name: 'litetok-shares', id: process.env.SHARES_DATABASE_ID ?? 'litetok-shares' }),
+      SHARE_WRITES: bindings.rateLimit({ namespace: '7410', simple: { limit: 10, period: 60 } }),
+    },
     observability: { enabled: true, traces: { enabled: true } },
   },
 });

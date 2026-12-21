@@ -16,6 +16,7 @@
     "@nx/oxlint": "24.1.1",
     "@types/node": "catalog:",
     "@types/semver": "7.8.0",
+    "alchemy": "0.94.0",
     "nx": "24.1.1",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",

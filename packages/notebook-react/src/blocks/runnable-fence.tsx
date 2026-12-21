@@ -2,6 +2,8 @@ import type { AnyDisplayRegistry } from '../components/registry.tsx';
 import { CodeCell, type CodeCellProps } from './code-cell.tsx';
 import { RunnableCode, type RunnableProps } from './runnable-code.tsx';
 
+export { Outputs } from '../components/outputs.tsx';
+
 export type BindKernelOptions = {
   readonly registry?: AnyDisplayRegistry;
 };

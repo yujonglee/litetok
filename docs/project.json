@@ -12,6 +12,8 @@
         "production",
         "^production",
         "jsRuntime",
+        "{workspaceRoot}/alchemy.run.mjs",
+        { "env": "SHARES_DATABASE_ID" },
         { "env": "NODE_ENV" },
         { "dependentTasksOutputFiles": "**/*" }
       ],

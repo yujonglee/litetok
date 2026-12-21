@@ -28,5 +28,5 @@ export async function prepareCodeFence(
 
   const props = { code, lang, html, output };
   if (cell) return { kind: 'cell' as const, props: { ...props, id, ...(collapsed ? { defaultCollapsed: true } : {}) } };
-  return { kind: 'run' as const, props };
+  return { kind: 'run' as const, props: { ...props, id } };
 }

@@ -5,7 +5,9 @@ packages:
 
 # Nx ships prebuilt platform-specific optional dependencies; its postinstall script is unnecessary.
 allowBuilds:
+  esbuild: false
   nx: false
+  sharp: false
   workerd: false
 
 catalog:
