@@ -4,6 +4,7 @@ export const ScopeTagSchema = z.enum([
   'scope:core',
   'scope:training',
   'scope:bench',
+  'scope:server',
   'scope:bindings',
   'scope:ui',
   'scope:notebook',

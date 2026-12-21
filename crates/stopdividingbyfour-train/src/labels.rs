@@ -7,16 +7,16 @@
 //! from the file pinned in the registry (downloaded once into crates/stopdividingbyfour-train/cache/, sha256 checked).
 
 use std::collections::{BTreeMap, HashMap};
-use std::io::Write as _;
 use std::path::Path;
 use std::sync::OnceLock;
 
 use base64::Engine as _;
 use stopdividingbyfour_registry::{Entry, Source, TokenizerFamily, TokenizerId};
+use stopdividingbyfour_tokenizers::{count_raw, fetch, raw_options};
 use tiktoken_rs::CoreBPE;
-use tokenizers::{decoders::DecoderWrapper, models::ModelWrapper};
+use tokenizers::{decoders::Decoder, pipeline::Model};
 
-use crate::dataset::{sha256_hex, Corpus, Row};
+use crate::dataset::{Corpus, Row};
 use crate::error::{EligibilityError, Error, Result};
 
 /// Counts tokens in raw text with no BOS/EOS, chat template, padding, or truncation,
@@ -42,7 +42,7 @@ pub trait TokenLabeler: RawCounter {
     }
 }
 
-struct OffsetLabeler(Box<tokenizers::Tokenizer>);
+struct OffsetLabeler(tokenizers_offsets::Tokenizer);
 
 struct TiktokenLabeler {
     encoding: String,
@@ -51,7 +51,7 @@ struct TiktokenLabeler {
 }
 
 struct HuggingFaceByteLabeler {
-    tokenizer: Box<tokenizers::Tokenizer>,
+    tokenizer: tokenizers::Tokenizer,
     pieces: Vec<Option<Vec<u8>>>,
 }
 
@@ -149,45 +149,6 @@ fn tiktoken_pattern(encoding: &str) -> Option<&'static str> {
     }
 }
 
-pub(crate) fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>> {
-    let path = cache.join(sha256);
-    if let Ok(data) = std::fs::read(&path) {
-        if sha256_hex(&data) == sha256 {
-            return Ok(data);
-        }
-    }
-    eprintln!("downloading {url}");
-    let mut response = ureq::get(url)
-        .header("User-Agent", "stopdividingbyfour-training")
-        .call()
-        .map_err(|e| Error::Fetch {
-            url: url.to_owned(),
-            message: e.to_string(),
-        })?;
-    let data = response
-        .body_mut()
-        .with_config()
-        .limit(1 << 30)
-        .read_to_vec()
-        .map_err(|e| Error::Fetch {
-            url: url.to_owned(),
-            message: e.to_string(),
-        })?;
-    let actual = sha256_hex(&data);
-    if actual != sha256 {
-        return Err(Error::DigestMismatch {
-            url: url.to_owned(),
-            actual,
-            expected: sha256.to_owned(),
-        });
-    }
-    std::fs::create_dir_all(cache)?;
-    let mut tmp = tempfile::NamedTempFile::new_in(cache)?;
-    tmp.write_all(&data)?;
-    tmp.persist(&path).map_err(|e| e.error)?;
-    Ok(data)
-}
-
 /// Inverse of GPT-2's bytes_to_unicode, used by Hugging Face ByteLevel tokenizers.
 fn byte_decoder() -> &'static HashMap<char, u8> {
     static DECODER: OnceLock<HashMap<char, u8>> = OnceLock::new();
@@ -213,10 +174,10 @@ fn byte_decoder() -> &'static HashMap<char, u8> {
     })
 }
 
-fn uses_byte_level(decoder: &DecoderWrapper) -> bool {
+fn uses_byte_level(decoder: &Decoder) -> bool {
     match decoder {
-        DecoderWrapper::ByteLevel(_) => true,
-        DecoderWrapper::Sequence(seq) => seq.get_decoders().iter().any(uses_byte_level),
+        Decoder::ByteLevel(_) => true,
+        Decoder::Sequence(seq) => seq.iter().any(uses_byte_level),
         _ => false,
     }
 }
@@ -260,7 +221,18 @@ fn parse_tiktoken_ranks<S: std::hash::BuildHasher + Default>(
 }
 
 pub(crate) fn raw_tokenizer(name: &str, data: &[u8]) -> Result<tokenizers::Tokenizer> {
-    let mut tokenizer = tokenizers::Tokenizer::from_bytes(data).map_err(|source| {
+    tokenizers::from_bytes(data).map_err(|source| {
+        EligibilityError::InvalidTokenizerFile {
+            name: name.into(),
+            source,
+        }
+        .into()
+    })
+}
+
+// tokenizers 1.0 returns IDs only. The boundary labeler also needs source byte ranges.
+fn offset_tokenizer(name: &str, data: &[u8]) -> Result<tokenizers_offsets::Tokenizer> {
+    let mut tokenizer = tokenizers_offsets::Tokenizer::from_bytes(data).map_err(|source| {
         EligibilityError::InvalidTokenizerFile {
             name: name.into(),
             source,
@@ -310,10 +282,11 @@ fn load_labeler(entry: &Entry, cache: &Path) -> Result<Box<dyn TokenLabeler>> {
             let data = fetch(cache, &url, sha256)?;
             let tokenizer = raw_tokenizer(&name, &data)?;
             let actual = match tokenizer.get_model() {
-                ModelWrapper::BPE(_) => TokenizerFamily::Bpe,
-                ModelWrapper::WordPiece(_) => TokenizerFamily::WordPiece,
-                ModelWrapper::Unigram(_) => TokenizerFamily::Unigram,
-                ModelWrapper::WordLevel(_) => TokenizerFamily::WordLevel,
+                Model::BPE(_) => TokenizerFamily::Bpe,
+                Model::WordPiece(_) => TokenizerFamily::WordPiece,
+                Model::Unigram(_) => TokenizerFamily::Unigram,
+                Model::WordLevel(_) => TokenizerFamily::WordLevel,
+                _ => TokenizerFamily::Unknown,
             };
             if actual != entry.family {
                 return Err(EligibilityError::FamilyMismatch {
@@ -327,7 +300,7 @@ fn load_labeler(entry: &Entry, cache: &Path) -> Result<Box<dyn TokenLabeler>> {
                 actual,
                 TokenizerFamily::WordPiece | TokenizerFamily::Unigram
             ) {
-                return Ok(Box::new(OffsetLabeler(Box::new(tokenizer))));
+                return Ok(Box::new(OffsetLabeler(offset_tokenizer(&name, &data)?)));
             }
             if actual != TokenizerFamily::Bpe {
                 return Err(EligibilityError::UnsupportedFamily {
@@ -340,18 +313,16 @@ fn load_labeler(entry: &Entry, cache: &Path) -> Result<Box<dyn TokenLabeler>> {
                 return Err(EligibilityError::NotByteLevel { name }.into());
             }
             let decoder = byte_decoder();
-            let vocab = tokenizer.get_vocab(true);
-            let size = vocab.values().max().map_or(0, |&m| m as usize + 1);
-            let mut pieces = vec![None; size];
-            for (token, id) in vocab {
+            let mut pieces = vec![None; tokenizer.get_vocab_size(true)];
+            for (token, id) in tokenizer.get_vocab(true) {
+                if id as usize >= pieces.len() {
+                    pieces.resize(id as usize + 1, None);
+                }
                 // Added tokens written as plain text have no byte form; they are never
                 // emitted while special tokens are encoded as text.
                 pieces[id as usize] = token.chars().map(|c| decoder.get(&c).copied()).collect();
             }
-            Ok(Box::new(HuggingFaceByteLabeler {
-                tokenizer: Box::new(tokenizer),
-                pieces,
-            }))
+            Ok(Box::new(HuggingFaceByteLabeler { tokenizer, pieces }))
         }
     }
 }
@@ -484,24 +455,21 @@ impl TokenLabeler for TiktokenLabeler {
 
 impl RawCounter for HuggingFaceByteLabeler {
     fn count(&self, text: &str) -> Result<usize> {
-        Ok(self
-            .tokenizer
-            .encode(text, false)
-            .map_err(Error::Tokenizer)?
-            .len())
+        count_raw(&self.tokenizer, text).map_err(Error::Tokenizer)
     }
 }
 
 impl TokenLabeler for HuggingFaceByteLabeler {
     fn label(&self, id: TokenizerId<'_>, text: &str, starts: Option<&mut [u8]>) -> Result<usize> {
-        let encoding = self
+        let encodings = self
             .tokenizer
-            .encode(text, false)
+            .encode(text, &raw_options())
+            .wait()
             .map_err(Error::Tokenizer)?;
         verify_pieces(
             id,
             text,
-            encoding.get_ids(),
+            encodings[0].ids(),
             |tok| self.pieces.get(tok as usize)?.as_deref(),
             starts,
         )
@@ -566,11 +534,15 @@ mod tests {
     #[fixture]
     fn wordpiece_with_byte_level_dir() -> (tempfile::TempDir, String) {
         let dir = tempfile::tempdir().unwrap();
-        let mut tokenizer =
-            tokenizers::Tokenizer::new(tokenizers::models::wordpiece::WordPiece::default());
-        tokenizer.with_decoder(Some(tokenizers::decoders::byte_level::ByteLevel::default()));
-        let data = tokenizer.to_string(false).unwrap();
-        let pin = sha256_hex(data.as_bytes());
+        let data = r###"{
+            "version": "1.0",
+            "decoder": {"type": "ByteLevel"},
+            "model": {
+                "type": "WordPiece", "unk_token": "[UNK]", "continuing_subword_prefix": "##",
+                "max_input_chars_per_word": 100, "vocab": {"[UNK]": 0, "hello": 1}
+            }
+        }"###;
+        let pin = crate::dataset::sha256_hex(data.as_bytes());
         std::fs::write(dir.path().join(&pin), data).unwrap();
         std::fs::create_dir(dir.path().join("bert")).unwrap();
         (dir, pin)
@@ -595,10 +567,13 @@ mod tests {
         let err = load_labeler(registry.get("bert").unwrap(), dir.path())
             .err()
             .expect("BPE labeler must reject this file");
-        assert!(matches!(
-            err,
-            Error::Eligibility(EligibilityError::FamilyMismatch { .. })
-        ));
+        assert!(
+            matches!(
+                err,
+                Error::Eligibility(EligibilityError::FamilyMismatch { .. })
+            ),
+            "{err}"
+        );
         assert!(err.to_string().contains(reason), "{err}");
     }
 

@@ -24,17 +24,17 @@ pub fn load(engine: &str, name: &str, model: Option<&Path>) -> Result<Counter> {
         }
         #[cfg(feature = "engines")]
         "hf" => {
-            let mut tokenizer =
-                tokenizers::Tokenizer::from_file(model_path(model)?).map_err(Error::engine)?;
-            tokenizer
-                .with_truncation(None)
-                .map_err(Error::engine)?
-                .with_padding(None);
+            let tokenizer = tokenizers::from_file(model_path(model)?).map_err(Error::engine)?;
+            let options = tokenizers::EncodeOptions::no_specials()
+                .without_truncation()
+                .without_padding();
+            let mut tokens = Vec::new();
             Box::new(move |s| {
-                Ok(tokenizer
-                    .encode_fast(s, false)
-                    .map_err(Error::engine)?
-                    .len())
+                tokens.clear();
+                tokenizer
+                    .encode_into(s, &options, &mut tokens)
+                    .map_err(Error::engine)?;
+                Ok(tokens.len())
             })
         }
         #[cfg(feature = "engines")]
