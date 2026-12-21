@@ -1,9 +1,8 @@
 ---
 import type { ComponentProps } from 'react';
-import { SectionHintBadge, type NotebookSection } from '@litetok/notebook-react/hotkeys';
 import { Menu } from '@litetok/notebook-react/notebook';
 
-export type { NotebookSection };
+export type NotebookSection = { id: string; label: string };
 
 export type Props = Omit<ComponentProps<typeof Menu>, 'children'> & {
   sections: readonly NotebookSection[];
@@ -12,11 +11,8 @@ export type Props = Omit<ComponentProps<typeof Menu>, 'children'> & {
 const { sections, ...props } = Astro.props;
 ---
 <Menu data-section-menu {...props}>
-  {sections.map(({ id, label }, index) => (
-    <a href={`#${encodeURIComponent(id)}`}>
-      {label}
-      {index < 9 && <SectionHintBadge index={index + 1} />}
-    </a>
+  {sections.map(({ id, label }) => (
+    <a href={`#${encodeURIComponent(id)}`}>{label}</a>
   ))}
 </Menu>
 
