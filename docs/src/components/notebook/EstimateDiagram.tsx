@@ -1,5 +1,4 @@
 import * as Diagram from '@litetok/notebook-react/diagram';
-import { cn } from '@litetok/ui/lib/utils';
 import * as m from 'motion/react-m';
 
 export type EstimateDiagramProps = {
@@ -72,7 +71,7 @@ export function EstimateDiagram({ columns }: EstimateDiagramProps) {
               width="3.2"
               height={Math.abs(w) || 1}
               rx="1"
-              className={cn(w > 0 ? 'fill-primary' : 'fill-chart-4')}
+              className={w > 0 ? 'fill-primary' : 'fill-chart-4'}
               style={{ transformBox: 'fill-box', transformOrigin: w > 0 ? 'bottom' : 'top' }}
               variants={{
                 hidden: { scaleY: 0 },

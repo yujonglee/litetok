@@ -10,7 +10,7 @@ import {
   type TabsDisplay,
 } from '@litetok/notebook-core';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@litetok/ui/components/tabs';
-import { cn } from '@litetok/ui/lib/utils';
+import { cn, cva } from '@litetok/ui/lib/utils';
 import { createContext, Fragment, useContext, type ReactNode } from 'react';
 import { BarChartOutput, LineChartOutput } from './chart-output.tsx';
 import { TableOutput } from './table-output.tsx';
@@ -45,12 +45,19 @@ export function extendRegistry<TBase extends AnyDisplayRegistry, TExtra extends 
   return { ...base, ...overrides };
 }
 
-const gridCols = {
-  1: 'grid-cols-1',
-  2: 'grid-cols-1 md:grid-cols-2',
-  3: 'grid-cols-1 md:grid-cols-3',
-  4: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
-} as const;
+const gridOutputVariants = cva('grid gap-4', {
+  variants: {
+    columns: {
+      1: 'grid-cols-1',
+      2: 'grid-cols-1 md:grid-cols-2',
+      3: 'grid-cols-1 md:grid-cols-3',
+      4: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
+    },
+  },
+  defaultVariants: {
+    columns: 1,
+  },
+});
 
 function TabsOutput({ display, render }: DisplayComponentProps<TabsDisplay>) {
   const defaultIndex =
@@ -78,7 +85,7 @@ function TabsOutput({ display, render }: DisplayComponentProps<TabsDisplay>) {
 
 function GridOutput({ display, render }: DisplayComponentProps<GridDisplay>) {
   return (
-    <div data-slot="grid-output" className={cn('grid gap-4', gridCols[display.columns])}>
+    <div data-slot="grid-output" className={cn(gridOutputVariants({ columns: display.columns }))}>
       {display.items.map((slot, index) => (
         <div key={index} className="flex min-w-0 flex-col gap-3">
           {slot.map((item, itemIndex) => (

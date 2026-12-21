@@ -1,8 +1,8 @@
+import { iconSvg } from '@litetok/ui/lib/styles';
 import { cn } from '@litetok/ui/lib/utils';
 import type { ComponentProps } from 'react';
 
 const frameRadius = 'rounded-2xl sm:rounded-3xl';
-const icons = "[&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 export function Root({ className, ...props }: ComponentProps<'div'>) {
   return (
@@ -37,7 +37,7 @@ export function Title({ className, ...props }: ComponentProps<'div'>) {
       data-slot="notebook-title"
       className={cn(
         'flex min-w-0 items-center gap-2 text-base font-medium tracking-tight sm:gap-3 sm:text-lg [&>span]:truncate',
-        icons,
+        iconSvg,
         className,
       )}
       {...props}
@@ -65,7 +65,7 @@ export function Actions({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="notebook-actions"
-      className={cn('col-start-3 row-start-1 flex items-center gap-1 sm:gap-3', icons, className)}
+      className={cn('col-start-3 row-start-1 flex items-center gap-1 sm:gap-3', iconSvg, className)}
       {...props}
     />
   );

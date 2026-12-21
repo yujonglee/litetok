@@ -1,3 +1,4 @@
+import { buttonVariants } from '@litetok/ui/components/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,10 +32,9 @@ export type CellToolbarProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
   onReset?: () => void;
 };
 
-const slot = 'grid size-6 place-items-center rounded';
 const action = cn(
-  slot,
-  'cursor-pointer hover:bg-card hover:text-foreground data-popup-open:bg-card data-popup-open:text-foreground',
+  buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
+  'cursor-pointer rounded text-muted-foreground hover:bg-card hover:text-foreground dark:hover:bg-card data-popup-open:bg-card data-popup-open:text-foreground [&_svg:not([class*="size-"])]:size-4',
 );
 
 // Acts on the cell it sits in: the link points at that cell's `id`, and the copied text is

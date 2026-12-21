@@ -1,9 +1,9 @@
-import { cn } from '@litetok/ui/lib/utils';
+import { snappySpring } from '@litetok/ui/lib/motion';
+import { cn, cva, type VariantProps } from '@litetok/ui/lib/utils';
 import { Play } from 'lucide-react';
 import type { HTMLMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';
 import type { ComponentProps } from 'react';
-import { snappySpring } from '@litetok/ui/lib/motion';
 
 export function Root({ className, ...props }: ComponentProps<'section'>) {
   return (
@@ -30,22 +30,27 @@ export function Gutter({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-export type CellBodyProps = ComponentProps<'div'> & {
-  variant?: 'frame' | 'plain' | 'bare';
-};
+export const cellBodyVariants = cva('relative min-w-0 rounded-lg transition-colors sm:col-start-2', {
+  variants: {
+    variant: {
+      frame: 'border border-border group-focus-within/cell:border-primary! group-hover/cell:border-border-strong',
+      plain: 'border border-transparent group-focus-within/cell:border-primary! group-hover/cell:border-border',
+      bare: '',
+    },
+  },
+  defaultVariants: {
+    variant: 'frame',
+  },
+});
+
+export type CellBodyProps = ComponentProps<'div'> & VariantProps<typeof cellBodyVariants>;
 
 export function Body({ variant = 'frame', className, ...props }: CellBodyProps) {
   return (
     <div
       data-slot="cell-body"
-      data-variant={variant}
-      className={cn(
-        'relative min-w-0 rounded-lg transition-colors sm:col-start-2',
-        variant !== 'bare' && 'border group-focus-within/cell:border-primary!',
-        variant === 'frame' && 'border-border group-hover/cell:border-border-strong',
-        variant === 'plain' && 'border-transparent group-hover/cell:border-border',
-        className,
-      )}
+      data-variant={variant ?? 'frame'}
+      className={cn(cellBodyVariants({ variant }), className)}
       {...props}
     />
   );

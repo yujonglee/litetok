@@ -14,7 +14,7 @@ import {
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table"
-import { cn } from "cn"
+import { cn } from "../lib/utils"
 import {
   ArrowDown,
   ArrowUp,

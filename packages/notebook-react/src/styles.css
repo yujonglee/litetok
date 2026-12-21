@@ -1,5 +1,7 @@
 @source "./";
 
+@custom-variant static-export ([data-export=static] &);
+
 @layer components {
   [data-slot="code-fence"] + [data-slot="code-fence"] { border-top: 1px solid var(--divider); }
   [data-slot="notebook-content"] { counter-reset: cell; }

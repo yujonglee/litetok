@@ -1,6 +1,7 @@
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
+import { codeText } from '@litetok/ui/lib/styles';
 import { cn } from '@litetok/ui/lib/utils';
 import { createTheme } from '@uiw/codemirror-themes';
 import ReactCodeMirror from '@uiw/react-codemirror';
@@ -74,7 +75,7 @@ export function CodeMirror({ value, language, label, autoFocus, onChange, classN
   return (
     <ReactCodeMirror
       data-slot="code-editor"
-      className={cn('min-w-0 font-mono text-xs leading-5 sm:text-sm sm:leading-6', className)}
+      className={cn('min-w-0', codeText, className)}
       value={value}
       onChange={onChange}
       autoFocus={autoFocus}

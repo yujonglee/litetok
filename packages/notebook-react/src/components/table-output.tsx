@@ -1,17 +1,39 @@
 import type { Table as TableDisplay, TableCell as Cell } from '@litetok/notebook-core';
 import { DataTable, type ColumnDef, type SortingFn } from '@litetok/ui/components/data-table';
 import { quickFade } from '@litetok/ui/lib/motion';
-import { cn } from '@litetok/ui/lib/utils';
+import { cva } from '@litetok/ui/lib/utils';
 import { ChevronRight } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useId, useMemo, useState } from 'react';
 import { useIsClient } from 'usehooks-ts';
 
-const column = 'px-2 py-1.5 text-right font-normal first:pl-0 first:text-left last:pr-0 sm:px-3 sm:py-2';
-const tones = { primary: 'text-primary', subtle: 'text-muted-foreground' } as const;
+const tableCellVariants = cva(
+  'px-2 py-1.5 text-right font-normal first:pl-0 first:text-left last:pr-0 sm:px-3 sm:py-2',
+  {
+    variants: {
+      slot: {
+        header: 'h-9 text-muted-foreground sm:h-10',
+        cell: '',
+      },
+    },
+    defaultVariants: {
+      slot: 'cell',
+    },
+  },
+);
+
+const tableCellToneVariants = cva('', {
+  variants: {
+    tone: {
+      primary: 'text-primary',
+      subtle: 'text-muted-foreground',
+    },
+  },
+});
+
 const text = (cell: Cell) => (typeof cell === 'string' ? cell : cell.text);
-const tone = (cell: Cell) => (typeof cell === 'string' ? undefined : tones[cell.tone]);
+const tone = (cell: Cell) => (typeof cell === 'string' ? undefined : tableCellToneVariants({ tone: cell.tone }));
 
 const UNIT_SCALE: Readonly<Record<string, number>> = {
   ns: 1e-9,
@@ -84,8 +106,8 @@ function Grid({ display }: { display: TableDisplay }) {
       pageSize={interactive?.rowsPerPage}
       firstColumnAsRowHeader
       tableClassName="font-mono text-xs tabular-nums sm:text-[13px]"
-      headerCellClassName={cn(column, 'h-9 text-muted-foreground sm:h-10')}
-      cellClassName={column}
+      headerCellClassName={tableCellVariants({ slot: 'header' })}
+      cellClassName={tableCellVariants({ slot: 'cell' })}
     />
   );
 }
