@@ -131,6 +131,7 @@ import { bench, firstPassCpu } from './data/bench';
 lineChart({
   title: 'First-pass process CPU by prompt size',
   unit: 'ms/MB',
+  scale: 'log',
   labels: bench.protocol.sizes,
   labelFormat: fmt.byteLimit,
   series: firstPassCpu,
@@ -204,6 +205,7 @@ import { bench, growingTime } from './data/bench';
 lineChart({
   title: 'Cumulative counting time by conversation length',
   unit: 'ms',
+  scale: 'log',
   labels: bench.growing.turns,
   labelFormat: turns => (turns === 1 ? '1 turn' : `${turns} turns`),
   series: growingTime,

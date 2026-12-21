@@ -20,16 +20,30 @@ export type LinePlotProps = {
   config: ChartConfig;
   data: readonly Row[];
   keys: readonly string[];
+  scale?: 'linear' | 'log';
+  ticks?: readonly number[];
   formatValue: (value: number) => string;
   density?: PlotDensity;
 };
 
-export function LinePlot({ config, data, keys, formatValue, density = 'comfortable' }: LinePlotProps) {
+export function LinePlot({
+  config,
+  data,
+  keys,
+  scale = 'linear',
+  ticks,
+  formatValue,
+  density = 'comfortable',
+}: LinePlotProps) {
   const compact = density === 'compact';
   const tick = compact ? { fontSize: 11 } : undefined;
+  const firstTick = ticks?.[0];
+  const lastTick = ticks?.[ticks.length - 1];
+  const domain: [number, number | 'auto'] | undefined =
+    firstTick !== undefined && lastTick !== undefined ? [firstTick, lastTick] : undefined;
   return (
     <ChartContainer config={config} className="aspect-auto h-full w-full font-mono">
-      <LineChart data={[...data]} accessibilityLayer margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+      <LineChart data={[...data]} accessibilityLayer margin={{ top: 8, right: compact ? 16 : 24, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="label"
@@ -43,12 +57,16 @@ export function LinePlot({ config, data, keys, formatValue, density = 'comfortab
         />
         <YAxis
           width="auto"
+          scale={scale}
+          domain={domain}
+          ticks={ticks ? [...ticks] : undefined}
           tickLine={false}
           axisLine={false}
           tickMargin={compact ? 4 : 8}
-          tickCount={compact ? 5 : 6}
+          tickCount={ticks ? undefined : compact ? 5 : 6}
           tickFormatter={compact ? (value) => formatCompactValue(Number(value), formatValue) : formatValue}
           tick={tick}
+          allowDataOverflow={scale === 'log'}
         />
         <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
         {keys.map((key) => (
@@ -89,7 +107,7 @@ export function BarPlot({ config, data, scale, ticks, formatValue, density = 'co
         data={[...data]}
         layout="vertical"
         accessibilityLayer
-        margin={{ top: 0, right: compact ? 12 : 16, bottom: 0, left: 0 }}
+        margin={{ top: 0, right: compact ? 20 : 36, bottom: 0, left: 0 }}
       >
         <CartesianGrid horizontal={false} />
         <XAxis

@@ -39,6 +39,64 @@ const color = (index: number) => `var(--chart-${(index % 5) + 1})`;
 const formatValue = (value: number) => number(value, 2);
 const legend = 'inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground sm:text-xs';
 
+const LOG_LADDERS: readonly (readonly number[])[] = [[1, 2, 5], [1, 3], [1]];
+
+function formatTick(value: number): string {
+  const abs = Math.abs(value);
+  if (abs > 0 && abs < 0.01) {
+    const digits = Math.min(6, Math.ceil(-Math.log10(abs)));
+    return number(value, digits);
+  }
+  return formatValue(value);
+}
+
+function logLadder(min: number, max: number, multipliers: readonly number[]): readonly number[] {
+  const lowExp = Math.floor(Math.log10(min));
+  const highExp = Math.ceil(Math.log10(max));
+  const candidates: number[] = [];
+  for (let exp = lowExp - 1; exp <= highExp + 1; exp++) {
+    const base = 10 ** exp;
+    for (const multiplier of multipliers) {
+      candidates.push(Number((multiplier * base).toPrecision(12)));
+    }
+  }
+  let start = 0;
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i];
+    if (candidate !== undefined && candidate <= min) start = i;
+    else break;
+  }
+  let end = candidates.length - 1;
+  for (let i = start; i < candidates.length; i++) {
+    const candidate = candidates[i];
+    if (candidate !== undefined && candidate >= max) {
+      end = i;
+      break;
+    }
+  }
+  return candidates.slice(start, end + 1);
+}
+
+function logTicks(values: readonly number[], maxTicks: number): readonly number[] | undefined {
+  if (values.length === 0) return undefined;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (!Number.isFinite(value) || value <= 0) return undefined;
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  if (min === max) {
+    const exp = Math.floor(Math.log10(min));
+    return [Number((10 ** exp).toPrecision(12)), Number((10 ** (exp + 1)).toPrecision(12))];
+  }
+  for (const ladder of LOG_LADDERS) {
+    const ticks = logLadder(min, max, ladder);
+    if (ticks.length <= maxTicks) return ticks;
+  }
+  return logLadder(min, max, [1]);
+}
+
 export function LineChartOutput({ display }: { display: LineChartDisplay }) {
   const mounted = useIsClient();
   const compact = useMediaQuery('(max-width: 639px)', { initializeWithValue: false });
@@ -52,6 +110,12 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
     label,
     ...Object.fromEntries(display.series.map((series, index) => [keys[index], series.values[at]])),
   }));
+  const visibleValues = display.series
+    .filter((series) => !hidden.has(series.name))
+    .flatMap((series) => series.values);
+  const ticks = display.scale === 'log' ? logTicks(visibleValues, compact ? 6 : 8) : undefined;
+  const scale = ticks ? 'log' : 'linear';
+  const unitLabel = scale === 'log' ? `${display.unit} · log` : display.unit;
   const toggle = (name: string) =>
     setHidden(
       (current) => new Set(current.has(name) ? [...current].filter((other) => other !== name) : [...current, name]),
@@ -73,7 +137,7 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
             {series.name}
           </label>
         ))}
-        <span className="ml-auto font-mono text-[11px] text-muted-foreground sm:text-xs">{display.unit}</span>
+        <span className="ml-auto font-mono text-[11px] text-muted-foreground sm:text-xs">{unitLabel}</span>
       </fieldset>
       <div ref={ref} className="my-3 h-52 sm:my-4 sm:h-64">
         <Suspense>
@@ -85,7 +149,9 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
                 const series = display.series[index];
                 return series !== undefined && !hidden.has(series.name);
               })}
-              formatValue={formatValue}
+              scale={scale}
+              ticks={ticks}
+              formatValue={formatTick}
               density={compact ? 'compact' : 'comfortable'}
             />
           )}
@@ -104,10 +170,11 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
   );
 }
 
-function powersOfTen(values: readonly number[]): readonly number[] {
+function powersOfTen(values: readonly number[]): readonly number[] | undefined {
+  if (values.length === 0 || values.some((value) => !Number.isFinite(value) || value <= 0)) return undefined;
   const low = Math.floor(Math.log10(Math.min(...values)));
   const high = Math.ceil(Math.log10(Math.max(...values)));
-  return Array.from({ length: high - low + 1 }, (_, step) => 10 ** (low + step));
+  return Array.from({ length: high - low + 1 }, (_, step) => Number((10 ** (low + step)).toPrecision(12)));
 }
 
 export function BarChartOutput({ display }: { display: BarChartDisplay }) {
@@ -118,6 +185,8 @@ export function BarChartOutput({ display }: { display: BarChartDisplay }) {
   const data = display.bars.map((bar) => ({ ...bar, fill: color(groups.indexOf(bar.group)) }));
   const config: ChartConfig = { value: { label: display.unit } };
   const ticks = display.scale === 'log' ? powersOfTen(display.bars.map((bar) => bar.value)) : undefined;
+  const scale = ticks ? 'log' : 'linear';
+  const unitLabel = scale === 'log' ? `${display.unit} · log` : display.unit;
 
   return (
     <figure data-slot="chart-output" className="m-0 min-w-0">
@@ -129,7 +198,7 @@ export function BarChartOutput({ display }: { display: BarChartDisplay }) {
             {group}
           </span>
         ))}
-        <span className="ml-auto font-mono text-[11px] text-muted-foreground sm:text-xs">{display.unit}</span>
+        <span className="ml-auto font-mono text-[11px] text-muted-foreground sm:text-xs">{unitLabel}</span>
       </div>
       <div ref={ref} className="my-3 sm:my-4" style={{ height: display.bars.length * 28 + 40 }}>
         <Suspense>
@@ -137,9 +206,9 @@ export function BarChartOutput({ display }: { display: BarChartDisplay }) {
             <BarPlot
               config={config}
               data={data}
-              scale={display.scale ?? 'linear'}
+              scale={scale}
               ticks={ticks}
-              formatValue={formatValue}
+              formatValue={formatTick}
               density={compact ? 'compact' : 'comfortable'}
             />
           )}
