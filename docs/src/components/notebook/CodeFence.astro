@@ -1,11 +1,19 @@
 ---
 import { CodeBlock } from '@litetok/notebook-react/code-block';
-import { prepareCodeFence, type CodeFenceProps as Props } from '@litetok/notebook-markdown/code-fence';
-import { CodeCell, loadKernel, RunnableCode } from './Runnable';
+import type { CodeFenceProps as Props } from '@litetok/notebook-markdown/code-fence';
+import fences from '../../pages/_notebook.mdx?fences';
+import { CodeCell, Outputs, RunnableCode } from './Runnable';
 
-const fence = await prepareCodeFence(Astro.props, loadKernel);
+const fence = fences.get(JSON.stringify(Astro.props, Object.keys(Astro.props).sort()));
+if (!fence) throw new Error('Missing compiled notebook fence: ' + Astro.props.code.slice(0, 50));
+const { id } = Astro.props;
 ---
-{fence.kind === 'cell'
+{Astro.locals.readOnly && fence.kind !== 'static' ? (
+  <section id={id} data-snapshot-cell data-slot="cell" class="min-w-0 overflow-hidden rounded-lg border border-border sm:ml-14">
+    <CodeBlock html={fence.props.html} className="px-4 py-3" />
+    <Outputs client:visible outputs={fence.props.output} className="border-t border-border px-4 py-3" />
+  </section>
+) : fence.kind === 'cell'
   ? <CodeCell client:idle {...fence.props} />
   : (
     <div data-slot="code-fence">

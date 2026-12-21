@@ -18,6 +18,7 @@ import { packageSize } from '../data/size';
 
 export const litetokPassage = passages.find(row => row.engine === 'litetok');
 export const selectedReport = tokenizerReports.find(report => report.tokenizer === bench.tokenizer);
+export const dataBase = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 
 <ProseCell id="why" data-nav="Why">
 
@@ -344,7 +345,7 @@ Native addon or WASM for JS/TS, wheels for Python, crate for Rust.
 npm install litetok
 ```
 
-```ts run
+```ts run id=quickstart-js
 import { Tokenizer } from 'litetok';
 
 const tokenizer = new Tokenizer('o200k_base');
@@ -392,6 +393,6 @@ let n = tokenizer.count_estimate("Hello, world!");
 - **Microbenchmarks**: `npx nx run litetok-docs:microbench` ({microbench.host.cpu}, {microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC) from Criterion targets in `litetok-bench`.
 - **Accuracy & footprint**: frozen test reports per shipped model, Unicode char length bands, registry-pinned {bench.tokenizer} vocabulary across all engines.
 - **Package sizes**: `npx nx run litetok-docs:size` ({packageSize.measuredAt.slice(0, 10)} UTC, Python {packageSize.python}, npm {packageSize.npm}); clean install with lifecycle scripts and bytecode compilation disabled, runtime vocab downloads excluded.
-- **Raw data**: <a href="bench.json" download>bench.json</a> · <a href="microbench.json" download>microbench.json</a> · <a href="size.json" download>size.json</a>
+- **Raw data**: <a href={dataBase + 'bench.json'} download>bench.json</a> · <a href={dataBase + 'microbench.json'} download>microbench.json</a> · <a href={dataBase + 'size.json'} download>size.json</a>
 
 </ProseCell>

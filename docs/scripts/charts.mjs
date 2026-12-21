@@ -1,26 +1,13 @@
 import { spawn } from 'node:child_process';
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { preview } from 'astro';
 import { tmpdir } from 'node:os';
-import { delimiter, extname, join, resolve } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const rootDir = fileURLToPath(new URL('../..', import.meta.url));
-const distDir = fileURLToPath(new URL('../dist', import.meta.url));
 const assetsDir = join(rootDir, 'assets');
-const manifestPath = join(distDir, 'charts.json');
-
-const MIME_TYPES = {
-  '.css': 'text/css; charset=utf-8',
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.wasm': 'application/wasm',
-  '.woff2': 'font/woff2',
-};
+const manifestPath = new URL('../dist/charts.json', import.meta.url);
 
 const CHROME_CANDIDATES = [
   process.env.CHROME,
@@ -64,39 +51,6 @@ async function findChrome() {
     }
   }
   throw new Error('Could not find Chrome or Chromium. Install Chrome or set CHROME=/path/to/chrome.');
-}
-
-async function startStaticServer(dir) {
-  const server = createServer(async (req, res) => {
-    const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
-    const relative = pathname.replace(/^\/+/, '');
-    let target = resolve(dir, relative);
-    if (!target.startsWith(resolve(dir))) {
-      res.writeHead(403).end();
-      return;
-    }
-    try {
-      if (pathname.endsWith('/')) target = join(target, 'index.html');
-      const body = await readFile(target);
-      res.writeHead(200, { 'content-type': MIME_TYPES[extname(target)] ?? 'application/octet-stream' });
-      res.end(body);
-    } catch {
-      try {
-        const body = await readFile(join(target, 'index.html'));
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-        res.end(body);
-      } catch {
-        res.writeHead(404).end();
-      }
-    }
-  });
-  await new Promise((resolveListen, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolveListen);
-  });
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Failed to bind static docs server.');
-  return { server, baseUrl: `http://127.0.0.1:${address.port}` };
 }
 
 async function launchChrome(chromePath, userDataDir) {
@@ -198,15 +152,10 @@ async function connectCdp(wsUrl) {
 }
 
 async function generateCharts() {
-  try {
-    await access(join(distDir, 'index.html'));
-  } catch {
-    throw new Error('Missing docs/dist/index.html. Run `pnpm nx run litetok-docs:build` first.');
-  }
-
   const chromePath = await findChrome();
   const userDataDir = await mkdtemp(join(tmpdir(), 'litetok-charts-chrome-'));
-  const { server, baseUrl } = await startStaticServer(distDir);
+  const server = await preview({ server: { host: '127.0.0.1', port: 0 } });
+  const baseUrl = `http://127.0.0.1:${server.server.address().port}`;
   let child;
   let cdp;
 
@@ -338,6 +287,7 @@ async function generateCharts() {
       light: `assets/${id}-light.png`,
       dark: `assets/${id}-dark.png`,
     }));
+    await mkdir(new URL('.', manifestPath), { recursive: true });
     await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     console.log(`Generated ${charts.length * 2} chart assets in assets/`);
   } finally {
@@ -347,7 +297,7 @@ async function generateCharts() {
       child.kill();
       await Promise.race([exited, new Promise((r) => setTimeout(r, 2000))]);
     }
-    await new Promise((resolveClose) => server.close(resolveClose));
+    await server.stop();
     await rm(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => {});
   }
 }

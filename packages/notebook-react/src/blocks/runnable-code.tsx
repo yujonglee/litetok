@@ -10,6 +10,7 @@ import { Outputs } from '../components/outputs.tsx';
 import type { AnyDisplayRegistry } from '../components/registry.tsx';
 
 export type RunnableProps = {
+  id?: string;
   code: string;
   lang: Lang;
   html?: HighlightedHtml;
@@ -61,12 +62,16 @@ export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'c
   };
 }
 
-export function RunnableCode({ lang, html, registry, ...runnable }: RunnableProps) {
+export function RunnableCode({ id, lang, html, registry, ...runnable }: RunnableProps) {
   const { source, setSource, outputs, revision, control, running } = useRunnable(runnable);
 
   return (
     <MotionProvider>
-      <div className="flex flex-col gap-3 px-3 py-2.5 sm:flex-row sm:items-start sm:px-4 sm:py-3">
+      <div
+        id={id}
+        data-cell-edit={source !== runnable.code ? source : undefined}
+        className="flex flex-col gap-3 px-3 py-2.5 sm:flex-row sm:items-start sm:px-4 sm:py-3"
+      >
         <CodeEditor
           value={source}
           onChange={setSource}

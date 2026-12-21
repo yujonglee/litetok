@@ -6,7 +6,7 @@
     "@nx/enforce-module-boundaries": [
       "error",
       {
-        "allow": ["^astro:"],
+        "allow": ["^astro:", "^cloudflare:workers$"],
         "allowCircularSelfDependency": false,
         "banTransitiveDependencies": true,
         "checkNestedExternalImports": true,

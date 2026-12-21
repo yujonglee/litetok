@@ -1,18 +1,25 @@
 import { defineConfig, fontProviders } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import { satteri } from '@astrojs/markdown-satteri';
+import cloudflare from '@astrojs/cloudflare';
+import { cacheCloudflare } from '@astrojs/cloudflare/cache';
 import react from '@astrojs/react';
 import { codeFences } from '@litetok/notebook-markdown/code-fences';
 import tailwindcss from '@tailwindcss/vite';
+import { socialCards } from './plugins/social-cards.mjs';
+import { notebookFences } from './plugins/notebook-fences.mjs';
 import { notebookSections } from './plugins/notebook-sections.mjs';
-import { rawMdx } from './plugins/raw-mdx.mjs';
-import { site } from './project.mjs';
+import { packageName, pagesUrl, repository, site } from './project.mjs';
 
 const installed = fontProviders.npm({ remote: false });
 const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
 
 export default defineConfig({
   site,
+  output: 'server',
+  adapter: cloudflare({ imageService: 'passthrough' }),
+  cache: { provider: cacheCloudflare() },
+  session: false,
   integrations: [react(), mdx({ processor: satteri({ mdastPlugins: [codeFences, notebookSections] }) })],
   build: { inlineStylesheets: 'always' },
   fonts: [
@@ -40,7 +47,19 @@ export default defineConfig({
     },
   ],
   vite: {
-    plugins: [tailwindcss(), rawMdx(new URL('./src/pages/index.mdx', import.meta.url))],
-    ssr: { noExternal: [/^@base-ui\//] },
+    // Read the package manifest at build time, outside the Workers runtime.
+    define: { __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site, pagesUrl }) },
+    plugins: [tailwindcss(), notebookFences(), socialCards()],
+    ssr: {
+      noExternal: [/^@base-ui\//],
+      // Avoid reloading the Workers runtime mid-render on the first dev request.
+      optimizeDeps: {
+        include: [
+          'astro-seo',
+          '@litetok/ui > @base-ui/react/dialog',
+          '@litetok/notebook-react > @tanstack/react-hotkeys',
+        ],
+      },
+    },
   },
 });
