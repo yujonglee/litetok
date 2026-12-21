@@ -118,7 +118,8 @@ impl App {
         else {
             return Err(ApiError::Unsupported);
         };
-        if !file.ends_with(".json") {
+        // Mistral's tekken.json uses a different schema from Hugging Face tokenizer.json.
+        if !file.ends_with(".json") || file.rsplit('/').next() == Some("tekken.json") {
             return Err(ApiError::Unsupported);
         }
         let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");

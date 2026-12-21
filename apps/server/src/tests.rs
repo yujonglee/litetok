@@ -92,6 +92,7 @@ async fn estimates_and_bundled_counts_use_the_runtime_without_downloading(
 #[case::ambiguous(json!({"tokenizer":"llama3","model":"gpt-4o","mode":"exact","text":""}), StatusCode::BAD_REQUEST)]
 #[case::unknown(json!({"tokenizer":"../invalid","mode":"exact","text":""}), StatusCode::NOT_FOUND)]
 #[case::unsupported(json!({"tokenizer":"claude-4.7-5.x","mode":"exact","text":""}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::tekken(json!({"model":"mistralai/Devstral-Small-2505","mode":"exact","text":"hello"}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::invalid_mode(json!({"tokenizer":"llama3","mode":"invalid","text":""}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[tokio::test]
 async fn rejects_invalid_requests(
