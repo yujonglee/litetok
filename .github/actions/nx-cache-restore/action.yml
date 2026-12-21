@@ -24,6 +24,7 @@ runs:
           ${{ inputs.fallback-scope != '' && format('nx-{0}-{1}-{2}-', inputs.fallback-scope, runner.os, runner.arch) || '' }}
     - shell: bash
       run: |
+        echo "NX_MAX_CACHE_SIZE=500MB" >> "$GITHUB_ENV"
         if [ -d "$HOME/.nx" ]; then
           chmod 700 "$HOME/.nx"
           find "$HOME/.nx" -mindepth 1 -maxdepth 2 -type d -exec chmod 700 {} +
