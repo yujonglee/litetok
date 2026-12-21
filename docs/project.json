@@ -59,6 +59,23 @@
       "dependsOn": ["preview"],
       "cache": false
     },
+    "db-generate": {
+      "command": "drizzle-kit generate",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": false
+    },
+    "db-check": {
+      "command": "drizzle-kit check",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/drizzle.config.ts",
+        "{projectRoot}/src/db/**/*",
+        "{projectRoot}/drizzle/**/*",
+        "jsRuntime",
+        { "externalDependencies": ["drizzle-kit", "drizzle-orm"] }
+      ]
+    },
     "bench": { "outputs": ["{projectRoot}/data/bench.json"] },
     "microbench": { "outputs": ["{projectRoot}/data/microbench.json"] },
     "size": {
