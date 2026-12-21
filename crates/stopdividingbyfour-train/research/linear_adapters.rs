@@ -110,7 +110,7 @@ fn report(
     }
 }
 
-#[test]
+#[rstest::rstest]
 #[ignore = "requires the reference corpus and pinned tokenizers"]
 fn compare_linear_adapters() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -238,7 +238,7 @@ fn request_rows(corpus: &Corpus, registry: &Registry) -> [(Vec<usize>, Array1<f6
     [labeled(0), labeled(2)]
 }
 
-#[test]
+#[rstest::rstest]
 #[ignore = "requires the same corpus, three reference tokenizers and pinned request counts"]
 fn compare_request_adapter() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));

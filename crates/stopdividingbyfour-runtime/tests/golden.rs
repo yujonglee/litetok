@@ -6,6 +6,7 @@
 
 use std::path::Path;
 
+use rstest::{fixture, rstest};
 use stopdividingbyfour_runtime::{request_estimator, request_estimators, Tokenizer};
 
 /// FNV-1a, 64-bit. Training computes the same hash of tests/golden.toml.
@@ -21,19 +22,36 @@ fn read(path: &Path) -> (Vec<u8>, toml::Table) {
     (bytes, table)
 }
 
-#[test]
-fn golden() {
+struct GoldenFixture {
+    hash: String,
+    texts: Vec<String>,
+    model_dir: &'static Path,
+    registry: stopdividingbyfour_registry::Registry,
+}
+
+#[fixture]
+fn golden_fixture() -> GoldenFixture {
     let (bytes, texts) = read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden.toml"));
     let hash = format!("{:016x}", fnv1a(&bytes));
-    let texts: Vec<&str> = texts["texts"]
+    let texts: Vec<String> = texts["texts"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|v| v.as_str().unwrap())
+        .map(|v| v.as_str().unwrap().to_owned())
         .collect();
-    let model = Path::new(env!("STOPDIVIDINGBYFOUR_RESOLVED_REGISTRY_DIR"));
-    let registry = stopdividingbyfour_registry::Registry::read(model).unwrap();
-    if let Some(entry) = registry.get("claude-4.7-5.x") {
+    let model_dir = Path::new(env!("STOPDIVIDINGBYFOUR_RESOLVED_REGISTRY_DIR"));
+    let registry = stopdividingbyfour_registry::Registry::read(model_dir).unwrap();
+    GoldenFixture {
+        hash,
+        texts,
+        model_dir,
+        registry,
+    }
+}
+
+#[rstest]
+fn golden_request_estimators(golden_fixture: GoldenFixture) {
+    if let Some(entry) = golden_fixture.registry.get("claude-4.7-5.x") {
         let enabled = cfg!(any(feature = "all-tokenizers", feature = "claude-4.7-5.x"));
         assert_eq!(request_estimator("claude-sonnet-5-5").is_some(), enabled);
         assert_eq!(entry.request_model().unwrap().as_str(), "claude-sonnet-5-5");
@@ -42,11 +60,15 @@ fn golden() {
         let name = estimator.id.as_str();
         assert!(Tokenizer::from_name(name).is_err());
         assert_eq!(request_estimator(name).unwrap().estimate(""), None);
-        let entry = registry.get(name).unwrap();
+        let entry = golden_fixture.registry.get(name).unwrap();
         assert_eq!(entry.request_model(), Some(estimator.id));
         let (_, golden) = read(&entry.generated_dir().join("golden.toml"));
-        assert_eq!(golden["texts"].as_str(), Some(hash.as_str()));
-        let inputs = texts.iter().copied().filter(|text| !text.is_empty());
+        assert_eq!(golden["texts"].as_str(), Some(golden_fixture.hash.as_str()));
+        let inputs = golden_fixture
+            .texts
+            .iter()
+            .map(String::as_str)
+            .filter(|text| !text.is_empty());
         let estimates: Vec<_> = inputs
             .clone()
             .map(|s| estimator.estimate(s).unwrap() as i64)
@@ -67,12 +89,19 @@ fn golden() {
             .collect();
         assert_eq!(raw, expected, "{name}");
     }
+}
+
+#[rstest]
+fn golden_tokenizers(golden_fixture: GoldenFixture) {
     for tokenizer in Tokenizer::all() {
-        let path = model.join(tokenizer.name()).join("generated/golden.toml");
+        let path = golden_fixture
+            .model_dir
+            .join(tokenizer.name())
+            .join("generated/golden.toml");
         let (_, golden) = read(&path);
         assert_eq!(
             golden["texts"].as_str(),
-            Some(hash.as_str()),
+            Some(golden_fixture.hash.as_str()),
             "{}: tests/golden.toml changed; retrain with `cargo run -p stopdividingbyfour-train -- tokenizer --all`",
             path.display()
         );
@@ -93,13 +122,15 @@ fn golden() {
              `cargo run -p stopdividingbyfour-train -- tokenizer --all`",
             tokenizer.name()
         );
-        let actual: Vec<i64> = texts
+        let actual: Vec<i64> = golden_fixture
+            .texts
             .iter()
-            .map(|t| tokenizer.count_estimate(t) as i64)
+            .map(|t| tokenizer.count_estimate(t.as_str()) as i64)
             .collect();
         assert_eq!(actual, expected, "{message}");
         // Bit-exact, so changes too small to move a rounded estimate still fail.
-        let actual_raw: Vec<u64> = texts
+        let actual_raw: Vec<u64> = golden_fixture
+            .texts
             .iter()
             .map(|t| tokenizer.raw(t.as_bytes()).to_bits())
             .collect();

@@ -72,13 +72,15 @@ impl Command {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::*;
 
     fn parse(args: &[&str]) -> Option<Command> {
         Command::parse(Arguments::from_vec(args.iter().map(Into::into).collect()))
     }
 
-    #[test]
+    #[rstest]
     fn catalog_selection() {
         let command = parse(&["labels", "--out", "dir", "--model", "a", "b"]);
         let Some(Command::Labels {
@@ -94,17 +96,9 @@ mod tests {
         assert!(
             matches!(command, Some(Command::Labels { targets: Targets::Tokenizers(ids), .. }) if ids == ["a"])
         );
-        for flags in [
-            &["resolve"][..],
-            &["labels", "--all"],
-            &["labels", "--out", "dir", "--model"],
-            &["labels", "--out", "dir", "--all", "a"],
-        ] {
-            assert!(parse(flags).is_none(), "expected None for {flags:?}");
-        }
     }
 
-    #[test]
+    #[rstest]
     fn tokenizer_selection() {
         assert!(matches!(
             parse(&["tokenizer", "--all"]),
@@ -113,25 +107,30 @@ mod tests {
         assert!(
             matches!(parse(&["tokenizer", "b", "a"]), Some(Command::Train(Selection::Tokenizers(names))) if names == ["b", "a"])
         );
-        assert!(parse(&["tokenizer"]).is_none());
         assert!(matches!(
             parse(&["tokenizer", "--family", "wordpiece"]),
             Some(Command::Train(Selection::Family(
                 TokenizerFamily::WordPiece
             )))
         ));
-        for flags in [
-            &["--help"][..],
-            &["-h"],
-            &["tokenizer", "--help"],
-            &["tokenizer", "-h"],
-            &["tokenizer", "--unknown"],
-            &["tokenizer", "cl100k_base", "--unknown"],
-            &["tokenizer", "--family"],
-            &["tokenizer", "--family", "invalid"],
-            &["tokenizer", "--all", "--family", "bpe"],
-        ] {
-            assert!(parse(flags).is_none(), "expected None for {flags:?}");
-        }
+    }
+
+    #[rstest]
+    #[case::resolve(&["resolve"])]
+    #[case::labels_all_without_out(&["labels", "--all"])]
+    #[case::labels_model_empty(&["labels", "--out", "dir", "--model"])]
+    #[case::labels_all_with_extra(&["labels", "--out", "dir", "--all", "a"])]
+    #[case::tokenizer_empty(&["tokenizer"])]
+    #[case::help(&["--help"])]
+    #[case::short_help(&["-h"])]
+    #[case::tokenizer_help(&["tokenizer", "--help"])]
+    #[case::tokenizer_short_help(&["tokenizer", "-h"])]
+    #[case::tokenizer_unknown(&["tokenizer", "--unknown"])]
+    #[case::tokenizer_name_unknown(&["tokenizer", "cl100k_base", "--unknown"])]
+    #[case::tokenizer_family_missing(&["tokenizer", "--family"])]
+    #[case::tokenizer_family_invalid(&["tokenizer", "--family", "invalid"])]
+    #[case::tokenizer_all_and_family(&["tokenizer", "--all", "--family", "bpe"])]
+    fn rejects_invalid_or_help_flags(#[case] flags: &[&str]) {
+        assert!(parse(flags).is_none(), "expected None for {flags:?}");
     }
 }

@@ -154,7 +154,7 @@ fn read_requests(path: &Path) -> Vec<Request> {
         .collect()
 }
 
-#[test]
+#[rstest::rstest]
 #[ignore = "requires prepared WildChat conversations"]
 fn compare_table_free_conversations() {
     let dir = Env::load()
@@ -203,7 +203,7 @@ fn compare_table_free_conversations() {
     }
 }
 
-#[test]
+#[rstest::rstest]
 #[ignore = "requires prepared WildChat conversations"]
 fn table_free_learning_curve() {
     let dir = Env::load()

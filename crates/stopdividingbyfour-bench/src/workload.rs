@@ -109,12 +109,18 @@ impl<'a> Workload<'a> {
 
 #[cfg(test)]
 mod tests {
+    use rstest::{fixture, rstest};
+
     use super::*;
 
-    #[test]
-    fn prefix_is_warmed_and_suffixes_vary_within_byte_budget() {
-        let source = documents(None, 9, 512).unwrap();
-        let workload = Workload::new(Case::SharedPrefix, &source, 512);
+    #[fixture]
+    fn sample_documents() -> Vec<String> {
+        documents(None, 9, 512).unwrap()
+    }
+
+    #[rstest]
+    fn prefix_is_warmed_and_suffixes_vary_within_byte_budget(sample_documents: Vec<String>) {
+        let workload = Workload::new(Case::SharedPrefix, &sample_documents, 512);
         let prefix = workload.warmup[0];
         assert_eq!(workload.docs.len(), 8);
         assert!(workload

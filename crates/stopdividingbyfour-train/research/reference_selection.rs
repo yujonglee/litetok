@@ -84,7 +84,7 @@ fn inputs(corpus: &Corpus, references: &[LabeledCorpus<'_>]) -> Vec<Array2<f64>>
     all.into()
 }
 
-#[test]
+#[rstest::rstest]
 #[ignore = "requires the reference corpus and pinned tokenizer files"]
 fn compare_reference_tables() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));

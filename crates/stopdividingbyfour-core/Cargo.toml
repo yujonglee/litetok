@@ -22,3 +22,6 @@ stopdividingbyfour-registry.workspace = true
 
 [target.'cfg(any(target_feature = "neon", target_feature = "sse2", target_feature = "simd128"))'.dependencies]
 fearless_simd.workspace = true
+
+[dev-dependencies]
+rstest.workspace = true

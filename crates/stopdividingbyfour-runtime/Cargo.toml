@@ -45,4 +45,5 @@ toml.workspace = true
 
 [dev-dependencies]
 stopdividingbyfour-registry = { workspace = true, features = ["catalog"] }
+rstest.workspace = true
 toml.workspace = true

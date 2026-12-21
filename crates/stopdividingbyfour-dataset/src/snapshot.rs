@@ -7,7 +7,9 @@ use std::io::{BufRead, BufReader};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use crate::{error::Location, key, sha256_hex, Dataset, Error, Layout, Result, Row, Source};
+use crate::{
+    dataset::key, error::Location, sha256_hex, Dataset, Error, Layout, Result, Row, Source,
+};
 
 #[derive(Deserialize)]
 struct Document {
@@ -142,9 +144,12 @@ impl Dataset {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    use rstest::{fixture, rstest};
+
     use super::*;
     use crate::source;
-    use std::path::Path;
 
     const LAYOUT: Layout = Layout {
         splits: &["train", "test"],
@@ -175,17 +180,21 @@ mod tests {
         Dataset::read(source.as_ref(), LAYOUT, pin)
     }
 
-    #[test]
-    fn reads_folds_and_checks_the_pin() {
-        let dir = tempfile::tempdir().unwrap();
+    #[fixture]
+    fn temp_dir() -> tempfile::TempDir {
+        tempfile::tempdir().unwrap()
+    }
+
+    #[rstest]
+    fn reads_folds_and_checks_the_pin(temp_dir: tempfile::TempDir) {
         let docs = [
             ("a", "train", "one"),
             ("b", "train", "two"),
             ("c", "train", "three"),
             ("d", "test", "four"),
         ];
-        write(dir.path(), &[("one.jsonl", &docs)]);
-        let mut data = read(dir.path(), None).unwrap();
+        write(temp_dir.path(), &[("one.jsonl", &docs)]);
+        let mut data = read(temp_dir.path(), None).unwrap();
         let pin = data.sha256.clone();
         let folds: Vec<_> = data.split("train").iter().map(|r| r.fold).collect();
         assert_eq!(folds, [0, 1, 0]);
@@ -198,11 +207,11 @@ mod tests {
         };
         assert_eq!(data.extend("test", [row("ONE "), row("five")]), 1);
         assert!(matches!(
-            read(dir.path(), Some(&"0".repeat(64))),
+            read(temp_dir.path(), Some(&"0".repeat(64))),
             Err(Error::Digest { .. })
         ));
         assert!(matches!(
-            read(dir.path(), Some("abc")),
+            read(temp_dir.path(), Some("abc")),
             Err(Error::InvalidPin)
         ));
 
@@ -213,44 +222,51 @@ mod tests {
         };
         let expected = texts(&data);
         write(
-            dir.path(),
+            temp_dir.path(),
             &[
                 ("x.jsonl", &[docs[3], docs[2]]),
                 ("y.jsonl", &[docs[1], docs[0]]),
                 ("ignored.txt", &[("e", "other", "five")]),
             ],
         );
-        let moved = read(dir.path(), Some(&pin)).unwrap();
+        let moved = read(temp_dir.path(), Some(&pin)).unwrap();
         assert_eq!(texts(&moved), expected);
     }
 
-    #[test]
-    fn rejects_bad_documents() {
-        let dir = tempfile::tempdir().unwrap();
-        assert!(matches!(read(dir.path(), None), Err(Error::NoFiles(_))));
-        let cases: [(Docs, Docs, &str); 3] = [
-            (
-                &[("a", "train", "x")],
-                &[("a", "test", "y")],
-                "duplicate document",
-            ),
-            (
-                &[("a", "train", "x")],
-                &[("b", "test", " X")],
-                "duplicate sample",
-            ),
-            (&[("a", "other", "x")], &[], "at a.jsonl:1"),
-        ];
-        for (a, b, expected) in cases {
-            write(dir.path(), &[("a.jsonl", a), ("b.jsonl", b)]);
-            let error = read(dir.path(), None).err().unwrap();
-            assert!(error.to_string().contains(expected), "{error}");
-        }
-        write(dir.path(), &[("a.jsonl", &[("a", "train", "x")])]);
-        let data = read(dir.path(), None).unwrap();
+    #[rstest]
+    fn rejects_empty_dir_and_empty_split(temp_dir: tempfile::TempDir) {
+        assert!(matches!(
+            read(temp_dir.path(), None),
+            Err(Error::NoFiles(_))
+        ));
+        write(temp_dir.path(), &[("a.jsonl", &[("a", "train", "x")])]);
+        let data = read(temp_dir.path(), None).unwrap();
         assert!(matches!(
             data.require_nonempty(),
             Err(Error::EmptySplit("test"))
         ));
+    }
+
+    #[rstest]
+    #[case::duplicate_document(
+        &[("a", "train", "x")],
+        &[("a", "test", "y")],
+        "duplicate document"
+    )]
+    #[case::duplicate_sample(
+        &[("a", "train", "x")],
+        &[("b", "test", " X")],
+        "duplicate sample"
+    )]
+    #[case::unknown_split(&[("a", "other", "x")], &[], "at a.jsonl:1")]
+    fn rejects_bad_documents(
+        temp_dir: tempfile::TempDir,
+        #[case] a: Docs,
+        #[case] b: Docs,
+        #[case] expected: &str,
+    ) {
+        write(temp_dir.path(), &[("a.jsonl", a), ("b.jsonl", b)]);
+        let error = read(temp_dir.path(), None).err().unwrap();
+        assert!(error.to_string().contains(expected), "{error}");
     }
 }

@@ -275,13 +275,29 @@ impl ModelResolver for ModelCatalog {
 
 #[cfg(test)]
 mod tests {
+    use rstest::{fixture, rstest};
+
     use super::*;
 
-    #[test]
-    fn exact_model_ids_take_precedence_over_the_longest_prefix() {
+    #[fixture]
+    fn bpe_dir() -> (tempfile::TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
-        let kind = dir.path().join("bpe");
-        fs::create_dir(&kind).unwrap();
+        let bpe = dir.path().join("bpe");
+        fs::create_dir(&bpe).unwrap();
+        (dir, bpe)
+    }
+
+    #[rstest]
+    #[case::exact_beats_prefix("test-v2-special", Some("known"))]
+    #[case::longer_prefix_wins("test-v2-x", Some("new"))]
+    #[case::shorter_prefix("test-x", Some("base"))]
+    #[case::unmatched("base", None)]
+    fn exact_model_ids_take_precedence_over_the_longest_prefix(
+        bpe_dir: (tempfile::TempDir, PathBuf),
+        #[case] model: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let (dir, kind) = bpe_dir;
         for (id, prefix) in [("base", "test-"), ("new", "test-v2-")] {
             let manifest = format!(
                 r#"
@@ -302,18 +318,15 @@ prefixes = ["{prefix}"]
         )
         .unwrap();
         let catalog = ModelCatalog::read(dir.path()).unwrap();
-        let resolve = |m| catalog.resolve(ModelId::new(m).unwrap());
-        assert_eq!(resolve("test-v2-special").unwrap().as_str(), "known");
-        assert_eq!(resolve("test-v2-x").unwrap().as_str(), "new");
-        assert_eq!(resolve("test-x").unwrap().as_str(), "base");
-        assert!(resolve("base").is_none());
+        let resolved = catalog.resolve(ModelId::new(model).unwrap());
+        assert_eq!(resolved.map(|id| id.as_str()), expected);
     }
 
-    #[test]
-    fn label_source_selects_the_named_checkpoint_and_rejects_missing_or_duplicate_pins() {
-        let dir = tempfile::tempdir().unwrap();
-        let kind = dir.path().join("bpe");
-        fs::create_dir(&kind).unwrap();
+    #[rstest]
+    fn label_source_selects_the_named_checkpoint_and_rejects_missing_or_duplicate_pins(
+        bpe_dir: (tempfile::TempDir, PathBuf),
+    ) {
+        let (dir, kind) = bpe_dir;
         let file = kind.join("sample.toml");
         let header = format!(
             "evidence = 'measured'\nlabel_source = 'org/model'\ntext_counts_sha256 = '{}'\n",
@@ -348,11 +361,9 @@ sha256 = "{}"
         );
     }
 
-    #[test]
-    fn a_checkpoint_cannot_resolve_to_two_tokenizers() {
-        let dir = tempfile::tempdir().unwrap();
-        let bpe = dir.path().join("bpe");
-        fs::create_dir(&bpe).unwrap();
+    #[rstest]
+    fn a_checkpoint_cannot_resolve_to_two_tokenizers(bpe_dir: (tempfile::TempDir, PathBuf)) {
+        let (dir, bpe) = bpe_dir;
         let mapping = "evidence = 'documented'\n[[mapping]]\nmodels = ['org/name']";
         fs::write(bpe.join("a.toml"), mapping).unwrap();
         fs::write(

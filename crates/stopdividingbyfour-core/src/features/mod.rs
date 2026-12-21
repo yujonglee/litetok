@@ -34,9 +34,11 @@ pub fn features(s: &[u8]) -> [f32; FEATURE_COUNT] {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::state::FeatureState;
 
-    #[test]
+    #[rstest]
     fn feature_names_are_distinct() {
         let mut names = super::FEATURE_NAMES.to_vec();
         assert!(names.iter().all(|n| !n.is_empty()));
@@ -45,7 +47,7 @@ mod tests {
         assert_eq!(names.len(), super::FEATURE_COUNT);
     }
 
-    #[test]
+    #[rstest]
     fn block_features_match_scalar_across_appends() {
         exercise_appends(FeatureState::append);
     }

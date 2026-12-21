@@ -69,6 +69,6 @@ impl<'a> PrefixEstimate<'a> {
         if self.bytes == 0 {
             return 0;
         }
-        crate::round(self.spec.predict_state(&self.features))
+        crate::spec::round(self.spec.predict_state(&self.features))
     }
 }

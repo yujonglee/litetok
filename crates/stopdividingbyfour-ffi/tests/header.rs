@@ -3,16 +3,18 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
+use rstest::{fixture, rstest};
+
+#[fixture]
 fn crate_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
-fn generate_header() -> String {
-    let dir = crate_dir();
+fn generate_header(dir: &PathBuf) -> String {
     let config = cbindgen::Config::from_file(dir.join("cbindgen.toml"))
         .expect("failed to load cbindgen.toml");
     let bindings = cbindgen::Builder::new()
-        .with_crate(&dir)
+        .with_crate(dir)
         .with_config(config)
         .generate()
         .expect("cbindgen failed to generate stopdividingbyfour.h");
@@ -24,10 +26,10 @@ fn generate_header() -> String {
         .replace("\r\n", "\n")
 }
 
-#[test]
-fn header_is_in_sync_with_cbindgen() {
-    let header_path = crate_dir().join("include/stopdividingbyfour.h");
-    let generated = generate_header();
+#[rstest]
+fn header_is_in_sync_with_cbindgen(crate_dir: PathBuf) {
+    let header_path = crate_dir.join("include/stopdividingbyfour.h");
+    let generated = generate_header(&crate_dir);
 
     if env::var_os("UPDATE_HEADER").is_some() {
         fs::write(&header_path, &generated).expect("failed to write include/stopdividingbyfour.h");
@@ -43,78 +45,37 @@ fn header_is_in_sync_with_cbindgen() {
     );
 }
 
-#[test]
-fn c99_smoke_compiles() {
+#[rstest]
+#[case::c99("CC", "cc", &["-std=c99", "-Wall", "-Wextra", "-Werror", "-fsyntax-only"])]
+#[case::cpp17("CXX", "c++", &["-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only", "-x", "c++"])]
+fn header_compiles(
+    crate_dir: PathBuf,
+    #[case] env_var: &str,
+    #[case] default_compiler: &str,
+    #[case] flags: &[&str],
+) {
     if cfg!(not(unix)) {
         return;
     }
-    let cc = env::var("CC").unwrap_or_else(|_| "cc".to_string());
-    if Command::new(&cc).arg("--version").output().is_err() {
+    let compiler = env::var(env_var).unwrap_or_else(|_| default_compiler.to_string());
+    if Command::new(&compiler).arg("--version").output().is_err() {
         return;
     }
 
-    let dir = crate_dir();
-    let mut cmd = Command::new(&cc);
-    cmd.args([
-        "-std=c99",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        "-fsyntax-only",
-        "-I",
-    ])
-    .arg(dir.join("include"));
+    let mut cmd = Command::new(&compiler);
+    cmd.args(flags).arg("-I").arg(crate_dir.join("include"));
     if cfg!(feature = "estimate") {
         cmd.arg("-DSTOPDIVIDINGBYFOUR_ESTIMATE");
     }
     if cfg!(feature = "exact") {
         cmd.arg("-DSTOPDIVIDINGBYFOUR_EXACT");
     }
-    cmd.arg(dir.join("tests/c_smoke.c"));
+    cmd.arg(crate_dir.join("tests/c_smoke.c"));
 
-    let output = cmd.output().expect("failed to invoke C compiler");
+    let output = cmd.output().expect("failed to invoke compiler");
     assert!(
         output.status.success(),
-        "C99 header check failed:\n{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-#[test]
-fn cpp_header_compiles() {
-    if cfg!(not(unix)) {
-        return;
-    }
-    let cxx = env::var("CXX").unwrap_or_else(|_| "c++".to_string());
-    if Command::new(&cxx).arg("--version").output().is_err() {
-        return;
-    }
-
-    let dir = crate_dir();
-    let mut cmd = Command::new(&cxx);
-    cmd.args([
-        "-std=c++17",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        "-fsyntax-only",
-        "-x",
-        "c++",
-        "-I",
-    ])
-    .arg(dir.join("include"));
-    if cfg!(feature = "estimate") {
-        cmd.arg("-DSTOPDIVIDINGBYFOUR_ESTIMATE");
-    }
-    if cfg!(feature = "exact") {
-        cmd.arg("-DSTOPDIVIDINGBYFOUR_EXACT");
-    }
-    cmd.arg(dir.join("tests/c_smoke.c"));
-
-    let output = cmd.output().expect("failed to invoke C++ compiler");
-    assert!(
-        output.status.success(),
-        "C++17 header check failed:\n{}",
+        "{compiler} header check failed:\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
 }

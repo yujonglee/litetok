@@ -55,14 +55,17 @@ impl Source for S3Prefix {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::S3Prefix;
 
-    #[test]
-    fn requires_a_prefix() {
-        assert!(S3Prefix::new("s3://bucket/corpus").is_ok());
-        assert!(S3Prefix::new("bucket/snapshots/v1/").is_ok());
-        for bad in ["s3://bucket", "s3://bucket/", "s3:///corpus"] {
-            assert!(S3Prefix::new(bad).is_err(), "{bad}");
-        }
+    #[rstest]
+    #[case::with_scheme("s3://bucket/corpus", true)]
+    #[case::without_scheme("bucket/snapshots/v1/", true)]
+    #[case::missing_key("s3://bucket", false)]
+    #[case::trailing_slash_only("s3://bucket/", false)]
+    #[case::empty_bucket("s3:///corpus", false)]
+    fn requires_a_prefix(#[case] raw: &str, #[case] valid: bool) {
+        assert_eq!(S3Prefix::new(raw).is_ok(), valid, "{raw}");
     }
 }
