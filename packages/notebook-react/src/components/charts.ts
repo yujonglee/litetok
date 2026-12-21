@@ -9,6 +9,7 @@ export {
   formatChartValue,
   formatCompactTick,
   formatTickValue,
+  formatTooltipValue,
   resolveAxisScale,
   type ResolvedAxisScale,
 } from './chart-scale.ts';

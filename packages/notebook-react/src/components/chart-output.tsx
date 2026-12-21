@@ -44,7 +44,7 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
   const [requestedScale, setRequestedScale] = useState<ChartScale>(display.scale ?? 'linear');
   useEffect(() => {
     setRequestedScale(display.scale ?? 'linear');
-  }, [display.scale]);
+  }, [display]);
 
   const keys = display.series.map((_, index) => `series${index}`);
   const config: ChartConfig = Object.fromEntries(
@@ -119,7 +119,7 @@ export function BarChartOutput({ display }: { display: BarChartDisplay }) {
   const [requestedScale, setRequestedScale] = useState<ChartScale>(display.scale ?? 'linear');
   useEffect(() => {
     setRequestedScale(display.scale ?? 'linear');
-  }, [display.scale]);
+  }, [display]);
 
   const groups = [...new Set(display.bars.map((bar) => bar.group))];
   const data = display.bars.map((bar) => ({ ...bar, fill: chartColor(groups.indexOf(bar.group)) }));

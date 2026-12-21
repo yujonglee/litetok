@@ -32,7 +32,7 @@ export function Outputs({ outputs, revision = 0, registry, className }: OutputsP
       )}
       {outputs.map((output, index) =>
         output.kind === 'display' ? (
-          <div key={index} className="py-2 first:pt-0 last:pb-0">
+          <div key={`${revision}-${index}`} className="py-2 first:pt-0 last:pb-0">
             <DisplayRenderer display={output.display} registry={registry} />
           </div>
         ) : (

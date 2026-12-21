@@ -1,7 +1,7 @@
 import type { ChartScale } from '@litetok/notebook-core';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@litetok/ui/components/chart';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
-import { formatCompactTick } from './chart-scale.ts';
+import { formatCompactTick, formatTooltipValue } from './chart-scale.ts';
 
 type Row = Readonly<Record<string, string | number>>;
 
@@ -46,6 +46,7 @@ export type LinePlotProps = {
   ticks?: readonly number[];
   unit?: string;
   formatValue: (value: number) => string;
+  formatTooltip?: (value: number) => string;
   density?: PlotDensity;
 };
 
@@ -57,6 +58,7 @@ export function LinePlot({
   ticks,
   unit,
   formatValue,
+  formatTooltip = formatTooltipValue,
   density = 'comfortable',
 }: LinePlotProps) {
   const compact = density === 'compact';
@@ -92,9 +94,7 @@ export function LinePlot({
           tick={tick}
           allowDataOverflow={scale === 'log'}
         />
-        <ChartTooltip
-          content={<ChartTooltipContent indicator="line" formatter={tooltipFormatter(config, formatValue, unit)} />}
-        />
+        <ChartTooltip content={<ChartTooltipContent formatter={tooltipFormatter(config, formatTooltip, unit)} />} />
         {keys.map((key) => (
           <Line
             key={key}
@@ -118,10 +118,20 @@ export type BarPlotProps = {
   ticks?: readonly number[];
   unit?: string;
   formatValue: (value: number) => string;
+  formatTooltip?: (value: number) => string;
   density?: PlotDensity;
 };
 
-export function BarPlot({ config, data, scale, ticks, unit, formatValue, density = 'comfortable' }: BarPlotProps) {
+export function BarPlot({
+  config,
+  data,
+  scale,
+  ticks,
+  unit,
+  formatValue,
+  formatTooltip = formatTooltipValue,
+  density = 'comfortable',
+}: BarPlotProps) {
   const compact = density === 'compact';
   const tick = compact ? { fontSize: 11 } : undefined;
   const firstTick = ticks?.[0];
@@ -164,7 +174,7 @@ export function BarPlot({ config, data, scale, ticks, unit, formatValue, density
         />
         <ChartTooltip
           cursor={false}
-          content={<ChartTooltipContent formatter={tooltipFormatter(config, formatValue, unit)} />}
+          content={<ChartTooltipContent formatter={tooltipFormatter(config, formatTooltip, unit)} />}
         />
         <Bar dataKey="value" radius={3} barSize={compact ? 14 : 16} isAnimationActive={false} />
       </BarChart>

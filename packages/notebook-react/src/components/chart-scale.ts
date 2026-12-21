@@ -16,6 +16,15 @@ export function formatTickValue(value: number): string {
   return formatChartValue(value);
 }
 
+export function formatTooltipValue(value: number): string {
+  const abs = Math.abs(value);
+  if (abs > 0 && abs < 1) {
+    const digits = Math.min(6, Math.max(3, Math.ceil(-Math.log10(abs)) + 1));
+    return number(value, digits);
+  }
+  return formatChartValue(value);
+}
+
 export function formatCompactTick(value: number, fallback: (value: number) => string): string {
   const abs = Math.abs(value);
   if (abs >= 1_000_000) return `${Number((value / 1_000_000).toFixed(1))}M`;
