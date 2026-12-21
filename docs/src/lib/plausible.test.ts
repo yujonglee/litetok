@@ -7,8 +7,10 @@ const ip = '192.0.2.1';
 const pageview = JSON.stringify({ n: 'pageview', d: site.hostname, u: site.origin });
 
 test('forwards browser signals and the verified IP without site credentials', async (t) => {
-  const upstream = t.mock.method(globalThis, 'fetch', async () =>
-    new Response('ok', { status: 202, headers: { 'Set-Cookie': 'test=1', 'X-Plausible-Dropped': '1' } }),
+  const upstream = t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response('ok', { status: 202, headers: { 'Set-Cookie': 'test=1', 'X-Plausible-Dropped': '1' } }),
   );
   const request = new Request(site, {
     method: 'POST',
