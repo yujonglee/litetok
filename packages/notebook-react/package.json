@@ -11,7 +11,8 @@
     "./registry": "./src/components/registry.tsx",
     "./notebook": "./src/blocks/notebook.tsx",
     "./runnable-fence": "./src/blocks/runnable-fence.tsx",
-    "./hotkeys": "./src/blocks/hotkeys.tsx"
+    "./hotkeys": "./src/blocks/hotkeys.tsx",
+    "./share": "./src/blocks/share.tsx"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",
