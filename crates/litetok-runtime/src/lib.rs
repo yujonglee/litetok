@@ -116,13 +116,33 @@ impl Tokenizer {
             .ok_or_else(|| Error::UnknownModel {
                 name: model.to_string(),
             })?;
-        assignment
+        let estimator = assignment
             .estimator(id)
             .and_then(Self::from_estimator_id)
             .ok_or_else(|| Error::UnsupportedTokenizer {
                 model: model.to_string(),
                 tokenizer: id.as_str().to_string(),
-            })
+            })?;
+        Ok(match Self::from_id(id) {
+            Ok(tokenizer) => {
+                #[cfg(feature = "estimate")]
+                let mut tokenizer = tokenizer;
+                #[cfg(feature = "estimate")]
+                {
+                    tokenizer.model = estimator.model;
+                }
+                tokenizer
+            }
+            Err(_) => {
+                #[cfg(feature = "exact")]
+                let mut estimator = estimator;
+                #[cfg(feature = "exact")]
+                {
+                    estimator.exact = None;
+                }
+                estimator
+            }
+        })
     }
 
     #[inline]
@@ -563,5 +583,66 @@ mod exact_tests {
                 t.count_exact("Hello, world!")
             );
         }
+    }
+
+    #[test]
+    fn custom_assignment_preserves_resolved_exact_vocabulary() {
+        let (Ok(cl100k), Ok(o200k)) = (
+            Tokenizer::from_name("cl100k_base"),
+            Tokenizer::from_name("o200k_base"),
+        ) else {
+            return;
+        };
+
+        struct CustomResolver;
+        impl ModelResolver for CustomResolver {
+            fn exact(&self, model: &str) -> Option<TokenizerId<'_>> {
+                match model {
+                    "cl100k-with-o200k-weights" => TokenizerId::new("cl100k_base"),
+                    "custom-uncompiled" => TokenizerId::new("custom_tok"),
+                    _ => None,
+                }
+            }
+
+            fn prefixes(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {
+                core::iter::empty()
+            }
+        }
+
+        struct CustomAssignment;
+        impl EstimatorAssignment for CustomAssignment {
+            fn estimator(&self, tokenizer: TokenizerId<'_>) -> Option<EstimatorId<'_>> {
+                match tokenizer.as_str() {
+                    "cl100k_base" | "custom_tok" => EstimatorId::new("o200k_base"),
+                    _ => None,
+                }
+            }
+        }
+
+        let swapped = Tokenizer::from_model_with(
+            "cl100k-with-o200k-weights",
+            &CustomResolver,
+            &CustomAssignment,
+        )
+        .unwrap();
+        assert_eq!(swapped.id(), cl100k.id());
+        #[cfg(feature = "estimate")]
+        {
+            assert_eq!(swapped.estimator(), o200k.estimator());
+            assert_eq!(
+                swapped.count_estimate("Hello, world!"),
+                o200k.count_estimate("Hello, world!")
+            );
+        }
+        assert_eq!(
+            swapped.encode("Hello, world!").unwrap(),
+            cl100k.encode("Hello, world!").unwrap()
+        );
+
+        let custom =
+            Tokenizer::from_model_with("custom-uncompiled", &CustomResolver, &CustomAssignment)
+                .unwrap();
+        assert!(!custom.supports_exact());
+        assert!(custom.encode("Hello, world!").is_err());
     }
 }

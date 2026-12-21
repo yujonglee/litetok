@@ -153,14 +153,14 @@ mod tests {
         let custom = CustomCatalog {
             target_estimator: first.name().to_string(),
         };
-        assert_eq!(
-            Tokenizer::from_model_with("acme/internal-v1", &custom, &custom),
-            Ok(first)
-        );
-        assert_eq!(
-            Tokenizer::from_model_with("acme/ft-2026", &custom, &custom),
-            Ok(first)
-        );
+        let exact_match = Tokenizer::from_model_with("acme/internal-v1", &custom, &custom).unwrap();
+        let prefix_match = Tokenizer::from_model_with("acme/ft-2026", &custom, &custom).unwrap();
+        assert_eq!(exact_match.name(), first.name());
+        assert_eq!(prefix_match, exact_match);
+        #[cfg(feature = "estimate")]
+        assert_eq!(exact_match.estimator(), first.estimator());
+        #[cfg(feature = "exact")]
+        assert!(!exact_match.supports_exact());
         assert_eq!(
             Tokenizer::from_model_with("other/model", &custom, &custom),
             Err(Error::UnknownModel {
