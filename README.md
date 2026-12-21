@@ -4,14 +4,11 @@
 
 Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
 
-- [Install](https://yujonglee.github.io/litetok/#top)
+- [Why](https://yujonglee.github.io/litetok/#why)
 - [How it works](https://yujonglee.github.io/litetok/#how)
-- [Speed](https://yujonglee.github.io/litetok/#speed)
-- [Conversations](https://yujonglee.github.io/litetok/#growing)
-- [Latency](https://yujonglee.github.io/litetok/#load)
-- [Microbenchmarks](https://yujonglee.github.io/litetok/#microbench)
-- [Accuracy](https://yujonglee.github.io/litetok/#accuracy)
+- [Performance](https://yujonglee.github.io/litetok/#performance)
 - [Size](https://yujonglee.github.io/litetok/#size)
+- [Install](https://yujonglee.github.io/litetok/#install)
 
 ## [First-pass process CPU by prompt size](https://yujonglee.github.io/litetok/#first-pass-chart)
 
@@ -19,22 +16,6 @@ Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
   <source media="(prefers-color-scheme: dark)" srcset="assets/first-pass-chart-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="assets/first-pass-chart-light.png">
   <img alt="First-pass process CPU by prompt size" src="assets/first-pass-chart-light.png">
-</picture>
-
-## [Throughput by prompt reuse](https://yujonglee.github.io/litetok/#reuse-chart)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/reuse-chart-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="assets/reuse-chart-light.png">
-  <img alt="Throughput by prompt reuse" src="assets/reuse-chart-light.png">
-</picture>
-
-## [Cumulative counting time by conversation length](https://yujonglee.github.io/litetok/#growing-chart)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/growing-chart-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="assets/growing-chart-light.png">
-  <img alt="Cumulative counting time by conversation length" src="assets/growing-chart-light.png">
 </picture>
 
 ## [Estimated counting throughput by UTF-8 shape](https://yujonglee.github.io/litetok/#microbench-chart)
