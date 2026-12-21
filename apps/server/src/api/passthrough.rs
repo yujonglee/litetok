@@ -1,14 +1,17 @@
 use std::{sync::Arc, time::Duration};
 
 use axum::{
-    body::to_bytes,
-    extract::{Request, State},
+    extract::State,
     http::{header, HeaderName, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
 };
+use axum_extra::TypedHeader;
 use tokio::task::spawn_blocking;
 
 use crate::{
+    api::extract::{
+        AnthropicBeta, AnthropicFormat, AnthropicVersion, OpenAiFormat, RequestPermit, TimedBytes,
+    },
     error::{ApiError, ErrorFormat, FormattedError},
     App,
 };
@@ -18,25 +21,13 @@ const HEADER_ENGINE: HeaderName = HeaderName::from_static("x-token-count-engine"
 
 pub async fn openai_handler(
     State(app): State<Arc<App>>,
-    request: Request,
+    RequestPermit(permit, _): RequestPermit<OpenAiFormat>,
+    TimedBytes(body, _): TimedBytes<OpenAiFormat>,
 ) -> Result<Response, FormattedError> {
     let upstream = app
         .openai_upstream
         .as_ref()
         .ok_or_else(|| ApiError::Unavailable.format(ErrorFormat::OpenAi))?;
-    let permit = app
-        .requests
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| ApiError::Busy.format(ErrorFormat::OpenAi))?;
-
-    let body = tokio::time::timeout(
-        app.body_timeout,
-        to_bytes(request.into_body(), app.body_limit_bytes),
-    )
-    .await
-    .map_err(|_| ApiError::Timeout.format(ErrorFormat::OpenAi))?
-    .map_err(|_| ApiError::Json(StatusCode::PAYLOAD_TOO_LARGE).format(ErrorFormat::OpenAi))?;
 
     let url = format!(
         "{}/v1/responses/input_tokens",
@@ -60,38 +51,21 @@ pub async fn openai_handler(
 
 pub async fn anthropic_handler(
     State(app): State<Arc<App>>,
-    request: Request,
+    RequestPermit(permit, _): RequestPermit<AnthropicFormat>,
+    version: Option<TypedHeader<AnthropicVersion>>,
+    beta: Option<TypedHeader<AnthropicBeta>>,
+    TimedBytes(body, _): TimedBytes<AnthropicFormat>,
 ) -> Result<Response, FormattedError> {
     let upstream = app
         .anthropic_upstream
         .as_ref()
         .ok_or_else(|| ApiError::Unavailable.format(ErrorFormat::Anthropic))?;
-    let permit = app
-        .requests
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| ApiError::Busy.format(ErrorFormat::Anthropic))?;
 
-    let version = request
-        .headers()
-        .get("anthropic-version")
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_owned)
+    let version = version
+        .map(|TypedHeader(AnthropicVersion(value))| value)
         .or_else(|| upstream.anthropic_version.clone())
         .unwrap_or_else(|| "2023-06-01".into());
-    let beta = request
-        .headers()
-        .get("anthropic-beta")
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_owned);
-
-    let body = tokio::time::timeout(
-        app.body_timeout,
-        to_bytes(request.into_body(), app.body_limit_bytes),
-    )
-    .await
-    .map_err(|_| ApiError::Timeout.format(ErrorFormat::Anthropic))?
-    .map_err(|_| ApiError::Json(StatusCode::PAYLOAD_TOO_LARGE).format(ErrorFormat::Anthropic))?;
+    let beta = beta.map(|TypedHeader(AnthropicBeta(value))| value);
 
     let url = format!(
         "{}/v1/messages/count_tokens",

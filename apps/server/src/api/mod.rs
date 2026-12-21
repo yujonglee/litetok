@@ -1,27 +1,19 @@
 pub mod anthropic;
 pub mod count;
+pub mod extract;
 pub mod openai;
 pub mod passthrough;
 
-use std::{borrow::Cow, str::FromStr};
-
 use axum::{
-    extract::{FromRequest, Request},
-    http::{HeaderMap, HeaderName, HeaderValue},
+    http::{HeaderName, HeaderValue},
     response::{IntoResponse, Response},
     Json,
 };
-use serde::{de::DeserializeOwned, Serialize};
+use serde::Serialize;
 use stopdividingbyfour::{Countable, Framing};
-use tokio::sync::OwnedSemaphorePermit;
 
-use crate::{
-    engine::{CountResult, Mode},
-    error::{ApiError, ErrorFormat, FormattedError},
-    App,
-};
+use crate::{engine::CountResult, error::ApiError};
 
-const HEADER_MODE: &str = "x-token-count-mode";
 const HEADER_TOKENIZER: HeaderName = HeaderName::from_static("x-tokenizer");
 const HEADER_RESOLVED_MODE: HeaderName = HeaderName::from_static("x-token-count-mode");
 const HEADER_ENGINE: HeaderName = HeaderName::from_static("x-token-count-engine");
@@ -64,47 +56,6 @@ impl Countable for TextBatch {
     fn overhead(&self) -> usize {
         self.overhead
     }
-}
-
-/// Acquires a concurrency permit before buffering the JSON body, with a read timeout.
-pub async fn read_json<T: DeserializeOwned>(
-    app: &App,
-    request: Request,
-    format: ErrorFormat,
-) -> Result<(T, OwnedSemaphorePermit), FormattedError> {
-    let permit = app
-        .requests
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| ApiError::Busy.format(format))?;
-    let body = tokio::time::timeout(app.body_timeout, Json::<T>::from_request(request, &()))
-        .await
-        .map_err(|_| ApiError::Timeout.format(format))?;
-    let Json(payload) = body.map_err(|err| ApiError::Json(err.status()).format(format))?;
-    Ok((payload, permit))
-}
-
-/// Resolves an optional `?mode=...` query parameter or `x-token-count-mode` header override.
-pub fn parse_mode_override(query: Option<&str>, headers: &HeaderMap) -> Result<Mode, ApiError> {
-    if let Some(raw) = query.and_then(extract_query_mode) {
-        return Mode::from_str(raw)
-            .map_err(|()| ApiError::InvalidRequest(Cow::Borrowed("invalid mode parameter")));
-    }
-    if let Some(value) = headers.get(HEADER_MODE) {
-        let raw = value
-            .to_str()
-            .map_err(|_| ApiError::InvalidRequest(Cow::Borrowed("invalid mode header")))?;
-        return Mode::from_str(raw.trim())
-            .map_err(|()| ApiError::InvalidRequest(Cow::Borrowed("invalid mode header")));
-    }
-    Ok(Mode::Auto)
-}
-
-fn extract_query_mode(query: &str) -> Option<&str> {
-    query.split('&').find_map(|pair| {
-        let (key, value) = pair.split_once('=')?;
-        (key == "mode").then_some(value)
-    })
 }
 
 pub fn json_with_metadata<T: Serialize>(body: T, result: &CountResult) -> Response {

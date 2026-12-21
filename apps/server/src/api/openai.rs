@@ -1,22 +1,22 @@
 use std::sync::Arc;
 
-use axum::{
-    extract::{Request, State},
-    response::Response,
-};
+use axum::{extract::State, response::Response};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use stopdividingbyfour::Framing;
 
 use crate::{
-    api::{json_with_metadata, parse_mode_override, push_json_value, read_json, TextBatch},
+    api::{
+        extract::{ModeOverride, OpenAiFormat, RequestPermit, TimedJson},
+        json_with_metadata, push_json_value, TextBatch,
+    },
     engine::{resolve_counter, run_count, Selector},
     error::{ApiError, ErrorFormat, FormattedError},
     App,
 };
 
 #[derive(Deserialize)]
-struct OpenAiCountRequest {
+pub(crate) struct OpenAiCountRequest {
     model: String,
     input: Option<OpenAiInput>,
     instructions: Option<String>,
@@ -99,13 +99,10 @@ struct OpenAiCountResponse {
 
 pub async fn handler(
     State(app): State<Arc<App>>,
-    request: Request,
+    RequestPermit(permit, _): RequestPermit<OpenAiFormat>,
+    ModeOverride(mode, _): ModeOverride<OpenAiFormat>,
+    TimedJson(body, _): TimedJson<OpenAiCountRequest, OpenAiFormat>,
 ) -> Result<Response, FormattedError> {
-    let mode = parse_mode_override(request.uri().query(), request.headers())
-        .map_err(|err| err.format(ErrorFormat::OpenAi))?;
-    let (body, permit) =
-        read_json::<OpenAiCountRequest>(&app, request, ErrorFormat::OpenAi).await?;
-
     let batch = build_batch(body.input, body.instructions, body.tools)
         .map_err(|err| err.format(ErrorFormat::OpenAi))?;
 

@@ -1,14 +1,14 @@
 use std::{borrow::Cow, sync::Arc};
 
-use axum::{
-    extract::{Request, State},
-    response::Response,
-};
+use axum::{extract::State, response::Response};
 use serde::{Deserialize, Serialize};
 use stopdividingbyfour::Framing;
 
 use crate::{
-    api::{json_with_metadata, read_json, TextBatch},
+    api::{
+        extract::{NativeFormat, RequestPermit, TimedJson},
+        json_with_metadata, TextBatch,
+    },
     engine::{resolve_counter, run_count, EngineKind, Mode, ResolvedMode, Selector},
     error::{ApiError, ErrorFormat, FormattedError},
     App,
@@ -16,7 +16,7 @@ use crate::{
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct CountRequest {
+pub(crate) struct CountRequest {
     model: Option<String>,
     tokenizer: Option<String>,
     #[serde(default)]
@@ -44,9 +44,9 @@ struct CountResponse {
 
 pub async fn handler(
     State(app): State<Arc<App>>,
-    request: Request,
+    RequestPermit(permit, _): RequestPermit<NativeFormat>,
+    TimedJson(body, _): TimedJson<CountRequest, NativeFormat>,
 ) -> Result<Response, FormattedError> {
-    let (body, permit) = read_json::<CountRequest>(&app, request, ErrorFormat::Native).await?;
     let selector = match (body.model.as_deref(), body.tokenizer.as_deref()) {
         (Some(model), None) => Selector::Model(model),
         (None, Some(tokenizer)) => Selector::Tokenizer(tokenizer),

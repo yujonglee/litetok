@@ -1,21 +1,21 @@
 use std::sync::Arc;
 
-use axum::{
-    extract::{Request, State},
-    response::Response,
-};
+use axum::{extract::State, response::Response};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    api::{json_with_metadata, parse_mode_override, push_json_value, read_json, TextBatch},
+    api::{
+        extract::{AnthropicFormat, ModeOverride, RequestPermit, TimedJson},
+        json_with_metadata, push_json_value, TextBatch,
+    },
     engine::{resolve_counter, run_count, Selector},
     error::{ApiError, ErrorFormat, FormattedError},
     App,
 };
 
 #[derive(Deserialize)]
-struct AnthropicCountRequest {
+pub(crate) struct AnthropicCountRequest {
     model: String,
     system: Option<AnthropicSystem>,
     messages: Vec<AnthropicMessage>,
@@ -90,13 +90,10 @@ struct AnthropicCountResponse {
 
 pub async fn handler(
     State(app): State<Arc<App>>,
-    request: Request,
+    RequestPermit(permit, _): RequestPermit<AnthropicFormat>,
+    ModeOverride(mode, _): ModeOverride<AnthropicFormat>,
+    TimedJson(body, _): TimedJson<AnthropicCountRequest, AnthropicFormat>,
 ) -> Result<Response, FormattedError> {
-    let mode = parse_mode_override(request.uri().query(), request.headers())
-        .map_err(|err| err.format(ErrorFormat::Anthropic))?;
-    let (body, permit) =
-        read_json::<AnthropicCountRequest>(&app, request, ErrorFormat::Anthropic).await?;
-
     let batch = build_batch(body.system, body.messages, body.tools)
         .map_err(|err| err.format(ErrorFormat::Anthropic))?;
 

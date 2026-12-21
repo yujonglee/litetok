@@ -12,7 +12,9 @@ runtime = "runtime:std"
 
 [dependencies]
 axum = { workspace = true }
+axum-extra = { workspace = true }
 envy = { workspace = true }
+headers = { workspace = true }
 moka = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
