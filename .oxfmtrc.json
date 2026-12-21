@@ -9,5 +9,5 @@
       "options": { "semi": false, "singleQuote": false, "printWidth": 80, "trailingComma": "es5" }
     }
   ],
-  "ignorePatterns": ["bindings/node/native.js", "bindings/node/native.d.ts", "bindings/node/index.d.ts"]
+  "ignorePatterns": ["bindings/node/native.js", "bindings/node/native.d.ts", "bindings/node/index.d.ts", "packages/ui/src/generated/**"]
 }

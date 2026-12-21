@@ -12,15 +12,24 @@
   --color-toolbar: var(--toolbar);
   --color-surface: var(--surface);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-muted: var(--muted);
 
   --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
 
   --color-divider: var(--divider);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 
   --color-primary: var(--primary);
   --color-destructive: var(--destructive);
@@ -49,15 +58,24 @@
   --toolbar: #e9eef6;
   --surface: #ffffff;
   --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
   --muted: #edf0f5;
 
   --foreground: #1f1f1f;
   --muted-foreground: #444746;
   --primary-foreground: #ffffff;
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
 
   --divider: #e7e8eb;
   --border: #c4c7c5;
   --border-strong: #747775;
+  --input: var(--border-strong);
+  --ring: var(--primary);
 
   --primary: #0117be;
   --destructive: oklch(0.577 0.245 27.325);
@@ -87,15 +105,24 @@
   --toolbar: #1e1f20;
   --surface: #28292a;
   --card: #303134;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
   --muted: #37383a;
 
   --foreground: #e3e3e3;
   --muted-foreground: #c4c7c5;
   --primary-foreground: #131314;
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --accent-foreground: var(--foreground);
 
   --divider: #37383a;
   --border: #444746;
   --border-strong: #8e918f;
+  --input: oklch(1 0 0 / 15%);
+  --ring: var(--primary);
 
   --primary: #9fabff;
   --destructive: oklch(0.704 0.191 22.216);
@@ -118,7 +145,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-primary/50;
+    @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
@@ -127,6 +154,6 @@
     background: color-mix(in oklab, var(--primary) 20%, transparent);
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-primary;
+    @apply outline-2 outline-offset-2 outline-ring;
   }
 }
