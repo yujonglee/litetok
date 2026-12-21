@@ -87,12 +87,12 @@ export function NotebookShare({
 
   const handleCopyLink = async () => {
     const url = shareUrl ?? (typeof window !== 'undefined' ? window.location.href : '');
-    if (!url) return;
+    if (!url || !navigator.clipboard?.writeText) return;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
     } catch {
-      setCopied(true);
+      // Clipboard access denied or unavailable; avoid showing a false copied confirmation.
     }
   };
 
