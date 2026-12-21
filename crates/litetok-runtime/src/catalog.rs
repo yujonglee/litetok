@@ -153,14 +153,28 @@ mod tests {
         let custom = CustomCatalog {
             target_estimator: first.name().to_string(),
         };
-        let exact_match = Tokenizer::from_model_with("acme/internal-v1", &custom, &custom).unwrap();
-        let prefix_match = Tokenizer::from_model_with("acme/ft-2026", &custom, &custom).unwrap();
-        assert_eq!(exact_match.name(), first.name());
-        assert_eq!(prefix_match, exact_match);
         #[cfg(feature = "estimate")]
-        assert_eq!(exact_match.estimator(), first.estimator());
-        #[cfg(feature = "exact")]
-        assert!(!exact_match.supports_exact());
+        {
+            let exact_match =
+                Tokenizer::from_model_with("acme/internal-v1", &custom, &custom).unwrap();
+            let prefix_match =
+                Tokenizer::from_model_with("acme/ft-2026", &custom, &custom).unwrap();
+            assert_eq!(exact_match.name(), first.name());
+            assert_eq!(prefix_match, exact_match);
+            assert_eq!(exact_match.estimator(), first.estimator());
+            #[cfg(feature = "exact")]
+            assert!(!exact_match.supports_exact());
+        }
+        #[cfg(not(feature = "estimate"))]
+        {
+            assert_eq!(
+                Tokenizer::from_model_with("acme/internal-v1", &custom, &custom),
+                Err(Error::UnsupportedTokenizer {
+                    model: "acme/internal-v1".into(),
+                    tokenizer: "acme-tok".into(),
+                })
+            );
+        }
         assert_eq!(
             Tokenizer::from_model_with("other/model", &custom, &custom),
             Err(Error::UnknownModel {

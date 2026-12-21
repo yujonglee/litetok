@@ -123,7 +123,7 @@ impl Tokenizer {
                 model: model.to_string(),
                 tokenizer: id.as_str().to_string(),
             })?;
-        Ok(match Self::from_id(id) {
+        match Self::from_id(id) {
             Ok(tokenizer) => {
                 #[cfg(feature = "estimate")]
                 let mut tokenizer = tokenizer;
@@ -131,18 +131,29 @@ impl Tokenizer {
                 {
                     tokenizer.model = estimator.model;
                 }
-                tokenizer
+                Ok(tokenizer)
             }
             Err(_) => {
-                #[cfg(feature = "exact")]
-                let mut estimator = estimator;
-                #[cfg(feature = "exact")]
+                #[cfg(feature = "estimate")]
                 {
-                    estimator.exact = None;
+                    #[cfg(feature = "exact")]
+                    let mut estimator = estimator;
+                    #[cfg(feature = "exact")]
+                    {
+                        estimator.exact = None;
+                    }
+                    Ok(estimator)
                 }
-                estimator
+                #[cfg(not(feature = "estimate"))]
+                {
+                    let _ = estimator;
+                    Err(Error::UnsupportedTokenizer {
+                        model: model.to_string(),
+                        tokenizer: id.as_str().to_string(),
+                    })
+                }
             }
-        })
+        }
     }
 
     #[inline]
@@ -587,7 +598,7 @@ mod exact_tests {
 
     #[test]
     fn custom_assignment_preserves_resolved_exact_vocabulary() {
-        let (Ok(cl100k), Ok(o200k)) = (
+        let (Ok(cl100k), Ok(_o200k)) = (
             Tokenizer::from_name("cl100k_base"),
             Tokenizer::from_name("o200k_base"),
         ) else {
@@ -628,10 +639,10 @@ mod exact_tests {
         assert_eq!(swapped.id(), cl100k.id());
         #[cfg(feature = "estimate")]
         {
-            assert_eq!(swapped.estimator(), o200k.estimator());
+            assert_eq!(swapped.estimator(), _o200k.estimator());
             assert_eq!(
                 swapped.count_estimate("Hello, world!"),
-                o200k.count_estimate("Hello, world!")
+                _o200k.count_estimate("Hello, world!")
             );
         }
         assert_eq!(
@@ -640,9 +651,20 @@ mod exact_tests {
         );
 
         let custom =
-            Tokenizer::from_model_with("custom-uncompiled", &CustomResolver, &CustomAssignment)
-                .unwrap();
-        assert!(!custom.supports_exact());
-        assert!(custom.encode("Hello, world!").is_err());
+            Tokenizer::from_model_with("custom-uncompiled", &CustomResolver, &CustomAssignment);
+        #[cfg(feature = "estimate")]
+        {
+            let custom = custom.unwrap();
+            assert!(!custom.supports_exact());
+            assert!(custom.encode("Hello, world!").is_err());
+        }
+        #[cfg(not(feature = "estimate"))]
+        assert_eq!(
+            custom,
+            Err(Error::UnsupportedTokenizer {
+                model: "custom-uncompiled".into(),
+                tokenizer: "custom_tok".into(),
+            })
+        );
     }
 }
