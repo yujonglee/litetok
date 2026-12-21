@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "../lib/utils"
 import * as m from "motion/react-m"
 import {
   createContext,
@@ -75,7 +75,8 @@ export function List({ className, ...props }: ListProps) {
   return (
     <TabsList
       data-slot="code-tabs-list"
-      className={cn("rounded-full bg-toolbar", className)}
+      variant="pill"
+      className={className}
       {...props}
     />
   )
@@ -94,11 +95,7 @@ export function Trigger({
     <TabsTrigger
       data-slot="code-tabs-trigger"
       value={value}
-      className={cn(
-        "cursor-pointer rounded-full px-3 text-xs text-muted-foreground",
-        "data-active:bg-transparent data-active:text-primary dark:data-active:border-transparent dark:data-active:bg-transparent dark:data-active:text-primary group-data-[variant=default]/tabs-list:data-active:shadow-none",
-        className
-      )}
+      className={className}
       {...props}
     >
       {isActive && (

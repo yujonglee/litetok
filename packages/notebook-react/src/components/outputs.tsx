@@ -1,25 +1,36 @@
 import type { Output } from '@litetok/notebook-core';
-import { cn } from '@litetok/ui/lib/utils';
+import { cn, cva } from '@litetok/ui/lib/utils';
 import * as m from 'motion/react-m';
+import type { ComponentProps } from 'react';
 import { DisplayRenderer, type AnyDisplayRegistry } from './registry.tsx';
 
-const tone = {
-  result: 'text-foreground',
-  log: 'text-muted-foreground',
-  error: 'text-destructive',
-} as const;
+export const outputLineVariants = cva('whitespace-pre-wrap', {
+  variants: {
+    kind: {
+      result: 'text-foreground',
+      log: 'text-muted-foreground',
+      error: 'text-destructive',
+    },
+  },
+  defaultVariants: {
+    kind: 'result',
+  },
+});
 
-export type OutputsProps = {
+export type OutputsProps = Omit<ComponentProps<'div'>, 'children'> & {
   outputs: readonly Output[];
   revision?: number;
   registry?: AnyDisplayRegistry;
-  className?: string;
 };
 
-export function Outputs({ outputs, revision = 0, registry, className }: OutputsProps) {
+export function Outputs({ outputs, revision = 0, registry, className, ...props }: OutputsProps) {
   if (outputs.length === 0) return null;
   return (
-    <div data-slot="outputs" className={cn('relative flex flex-col font-mono text-[13px] leading-6', className)}>
+    <div
+      data-slot="outputs"
+      className={cn('relative flex flex-col font-mono text-[13px] leading-6', className)}
+      {...props}
+    >
       {revision > 0 && (
         <m.div
           key={revision}
@@ -36,7 +47,7 @@ export function Outputs({ outputs, revision = 0, registry, className }: OutputsP
             <DisplayRenderer display={output.display} registry={registry} />
           </div>
         ) : (
-          <div key={index} className={cn('whitespace-pre-wrap', tone[output.kind])}>
+          <div key={index} className={outputLineVariants({ kind: output.kind })}>
             {output.text}
           </div>
         ),

@@ -1,6 +1,6 @@
 import type { ChartScale } from '@litetok/notebook-core';
-import { cn } from '@litetok/ui/lib/utils';
-import type { ReactNode } from 'react';
+import { cn, cva } from '@litetok/ui/lib/utils';
+import type { ComponentProps, ReactNode } from 'react';
 
 export interface ChartLegendItem {
   readonly name: string;
@@ -9,7 +9,7 @@ export interface ChartLegendItem {
   readonly onToggle?: () => void;
 }
 
-export interface ChartFrameProps {
+export interface ChartFrameProps extends Omit<ComponentProps<'figure'>, 'children' | 'title'> {
   readonly title: string;
   readonly unit: string;
   readonly items: readonly ChartLegendItem[];
@@ -18,10 +18,21 @@ export interface ChartFrameProps {
   readonly onScaleChange?: (scale: ChartScale) => void;
   readonly children: ReactNode;
   readonly footer?: ReactNode;
-  readonly className?: string;
 }
 
 const legendItemClass = 'inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground sm:text-xs';
+
+const scaleButtonVariants = cva('cursor-pointer px-1.5 py-0.5 text-[10px] leading-tight transition-colors', {
+  variants: {
+    active: {
+      true: 'bg-muted font-medium text-foreground',
+      false: 'text-muted-foreground hover:text-foreground',
+    },
+  },
+  defaultVariants: {
+    active: false,
+  },
+});
 
 export function ChartFrame({
   title,
@@ -33,6 +44,7 @@ export function ChartFrame({
   children,
   footer,
   className,
+  ...props
 }: ChartFrameProps) {
   const interactive = items.some((item) => item.onToggle !== undefined);
   const showToggle = canToggleScale && onScaleChange !== undefined;
@@ -43,7 +55,7 @@ export function ChartFrame({
         <div
           role="group"
           aria-label={`Scale for ${title}`}
-          className="inline-flex overflow-hidden rounded border border-border [[data-export=static]_&]:hidden"
+          className="inline-flex overflow-hidden rounded border border-border static-export:hidden"
         >
           {(['linear', 'log'] as const).map((option) => (
             <button
@@ -51,27 +63,20 @@ export function ChartFrame({
               type="button"
               aria-pressed={scale === option}
               onClick={() => onScaleChange(option)}
-              className={cn(
-                'cursor-pointer px-1.5 py-0.5 text-[10px] leading-tight transition-colors',
-                scale === option
-                  ? 'bg-muted font-medium text-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
+              className={scaleButtonVariants({ active: scale === option })}
             >
               {option === 'linear' ? 'lin' : 'log'}
             </button>
           ))}
         </div>
       )}
-      <span className={showToggle ? '[[data-export=static]_&]:hidden' : undefined}>{unit}</span>
-      {showToggle && (
-        <span className="hidden [[data-export=static]_&]:inline">{scale === 'log' ? `${unit} · log` : unit}</span>
-      )}
+      <span className={showToggle ? 'static-export:hidden' : undefined}>{unit}</span>
+      {showToggle && <span className="hidden static-export:inline">{scale === 'log' ? `${unit} · log` : unit}</span>}
     </div>
   );
 
   return (
-    <figure data-slot="chart-output" className={cn('m-0 min-w-0', className)}>
+    <figure data-slot="chart-output" className={cn('m-0 min-w-0', className)} {...props}>
       <figcaption className="sr-only">{title}</figcaption>
       {interactive ? (
         <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-x-4 sm:gap-y-2">
@@ -79,22 +84,18 @@ export function ChartFrame({
           {items.map((item) => (
             <label
               key={item.name}
-              className={cn(
-                legendItemClass,
-                'cursor-pointer',
-                item.active === false && '[[data-export=static]_&]:hidden',
-              )}
+              className={cn(legendItemClass, 'cursor-pointer', item.active === false && 'static-export:hidden')}
             >
               <input
                 type="checkbox"
                 checked={item.active !== false}
                 onChange={item.onToggle}
-                className="[[data-export=static]_&]:hidden"
+                className="static-export:hidden"
                 style={{ accentColor: item.color }}
               />
               <span
                 aria-hidden="true"
-                className="hidden size-2.5 rounded-[2px] [[data-export=static]_&]:inline-block"
+                className="hidden size-2.5 rounded-[2px] static-export:inline-block"
                 style={{ backgroundColor: item.color }}
               />
               {item.name}

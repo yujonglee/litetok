@@ -1,9 +1,22 @@
 ---
-import { cn } from '@litetok/ui/lib/utils';
+import { cn, cva } from '@litetok/ui/lib/utils';
 import type { HTMLAttributes } from 'astro/types';
 import { Moon, Sun } from 'lucide-react';
 
 export type Props = HTMLAttributes<'div'>;
+
+const themeOptionVariants = cva(
+  'grid size-6 cursor-pointer place-items-center rounded-full transition-colors sm:size-8',
+  {
+    variants: {
+      option: {
+        light:
+          'bg-background text-foreground shadow-xs dark:bg-transparent dark:text-muted-foreground dark:shadow-none dark:hover:text-foreground',
+        dark: 'text-muted-foreground hover:text-foreground dark:bg-background dark:text-foreground dark:shadow-xs',
+      },
+    },
+  },
+);
 
 const { class: className, ...props } = Astro.props;
 ---
@@ -23,7 +36,7 @@ const { class: className, ...props } = Astro.props;
       data-theme-option="light"
       aria-label="Light mode"
       aria-pressed="true"
-      class="grid size-6 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-xs transition-colors sm:size-8 dark:bg-transparent dark:text-muted-foreground dark:shadow-none dark:hover:text-foreground"
+      class={themeOptionVariants({ option: 'light' })}
     >
       <Sun aria-hidden="true" className="size-3.5 sm:size-4" />
     </button>
@@ -32,7 +45,7 @@ const { class: className, ...props } = Astro.props;
       data-theme-option="dark"
       aria-label="Dark mode"
       aria-pressed="false"
-      class="grid size-6 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground sm:size-8 dark:bg-background dark:text-foreground dark:shadow-xs"
+      class={themeOptionVariants({ option: 'dark' })}
     >
       <Moon aria-hidden="true" className="size-3.5 sm:size-4" />
     </button>
