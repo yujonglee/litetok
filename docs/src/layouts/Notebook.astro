@@ -1,11 +1,12 @@
 ---
 import '../styles/notebook.css';
+import type { MarkdownHeading } from 'astro';
 import { Font } from 'astro:assets';
 import { ClientRouter } from 'astro:transitions';
 import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@stopdividingbyfour/notebook-react/hotkeys';
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
-import { SectionMenu, type NotebookSection } from '@stopdividingbyfour/notebook-react/notebook';
+import { SectionMenu, type NotebookLink } from '@stopdividingbyfour/notebook-react/notebook';
 import { Share } from '../components/notebook/Share';
 import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import { Share2, SquarePen, Star } from 'lucide-react';
@@ -18,16 +19,23 @@ interface Props {
   frontmatter: {
     title: string;
     description: string;
-    sections?: NotebookSection[];
+    sections?: (NotebookLink & { headingId: string })[];
     seo?: SEOProps;
   };
+  headings?: MarkdownHeading[];
   shareMode?: boolean;
   pageTitle?: string;
   canonical?: string;
   ogImage?: string;
 }
 
-const { sections = [], seo } = Astro.props.frontmatter;
+const { sections: tabs = [], seo } = Astro.props.frontmatter;
+const sections = tabs.map((tab) => ({ ...tab, topics: [] as NotebookLink[] }));
+let activeSection: (typeof sections)[number] | undefined;
+for (const { depth, slug, text } of Astro.props.headings ?? []) {
+  if (depth === 2) activeSection = sections.find((section) => section.headingId === slug);
+  if (depth === 3) activeSection?.topics.push({ id: slug, label: text });
+}
 const shareMode = Astro.props.shareMode ?? false;
 const notebookTitle = Astro.props.frontmatter.title;
 const pageTitle = Astro.props.pageTitle ?? notebookTitle;

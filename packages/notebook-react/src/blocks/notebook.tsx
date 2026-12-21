@@ -1,19 +1,13 @@
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@stopdividingbyfour/ui/components/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@stopdividingbyfour/ui/components/popover';
 import * as ScrollNav from '@stopdividingbyfour/ui/components/scroll-nav';
 import { focusRing, iconSvg } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { ListTree } from 'lucide-react';
-import { useRef, type ComponentProps } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 
 const frameRadius = 'rounded-2xl sm:rounded-3xl';
 
-type NotebookLink = { id: string; label: string };
+export type NotebookLink = { id: string; label: string };
 export type NotebookSection = NotebookLink & { topics?: readonly NotebookLink[] };
 
 export function Root({ className, ...props }: ComponentProps<'div'>) {
@@ -78,9 +72,26 @@ export type SectionMenuProps = Omit<ScrollNav.RootProps, 'value' | 'defaultValue
 };
 
 function Contents({ sections, current }: Pick<SectionMenuProps, 'sections'> & { current: string | undefined }) {
+  const [open, setOpen] = useState(false);
+  const currentLink = useRef<HTMLAnchorElement>(null);
+
+  function link({ id, label }: NotebookLink) {
+    return (
+      <a
+        ref={id === current ? currentLink : undefined}
+        href={`#${encodeURIComponent(id)}`}
+        aria-current={id === current ? 'location' : undefined}
+        onClick={() => setOpen(false)}
+        className="block rounded-md px-2.5 py-1.5 leading-5 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-[current=location]:bg-primary/15 aria-[current=location]:text-primary"
+      >
+        {label}
+      </a>
+    );
+  }
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
         className={cn(
           'flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-2.5 text-sm font-medium hover:bg-foreground/10 data-popup-open:bg-primary/15 data-popup-open:text-primary sm:px-3',
           focusRing,
@@ -89,32 +100,31 @@ function Contents({ sections, current }: Pick<SectionMenuProps, 'sections'> & { 
       >
         <ListTree className="size-4" aria-hidden="true" />
         <span className="max-sm:sr-only">Contents</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
+      </PopoverTrigger>
+      <PopoverContent
         align="end"
-        sideOffset={8}
+        initialFocus={currentLink}
         aria-label="Contents"
-        className="w-80 max-w-[calc(100vw-2rem)] rounded-xl p-1.5"
+        className="w-80 max-w-[calc(100vw-2rem)] p-1.5"
       >
-        {sections.map((section) => (
-          <DropdownMenuGroup key={section.id} aria-label={section.label} className="not-first:mt-1">
-            {[section, ...(section.topics ?? [])].map(({ id, label }) => (
-              <DropdownMenuItem
-                key={id}
-                render={<a href={`#${encodeURIComponent(id)}`} />}
-                aria-current={id === current ? 'location' : undefined}
-                className={cn(
-                  'cursor-pointer px-2.5 py-1.5 leading-5 aria-[current=location]:bg-primary/15 aria-[current=location]:text-primary',
-                  id === section.id ? 'font-semibold' : 'pl-7 text-[13px] text-muted-foreground',
-                )}
-              >
-                {label}
-              </DropdownMenuItem>
+        <nav aria-label="Table of contents">
+          <ul className="space-y-1 text-sm font-semibold">
+            {sections.map((section) => (
+              <li key={section.id}>
+                {link(section)}
+                {section.topics?.length ? (
+                  <ul className="ml-3 border-l border-divider pl-1.5 text-[13px] font-normal text-muted-foreground">
+                    {section.topics.map((topic) => (
+                      <li key={topic.id}>{link(topic)}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
             ))}
-          </DropdownMenuGroup>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          </ul>
+        </nav>
+      </PopoverContent>
+    </Popover>
   );
 }
 
