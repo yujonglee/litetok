@@ -15,7 +15,10 @@ if (!base.pathname.endsWith('/')) base.pathname += '/';
 const page = new URL('../src/pages/_notebook.mdx', import.meta.url);
 const { content, frontmatter } = parseFrontmatter(await readFile(page, 'utf8'));
 // Use the notebook menu's labels and permalinks, including heading fallbacks.
-const renderer = await satteri({ mdastPlugins: [notebookSections] }).createMdxRenderer({ syntaxHighlight: false }, {});
+const renderer = await satteri({
+  features: { math: true },
+  mdastPlugins: [notebookSections],
+}).createMdxRenderer({ syntaxHighlight: false }, {});
 await renderer.process(content, fileURLToPath(page), frontmatter);
 
 const { title, description, sections } = frontmatter;

@@ -1,5 +1,6 @@
 @import "@litetok/ui/globals.css";
 @import "@litetok/notebook-react/styles.css";
+@import "katex/dist/katex.min.css";
 
 @source "../";
 
@@ -7,4 +8,25 @@
   --font-sans: var(--font-geist);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-bricolage-grotesque);
+}
+
+@layer components {
+  [data-slot="cell-prose"] .katex {
+    font-size: 1.04em;
+    color: var(--foreground);
+  }
+
+  [data-slot="cell-prose"] .katex-display {
+    margin: 0.9rem 0;
+    padding: 0.85rem 1rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface);
+  }
+
+  [data-slot="cell-prose"] .katex-display > .katex {
+    font-size: 1.05em;
+  }
 }

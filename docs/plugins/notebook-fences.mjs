@@ -26,10 +26,10 @@ export function notebookFences() {
         },
       };
       const { content, frontmatter } = parseFrontmatter(await readFile(page, 'utf8'));
-      const renderer = await satteri({ mdastPlugins: [codeFences, collect] }).createMdxRenderer(
-        { syntaxHighlight: false },
-        {},
-      );
+      const renderer = await satteri({
+        features: { math: true },
+        mdastPlugins: [codeFences, collect],
+      }).createMdxRenderer({ syntaxHighlight: false }, {});
       await renderer.process(content, page, frontmatter);
       const vite = await createServer({
         configFile: false,

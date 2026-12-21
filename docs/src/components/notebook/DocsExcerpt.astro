@@ -1,0 +1,147 @@
+---
+import type { ComponentProps } from 'react';
+import type { Root } from '@litetok/notebook-react/cell';
+import { ArrowUpRight, Check, Copy } from 'lucide-react';
+import ContentCell from './ContentCell.astro';
+
+export type Props = Omit<ComponentProps<typeof Root>, 'children'> & {
+  source: string;
+  title: string;
+  url: string;
+  displayUrl?: string;
+};
+
+const { source, title, url, displayUrl, ...cellProps } = Astro.props;
+const parsed = new URL(url);
+const shownUrl = displayUrl ?? `${parsed.host}${parsed.pathname}`.replace(/\/$/, '');
+---
+
+<ContentCell {...cellProps} body={{ variant: 'bare' }}>
+  <docs-excerpt data-source={source} data-title={title} data-url={url} class="block">
+    <figure
+      data-slot="docs-excerpt"
+      class="overflow-hidden rounded-lg border border-[#e5e5e5] bg-[#ffffff] text-[#0d0d0d] dark:border-[#262626] dark:bg-[#0a0a0a] dark:text-[#f5f5f5]"
+    >
+      <div
+        class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e5e5] bg-[#fafafa] px-4 py-2.5 text-xs dark:border-[#262626] dark:bg-[#111111]"
+      >
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="group inline-flex items-center gap-1.5 font-medium text-[#0d0d0d] no-underline hover:underline dark:text-[#f5f5f5]"
+        >
+          <span class="font-semibold tracking-tight">{source}</span>
+          <span aria-hidden="true" class="text-[#737373]">/</span>
+          <span class="text-[#525252] group-hover:text-[#0d0d0d] dark:text-[#a3a3a3] dark:group-hover:text-[#f5f5f5]">
+            {title}
+          </span>
+          <ArrowUpRight
+            aria-hidden="true"
+            className="size-3.5 text-[#737373] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#0d0d0d] dark:group-hover:text-[#f5f5f5]"
+          />
+        </a>
+      </div>
+
+      <blockquote
+        cite={url}
+        class:list={[
+          'px-5 py-4 text-[14.5px] leading-relaxed text-[#374151] sm:px-6 sm:py-5 sm:text-[15px] dark:text-[#d4d4d4]',
+          '[&_h1]:font-sans [&_h1]:text-[18px] [&_h1]:leading-snug [&_h1]:font-semibold [&_h1]:tracking-[-0.015em] [&_h1]:text-[#0d0d0d] sm:[&_h1]:text-[20px] dark:[&_h1]:text-[#f5f5f5]',
+          '[&_h2]:font-sans [&_h2]:text-[18px] [&_h2]:leading-snug [&_h2]:font-semibold [&_h2]:tracking-[-0.015em] [&_h2]:text-[#0d0d0d] sm:[&_h2]:text-[20px] dark:[&_h2]:text-[#f5f5f5]',
+          '[&_h3]:font-sans [&_h3]:text-[18px] [&_h3]:leading-snug [&_h3]:font-semibold [&_h3]:tracking-[-0.015em] [&_h3]:text-[#0d0d0d] sm:[&_h3]:text-[20px] dark:[&_h3]:text-[#f5f5f5]',
+          '[&>*+*]:mt-2.5',
+          '[&_ul]:mt-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5 [&_ul]:marker:text-[#737373]',
+          '[&_ol]:mt-3 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-5 [&_ol]:marker:text-[#737373]',
+          '[&_strong]:font-semibold [&_strong]:text-[#0d0d0d] dark:[&_strong]:text-[#f5f5f5]',
+          '[&_a]:text-[#0d0d0d] [&_a]:underline [&_a]:decoration-current/50 [&_a]:underline-offset-4 hover:[&_a]:decoration-current dark:[&_a]:text-[#f5f5f5]',
+          '[&_code]:rounded-md [&_code]:border [&_code]:border-black/12 [&_code]:bg-black/5 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.86em] [&_code]:text-[#0d0d0d] dark:[&_code]:border-white/15 dark:[&_code]:bg-white/10 dark:[&_code]:text-[#f5f5f5]',
+          '[&_mark]:rounded-[3px] [&_mark]:bg-[#2563eb]/18 [&_mark]:px-1 [&_mark]:py-0.5 [&_mark]:text-[#0d0d0d] dark:[&_mark]:bg-[#3b82f6]/35 dark:[&_mark]:text-[#f5f5f5]',
+        ]}
+      >
+        <slot />
+      </blockquote>
+
+      <figcaption
+        class="flex flex-wrap items-center justify-between gap-2 border-t border-[#e5e5e5] bg-[#fafafa] px-4 py-2 text-xs dark:border-[#262626] dark:bg-[#111111]"
+      >
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex min-w-0 items-center gap-1 truncate font-mono text-[11.5px] text-[#525252] no-underline hover:text-[#0d0d0d] hover:underline dark:text-[#a3a3a3] dark:hover:text-[#f5f5f5]"
+        >
+          <span class="truncate">{shownUrl}</span>
+          <ArrowUpRight aria-hidden="true" className="size-3 shrink-0" />
+        </a>
+        <button
+          type="button"
+          data-copy-ref
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#d4d4d4] bg-[#ffffff] px-2.5 py-1 font-sans text-xs font-medium text-[#0d0d0d] transition-colors hover:bg-[#f5f5f5] dark:border-[#333333] dark:bg-[#f5f5f5] dark:text-[#0a0a0a] dark:hover:bg-[#e5e5e5]"
+        >
+          <span data-icon-copy class="inline-flex items-center"><Copy aria-hidden="true" className="size-3.5" /></span>
+          <span data-icon-check class="hidden items-center"><Check aria-hidden="true" className="size-3.5" /></span>
+          <span data-copy-label>Copy reference</span>
+        </button>
+      </figcaption>
+    </figure>
+  </docs-excerpt>
+</ContentCell>
+
+<script is:inline>
+  if (!customElements.get('docs-excerpt')) {
+    customElements.define(
+      'docs-excerpt',
+      class extends HTMLElement {
+        connectedCallback() {
+          this.button = this.querySelector('button[data-copy-ref]');
+          this.label = this.querySelector('[data-copy-label]');
+          this.copyIcon = this.querySelector('[data-icon-copy]');
+          this.checkIcon = this.querySelector('[data-icon-check]');
+          this.onClick = () => this.copy();
+          this.button?.addEventListener('click', this.onClick);
+        }
+
+        disconnectedCallback() {
+          this.button?.removeEventListener('click', this.onClick);
+          if (this.timer) window.clearTimeout(this.timer);
+        }
+
+        formatCitation() {
+          const quote = this.querySelector('blockquote');
+          const source = this.getAttribute('data-source') || '';
+          const title = this.getAttribute('data-title') || '';
+          const url = this.getAttribute('data-url') || '';
+          const body = (quote?.innerText || '')
+            .trim()
+            .split('\n')
+            .map((line) => (line.trim() ? `> ${line}` : '>'))
+            .join('\n');
+          const attribution = [source, title].filter(Boolean).join(', ');
+          return `${body}\n>\n> — ${attribution} (${url})`;
+        }
+
+        async copy() {
+          try {
+            await navigator.clipboard.writeText(this.formatCitation());
+          } catch {
+            return;
+          }
+          if (this.label) this.label.textContent = 'Copied';
+          this.copyIcon?.classList.add('hidden');
+          this.copyIcon?.classList.remove('inline-flex');
+          this.checkIcon?.classList.remove('hidden');
+          this.checkIcon?.classList.add('inline-flex');
+          if (this.timer) window.clearTimeout(this.timer);
+          this.timer = window.setTimeout(() => {
+            if (this.label) this.label.textContent = 'Copy reference';
+            this.copyIcon?.classList.remove('hidden');
+            this.copyIcon?.classList.add('inline-flex');
+            this.checkIcon?.classList.add('hidden');
+            this.checkIcon?.classList.remove('inline-flex');
+          }, 1800);
+        }
+      },
+    );
+  }
+</script>
