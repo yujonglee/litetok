@@ -5,6 +5,7 @@ import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@litetok/notebook-react/hotkeys';
 import * as Notebook from '@litetok/notebook-react/notebook';
 import { Share } from '../components/notebook/Share';
+import { notebookCells } from '../lib/notebook-cells';
 import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import { Star } from 'lucide-react';
 import ThemeManager from '../components/ThemeManager.astro';
@@ -22,6 +23,7 @@ interface Props {
 
 const { sections = [], seo } = Astro.props.frontmatter;
 const share = Astro.locals.share;
+const previousCells = share ? Object.entries(share.cells).filter(([id]) => !Object.hasOwn(notebookCells, id)) : [];
 const title = share ? 'Shared notebook · litetok' : Astro.props.frontmatter.title;
 const description = share
   ? `Read-only snapshot of ${Object.keys(share.cells).length} LiteTok code cells from ${share.createdAt.slice(0, 10)}.`
@@ -132,6 +134,17 @@ const projectLinks = [
       <Notebook.Canvas tabIndex={0}>
         <Notebook.Content>
           <slot />
+          {previousCells.length > 0 && (
+            <section class="min-w-0 space-y-3 sm:ml-14">
+              <h2 class="font-heading text-xl font-medium">Cells from an earlier version</h2>
+              {previousCells.map(([id, source]) => (
+                <div class="overflow-hidden rounded-lg border border-border">
+                  <h3 class="border-b border-border px-4 py-2 font-mono text-sm">{id}</h3>
+                  <pre class="overflow-x-auto px-4 py-3 text-sm"><code>{source}</code></pre>
+                </div>
+              ))}
+            </section>
+          )}
         </Notebook.Content>
       </Notebook.Canvas>
     </Notebook.Body>
