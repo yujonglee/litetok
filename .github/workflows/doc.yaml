@@ -41,6 +41,9 @@ jobs:
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Lint, typecheck, and test docs before deployment
+        if: github.event_name != 'pull_request' && steps.affected.outputs.run == 'true'
+        run: mise exec -- pnpm nx run-many -t lint typecheck test -p tag:scope:docs --output-style=static
       - name: Verify the Worker routes and export a GitHub Pages mirror
         if: steps.affected.outputs.run == 'true'
         env:
