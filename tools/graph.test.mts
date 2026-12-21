@@ -165,8 +165,15 @@ test('cloudflare plugin infers Worker and D1 targets for @stopdividingbyfour/doc
   assert.deepEqual(deploy.dependsOn, ['build', 'verify-worker'])
   assert.equal(deploy.options?.parallel, false)
   assert.equal(deploy.options?.commands?.length, 2)
-  assert.match(deploy.options?.commands?.[0] ?? '', /^cf d1 migrations apply /)
+  assert.match(
+    deploy.options?.commands?.[0] ?? '',
+    /^cf d1 migrations apply \S+ --dir drizzle --pattern "drizzle\/\*\/migration\.sql"$/,
+  )
   assert.equal(deploy.options?.commands?.[1], 'cf deploy --prebuilt')
+  assert.match(
+    project.targets['migrate-local']?.options?.command ?? '',
+    /^cf d1 migrations apply \S+ --local --dir drizzle --pattern "drizzle\/\*\/migration\.sql"$/,
+  )
 })
 
 test('cloudflare plugin edits mark @stopdividingbyfour/docs as affected', () => {
