@@ -128,7 +128,7 @@ export function NotebookShare({
       <DialogContent
         data-slot="notebook-share-modal"
         showCloseButton={false}
-        className="gap-5 rounded-2xl border border-border-strong bg-card p-6 shadow-xl ring-0 sm:max-w-[512px]"
+        className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto rounded-2xl border border-border-strong bg-card p-6 shadow-xl ring-0 sm:max-w-[512px]"
       >
         <div className="flex items-center justify-between gap-3">
           <DialogTitle className="truncate font-heading text-xl leading-snug font-medium text-foreground">
