@@ -2,9 +2,10 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { tokenizers } from 'stopdividingbyfour/wasm';
 import { shares } from '../../lib/share-store';
-import { readBoundedJson, shareInputFrom } from '../../lib/shares';
+import { MAX_TEXT_BYTES, readBoundedJson, shareInputFrom } from '../../lib/shares';
 
-const MAX_BODY_BYTES = 65536;
+// JSON escaping can expand control characters up to 6x (\u00XX), so bound the body above worst-case encoded text.
+const MAX_BODY_BYTES = MAX_TEXT_BYTES * 6 + 1024;
 
 // The static GitHub Pages mirror submits its shares to the Worker too.
 const pagesOrigin = new URL(__NOTEBOOK_PROJECT__.pagesUrl).origin;
