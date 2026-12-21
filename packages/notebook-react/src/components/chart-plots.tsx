@@ -1,27 +1,50 @@
+import type { ChartScale } from '@litetok/notebook-core';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@litetok/ui/components/chart';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
+import { formatCompactTick } from './chart-scale.ts';
 
 type Row = Readonly<Record<string, string | number>>;
 
 export type PlotDensity = 'compact' | 'comfortable';
 
-function formatCompactValue(value: number, fallback: (value: number) => string) {
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${Number((value / 1_000_000).toFixed(1))}M`;
-  if (abs >= 1_000) return `${Number((value / 1_000).toFixed(1))}k`;
-  return fallback(value);
-}
-
 function truncateLabel(value: string, maxChars: number) {
   return value.length > maxChars ? `${value.slice(0, maxChars - 1)}…` : value;
+}
+
+function tooltipFormatter(config: ChartConfig, formatValue: (value: number) => string, unit?: string) {
+  return (value: unknown, name: unknown, item: { dataKey?: unknown; color?: string; payload?: { fill?: string } }) => {
+    const key = String(item.dataKey ?? name ?? 'value');
+    const entry = config[key];
+    const indicatorColor = item.payload?.fill ?? item.color;
+    const formatted = typeof value === 'number' ? formatValue(value) : String(value);
+    const label = entry?.label ?? String(name ?? key);
+    return (
+      <div className="flex w-full items-center justify-between gap-4 leading-none">
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+          {indicatorColor && (
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-[2px]"
+              style={{ backgroundColor: indicatorColor }}
+            />
+          )}
+          {label}
+        </span>
+        <span className="font-mono font-medium text-foreground tabular-nums">
+          {unit ? `${formatted} ${unit}` : formatted}
+        </span>
+      </div>
+    );
+  };
 }
 
 export type LinePlotProps = {
   config: ChartConfig;
   data: readonly Row[];
   keys: readonly string[];
-  scale?: 'linear' | 'log';
+  scale?: ChartScale;
   ticks?: readonly number[];
+  unit?: string;
   formatValue: (value: number) => string;
   density?: PlotDensity;
 };
@@ -32,6 +55,7 @@ export function LinePlot({
   keys,
   scale = 'linear',
   ticks,
+  unit,
   formatValue,
   density = 'comfortable',
 }: LinePlotProps) {
@@ -64,11 +88,13 @@ export function LinePlot({
           axisLine={false}
           tickMargin={compact ? 4 : 8}
           tickCount={ticks ? undefined : compact ? 5 : 6}
-          tickFormatter={compact ? (value) => formatCompactValue(Number(value), formatValue) : formatValue}
+          tickFormatter={compact ? (value) => formatCompactTick(Number(value), formatValue) : formatValue}
           tick={tick}
           allowDataOverflow={scale === 'log'}
         />
-        <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
+        <ChartTooltip
+          content={<ChartTooltipContent indicator="line" formatter={tooltipFormatter(config, formatValue, unit)} />}
+        />
         {keys.map((key) => (
           <Line
             key={key}
@@ -88,13 +114,14 @@ export function LinePlot({
 export type BarPlotProps = {
   config: ChartConfig;
   data: readonly Row[];
-  scale: 'linear' | 'log';
+  scale: ChartScale;
   ticks?: readonly number[];
+  unit?: string;
   formatValue: (value: number) => string;
   density?: PlotDensity;
 };
 
-export function BarPlot({ config, data, scale, ticks, formatValue, density = 'comfortable' }: BarPlotProps) {
+export function BarPlot({ config, data, scale, ticks, unit, formatValue, density = 'comfortable' }: BarPlotProps) {
   const compact = density === 'compact';
   const tick = compact ? { fontSize: 11 } : undefined;
   const firstTick = ticks?.[0];
@@ -121,7 +148,7 @@ export function BarPlot({ config, data, scale, ticks, formatValue, density = 'co
           tickMargin={compact ? 6 : 8}
           minTickGap={compact ? 24 : undefined}
           interval={compact ? 'preserveStartEnd' : undefined}
-          tickFormatter={compact ? (value) => formatCompactValue(Number(value), formatValue) : formatValue}
+          tickFormatter={compact ? (value) => formatCompactTick(Number(value), formatValue) : formatValue}
           tick={tick}
           allowDataOverflow
         />
@@ -135,7 +162,10 @@ export function BarPlot({ config, data, scale, ticks, formatValue, density = 'co
           tickFormatter={compact ? (value) => truncateLabel(String(value), 18) : undefined}
           tick={tick}
         />
-        <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+        <ChartTooltip
+          cursor={false}
+          content={<ChartTooltipContent formatter={tooltipFormatter(config, formatValue, unit)} />}
+        />
         <Bar dataKey="value" radius={3} barSize={compact ? 14 : 16} isAnimationActive={false} />
       </BarChart>
     </ChartContainer>

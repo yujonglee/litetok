@@ -272,7 +272,9 @@ async function generateCharts() {
         }
       }
 
-      // Hide collapsed exact-value tables so captures show only the chart.
+      // Switch charts to static export mode (color swatches instead of checkboxes,
+      // no scale toggle pills) and hide collapsed exact-value tables.
+      document.documentElement.dataset.export = 'static';
       const style = document.createElement('style');
       style.textContent = \`
         figure[data-slot="chart-output"] [data-slot="table-output"] {
