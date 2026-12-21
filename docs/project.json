@@ -31,8 +31,25 @@
       "dependsOn": ["^build:wasm"],
       "inputs": ["default", "^production", "jsRuntime", { "dependentTasksOutputFiles": "**/*" }]
     },
-    "dev": { "dependsOn": ["^build:wasm"], "continuous": true },
-    "preview": { "dependsOn": ["build"], "continuous": true },
+    "migrate-local": { "cache": false },
+    "dev": {
+      "command": "astro dev",
+      "options": { "cwd": "{projectRoot}" },
+      "dependsOn": ["^build:wasm", "migrate-local"],
+      "continuous": true
+    },
+    "preview": {
+      "command": "astro preview",
+      "options": { "cwd": "{projectRoot}" },
+      "dependsOn": ["build", "migrate-local"],
+      "continuous": true
+    },
+    "preview-built": {
+      "command": "astro preview",
+      "options": { "cwd": "{projectRoot}" },
+      "dependsOn": ["migrate-local"],
+      "continuous": true
+    },
     "bench": { "outputs": ["{projectRoot}/data/bench.json"] },
     "microbench": { "outputs": ["{projectRoot}/data/microbench.json"] },
     "size": {
