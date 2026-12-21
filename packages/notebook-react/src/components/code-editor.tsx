@@ -1,6 +1,6 @@
 import type { Extension } from '@codemirror/state';
 import type { HighlightedHtml, Lang } from '@stopdividingbyfour/notebook-core';
-import { codeText } from '@stopdividingbyfour/ui/lib/styles';
+import { codeText, focusRing } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { lazy, startTransition, Suspense, useState } from 'react';
 import { CodeBlock } from './code-block.tsx';
@@ -41,8 +41,9 @@ export function CodeEditor({ fallback, lang, className, ...editor }: CodeEditorP
     <CodeBlock
       data-slot="code-editor"
       tabIndex={0}
+      aria-label={editor.label}
       html={fallback}
-      className={cn('min-w-0 cursor-text', className)}
+      className={cn('min-w-0 cursor-text', focusRing, className)}
       onPointerEnter={() => startTransition(() => setIntent((current) => (current === 'none' ? 'pointer' : current)))}
       onFocus={() => startTransition(() => setIntent('focus'))}
       onBlur={() => startTransition(() => setIntent('pointer'))}
@@ -51,7 +52,8 @@ export function CodeEditor({ fallback, lang, className, ...editor }: CodeEditorP
     <pre
       data-slot="code-editor"
       tabIndex={0}
-      className={cn('min-w-0 cursor-text overflow-x-auto text-foreground', codeText, className)}
+      aria-label={editor.label}
+      className={cn('min-w-0 cursor-text overflow-x-auto text-foreground', codeText, focusRing, className)}
     >
       <code>{editor.value}</code>
     </pre>

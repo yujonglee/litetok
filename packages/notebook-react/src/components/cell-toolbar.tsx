@@ -6,8 +6,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@stopdividingbyfour/ui/components/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
-import { cn } from '@stopdividingbyfour/ui/lib/utils';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
+import { cn, mergeRefs } from '@stopdividingbyfour/ui/lib/utils';
 import {
   ArrowDown,
   ArrowUp,
@@ -58,14 +58,15 @@ export function Toolbar({
   onEdit,
   onReset,
   className,
+  ref,
   ...props
 }: CellToolbarProps) {
-  const ref = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<'Copied' | 'Copy failed' | 'Reset'>();
   const [, write] = useCopyToClipboard();
   useTimeout(() => setStatus(undefined), status ? 1500 : null);
 
-  const cell = () => ref.current?.closest<HTMLElement>('[data-slot=cell]');
+  const cell = () => toolbarRef.current?.closest<HTMLElement>('[data-slot=cell]');
   const copy = async (text: string) => setStatus((await write(text)) ? 'Copied' : 'Copy failed');
   const copyLink = () => {
     const url = new URL(location.href);
@@ -91,152 +92,155 @@ export function Toolbar({
 
   return (
     <MotionProvider>
-      <m.div
-        ref={ref}
-        layout
-        transition={snappySpring}
-        data-slot="cell-toolbar"
-        className={cn(
-          'absolute -top-4 right-3 z-10 flex items-center gap-1 rounded-lg bg-surface px-1.5 py-1 text-muted-foreground shadow-sm ring-1 ring-divider [&_svg]:size-4',
-          // Keep the actions in the tab order even in cells with no other focusable content.
-          'pointer-events-none opacity-0 group-hover/cell:pointer-events-auto group-hover/cell:opacity-100',
-          'group-focus-within/cell:pointer-events-auto group-focus-within/cell:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100',
-          className,
-        )}
-        {...props}
-      >
-        <AnimatePresence mode="popLayout">
-          {status ? (
-            <m.span key={status} role="status" {...badgeMotion} className="px-1 font-mono text-xs text-foreground">
-              {status}
-            </m.span>
-          ) : (
-            editing && (
-              <m.span
-                key="editing"
-                {...badgeMotion}
-                className="inline-flex items-center gap-1.5 rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary"
-              >
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
-                Editing
-              </m.span>
-            )
+      <TooltipProvider delay={200}>
+        <m.div
+          ref={mergeRefs(toolbarRef, ref)}
+          layout
+          transition={snappySpring}
+          role="toolbar"
+          aria-label="Cell actions"
+          data-slot="cell-toolbar"
+          className={cn(
+            'absolute -top-4 right-3 z-10 flex items-center gap-1 rounded-lg bg-surface px-1.5 py-1 text-muted-foreground shadow-sm ring-1 ring-divider [&_svg]:size-4',
+            // Keep the actions in the tab order even in cells with no other focusable content.
+            'pointer-events-none opacity-0 group-hover/cell:pointer-events-auto group-hover/cell:opacity-100',
+            'group-focus-within/cell:pointer-events-auto group-focus-within/cell:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100',
+            className,
           )}
-        </AnimatePresence>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                aria-label="Previous cell"
-                className={action}
-                onClick={() => focusAdjacentCell(-1)}
-              />
-            }
-          >
-            <ArrowUp aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent>Previous cell</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button type="button" aria-label="Next cell" className={action} onClick={() => focusAdjacentCell(1)} />
-            }
-          >
-            <ArrowDown aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent>Next cell</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger
-            render={<button type="button" aria-label="Copy link to cell" className={action} onClick={copyLink} />}
-          >
-            <Link aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent>Copy link to cell</TooltipContent>
-        </Tooltip>
-        {onToggleCode && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label={codeCollapsed ? 'Show code' : 'Hide code'}
-                  aria-expanded={!codeCollapsed}
-                  className={action}
-                  onClick={onToggleCode}
-                />
-              }
-            >
-              {codeCollapsed ? <ChevronsUpDown aria-hidden="true" /> : <ChevronsDownUp aria-hidden="true" />}
-            </TooltipTrigger>
-            <TooltipContent>{codeCollapsed ? 'Show code' : 'Hide code'}</TooltipContent>
-          </Tooltip>
-        )}
-        {onEdit && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label="Edit cell"
-                  aria-pressed={editing || undefined}
-                  data-state={editing ? 'active' : 'inactive'}
-                  className={cn(
-                    action,
-                    'data-[state=active]:bg-primary/15 data-[state=active]:text-primary data-[state=active]:hover:bg-primary/20 data-[state=active]:hover:text-primary dark:data-[state=active]:hover:bg-primary/20',
-                  )}
-                  onClick={onEdit}
-                />
-              }
-            >
-              <Pencil aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent>{editing ? 'Editing cell' : 'Edit cell'}</TooltipContent>
-          </Tooltip>
-        )}
-        {onReset && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label="Reset cell"
-                  className={cn(action, modified && 'text-primary hover:text-primary')}
-                  onClick={handleReset}
-                />
-              }
-            >
-              <RotateCcw aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent>{modified ? 'Reset modified cell' : 'Reset cell'}</TooltipContent>
-          </Tooltip>
-        )}
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <DropdownMenuTrigger
-                  render={<button type="button" aria-label="More cell actions" className={action} />}
-                />
-              }
-            >
-              <EllipsisVertical aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent>More cell actions</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent align="end" className="min-w-44">
-            <DropdownMenuItem onClick={copyLink}>Copy link to cell</DropdownMenuItem>
-            <DropdownMenuItem onClick={copyCell}>Copy cell</DropdownMenuItem>
-            {onToggleCode && (
-              <DropdownMenuItem onClick={onToggleCode}>{codeCollapsed ? 'Show code' : 'Hide code'}</DropdownMenuItem>
+          {...props}
+        >
+          <AnimatePresence mode="popLayout">
+            {status ? (
+              <m.span key={status} role="status" {...badgeMotion} className="px-1 font-mono text-xs text-foreground">
+                {status}
+              </m.span>
+            ) : (
+              editing && (
+                <m.span
+                  key="editing"
+                  {...badgeMotion}
+                  className="inline-flex items-center gap-1.5 rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary"
+                >
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+                  Editing
+                </m.span>
+              )
             )}
-            {onReset && <DropdownMenuSeparator />}
-            {onReset && <DropdownMenuItem onClick={handleReset}>Reset cell</DropdownMenuItem>}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </m.div>
+          </AnimatePresence>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label="Previous cell"
+                  className={action}
+                  onClick={() => focusAdjacentCell(-1)}
+                />
+              }
+            >
+              <ArrowUp aria-hidden="true" />
+            </TooltipTrigger>
+            <TooltipContent>Previous cell</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button type="button" aria-label="Next cell" className={action} onClick={() => focusAdjacentCell(1)} />
+              }
+            >
+              <ArrowDown aria-hidden="true" />
+            </TooltipTrigger>
+            <TooltipContent>Next cell</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              render={<button type="button" aria-label="Copy link to cell" className={action} onClick={copyLink} />}
+            >
+              <Link aria-hidden="true" />
+            </TooltipTrigger>
+            <TooltipContent>Copy link to cell</TooltipContent>
+          </Tooltip>
+          {onToggleCode && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={codeCollapsed ? 'Show code' : 'Hide code'}
+                    aria-expanded={!codeCollapsed}
+                    className={action}
+                    onClick={onToggleCode}
+                  />
+                }
+              >
+                {codeCollapsed ? <ChevronsUpDown aria-hidden="true" /> : <ChevronsDownUp aria-hidden="true" />}
+              </TooltipTrigger>
+              <TooltipContent>{codeCollapsed ? 'Show code' : 'Hide code'}</TooltipContent>
+            </Tooltip>
+          )}
+          {onEdit && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label="Edit cell"
+                    data-state={editing ? 'active' : 'inactive'}
+                    className={cn(
+                      action,
+                      'data-[state=active]:bg-primary/15 data-[state=active]:text-primary data-[state=active]:hover:bg-primary/20 data-[state=active]:hover:text-primary dark:data-[state=active]:hover:bg-primary/20',
+                    )}
+                    onClick={onEdit}
+                  />
+                }
+              >
+                <Pencil aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{editing ? 'Editing cell' : 'Edit cell'}</TooltipContent>
+            </Tooltip>
+          )}
+          {onReset && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label="Reset cell"
+                    className={cn(action, modified && 'text-primary hover:text-primary')}
+                    onClick={handleReset}
+                  />
+                }
+              >
+                <RotateCcw aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{modified ? 'Reset modified cell' : 'Reset cell'}</TooltipContent>
+            </Tooltip>
+          )}
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <DropdownMenuTrigger
+                    render={<button type="button" aria-label="More cell actions" className={action} />}
+                  />
+                }
+              >
+                <EllipsisVertical aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>More cell actions</TooltipContent>
+            </Tooltip>
+            <DropdownMenuContent align="end" className="min-w-44">
+              <DropdownMenuItem onClick={copyLink}>Copy link to cell</DropdownMenuItem>
+              <DropdownMenuItem onClick={copyCell}>Copy cell</DropdownMenuItem>
+              {onToggleCode && (
+                <DropdownMenuItem onClick={onToggleCode}>{codeCollapsed ? 'Show code' : 'Hide code'}</DropdownMenuItem>
+              )}
+              {onReset && <DropdownMenuSeparator />}
+              {onReset && <DropdownMenuItem onClick={handleReset}>Reset cell</DropdownMenuItem>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </m.div>
+      </TooltipProvider>
     </MotionProvider>
   );
 }

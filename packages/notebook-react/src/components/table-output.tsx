@@ -1,7 +1,8 @@
 import type { Table as TableDisplay, TableCell as Cell } from '@stopdividingbyfour/notebook-core';
 import { DataTable, type ColumnDef, type SortingFn } from '@stopdividingbyfour/ui/components/data-table';
-import { quickFade } from '@stopdividingbyfour/ui/lib/motion';
-import { cva } from '@stopdividingbyfour/ui/lib/utils';
+import { MotionProvider, quickFade } from '@stopdividingbyfour/ui/lib/motion';
+import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
+import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 import { ChevronRight } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import * as m from 'motion/react-m';
@@ -83,6 +84,7 @@ function Grid({ display }: { display: TableDisplay }) {
         sortUndefined: 'last',
         sortingFn: unitAwareSort,
         enableHiding: colIndex > 0,
+        meta: { align: colIndex > 0 ? 'right' : 'left' },
         cell: ({ row }) => {
           const cell = row.original[colIndex] ?? '';
           const cellTone = tone(cell);
@@ -117,7 +119,13 @@ export function TableOutput({ display }: { display: TableDisplay }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
 
-  if (!display.collapsed) return <Grid display={display} />;
+  if (!display.collapsed) {
+    return (
+      <div data-slot="table-output">
+        <Grid display={display} />
+      </div>
+    );
+  }
   if (!hydrated) {
     return (
       <details data-slot="table-output" className="border-t border-border pt-3">
@@ -131,35 +139,41 @@ export function TableOutput({ display }: { display: TableDisplay }) {
     );
   }
   return (
-    <div data-slot="table-output" className="border-t border-border pt-3">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((current) => !current)}
-        className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <m.span aria-hidden="true" animate={{ rotate: open ? 90 : 0 }} transition={quickFade} className="inline-flex">
-          <ChevronRight className="size-3.5" />
-        </m.span>
-        {display.caption}
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <m.div
-            id={panelId}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={quickFade}
-            className="overflow-hidden"
-          >
-            <div className="pt-3">
-              <Grid display={display} />
-            </div>
-          </m.div>
-        )}
-      </AnimatePresence>
-    </div>
+    <MotionProvider>
+      <div data-slot="table-output" className="border-t border-border pt-3">
+        <button
+          type="button"
+          data-state={open ? 'open' : 'closed'}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((current) => !current)}
+          className={cn(
+            'inline-flex cursor-pointer items-center gap-1.5 rounded font-mono text-xs text-muted-foreground transition-colors hover:text-foreground',
+            focusRing,
+          )}
+        >
+          <m.span aria-hidden="true" animate={{ rotate: open ? 90 : 0 }} transition={quickFade} className="inline-flex">
+            <ChevronRight className="size-3.5" />
+          </m.span>
+          {display.caption}
+        </button>
+        <AnimatePresence initial={false}>
+          {open && (
+            <m.div
+              id={panelId}
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={quickFade}
+              className="overflow-hidden"
+            >
+              <div className="pt-3">
+                <Grid display={display} />
+              </div>
+            </m.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionProvider>
   );
 }

@@ -1,4 +1,5 @@
 import { snappySpring } from '@stopdividingbyfour/ui/lib/motion';
+import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
 import { cn, cva, type VariantProps } from '@stopdividingbyfour/ui/lib/utils';
 import { Play } from 'lucide-react';
 import type { HTMLMotionProps } from 'motion/react';
@@ -111,11 +112,12 @@ export function RunButton({ className, ...props }: CellRunButtonProps) {
       transition={snappySpring}
       className={cn(
         'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/85 disabled:cursor-progress disabled:opacity-60',
+        focusRing,
         className,
       )}
       {...props}
     >
-      <Play className="ml-0.5 size-3.5 fill-current" />
+      <Play aria-hidden="true" className="ml-0.5 size-3.5 fill-current" />
     </m.button>
   );
 }

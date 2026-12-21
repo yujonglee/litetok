@@ -1,4 +1,6 @@
 ---
+import { buttonVariants } from '@stopdividingbyfour/ui/components/button';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { ArrowLeft, Copy, Link2 } from 'lucide-react';
 import Notebook from '../../layouts/Notebook.astro';
 import { estimateShare } from '../../lib/share-estimates';
@@ -66,7 +68,7 @@ const description = summary
         <button
           type="button"
           data-copy-url
-          class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-foreground/10"
         >
           <Link2 aria-hidden="true" className="size-3.5" />
           <span data-copy-label>Copy link</span>
@@ -81,6 +83,9 @@ const description = summary
 
   {share && summary ? (
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-5 sm:gap-6">
+      <h1 class="sr-only">
+        Shared token estimate for {summary.primary.name}: approximately {summary.primary.tokens.toLocaleString('en-US')} tokens
+      </h1>
       <section aria-label="Estimate summary" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div class="flex flex-col gap-1 rounded-xl border border-primary/35 bg-primary/[0.04] p-4 dark:bg-primary/[0.08]">
           <span class="text-xs font-medium text-muted-foreground">
@@ -126,7 +131,7 @@ const description = summary
           <button
             type="button"
             data-copy-text
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
           >
             <Copy aria-hidden="true" className="size-3.5" />
             <span data-copy-label>Copy text</span>
@@ -147,17 +152,20 @@ const description = summary
             <table class="w-full border-collapse text-left text-xs sm:text-sm">
               <thead>
                 <tr class="border-b border-divider text-xs text-muted-foreground">
-                  <th class="px-4 py-2 font-medium">Tokenizer</th>
-                  <th class="px-3 py-2 font-medium">Family</th>
-                  <th class="px-3 py-2 text-right font-medium">Tokens</th>
-                  <th class="px-4 py-2 text-right font-medium">Chars / tok</th>
+                  <th scope="col" class="px-4 py-2 font-medium">Tokenizer</th>
+                  <th scope="col" class="px-3 py-2 font-medium">Family</th>
+                  <th scope="col" class="px-3 py-2 text-right font-medium">Tokens</th>
+                  <th scope="col" class="px-4 py-2 text-right font-medium">Chars / tok</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-divider">
                 {summary.tokenizers.map((row) => {
                   const selected = row.name === summary.primary.name;
                   return (
-                    <tr class={selected ? 'bg-primary/[0.05] font-medium dark:bg-primary/[0.1]' : undefined}>
+                    <tr
+                      data-state={selected ? 'selected' : undefined}
+                      class:list={[selected && 'bg-primary/[0.05] font-medium dark:bg-primary/[0.1]']}
+                    >
                       <td class="px-4 py-2 font-mono text-xs text-foreground">
                         <span>{row.name}</span>
                         {selected && (
@@ -212,7 +220,7 @@ const description = summary
       </div>
       <a
         href={base}
-        class="mt-1 inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        class={cn(buttonVariants({ variant: 'default' }), 'mt-1 h-10 gap-2 rounded-full px-5')}
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
         <span>Open notebook</span>
@@ -221,35 +229,32 @@ const description = summary
   )}
 </Notebook>
 
-<script is:inline>
-  (() => {
-    const wire = () => {
-      const copyWithFeedback = (button, getText) => {
-        if (!button || button.dataset.wired) return;
-        button.dataset.wired = 'true';
-        const label = button.querySelector('[data-copy-label]');
-        const initial = label?.textContent || '';
-        let timer;
-        button.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(getText());
-            if (label) label.textContent = 'Copied';
-            clearTimeout(timer);
-            timer = setTimeout(() => {
-              if (label) label.textContent = initial;
-            }, 1600);
-          } catch {}
-        });
-      };
-
-      copyWithFeedback(document.querySelector('[data-copy-url]'), () => location.href);
-      copyWithFeedback(
-        document.querySelector('[data-copy-text]'),
-        () => document.querySelector('[data-shared-text]')?.textContent || '',
-      );
+<script>
+  const wire = () => {
+    const copyWithFeedback = (button: HTMLElement | null, getText: () => string) => {
+      if (!button || button.dataset.wired) return;
+      button.dataset.wired = 'true';
+      const label = button.querySelector<HTMLElement>('[data-copy-label]');
+      const initial = label?.textContent || '';
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(getText());
+          if (label) label.textContent = 'Copied';
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            if (label) label.textContent = initial;
+          }, 1600);
+        } catch {}
+      });
     };
 
-    wire();
-    document.addEventListener('astro:page-load', wire);
-  })();
+    copyWithFeedback(document.querySelector<HTMLElement>('[data-copy-url]'), () => location.href);
+    copyWithFeedback(
+      document.querySelector<HTMLElement>('[data-copy-text]'),
+      () => document.querySelector('[data-shared-text]')?.textContent || '',
+    );
+  };
+
+  document.addEventListener('astro:page-load', wire);
 </script>

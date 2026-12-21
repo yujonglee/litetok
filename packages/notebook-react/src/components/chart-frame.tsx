@@ -1,4 +1,5 @@
 import type { ChartScale } from '@stopdividingbyfour/notebook-core';
+import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
 import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 import type { ComponentProps, ReactNode } from 'react';
 
@@ -22,17 +23,23 @@ export interface ChartFrameProps extends Omit<ComponentProps<'figure'>, 'childre
 
 const legendItemClass = 'inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground sm:text-xs';
 
-const scaleButtonVariants = cva('cursor-pointer px-1.5 py-0.5 text-[10px] leading-tight transition-colors', {
-  variants: {
-    active: {
-      true: 'bg-muted font-medium text-foreground',
-      false: 'text-muted-foreground hover:text-foreground',
+const scaleButtonVariants = cva(
+  [
+    'cursor-pointer px-1.5 py-0.5 text-[10px] leading-tight transition-colors first:rounded-l-[3px] last:rounded-r-[3px] focus-visible:z-10',
+    focusRing,
+  ],
+  {
+    variants: {
+      active: {
+        true: 'bg-muted font-medium text-foreground',
+        false: 'text-muted-foreground hover:text-foreground',
+      },
+    },
+    defaultVariants: {
+      active: false,
     },
   },
-  defaultVariants: {
-    active: false,
-  },
-});
+);
 
 export function ChartFrame({
   title,
@@ -55,7 +62,7 @@ export function ChartFrame({
         <div
           role="group"
           aria-label={`Scale for ${title}`}
-          className="inline-flex overflow-hidden rounded border border-border static-export:hidden"
+          className="inline-flex rounded border border-border static-export:hidden"
         >
           {(['linear', 'log'] as const).map((option) => (
             <button

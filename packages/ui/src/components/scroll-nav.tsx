@@ -10,12 +10,10 @@ import {
   type ComponentProps,
   type MouseEvent,
   type ReactNode,
-  type Ref,
-  type RefCallback,
 } from "react"
 import { MotionProvider, snappySpring } from "../lib/motion"
 import { focusRing } from "../lib/styles"
-import { cn } from "../lib/utils"
+import { cn, mergeRefs } from "../lib/utils"
 
 type ScrollNavContextValue = {
   active: string | undefined
@@ -76,7 +74,7 @@ export function Root({
           data-slot="scroll-nav"
           layoutScroll
           className={cn(
-            "flex gap-1 scroll-px-1 overflow-x-auto rounded-full bg-toolbar p-1 text-sm font-medium whitespace-nowrap [scrollbar-width:none]",
+            "no-scrollbar flex gap-1 scroll-px-1 overflow-x-auto rounded-full bg-toolbar p-1 text-sm font-medium whitespace-nowrap",
             className
           )}
           {...props}
@@ -123,15 +121,6 @@ function isPlainClick(event: MouseEvent<HTMLAnchorElement>) {
   )
 }
 
-function mergeRefs<T>(...refs: Array<Ref<T> | undefined>): RefCallback<T> {
-  return (node) => {
-    for (const ref of refs) {
-      if (typeof ref === "function") ref(node)
-      else if (ref && "current" in ref) ref.current = node
-    }
-  }
-}
-
 export function Link({
   className,
   children,
@@ -146,6 +135,12 @@ export function Link({
   const isActive = active === value
   const resolvedHref = href ?? `#${encodeURIComponent(value)}`
   const linkRef = useRef<HTMLAnchorElement>(null)
+  const setLinkRef = useCallback(
+    (node: HTMLAnchorElement | null) => {
+      mergeRefs(linkRef, ref)(node)
+    },
+    [ref]
+  )
 
   useEffect(() => {
     if (isActive) revealActiveLink(linkRef.current)
@@ -170,13 +165,13 @@ export function Link({
       data-state={isActive ? "active" : "inactive"}
       href={resolvedHref}
       aria-current={isActive ? "location" : undefined}
-      ref={mergeRefs(linkRef, ref)}
+      ref={setLinkRef}
       onClick={handleClick}
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center rounded-full px-3 py-1.5 transition-colors",
         "data-[state=inactive]:hover:bg-foreground/10 data-[state=active]:text-primary",
         focusRing,
-        "focus-visible:-outline-offset-2",
+        "focus-visible:ring-inset",
         className
       )}
       {...props}
@@ -361,5 +356,5 @@ export function useScrollSpy({
     }
   }, [idsKey, offset, clearLock])
 
-  return { value, onValueChange: scrollTo, scrollTo }
+  return { value, onValueChange: scrollTo }
 }

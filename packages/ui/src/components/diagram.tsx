@@ -9,7 +9,6 @@ import {
   useContext,
   useId,
   type ComponentProps,
-  type ReactElement,
   type ReactNode,
 } from "react"
 import { easeOut, MotionProvider, useHydrated } from "../lib/motion"
@@ -68,6 +67,18 @@ const DEFAULT_TIMING: DiagramTiming = {
   start: 0.08,
   step: 0.22,
   contentOffset: 0.12,
+}
+
+type EdgeTone = "default" | "accent" | "muted"
+
+const EDGE_MARKER_FILLS: Record<EdgeTone, string> = {
+  default: "fill-border-strong",
+  accent: "fill-primary",
+  muted: "fill-border",
+}
+
+function edgeMarkerId(markerId: string, tone: EdgeTone): string {
+  return tone === "default" ? markerId : `${markerId}-${tone}`
 }
 
 export function layoutNodes(
@@ -302,28 +313,22 @@ export function Root({
           {...props}
         >
           <defs>
-            <marker
-              id={markerId}
-              viewBox="0 0 8 8"
-              refX="7"
-              refY="4"
-              markerWidth="8"
-              markerHeight="8"
-              orient="auto"
-            >
-              <path d="M0 0L8 4L0 8z" className="fill-border-strong" />
-            </marker>
-            <marker
-              id={`${markerId}-accent`}
-              viewBox="0 0 8 8"
-              refX="7"
-              refY="4"
-              markerWidth="8"
-              markerHeight="8"
-              orient="auto"
-            >
-              <path d="M0 0L8 4L0 8z" className="fill-primary" />
-            </marker>
+            {(Object.entries(EDGE_MARKER_FILLS) as [EdgeTone, string][]).map(
+              ([tone, fillClass]) => (
+                <marker
+                  key={tone}
+                  id={edgeMarkerId(markerId, tone)}
+                  viewBox="0 0 8 8"
+                  refX="7"
+                  refY="4"
+                  markerWidth="8"
+                  markerHeight="8"
+                  orient="auto"
+                >
+                  <path d="M0 0L8 4L0 8z" className={fillClass} />
+                </marker>
+              )
+            )}
           </defs>
           {children}
         </m.svg>
@@ -645,10 +650,9 @@ export function TextStack({
     }
     const currentY = lineIndex * lineHeight
     lineIndex += 1
-    if (isValidElement(child) && child.type === "text") {
-      const textEl = child as ReactElement<ComponentProps<"text">>
-      return cloneElement(textEl, {
-        y: textEl.props.y ?? currentY,
+    if (isValidElement<{ y?: number | string }>(child)) {
+      return cloneElement(child, {
+        y: child.props.y ?? currentY,
       })
     }
     return <text y={currentY}>{child}</text>
@@ -743,8 +747,9 @@ export function Edge({
 
   const geo = connectorGeometry(source, target)
   const resolvedDelay = delay ?? timing.start + source.index * timing.step
+  const resolvedTone: EdgeTone = tone ?? "default"
   const resolvedMarker =
-    markerEnd ?? `url(#${tone === "accent" ? `${markerId}-accent` : markerId})`
+    markerEnd ?? `url(#${edgeMarkerId(markerId, resolvedTone)})`
   const resolvedVariants = variants ?? {
     hidden: { pathLength: 0, opacity: 0 },
     visible: {
@@ -759,7 +764,8 @@ export function Edge({
       data-slot="diagram-edge"
       data-from={from}
       data-to={to}
-      data-tone={tone ?? "default"}
+      data-tone={resolvedTone}
+      data-line={line ?? "solid"}
       d={d ?? geo.d}
       className={cn(edgeVariants({ tone, line }), className)}
       strokeWidth="1.5"

@@ -6,6 +6,8 @@ import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@stopdividingbyfour/notebook-react/hotkeys';
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
 import { SectionMenu, type NotebookSection } from '@stopdividingbyfour/notebook-react/notebook';
+import { buttonVariants } from '@stopdividingbyfour/ui/components/button';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { Share } from '../components/notebook/Share';
 import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import { Share2, SquarePen, Star } from 'lucide-react';
@@ -138,7 +140,10 @@ const projectLinks = [
             ? (
               <a
                 href={base}
-                class="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-10 sm:gap-2 sm:px-3.5 sm:text-sm md:px-4"
+                class={cn(
+                  buttonVariants({ variant: 'default' }),
+                  'h-7 shrink-0 gap-1.5 rounded-full px-3 text-xs sm:h-10 sm:gap-2 sm:px-3.5 sm:text-sm md:px-4',
+                )}
               >
                 <SquarePen aria-hidden="true" className="size-3.5 shrink-0 sm:size-4" />
                 <span class="md:hidden">Notebook</span>

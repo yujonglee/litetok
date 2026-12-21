@@ -1,6 +1,6 @@
 import * as ScrollNav from '@stopdividingbyfour/ui/components/scroll-nav';
 import { iconSvg } from '@stopdividingbyfour/ui/lib/styles';
-import { cn } from '@stopdividingbyfour/ui/lib/utils';
+import { cn, mergeRefs } from '@stopdividingbyfour/ui/lib/utils';
 import { useRef, type ComponentProps } from 'react';
 
 const frameRadius = 'rounded-2xl sm:rounded-3xl';
@@ -54,7 +54,7 @@ export function Menu({ className, ...props }: ComponentProps<'nav'>) {
       data-slot="notebook-menu"
       className={cn(
         frameRadius,
-        'col-span-full row-start-2 flex gap-1 scroll-px-1 overflow-x-auto bg-toolbar p-1 text-[13px]/4 font-medium whitespace-nowrap [scrollbar-width:none] sm:text-sm',
+        'col-span-full row-start-2 flex gap-1 scroll-px-1 overflow-x-auto bg-toolbar p-1 text-[13px]/4 font-medium whitespace-nowrap no-scrollbar sm:text-sm',
         '[&_a]:relative [&_a]:rounded-full [&_a]:px-2.5 [&_a]:py-1 sm:[&_a]:px-3 sm:[&_a]:py-1.5 [&_a:focus-visible]:-outline-offset-2',
         '[&_a:not([aria-current]):hover]:bg-foreground/10 [&_a[aria-current=location]]:text-primary',
         className,
@@ -68,7 +68,7 @@ export type SectionMenuProps = Omit<ScrollNav.RootProps, 'value' | 'defaultValue
   sections: readonly NotebookSection[];
 };
 
-export function SectionMenu({ sections, className, ...props }: SectionMenuProps) {
+export function SectionMenu({ sections, className, ref, ...props }: SectionMenuProps) {
   const menuRef = useRef<HTMLElement>(null);
   const spy = ScrollNav.useScrollSpy({
     ids: sections.map(({ id }) => id),
@@ -80,7 +80,7 @@ export function SectionMenu({ sections, className, ...props }: SectionMenuProps)
 
   return (
     <ScrollNav.Root
-      ref={menuRef}
+      ref={mergeRefs(menuRef, ref)}
       data-slot="notebook-menu"
       aria-label="Notebook sections"
       className={cn(frameRadius, 'col-span-full row-start-2 text-[13px]/4 sm:text-sm', className)}

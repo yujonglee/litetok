@@ -38,8 +38,15 @@ test('cva composes with cn so user className overrides variant classes', () => {
 
 test('shared style primitives compose cleanly with cn', () => {
   const merged = cn(focusRing, disabledState, iconSvg, codeText, 'text-sm');
+  assert.match(merged, /\boutline-hidden\b/);
+  assert.match(merged, /focus-visible:border-primary/);
   assert.match(merged, /focus-visible:ring-primary\/50/);
+  assert.match(merged, /disabled:pointer-events-none/);
   assert.match(merged, /disabled:opacity-50/);
+  assert.match(merged, /aria-disabled:pointer-events-none/);
+  assert.match(merged, /aria-disabled:opacity-50/);
+  assert.match(merged, /data-disabled:pointer-events-none/);
+  assert.match(merged, /data-disabled:opacity-50/);
   assert.match(merged, /font-mono/);
   assert.match(merged, /\btext-sm\b/);
   assert.doesNotMatch(merged, /\btext-xs\b/);

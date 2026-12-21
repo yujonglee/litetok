@@ -14,11 +14,12 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@stopdividingbyfour/ui/components/dropdown-menu';
+import { Input } from '@stopdividingbyfour/ui/components/input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
-import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
+import { disabledState, focusRing } from '@stopdividingbyfour/ui/lib/styles';
 import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 import { useForm } from '@tanstack/react-form';
-import { Check, ChevronDown, CircleHelp, Globe, Link2, Lock, Settings } from 'lucide-react';
+import { Check, ChevronDown, Globe, Link2, Lock } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 
 export type ShareAccessLevel = 'restricted' | 'anyone';
@@ -171,7 +172,7 @@ export function NotebookShare({
       <DialogContent
         data-slot="notebook-share-modal"
         showCloseButton={false}
-        className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto rounded-2xl border border-border-strong bg-card p-6 shadow-xl ring-0 sm:max-w-[512px]"
+        className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto rounded-2xl border border-border-strong bg-card p-6 shadow-xl ring-0 sm:max-w-lg"
       >
         <div className="flex items-center justify-between gap-3">
           <DialogTitle className="truncate font-heading text-xl leading-snug font-medium text-foreground">
@@ -182,28 +183,6 @@ export function NotebookShare({
               ? 'Share a read-only snapshot of the current code cells.'
               : `Manage who can access ${notebookName} or copy a link to share this notebook.`}
           </DialogDescription>
-          {!createLink && (
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Share help"
-                className="rounded-full text-muted-foreground hover:text-foreground"
-              >
-                <CircleHelp aria-hidden="true" className="size-5" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Share settings"
-                className="rounded-full text-muted-foreground hover:text-foreground"
-              >
-                <Settings aria-hidden="true" className="size-5" />
-              </Button>
-            </div>
-          )}
         </div>
 
         <form
@@ -225,14 +204,14 @@ export function NotebookShare({
                     >
                       Add people, groups, spaces, and calendar events
                     </label>
-                    <input
+                    <Input
                       id={inviteInputId}
                       name={field.name}
                       type="text"
                       value={field.state.value}
                       onBlur={field.handleBlur}
                       onChange={(event) => field.handleChange(event.target.value)}
-                      className="h-12 w-full rounded-lg border border-border-strong bg-transparent px-3.5 text-sm text-foreground transition-colors focus:border-2 focus:border-primary focus:px-[13px] focus:outline-none"
+                      className="h-12 px-3.5 py-0 text-sm dark:bg-transparent"
                     />
                   </div>
                 )}
@@ -283,6 +262,7 @@ export function NotebookShare({
                                   className={cn(
                                     '-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-sm font-medium text-foreground transition-colors hover:bg-muted',
                                     focusRing,
+                                    disabledState,
                                   )}
                                 />
                               }
@@ -328,12 +308,12 @@ export function NotebookShare({
             </p>
           )}
           {link && (
-            <input
+            <Input
               readOnly
               aria-label="Share link"
               value={link}
               onFocus={(event) => event.target.select()}
-              className="min-w-0 rounded-lg border border-border px-3 py-2 text-sm"
+              className="h-auto border-border px-3 py-2 text-sm dark:bg-transparent"
             />
           )}
           <form.Subscribe selector={(state) => [state.values.access, state.isSubmitting] as const}>

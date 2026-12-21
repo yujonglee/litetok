@@ -4,10 +4,13 @@ import {
   DialogClose,
   DialogContent,
   DialogDescription,
+  DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from '@stopdividingbyfour/ui/components/dialog';
+import { RadioGroup, RadioGroupItem } from '@stopdividingbyfour/ui/components/radio-group';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
+import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { useForm } from '@tanstack/react-form';
 import { ArrowUpRight, Check, Copy, Link2, Pencil, Share2, X } from 'lucide-react';
@@ -55,6 +58,8 @@ export function Share({ worker, className }: { worker: string; className?: strin
   const [ogError, setOgError] = useState<string>();
   const ogUrlRef = useRef<string | undefined>(undefined);
   const textId = useId();
+  const errorId = useId();
+  const tokenizerLabelId = useId();
 
   const form = useForm({
     defaultValues: {
@@ -223,14 +228,14 @@ export function Share({ worker, className }: { worker: string; className?: strin
         className="max-h-[calc(100dvh-2rem)] gap-4 overflow-x-hidden overflow-y-auto rounded-2xl border border-border-strong bg-card p-5 shadow-xl ring-0 sm:max-w-[520px] sm:p-6"
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
+          <DialogHeader className="gap-1">
             <DialogTitle className="font-heading text-lg leading-snug font-medium text-foreground">
               Share token estimate
             </DialogTitle>
             <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
               Creates a public link with your text and estimates across tokenizers.
             </DialogDescription>
-          </div>
+          </DialogHeader>
           <DialogClose
             render={
               <Button
@@ -256,36 +261,30 @@ export function Share({ worker, className }: { worker: string; className?: strin
         >
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Tokenizer</span>
+              <span id={tokenizerLabelId} className="text-xs font-medium text-muted-foreground">
+                Tokenizer
+              </span>
               <form.Field name="tokenizer">
                 {(field) => (
-                  <div
-                    role="radiogroup"
-                    aria-label="Primary tokenizer"
-                    className="inline-flex flex-wrap items-center gap-1 rounded-full bg-toolbar p-1"
+                  <RadioGroup
+                    aria-labelledby={tokenizerLabelId}
+                    value={field.state.value}
+                    onValueChange={(value) => {
+                      if (typeof value === 'string') field.handleChange(value);
+                    }}
+                    onBlur={field.handleBlur}
+                    className="inline-flex w-auto flex-wrap items-center gap-1 rounded-full bg-toolbar p-1"
                   >
-                    {TOKENIZER_LIST.map((name) => {
-                      const selected = name === field.state.value;
-                      return (
-                        <button
-                          key={name}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          onClick={() => field.handleChange(name)}
-                          onBlur={field.handleBlur}
-                          className={cn(
-                            'cursor-pointer rounded-full px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
-                            selected
-                              ? 'bg-card font-medium text-foreground shadow-xs'
-                              : 'text-muted-foreground hover:text-foreground',
-                          )}
-                        >
-                          {name}
-                        </button>
-                      );
-                    })}
-                  </div>
+                    {TOKENIZER_LIST.map((name) => (
+                      <RadioGroupItem
+                        key={name}
+                        value={name}
+                        className="aspect-auto size-auto cursor-pointer rounded-full border-transparent bg-transparent px-2.5 py-1 font-mono text-xs text-muted-foreground after:hidden hover:text-foreground data-checked:border-transparent data-checked:bg-card data-checked:font-medium data-checked:text-foreground data-checked:shadow-xs dark:bg-transparent dark:data-checked:bg-card"
+                      >
+                        {name}
+                      </RadioGroupItem>
+                    ))}
+                  </RadioGroup>
                 )}
               </form.Field>
             </div>
@@ -325,14 +324,18 @@ export function Share({ worker, className }: { worker: string; className?: strin
                     {chars.toLocaleString('en-US')} chars · {bytes.toLocaleString('en-US')} B
                   </span>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="xs"
+                  aria-expanded={showEditor}
+                  aria-controls={textId}
                   onClick={() => setEditingText((prev) => !prev)}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                  className="shrink-0 text-muted-foreground hover:bg-card hover:text-foreground"
                 >
                   <Pencil aria-hidden="true" className="size-3" />
                   <span>{showEditor ? 'Done' : 'Edit'}</span>
-                </button>
+                </Button>
               </div>
 
               {showEditor && (
@@ -357,11 +360,15 @@ export function Share({ worker, className }: { worker: string; className?: strin
                           onBlur={field.handleBlur}
                           onChange={(event) => field.handleChange(event.target.value)}
                           aria-invalid={Boolean(fieldError)}
+                          aria-describedby={fieldError ? errorId : undefined}
                           placeholder="Paste text or code to estimate and share…"
-                          className="w-full resize-y rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 font-mono text-xs leading-5 text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none aria-invalid:border-destructive"
+                          className={cn(
+                            'w-full resize-y rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 font-mono text-xs leading-5 text-foreground placeholder:text-muted-foreground/70 focus:border-primary aria-invalid:border-destructive',
+                            focusRing,
+                          )}
                         />
                         {fieldError && (
-                          <p role="alert" className="text-xs text-destructive">
+                          <p id={errorId} role="alert" className="text-xs text-destructive">
                             {fieldError}
                           </p>
                         )}
@@ -396,14 +403,15 @@ export function Share({ worker, className }: { worker: string; className?: strin
                 )}
                 {copied ? 'Copied' : 'Copy'}
               </Button>
-              <a
-                href={activeShareUrl}
-                onClick={() => setShareDialogOpen(false)}
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              <Button
+                render={<a href={activeShareUrl} onClick={() => setShareDialogOpen(false)} />}
+                nativeButton={false}
+                size="sm"
+                className="h-8 shrink-0 gap-1 rounded-lg px-3 text-xs"
               >
                 Open
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
-              </a>
+              </Button>
             </div>
           ) : (
             <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>

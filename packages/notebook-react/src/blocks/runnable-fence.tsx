@@ -1,6 +1,6 @@
 import type { AnyDisplayRegistry } from '../components/registry.tsx';
 import { CodeCell, type CodeCellProps } from './code-cell.tsx';
-import { RunnableCode, type RunnableProps } from './runnable-code.tsx';
+import { RunnableCode, type RunnableCodeProps, type RunnableProps } from './runnable-code.tsx';
 
 export { Outputs } from '../components/outputs.tsx';
 
@@ -15,7 +15,7 @@ export function bindKernel(loadKernel: RunnableProps['loadKernel'], options?: Bi
     CodeCell: (props: Omit<CodeCellProps, 'loadKernel'>) => (
       <CodeCell registry={options?.registry} {...props} loadKernel={loadKernel} />
     ),
-    RunnableCode: (props: Omit<RunnableProps, 'loadKernel'>) => (
+    RunnableCode: (props: Omit<RunnableCodeProps, 'loadKernel'>) => (
       <RunnableCode registry={options?.registry} {...props} loadKernel={loadKernel} />
     ),
   };
