@@ -2,7 +2,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@stopdividingbyfour/ui/
 import * as ScrollNav from '@stopdividingbyfour/ui/components/scroll-nav';
 import { focusRing, iconSvg } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
-import { ListTree } from 'lucide-react';
+import { ChevronDown, ListTree } from 'lucide-react';
 import { useRef, useState, type ComponentProps } from 'react';
 
 const frameRadius = 'rounded-2xl sm:rounded-3xl';
@@ -71,54 +71,51 @@ export type SectionMenuProps = Omit<ScrollNav.RootProps, 'value' | 'defaultValue
   sections: readonly NotebookSection[];
 };
 
-function Contents({ sections, current }: Pick<SectionMenuProps, 'sections'> & { current: string | undefined }) {
+function SectionTopics({ section, current }: { section: NotebookSection; current: string | undefined }) {
   const [open, setOpen] = useState(false);
   const currentLink = useRef<HTMLAnchorElement>(null);
+  const topics = section.topics ?? [];
+  const activeTopic = topics.find((topic) => topic.id === current);
 
-  function link({ id, label }: NotebookLink) {
-    return (
-      <a
-        ref={id === current ? currentLink : undefined}
-        href={`#${encodeURIComponent(id)}`}
-        aria-current={id === current ? 'location' : undefined}
-        onClick={() => setOpen(false)}
-        className="block rounded-md px-2.5 py-1.5 leading-5 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-[current=location]:bg-primary/15 aria-[current=location]:text-primary"
-      >
-        {label}
-      </a>
-    );
-  }
+  if (topics.length === 0) return null;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        aria-label={activeTopic ? `${section.label}: ${activeTopic.label}` : `${section.label} topics`}
         className={cn(
-          'flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-2.5 text-sm font-medium hover:bg-foreground/10 data-popup-open:bg-primary/15 data-popup-open:text-primary sm:px-3',
+          'group flex max-w-52 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[13px]/4 font-medium hover:bg-foreground/10 data-popup-open:bg-primary/15 data-popup-open:text-primary sm:max-w-64 sm:px-3 sm:text-sm',
+          activeTopic ? 'text-foreground' : 'text-muted-foreground',
           focusRing,
           'focus-visible:ring-inset',
         )}
       >
-        <ListTree className="size-4" aria-hidden="true" />
-        <span className="max-sm:sr-only">Contents</span>
+        <ListTree className="size-4 shrink-0 sm:hidden" aria-hidden="true" />
+        <span className="truncate max-sm:sr-only">{activeTopic?.label ?? 'Topics'}</span>
+        <ChevronDown
+          className="size-3.5 shrink-0 opacity-70 transition-transform duration-150 group-data-popup-open:rotate-180 max-sm:hidden"
+          aria-hidden="true"
+        />
       </PopoverTrigger>
       <PopoverContent
         align="end"
         initialFocus={currentLink}
-        aria-label="Contents"
-        className="w-80 max-w-[calc(100vw-2rem)] p-1.5"
+        aria-label={`${section.label} topics`}
+        className="w-72 max-w-[calc(100vw-2rem)] p-1.5"
       >
-        <nav aria-label="Table of contents">
-          <ul className="space-y-1 text-sm font-semibold">
-            {sections.map((section) => (
-              <li key={section.id}>
-                {link(section)}
-                {section.topics?.length ? (
-                  <ul className="ml-3 border-l border-divider pl-1.5 text-[13px] font-normal text-muted-foreground">
-                    {section.topics.map((topic) => (
-                      <li key={topic.id}>{link(topic)}</li>
-                    ))}
-                  </ul>
-                ) : null}
+        <nav aria-label={`${section.label} topics`}>
+          <ul className="space-y-0.5 text-[13px] font-medium text-muted-foreground">
+            {topics.map((topic) => (
+              <li key={topic.id}>
+                <a
+                  ref={topic.id === current ? currentLink : undefined}
+                  href={`#${encodeURIComponent(topic.id)}`}
+                  aria-current={topic.id === current ? 'location' : undefined}
+                  onClick={() => setOpen(false)}
+                  className="block rounded-md px-2.5 py-1.5 leading-5 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-[current=location]:bg-primary/15 aria-[current=location]:text-primary"
+                >
+                  {topic.label}
+                </a>
               </li>
             ))}
           </ul>
@@ -138,6 +135,7 @@ export function SectionMenu({ sections, className, ...props }: SectionMenuProps)
     getContent: (container) => container.querySelector('[data-slot="notebook-content"]'),
   });
   const active = sections.find(({ id, topics }) => id === spy.value || topics?.some((topic) => topic.id === spy.value));
+  const activeSection = active ?? sections[0];
 
   return (
     <div className={cn(frameRadius, 'col-span-full row-start-2 flex min-w-0 items-stretch bg-toolbar p-1', className)}>
@@ -156,8 +154,12 @@ export function SectionMenu({ sections, className, ...props }: SectionMenuProps)
           </ScrollNav.Link>
         ))}
       </ScrollNav.Root>
-      <span aria-hidden="true" className="mx-1 my-1 w-px shrink-0 bg-border" />
-      <Contents sections={sections} current={spy.value} />
+      {activeSection?.topics?.length ? (
+        <>
+          <span aria-hidden="true" className="mx-1 my-1 w-px shrink-0 bg-border" />
+          <SectionTopics section={activeSection} current={spy.value} />
+        </>
+      ) : null}
     </div>
   );
 }
