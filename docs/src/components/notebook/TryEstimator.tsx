@@ -1,4 +1,6 @@
 import { Button } from '@stopdividingbyfour/ui/components/button';
+import { RadioGroup, RadioGroupItem } from '@stopdividingbyfour/ui/components/radio-group';
+import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { Share2 } from 'lucide-react';
 import { useId, useRef, useSyncExternalStore } from 'react';
@@ -63,7 +65,8 @@ export function TryEstimator() {
                 type="button"
                 onClick={() => setEstimatorText(preset.text, true)}
                 className={cn(
-                  'cursor-pointer rounded-full px-2.5 py-0.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+                  'cursor-pointer rounded-full border border-transparent px-2.5 py-0.5 text-xs transition-colors',
+                  focusRing,
                   active
                     ? 'bg-card font-medium text-foreground shadow-xs'
                     : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
@@ -80,39 +83,34 @@ export function TryEstimator() {
                 setEstimatorText('', true);
                 textareaRef.current?.focus();
               }}
-              className="cursor-pointer rounded-full px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+              className={cn(
+                'cursor-pointer rounded-full border border-transparent px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground',
+                focusRing,
+              )}
             >
               Clear
             </button>
           )}
         </div>
 
-        <div
-          role="radiogroup"
+        <RadioGroup
           aria-label="Primary tokenizer"
-          className="inline-flex flex-wrap items-center gap-1 rounded-full bg-surface/80 p-0.5 dark:bg-surface/60"
+          value={draft.tokenizer}
+          onValueChange={(value) => {
+            if (typeof value === 'string') setEstimatorTokenizer(value);
+          }}
+          className="inline-flex w-auto flex-wrap items-center gap-1 rounded-full bg-surface/80 p-0.5 dark:bg-surface/60"
         >
-          {TOKENIZER_LIST.map((name) => {
-            const selected = name === draft.tokenizer;
-            return (
-              <button
-                key={name}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => setEstimatorTokenizer(name)}
-                className={cn(
-                  'cursor-pointer rounded-full px-2.5 py-0.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
-                  selected
-                    ? 'bg-card font-medium text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {name}
-              </button>
-            );
-          })}
-        </div>
+          {TOKENIZER_LIST.map((name) => (
+            <RadioGroupItem
+              key={name}
+              value={name}
+              className="aspect-auto size-auto cursor-pointer rounded-full border-transparent bg-transparent px-2.5 py-0.5 font-mono text-xs text-muted-foreground after:hidden hover:text-foreground data-checked:border-transparent data-checked:bg-card data-checked:font-medium data-checked:text-foreground data-checked:shadow-xs dark:bg-transparent dark:data-checked:bg-card"
+            >
+              {name}
+            </RadioGroupItem>
+          ))}
+        </RadioGroup>
       </div>
 
       <div className="bg-surface/40 dark:bg-surface/30">
