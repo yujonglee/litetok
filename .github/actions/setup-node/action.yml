@@ -1,0 +1,70 @@
+name: Setup Node
+description: Install pinned Node, optional npm/pnpm versions, and optionally restore the pnpm store cache and install dependencies.
+
+inputs:
+  node-version:
+    description: Node.js version to install.
+    required: true
+  npm-version:
+    description: Optional global npm version to install.
+    required: false
+    default: ''
+  pnpm-version:
+    description: Optional global pnpm version to install.
+    required: false
+    default: ''
+  pnpm-install:
+    description: Run pnpm install --frozen-lockfile --ignore-scripts after setting up pnpm.
+    required: false
+    default: 'false'
+  pnpm-filter:
+    description: Optional --filter argument passed to pnpm install.
+    required: false
+    default: ''
+  pnpm-prod:
+    description: Pass --prod to pnpm install.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: ${{ inputs.node-version }}
+        package-manager-cache: false
+    - if: inputs.npm-version != ''
+      shell: bash
+      env:
+        NPM_VERSION: ${{ inputs.npm-version }}
+      run: npm install --global "npm@$NPM_VERSION" --ignore-scripts
+    - if: inputs.pnpm-version != ''
+      shell: bash
+      env:
+        PNPM_VERSION: ${{ inputs.pnpm-version }}
+      run: npm install --global "pnpm@$PNPM_VERSION" --ignore-scripts
+    - if: inputs.pnpm-version != '' && inputs.pnpm-install == 'true'
+      id: pnpm-store
+      shell: bash
+      run: echo "dir=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+    - if: inputs.pnpm-version != '' && inputs.pnpm-install == 'true'
+      uses: actions/cache@v6
+      with:
+        path: ${{ steps.pnpm-store.outputs.dir }}
+        key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: |
+          pnpm-${{ runner.os }}-${{ runner.arch }}-
+    - if: inputs.pnpm-version != '' && inputs.pnpm-install == 'true'
+      shell: bash
+      env:
+        PNPM_FILTER: ${{ inputs.pnpm-filter }}
+        PNPM_PROD: ${{ inputs.pnpm-prod }}
+      run: |
+        args=(--frozen-lockfile --ignore-scripts)
+        if [ "$PNPM_PROD" = "true" ]; then
+          args+=(--prod)
+        fi
+        if [ -n "$PNPM_FILTER" ]; then
+          args+=(--filter "$PNPM_FILTER")
+        fi
+        pnpm install "${args[@]}"

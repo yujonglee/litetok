@@ -24,23 +24,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: nrwl/nx-set-shas@v5
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01
-        with:
-          version: '2026.11.14'
-      - id: pnpm-store
-        run: echo "dir=$(mise exec -- pnpm store path)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        with:
-          path: ${{ steps.pnpm-store.outputs.dir }}
-          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-${{ runner.os }}-${{ runner.arch }}-
-      - run: mise exec -- pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-workspace
       - id: affected
         env:
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "${NX_BASE:-}" ] || [ "$NX_BASE" = "${NX_HEAD:-}" ] || ! git diff --quiet "$NX_BASE" "$NX_HEAD" -- .github/workflows/doc.yaml; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "${NX_BASE:-}" ] || [ "$NX_BASE" = "${NX_HEAD:-}" ] || ! git diff --quiet "$NX_BASE" "$NX_HEAD" -- .github/actions .github/workflows/doc.yaml; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -56,15 +45,11 @@ jobs:
           cmd-format: mise exec -- {0}
           shared-key: docs-wasm
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Restore Nx cache
-        if: steps.affected.outputs.run == 'true'
-        uses: actions/cache/restore@v6
+      - if: steps.affected.outputs.run == 'true'
+        uses: ./.github/actions/nx-cache-restore
         with:
-          path: .nx/cache
-          key: nx-docs-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
-          restore-keys: |
-            nx-docs-${{ runner.os }}-${{ runner.arch }}-
-            nx-workspace-${{ runner.os }}-${{ runner.arch }}-
+          scope: docs
+          fallback-scope: workspace
       - name: Lint, typecheck, and test docs before deployment
         if: github.event_name != 'pull_request' && steps.affected.outputs.run == 'true'
         run: mise exec -- pnpm nx run-many -t lint typecheck test -p tag:scope:docs --output-style=static
@@ -93,19 +78,10 @@ jobs:
         if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
         with:
           path: pages
-      - name: Prune stale Nx cache entries
-        if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
-        run: |
-          if [ -d .nx/cache ]; then
-            find .nx/cache -type f -mtime +7 -delete
-            find .nx/cache -mindepth 1 -type d -empty -delete
-          fi
-      - name: Save Nx cache
-        if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
-        uses: actions/cache/save@v6
+      - if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
+        uses: ./.github/actions/nx-cache-save
         with:
-          path: .nx/cache
-          key: nx-docs-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          scope: docs
 
   deploy:
     needs: build

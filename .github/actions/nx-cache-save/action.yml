@@ -1,0 +1,21 @@
+name: Save Nx cache
+description: Prune stale .nx/cache entries and save .nx/cache to GitHub Actions cache.
+
+inputs:
+  scope:
+    description: Cache key scope (for example, workspace or docs).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        if [ -d .nx/cache ]; then
+          find .nx/cache -type f -mtime +7 -delete
+          find .nx/cache -mindepth 1 -type d -empty -delete
+        fi
+    - uses: actions/cache/save@v6
+      with:
+        path: .nx/cache
+        key: nx-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}

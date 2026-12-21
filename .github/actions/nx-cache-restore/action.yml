@@ -1,0 +1,22 @@
+name: Restore Nx cache
+description: Restore .nx/cache from GitHub Actions cache.
+
+inputs:
+  scope:
+    description: Primary cache key scope (for example, workspace or docs).
+    required: true
+  fallback-scope:
+    description: Optional secondary cache key scope to fall back to on miss.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/restore@v6
+      with:
+        path: .nx/cache
+        key: nx-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+        restore-keys: |
+          nx-${{ inputs.scope }}-${{ runner.os }}-${{ runner.arch }}-
+          ${{ inputs.fallback-scope != '' && format('nx-{0}-{1}-{2}-', inputs.fallback-scope, runner.os, runner.arch) || '' }}
