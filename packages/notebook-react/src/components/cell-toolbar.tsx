@@ -1,13 +1,13 @@
-import { buttonVariants } from '@litetok/ui/components/button';
+import { buttonVariants } from '@stopdividingbyfour/ui/components/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@litetok/ui/components/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@litetok/ui/components/tooltip';
-import { cn } from '@litetok/ui/lib/utils';
+} from '@stopdividingbyfour/ui/components/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import {
   ArrowDown,
   ArrowUp,
@@ -22,7 +22,7 @@ import { AnimatePresence, type HTMLMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useRef, useState } from 'react';
 import { useCopyToClipboard, useTimeout } from 'usehooks-ts';
-import { MotionProvider, quickFade, snappySpring } from '@litetok/ui/lib/motion';
+import { MotionProvider, quickFade, snappySpring } from '@stopdividingbyfour/ui/lib/motion';
 
 export type CellToolbarProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
   copyText?: string;

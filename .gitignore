@@ -1,9 +1,9 @@
 target/
 __pycache__/
 *.pyc
-crates/litetok-train/cache/
-bindings/python/litetok/*.so
-bindings/python/litetok/*.pyd
+crates/stopdividingbyfour-train/cache/
+bindings/python/stopdividingbyfour/*.so
+bindings/python/stopdividingbyfour/*.pyd
 .ruff_cache/
 
 /.venv/

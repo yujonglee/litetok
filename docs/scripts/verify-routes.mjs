@@ -51,7 +51,7 @@ if (exportDir) {
     `PAGES_OUT (${exportDir}) must not point to or contain the workspace or docs directory`,
   );
 }
-const outDir = exportDir ?? (await mkdtemp(join(tmpdir(), 'litetok-pages-')));
+const outDir = exportDir ?? (await mkdtemp(join(tmpdir(), 'stopdividingbyfour-pages-')));
 
 try {
   const assetsSrc = join(docsDir, '.cloudflare/output/v1/workers/default/assets', base.replace(/^\//, ''));

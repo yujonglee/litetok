@@ -29,7 +29,7 @@ counts from its `tokenizer.json`), reached 7.32% MAPE averaged over 25 tokenizer
 the shipped tokenizers it scored 6.00% / 8.51% against 5.52% / 7.34% for the specialized models,
 and the model was about 380 KB plus Python-side profile compilation. Loss, depth, regularization
 and target sweeps (relative vs log-ratio RMSE, MAE, Huber; depth 4–8; 600–6,000 trees) moved
-held-out error by at most a few tenths of a point, within the per-tokenizer spread. litetok
+held-out error by at most a few tenths of a point, within the per-tokenizer spread. stopdividingbyfour
 trains one specialized model per tokenizer instead.
 
 ## Exact labels from tokenizer files
@@ -44,4 +44,4 @@ provider calls, which is what the `huggingface` registry source relies on.
 Anthropic, Gemini, Bedrock, Cohere, xAI and BytePlus expose counting endpoints for requests, not
 local tokenizer files. Their totals include message framing and can change server-side. They need
 a request-level estimator trained on versioned request totals, which is out of scope for
-tokenizer-level litetok.
+tokenizer-level stopdividingbyfour.

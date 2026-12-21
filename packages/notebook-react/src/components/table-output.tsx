@@ -1,7 +1,7 @@
-import type { Table as TableDisplay, TableCell as Cell } from '@litetok/notebook-core';
-import { DataTable, type ColumnDef, type SortingFn } from '@litetok/ui/components/data-table';
-import { quickFade } from '@litetok/ui/lib/motion';
-import { cva } from '@litetok/ui/lib/utils';
+import type { Table as TableDisplay, TableCell as Cell } from '@stopdividingbyfour/notebook-core';
+import { DataTable, type ColumnDef, type SortingFn } from '@stopdividingbyfour/ui/components/data-table';
+import { quickFade } from '@stopdividingbyfour/ui/lib/motion';
+import { cva } from '@stopdividingbyfour/ui/lib/utils';
 import { ChevronRight } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import * as m from 'motion/react-m';

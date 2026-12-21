@@ -11,11 +11,11 @@
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@litetok/ui/components",
-    "utils": "@litetok/ui/lib/utils",
-    "hooks": "@litetok/ui/hooks",
-    "lib": "@litetok/ui/lib",
-    "ui": "@litetok/ui/components"
+    "components": "@stopdividingbyfour/ui/components",
+    "utils": "@stopdividingbyfour/ui/lib/utils",
+    "hooks": "@stopdividingbyfour/ui/hooks",
+    "lib": "@stopdividingbyfour/ui/lib",
+    "ui": "@stopdividingbyfour/ui/components"
   },
   "rtl": false,
   "menuColor": "default",

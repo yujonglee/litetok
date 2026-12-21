@@ -14,7 +14,7 @@ import { z } from 'zod'
 import { CargoMetadataSchema, metadata, type CargoMetadata, type CargoPackage } from './lib/cargo.mts'
 import type { CrateNxMetadata, ReleaseTag } from './lib/tags.mts'
 
-export const name = 'litetok-cargo'
+export const name = 'stopdividingbyfour-cargo'
 
 export interface CargoPluginOptions {
   testTargetName?: string
@@ -58,7 +58,7 @@ function getCachedMetadata(workspaceRoot: string, manifestFiles: readonly string
   if (mem && mem.hash === hash) return mem.data
 
   const useDiskCache = process.env.NX_CACHE_PROJECT_GRAPH !== 'false'
-  const cachePath = join(workspaceRoot, '.nx/workspace-data/litetok-cargo-metadata.json')
+  const cachePath = join(workspaceRoot, '.nx/workspace-data/stopdividingbyfour-cargo-metadata.json')
 
   if (useDiskCache && existsSync(cachePath)) {
     try {
@@ -94,7 +94,7 @@ function tagsForCrate(pkg: CargoPackage, nxMeta: CrateNxMetadata): string[] {
 }
 
 function needsPythonRuntime(pkg: CargoPackage): boolean {
-  return pkg.dependencies.some((dep) => dep.name === 'pyo3' || dep.name === 'litetok-pyo3')
+  return pkg.dependencies.some((dep) => dep.name === 'pyo3' || dep.name === 'stopdividingbyfour-pyo3')
 }
 
 function hasTests(pkg: CargoPackage): boolean {

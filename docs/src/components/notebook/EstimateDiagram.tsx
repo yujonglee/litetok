@@ -1,4 +1,4 @@
-import * as Diagram from '@litetok/notebook-react/diagram';
+import * as Diagram from '@stopdividingbyfour/notebook-react/diagram';
 import * as m from 'motion/react-m';
 
 export type EstimateDiagramProps = {

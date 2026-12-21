@@ -1,5 +1,9 @@
-import type { BarChart as BarChartDisplay, ChartScale, LineChart as LineChartDisplay } from '@litetok/notebook-core';
-import type { ChartConfig } from '@litetok/ui/components/chart';
+import type {
+  BarChart as BarChartDisplay,
+  ChartScale,
+  LineChart as LineChartDisplay,
+} from '@stopdividingbyfour/notebook-core';
+import type { ChartConfig } from '@stopdividingbyfour/ui/components/chart';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useIsClient, useMediaQuery } from 'usehooks-ts';
 import { ChartFrame } from './chart-frame.tsx';

@@ -1,8 +1,8 @@
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
-import { codeText } from '@litetok/ui/lib/styles';
-import { cn } from '@litetok/ui/lib/utils';
+import { codeText } from '@stopdividingbyfour/ui/lib/styles';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { createTheme } from '@uiw/codemirror-themes';
 import ReactCodeMirror from '@uiw/react-codemirror';
 

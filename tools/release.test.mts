@@ -33,7 +33,7 @@ import { plan } from '../.github/scripts/plan.mts'
 import { pendingTarballs } from '../.github/scripts/publish.mts'
 
 function checkout(t: TestContext) {
-  const dir = mkdtempSync(join(tmpdir(), 'litetok-test-'))
+  const dir = mkdtempSync(join(tmpdir(), 'stopdividingbyfour-test-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   execFileSync('git', ['clone', '--quiet', '--local', '--no-hardlinks', '.', dir])
   symlinkSync(resolve('node_modules'), join(dir, 'node_modules'), 'junction')
@@ -180,7 +180,7 @@ test('publish scripts and tools/lib only import one-way, Node, and production de
 })
 
 test('npm retries verify the whole batch and keep the main tarball last', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'litetok-npm-'))
+  const dir = mkdtempSync(join(tmpdir(), 'stopdividingbyfour-npm-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const version = Version.parse('1.2.3')
   const archive = (name: string) => join(dir, name + '-' + version + '.tgz')
@@ -238,7 +238,7 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
 })
 
 test('crates.io sparse index paths follow the crate name', () => {
-  assert.equal(crateIndexUrl('litetok'), 'https://index.crates.io/li/te/litetok')
+  assert.equal(crateIndexUrl('stopdividingbyfour'), 'https://index.crates.io/st/op/stopdividingbyfour')
   assert.equal(crateIndexUrl('example-core'), 'https://index.crates.io/ex/am/example-core')
   assert.equal(crateIndexUrl('a'), 'https://index.crates.io/1/a')
   assert.equal(crateIndexUrl('ab'), 'https://index.crates.io/2/ab')
@@ -304,7 +304,8 @@ test('writing updates Cargo and Node versions without changing pnpm dependencies
   }
   const afterLock = parse(read('Cargo.lock')) as unknown as CargoLock
   const versions = new Map(afterLock.package.filter((p) => !p.source).map((p) => [p.name, p.version]))
-  for (const name of ['litetok-node', 'litetok-python', 'litetok-wasm']) assert.equal(versions.get(name), next)
+  for (const name of ['stopdividingbyfour-node', 'stopdividingbyfour-python', 'stopdividingbyfour-wasm'])
+    assert.equal(versions.get(name), next)
   const external = (lock: CargoLock) => lock.package.filter((p) => p.source)
   assert.deepEqual(external(afterLock), external(before))
   assert.equal(read('pnpm-lock.yaml'), pnpmLock)
@@ -343,7 +344,7 @@ test('invalid release requests and uncommitted version edits cannot be written o
 })
 
 test('the release planner passes the same tool versions to hosted and container builds', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'litetok-plan-'))
+  const dir = mkdtempSync(join(tmpdir(), 'stopdividingbyfour-plan-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const output = join(dir, 'output')
   execFileSync(process.execPath, ['.github/scripts/plan.mts'], {

@@ -1,11 +1,11 @@
 # Trainer and benchmark output: collapsed in GitHub diffs and left out of language statistics.
-crates/litetok-registry/tokenizers/generated/** linguist-generated
-crates/litetok-registry/tokenizers/*/generated/** linguist-generated
+crates/stopdividingbyfour-registry/tokenizers/generated/** linguist-generated
+crates/stopdividingbyfour-registry/tokenizers/*/generated/** linguist-generated
 docs/data/bench.json linguist-generated
 
-crates/litetok-train/data/corpus/*.jsonl text eol=lf
-crates/litetok-train/data/fixtures.jsonl text eol=lf
-crates/litetok-train/data/labels/*.json linguist-generated text eol=lf
+crates/stopdividingbyfour-train/data/corpus/*.jsonl text eol=lf
+crates/stopdividingbyfour-train/data/fixtures.jsonl text eol=lf
+crates/stopdividingbyfour-train/data/labels/*.json linguist-generated text eol=lf
 
 # Keep checkouts consistent with Oxfmt on every platform.
 *.js text eol=lf

@@ -1,0 +1,10 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "stopdividingbyfour-bench",
+  "projectType": "application",
+  "targets": {
+    "bench": { "command": "cargo run --locked --release -p stopdividingbyfour-bench -- --rounds 3" },
+    "criterion": { "command": "cargo bench-regressions --" },
+    "codspeed": { "command": "cargo codspeed-build && codspeed run -m simulation,memory -- cargo codspeed run -p stopdividingbyfour-bench --bench api --bench count" }
+  }
+}

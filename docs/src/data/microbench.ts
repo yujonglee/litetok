@@ -1,4 +1,4 @@
-import type { Series } from '@litetok/notebook-core';
+import type { Series } from '@stopdividingbyfour/notebook-core';
 import snapshot from '../../data/microbench.json';
 import { groupBenchmarks } from '../microbench.mjs';
 

@@ -4,8 +4,14 @@ import { resolve } from 'node:path';
 
 export function measureRequestLocal(tokenizer, model) {
   const targets = [
-    ['run', '-p', 'litetok-bench'],
-    ['+nightly', '-Zprofile-rustflags', 'run', '--manifest-path', 'crates/litetok-bench/gigatoken/Cargo.toml'],
+    ['run', '-p', 'stopdividingbyfour-bench'],
+    [
+      '+nightly',
+      '-Zprofile-rustflags',
+      'run',
+      '--manifest-path',
+      'crates/stopdividingbyfour-bench/gigatoken/Cargo.toml',
+    ],
   ];
   const samples = targets.flatMap((target) => {
     const output = execFileSync(

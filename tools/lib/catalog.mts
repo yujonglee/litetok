@@ -8,7 +8,7 @@ export const Version = z
 export type Version = z.infer<typeof Version>
 
 // Public registry names are independent of the repository and private Nx project names.
-export const packageName = 'litetok'
+export const packageName = 'stopdividingbyfour'
 export const npmRegistry = 'https://registry.npmjs.org/'
 export const wasmFile = `${packageName}.wasm`
 export const crates = [

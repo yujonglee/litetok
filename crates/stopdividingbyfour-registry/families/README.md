@@ -1,0 +1,65 @@
+# Model IDs and tokenizer IDs
+
+Each `<kind>/<tokenizer_id>.toml` names one tokenizer for counting raw text. The folder identifies the algorithm or input representation. The filename supplies a globally unique tokenizer ID. A file can list many checkpoint IDs, provider model IDs, and SDK prefixes.
+
+Resolve model IDs from the repository root with the trainer CLI.
+
+```sh
+cargo run --locked --release -p stopdividingbyfour-train -- resolve Qwen/Qwen2.5-7B Qwen/Qwen3-8B
+```
+
+```text
+Qwen/Qwen2.5-7B    qwen3
+Qwen/Qwen3-8B      qwen3
+```
+
+`ModelResolver::resolve` (implemented by `ModelCatalog` and the runtime's `BundledCatalog`) looks up full, case-sensitive model IDs before trying the longest SDK prefix. Unknown IDs fail. `ModelCatalog::get` looks up a tokenizer ID directly. The two namespaces can overlap. For example, the SDK model ID `mistral-large-2411` maps to [mistral-sp-v7](bpe/mistral-sp-v7.toml), while [mistral-large-2411](bpe/mistral-large-2411.toml) names the Hugging Face export.
+
+## Generating raw counts
+
+Measured IDs have one explicit `label_source` naming a pinned checkpoint, tiktoken encoding, or SentencePiece URL from the file. A second model using this tokenizer needs only a mapping. The source stays fixed when new aliases are added.
+
+```sh
+cargo run --locked --release -p stopdividingbyfour-train -- labels --out target/labels --model Qwen/Qwen2.5-7B Qwen/Qwen3-8B
+cargo run --locked --release -p stopdividingbyfour-train -- labels --out target/labels qwen3
+```
+
+Both commands write `target/labels/qwen3.json` once per invocation. The [training data guide](../../stopdividingbyfour-train/data/README.md) covers the full export and split order. Entries without a measured source can resolve to an ID but cannot produce raw counts. Request counts stay keyed to the specific provider model and message shape that produced them.
+
+This catalog drives runtime model-to-tokenizer lookup (`Tokenizer::from_model`), but stays separate from the [shipped registry](../tokenizers). It still selects no weights; which tokenizers have compiled-in estimators is determined separately by `EstimatorAssignment`.
+
+## Findings from 20 December 2026
+
+I compared 148 local encodings on 4,826 inputs. They produced 65 distinct sequences of token counts. The counts agree on every input within a measured group. This is evidence for evaluating a shared estimator. It cannot establish identical IDs, chat formatting, or billed usage.
+
+| Group | What the comparison found |
+|---|---|
+| [Qwen3](bpe/qwen3.toml) | 55 checkpoints, including Qwen2.5, Qwen3, the Qwen R1 distills, and several Voyage models. Qwen2.5 counts the literal `<think>` as three tokens and Qwen3 counts it as one. |
+| [Qwen3.5](bpe/qwen3.5.toml) | 3.5, 3.6, and 3.8 agree. Qwen3 differs on 3,564 corpus samples. The [Qwen4 compatibility export](bpe/qwen4-compat.toml) differs from 3.8 on 61. |
+| [DeepSeek V3](bpe/deepseek-v3.toml) | V3, R1, V4, and V4.1 agree on text. The Llama R1 distills group with [Llama 3](bpe/llama3.toml). |
+| [GLM 4](bpe/glm-4.toml) and [GLM 5](bpe/glm-5.toml) | The earlier [596-input survey](../../../docs/content/tokenizer-candidates.md) missed 18 differences in the full corpus. GLM 4.7 Flash groups with GLM 5. GLM 4.7 groups with GLM 4.5. |
+| [Gemma SentencePiece](bpe/gemma3-sp.toml) | Gemma 3, 3n, and 4 agree on text. Gemma 4 handles turn markers differently. Google's local SDK selects [the E4B JSON](bpe/gemma4-json.toml) for three Gemini IDs. |
+| [Claude](unknown/claude-4.7-5.x.toml) | The provider identifies a tokenizer generation. Only `claude-sonnet-5-5` supplied the single-user counts for the shipped estimator. |
+
+The survey allows literal strings to match special tokens already in Hugging Face files. The trainer counts them as ordinary text. In the frozen corpus this changes two Nemotron Omni counts containing `<ref>` and one Yi 1.5 count containing HTML tags. Nemotron Omni and Mistral Nemo therefore have equal training labels on this snapshot but retain separate IDs and source pins.
+
+## Adding a model
+
+Look for its tokenizer file hash first. If it matches a variant, add the full Hugging Face repository ID and full revision under `[variant.checkpoints]`. A checkpoint's source is `https://huggingface.co/<repository>/blob/<revision>/<file>`. A different file gets its own `[[variant]]`, even if the measured counts match. Keep different text counts in separate files. Before labeling a new tokenizer ID, verify its counts and select the pinned source with `label_source`.
+
+| `evidence` | What membership means |
+|---|---|
+| `measured` | Each variant has the same text count digest. Compare the separate control digests before reusing a tokenizer. |
+| `file` | The listed checkpoints expose the same selected file. A digest can also identify a single untested file. |
+| `ranks`, `vocabulary` | Only part of the tokenizer is pinned. [Kimi](bpe/kimi-k2.toml) illustrates why its wrapper matters. |
+| `documented` | A provider or SDK identifies a tokenizer. Check the linked reference for its scope. |
+
+A variant identifies a tiktoken `encoding`, a direct `url`, or a repository `file`. `sha256` hashes the file bytes. `git_blob` is the Git object ID when only metadata was used. Models under `[[mapping]]` rely on the linked documentation independently of any measured variants. A variant's `models` and `prefixes` record the SDK's local selection rules. For tiktoken, match exact IDs first, then the most specific listed prefix. These rules say nothing about whether a model is available.
+
+## Reproducing a measurement
+
+[probes.toml](probes.toml) pins the inputs and library versions. Read [the corpus](../../stopdividingbyfour-train/data/corpus) at `corpus_revision`, in filename order, then line order, then sample order. Use the second element of every sample pair. Keep duplicate strings. Take the 596 validation samples first, then all other samples in their original order, then `edge_cases`. Do not include fixtures. For the 68 control inputs, use all `controls` in order, then each again with `x` prepended and ` y` appended.
+
+Count each string independently with no padding, truncation, or automatic special tokens. Use `encode_ordinary` for tiktoken, `encode(text, add_special_tokens=False).ids` for Hugging Face Tokenizers, and `encode(text, out_type=int, add_bos=False, add_eos=False)` for SentencePiece. Added tokens in a JSON file can still match literal text. The comparison excludes repository Python wrappers and chat templates.
+
+Hash the ordered list of counts for each set separately as SHA-256 over compact UTF-8 JSON, equivalent to `json.dumps(counts, separators=(",", ":")).encode()`. The text digest goes on the group and the control digest goes on each variant. The input digest uses the same serialization with `ensure_ascii=False` on the concatenated list of text and control strings.

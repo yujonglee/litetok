@@ -1,5 +1,5 @@
-import type { ChartScale } from '@litetok/notebook-core';
-import { cn, cva } from '@litetok/ui/lib/utils';
+import type { ChartScale } from '@stopdividingbyfour/notebook-core';
+import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 import type { ComponentProps, ReactNode } from 'react';
 
 export interface ChartLegendItem {

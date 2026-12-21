@@ -1,4 +1,4 @@
-import { NotebookShare, type NotebookShareProps } from '@litetok/notebook-react/share';
+import { NotebookShare, type NotebookShareProps } from '@stopdividingbyfour/notebook-react/share';
 
 export function Share({ worker, ...props }: NotebookShareProps & { worker: string }) {
   const createLink = async () => {

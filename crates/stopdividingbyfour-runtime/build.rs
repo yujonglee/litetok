@@ -1,0 +1,256 @@
+//! Generates the tokenizer table from the registry, `crates/stopdividingbyfour-registry/tokenizers/`.
+//! `STOPDIVIDINGBYFOUR_REGISTRY_DIR` overrides the directory (training builds staged candidates with it).
+//!
+//! - `<name>/tokenizer.toml`: hand-written, the tokenizer's pinned source.
+//! - `<name>/generated/model.toml`: written by the trainer. The source pin it was trained
+//!   against and one linear weight per feature, keyed by feature name.
+//!
+//! The build fails unless every registered tokenizer was trained against its currently pinned
+//! source and has a weight for exactly the current features.
+
+use std::fmt::Write as _;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+use stopdividingbyfour_core::FEATURE_NAMES;
+use stopdividingbyfour_registry::{ModelCatalog, ModelResolver, Registry, Source};
+use toml::{Table, Value};
+
+/// `STOPDIVIDINGBYFOUR_*` overrides for the build.
+#[derive(Deserialize)]
+struct Env {
+    registry_dir: Option<PathBuf>,
+}
+
+/// What the runtime was built with. Data is embedded only for what is switched on.
+struct Options<'a> {
+    /// Embed the estimator weights.
+    estimate: bool,
+    /// Record which tokenizers have an exact encoder.
+    exact: bool,
+    /// Whether a registered tokenizer is compiled in.
+    include: &'a dyn Fn(&str) -> bool,
+}
+
+/// The exact encoder for a registry source, as a variant of the runtime's `exact::Encoding`.
+fn exact_encoding(source: &Source) -> Option<&'static str> {
+    match source {
+        Source::Tiktoken { encoding, .. } if encoding == "cl100k_base" => Some("Cl100kBase"),
+        Source::Tiktoken { encoding, .. } if encoding == "o200k_base" => Some("O200kBase"),
+        _ => None,
+    }
+}
+
+/// Generate the embedded model table for the runtime build script.
+fn generate(target: &Path, options: &Options) {
+    println!("cargo::rerun-if-env-changed=STOPDIVIDINGBYFOUR_REGISTRY_DIR");
+    let env: Env = envy::prefixed("STOPDIVIDINGBYFOUR_")
+        .from_env()
+        .unwrap_or_else(|e| panic!("STOPDIVIDINGBYFOUR_*: {e}"));
+    let registry = env
+        .registry_dir
+        .unwrap_or_else(|| Registry::bundled_dir().to_owned());
+    let registry =
+        fs::canonicalize(&registry).unwrap_or_else(|e| panic!("{}: {e}", registry.display()));
+    // Tests compare each tokenizer with the golden estimates stored next to its data.
+    println!(
+        "cargo::rustc-env=STOPDIVIDINGBYFOUR_RESOLVED_REGISTRY_DIR={}",
+        registry.display()
+    );
+
+    println!("cargo::rerun-if-changed={}", registry.display());
+    let tokenizers =
+        Registry::read(&registry).unwrap_or_else(|e| panic!("{}: {e}", registry.display()));
+
+    let mut out = String::new();
+    let mut requests = Vec::new();
+    let mut specs = Vec::new();
+    for (i, entry) in tokenizers.entries().iter().enumerate() {
+        println!(
+            "cargo::rerun-if-changed={}",
+            entry.manifest_path().display()
+        );
+        let name = entry.id().as_str();
+        if !(options.include)(name) {
+            continue;
+        }
+        let request = entry.request_model();
+        let exact = match exact_encoding(&entry.source) {
+            _ if !options.exact => String::new(),
+            Some(encoding) => format!(", exact: Some(crate::exact::Encoding::{encoding})"),
+            None => ", exact: None".to_string(),
+        };
+        let identity = format!(
+            "id: crate::TokenizerId::new({name:?}).unwrap(), family: crate::TokenizerFamily::{:?}",
+            entry.family
+        );
+        if !options.estimate {
+            if request.is_none() {
+                specs.push(format!("crate::Tokenizer {{ {identity}{exact} }}"));
+            }
+            continue;
+        }
+        let path = entry.model_path();
+        assert!(
+            path.is_file(),
+            "tokenizer {name} is registered but has no trained data at {}; run `cargo run -p stopdividingbyfour-train -- tokenizer {name}`",
+            path.display()
+        );
+        let table = read_toml(&path);
+        let check = Checker(&path);
+        check.keys(&table, &["source_sha256", "weights"]);
+        if check.string(&table, "source_sha256") != entry.source.sha256() {
+            check.fail(&format!(
+                "trained against another pinned source; retrain with `cargo run -p stopdividingbyfour-train -- tokenizer {name}`"
+            ));
+        }
+        let Value::Table(named) = &table["weights"] else {
+            check.fail("weights is a table of feature names; retrain or rename by hand")
+        };
+        check.keys(named, &FEATURE_NAMES);
+        let weights: Vec<f32> = FEATURE_NAMES
+            .iter()
+            .map(|name| match &named[*name] {
+                // Training writes f32 values; anything else would round silently.
+                Value::Float(f) if (*f as f32) as f64 == *f => *f as f32,
+                _ => check.fail(&format!("weight {name} is an f32-exact float")),
+            })
+            .collect();
+        let bits: Vec<String> = weights
+            .iter()
+            .map(|v| format!("f32::from_bits({:#x})", v.to_bits()))
+            .collect();
+        if let Some(model) = request {
+            let model = model.as_str();
+            requests.push((model, format!(
+                "crate::SingleUserEstimator {{ id: crate::ModelId::new({model:?}).unwrap(), family: crate::TokenizerFamily::{:?}, weights: [{}] }}",
+                entry.family, bits.join(", ")
+            )));
+            continue;
+        }
+        writeln!(
+            out,
+            "static SPEC{i}: crate::Spec = crate::Spec {{ id: crate::EstimatorId::new({name:?}).unwrap(), \
+             weights: [{}] }};",
+            bits.join(", ")
+        )
+        .unwrap();
+        specs.push(format!(
+            "crate::Tokenizer {{ {identity}, model: &SPEC{i}{exact} }}"
+        ));
+    }
+    if options.estimate {
+        requests.sort_unstable_by_key(|(model, _)| *model);
+        let requests: Vec<_> = requests.into_iter().map(|(_, spec)| spec).collect();
+        writeln!(
+            out,
+            "pub static REQUESTS: [crate::SingleUserEstimator; {}] = [{}];",
+            requests.len(),
+            requests.join(", ")
+        )
+        .unwrap();
+    }
+    writeln!(
+        out,
+        "pub static TOKENIZERS: [crate::Tokenizer; {}] = [{}];",
+        specs.len(),
+        specs.join(", ")
+    )
+    .unwrap();
+
+    let families = ModelCatalog::bundled_dir();
+    println!("cargo::rerun-if-changed={}", families.display());
+    for kind in fs::read_dir(families).unwrap_or_else(|e| panic!("{}: {e}", families.display())) {
+        let kind = kind.unwrap().path();
+        if !kind.is_dir() {
+            continue;
+        }
+        println!("cargo::rerun-if-changed={}", kind.display());
+        for entry in fs::read_dir(&kind).unwrap_or_else(|e| panic!("{}: {e}", kind.display())) {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|ext| ext == "toml") {
+                println!("cargo::rerun-if-changed={}", path.display());
+            }
+        }
+    }
+    let catalog =
+        ModelCatalog::read(families).unwrap_or_else(|e| panic!("{}: {e}", families.display()));
+    let models: Vec<String> = catalog
+        .models()
+        .map(|(model, id)| format!("({model:?}, {:?})", id.as_str()))
+        .collect();
+    let prefixes: Vec<String> = catalog
+        .prefixes()
+        .map(|(prefix, id)| format!("({prefix:?}, {:?})", id.as_str()))
+        .collect();
+    writeln!(
+        out,
+        "pub static MODELS: [(&str, &str); {}] = [{}];",
+        models.len(),
+        models.join(", ")
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "pub static PREFIXES: [(&str, &str); {}] = [{}];",
+        prefixes.len(),
+        prefixes.join(", ")
+    )
+    .unwrap();
+    fs::write(target, out).unwrap();
+}
+
+/// Typed access to a TOML table, with errors that name the file.
+struct Checker<'a>(&'a Path);
+
+impl Checker<'_> {
+    fn fail(&self, message: &str) -> ! {
+        panic!("{}: {message}", self.0.display())
+    }
+
+    /// The table has exactly these keys.
+    fn keys(&self, table: &Table, expected: &[&str]) {
+        for key in table.keys() {
+            if !expected.contains(&key.as_str()) {
+                self.fail(&format!("unknown key {key}"));
+            }
+        }
+        for key in expected {
+            if !table.contains_key(*key) {
+                self.fail(&format!("needs {key}"));
+            }
+        }
+    }
+
+    fn string<'t>(&self, table: &'t Table, key: &str) -> &'t str {
+        match table.get(key) {
+            Some(Value::String(s)) if !s.is_empty() => s,
+            _ => self.fail(&format!("{key} is a non-empty string")),
+        }
+    }
+}
+
+fn read_toml(path: &Path) -> Table {
+    println!("cargo::rerun-if-changed={}", path.display());
+    let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    text.parse()
+        .unwrap_or_else(|e: toml::de::Error| panic!("{}: {e}", path.display()))
+}
+
+fn main() {
+    let target = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("model.rs");
+    let on = |feature: &str| {
+        let name = feature.to_uppercase().replace('-', "_");
+        std::env::var_os(format!("CARGO_FEATURE_{name}")).is_some()
+    };
+    let all = on("all-tokenizers");
+    generate(
+        &target,
+        &Options {
+            estimate: on("estimate"),
+            exact: on("exact"),
+            include: &|name| all || on(name),
+        },
+    );
+}

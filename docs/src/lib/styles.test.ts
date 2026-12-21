@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { codeText, disabledState, focusRing, iconSvg } from '@litetok/ui/lib/styles';
-import { cn, cva } from '@litetok/ui/lib/utils';
+import { codeText, disabledState, focusRing, iconSvg } from '@stopdividingbyfour/ui/lib/styles';
+import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 
 test('cn resolves conflicting Tailwind utilities and custom semantic tokens', () => {
   assert.equal(cn('px-4 py-2', 'px-8'), 'py-2 px-8');

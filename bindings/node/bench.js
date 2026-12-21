@@ -1,4 +1,4 @@
-// Time per call and throughput of Node native (`litetok/node`) and WASM (`litetok/wasm`) entries.
+// Time per call and throughput of Node native (`stopdividingbyfour/node`) and WASM (`stopdividingbyfour/wasm`) entries.
 //
 // Text shape is an axis because it decides what crossing into the build costs: V8 stores a
 // string as one byte per character until it holds a character past Latin-1, then as UTF-16.
@@ -6,8 +6,8 @@
 
 import { withCodSpeed } from '@codspeed/tinybench-plugin'
 import { Bench } from 'tinybench'
-import * as node from 'litetok/node'
-import * as wasm from 'litetok/wasm'
+import * as node from 'stopdividingbyfour/node'
+import * as wasm from 'stopdividingbyfour/wasm'
 
 const shapes = [
   ['ascii', 'The quick brown fox jumps over the lazy dog, 12345 times! function foo(bar) { return bar + 1; }\n'],
@@ -28,8 +28,8 @@ function repeated(sample, chars) {
 const bench = withCodSpeed(new Bench({ time: 200 }))
 const encoder = new TextEncoder()
 
-for (const [entryName, litetok] of entries) {
-  const tokenizer = new litetok.Tokenizer('o200k_base')
+for (const [entryName, stopdividingbyfour] of entries) {
+  const tokenizer = new stopdividingbyfour.Tokenizer('o200k_base')
 
   for (const [shape, sample] of shapes) {
     for (const chars of sizes) {

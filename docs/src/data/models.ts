@@ -2,15 +2,18 @@ import { z } from 'astro/zod';
 import { parse } from 'smol-toml';
 import { RequestReport, TokenizerReport } from './reports';
 
-const reports = import.meta.glob('../../../crates/litetok-registry/tokenizers/*/generated/report.json', {
+const reports = import.meta.glob('../../../crates/stopdividingbyfour-registry/tokenizers/*/generated/report.json', {
   eager: true,
   import: 'default',
 });
-const models = import.meta.glob<string>('../../../crates/litetok-registry/tokenizers/*/generated/model.toml', {
-  eager: true,
-  query: '?raw',
-  import: 'default',
-});
+const models = import.meta.glob<string>(
+  '../../../crates/stopdividingbyfour-registry/tokenizers/*/generated/model.toml',
+  {
+    eager: true,
+    query: '?raw',
+    import: 'default',
+  },
+);
 
 export interface ModelSize {
   name: string;

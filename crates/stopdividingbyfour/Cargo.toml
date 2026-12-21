@@ -1,0 +1,46 @@
+[package]
+name = "stopdividingbyfour"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Token counts by tokenizer name: fast estimates and exact encoding"
+readme = "README.md"
+keywords = ["tokenizer", "tokens", "llm", "tiktoken", "estimate"]
+categories = ["text-processing"]
+
+[package.metadata.nx]
+scope = "scope:core"
+type = "type:facade"
+runtime = "runtime:std"
+
+# Each feature turns on the runtime's feature of the same name, and the PyO3 and napi layers' when
+# `pyo3` or `napi` is on, so the Python and JavaScript classes always match what the runtime compiled in.
+[features]
+default = ["std", "estimate", "all-tokenizers"]
+# Off for `no_std` targets, which still need `alloc`. `exact` and the bindings turn it on.
+std = ["stopdividingbyfour-runtime/std"]
+# `Tokenizer::count_estimate`: the learned estimator and its weights.
+estimate = ["stopdividingbyfour-runtime/estimate", "stopdividingbyfour-pyo3?/estimate", "stopdividingbyfour-napi?/estimate"]
+# `Tokenizer::encode` and `Tokenizer::count_exact`: the tokenizer's real vocabulary.
+exact = ["stopdividingbyfour-runtime/exact", "stopdividingbyfour-pyo3?/exact", "stopdividingbyfour-napi?/exact"]
+# `stopdividingbyfour::pyo3`: Python classes and functions to register in a PyO3 extension module.
+pyo3 = ["std", "dep:stopdividingbyfour-pyo3"]
+# `stopdividingbyfour::napi`: JavaScript classes and functions to export from a napi-rs Node addon.
+napi = ["std", "dep:stopdividingbyfour-napi"]
+# Every tokenizer in the registry. Without it, only the tokenizers named below are compiled in.
+all-tokenizers = ["stopdividingbyfour-runtime/all-tokenizers"]
+cl100k_base = ["stopdividingbyfour-runtime/cl100k_base"]
+"claude-4.7-5.x" = ["stopdividingbyfour-runtime/claude-4.7-5.x"]
+claude-sonnet-5-5 = ["claude-4.7-5.x"]
+llama3 = ["stopdividingbyfour-runtime/llama3"]
+o200k_base = ["stopdividingbyfour-runtime/o200k_base"]
+
+[dependencies]
+stopdividingbyfour-runtime.workspace = true
+stopdividingbyfour-pyo3 = { workspace = true, optional = true }
+stopdividingbyfour-napi = { workspace = true, optional = true }
+
+[package.metadata.docs.rs]
+features = ["exact", "pyo3", "napi"]

@@ -1,6 +1,6 @@
-import type { HighlightedHtml, Kernel, Lang, Output } from '@litetok/notebook-core';
-import { Button } from '@litetok/ui/components/button';
-import { MotionProvider, snappySpring } from '@litetok/ui/lib/motion';
+import type { HighlightedHtml, Kernel, Lang, Output } from '@stopdividingbyfour/notebook-core';
+import { Button } from '@stopdividingbyfour/ui/components/button';
+import { MotionProvider, snappySpring } from '@stopdividingbyfour/ui/lib/motion';
 import { Play } from 'lucide-react';
 import * as m from 'motion/react-m';
 import { useState, useTransition } from 'react';

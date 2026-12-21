@@ -1,5 +1,5 @@
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@litetok/ui/components/dialog';
-import { Kbd } from '@litetok/ui/components/kbd';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@stopdividingbyfour/ui/components/dialog';
+import { Kbd } from '@stopdividingbyfour/ui/components/kbd';
 import { useFormatForDisplay, useHotkey, type RegisterableHotkey } from '@tanstack/react-hotkeys';
 import { useEffect, useRef, useState } from 'react';
 

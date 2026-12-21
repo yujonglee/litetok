@@ -1,6 +1,6 @@
 node_modules/
 *.node
-litetok.wasm
+stopdividingbyfour.wasm
 wasm-bytes.js
 npm/
 artifacts/

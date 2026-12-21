@@ -1,4 +1,4 @@
-import * as CodeTabs from '@litetok/ui/components/code-tabs';
+import * as CodeTabs from '@stopdividingbyfour/ui/components/code-tabs';
 import type { ReactNode } from 'react';
 
 const languages = [

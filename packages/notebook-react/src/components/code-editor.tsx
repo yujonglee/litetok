@@ -1,7 +1,7 @@
 import type { Extension } from '@codemirror/state';
-import type { HighlightedHtml, Lang } from '@litetok/notebook-core';
-import { codeText } from '@litetok/ui/lib/styles';
-import { cn } from '@litetok/ui/lib/utils';
+import type { HighlightedHtml, Lang } from '@stopdividingbyfour/notebook-core';
+import { codeText } from '@stopdividingbyfour/ui/lib/styles';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { lazy, startTransition, Suspense, useState } from 'react';
 import { CodeBlock } from './code-block.tsx';
 import type { CodeMirrorProps } from './code-mirror.tsx';

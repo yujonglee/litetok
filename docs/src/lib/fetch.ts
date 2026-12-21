@@ -1,5 +1,5 @@
-import { mockFetch, type Handler } from '@litetok/notebook-core';
-import { estimateSingleUser, Tokenizer } from 'litetok/wasm';
+import { mockFetch, type Handler } from '@stopdividingbyfour/notebook-core';
+import { estimateSingleUser, Tokenizer } from 'stopdividingbyfour/wasm';
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -31,7 +31,7 @@ function singleUser(
   return content === undefined ? undefined : { model: body.model, text: content };
 }
 
-// litetok estimates one user text message, so the endpoint answers that request shape alone.
+// stopdividingbyfour estimates one user text message, so the endpoint answers that request shape alone.
 function countTokens(endpoint: Endpoint): Handler {
   const invalid = (message: string) => Response.json(endpoint.failed(message), { status: 400 });
   return async (request) => {
@@ -48,7 +48,7 @@ function countTokens(endpoint: Endpoint): Handler {
 const o200k = new Tokenizer('o200k_base');
 
 // What cells import as `fetch` from 'notebook': the token counting endpoints of Claude and
-// OpenAI, answered with litetok's estimates in place of the providers' counts.
+// OpenAI, answered with stopdividingbyfour's estimates in place of the providers' counts.
 export const fetch = mockFetch({
   'POST https://api.anthropic.com/v1/messages/count_tokens': countTokens({
     field: 'messages',
@@ -57,7 +57,7 @@ export const fetch = mockFetch({
     counted: (inputTokens) => ({ input_tokens: inputTokens }),
     failed: (message) => ({ type: 'error', error: { type: 'invalid_request_error', message } }),
   }),
-  // litetok has no request estimate for OpenAI models, so this is the text alone under
+  // stopdividingbyfour has no request estimate for OpenAI models, so this is the text alone under
   // o200k_base, whichever model is named, without the tokens that frame a message.
   'POST https://api.openai.com/v1/responses/input_tokens': countTokens({
     field: 'input',

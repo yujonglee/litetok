@@ -1,4 +1,4 @@
-import type { Kernel, Lang } from '@litetok/notebook-core';
+import type { Kernel, Lang } from '@stopdividingbyfour/notebook-core';
 import { highlight } from './highlight.ts';
 
 export type CodeFenceProps = {

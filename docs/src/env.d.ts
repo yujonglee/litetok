@@ -32,7 +32,7 @@ declare module '*.tsx?artwork' {
 }
 
 declare module '*.mdx?fences' {
-  import type { prepareCodeFence } from '@litetok/notebook-markdown/code-fence';
+  import type { prepareCodeFence } from '@stopdividingbyfour/notebook-markdown/code-fence';
   const fences: ReadonlyMap<string, Awaited<ReturnType<typeof prepareCodeFence>>>;
   export default fences;
 }

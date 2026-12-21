@@ -1,0 +1,52 @@
+[package]
+name = "stopdividingbyfour-bench"
+version = "0.0.0"
+edition.workspace = true
+publish = false
+
+[package.metadata.nx]
+scope = "scope:bench"
+type = "type:app"
+runtime = "runtime:std"
+testInputExclusions = ["!{projectRoot}/gigatoken/**/*"]
+
+[features]
+default = ["engines"]
+stopdividingbyfour = ["dep:stopdividingbyfour"]
+engines = ["stopdividingbyfour", "dep:tokenizers", "dep:tokie", "dep:tiktoken-rs"]
+
+[[bin]]
+name = "stopdividingbyfour-bench"
+required-features = ["engines"]
+
+[dependencies]
+cpu-time.workspace = true
+pico-args.workspace = true
+serde_json.workspace = true
+thiserror = { workspace = true, features = ["std"] }
+stopdividingbyfour = { workspace = true, optional = true }
+tokenizers = { workspace = true, optional = true }
+tokie = { workspace = true, optional = true }
+tiktoken-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+criterion.workspace = true
+# Exact counting for the `api` benchmarks.
+stopdividingbyfour = { workspace = true, features = ["exact"] }
+
+[[bench]]
+name = "count"
+harness = false
+required-features = ["stopdividingbyfour"]
+
+[[bench]]
+name = "api"
+harness = false
+
+[[example]]
+name = "request_local"
+required-features = ["engines"]
+
+[[example]]
+name = "claude_features"
+required-features = ["stopdividingbyfour"]

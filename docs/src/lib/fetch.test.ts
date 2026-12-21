@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { estimateSingleUser, requestModels, Tokenizer } from 'litetok/wasm';
+import { estimateSingleUser, requestModels, Tokenizer } from 'stopdividingbyfour/wasm';
 import { fetch } from './fetch.ts';
 
 const claude = 'https://api.anthropic.com/v1/messages/count_tokens';
@@ -16,7 +16,7 @@ async function post(url: string, body: unknown): Promise<{ readonly status: numb
   return { status: response.status, body: await response.json() };
 }
 
-test("the Claude endpoint answers with litetok's request estimate for the model", async () => {
+test("the Claude endpoint answers with stopdividingbyfour's request estimate for the model", async () => {
   assert.deepEqual(await post(claude, { model, messages: lone }), {
     status: 200,
     body: { input_tokens: estimateSingleUser(model, text) },
@@ -32,7 +32,7 @@ test('the OpenAI endpoint answers a string input and a lone user message alike',
   assert.deepEqual(await post(openai, { model: 'any-model', input: lone }), counted);
 });
 
-test('a request litetok cannot estimate is an invalid request, not a count', async () => {
+test('a request stopdividingbyfour cannot estimate is an invalid request, not a count', async () => {
   for (const [url, body] of [
     [claude, { model, input: text }],
     [claude, { model, system: 'Be brief.', messages: lone }],

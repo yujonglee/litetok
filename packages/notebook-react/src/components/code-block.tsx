@@ -1,6 +1,6 @@
-import type { HighlightedHtml } from '@litetok/notebook-core';
-import { codeText } from '@litetok/ui/lib/styles';
-import { cn } from '@litetok/ui/lib/utils';
+import type { HighlightedHtml } from '@stopdividingbyfour/notebook-core';
+import { codeText } from '@stopdividingbyfour/ui/lib/styles';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import type { ComponentProps } from 'react';
 
 export type CodeBlockProps = Omit<ComponentProps<'div'>, 'children' | 'dangerouslySetInnerHTML'> & {

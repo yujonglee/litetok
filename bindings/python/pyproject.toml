@@ -3,7 +3,7 @@ requires = ["maturin>=1.16,<2"]
 build-backend = "maturin"
 
 [project]
-name = "litetok"
+name = "stopdividingbyfour"
 description = "Fast token count estimates by tokenizer name"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,7 +16,7 @@ classifiers = [
 dynamic = ["version"]
 
 [tool.maturin]
-module-name = "litetok._litetok"
+module-name = "stopdividingbyfour._stopdividingbyfour"
 python-source = "."
 
 [dependency-groups]

@@ -57,7 +57,7 @@ jobs:
         with:
           mode: simulation,memory
           # The runner resolves Cargo subcommands to cargo-<name> executables.
-          run: cargo codspeed run -p litetok-bench --bench api --bench count
+          run: cargo codspeed run -p stopdividingbyfour-bench --bench api --bench count
 
   benchmarks-node:
     needs: tools

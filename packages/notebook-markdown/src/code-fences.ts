@@ -1,4 +1,4 @@
-import { langs } from '@litetok/notebook-core';
+import { langs } from '@stopdividingbyfour/notebook-core';
 import { defineMdastPlugin } from 'satteri';
 
 const supported: ReadonlySet<string> = new Set(langs);

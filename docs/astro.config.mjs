@@ -4,8 +4,8 @@ import { satteri } from '@astrojs/markdown-satteri';
 import cloudflare from '@astrojs/cloudflare';
 import { cacheCloudflare } from '@astrojs/cloudflare/cache';
 import react from '@astrojs/react';
-import { codeFences } from '@litetok/notebook-markdown/code-fences';
-import { math } from '@litetok/notebook-markdown/math';
+import { codeFences } from '@stopdividingbyfour/notebook-markdown/code-fences';
+import { math } from '@stopdividingbyfour/notebook-markdown/math';
 import tailwindcss from '@tailwindcss/vite';
 import { socialCards } from './plugins/social-cards.mjs';
 import { notebookFences } from './plugins/notebook-fences.mjs';
@@ -66,8 +66,8 @@ export default defineConfig({
       optimizeDeps: {
         include: [
           'astro-seo',
-          '@litetok/ui > @base-ui/react/dialog',
-          '@litetok/notebook-react > @tanstack/react-hotkeys',
+          '@stopdividingbyfour/ui > @base-ui/react/dialog',
+          '@stopdividingbyfour/notebook-react > @tanstack/react-hotkeys',
         ],
       },
     },

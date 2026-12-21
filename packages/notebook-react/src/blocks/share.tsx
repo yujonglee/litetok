@@ -1,15 +1,21 @@
-import { Button } from '@litetok/ui/components/button';
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@litetok/ui/components/dialog';
+import { Button } from '@stopdividingbyfour/ui/components/button';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@stopdividingbyfour/ui/components/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from '@litetok/ui/components/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@litetok/ui/components/tooltip';
-import { focusRing } from '@litetok/ui/lib/styles';
-import { cn, cva } from '@litetok/ui/lib/utils';
+} from '@stopdividingbyfour/ui/components/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
+import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
+import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 import { Check, ChevronDown, CircleHelp, Globe, Link2, Lock, Settings } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 

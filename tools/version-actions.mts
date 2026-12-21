@@ -42,7 +42,7 @@ export default class WorkspaceVersion extends VersionActions {
         'Commit or stash pending version file changes first',
       )
     clean()
-    const dir = mkdtempSync(join(tmpdir(), 'litetok-release-'))
+    const dir = mkdtempSync(join(tmpdir(), 'stopdividingbyfour-release-'))
     try {
       execFileSync('git', ['checkout-index', '--all', '--prefix=' + dir + sep])
       cargo.workspace.package.version = next

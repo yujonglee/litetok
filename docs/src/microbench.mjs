@@ -3,7 +3,7 @@
 const sizes = [1024, 16384];
 const limits = [256, ...sizes];
 const turns = [1, 8, 32, 64];
-const count = 'litetok/cl100k_base';
+const count = 'stopdividingbyfour/cl100k_base';
 const groups = [
   {
     suite: 'api',

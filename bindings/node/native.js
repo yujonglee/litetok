@@ -90,13 +90,13 @@ function requireNative() {
   } else if (process.platform === 'android') {
     if (process.arch === 'arm64') {
       try {
-        return require('./litetok.android-arm64.node')
+        return require('./stopdividingbyfour.android-arm64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-android-arm64')
-        const bindingPackageVersion = require('litetok-android-arm64/package.json').version
+        const binding = require('stopdividingbyfour-android-arm64')
+        const bindingPackageVersion = require('stopdividingbyfour-android-arm64/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -106,13 +106,13 @@ function requireNative() {
       }
     } else if (process.arch === 'arm') {
       try {
-        return require('./litetok.android-arm-eabi.node')
+        return require('./stopdividingbyfour.android-arm-eabi.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-android-arm-eabi')
-        const bindingPackageVersion = require('litetok-android-arm-eabi/package.json').version
+        const binding = require('stopdividingbyfour-android-arm-eabi')
+        const bindingPackageVersion = require('stopdividingbyfour-android-arm-eabi/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -127,13 +127,13 @@ function requireNative() {
     if (process.arch === 'x64') {
       if ((process.config && process.config.variables && process.config.variables.shlib_suffix === 'dll.a') || (process.config && process.config.variables && process.config.variables.node_target_type === 'shared_library')) {
         try {
-          return require('./litetok.win32-x64-gnu.node')
+          return require('./stopdividingbyfour.win32-x64-gnu.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('litetok-win32-x64-gnu')
-          const bindingPackageVersion = require('litetok-win32-x64-gnu/package.json').version
+          const binding = require('stopdividingbyfour-win32-x64-gnu')
+          const bindingPackageVersion = require('stopdividingbyfour-win32-x64-gnu/package.json').version
           if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -143,13 +143,13 @@ function requireNative() {
         }
       } else {
         try {
-          return require('./litetok.win32-x64-msvc.node')
+          return require('./stopdividingbyfour.win32-x64-msvc.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('litetok-win32-x64-msvc')
-          const bindingPackageVersion = require('litetok-win32-x64-msvc/package.json').version
+          const binding = require('stopdividingbyfour-win32-x64-msvc')
+          const bindingPackageVersion = require('stopdividingbyfour-win32-x64-msvc/package.json').version
           if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -160,13 +160,13 @@ function requireNative() {
       }
     } else if (process.arch === 'ia32') {
       try {
-        return require('./litetok.win32-ia32-msvc.node')
+        return require('./stopdividingbyfour.win32-ia32-msvc.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-win32-ia32-msvc')
-        const bindingPackageVersion = require('litetok-win32-ia32-msvc/package.json').version
+        const binding = require('stopdividingbyfour-win32-ia32-msvc')
+        const bindingPackageVersion = require('stopdividingbyfour-win32-ia32-msvc/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -176,13 +176,13 @@ function requireNative() {
       }
     } else if (process.arch === 'arm64') {
       try {
-        return require('./litetok.win32-arm64-msvc.node')
+        return require('./stopdividingbyfour.win32-arm64-msvc.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-win32-arm64-msvc')
-        const bindingPackageVersion = require('litetok-win32-arm64-msvc/package.json').version
+        const binding = require('stopdividingbyfour-win32-arm64-msvc')
+        const bindingPackageVersion = require('stopdividingbyfour-win32-arm64-msvc/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -195,13 +195,13 @@ function requireNative() {
     }
   } else if (process.platform === 'darwin') {
     try {
-      return require('./litetok.darwin-universal.node')
+      return require('./stopdividingbyfour.darwin-universal.node')
     } catch (e) {
       loadErrors.push(e)
     }
     try {
-      const binding = require('litetok-darwin-universal')
-      const bindingPackageVersion = require('litetok-darwin-universal/package.json').version
+      const binding = require('stopdividingbyfour-darwin-universal')
+      const bindingPackageVersion = require('stopdividingbyfour-darwin-universal/package.json').version
       if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
         throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
       }
@@ -211,13 +211,13 @@ function requireNative() {
     }
     if (process.arch === 'x64') {
       try {
-        return require('./litetok.darwin-x64.node')
+        return require('./stopdividingbyfour.darwin-x64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-darwin-x64')
-        const bindingPackageVersion = require('litetok-darwin-x64/package.json').version
+        const binding = require('stopdividingbyfour-darwin-x64')
+        const bindingPackageVersion = require('stopdividingbyfour-darwin-x64/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -227,13 +227,13 @@ function requireNative() {
       }
     } else if (process.arch === 'arm64') {
       try {
-        return require('./litetok.darwin-arm64.node')
+        return require('./stopdividingbyfour.darwin-arm64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-darwin-arm64')
-        const bindingPackageVersion = require('litetok-darwin-arm64/package.json').version
+        const binding = require('stopdividingbyfour-darwin-arm64')
+        const bindingPackageVersion = require('stopdividingbyfour-darwin-arm64/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -247,13 +247,13 @@ function requireNative() {
   } else if (process.platform === 'freebsd') {
     if (process.arch === 'x64') {
       try {
-        return require('./litetok.freebsd-x64.node')
+        return require('./stopdividingbyfour.freebsd-x64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-freebsd-x64')
-        const bindingPackageVersion = require('litetok-freebsd-x64/package.json').version
+        const binding = require('stopdividingbyfour-freebsd-x64')
+        const bindingPackageVersion = require('stopdividingbyfour-freebsd-x64/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -263,13 +263,13 @@ function requireNative() {
       }
     } else if (process.arch === 'arm64') {
       try {
-        return require('./litetok.freebsd-arm64.node')
+        return require('./stopdividingbyfour.freebsd-arm64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-freebsd-arm64')
-        const bindingPackageVersion = require('litetok-freebsd-arm64/package.json').version
+        const binding = require('stopdividingbyfour-freebsd-arm64')
+        const bindingPackageVersion = require('stopdividingbyfour-freebsd-arm64/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -279,13 +279,13 @@ function requireNative() {
       }
     } else if (process.arch === 'ppc64') {
       try {
-        return require('./litetok.freebsd-ppc64.node')
+        return require('./stopdividingbyfour.freebsd-ppc64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-freebsd-ppc64')
-        const bindingPackageVersion = require('litetok-freebsd-ppc64/package.json').version
+        const binding = require('stopdividingbyfour-freebsd-ppc64')
+        const bindingPackageVersion = require('stopdividingbyfour-freebsd-ppc64/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -300,13 +300,13 @@ function requireNative() {
     if (process.arch === 'x64') {
       if (isMusl()) {
         try {
-          return require('./litetok.linux-x64-musl.node')
+          return require('./stopdividingbyfour.linux-x64-musl.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('litetok-linux-x64-musl')
-          const bindingPackageVersion = require('litetok-linux-x64-musl/package.json').version
+          const binding = require('stopdividingbyfour-linux-x64-musl')
+          const bindingPackageVersion = require('stopdividingbyfour-linux-x64-musl/package.json').version
           if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -316,13 +316,13 @@ function requireNative() {
         }
       } else {
         try {
-          return require('./litetok.linux-x64-gnu.node')
+          return require('./stopdividingbyfour.linux-x64-gnu.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('litetok-linux-x64-gnu')
-          const bindingPackageVersion = require('litetok-linux-x64-gnu/package.json').version
+          const binding = require('stopdividingbyfour-linux-x64-gnu')
+          const bindingPackageVersion = require('stopdividingbyfour-linux-x64-gnu/package.json').version
           if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -334,13 +334,13 @@ function requireNative() {
     } else if (process.arch === 'arm64') {
       if (isMusl()) {
         try {
-          return require('./litetok.linux-arm64-musl.node')
+          return require('./stopdividingbyfour.linux-arm64-musl.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('litetok-linux-arm64-musl')
-          const bindingPackageVersion = require('litetok-linux-arm64-musl/package.json').version
+          const binding = require('stopdividingbyfour-linux-arm64-musl')
+          const bindingPackageVersion = require('stopdividingbyfour-linux-arm64-musl/package.json').version
           if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -350,13 +350,13 @@ function requireNative() {
         }
       } else {
         try {
-          return require('./litetok.linux-arm64-gnu.node')
+          return require('./stopdividingbyfour.linux-arm64-gnu.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('litetok-linux-arm64-gnu')
-          const bindingPackageVersion = require('litetok-linux-arm64-gnu/package.json').version
+          const binding = require('stopdividingbyfour-linux-arm64-gnu')
+          const bindingPackageVersion = require('stopdividingbyfour-linux-arm64-gnu/package.json').version
           if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -368,13 +368,13 @@ function requireNative() {
     } else if (process.arch === 'arm') {
       if (isMusl()) {
         try {
-          return require('./litetok.linux-arm-musleabihf.node')
+          return require('./stopdividingbyfour.linux-arm-musleabihf.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('litetok-linux-arm-musleabihf')
-          const bindingPackageVersion = require('litetok-linux-arm-musleabihf/package.json').version
+          const binding = require('stopdividingbyfour-linux-arm-musleabihf')
+          const bindingPackageVersion = require('stopdividingbyfour-linux-arm-musleabihf/package.json').version
           if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -384,13 +384,13 @@ function requireNative() {
         }
       } else {
         try {
-          return require('./litetok.linux-arm-gnueabihf.node')
+          return require('./stopdividingbyfour.linux-arm-gnueabihf.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('litetok-linux-arm-gnueabihf')
-          const bindingPackageVersion = require('litetok-linux-arm-gnueabihf/package.json').version
+          const binding = require('stopdividingbyfour-linux-arm-gnueabihf')
+          const bindingPackageVersion = require('stopdividingbyfour-linux-arm-gnueabihf/package.json').version
           if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -402,13 +402,13 @@ function requireNative() {
     } else if (process.arch === 'loong64') {
       if (isMusl()) {
         try {
-          return require('./litetok.linux-loong64-musl.node')
+          return require('./stopdividingbyfour.linux-loong64-musl.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('litetok-linux-loong64-musl')
-          const bindingPackageVersion = require('litetok-linux-loong64-musl/package.json').version
+          const binding = require('stopdividingbyfour-linux-loong64-musl')
+          const bindingPackageVersion = require('stopdividingbyfour-linux-loong64-musl/package.json').version
           if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -418,13 +418,13 @@ function requireNative() {
         }
       } else {
         try {
-          return require('./litetok.linux-loong64-gnu.node')
+          return require('./stopdividingbyfour.linux-loong64-gnu.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('litetok-linux-loong64-gnu')
-          const bindingPackageVersion = require('litetok-linux-loong64-gnu/package.json').version
+          const binding = require('stopdividingbyfour-linux-loong64-gnu')
+          const bindingPackageVersion = require('stopdividingbyfour-linux-loong64-gnu/package.json').version
           if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -436,13 +436,13 @@ function requireNative() {
     } else if (process.arch === 'riscv64') {
       if (isMusl()) {
         try {
-          return require('./litetok.linux-riscv64-musl.node')
+          return require('./stopdividingbyfour.linux-riscv64-musl.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('litetok-linux-riscv64-musl')
-          const bindingPackageVersion = require('litetok-linux-riscv64-musl/package.json').version
+          const binding = require('stopdividingbyfour-linux-riscv64-musl')
+          const bindingPackageVersion = require('stopdividingbyfour-linux-riscv64-musl/package.json').version
           if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -452,13 +452,13 @@ function requireNative() {
         }
       } else {
         try {
-          return require('./litetok.linux-riscv64-gnu.node')
+          return require('./stopdividingbyfour.linux-riscv64-gnu.node')
         } catch (e) {
           loadErrors.push(e)
         }
         try {
-          const binding = require('litetok-linux-riscv64-gnu')
-          const bindingPackageVersion = require('litetok-linux-riscv64-gnu/package.json').version
+          const binding = require('stopdividingbyfour-linux-riscv64-gnu')
+          const bindingPackageVersion = require('stopdividingbyfour-linux-riscv64-gnu/package.json').version
           if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
             throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
@@ -469,13 +469,13 @@ function requireNative() {
       }
     } else if (process.arch === 'ppc64') {
       try {
-        return require('./litetok.linux-ppc64-gnu.node')
+        return require('./stopdividingbyfour.linux-ppc64-gnu.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-linux-ppc64-gnu')
-        const bindingPackageVersion = require('litetok-linux-ppc64-gnu/package.json').version
+        const binding = require('stopdividingbyfour-linux-ppc64-gnu')
+        const bindingPackageVersion = require('stopdividingbyfour-linux-ppc64-gnu/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -485,13 +485,13 @@ function requireNative() {
       }
     } else if (process.arch === 's390x') {
       try {
-        return require('./litetok.linux-s390x-gnu.node')
+        return require('./stopdividingbyfour.linux-s390x-gnu.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-linux-s390x-gnu')
-        const bindingPackageVersion = require('litetok-linux-s390x-gnu/package.json').version
+        const binding = require('stopdividingbyfour-linux-s390x-gnu')
+        const bindingPackageVersion = require('stopdividingbyfour-linux-s390x-gnu/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -505,13 +505,13 @@ function requireNative() {
   } else if (process.platform === 'openharmony') {
     if (process.arch === 'arm64') {
       try {
-        return require('./litetok.openharmony-arm64.node')
+        return require('./stopdividingbyfour.openharmony-arm64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-openharmony-arm64')
-        const bindingPackageVersion = require('litetok-openharmony-arm64/package.json').version
+        const binding = require('stopdividingbyfour-openharmony-arm64')
+        const bindingPackageVersion = require('stopdividingbyfour-openharmony-arm64/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -521,13 +521,13 @@ function requireNative() {
       }
     } else if (process.arch === 'x64') {
       try {
-        return require('./litetok.openharmony-x64.node')
+        return require('./stopdividingbyfour.openharmony-x64.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-openharmony-x64')
-        const bindingPackageVersion = require('litetok-openharmony-x64/package.json').version
+        const binding = require('stopdividingbyfour-openharmony-x64')
+        const bindingPackageVersion = require('stopdividingbyfour-openharmony-x64/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -537,13 +537,13 @@ function requireNative() {
       }
     } else if (process.arch === 'arm') {
       try {
-        return require('./litetok.openharmony-arm.node')
+        return require('./stopdividingbyfour.openharmony-arm.node')
       } catch (e) {
         loadErrors.push(e)
       }
       try {
-        const binding = require('litetok-openharmony-arm')
-        const bindingPackageVersion = require('litetok-openharmony-arm/package.json').version
+        const binding = require('stopdividingbyfour-openharmony-arm')
+        const bindingPackageVersion = require('stopdividingbyfour-openharmony-arm/package.json').version
         if (bindingPackageVersion !== '0.0.1' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           throw new Error(`Native binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
         }
@@ -660,10 +660,10 @@ if (!nativeBinding || forceWasi) {
     let candidateError = null
     let candidateFailed = false
     try {
-      candidateError = __napiWasiResolveCandidate('./litetok.wasi.cjs', false, ['./litetok.wasm32-wasi.debug.wasm', './litetok.wasm32-wasi.wasm'])
+      candidateError = __napiWasiResolveCandidate('./stopdividingbyfour.wasi.cjs', false, ['./stopdividingbyfour.wasm32-wasi.debug.wasm', './stopdividingbyfour.wasm32-wasi.wasm'])
       candidateFailed = candidateError !== null
       if (!candidateFailed) {
-        wasiBinding = require('./litetok.wasi.cjs')
+        wasiBinding = require('./stopdividingbyfour.wasi.cjs')
         nativeBinding = wasiBinding
         __napiLoadedBindingTarget = 'wasm32-wasi'
         wasiBindingLoaded = true
@@ -681,16 +681,16 @@ if (!nativeBinding || forceWasi) {
     let candidateError = null
     let candidateFailed = false
     try {
-      candidateError = __napiWasiResolveCandidate('litetok-wasm32-wasi', true, undefined)
+      candidateError = __napiWasiResolveCandidate('stopdividingbyfour-wasm32-wasi', true, undefined)
       candidateFailed = candidateError !== null
       if (!candidateFailed) {
         if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          const bindingPackageVersion = require('litetok-wasm32-wasi/package.json').version
+          const bindingPackageVersion = require('stopdividingbyfour-wasm32-wasi/package.json').version
           if (bindingPackageVersion !== '0.0.1') {
             throw new Error(`WASI binding package version mismatch, expected 0.0.1 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
         }
-        wasiBinding = require('litetok-wasm32-wasi')
+        wasiBinding = require('stopdividingbyfour-wasm32-wasi')
         nativeBinding = wasiBinding
         __napiLoadedBindingTarget = 'wasm32-wasi'
         wasiBindingLoaded = true

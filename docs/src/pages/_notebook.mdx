@@ -1,10 +1,10 @@
 ---
 layout: ../layouts/Notebook.astro
-title: litetok
+title: stopdividingbyfour
 description: Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
 ---
 
-import { byteLimit, fileSize, number } from '@litetok/notebook-core/format';
+import { byteLimit, fileSize, number } from '@stopdividingbyfour/notebook-core/format';
 import CodeFence from '../components/notebook/CodeFence.astro';
 import ContentCell from '../components/notebook/ContentCell.astro';
 import DocsExcerpt from '../components/notebook/DocsExcerpt.astro';
@@ -17,7 +17,7 @@ import { modelSizes, totalModelBytes } from '../data/models';
 import { requestReports, tokenizerReports } from '../data/reports';
 import { packageSize } from '../data/size';
 
-export const litetokPassage = passages.find(row => row.engine === 'litetok');
+export const stopdividingbyfourPassage = passages.find(row => row.engine === 'stopdividingbyfour');
 export const selectedReport = tokenizerReports.find(report => report.tokenizer === bench.tokenizer);
 export const dataBase = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 
@@ -30,7 +30,7 @@ Most servers only need a token budget—for routing, rate limiting, prompt trimm
 - **Closed-source tokenizers** (Claude, newer OpenAI models): no local vocabulary, so exact counts mean a network round-trip.
 - **Local BPE tokenizers**: burn CPU, spike p99 latency, and drag megabytes of vocabulary tables into memory and package bundles.
 - **`len(text) / 4`**: fast, but wrong—drifts sharply on code, punctuation, and non-ASCII text.
-- **litetok**: one UTF-8 scan, 26 features, and **104 bytes** of weights per tokenizer. No network call, no vocabulary, no lookup table.
+- **stopdividingbyfour**: one UTF-8 scan, 26 features, and **104 bytes** of weights per tokenizer. No network call, no vocabulary, no lookup table.
 
 </ProseCell>
 
@@ -39,7 +39,7 @@ Most servers only need a token budget—for routing, rate limiting, prompt trimm
 ## What counting adds to request latency
 
 - **Setup**: 1 simulated worker, {byteLimit(bench.protocol.loadBytes)} varied prompts, {bench.protocol.workUs} µs of other CPU work per request (network and inference excluded).
-- **At {number(peakLoad.rps)} req/s**: p99 is **{number(peakLoad.control.p99Ms, 2)} ms** with counting off vs **{number(peakLoad.litetok.p99Ms, 2)} ms** with litetok.
+- **At {number(peakLoad.rps)} req/s**: p99 is **{number(peakLoad.control.p99Ms, 2)} ms** with counting off vs **{number(peakLoad.stopdividingbyfour.p99Ms, 2)} ms** with stopdividingbyfour.
 - **Queueing effect**: latency starts at scheduled arrival, so slow tokenization spills into subsequent requests. 100% CPU = one occupied core.
 
 </ProseCell>
@@ -52,7 +52,7 @@ table({
   caption: 'Request throughput, process CPU, and p99 latency under scheduled load',
   data: loadRows,
   columns: [
-    { label: 'counter', value: 'label', tone: row => row.counter === 'litetok' && 'primary' },
+    { label: 'counter', value: 'label', tone: row => row.counter === 'stopdividingbyfour' && 'primary' },
     { label: 'offered req/s', value: 'rps', format: fmt.number() },
     { label: 'completed req/s', value: 'completedRps', format: fmt.number(0) },
     { label: 'CPU', value: 'cpuPercent', format: fmt.unit('%') },
@@ -66,14 +66,14 @@ table({
 ## Skip the network round-trip
 
 - [Claude](https://platform.claude.com/docs/en/build-with-claude/token-counting) and [OpenAI](https://developers.openai.com/api/docs/guides/token-counting) count input tokens over HTTP—adding network latency and rate limits before inference even starts.
-- Below, `postJson` is mocked in-page with litetok estimates (no requests leave the browser).
+- Below, `postJson` is mocked in-page with stopdividingbyfour estimates (no requests leave the browser).
 - **Claude**: full single-user request estimate. **OpenAI**: raw text under `o200k_base` without message framing.
 
 </ProseCell>
 
 ```ts cell id=provider-endpoints-table
 import { postJson, table } from 'notebook';
-import { requestModels } from 'litetok';
+import { requestModels } from 'stopdividingbyfour';
 
 const text = 'Summarize this paragraph.';
 const [claudeModel] = requestModels();
@@ -118,7 +118,7 @@ $$
 
 ### Offline training (IRLS for MAPE)
 
-Exact tokenizers label a multilingual training corpus with true counts $y_i$. Because the model is linear with 26 weights, litetok minimizes training MAPE directly—no gradient descent or ML framework:
+Exact tokenizers label a multilingual training corpus with true counts $y_i$. Because the model is linear with 26 weights, stopdividingbyfour minimizes training MAPE directly—no gradient descent or ML framework:
 
 $$
 \min_{\mathbf{w} \in \mathbb{R}^{26}} \sum_{i=1}^{n} \frac{|y_i - \mathbf{x}_i^\top \mathbf{w}|}{s_i}, \qquad s_i = \max(1, y_i)
@@ -143,12 +143,12 @@ where $\sigma_j^{(t)} = \sqrt{\sum_i \alpha_i^{(t)} x_{ij}^2 \big/ \sum_i \alpha
 ## Still using `len(text) / 4`?
 
 <ul>
-  <li><strong>{bench.tokenizer} error (MAPE)</strong>: <strong>{number(100 * selectedReport.test.all.mape, 2)}%</strong> with litetok vs <strong>{number(100 * selectedReport.test_chars_per_4.all.mape, 2)}%</strong> with <code>chars ÷ 4</code> on held-out text.</li>
+  <li><strong>{bench.tokenizer} error (MAPE)</strong>: <strong>{number(100 * selectedReport.test.all.mape, 2)}%</strong> with stopdividingbyfour vs <strong>{number(100 * selectedReport.test_chars_per_4.all.mape, 2)}%</strong> with <code>chars ÷ 4</code> on held-out text.</li>
   <li><strong>Length bands</strong>: short (≤ 32 chars), medium (33–127), long (≥ 128).</li>
   {requestReports.map(report => (
     <li><strong>{report.model}</strong>: {number(100 * report.test.all.mape, 2)}% MAPE across {report.test.all.n} held-out single-user requests.</li>
   ))}
-  <li><strong>Hard limits</strong>: averages hide individual misses (<code>こんにちは</code> is 1 token in <code>cl100k_base</code>, litetok estimates 5). Use an exact tokenizer when enforcing strict context boundaries.</li>
+  <li><strong>Hard limits</strong>: averages hide individual misses (<code>こんにちは</code> is 1 token in <code>cl100k_base</code>, stopdividingbyfour estimates 5). Use an exact tokenizer when enforcing strict context boundaries.</li>
 </ul>
 
 </ProseCell>
@@ -175,7 +175,7 @@ import { fmt, table } from 'notebook';
 import { tokenizerReports } from './data/reports';
 
 table({
-  caption: 'Mean absolute percentage error on held-out text, litetok against characters divided by four',
+  caption: 'Mean absolute percentage error on held-out text, stopdividingbyfour against characters divided by four',
   data: tokenizerReports,
   columns: [
     'tokenizer',
@@ -193,7 +193,7 @@ table({
 ## Cold-text CPU cost
 
 - **Workload**: {bench.heldOut.requests} held-out passages (≥ {bench.heldOut.minCodePoints} chars), {bench.tokenizer}, {bench.host.cpu}. Lower is better.
-- **First pass**: litetok uses **{number(litetokPassage.firstPassMsPerMB, 2)} ms/MB** vs **{number(cheapestExactPassage.firstPassMsPerMB, 2)} ms/MB** for the fastest exact engine ({cheapestExactPassage.label}).
+- **First pass**: stopdividingbyfour uses **{number(stopdividingbyfourPassage.firstPassMsPerMB, 2)} ms/MB** vs **{number(cheapestExactPassage.firstPassMsPerMB, 2)} ms/MB** for the fastest exact engine ({cheapestExactPassage.label}).
 - **Replay**: same {number(bench.heldOut.inputBytes)} bytes after a full warm-up pass.
 
 </ProseCell>
@@ -221,7 +221,7 @@ table({
 
 ## First-pass CPU by prompt size
 
-- **At {byteLimit(bench.protocol.cacheBytes)}**: litetok uses **{number(firstPassAtCacheSize.litetok, 2)} ms/MB** vs **{number(firstPassAtCacheSize.exact.msPerMB, 2)} ms/MB** for {firstPassAtCacheSize.exact.label} (lowest exact counter).
+- **At {byteLimit(bench.protocol.cacheBytes)}**: stopdividingbyfour uses **{number(firstPassAtCacheSize.stopdividingbyfour, 2)} ms/MB** vs **{number(firstPassAtCacheSize.exact.msPerMB, 2)} ms/MB** for {firstPassAtCacheSize.exact.label} (lowest exact counter).
 - **Metric**: CPU milliseconds per decimal MB (lower is better). Synthetic prompts vary order and IDs while reusing eight text fragments.
 
 </ProseCell>
@@ -271,7 +271,7 @@ table({
 
 - **16 KiB `o200k_base`**: **{number(shapes16k.ascii.mbPerSecond, 0)} MB/s** ASCII (SIMD fast path), **{number(shapes16k.latin1.mbPerSecond, 0)} MB/s** Latin-1, **{number(shapes16k.cjk.mbPerSecond, 0)} MB/s** CJK and emoji.
 - **Method**: Criterion wall-time medians on {microbench.host.cpu} ({microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC), setup and warm-up excluded.
-- **PR tracking**: [CodSpeed](https://app.codspeed.io/yujonglee/litetok) runs the same suite with CPU simulation and memory instrumentation.
+- **PR tracking**: [CodSpeed](https://app.codspeed.io/yujonglee/stopdividingbyfour) runs the same suite with CPU simulation and memory instrumentation.
 
 </ProseCell>
 
@@ -340,7 +340,7 @@ table({
 ## Download and install size
 
 - **Target**: **{packageSize.target}**, including runtime dependencies.
-- **WASM module**: **{fileSize(packageSize.artifactBytes.wasm_raw)}** raw, **{fileSize(packageSize.artifactBytes.wasm_gzip)}** gzipped. Use `npm install --omit=optional litetok` to skip the native addon.
+- **WASM module**: **{fileSize(packageSize.artifactBytes.wasm_raw)}** raw, **{fileSize(packageSize.artifactBytes.wasm_gzip)}** gzipped. Use `npm install --omit=optional stopdividingbyfour` to skip the native addon.
 - **Compare installed size**: change `metric` to `'installedBytes'` and run the cell.
 
 </ProseCell>
@@ -359,7 +359,7 @@ display(
     data: packages,
     label: 'label',
     value: item => item[metric] / 1024,
-    group: item => (item.isLitetok ? 'litetok' : 'other packages'),
+    group: item => (item.isStopDividingByFour ? 'stopdividingbyfour' : 'other packages'),
     sort: 'asc',
   }),
   dataTable({
@@ -367,7 +367,7 @@ display(
     data: packages,
     sortBy: metric,
     columns: [
-      { label: 'package', value: 'label', tone: item => item.isLitetok && 'primary' },
+      { label: 'package', value: 'label', tone: item => item.isStopDividingByFour && 'primary' },
       'version',
       { label: 'download (B)', value: 'downloadBytes', format: fmt.number(0) },
       { label: 'installed (B)', value: 'installedBytes', format: fmt.number(0) },
@@ -387,11 +387,11 @@ Native addon or WASM for JS/TS, wheels for Python, crate for Rust.
 <div slot="js">
 
 ```sh
-npm install litetok
+npm install stopdividingbyfour
 ```
 
 ```ts run id=quickstart-js
-import { Tokenizer } from 'litetok';
+import { Tokenizer } from 'stopdividingbyfour';
 
 const tokenizer = new Tokenizer('o200k_base');
 tokenizer.countEstimate('Hello, world!');
@@ -401,13 +401,13 @@ tokenizer.countEstimate('Hello, world!');
 <div slot="python">
 
 ```sh
-pip install litetok
+pip install stopdividingbyfour
 ```
 
 ```python
-import litetok
+import stopdividingbyfour
 
-tokenizer = litetok.Tokenizer("o200k_base")
+tokenizer = stopdividingbyfour.Tokenizer("o200k_base")
 tokenizer.count_estimate("Hello, world!")
 ```
 
@@ -415,11 +415,11 @@ tokenizer.count_estimate("Hello, world!")
 <div slot="rust">
 
 ```sh
-cargo add litetok
+cargo add stopdividingbyfour
 ```
 
 ```rust
-use litetok::Tokenizer;
+use stopdividingbyfour::Tokenizer;
 
 let tokenizer = Tokenizer::from_name("o200k_base")?;
 let n = tokenizer.count_estimate("Hello, world!");
@@ -434,10 +434,10 @@ let n = tokenizer.count_estimate("Hello, world!");
 
 ## Measurement notes
 
-- **Native performance**: `npx nx run litetok-docs:bench` ({bench.estimator}, {bench.host.cpu}, {bench.host.arch}, {bench.host.os} {bench.host.kernel}, {bench.measuredAt.slice(0, 10)} UTC). Medians of {bench.protocol.rounds} rounds × {number(bench.protocol.requests)} mixed prompts; fresh engine per round, loading and warm-up excluded.
-- **Microbenchmarks**: `npx nx run litetok-docs:microbench` ({microbench.host.cpu}, {microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC) from Criterion targets in `litetok-bench`.
+- **Native performance**: `npx nx run @stopdividingbyfour/docs:bench` ({bench.estimator}, {bench.host.cpu}, {bench.host.arch}, {bench.host.os} {bench.host.kernel}, {bench.measuredAt.slice(0, 10)} UTC). Medians of {bench.protocol.rounds} rounds × {number(bench.protocol.requests)} mixed prompts; fresh engine per round, loading and warm-up excluded.
+- **Microbenchmarks**: `npx nx run @stopdividingbyfour/docs:microbench` ({microbench.host.cpu}, {microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC) from Criterion targets in `stopdividingbyfour-bench`.
 - **Accuracy & footprint**: frozen test reports per shipped model, Unicode char length bands, registry-pinned {bench.tokenizer} vocabulary across all engines.
-- **Package sizes**: `npx nx run litetok-docs:size` ({packageSize.measuredAt.slice(0, 10)} UTC, Python {packageSize.python}, npm {packageSize.npm}); clean install with lifecycle scripts and bytecode compilation disabled, runtime vocab downloads excluded.
+- **Package sizes**: `npx nx run @stopdividingbyfour/docs:size` ({packageSize.measuredAt.slice(0, 10)} UTC, Python {packageSize.python}, npm {packageSize.npm}); clean install with lifecycle scripts and bytecode compilation disabled, runtime vocab downloads excluded.
 - **Raw data**: <a href={dataBase + 'bench.json'} download>bench.json</a> · <a href={dataBase + 'microbench.json'} download>microbench.json</a> · <a href={dataBase + 'size.json'} download>size.json</a>
 
 </ProseCell>

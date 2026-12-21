@@ -18,12 +18,12 @@
           {
             "sourceTag": "scope:ui",
             "onlyDependOnLibsWithTags": ["*"],
-            "bannedExternalImports": ["astro", "astro/*", "@astrojs/*", "litetok", "litetok/*", "shiki*", "@codemirror/*", "acorn", "satteri"]
+            "bannedExternalImports": ["astro", "astro/*", "@astrojs/*", "stopdividingbyfour", "stopdividingbyfour/*", "shiki*", "@codemirror/*", "acorn", "satteri"]
           },
           {
             "sourceTag": "scope:notebook",
             "onlyDependOnLibsWithTags": ["*"],
-            "bannedExternalImports": ["astro", "astro/*", "@astrojs/*", "litetok", "litetok/*"]
+            "bannedExternalImports": ["astro", "astro/*", "@astrojs/*", "stopdividingbyfour", "stopdividingbyfour/*"]
           },
           {
             "allSourceTags": ["scope:notebook", "runtime:isomorphic"],

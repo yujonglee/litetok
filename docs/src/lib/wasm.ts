@@ -1,1 +1,1 @@
-export * from 'litetok/wasm';
+export * from 'stopdividingbyfour/wasm';

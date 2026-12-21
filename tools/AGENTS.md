@@ -5,4 +5,4 @@
 - `tools/lib/tags.mts` is the single source of truth for the five closed Nx tag dimensions and `[package.metadata.nx]` Zod validation.
 - `tools/cargo.mts` must keep `createNodes` and `createDependencies` cache keys normalized (`./Cargo.toml` -> `Cargo.toml`) and validate disk cache envelopes with Zod.
 - If adding a file under `tools/lib/`, keep `.github/workflows/publish.yaml` `sparse-checkout` in sync (already includes `tools/lib`).
-- Verify tooling changes with `mise exec -- pnpm nx run litetok-workspace:tooling` and `mise exec -- pnpm nx run litetok-workspace:lint-tools`.
+- Verify tooling changes with `mise exec -- pnpm nx run @stopdividingbyfour/workspace:tooling` and `mise exec -- pnpm nx run @stopdividingbyfour/workspace:lint-tools`.
