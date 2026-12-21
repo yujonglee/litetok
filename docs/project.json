@@ -21,24 +21,6 @@
       ],
       "outputs": ["{projectRoot}/.cloudflare/output", "{projectRoot}/dist"]
     },
-    "build-pages": {
-      "command": "astro build --site \"${PAGES_SITE:-https://yujonglee.github.io}\" --base \"${PAGES_BASE:-/stopdividingbyfour}\"",
-      "options": { "cwd": "{projectRoot}" },
-      "dependsOn": ["^build:wasm", "cf-types"],
-      "cache": true,
-      "inputs": [
-        "production",
-        "^production",
-        "jsRuntime",
-        { "env": "NODE_ENV" },
-        { "env": "DOCS_WORKER_NAME" },
-        { "env": "PUBLIC_PLAUSIBLE_SCRIPT_URL" },
-        { "env": "PAGES_SITE" },
-        { "env": "PAGES_BASE" },
-        { "dependentTasksOutputFiles": "**/*" }
-      ],
-      "outputs": ["{projectRoot}/.cloudflare/output", "{projectRoot}/dist"]
-    },
     "typecheck": {
       "dependsOn": ["^typecheck", "^build:wasm", "cf-types"],
       "inputs": [
@@ -60,7 +42,7 @@
       "continuous": true
     },
     "preview": {
-      "command": "astro preview",
+      "command": "astro preview --host 127.0.0.1 --port 4321",
       "options": { "cwd": "{projectRoot}" },
       "dependsOn": ["build", "migrate-local"],
       "continuous": true
@@ -71,16 +53,10 @@
       "dependsOn": ["migrate-local"],
       "continuous": true
     },
-    "preview-pages": {
-      "command": "astro preview --host 127.0.0.1 --port 4321 --base \"${PAGES_BASE:-/stopdividingbyfour}\"",
-      "options": { "cwd": "{projectRoot}" },
-      "dependsOn": ["build-pages", "migrate-local"],
-      "continuous": true
-    },
     "verify-routes": {
-      "command": "node scripts/verify-routes.mjs",
+      "command": "vitest run",
       "options": { "cwd": "{projectRoot}" },
-      "dependsOn": ["preview-pages"],
+      "dependsOn": ["preview"],
       "cache": false
     },
     "bench": { "outputs": ["{projectRoot}/data/bench.json"] },

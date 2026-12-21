@@ -16,8 +16,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    outputs:
-      run: ${{ steps.affected.outputs.run }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -53,15 +51,11 @@ jobs:
       - name: Lint, typecheck, and test docs before deployment
         if: github.event_name != 'pull_request' && steps.affected.outputs.run == 'true'
         run: mise exec -- pnpm nx run-many -t lint typecheck test -p tag:scope:docs --output-style=static
-      - name: Verify the Worker routes and export a GitHub Pages mirror
+      - name: Verify the Worker routes
         if: steps.affected.outputs.run == 'true'
         env:
-          PUBLIC_PLAUSIBLE_SCRIPT_URL: ${{ vars.PAGES_PLAUSIBLE_SCRIPT_URL }}
-          PAGES_OUT: pages
-        run: |
-          export PAGES_BASE="/${GITHUB_REPOSITORY#*/}"
-          export PAGES_SITE="https://${GITHUB_REPOSITORY_OWNER,,}.github.io"
-          mise exec -- pnpm nx run-many -t verify-routes -p tag:scope:docs --output-style=static
+          PUBLIC_PLAUSIBLE_SCRIPT_URL: ${{ vars.PLAUSIBLE_SCRIPT_URL }}
+        run: mise exec -- pnpm nx run-many -t verify-routes -p tag:scope:docs --output-style=static
       - name: Build and verify the Worker
         if: github.ref != 'refs/heads/main' && steps.affected.outputs.run == 'true'
         env:
@@ -74,26 +68,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: mise exec -- pnpm nx run-many -t deploy -p tag:scope:docs --output-style=static
-      - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
-        with:
-          path: pages
       - if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
         uses: ./.github/actions/nx-cache-save
         with:
           scope: docs
-
-  deploy:
-    needs: build
-    if: github.ref == 'refs/heads/main' && needs.build.outputs.run == 'true'
-    runs-on: ubuntu-24.04
-    concurrency: github-pages
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4

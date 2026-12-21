@@ -4,13 +4,13 @@
 
 Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
 
-- [Why](https://yujonglee.github.io/stopdividingbyfour/#why)
-- [How it works](https://yujonglee.github.io/stopdividingbyfour/#how)
-- [Performance](https://yujonglee.github.io/stopdividingbyfour/#performance)
-- [Size](https://yujonglee.github.io/stopdividingbyfour/#size)
-- [Install](https://yujonglee.github.io/stopdividingbyfour/#install)
+- [Why](https://stopdividingbyfour.com/#why)
+- [How it works](https://stopdividingbyfour.com/#how)
+- [Performance](https://stopdividingbyfour.com/#performance)
+- [Size](https://stopdividingbyfour.com/#size)
+- [Install](https://stopdividingbyfour.com/#install)
 
-## [First-pass process CPU by prompt size](https://yujonglee.github.io/stopdividingbyfour/#first-pass-chart)
+## [First-pass process CPU by prompt size](https://stopdividingbyfour.com/#first-pass-chart)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/first-pass-chart-dark.png">
@@ -18,7 +18,7 @@ Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
   <img alt="First-pass process CPU by prompt size" src="assets/first-pass-chart-light.png">
 </picture>
 
-## [Estimated counting throughput by UTF-8 shape](https://yujonglee.github.io/stopdividingbyfour/#microbench-chart)
+## [Estimated counting throughput by UTF-8 shape](https://stopdividingbyfour.com/#microbench-chart)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/microbench-chart-dark.png">
@@ -26,7 +26,7 @@ Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
   <img alt="Estimated counting throughput by UTF-8 shape" src="assets/microbench-chart-light.png">
 </picture>
 
-## [Download size](https://yujonglee.github.io/stopdividingbyfour/#package-size-chart)
+## [Download size](https://stopdividingbyfour.com/#package-size-chart)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/package-size-chart-dark.png">

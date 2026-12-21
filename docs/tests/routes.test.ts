@@ -1,0 +1,112 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { site } from '../project.mjs';
+
+const docsDir = fileURLToPath(new URL('..', import.meta.url));
+const preview = (process.env.PREVIEW_ORIGIN || 'http://127.0.0.1:4321').replace(/\/$/, '');
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+function expectPng1200x630(buf: Buffer) {
+  expect(buf.length).toBeGreaterThanOrEqual(24);
+  expect(buf.subarray(0, 8)).toEqual(PNG_SIGNATURE);
+  expect(buf.toString('ascii', 12, 16)).toBe('IHDR');
+  expect(buf.readUInt32BE(16)).toBe(1200);
+  expect(buf.readUInt32BE(20)).toBe(630);
+}
+
+async function fetchWithRetry(url: string, attempts = 30, delayMs = 250): Promise<Response> {
+  let lastError: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fetch(url);
+    } catch (err) {
+      lastError = err;
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+  throw lastError;
+}
+
+describe('docs Worker routes', () => {
+  beforeAll(async () => {
+    const res = await fetchWithRetry(`${preview}/`);
+    expect(res.status).toBe(200);
+  });
+
+  it('serves the notebook homepage with browser no-store and edge cache headers', async () => {
+    const res = await fetch(`${preview}/`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
+
+    const html = await res.text();
+    expect(html).toContain('data-slot="notebook-canvas"');
+    expect(html).toContain(`property="og:image" content="${site}/og.png"`);
+  });
+
+  it('serves raw markdown and MDX endpoints matching _notebook.mdx', async () => {
+    const notebookMdx = await readFile(join(docsDir, 'src/pages/_notebook.mdx'));
+
+    for (const route of ['md', 'mdx']) {
+      const res = await fetch(`${preview}/${route}`);
+      expect(res.status).toBe(200);
+      expect(Buffer.from(await res.arrayBuffer())).toEqual(notebookMdx);
+    }
+  });
+
+  it('serves a 1200x630 Open Graph PNG with edge caching', async () => {
+    const res = await fetch(`${preview}/og.png`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=86400');
+    expectPng1200x630(Buffer.from(await res.arrayBuffer()));
+  });
+
+  it('creates and serves a share page and its Open Graph PNG', async () => {
+    const createRes = await fetch(`${preview}/api/shares`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: '<script>example</script>', tokenizer: 'o200k_base', locale: 'en' }),
+    });
+    expect(createRes.status).toBe(201);
+    const { id } = (await createRes.json()) as { id: string };
+    expect(typeof id).toBe('string');
+    expect(id.length).toBeGreaterThan(0);
+
+    const shareRes = await fetch(`${preview}/s/${id}`);
+    expect(shareRes.status).toBe(200);
+    expect(shareRes.headers.get('cache-control')).toBe('no-store');
+    expect(shareRes.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
+
+    const shareHtml = await shareRes.text();
+    expect(shareHtml).toContain('&lt;script&gt;example&lt;/script&gt;');
+    expect(shareHtml).toContain('o200k_base');
+    expect(shareHtml).not.toContain('data-slot="cell-run-button"');
+    expect(shareHtml).toContain(`property="og:image" content="${site}/s/${id}/og.png"`);
+
+    const ogRes = await fetch(`${preview}/s/${id}/og.png`);
+    expect(ogRes.status).toBe(200);
+    expect(ogRes.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=86400');
+    expectPng1200x630(Buffer.from(await ogRes.arrayBuffer()));
+  });
+
+  it('returns 404 with no-store headers for missing shares', async () => {
+    const res = await fetch(`${preview}/s/nonexistent`);
+    expect(res.status).toBe(404);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('no-store');
+  });
+
+  it('rejects cross-origin POST /api/shares requests', async () => {
+    const res = await fetch(`${preview}/api/shares`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://example.com',
+      },
+      body: JSON.stringify({ text: 'hello', tokenizer: 'o200k_base', locale: 'en' }),
+    });
+    expect(res.status).toBe(403);
+  });
+});

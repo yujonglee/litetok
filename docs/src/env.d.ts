@@ -8,7 +8,6 @@ declare const __NOTEBOOK_PROJECT__: {
   packageName: string;
   repository: string;
   site: string;
-  pagesUrl: string;
 };
 
 declare module '*.tsx?artwork' {

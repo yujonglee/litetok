@@ -37,8 +37,8 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const faviconSvg = `${base}favicon.svg`;
 const canonical = Astro.props.canonical ?? new URL(base, Astro.site ?? Astro.url).href;
 const ogImageUrl = Astro.props.ogImage ?? new URL('og.png', canonical).href;
-const { packageName, repository, site, pagesUrl } = __NOTEBOOK_PROJECT__;
-const worker = Astro.site?.origin === new URL(pagesUrl).origin ? site : base;
+const { packageName, repository } = __NOTEBOOK_PROJECT__;
+const worker = base;
 const githubUrl = `https://github.com/${repository}`;
 const projectLinks = [
   { name: 'crates.io', href: `https://crates.io/crates/${packageName}`, icon: siRust },
