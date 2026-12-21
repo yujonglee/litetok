@@ -47,7 +47,7 @@ jobs:
         if: steps.affected.outputs.run == 'true'
         run: |
           base="/${GITHUB_REPOSITORY#*/}"
-          site="https://${GITHUB_REPOSITORY_OWNER}.github.io"
+          site="https://${GITHUB_REPOSITORY_OWNER,,}.github.io"
           mise exec -- pnpm nx run-many -t build -p tag:scope:docs --output-style=static -- --site "$site" --base "$base"
           cp -R "docs/.cloudflare/output/v1/workers/default/assets$base" pages
           mise exec -- pnpm --dir docs exec astro preview --host 127.0.0.1 --port 4321 --base "$base" &
