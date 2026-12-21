@@ -47,8 +47,15 @@ runs:
       id: pnpm-store
       shell: bash
       run: echo "dir=$(pnpm store path)" >> "$GITHUB_OUTPUT"
-    - if: inputs.pnpm-version != '' && inputs.pnpm-install == 'true'
+    - if: inputs.pnpm-version != '' && inputs.pnpm-install == 'true' && inputs.pnpm-filter == '' && inputs.pnpm-prod != 'true'
       uses: actions/cache@v6
+      with:
+        path: ${{ steps.pnpm-store.outputs.dir }}
+        key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: |
+          pnpm-${{ runner.os }}-${{ runner.arch }}-
+    - if: inputs.pnpm-version != '' && inputs.pnpm-install == 'true' && (inputs.pnpm-filter != '' || inputs.pnpm-prod == 'true')
+      uses: actions/cache/restore@v6
       with:
         path: ${{ steps.pnpm-store.outputs.dir }}
         key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
