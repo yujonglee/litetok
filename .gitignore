@@ -9,7 +9,6 @@ bindings/python/litetok/*.pyd
 /.venv/
 node_modules/
 /.nx/
-/.alchemy/
 /dist/
 out-tsc/
 

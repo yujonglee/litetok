@@ -5,5 +5,5 @@ export const packageName = manifest.name;
 export const repository = manifest.repository.slice('github:'.length);
 export const [owner, repo] = repository.split('/');
 export const workerName = `${repo}-docs`;
-export const site = `https://${workerName}.fastrepl.workers.dev`;
+export const site = 'https://stopdividingbyfour.com';
 export const pagesUrl = `https://${owner}.github.io/${repo}/`;

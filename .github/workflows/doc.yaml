@@ -50,7 +50,7 @@ jobs:
           site="https://${GITHUB_REPOSITORY_OWNER,,}.github.io"
           mise exec -- pnpm nx run-many -t build -p tag:scope:docs --output-style=static -- --site "$site" --base "$base"
           cp -R "docs/.cloudflare/output/v1/workers/default/assets$base" pages
-          mise exec -- pnpm --dir docs migrate
+          mise exec -- pnpm --dir docs migrate --local
           mise exec -- pnpm --dir docs exec astro preview --host 127.0.0.1 --port 4321 --base "$base" &
           preview_pid=$!
           trap 'kill "$preview_pid"' EXIT
@@ -73,15 +73,6 @@ jobs:
           grep -Fq "property=\"og:image\" content=\"$site$base/s/$id/og.png\"" "$RUNNER_TEMP/share.html"
           curl -fsS "$preview/s/$id/og.png" -o "$RUNNER_TEMP/share.png"
           file "$RUNNER_TEMP/share.png" | grep -Fq 'PNG image data, 1200 x 630'
-      - name: Provision and migrate the live share database
-        if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
-            mise exec -- node alchemy.run.mjs --production
-          fi
       - if: steps.affected.outputs.run == 'true'
         run: |
           mise exec -- pnpm nx run-many -t build -p tag:scope:docs --output-style=static
@@ -93,6 +84,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            mise exec -- pnpm --dir docs migrate
             mise exec -- pnpm --dir docs exec cf deploy --prebuilt
           fi
       - uses: actions/upload-pages-artifact@v3

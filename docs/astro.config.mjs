@@ -16,7 +16,7 @@ const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
 export default defineConfig({
   site,
   output: 'server',
-  adapter: cloudflare({ imageService: 'passthrough', persistState: { path: '../.alchemy/miniflare' } }),
+  adapter: cloudflare({ imageService: 'passthrough' }),
   cache: { provider: cacheCloudflare() },
   session: false,
   integrations: [react(), mdx({ processor: satteri({ mdastPlugins: [codeFences, notebookSections] }) })],
