@@ -88,7 +88,12 @@ impl App {
         }
     }
 
-    async fn counter(&self, name: &str, mode: Mode) -> Result<Counter, ApiError> {
+    async fn counter(
+        &self,
+        name: &str,
+        model: Option<&str>,
+        mode: Mode,
+    ) -> Result<Counter, ApiError> {
         let compiled = Tokenizer::from_name(name).ok();
         let entry = self.catalog.get(name);
         if compiled.is_none() && entry.is_none() {
@@ -97,15 +102,19 @@ impl App {
         if let Mode::Estimate = mode {
             return compiled.map(Counter::Estimate).ok_or(ApiError::Unsupported);
         }
-        if let Some(tokenizer) = compiled.filter(|t| t.supports_exact()) {
-            return Ok(Counter::Bundled(tokenizer));
+        let checkpoint = model.and_then(|id| self.catalog.checkpoint_override(id));
+        if checkpoint.is_none() {
+            if let Some(tokenizer) = compiled.filter(|t| t.supports_exact()) {
+                return Ok(Counter::Bundled(tokenizer));
+            }
         }
+        let source = checkpoint.or_else(|| entry?.label_source.as_ref());
         let Some(LabelSource::HuggingFace {
             repo,
             revision,
             file,
             sha256,
-        }) = entry.and_then(|entry| entry.label_source.as_ref())
+        }) = source
         else {
             return Err(ApiError::Unsupported);
         };
@@ -142,15 +151,15 @@ async fn count(
         mode,
         text,
     }) = body.map_err(|e| ApiError::Json(e.status()))?;
-    let tokenizer = match (model, tokenizer) {
-        (Some(model), None) => ModelId::new(&model)
+    let tokenizer = match (model.as_deref(), tokenizer) {
+        (Some(model), None) => ModelId::new(model)
             .and_then(|id| app.catalog.resolve(id))
             .ok_or(ApiError::Unknown)?
             .to_string(),
         (None, Some(name)) => name,
         _ => return Err(ApiError::Selector),
     };
-    let counter = app.counter(&tokenizer, mode).await?;
+    let counter = app.counter(&tokenizer, model.as_deref(), mode).await?;
     let count = spawn_blocking(move || {
         let _permit = permit;
         match counter {

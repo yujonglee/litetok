@@ -16,7 +16,7 @@ curl -H 'Content-Type: application/json' \
 The JSON body limit is 2 MiB with a 30-second read timeout. Literal special-token strings count as text. Counts exclude chat templates, padding, truncation and automatically inserted tokens.
 
 - `estimate` uses the compiled Rust estimator.
-- `exact` uses the runtime's bundled encoders or the [catalog](../../crates/stopdividingbyfour-registry/families/README.md)'s pinned Hugging Face JSON for the resolved tokenizer.
+- `exact` uses the model's pinned Hugging Face JSON when available. Selecting a tokenizer directly or using an alias without its own pin uses the bundled encoder or the [catalog](../../crates/stopdividingbyfour-registry/families/README.md)'s group source. For example, `Qwen/Qwen2.5-7B` and `Qwen/Qwen3-8B` share the `qwen3` estimator but count `<think>` differently.
 
 Unknown IDs return 404. A known tokenizer without the requested mode returns 422. A failed load or a busy server returns 503 and the caller can retry.
 

@@ -116,6 +116,11 @@ fn vocabulary() -> (TempDir, String) {
 #[tokio::test]
 async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempDir, String)) {
     let (dir, digest) = vocabulary;
+    let variant = std::str::from_utf8(WORDS)
+        .unwrap()
+        .replace("WhitespaceSplit", "Whitespace");
+    let variant_digest = format!("{:x}", Sha256::digest(variant.as_bytes()));
+    fs::write(dir.path().join(&variant_digest), variant).unwrap();
     let family = dir.path().join("wordlevel");
     fs::create_dir(&family).unwrap();
     fs::write(
@@ -130,6 +135,11 @@ async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempD
         sha256 = "{digest}"
         [variant.checkpoints]
         "org/example" = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        [[variant]]
+        file = "tokenizer.json"
+        sha256 = "{variant_digest}"
+        [variant.checkpoints]
+        "org/variant" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     "#
         ),
     )
@@ -145,9 +155,20 @@ async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempD
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, json!({"tokenizer":"words","mode":"exact","count":2}));
     fs::remove_file(dir.path().join(digest)).unwrap();
-    let (status, body) = request(&app, json!({"tokenizer":"words","mode":"exact","text":""})).await;
+    let (status, body) = request(
+        &app,
+        json!({"tokenizer":"words","mode":"exact","text":"hello!"}),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["count"], 0);
+    assert_eq!(body["count"], 1);
+    let (status, body) = request(
+        &app,
+        json!({"model":"org/variant","mode":"exact","text":"hello!"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, json!({"tokenizer":"words","mode":"exact","count":2}));
 }
 
 #[rstest]

@@ -42,8 +42,14 @@ impl CatalogEntry {
 #[derive(Debug, Default)]
 pub struct ModelCatalog {
     entries: BTreeMap<String, CatalogEntry>,
-    models: BTreeMap<String, String>,
-    prefixes: BTreeMap<String, String>,
+    models: BTreeMap<String, ModelTarget>,
+    prefixes: BTreeMap<String, ModelTarget>,
+}
+
+#[derive(Debug)]
+struct ModelTarget {
+    tokenizer: String,
+    checkpoint: Option<Box<LabelSource>>,
 }
 
 #[derive(Deserialize)]
@@ -72,6 +78,19 @@ struct Variant {
     checkpoints: BTreeMap<String, String>,
     models: Vec<String>,
     prefixes: Vec<String>,
+}
+
+impl Variant {
+    fn checkpoint(&self, repo: &str) -> Option<LabelSource> {
+        let file = self.file.as_ref().filter(|file| valid_path(file))?;
+        let sha256 = self.sha256.as_ref().filter(|sha| hex(sha, 64))?;
+        Some(LabelSource::HuggingFace {
+            repo: repo.to_owned(),
+            revision: self.checkpoints.get(repo)?.clone(),
+            file: file.clone(),
+            sha256: sha256.clone(),
+        })
+    }
 }
 
 fn hex(value: &str, length: usize) -> bool {
@@ -136,14 +155,9 @@ impl Manifest {
                     sha256: sha256.clone(),
                 }
             }
-            (None, None, Some(file), Some(sha256)) if valid_path(file) => {
-                LabelSource::HuggingFace {
-                    repo: pin.clone(),
-                    revision: v.checkpoints[pin].clone(),
-                    file: file.clone(),
-                    sha256: sha256.clone(),
-                }
-            }
+            (None, None, Some(_), _) => v
+                .checkpoint(pin)
+                .ok_or_else(|| invalid("invalid or incomplete label source pin"))?,
             _ => return Err(invalid("invalid or incomplete label source pin")),
         };
         Ok(Some(source))
@@ -212,36 +226,56 @@ impl ModelCatalog {
         if manifest.variant.is_empty() && manifest.mapping.is_empty() {
             return Err(invalid("expected a variant or model mapping"));
         }
-        if self.entries.insert(entry.name.clone(), entry).is_some() {
-            return Err(invalid("duplicate tokenizer ID"));
-        }
-        let add = |index: &mut BTreeMap<String, String>, key: String| {
+        let add = |index: &mut BTreeMap<String, ModelTarget>,
+                   key: String,
+                   checkpoint: Option<LabelSource>| {
             if ModelId::new(&key).is_none() {
                 return Err(invalid("invalid model ID or prefix"));
             }
-            if index.insert(key, id.as_str().to_owned()).is_some() {
+            let target = ModelTarget {
+                tokenizer: id.as_str().to_owned(),
+                checkpoint: checkpoint.map(Box::new),
+            };
+            if index.insert(key, target).is_some() {
                 return Err(invalid("duplicate model ID or prefix"));
             }
             Ok(())
         };
         for mapping in manifest.mapping {
             for model in mapping.models {
-                add(&mut self.models, model)?;
+                add(&mut self.models, model, None)?;
             }
         }
         for variant in manifest.variant {
-            for (repo, revision) in variant.checkpoints {
-                if !valid_path(&repo) || repo.split('/').count() != 2 || !hex(&revision, 40) {
+            // Reuse the group's download location when it pins identical bytes.
+            let checkpoint = |repo: &str| match &entry.label_source {
+                Some(LabelSource::HuggingFace { sha256, .. })
+                    if variant.sha256.as_ref() == Some(sha256) =>
+                {
+                    None
+                }
+                _ => variant.checkpoint(repo),
+            };
+            for (repo, revision) in &variant.checkpoints {
+                if !valid_path(repo) || repo.split('/').count() != 2 || !hex(revision, 40) {
                     return Err(invalid("expected owner/repository and a pinned revision"));
                 }
-                add(&mut self.models, repo)?;
+                add(&mut self.models, repo.clone(), checkpoint(repo))?;
             }
-            for model in variant.models {
-                add(&mut self.models, model)?;
+            for model in &variant.models {
+                let source = variant
+                    .checkpoints
+                    .keys()
+                    .next()
+                    .and_then(|repo| checkpoint(repo));
+                add(&mut self.models, model.clone(), source)?;
             }
             for prefix in variant.prefixes {
-                add(&mut self.prefixes, prefix)?;
+                add(&mut self.prefixes, prefix, None)?;
             }
+        }
+        if self.entries.insert(entry.name.clone(), entry).is_some() {
+            return Err(invalid("duplicate tokenizer ID"));
         }
         Ok(())
     }
@@ -250,10 +284,15 @@ impl ModelCatalog {
         self.entries.get(id)
     }
 
+    /// Returns a checkpoint pin only when it differs from the group's label source.
+    pub fn checkpoint_override(&self, model: &str) -> Option<&LabelSource> {
+        self.models.get(model)?.checkpoint.as_deref()
+    }
+
     pub fn models(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {
         self.models
             .iter()
-            .map(|(model, id)| (model.as_str(), TokenizerId(id)))
+            .map(|(model, target)| (model.as_str(), TokenizerId(&target.tokenizer)))
     }
 
     pub fn entries(&self) -> impl Iterator<Item = &CatalogEntry> {
@@ -263,13 +302,15 @@ impl ModelCatalog {
 
 impl ModelResolver for ModelCatalog {
     fn exact(&self, model: &str) -> Option<TokenizerId<'_>> {
-        self.models.get(model).map(|id| TokenizerId(id))
+        self.models
+            .get(model)
+            .map(|target| TokenizerId(&target.tokenizer))
     }
 
     fn prefixes(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {
         self.prefixes
             .iter()
-            .map(|(prefix, id)| (prefix.as_str(), TokenizerId(id)))
+            .map(|(prefix, target)| (prefix.as_str(), TokenizerId(&target.tokenizer)))
     }
 }
 
