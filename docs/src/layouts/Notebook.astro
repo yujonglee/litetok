@@ -4,13 +4,13 @@ import { Font } from 'astro:assets';
 import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@litetok/notebook-react/hotkeys';
 import * as Notebook from '@litetok/notebook-react/notebook';
+import { SectionMenu, type NotebookSection } from '@litetok/notebook-react/notebook';
 import { Share } from '../components/notebook/Share';
 import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import { Star } from 'lucide-react';
 import Plausible from '../components/Plausible.astro';
 import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
-import { SectionMenu, type NotebookSection } from '../components/notebook/SectionMenu';
 
 interface Props {
   frontmatter: {

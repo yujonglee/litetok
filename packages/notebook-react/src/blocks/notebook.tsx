@@ -1,8 +1,11 @@
+import * as ScrollNav from '@litetok/ui/components/scroll-nav';
 import { iconSvg } from '@litetok/ui/lib/styles';
 import { cn } from '@litetok/ui/lib/utils';
-import type { ComponentProps } from 'react';
+import { useRef, type ComponentProps } from 'react';
 
 const frameRadius = 'rounded-2xl sm:rounded-3xl';
+
+export type NotebookSection = { id: string; label: string };
 
 export function Root({ className, ...props }: ComponentProps<'div'>) {
   return (
@@ -58,6 +61,42 @@ export function Menu({ className, ...props }: ComponentProps<'nav'>) {
       )}
       {...props}
     />
+  );
+}
+
+export type SectionMenuProps = Omit<
+  ScrollNav.RootProps,
+  'value' | 'defaultValue' | 'onValueChange' | 'children'
+> & {
+  sections: readonly NotebookSection[];
+};
+
+export function SectionMenu({ sections, className, ...props }: SectionMenuProps) {
+  const menuRef = useRef<HTMLElement>(null);
+  const spy = ScrollNav.useScrollSpy({
+    ids: sections.map(({ id }) => id),
+    getContainer: () =>
+      menuRef.current
+        ?.closest('[data-slot="notebook"]')
+        ?.querySelector<HTMLElement>('[data-slot="notebook-canvas"]') ?? null,
+    getContent: (container) => container.querySelector('[data-slot="notebook-content"]'),
+  });
+
+  return (
+    <ScrollNav.Root
+      ref={menuRef}
+      data-slot="notebook-menu"
+      aria-label="Notebook sections"
+      className={cn(frameRadius, 'col-span-full row-start-2 text-[13px]/4 sm:text-sm', className)}
+      {...spy}
+      {...props}
+    >
+      {sections.map(({ id, label }) => (
+        <ScrollNav.Link key={id} value={id} className="px-2.5 py-1 sm:px-3 sm:py-1.5">
+          {label}
+        </ScrollNav.Link>
+      ))}
+    </ScrollNav.Root>
   );
 }
 
