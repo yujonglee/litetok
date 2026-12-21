@@ -5,6 +5,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  DialogTrigger,
 } from '@stopdividingbyfour/ui/components/dialog';
 import {
   DropdownMenu,
@@ -136,19 +137,20 @@ export function NotebookShare({
     >
       <TooltipProvider delay={200}>
         <Tooltip>
-          <TooltipTrigger
+          <DialogTrigger
             render={
-              <Button
-                type="button"
-                data-slot="notebook-share-button"
-                aria-label="Share notebook"
-                aria-haspopup="dialog"
-                aria-expanded={open}
-                onClick={() => setOpen(true)}
-                className={cn(
-                  'h-7 gap-1.5 rounded-full px-3 text-xs font-medium max-[480px]:size-7 max-[480px]:px-0 sm:h-10 sm:gap-2 sm:px-4 sm:text-sm',
-                  className,
-                )}
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    data-slot="notebook-share-button"
+                    aria-label="Share notebook"
+                    className={cn(
+                      'h-7 gap-1.5 rounded-full px-3 text-xs font-medium max-[480px]:size-7 max-[480px]:px-0 sm:h-10 sm:gap-2 sm:px-4 sm:text-sm',
+                      className,
+                    )}
+                  />
+                }
               />
             }
           >
@@ -159,7 +161,7 @@ export function NotebookShare({
               }}
             </form.Subscribe>
             <span className="max-[480px]:sr-only">Share</span>
-          </TooltipTrigger>
+          </DialogTrigger>
           <TooltipContent side="bottom" sideOffset={6}>
             Share notebook
           </TooltipContent>
