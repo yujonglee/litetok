@@ -12,7 +12,7 @@ use core::fmt;
 use core::str::FromStr;
 
 #[cfg(feature = "estimate")]
-pub use litetok_core::SingleUserEstimator;
+pub use litetok_core::{EstimateError, SingleUserEstimator};
 pub use litetok_registry::{
     EstimatorAssignment, EstimatorId, ModelId, ModelResolver, TokenizerFamily, TokenizerId,
 };
@@ -27,11 +27,15 @@ mod catalog;
 mod countable;
 mod error;
 pub use catalog::BundledCatalog;
-pub use countable::{Countable, Framing, Message, Messages};
+#[cfg(feature = "exact")]
+pub use countable::Exact;
+pub use countable::{Countable, Framing, Message, Messages, TokenCounter};
 pub use error::{Error, Result};
 
 #[cfg(feature = "exact")]
 mod exact;
+#[cfg(feature = "exact")]
+use exact::ExactEncoder;
 
 mod model {
     include!(concat!(env!("OUT_DIR"), "/model.rs"));
@@ -93,19 +97,83 @@ impl Tokenizer {
     /// is not compiled into this build return [`Error::UnsupportedTokenizer`].
     #[inline]
     pub fn from_model(model: &str) -> Result<Self> {
-        static CATALOG: BundledCatalog = BundledCatalog;
+        Self::from_model_with(model, &BundledCatalog, &BundledCatalog)
+    }
+
+    /// Looks up a tokenizer by model ID using a caller-supplied [`ModelResolver`] and
+    /// [`EstimatorAssignment`].
+    ///
+    /// Models not found in `resolver` return [`Error::UnknownModel`]. Models whose assigned
+    /// estimator is not compiled into this build return [`Error::UnsupportedTokenizer`].
+    #[inline]
+    pub fn from_model_with(
+        model: &str,
+        resolver: &impl ModelResolver,
+        assignment: &impl EstimatorAssignment,
+    ) -> Result<Self> {
         let id = ModelId::new(model)
-            .and_then(|model| CATALOG.resolve(model))
+            .and_then(|model| resolver.resolve(model))
             .ok_or_else(|| Error::UnknownModel {
                 name: model.to_string(),
             })?;
-        CATALOG
+        let estimator = assignment
             .estimator(id)
-            .and_then(|_| Self::index_of(id.as_str()).map(|i| model::TOKENIZERS[i]))
+            .and_then(Self::from_estimator_id)
             .ok_or_else(|| Error::UnsupportedTokenizer {
                 model: model.to_string(),
-                tokenizer: id.as_str(),
-            })
+                tokenizer: id.as_str().to_string(),
+            })?;
+        match Self::from_id(id) {
+            Ok(tokenizer) => {
+                #[cfg(feature = "estimate")]
+                let mut tokenizer = tokenizer;
+                #[cfg(feature = "estimate")]
+                {
+                    tokenizer.model = estimator.model;
+                }
+                Ok(tokenizer)
+            }
+            Err(_) => {
+                #[cfg(feature = "estimate")]
+                {
+                    #[cfg(feature = "exact")]
+                    let mut estimator = estimator;
+                    #[cfg(feature = "exact")]
+                    {
+                        estimator.exact = None;
+                    }
+                    Ok(estimator)
+                }
+                #[cfg(not(feature = "estimate"))]
+                {
+                    let _ = estimator;
+                    Err(Error::UnsupportedTokenizer {
+                        model: model.to_string(),
+                        tokenizer: id.as_str().to_string(),
+                    })
+                }
+            }
+        }
+    }
+
+    #[inline]
+    fn from_estimator_id(id: EstimatorId<'_>) -> Option<Self> {
+        #[cfg(feature = "estimate")]
+        {
+            Self::index_of(id.as_str())
+                .map(|i| model::TOKENIZERS[i])
+                .filter(|t| t.estimator() == id)
+                .or_else(|| {
+                    model::TOKENIZERS
+                        .iter()
+                        .copied()
+                        .find(|t| t.estimator() == id)
+                })
+        }
+        #[cfg(not(feature = "estimate"))]
+        {
+            Self::index_of(id.as_str()).map(|i| model::TOKENIZERS[i])
+        }
     }
 
     /// Returns the tokenizer at `index` in [`Tokenizer::all`], or `None` if out of bounds.
@@ -185,6 +253,16 @@ impl Tokenizer {
         total
     }
 
+    /// Estimated token count for raw UTF-8 bytes, returning [`EstimateError::TextTooLong`] when
+    /// `bytes` is longer than `i32::MAX` bytes. Invalid sequences are counted byte by byte.
+    #[inline]
+    pub fn try_count_estimate_bytes(
+        self,
+        bytes: &[u8],
+    ) -> core::result::Result<usize, EstimateError> {
+        self.model.try_estimate_bytes(bytes)
+    }
+
     /// Estimated token count for raw UTF-8 bytes. Invalid sequences are counted byte by byte.
     ///
     /// # Panics
@@ -205,11 +283,17 @@ impl Tokenizer {
 
 #[cfg(feature = "exact")]
 impl Tokenizer {
+    /// Wraps this tokenizer as an [`Exact`] [`TokenCounter`].
+    #[inline]
+    pub const fn exact(self) -> Exact {
+        Exact(self)
+    }
+
     /// The token IDs for `text`. Special-token strings such as `<|endoftext|>` are encoded as
     /// plain text, and nothing is added at either end.
     pub fn encode(self, text: &str) -> Result<Vec<u32>> {
         match self.exact {
-            Some(encoding) => Ok(encoding.encode(text)),
+            Some(encoding) => Ok(ExactEncoder::encode(&encoding, text)),
             None => Err(Error::ExactUnavailable { name: self.name() }),
         }
     }
@@ -222,7 +306,7 @@ impl Tokenizer {
             .exact
             .ok_or(Error::ExactUnavailable { name: self.name() })?;
         let mut total = input.overhead();
-        input.texts(&mut |text| total += encoding.encode(text).len());
+        input.texts(&mut |text| total += ExactEncoder::encode(&encoding, text).len());
         Ok(total)
     }
 }
@@ -376,6 +460,34 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn token_counter_works_with_tokenizer_and_custom_stub() {
+        fn count_with<C: TokenCounter>(
+            counter: &C,
+            text: &str,
+        ) -> core::result::Result<usize, C::Error> {
+            counter.count(text)
+        }
+
+        struct ByteLenCounter;
+        impl TokenCounter for ByteLenCounter {
+            type Error = core::convert::Infallible;
+            fn count(&self, input: impl Countable) -> core::result::Result<usize, Self::Error> {
+                let mut total = input.overhead();
+                input.texts(&mut |t| total += t.len());
+                Ok(total)
+            }
+        }
+
+        assert_eq!(count_with(&ByteLenCounter, "hello").unwrap(), 5);
+        for t in all() {
+            assert_eq!(
+                count_with(&t, "Hello, world!").unwrap(),
+                t.count_estimate("Hello, world!")
+            );
+        }
+    }
 }
 
 #[cfg(all(test, feature = "exact"))]
@@ -473,7 +585,86 @@ mod exact_tests {
         for t in Tokenizer::all().filter(|t| !t.supports_exact()) {
             let err = t.encode("hello").unwrap_err();
             assert_eq!(err.name(), t.name());
-            assert_eq!(t.count_exact("hello"), Err(err));
+            assert_eq!(t.count_exact("hello"), Err(err.clone()));
+            assert_eq!(t.exact().count("hello"), Err(err));
         }
+        for t in Tokenizer::all().filter(|t| t.supports_exact()) {
+            assert_eq!(
+                t.exact().count("Hello, world!"),
+                t.count_exact("Hello, world!")
+            );
+        }
+    }
+
+    #[test]
+    fn custom_assignment_preserves_resolved_exact_vocabulary() {
+        let (Ok(cl100k), Ok(_o200k)) = (
+            Tokenizer::from_name("cl100k_base"),
+            Tokenizer::from_name("o200k_base"),
+        ) else {
+            return;
+        };
+
+        struct CustomResolver;
+        impl ModelResolver for CustomResolver {
+            fn exact(&self, model: &str) -> Option<TokenizerId<'_>> {
+                match model {
+                    "cl100k-with-o200k-weights" => TokenizerId::new("cl100k_base"),
+                    "custom-uncompiled" => TokenizerId::new("custom_tok"),
+                    _ => None,
+                }
+            }
+
+            fn prefixes(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {
+                core::iter::empty()
+            }
+        }
+
+        struct CustomAssignment;
+        impl EstimatorAssignment for CustomAssignment {
+            fn estimator(&self, tokenizer: TokenizerId<'_>) -> Option<EstimatorId<'_>> {
+                match tokenizer.as_str() {
+                    "cl100k_base" | "custom_tok" => EstimatorId::new("o200k_base"),
+                    _ => None,
+                }
+            }
+        }
+
+        let swapped = Tokenizer::from_model_with(
+            "cl100k-with-o200k-weights",
+            &CustomResolver,
+            &CustomAssignment,
+        )
+        .unwrap();
+        assert_eq!(swapped.id(), cl100k.id());
+        #[cfg(feature = "estimate")]
+        {
+            assert_eq!(swapped.estimator(), _o200k.estimator());
+            assert_eq!(
+                swapped.count_estimate("Hello, world!"),
+                _o200k.count_estimate("Hello, world!")
+            );
+        }
+        assert_eq!(
+            swapped.encode("Hello, world!").unwrap(),
+            cl100k.encode("Hello, world!").unwrap()
+        );
+
+        let custom =
+            Tokenizer::from_model_with("custom-uncompiled", &CustomResolver, &CustomAssignment);
+        #[cfg(feature = "estimate")]
+        {
+            let custom = custom.unwrap();
+            assert!(!custom.supports_exact());
+            assert!(custom.encode("Hello, world!").is_err());
+        }
+        #[cfg(not(feature = "estimate"))]
+        assert_eq!(
+            custom,
+            Err(Error::UnsupportedTokenizer {
+                model: "custom-uncompiled".into(),
+                tokenizer: "custom_tok".into(),
+            })
+        );
     }
 }

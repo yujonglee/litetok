@@ -17,7 +17,7 @@ use core::ptr;
 use litetok_runtime::binding;
 use litetok_runtime::Tokenizer;
 #[cfg(feature = "estimate")]
-use litetok_runtime::{request_estimator, request_estimators, PrefixEstimate};
+use litetok_runtime::{request_estimators, PrefixEstimate};
 
 #[cfg(feature = "estimate")]
 const _: () = assert!(!core::mem::needs_drop::<PrefixEstimate>());
@@ -317,15 +317,12 @@ pub unsafe extern "C" fn litetok_estimate_single_user(
         Ok(b) => b,
         Err(status) => return status,
     };
-    if bytes.len() > i32::MAX as usize {
-        return LitetokStatus::TextTooLong;
-    }
-    match estimator.estimate_bytes(bytes) {
-        Some(tokens) => {
+    match binding::estimate_single_user_with(estimator, bytes) {
+        Ok(tokens) => {
             *out_tokens = tokens;
             LitetokStatus::Ok
         }
-        None => LitetokStatus::EmptyMessage,
+        Err(err) => map_error(err),
     }
 }
 
@@ -359,18 +356,12 @@ pub unsafe extern "C" fn litetok_estimate_single_user_by_name(
         Ok(b) => b,
         Err(status) => return status,
     };
-    let Some(estimator) = request_estimator(model_str) else {
-        return LitetokStatus::UnknownModel;
-    };
-    if text_bytes.len() > i32::MAX as usize {
-        return LitetokStatus::TextTooLong;
-    }
-    match estimator.estimate_bytes(text_bytes) {
-        Some(tokens) => {
+    match binding::estimate_single_user(model_str, text_bytes) {
+        Ok(tokens) => {
             *out_tokens = tokens;
             LitetokStatus::Ok
         }
-        None => LitetokStatus::EmptyMessage,
+        Err(err) => map_error(err),
     }
 }
 

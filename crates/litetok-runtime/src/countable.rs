@@ -1,6 +1,53 @@
 //! What `Tokenizer::count_estimate` and `Tokenizer::count_exact` accept.
 
 use alloc::{string::String, vec::Vec};
+#[cfg(feature = "estimate")]
+use core::convert::Infallible;
+
+/// Something that counts tokens in any [`Countable`] input, abstracting over estimated counts,
+/// exact tokenization, or caller-supplied test doubles.
+pub trait TokenCounter {
+    /// Error returned when counting fails. Use [`core::convert::Infallible`] for infallible counters.
+    type Error;
+
+    /// Counts the tokens in `input`.
+    fn count(&self, input: impl Countable) -> core::result::Result<usize, Self::Error>;
+}
+
+impl<T: TokenCounter + ?Sized> TokenCounter for &T {
+    type Error = T::Error;
+
+    #[inline]
+    fn count(&self, input: impl Countable) -> core::result::Result<usize, Self::Error> {
+        (**self).count(input)
+    }
+}
+
+#[cfg(feature = "estimate")]
+impl TokenCounter for crate::Tokenizer {
+    type Error = Infallible;
+
+    #[inline]
+    fn count(&self, input: impl Countable) -> core::result::Result<usize, Self::Error> {
+        Ok(self.count_estimate(input))
+    }
+}
+
+/// Wraps a [`Tokenizer`](crate::Tokenizer) so [`TokenCounter::count`] uses exact encoding
+/// ([`Tokenizer::count_exact`](crate::Tokenizer::count_exact)).
+#[cfg(feature = "exact")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Exact(pub crate::Tokenizer);
+
+#[cfg(feature = "exact")]
+impl TokenCounter for Exact {
+    type Error = crate::Error;
+
+    #[inline]
+    fn count(&self, input: impl Countable) -> crate::Result<usize> {
+        self.0.count_exact(input)
+    }
+}
 
 /// Something whose tokens can be counted: one or more texts, plus a fixed number of tokens that
 /// no text accounts for.

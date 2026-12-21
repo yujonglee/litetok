@@ -27,7 +27,7 @@ pub enum Error {
         /// The model ID that was asked for.
         model: String,
         /// The tokenizer ID the model resolved to.
-        tokenizer: &'static str,
+        tokenizer: String,
     },
     /// Returned by [`Tokenizer::encode`] and [`Tokenizer::count_exact`] for a tokenizer without
     /// a bundled vocabulary.

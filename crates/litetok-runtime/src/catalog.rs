@@ -79,7 +79,7 @@ mod tests {
                 err,
                 Error::UnsupportedTokenizer {
                     model: "gpt-4o".into(),
-                    tokenizer: "o200k_base",
+                    tokenizer: "o200k_base".into(),
                 }
             );
         }
@@ -106,7 +106,7 @@ mod tests {
             claude,
             Error::UnsupportedTokenizer {
                 model: "claude-sonnet-5-5".into(),
-                tokenizer: "claude-4.7-5.x",
+                tokenizer: "claude-4.7-5.x".into(),
             }
         );
         assert_eq!(claude.name(), "claude-sonnet-5-5");
@@ -117,10 +117,80 @@ mod tests {
             qwen,
             Error::UnsupportedTokenizer {
                 model: "Qwen/Qwen3-8B".into(),
-                tokenizer: "qwen3",
+                tokenizer: "qwen3".into(),
             }
         );
         assert_eq!(qwen.name(), "Qwen/Qwen3-8B");
         assert!(qwen.to_string().contains("qwen3"));
+    }
+
+    #[test]
+    fn from_model_with_supports_custom_resolver_and_non_identity_assignment() {
+        struct CustomCatalog {
+            target_estimator: String,
+        }
+
+        impl ModelResolver for CustomCatalog {
+            fn exact(&self, model: &str) -> Option<TokenizerId<'_>> {
+                (model == "acme/internal-v1").then(|| TokenizerId::new("acme-tok").unwrap())
+            }
+
+            fn prefixes(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {
+                core::iter::once(("acme/ft-", TokenizerId::new("acme-tok").unwrap()))
+            }
+        }
+
+        impl EstimatorAssignment for CustomCatalog {
+            fn estimator(&self, tokenizer: TokenizerId<'_>) -> Option<EstimatorId<'_>> {
+                (tokenizer.as_str() == "acme-tok")
+                    .then(|| EstimatorId::new(&self.target_estimator).unwrap())
+            }
+        }
+
+        let Some(first) = Tokenizer::all().next() else {
+            return;
+        };
+        let custom = CustomCatalog {
+            target_estimator: first.name().to_string(),
+        };
+        #[cfg(feature = "estimate")]
+        {
+            let exact_match =
+                Tokenizer::from_model_with("acme/internal-v1", &custom, &custom).unwrap();
+            let prefix_match =
+                Tokenizer::from_model_with("acme/ft-2026", &custom, &custom).unwrap();
+            assert_eq!(exact_match.name(), first.name());
+            assert_eq!(prefix_match, exact_match);
+            assert_eq!(exact_match.estimator(), first.estimator());
+            #[cfg(feature = "exact")]
+            assert!(!exact_match.supports_exact());
+        }
+        #[cfg(not(feature = "estimate"))]
+        {
+            assert_eq!(
+                Tokenizer::from_model_with("acme/internal-v1", &custom, &custom),
+                Err(Error::UnsupportedTokenizer {
+                    model: "acme/internal-v1".into(),
+                    tokenizer: "acme-tok".into(),
+                })
+            );
+        }
+        assert_eq!(
+            Tokenizer::from_model_with("other/model", &custom, &custom),
+            Err(Error::UnknownModel {
+                name: "other/model".into(),
+            })
+        );
+
+        let missing = CustomCatalog {
+            target_estimator: "not-compiled-estimator".into(),
+        };
+        assert_eq!(
+            Tokenizer::from_model_with("acme/internal-v1", &missing, &missing),
+            Err(Error::UnsupportedTokenizer {
+                model: "acme/internal-v1".into(),
+                tokenizer: "acme-tok".into(),
+            })
+        );
     }
 }
