@@ -38,6 +38,17 @@ function readD1DatabaseId(projectDir: string): string | undefined {
   }
 }
 
+function migrationApplyCommand(projectDir: string, d1DatabaseId: string, local = false): string | undefined {
+  const localFlag = local ? ' --local' : ''
+  if (existsSync(join(projectDir, 'drizzle'))) {
+    return `cf d1 migrations apply ${d1DatabaseId}${localFlag} --dir drizzle --pattern "drizzle/*/migration.sql"`
+  }
+  if (existsSync(join(projectDir, 'migrations'))) {
+    return `cf d1 migrations apply ${d1DatabaseId}${localFlag}`
+  }
+  return undefined
+}
+
 export const createNodes: CreateNodes<CloudflarePluginOptions> = [
   '**/cloudflare.config.{ts,mts,mjs,js}',
   (configFiles, options, context) => {
@@ -53,7 +64,8 @@ export const createNodes: CreateNodes<CloudflarePluginOptions> = [
         const projectDir = join(context.workspaceRoot, root)
         const configBase = basename(configFile)
         const d1DatabaseId = readD1DatabaseId(projectDir)
-        const hasMigrations = Boolean(d1DatabaseId && existsSync(join(projectDir, 'migrations')))
+        const migrateCmd = d1DatabaseId ? migrationApplyCommand(projectDir, d1DatabaseId) : undefined
+        const migrateLocalCmd = d1DatabaseId ? migrationApplyCommand(projectDir, d1DatabaseId, true) : undefined
 
         const configInputs: NonNullable<TargetConfiguration['inputs']> = [
           `{projectRoot}/${configBase}`,
@@ -67,32 +79,31 @@ export const createNodes: CreateNodes<CloudflarePluginOptions> = [
           configInputs.splice(2, 0, '{projectRoot}/project.mjs')
         }
 
-        const deployTarget: TargetConfiguration =
-          hasMigrations && d1DatabaseId
-            ? {
-                executor: 'nx:run-commands',
-                options: {
-                  cwd: '{projectRoot}',
-                  parallel: false,
-                  commands: [`cf d1 migrations apply ${d1DatabaseId}`, 'cf deploy --prebuilt'],
-                },
-                dependsOn: ['build', verifyWorkerTargetName],
-                cache: false,
-                metadata: {
-                  technologies: ['cloudflare'],
-                  description: 'Verify prebuilt Worker, apply remote D1 migrations, and deploy to Cloudflare',
-                },
-              }
-            : {
-                command: 'cf deploy --prebuilt',
-                options: { cwd: '{projectRoot}' },
-                dependsOn: ['build', verifyWorkerTargetName],
-                cache: false,
-                metadata: {
-                  technologies: ['cloudflare'],
-                  description: 'Verify prebuilt Worker and deploy to Cloudflare',
-                },
-              }
+        const deployTarget: TargetConfiguration = migrateCmd
+          ? {
+              executor: 'nx:run-commands',
+              options: {
+                cwd: '{projectRoot}',
+                parallel: false,
+                commands: [migrateCmd, 'cf deploy --prebuilt'],
+              },
+              dependsOn: ['build', verifyWorkerTargetName],
+              cache: false,
+              metadata: {
+                technologies: ['cloudflare'],
+                description: 'Verify prebuilt Worker, apply remote D1 migrations, and deploy to Cloudflare',
+              },
+            }
+          : {
+              command: 'cf deploy --prebuilt',
+              options: { cwd: '{projectRoot}' },
+              dependsOn: ['build', verifyWorkerTargetName],
+              cache: false,
+              metadata: {
+                technologies: ['cloudflare'],
+                description: 'Verify prebuilt Worker and deploy to Cloudflare',
+              },
+            }
 
         const targets: NonNullable<ProjectConfiguration['targets']> = {
           [typesTargetName]: {
@@ -120,9 +131,9 @@ export const createNodes: CreateNodes<CloudflarePluginOptions> = [
           [deployTargetName]: deployTarget,
         }
 
-        if (hasMigrations && d1DatabaseId) {
+        if (migrateCmd && migrateLocalCmd) {
           targets[migrateTargetName] = {
-            command: `cf d1 migrations apply ${d1DatabaseId}`,
+            command: migrateCmd,
             options: { cwd: '{projectRoot}' },
             cache: false,
             metadata: {
@@ -131,7 +142,7 @@ export const createNodes: CreateNodes<CloudflarePluginOptions> = [
             },
           }
           targets[migrateLocalTargetName] = {
-            command: `cf d1 migrations apply ${d1DatabaseId} --local`,
+            command: migrateLocalCmd,
             options: { cwd: '{projectRoot}' },
             cache: false,
             metadata: {

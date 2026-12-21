@@ -105,8 +105,8 @@ const projectLinks = [
         <Logo aria-hidden="true" class="block size-6 text-primary sm:size-8" />
       </a>
       <Notebook.Heading>
-        <Notebook.Title className="max-sm:col-span-2">
-          <span>{notebookTitle}.ipynb</span>
+        <Notebook.Title>
+          <span>{notebookTitle}<span class="max-[480px]:sr-only">.ipynb</span></span>
           <a
             href={githubUrl}
             aria-label={`Star ${packageName} on GitHub`}
@@ -122,11 +122,11 @@ const projectLinks = [
           )}
         </Notebook.Title>
         <slot name="toolbar">
-          {sections.length > 0 && <SectionMenu client:load sections={sections} className="max-sm:row-start-3" />}
+          {sections.length > 0 && <SectionMenu client:load sections={sections} />}
         </slot>
       </Notebook.Heading>
-      <Notebook.Actions className="gap-2 max-sm:col-span-full max-sm:row-start-2 sm:gap-2.5 md:gap-4">
-        <nav aria-label="Project links" class="flex items-center gap-0.5 max-sm:mr-auto sm:gap-0.5 lg:gap-4">
+      <Notebook.Actions className="gap-2 sm:gap-2.5 md:gap-4">
+        <nav aria-label="Project links" class="hidden items-center gap-0.5 sm:flex lg:gap-4">
           {projectLinks.map(({ name, href, icon }) => (
             <a href={href} class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground sm:size-8 lg:h-10 lg:w-auto">
               <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current"><path d={icon.path} /></svg>

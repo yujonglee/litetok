@@ -1,20 +1,20 @@
 import { env } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/d1';
+import { sharesTable } from '../db/schema';
 import type { ShareStore } from './shares';
+
+const db = () => drizzle(env.SHARES);
 
 export const shares: ShareStore = {
   async create({ text, tokenizer, locale }) {
     const id = crypto.randomUUID();
-    await env.SHARES.prepare('INSERT INTO shares (id, text, tokenizer, locale) VALUES (?, ?, ?, ?)')
-      .bind(id, text, tokenizer, locale)
-      .run();
+    await db().insert(sharesTable).values({ id, text, tokenizer, locale });
     return id;
   },
   async get(id) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) return null;
-    const row = await env.SHARES.prepare('SELECT text, tokenizer, locale, created_at FROM shares WHERE id = ?')
-      .bind(id)
-      .first<{ text: string; tokenizer: string; locale: string; created_at: string }>();
-    if (!row) return null;
-    return { id, text: row.text, tokenizer: row.tokenizer, locale: row.locale, createdAt: row.created_at };
+    const row = await db().select().from(sharesTable).where(eq(sharesTable.id, id)).get();
+    return row ?? null;
   },
 };
