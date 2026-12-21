@@ -1,4 +1,5 @@
 import type { Output } from '@stopdividingbyfour/notebook-core';
+import { MotionProvider } from '@stopdividingbyfour/ui/lib/motion';
 import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 import * as m from 'motion/react-m';
 import type { ComponentProps } from 'react';
@@ -32,14 +33,16 @@ export function Outputs({ outputs, revision = 0, registry, className, ...props }
       {...props}
     >
       {revision > 0 && (
-        <m.div
-          key={revision}
-          aria-hidden="true"
-          initial={{ opacity: 0.14 }}
-          animate={{ opacity: 0 }}
-          transition={{ duration: 0.35, ease: 'easeOut' }}
-          className="pointer-events-none absolute inset-0 rounded-md bg-primary"
-        />
+        <MotionProvider>
+          <m.div
+            key={revision}
+            aria-hidden="true"
+            initial={{ opacity: 0.14 }}
+            animate={{ opacity: 0 }}
+            transition={{ duration: 0.35, ease: 'easeOut' }}
+            className="pointer-events-none absolute inset-0 rounded-md bg-primary"
+          />
+        </MotionProvider>
       )}
       {outputs.map((output, index) =>
         output.kind === 'display' ? (

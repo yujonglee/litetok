@@ -1,5 +1,6 @@
 import { MotionProvider } from '@stopdividingbyfour/ui/lib/motion';
-import { cn } from '@stopdividingbyfour/ui/lib/utils';
+import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
+import { cn, mergeRefs } from '@stopdividingbyfour/ui/lib/utils';
 import { ChevronRight, Pencil } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type ComponentProps, type FocusEvent } from 'react';
 import * as Cell from '../components/cell.tsx';
@@ -20,6 +21,7 @@ export function CodeCell({
   loadKernel,
   registry,
   defaultCollapsed = false,
+  ref,
   ...props
 }: CodeCellProps) {
   const sectionRef = useRef<HTMLElement>(null);
@@ -69,7 +71,7 @@ export function CodeCell({
   return (
     <MotionProvider>
       <Cell.Root
-        ref={sectionRef}
+        ref={mergeRefs(sectionRef, ref)}
         data-editable="true"
         data-editing={editing ? 'true' : undefined}
         data-code-collapsed={collapsed ? 'true' : 'false'}
@@ -109,7 +111,10 @@ export function CodeCell({
                 aria-expanded={false}
                 aria-controls={codeId}
                 onClick={focusEditor}
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-center rounded px-1.5 py-1 text-left font-mono text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                className={cn(
+                  'flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-center rounded px-1.5 py-1 text-left font-mono text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground',
+                  focusRing,
+                )}
               >
                 <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />
                 <span className="font-medium text-foreground">Show code</span>
