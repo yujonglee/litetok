@@ -136,6 +136,9 @@ pub unsafe extern "C" fn count_estimate(tokenizer: usize, ptr: *const u8, len: u
 /// See [`text`].
 #[no_mangle]
 pub unsafe extern "C" fn estimate_single_user(model: usize, ptr: *const u8, len: usize) -> i32 {
+    if len > i32::MAX as usize {
+        return TOO_LONG;
+    }
     match request_estimators()[model].try_estimate_bytes(text(ptr, len)) {
         Ok(tokens) => tokens as i32,
         Err(EstimateError::TextTooLong) => TOO_LONG,
