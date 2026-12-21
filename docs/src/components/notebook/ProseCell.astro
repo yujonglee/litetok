@@ -1,10 +1,12 @@
 ---
 import type { ComponentProps } from 'react';
 import { Prose, type Root } from '@stopdividingbyfour/notebook-react/cell';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import ContentCell from './ContentCell.astro';
 
 export type Props = Omit<ComponentProps<typeof Root>, 'children'>;
+const { className, ...props } = Astro.props;
 ---
-<ContentCell {...Astro.props} body={{ variant: 'plain' }}>
+<ContentCell {...props} className={cn('scroll-mt-2 sm:scroll-mt-3', className)} body={{ variant: 'plain' }}>
   <Prose><slot /></Prose>
 </ContentCell>
