@@ -121,7 +121,7 @@
   --divider: #37383a;
   --border: #444746;
   --border-strong: #8e918f;
-  --input: var(--border-strong);
+  --input: oklch(1 0 0 / 15%);
   --ring: var(--primary);
 
   --primary: #9fabff;
@@ -145,7 +145,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-primary/50;
+    @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
@@ -154,6 +154,6 @@
     background: color-mix(in oklab, var(--primary) 20%, transparent);
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-primary;
+    @apply outline-2 outline-offset-2 outline-ring;
   }
 }

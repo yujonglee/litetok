@@ -1,6 +1,6 @@
+import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
 import type { ComponentProps } from "react"
 import {
-  Tabs as GeneratedTabs,
   TabsContent,
   TabsList as GeneratedTabsList,
   TabsTrigger as GeneratedTabsTrigger,
@@ -8,10 +8,22 @@ import {
 import { cn, cva, type VariantProps } from "../lib/utils"
 
 function Tabs({
+  className,
   orientation = "horizontal",
   ...props
-}: ComponentProps<typeof GeneratedTabs>) {
-  return <GeneratedTabs orientation={orientation} {...props} />
+}: TabsPrimitive.Root.Props) {
+  return (
+    <TabsPrimitive.Root
+      data-slot="tabs"
+      data-orientation={orientation}
+      orientation={orientation}
+      className={cn(
+        "group/tabs flex gap-2 data-horizontal:flex-col",
+        className
+      )}
+      {...props}
+    />
+  )
 }
 
 const tabsListVariants = cva(
