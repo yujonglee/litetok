@@ -8,7 +8,9 @@ use alloc::{format, string::String, vec::Vec};
 
 use crate::Tokenizer;
 #[cfg(feature = "estimate")]
-use crate::{request_estimator, request_estimators, PrefixEstimate};
+use crate::{
+    request_estimator, request_estimators, EstimateError, PrefixEstimate, SingleUserEstimator,
+};
 
 /// A result that fails with a binding [`Error`].
 pub type Result<T, E = Error> = core::result::Result<T, E>;
@@ -33,14 +35,14 @@ pub enum Error {
     InvalidUtf8,
 }
 
-/// The estimator indexes bytes with `i32`.
 #[cfg(feature = "estimate")]
-#[inline]
-fn check_len(len: usize) -> Result<()> {
-    if len <= i32::MAX as usize {
-        Ok(())
-    } else {
-        Err(Error::TextTooLong)
+impl From<EstimateError> for Error {
+    #[inline]
+    fn from(err: EstimateError) -> Self {
+        match err {
+            EstimateError::TextTooLong => Self::TextTooLong,
+            EstimateError::EmptyMessage => Self::EmptyMessage,
+        }
     }
 }
 
@@ -58,9 +60,7 @@ pub fn repr(tokenizer: Tokenizer) -> String {
 #[cfg(feature = "estimate")]
 #[inline]
 pub fn count_estimate(tokenizer: Tokenizer, text: impl AsRef<[u8]>) -> Result<usize> {
-    let text = text.as_ref();
-    check_len(text.len())?;
-    Ok(tokenizer.count_estimate_bytes(text))
+    Ok(tokenizer.try_count_estimate_bytes(text.as_ref())?)
 }
 
 /// The token IDs for text passed as UTF-8 bytes.
@@ -83,12 +83,17 @@ pub fn count_exact(tokenizer: Tokenizer, text: &[u8]) -> Result<usize> {
 #[cfg(feature = "estimate")]
 #[inline]
 pub fn append(prefix: &mut PrefixEstimate, suffix: impl AsRef<[u8]>) -> Result<()> {
-    let suffix = suffix.as_ref();
-    if suffix.len() > i32::MAX as usize - prefix.byte_len() {
-        return Err(Error::TextTooLong);
-    }
-    prefix.append_bytes(suffix);
-    Ok(())
+    Ok(prefix.try_append_bytes(suffix.as_ref())?)
+}
+
+/// Estimated input tokens of one nonempty user message for a resolved single-user estimator.
+#[cfg(feature = "estimate")]
+#[inline]
+pub fn estimate_single_user_with(
+    estimator: &SingleUserEstimator<'_>,
+    text: impl AsRef<[u8]>,
+) -> Result<usize> {
+    Ok(estimator.try_estimate_bytes(text.as_ref())?)
 }
 
 /// Estimated input tokens of one nonempty user message for a calibrated provider model.
@@ -97,9 +102,7 @@ pub fn append(prefix: &mut PrefixEstimate, suffix: impl AsRef<[u8]>) -> Result<(
 pub fn estimate_single_user(model: &str, text: impl AsRef<[u8]>) -> Result<usize> {
     let estimator =
         request_estimator(model).ok_or_else(|| Error::UnknownModel(String::from(model)))?;
-    let text = text.as_ref();
-    check_len(text.len())?;
-    estimator.estimate_bytes(text).ok_or(Error::EmptyMessage)
+    estimate_single_user_with(estimator, text)
 }
 
 /// Provider model IDs with single-user-message estimates.

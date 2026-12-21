@@ -10,7 +10,7 @@
 
 #![cfg_attr(target_arch = "wasm32", no_std)]
 
-use litetok_runtime::{binding, request_estimators, PrefixEstimate, Tokenizer};
+use litetok_runtime::{binding, request_estimators, EstimateError, PrefixEstimate, Tokenizer};
 
 /// A text longer than `i32::MAX` bytes.
 const TOO_LONG: i32 = -1;
@@ -136,12 +136,10 @@ pub unsafe extern "C" fn count_estimate(tokenizer: usize, ptr: *const u8, len: u
 /// See [`text`].
 #[no_mangle]
 pub unsafe extern "C" fn estimate_single_user(model: usize, ptr: *const u8, len: usize) -> i32 {
-    if i32::try_from(len).is_err() {
-        return TOO_LONG;
-    }
-    match request_estimators()[model].estimate_bytes(text(ptr, len)) {
-        Some(tokens) => tokens as i32,
-        None => EMPTY,
+    match request_estimators()[model].try_estimate_bytes(text(ptr, len)) {
+        Ok(tokens) => tokens as i32,
+        Err(EstimateError::TextTooLong) => TOO_LONG,
+        Err(EstimateError::EmptyMessage) => EMPTY,
     }
 }
 

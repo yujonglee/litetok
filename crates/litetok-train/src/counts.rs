@@ -67,9 +67,7 @@ fn select(
         .collect()
 }
 
-pub trait RawCounter {
-    fn count(&self, text: &str) -> Result<usize>;
-}
+pub use crate::labels::RawCounter;
 
 struct Tiktoken(&'static tiktoken_rs::CoreBPE);
 
