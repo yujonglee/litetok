@@ -39,6 +39,14 @@ const action = cn(
   'cursor-pointer rounded text-muted-foreground hover:bg-card hover:text-foreground dark:hover:bg-card data-popup-open:bg-card data-popup-open:text-foreground [&_svg:not([class*="size-"])]:size-4',
 );
 
+const badgeMotion = {
+  layout: true,
+  initial: { opacity: 0, scale: 0.9 },
+  animate: { opacity: 1, scale: 1 },
+  exit: { opacity: 0, scale: 0.9 },
+  transition: quickFade,
+} as const;
+
 // Acts on the cell it sits in: the link points at that cell's `id`, and the copied text is
 // `copyText` or, without it, what the cell shows.
 export function Toolbar({
@@ -99,27 +107,14 @@ export function Toolbar({
       >
         <AnimatePresence mode="popLayout">
           {status ? (
-            <m.span
-              key={status}
-              layout
-              role="status"
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              transition={quickFade}
-              className="px-1 font-mono text-xs text-foreground"
-            >
+            <m.span key={status} role="status" {...badgeMotion} className="px-1 font-mono text-xs text-foreground">
               {status}
             </m.span>
           ) : (
             editing && (
               <m.span
                 key="editing"
-                layout
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                transition={quickFade}
+                {...badgeMotion}
                 className="inline-flex items-center gap-1.5 rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary"
               >
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
@@ -187,10 +182,10 @@ export function Toolbar({
                   type="button"
                   aria-label="Edit cell"
                   aria-pressed={editing || undefined}
+                  data-state={editing ? 'active' : 'inactive'}
                   className={cn(
                     action,
-                    editing &&
-                      'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary dark:hover:bg-primary/20',
+                    'data-[state=active]:bg-primary/15 data-[state=active]:text-primary data-[state=active]:hover:bg-primary/20 data-[state=active]:hover:text-primary dark:data-[state=active]:hover:bg-primary/20',
                   )}
                   onClick={onEdit}
                 />

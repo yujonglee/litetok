@@ -1,6 +1,21 @@
 ---
-import { EstimateDiagram as Diagram, type EstimateDiagramProps as Props } from './EstimateDiagram';
+import { EstimateDiagram as Diagram, type EstimateDiagramProps } from './EstimateDiagram';
+
+export type Props = Partial<EstimateDiagramProps>;
 
 const { columns } = Astro.props;
 ---
-<Diagram client:visible={{ rootMargin: '200px' }} columns={columns} />
+{
+  columns ? (
+    <Diagram client:visible={{ rootMargin: '200px' }} columns={columns} />
+  ) : (
+    <>
+      <div class="sm:hidden">
+        <Diagram client:visible={{ rootMargin: '200px' }} columns={2} />
+      </div>
+      <div class="max-sm:hidden">
+        <Diagram client:visible={{ rootMargin: '200px' }} columns={4} />
+      </div>
+    </>
+  )
+}

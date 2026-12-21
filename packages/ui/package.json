@@ -12,6 +12,7 @@
     "./components/chart": "./src/components/chart.tsx",
     "./components/code-tabs": "./src/components/code-tabs.tsx",
     "./components/data-table": "./src/components/data-table.tsx",
+    "./components/diagram": "./src/components/diagram.tsx",
     "./components/dialog": "./src/components/dialog.tsx",
     "./components/dropdown-menu": "./src/components/dropdown-menu.tsx",
     "./components/input": "./src/components/input.tsx",

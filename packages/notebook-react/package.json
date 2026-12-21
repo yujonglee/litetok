@@ -7,7 +7,6 @@
     "./cell": "./src/components/cell.tsx",
     "./charts": "./src/components/charts.ts",
     "./code-block": "./src/components/code-block.tsx",
-    "./diagram": "./src/components/diagram.tsx",
     "./registry": "./src/components/registry.tsx",
     "./notebook": "./src/blocks/notebook.tsx",
     "./runnable-fence": "./src/blocks/runnable-fence.tsx",
