@@ -10,7 +10,7 @@ use crate::{
         extract::{ModeOverride, OpenAiFormat, RequestPermit, TimedJson},
         json_with_metadata, push_json_value, TextBatch,
     },
-    engine::{resolve_counter, run_count, Selector},
+    engines::{resolve_counter, run_count, Selector},
     error::{ApiError, ErrorFormat, FormattedError},
     App,
 };
@@ -106,10 +106,14 @@ pub async fn handler(
     let batch = build_batch(body.input, body.instructions, body.tools)
         .map_err(|err| err.format(ErrorFormat::OpenAi))?;
 
-    let (tokenizer, counter) =
-        resolve_counter(&app.catalog, &app.cache, Selector::Model(&body.model), mode)
-            .await
-            .map_err(|err| err.format(ErrorFormat::OpenAi))?;
+    let (tokenizer, counter) = resolve_counter(
+        &app.catalog,
+        &app.hf_cache,
+        Selector::Model(&body.model),
+        mode,
+    )
+    .await
+    .map_err(|err| err.format(ErrorFormat::OpenAi))?;
     let result = run_count(tokenizer, counter, batch, permit)
         .await
         .map_err(|err| err.format(ErrorFormat::OpenAi))?;

@@ -9,7 +9,7 @@ use crate::{
         extract::{NativeFormat, RequestPermit, TimedJson},
         json_with_metadata, TextBatch,
     },
-    engine::{resolve_counter, run_count, EngineKind, Mode, ResolvedMode, Selector},
+    engines::{resolve_counter, run_count, EngineKind, Mode, ResolvedMode, Selector},
     error::{ApiError, ErrorFormat, FormattedError},
     App,
 };
@@ -88,7 +88,7 @@ pub async fn handler(
         }
     };
 
-    let (tokenizer, counter) = resolve_counter(&app.catalog, &app.cache, selector, body.mode)
+    let (tokenizer, counter) = resolve_counter(&app.catalog, &app.hf_cache, selector, body.mode)
         .await
         .map_err(|err| err.format(ErrorFormat::Native))?;
     let result = run_count(tokenizer, counter, batch, permit)

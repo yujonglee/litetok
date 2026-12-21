@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use stopdividingbyfour_registry::ModelCatalog;
-use stopdividingbyfour_server::{router, App, Config, TokenizerCache};
+use stopdividingbyfour_server::{router, App, Config, HfCache};
 use tokio::net::TcpListener;
 
 async fn shutdown_signal() {
@@ -29,7 +29,7 @@ async fn shutdown_signal() {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
     let catalog = ModelCatalog::read(&config.catalog_dir)?;
-    let cache = TokenizerCache::new(
+    let hf_cache = HfCache::new(
         config.cache_dir,
         config.cache_bytes,
         config.cache_idle,
@@ -37,7 +37,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let state = Arc::new(App::new(
         catalog,
-        cache,
+        hf_cache,
         config.max_concurrent_requests,
         config.body_limit_bytes,
         config.body_timeout,
@@ -47,7 +47,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let listener = TcpListener::bind(&config.bind_addr).await?;
     eprintln!("Listening on {}", listener.local_addr()?);
     let app = router(state.clone());
-    let maintenance = tokio::spawn(async move { state.cache.maintain().await });
+    let maintenance = tokio::spawn(async move { state.hf_cache.maintain().await });
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await?;

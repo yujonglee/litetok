@@ -1,12 +1,21 @@
+pub mod estimate;
+pub mod hf;
+pub mod tiktoken;
+
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
-use stopdividingbyfour::{request_estimator, Countable, SingleUserEstimator, Tokenizer};
+use stopdividingbyfour::{Countable, Tokenizer};
 use stopdividingbyfour_registry::{LabelSource, ModelCatalog, ModelId};
-use stopdividingbyfour_tokenizers::{raw_options, tiktoken, CoreBPE};
+use stopdividingbyfour_tokenizers::hf::Error as HfError;
 use tokio::{sync::OwnedSemaphorePermit, task::spawn_blocking};
 
-use crate::{cache::TokenizerCache, error::ApiError};
+use self::{
+    estimate::EstimateCounter,
+    hf::{HfCache, HfCounter, HfPin},
+    tiktoken::TiktokenCounter,
+};
+use crate::error::ApiError;
 
 const INLINE_ESTIMATE_BYTES: usize = 64 * 1024;
 
@@ -73,16 +82,15 @@ pub enum Selector<'a> {
 
 #[derive(Clone)]
 pub enum Counter {
-    Estimate(Tokenizer),
-    RequestEstimate(&'static SingleUserEstimator<'static>),
-    Tiktoken(&'static CoreBPE),
-    HuggingFace(tokenizers::Tokenizer),
+    Estimate(EstimateCounter),
+    Tiktoken(TiktokenCounter),
+    HuggingFace(HfCounter),
 }
 
 impl Counter {
     pub const fn engine(&self) -> EngineKind {
         match self {
-            Self::Estimate(_) | Self::RequestEstimate(_) => EngineKind::Estimate,
+            Self::Estimate(_) => EngineKind::Estimate,
             Self::Tiktoken(_) => EngineKind::Tiktoken,
             Self::HuggingFace(_) => EngineKind::HuggingFace,
         }
@@ -90,50 +98,16 @@ impl Counter {
 
     pub const fn resolved_mode(&self) -> ResolvedMode {
         match self {
-            Self::Estimate(_) | Self::RequestEstimate(_) => ResolvedMode::Estimate,
+            Self::Estimate(_) => ResolvedMode::Estimate,
             Self::Tiktoken(_) | Self::HuggingFace(_) => ResolvedMode::Exact,
         }
     }
 
-    pub fn count(&self, input: &(impl Countable + ?Sized)) -> Result<usize, tokenizers::Error> {
+    pub fn count(&self, input: &(impl Countable + ?Sized)) -> Result<usize, HfError> {
         match self {
-            Self::Estimate(tokenizer) => Ok(tokenizer.count_estimate(input)),
-            Self::RequestEstimate(estimator) => {
-                let mut total = 0usize;
-                input.texts(&mut |text| {
-                    if let Some(tokens) = estimator.estimate(text) {
-                        total += tokens;
-                    }
-                });
-                Ok(total)
-            }
-            Self::Tiktoken(bpe) => {
-                let mut total = input.overhead();
-                input.texts(&mut |text| {
-                    total += bpe.encode_ordinary(text).len();
-                });
-                Ok(total)
-            }
-            Self::HuggingFace(tokenizer) => {
-                let options = raw_options();
-                let mut tokens = Vec::new();
-                let mut total = input.overhead();
-                let mut error = None;
-                input.texts(&mut |text| {
-                    if error.is_some() {
-                        return;
-                    }
-                    tokens.clear();
-                    match tokenizer.encode_into(text, &options, &mut tokens) {
-                        Ok(()) => total += tokens.len(),
-                        Err(err) => error = Some(err),
-                    }
-                });
-                if let Some(err) = error {
-                    return Err(err);
-                }
-                Ok(total)
-            }
+            Self::Estimate(counter) => Ok(counter.count(input)),
+            Self::Tiktoken(counter) => Ok(counter.count(input)),
+            Self::HuggingFace(counter) => counter.count(input),
         }
     }
 }
@@ -146,13 +120,13 @@ pub struct CountResult {
 }
 
 enum ExactSource<'a> {
-    Tiktoken(&'static CoreBPE),
-    HuggingFace { sha256: &'a str, urls: Vec<String> },
+    Tiktoken(TiktokenCounter),
+    HuggingFace(HfPin<'a>),
 }
 
 pub async fn resolve_counter(
     catalog: &ModelCatalog,
-    cache: &TokenizerCache,
+    hf_cache: &HfCache,
     selector: Selector<'_>,
     mode: Mode,
 ) -> Result<(String, Counter), ApiError> {
@@ -173,14 +147,16 @@ pub async fn resolve_counter(
     }
 
     if mode == Mode::Estimate {
-        return estimate_counter(compiled, model).map(|counter| (name, counter));
+        return EstimateCounter::resolve(compiled, model)
+            .map(|counter| (name, Counter::Estimate(counter)))
+            .ok_or(ApiError::Unsupported);
     }
 
     if let Some(source) = select_exact_source(catalog, &name, entry, variant_sources) {
         let counter = match source {
-            ExactSource::Tiktoken(bpe) => Counter::Tiktoken(bpe),
-            ExactSource::HuggingFace { sha256, urls } => cache
-                .get(sha256, urls)
+            ExactSource::Tiktoken(counter) => Counter::Tiktoken(counter),
+            ExactSource::HuggingFace(pin) => hf_cache
+                .load(pin)
                 .await
                 .map(Counter::HuggingFace)
                 .map_err(|error| {
@@ -192,19 +168,11 @@ pub async fn resolve_counter(
     }
 
     if mode == Mode::Auto {
-        return estimate_counter(compiled, model).map(|counter| (name, counter));
+        return EstimateCounter::resolve(compiled, model)
+            .map(|counter| (name, Counter::Estimate(counter)))
+            .ok_or(ApiError::Unsupported);
     }
 
-    Err(ApiError::Unsupported)
-}
-
-fn estimate_counter(compiled: Option<Tokenizer>, model: Option<&str>) -> Result<Counter, ApiError> {
-    if let Some(tokenizer) = compiled {
-        return Ok(Counter::Estimate(tokenizer));
-    }
-    if let Some(estimator) = model.and_then(request_estimator) {
-        return Ok(Counter::RequestEstimate(estimator));
-    }
     Err(ApiError::Unsupported)
 }
 
@@ -217,46 +185,23 @@ fn select_exact_source<'a>(
     if let Some(source) = exact_from_sources(variant_sources) {
         return Some(source);
     }
-    if let Some(bpe) = tiktoken(name) {
-        return Some(ExactSource::Tiktoken(bpe));
+    if let Some(counter) = TiktokenCounter::from_name(name) {
+        return Some(ExactSource::Tiktoken(counter));
     }
     match entry?.label_source.as_ref()? {
-        LabelSource::Tiktoken { encoding } => tiktoken(encoding).map(ExactSource::Tiktoken),
+        LabelSource::Tiktoken { encoding } => {
+            TiktokenCounter::from_name(encoding).map(ExactSource::Tiktoken)
+        }
         LabelSource::HuggingFace { repo, .. } => exact_from_sources(catalog.checkpoints(repo)),
         LabelSource::SentencePiece { .. } => None,
     }
 }
 
 fn exact_from_sources(sources: &[LabelSource]) -> Option<ExactSource<'_>> {
-    if let Some(bpe) = sources.iter().find_map(|source| match source {
-        LabelSource::Tiktoken { encoding } => tiktoken(encoding),
-        _ => None,
-    }) {
-        return Some(ExactSource::Tiktoken(bpe));
+    if let Some(counter) = TiktokenCounter::from_sources(sources) {
+        return Some(ExactSource::Tiktoken(counter));
     }
-
-    let LabelSource::HuggingFace { file, sha256, .. } = sources.first()? else {
-        return None;
-    };
-    // Mistral's tekken.json uses a different schema from Hugging Face tokenizer.json.
-    if !file.ends_with(".json") || file.rsplit('/').next() == Some("tekken.json") {
-        return None;
-    }
-    let urls = sources
-        .iter()
-        .filter_map(|source| match source {
-            LabelSource::HuggingFace {
-                repo,
-                revision,
-                file,
-                ..
-            } => Some(format!(
-                "https://huggingface.co/{repo}/resolve/{revision}/{file}"
-            )),
-            _ => None,
-        })
-        .collect();
-    Some(ExactSource::HuggingFace { sha256, urls })
+    HfPin::from_sources(sources).map(ExactSource::HuggingFace)
 }
 
 pub async fn run_count<I>(
@@ -271,9 +216,7 @@ where
     let mode = counter.resolved_mode();
     let engine = counter.engine();
 
-    if matches!(counter, Counter::Estimate(_) | Counter::RequestEstimate(_))
-        && text_bytes(&input) <= INLINE_ESTIMATE_BYTES
-    {
+    if matches!(counter, Counter::Estimate(_)) && text_bytes(&input) <= INLINE_ESTIMATE_BYTES {
         let count = counter.count(&input).map_err(|_| ApiError::Internal)?;
         drop(permit);
         return Ok(CountResult {

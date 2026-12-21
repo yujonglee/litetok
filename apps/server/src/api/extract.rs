@@ -12,7 +12,7 @@ use serde::{de::DeserializeOwned, Deserialize};
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::{
-    engine::Mode,
+    engines::Mode,
     error::{ApiError, ErrorFormat, FormattedError},
     App,
 };

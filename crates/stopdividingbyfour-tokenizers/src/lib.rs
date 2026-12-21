@@ -1,10 +1,14 @@
 //! Verified tokenizer files and raw-text encoding shared by training and serving.
 
+pub mod hf;
+pub mod tiktoken;
+
 use std::{fs, io::Write, path::Path, time::Duration};
 
 use sha2::{Digest, Sha256};
-pub use tiktoken_rs::CoreBPE;
-use tokenizers::{EncodeOptions, Tokenizer};
+
+pub use hf::{count_raw, raw_options};
+pub use tiktoken::{encoding as tiktoken, CoreBPE};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -74,31 +78,4 @@ pub fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>, Error> {
     tmp.write_all(&data)?;
     tmp.persist(path).map_err(|e| e.error)?;
     Ok(data)
-}
-
-/// Looks up a built-in `tiktoken-rs` BPE encoding by name.
-pub fn tiktoken(encoding: &str) -> Option<&'static CoreBPE> {
-    match encoding {
-        "cl100k_base" => Some(tiktoken_rs::cl100k_base_singleton()),
-        "o200k_base" => Some(tiktoken_rs::o200k_base_singleton()),
-        "o200k_harmony" => Some(tiktoken_rs::o200k_harmony_singleton()),
-        "p50k_base" => Some(tiktoken_rs::p50k_base_singleton()),
-        "p50k_edit" => Some(tiktoken_rs::p50k_edit_singleton()),
-        "r50k_base" | "gpt2" => Some(tiktoken_rs::r50k_base_singleton()),
-        _ => None,
-    }
-}
-
-/// Count literal special-token strings as text, independent of the checkpoint's defaults.
-pub fn raw_options() -> EncodeOptions {
-    EncodeOptions::no_specials()
-        .with_encode_special_tokens(true)
-        .without_truncation()
-        .without_padding()
-}
-
-pub fn count_raw(tokenizer: &Tokenizer, text: &str) -> tokenizers::Result<usize> {
-    let mut tokens = Vec::new();
-    tokenizer.encode_into(text, &raw_options(), &mut tokens)?;
-    Ok(tokens.len())
 }

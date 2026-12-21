@@ -11,7 +11,7 @@ use common::{post_json, server};
 use rstest::rstest;
 use serde_json::{json, Value};
 use stopdividingbyfour_registry::ModelCatalog;
-use stopdividingbyfour_server::{router, App, TokenizerCache, UpstreamConfig};
+use stopdividingbyfour_server::{router, App, HfCache, UpstreamConfig};
 use stopdividingbyfour_tokenizers::tiktoken;
 use tempfile::TempDir;
 use tokio::net::TcpListener;
@@ -215,7 +215,7 @@ async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured
 
     let dir = tempfile::tempdir().unwrap();
     let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
-    let cache = TokenizerCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
+    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
     let base_url = format!("http://{addr}");
     let configured = router(Arc::new(App::new(
         catalog,

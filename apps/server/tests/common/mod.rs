@@ -11,7 +11,7 @@ use rstest::fixture;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use stopdividingbyfour_registry::ModelCatalog;
-use stopdividingbyfour_server::{router, App, TokenizerCache};
+use stopdividingbyfour_server::{router, App, HfCache};
 use tempfile::TempDir;
 use tower::ServiceExt;
 
@@ -53,7 +53,7 @@ pub async fn request(app: &Router, body: Value) -> (StatusCode, Value) {
 pub fn state() -> (Arc<App>, TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
-    let cache = TokenizerCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
+    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
     (
         Arc::new(App::new(
             catalog,

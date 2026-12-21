@@ -8,7 +8,7 @@ use rstest::rstest;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use stopdividingbyfour_registry::{LabelSource, ModelCatalog};
-use stopdividingbyfour_server::{router, App, TokenizerCache};
+use stopdividingbyfour_server::{router, App, HfCache};
 use stopdividingbyfour_tokenizers::count_raw;
 use tempfile::TempDir;
 
@@ -52,7 +52,7 @@ async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempD
     assert!(mirrors.iter().all(
         |pin| matches!(pin, LabelSource::HuggingFace { sha256, .. } if *sha256 == variant_digest)
     ));
-    let cache = TokenizerCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
+    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
     let app = router(Arc::new(App::new(
         catalog,
         cache,
@@ -98,7 +98,7 @@ async fn concurrent_misses_share_one_load_and_failed_loads_can_retry(
     vocabulary: (TempDir, String),
 ) {
     let (dir, digest) = vocabulary;
-    let cache = TokenizerCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
+    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
     let load = || cache.get(&digest, ["invalid-url".into()]);
     fs::write(dir.path().join(&digest), b"corrupt").unwrap();
     assert!(load().await.is_err());
@@ -111,7 +111,7 @@ async fn concurrent_misses_share_one_load_and_failed_loads_can_retry(
 #[tokio::test]
 async fn idle_eviction_keeps_in_flight_handles_alive(vocabulary: (TempDir, String)) {
     let (dir, digest) = vocabulary;
-    let cache = TokenizerCache::new(dir.path().into(), 1024, Duration::from_millis(5), 2);
+    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_millis(5), 2);
     let first = cache.get(&digest, ["invalid-url".into()]).await.unwrap();
     tokio::time::sleep(Duration::from_millis(20)).await;
     let second = cache.get(&digest, ["invalid-url".into()]).await.unwrap();

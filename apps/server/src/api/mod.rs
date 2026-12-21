@@ -12,7 +12,7 @@ use axum::{
 use serde::Serialize;
 use stopdividingbyfour::{Countable, Framing};
 
-use crate::{engine::CountResult, error::ApiError};
+use crate::{engines::CountResult, error::ApiError};
 
 const HEADER_TOKENIZER: HeaderName = HeaderName::from_static("x-tokenizer");
 const HEADER_RESOLVED_MODE: HeaderName = HeaderName::from_static("x-token-count-mode");

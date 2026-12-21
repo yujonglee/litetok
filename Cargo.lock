@@ -2692,7 +2692,6 @@ dependencies = [
  "stopdividingbyfour-registry",
  "stopdividingbyfour-tokenizers",
  "tempfile",
- "tokenizers 1.0.0",
  "tokio",
  "tower",
  "ureq",

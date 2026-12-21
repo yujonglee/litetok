@@ -1,7 +1,6 @@
 mod api;
-pub mod cache;
 pub mod config;
-mod engine;
+pub mod engines;
 mod error;
 
 use std::{sync::Arc, time::Duration};
@@ -15,12 +14,12 @@ use serde::Serialize;
 use stopdividingbyfour_registry::ModelCatalog;
 use tokio::sync::Semaphore;
 
-pub use cache::TokenizerCache;
 pub use config::{Config, UpstreamConfig};
+pub use engines::hf::HfCache;
 
 pub struct App {
     pub catalog: ModelCatalog,
-    pub cache: TokenizerCache,
+    pub hf_cache: HfCache,
     pub requests: Arc<Semaphore>,
     pub body_timeout: Duration,
     pub body_limit_bytes: usize,
@@ -31,7 +30,7 @@ pub struct App {
 impl App {
     pub fn new(
         catalog: ModelCatalog,
-        cache: TokenizerCache,
+        hf_cache: HfCache,
         max_concurrent_requests: usize,
         body_limit_bytes: usize,
         body_timeout: Duration,
@@ -40,7 +39,7 @@ impl App {
     ) -> Self {
         Self {
             catalog,
-            cache,
+            hf_cache,
             requests: Arc::new(Semaphore::new(max_concurrent_requests.max(1))),
             body_timeout,
             body_limit_bytes,
