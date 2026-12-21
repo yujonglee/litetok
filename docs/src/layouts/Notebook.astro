@@ -10,7 +10,7 @@ import { Star } from 'lucide-react';
 import Plausible from '../components/Plausible.astro';
 import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
-import SectionMenu, { type NotebookSection } from '../components/notebook/SectionMenu.astro';
+import { SectionMenu, type NotebookSection } from '../components/notebook/SectionMenu';
 
 interface Props {
   frontmatter: {
@@ -108,7 +108,7 @@ const projectLinks = [
             <Star aria-hidden="true" className="size-4.5 fill-current text-warning" />
           </a>
         </Notebook.Title>
-        {sections.length > 0 && <SectionMenu sections={sections} aria-label="Notebook sections" />}
+        {sections.length > 0 && <SectionMenu client:load sections={sections} />}
       </Notebook.Heading>
       <Notebook.Actions className="gap-2.5 md:gap-4">
         <nav aria-label="Project links" class="flex items-center gap-1 sm:gap-0 md:gap-4">
