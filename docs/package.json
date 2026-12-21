@@ -7,9 +7,10 @@
   },
   "scripts": {
     "migrate": "cf d1 migrations apply $npm_package_config_sharesDatabaseId",
-    "dev": "pnpm migrate --local && astro dev",
+    "migrate-local": "pnpm migrate --local",
+    "dev": "mise exec -- pnpm nx run litetok-docs:dev",
     "build": "astro build",
-    "preview": "pnpm migrate --local && astro preview",
+    "preview": "mise exec -- pnpm nx run litetok-docs:preview",
     "typecheck": "astro check",
     "test": "node --test 'src/**/*.test.ts'",
     "bench": "node scripts/benchmark.mjs",
