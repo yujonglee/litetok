@@ -4,13 +4,12 @@ import { Font } from 'astro:assets';
 import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@litetok/notebook-react/hotkeys';
 import * as Notebook from '@litetok/notebook-react/notebook';
-import { NotebookShare } from '@litetok/notebook-react/share';
+import { Share } from '../components/notebook/Share';
 import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import { Star } from 'lucide-react';
 import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import SectionMenu, { type NotebookSection } from '../components/notebook/SectionMenu.astro';
-import { owner, packageName, repository } from '../../project.mjs';
 
 interface Props {
   frontmatter: {
@@ -21,13 +20,17 @@ interface Props {
   };
 }
 
-const { title, description, sections = [], seo } = Astro.props.frontmatter;
+const { sections = [], seo } = Astro.props.frontmatter;
+const readOnly = Astro.locals.readOnly;
+const title = readOnly ? 'Shared notebook · litetok' : Astro.props.frontmatter.title;
+const description = Astro.props.frontmatter.description;
 const firstSection = `#${encodeURIComponent(sections[0]?.id ?? '')}`;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const faviconSvg = `${base}favicon.svg`;
-const ogImagePath = `${base}favicon-256.png`;
-const ogImageUrl = Astro.site ? new URL(ogImagePath, Astro.site).href : ogImagePath;
-
+const canonical = new URL(base, Astro.site ?? Astro.url).href;
+const ogImageUrl = new URL('og.png', canonical).href;
+const { packageName, repository, site, pagesUrl } = __NOTEBOOK_PROJECT__;
+const worker = Astro.site?.origin === new URL(pagesUrl).origin ? site : base;
 const githubUrl = `https://github.com/${repository}`;
 const projectLinks = [
   { name: 'crates.io', href: `https://crates.io/crates/${packageName}`, icon: siRust },
@@ -41,14 +44,17 @@ const projectLinks = [
 <head>
   <SEO
     charset="utf-8"
+    canonical={canonical}
     title={title}
     description={description}
     {...seo}
+    noindex={true}
     openGraph={{
       ...seo?.openGraph,
       basic: {
         title,
         type: 'article',
+        url: canonical,
         image: ogImageUrl,
         ...seo?.openGraph?.basic,
       },
@@ -57,23 +63,23 @@ const projectLinks = [
         ...seo?.openGraph?.optional,
       },
       image: {
-        width: 256,
-        height: 256,
-        alt: title,
+        width: 1200,
+        height: 630,
+        alt: description,
         ...seo?.openGraph?.image,
       },
     }}
     twitter={{
-      card: 'summary',
+      card: 'summary_large_image',
       title,
       description,
       image: ogImageUrl,
-      imageAlt: title,
+      imageAlt: description,
       ...seo?.twitter,
     }}
   />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" type="image/png" sizes="256x256" href={ogImagePath} />
+  <link rel="icon" type="image/png" sizes="256x256" href={`${base}favicon-256.png`} />
   <link rel="icon" type="image/svg+xml" href={faviconSvg} />
   <ThemeManager />
   <script>
@@ -120,11 +126,9 @@ const projectLinks = [
           ))}
         </nav>
         <ThemeToggle />
-        <NotebookShare
-          client:load
-          notebookName={`${title}.ipynb`}
-          owner={{ name: owner, subtitle: `github.com/${repository}`, initials: owner.charAt(0).toUpperCase() }}
-        />
+        {readOnly
+          ? <a href={base} class="rounded-full bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">Open original</a>
+          : <Share client:load notebookName={`${title}.ipynb`} worker={worker} />}
       </Notebook.Actions>
     </Notebook.Header>
 
@@ -132,6 +136,7 @@ const projectLinks = [
       <Notebook.Canvas tabIndex={0}>
         <Notebook.Content>
           <slot />
+          {readOnly && <div data-previous-cells></div>}
         </Notebook.Content>
       </Notebook.Canvas>
     </Notebook.Body>

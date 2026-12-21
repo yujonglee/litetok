@@ -2,10 +2,14 @@
   "name": "litetok-docs",
   "private": true,
   "type": "module",
+  "config": {
+    "sharesDatabaseId": "8e2acb1f-9133-4cdd-b8ab-d17f6a0ada0b"
+  },
   "scripts": {
-    "dev": "astro dev",
+    "migrate": "cf d1 migrations apply $npm_package_config_sharesDatabaseId",
+    "dev": "pnpm migrate --local && astro dev",
     "build": "astro build",
-    "preview": "astro preview",
+    "preview": "pnpm migrate --local && astro preview",
     "typecheck": "astro check",
     "test": "node --test 'src/**/*.test.ts'",
     "bench": "node scripts/benchmark.mjs",
@@ -15,19 +19,22 @@
     "readme": "node scripts/readme.mjs"
   },
   "dependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
     "@astrojs/markdown-satteri": "^0.4.10",
     "@astrojs/mdx": "~8.1.6",
     "@astrojs/react": "^7.1.10",
+    "@cf-wasm/og": "^0.8.1",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource/bricolage-grotesque": "^5.3.2",
     "@litetok/notebook-core": "workspace:*",
     "@litetok/notebook-markdown": "workspace:*",
     "@litetok/notebook-react": "workspace:*",
     "@litetok/ui": "workspace:*",
     "@plausible-analytics/tracker": "^0.4.7",
     "@tailwindcss/vite": "catalog:",
-    "astro": "^7.4.14",
+    "astro": "^7.5.2",
     "astro-seo": "^1.2.0",
     "litetok": "workspace:*",
     "lucide-react": "catalog:",
@@ -40,8 +47,11 @@
   },
   "devDependencies": {
     "@astrojs/check": "catalog:",
+    "@cloudflare/workers-types": "5.20261216.1",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "typescript": "catalog:"
+    "cf": "^1.2.0",
+    "typescript": "catalog:",
+    "vite": "^8.4.4"
   }
 }

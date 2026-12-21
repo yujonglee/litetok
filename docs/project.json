@@ -15,7 +15,7 @@
         { "env": "NODE_ENV" },
         { "dependentTasksOutputFiles": "**/*" }
       ],
-      "outputs": ["{projectRoot}/dist"]
+      "outputs": ["{projectRoot}/.cloudflare/output", "{projectRoot}/dist"]
     },
     "typecheck": {
       "dependsOn": ["^typecheck", "^build:wasm"],
