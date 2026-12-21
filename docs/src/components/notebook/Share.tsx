@@ -1,4 +1,4 @@
-import { Button } from '@stopdividingbyfour/ui/components/button';
+import { Button, buttonVariants } from '@stopdividingbyfour/ui/components/button';
 import {
   Dialog,
   DialogClose,
@@ -403,15 +403,14 @@ export function Share({ worker, className }: { worker: string; className?: strin
                 )}
                 {copied ? 'Copied' : 'Copy'}
               </Button>
-              <Button
-                render={<a href={activeShareUrl} onClick={() => setShareDialogOpen(false)} />}
-                nativeButton={false}
-                size="sm"
-                className="h-8 shrink-0 gap-1 rounded-lg px-3 text-xs"
+              <a
+                href={activeShareUrl}
+                onClick={() => setShareDialogOpen(false)}
+                className={cn(buttonVariants({ size: 'sm' }), 'h-8 shrink-0 gap-1 rounded-lg px-3 text-xs')}
               >
                 Open
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
-              </Button>
+              </a>
             </div>
           ) : (
             <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
