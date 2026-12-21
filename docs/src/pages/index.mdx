@@ -10,7 +10,7 @@ import ContentCell from '../components/notebook/ContentCell.astro';
 import EstimateDiagram from '../components/notebook/EstimateDiagram.astro';
 import ProseCell from '../components/notebook/ProseCell.astro';
 import { Quickstart } from '../components/notebook/Quickstart';
-import { bench, cheapestExactPassage, firstPassAtCacheSize, gigatokenReuse, passages, peakLoad } from '../data/bench';
+import { bench, cheapestExactPassage, firstPassAtCacheSize, passages, peakLoad } from '../data/bench';
 import { microbench, shapes16k } from '../data/microbench';
 import { modelSizes, totalModelBytes } from '../data/models';
 import { requestReports, tokenizerReports } from '../data/reports';
@@ -19,58 +19,82 @@ import { packageSize } from '../data/size';
 export const litetokPassage = passages.find(row => row.engine === 'litetok');
 export const selectedReport = tokenizerReports.find(report => report.tokenizer === bench.tokenizer);
 
-<ProseCell id="top" data-nav="Install">
+<ProseCell id="why" data-nav="Why">
 
 # The cost of counting tokens<span class="text-primary">.</span>
 
-When a server only needs a rough token budget, litetok estimates the count directly from UTF-8 text. One scan, 26 features, and **104 bytes** of weights per tokenizer. No vocabulary, no lookup table.
+Counting exact tokens on the request path has real costs:
 
-<Quickstart client:load className="mt-6">
-<div slot="js">
+- **Closed-source tokenizers** (such as Claude and newer OpenAI models) do not ship local vocabularies, so exact counts require a network round-trip to a provider endpoint.
+- **Local exact tokenizers** avoid the network, but run BPE regexes and table lookups over every request—consuming CPU, inflating tail latency, and pulling megabytes of vocabulary data into memory and package bundles.
+- **Rule-of-thumb heuristics** like `characters ÷ 4` are fast, but drift sharply on code, punctuation, and non-ASCII text.
 
-```sh
-npm install litetok
-```
-
-```ts run
-import { Tokenizer } from 'litetok';
-
-const tokenizer = new Tokenizer('o200k_base');
-tokenizer.countEstimate('Hello, world!');
-```
-
-</div>
-<div slot="python">
-
-```sh
-pip install litetok
-```
-
-```python
-import litetok
-
-tokenizer = litetok.Tokenizer("o200k_base")
-tokenizer.count_estimate("Hello, world!")
-```
-
-</div>
-<div slot="rust">
-
-```sh
-cargo add litetok
-```
-
-```rust
-use litetok::Tokenizer;
-
-let tokenizer = Tokenizer::from_name("o200k_base")?;
-let n = tokenizer.count_estimate("Hello, world!");
-```
-
-</div>
-</Quickstart>
+When a server only needs a token budget—for routing, rate limiting, prompt trimming, or cost estimates—litetok estimates the count directly from UTF-8 text. One scan, 26 features, and **104 bytes** of weights per tokenizer. No network call, no vocabulary, no lookup table.
 
 </ProseCell>
+
+<ProseCell id="load">
+
+## What does counting add to a request?
+
+One simulated worker, {byteLimit(bench.protocol.loadBytes)} varied prompts, and {bench.protocol.workUs} µs of other CPU work per request. The control runs the same worker with counting disabled.
+
+At {number(peakLoad.rps)} offered requests/s, p99 was **{number(peakLoad.control.p99Ms, 2)} ms** with counting disabled and **{number(peakLoad.litetok.p99Ms, 2)} ms** with litetok. Latency starts at the scheduled arrival, so a request that waits for earlier work carries that delay into p99. 100% CPU represents one occupied core. The simulation excludes network and inference time.
+
+</ProseCell>
+
+```ts cell id=load-table
+import { fmt, table } from 'notebook';
+import { loadRows } from './data/bench';
+
+table({
+  caption: 'Request throughput, process CPU, and p99 latency under scheduled load',
+  data: loadRows,
+  columns: [
+    { label: 'counter', value: 'label', tone: row => row.counter === 'litetok' && 'primary' },
+    { label: 'offered req/s', value: 'rps', format: fmt.number() },
+    { label: 'completed req/s', value: 'completedRps', format: fmt.number(0) },
+    { label: 'CPU', value: 'cpuPercent', format: fmt.unit('%') },
+    { label: 'p99 latency', value: 'p99Ms', format: fmt.unit('ms', 2) },
+  ],
+});
+```
+
+<ProseCell id="provider-endpoints">
+
+## Counting through a provider endpoint
+
+[Claude](https://platform.claude.com/docs/en/build-with-claude/token-counting) and [OpenAI](https://developers.openai.com/api/docs/guides/token-counting) each count a request's input tokens over the network. In this notebook, `fetch` and `postJson` come from `notebook` and never leave the page. They answer both endpoints with litetok's estimates, so the cell shows the request shapes and not the providers' own counts.
+
+The Claude answer is the estimate for a whole request with one user message. The OpenAI answer is the text alone under o200k_base, whichever model is named, without the tokens that frame a message.
+
+</ProseCell>
+
+```ts cell id=provider-endpoints-table
+import { postJson, table } from 'notebook';
+import { requestModels } from 'litetok';
+
+const text = 'Summarize this paragraph.';
+const [claudeModel] = requestModels();
+
+const claude = await postJson('https://api.anthropic.com/v1/messages/count_tokens', {
+  model: claudeModel,
+  messages: [{ role: 'user', content: text }],
+});
+const openai = await postJson('https://api.openai.com/v1/responses/input_tokens', {
+  model: 'gpt-6.3-astra',
+  input: text,
+});
+
+table({
+  caption: 'Input tokens answered by the mocked count endpoints',
+  columns: ['endpoint', 'model', 'input_tokens'],
+  rows: [
+    ['POST /v1/messages/count_tokens', claudeModel, claude.input_tokens],
+    ['POST /v1/responses/input_tokens', 'gpt-6.3-astra', openai.input_tokens],
+  ],
+});
+```
 
 <ProseCell id="how" data-nav="How it works">
 
@@ -85,7 +109,39 @@ During training, the exact tokenizer supplies the true count of each text and li
   <div class="max-sm:hidden"><EstimateDiagram columns={4} /></div>
 </ContentCell>
 
-<ProseCell id="speed" data-nav="Speed">
+<ProseCell id="accuracy">
+
+## How close is the estimate?
+
+Mean absolute percentage error against exact counts on held-out text, by input length, next to the usual `characters ÷ 4` rule of thumb. Short is at most 32 characters, medium is 33 to 127, and long is 128 or more.
+
+For {bench.tokenizer}, the mean error was **{number(100 * selectedReport.test.all.mape, 2)}%** across all lengths, compared with {number(100 * selectedReport.test_chars_per_4.all.mape, 2)}% for character count divided by four. Averages can hide individual misses. For example, `こんにちは` is one token in cl100k_base and litetok estimates five. Use the exact tokenizer when enforcing a hard context limit.
+
+{requestReports.map(report => (
+  <p>{report.model} estimates the total input tokens for one user text message. Mean absolute percentage error was {number(100 * report.test.all.mape, 2)}% on {report.test.all.n} held-out requests.</p>
+))}
+
+</ProseCell>
+
+```ts cell id=accuracy-table
+import { fmt, table } from 'notebook';
+import { tokenizerReports } from './data/reports';
+
+table({
+  caption: 'Mean absolute percentage error on held-out text, litetok against characters divided by four',
+  data: tokenizerReports,
+  columns: [
+    'tokenizer',
+    { label: 'short', value: r => r.test.short.mape, format: fmt.percent(2) },
+    { label: 'medium', value: r => r.test.medium.mape, format: fmt.percent(2) },
+    { label: 'long', value: r => r.test.long.mape, format: fmt.percent(2) },
+    { label: 'all', value: r => r.test.all.mape, format: fmt.percent(2), tone: 'primary' },
+    { label: 'chars ÷ 4', value: r => r.test_chars_per_4.all.mape, format: fmt.percent(2), tone: 'subtle' },
+  ],
+});
+```
+
+<ProseCell id="performance" data-nav="Performance">
 
 ## Counting held-out passages
 
@@ -137,28 +193,6 @@ lineChart({
 });
 ```
 
-<ProseCell id="reuse">
-
-## What changes with repetition?
-
-Throughput at {byteLimit(bench.protocol.cacheBytes)} in decimal MB/s. Higher is better.
-
-Gigatoken processed **{number(gigatokenReuse.firstPass, 0)} MB/s** on the first pass and **{number(gigatokenReuse.replay, 0)} MB/s** replaying the same prompts after warm-up. The other cases repeat one warmed prompt or reuse a warmed prefix with varying suffixes. Exact encoders can reuse work even when only parts of a prompt repeat.
-
-</ProseCell>
-
-```ts cell id=reuse-chart
-import { lineChart } from 'notebook';
-import { reuseThroughput } from './data/bench';
-
-lineChart({
-  title: 'Throughput by prompt reuse',
-  unit: 'MB/s',
-  labels: ['First pass', 'Replay', 'One prompt', 'Shared prefix'],
-  series: reuseThroughput,
-});
-```
-
 <ProseCell id="request-local">
 
 ## Full prompts with request-local caches
@@ -185,59 +219,7 @@ table({
 });
 ```
 
-<ProseCell id="growing" data-nav="Conversations">
-
-## Counting a growing conversation
-
-Median wall time for all turns, including the first request, in milliseconds. Lower is better.
-
-Each conversation starts with a prefix of up to {byteLimit(bench.growing.initialBytes)} and adds up to {byteLimit(bench.growing.turnBytes)} of new text per turn. The verified-prefix prototype receives the entire prompt, compares it with a saved copy of the previous turn, then estimates and stores the appended text. Comparison and copying are timed. The known-suffix series receives only the new text. Both rescan series process the full prompt, with Gigatoken’s native cache warm. All runs exclude serialization and session lookup.
-
-This synthetic workload uses {bench.growing.tokenizer} on {bench.growing.cpu}. The checkpoint estimates raw text. Claude tracks provider-side cache usage separately, see [Claude prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
-
-</ProseCell>
-
-```ts cell id=growing-chart
-import { lineChart } from 'notebook';
-import { bench, growingTime } from './data/bench';
-
-lineChart({
-  title: 'Cumulative counting time by conversation length',
-  unit: 'ms',
-  labels: bench.growing.turns,
-  labelFormat: turns => (turns === 1 ? '1 turn' : `${turns} turns`),
-  series: growingTime,
-});
-```
-
-<ProseCell id="load" data-nav="Latency">
-
-## What does counting add to a request?
-
-One simulated worker, {byteLimit(bench.protocol.loadBytes)} varied prompts, and {bench.protocol.workUs} µs of other CPU work per request. The control runs the same worker with counting disabled.
-
-At {number(peakLoad.rps)} offered requests/s, p99 was **{number(peakLoad.control.p99Ms, 2)} ms** with counting disabled and **{number(peakLoad.litetok.p99Ms, 2)} ms** with litetok. Latency starts at the scheduled arrival, so a request that waits for earlier work carries that delay into p99. 100% CPU represents one occupied core. The simulation excludes network and inference time.
-
-</ProseCell>
-
-```ts cell id=load-table
-import { fmt, table } from 'notebook';
-import { loadRows } from './data/bench';
-
-table({
-  caption: 'Request throughput, process CPU, and p99 latency under scheduled load',
-  data: loadRows,
-  columns: [
-    { label: 'counter', value: 'label', tone: row => row.counter === 'litetok' && 'primary' },
-    { label: 'offered req/s', value: 'rps', format: fmt.number() },
-    { label: 'completed req/s', value: 'completedRps', format: fmt.number(0) },
-    { label: 'CPU', value: 'cpuPercent', format: fmt.unit('%') },
-    { label: 'p99 latency', value: 'p99Ms', format: fmt.unit('ms', 2) },
-  ],
-});
-```
-
-<ProseCell id="microbench" data-nav="Microbenchmarks">
+<ProseCell id="microbench">
 
 ## API and workload microbenchmarks
 
@@ -282,74 +264,6 @@ display(
     collapsed: true,
   }),
 );
-```
-
-<ProseCell id="accuracy" data-nav="Accuracy">
-
-## How close is the estimate?
-
-Mean absolute percentage error against exact counts on held-out text, by input length, next to the usual `characters ÷ 4` rule of thumb. Short is at most 32 characters, medium is 33 to 127, and long is 128 or more.
-
-For {bench.tokenizer}, the mean error was **{number(100 * selectedReport.test.all.mape, 2)}%** across all lengths, compared with {number(100 * selectedReport.test_chars_per_4.all.mape, 2)}% for character count divided by four. Averages can hide individual misses. For example, `こんにちは` is one token in cl100k_base and litetok estimates five. Use the exact tokenizer when enforcing a hard context limit.
-
-{requestReports.map(report => (
-  <p>{report.model} estimates the total input tokens for one user text message. Mean absolute percentage error was {number(100 * report.test.all.mape, 2)}% on {report.test.all.n} held-out requests.</p>
-))}
-
-</ProseCell>
-
-```ts cell id=accuracy-table
-import { fmt, table } from 'notebook';
-import { tokenizerReports } from './data/reports';
-
-table({
-  caption: 'Mean absolute percentage error on held-out text, litetok against characters divided by four',
-  data: tokenizerReports,
-  columns: [
-    'tokenizer',
-    { label: 'short', value: r => r.test.short.mape, format: fmt.percent(2) },
-    { label: 'medium', value: r => r.test.medium.mape, format: fmt.percent(2) },
-    { label: 'long', value: r => r.test.long.mape, format: fmt.percent(2) },
-    { label: 'all', value: r => r.test.all.mape, format: fmt.percent(2), tone: 'primary' },
-    { label: 'chars ÷ 4', value: r => r.test_chars_per_4.all.mape, format: fmt.percent(2), tone: 'subtle' },
-  ],
-});
-```
-
-<ProseCell id="provider-endpoints">
-
-## Counting through a provider endpoint
-
-[Claude](https://platform.claude.com/docs/en/build-with-claude/token-counting) and [OpenAI](https://developers.openai.com/api/docs/guides/token-counting) each count a request's input tokens over the network. In this notebook, `fetch` and `postJson` come from `notebook` and never leave the page. They answer both endpoints with litetok's estimates, so the cell shows the request shapes and not the providers' own counts.
-
-The Claude answer is the estimate for a whole request with one user message. The OpenAI answer is the text alone under o200k_base, whichever model is named, without the tokens that frame a message.
-
-</ProseCell>
-
-```ts cell id=provider-endpoints-table
-import { postJson, table } from 'notebook';
-import { requestModels } from 'litetok';
-
-const text = 'Summarize this paragraph.';
-const [claudeModel] = requestModels();
-
-const claude = await postJson('https://api.anthropic.com/v1/messages/count_tokens', {
-  model: claudeModel,
-  messages: [{ role: 'user', content: text }],
-});
-const openai = await postJson('https://api.openai.com/v1/responses/input_tokens', {
-  model: 'gpt-6.3-astra',
-  input: text,
-});
-
-table({
-  caption: 'Input tokens answered by the mocked count endpoints',
-  columns: ['endpoint', 'model', 'input_tokens'],
-  rows: [
-    ['POST /v1/messages/count_tokens', claudeModel, claude.input_tokens],
-    ['POST /v1/responses/input_tokens', 'gpt-6.3-astra', openai.input_tokens],
-  ],
-});
 ```
 
 <ProseCell id="size" data-nav="Size">
@@ -415,6 +329,59 @@ display(
   }),
 );
 ```
+
+<ProseCell id="install" data-nav="Install">
+
+## Install
+
+Available for JavaScript/TypeScript (native addon or WASM), Python, and Rust.
+
+<Quickstart client:load className="mt-6">
+<div slot="js">
+
+```sh
+npm install litetok
+```
+
+```ts run
+import { Tokenizer } from 'litetok';
+
+const tokenizer = new Tokenizer('o200k_base');
+tokenizer.countEstimate('Hello, world!');
+```
+
+</div>
+<div slot="python">
+
+```sh
+pip install litetok
+```
+
+```python
+import litetok
+
+tokenizer = litetok.Tokenizer("o200k_base")
+tokenizer.count_estimate("Hello, world!")
+```
+
+</div>
+<div slot="rust">
+
+```sh
+cargo add litetok
+```
+
+```rust
+use litetok::Tokenizer;
+
+let tokenizer = Tokenizer::from_name("o200k_base")?;
+let n = tokenizer.count_estimate("Hello, world!");
+```
+
+</div>
+</Quickstart>
+
+</ProseCell>
 
 <ProseCell id="notes">
 
