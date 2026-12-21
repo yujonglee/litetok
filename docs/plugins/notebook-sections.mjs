@@ -8,15 +8,17 @@ export const notebookSections = {
     if (!nav) return;
 
     const id = attribute('id')?.value;
-    const heading = node.children.find((child) => child.type === 'heading');
+    const heading = node.children.find((child) => child.type === 'heading' && child.depth === 2);
     const label = nav.value ?? (heading && ctx.textContent(heading));
     if (typeof id !== 'string' || !id || typeof label !== 'string' || !label.trim()) {
-      throw new Error('A data-nav cell needs a static id and a heading or short label.');
+      throw new Error('A data-nav cell needs a static id and an H2 or short label.');
     }
 
     const { frontmatter } = ctx.data.astro;
     const sections = (frontmatter.sections ??= []);
     if (sections.some((section) => section.id === id)) throw new Error(`Duplicate notebook section #${id}`);
+    // Keep the heading slug distinct from the cell permalink (e.g. #size).
+    if (heading) ctx.setProperty(heading, 'data', { hProperties: { id: `${id}-heading` } });
     sections.push({ id, label: label.trim() });
   },
 };

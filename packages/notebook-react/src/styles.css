@@ -8,9 +8,14 @@
   [data-slot="cell-gutter"]:empty::before { counter-increment: cell; content: "[" counter(cell) "]"; }
   [data-slot="cell-prose"] { @apply text-[15px] leading-relaxed sm:text-base/relaxed; }
   [data-slot="cell-prose"] > * + * { @apply mt-3; }
+  [data-slot="cell-prose"] :is(h1, h2, h3)::before { @apply mr-[0.3em] font-mono text-[0.85em] font-normal text-muted-foreground/50 select-none; }
   [data-slot="cell-prose"] h1 { @apply font-heading text-3xl leading-tight font-semibold tracking-tight sm:text-4xl; }
-  [data-slot="cell-prose"] h2 { @apply font-heading text-2xl leading-tight font-semibold tracking-tight; }
-  [data-slot="cell-prose"] h3 { @apply font-heading text-lg font-semibold text-foreground sm:text-xl; }
+  [data-slot="cell-prose"] h1::before { content: "#"; }
+  [data-slot="cell-prose"] h2 { @apply font-heading text-2xl leading-tight font-semibold tracking-tight sm:text-3xl; }
+  [data-slot="cell-prose"] h2::before { content: "##"; }
+  [data-slot="cell-prose"] h1 + h2 { @apply mt-6; }
+  [data-slot="cell-prose"] h3 { @apply scroll-mt-3 font-heading text-lg font-semibold text-foreground sm:text-xl; }
+  [data-slot="cell-prose"] h3::before { content: "###"; }
   [data-slot="cell-prose"] p { @apply max-w-[90ch]; }
   [data-slot="cell-prose"] strong { @apply font-semibold text-foreground; }
   [data-slot="cell-prose"] a { @apply text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary; }

@@ -21,9 +21,11 @@ export const stopdividingbyfourPassage = passages.find(row => row.engine === 'st
 export const selectedReport = tokenizerReports.find(report => report.tokenizer === bench.tokenizer);
 export const dataBase = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 
-<ProseCell id="why" data-nav="Why">
+<ProseCell id="why" data-nav>
 
 # Stop counting tokens. Estimate instead<span class="text-primary">.</span>
+
+## Why
 
 Most servers only need a token budget—for routing, rate limiting, prompt trimming, or cost estimates—not an exact BPE parse.
 
@@ -36,7 +38,7 @@ Most servers only need a token budget—for routing, rate limiting, prompt trimm
 
 <ProseCell id="load">
 
-## What counting adds to request latency
+### What counting adds to request latency
 
 - **Setup**: 1 simulated worker, {byteLimit(bench.protocol.loadBytes)} varied prompts, {bench.protocol.workUs} µs of other CPU work per request (network and inference excluded).
 - **At {number(peakLoad.rps)} req/s**: p99 is **{number(peakLoad.control.p99Ms, 2)} ms** with counting off vs **{number(peakLoad.stopdividingbyfour.p99Ms, 2)} ms** with stopdividingbyfour.
@@ -63,7 +65,7 @@ table({
 
 <ProseCell id="provider-endpoints">
 
-## Skip the network round-trip
+### Skip the network round-trip
 
 - [Claude](https://platform.claude.com/docs/en/build-with-claude/token-counting) and [OpenAI](https://developers.openai.com/api/docs/guides/token-counting) count input tokens over HTTP—adding network latency and rate limits before inference even starts.
 - Below, `postJson` is mocked in-page with stopdividingbyfour estimates (no requests leave the browser).
@@ -97,9 +99,11 @@ table({
 });
 ```
 
-<ProseCell id="how" data-nav="How it works">
+<ProseCell id="how" data-nav>
 
-## One scan, 26 features, 104 bytes
+## How it works
+
+### One scan, 26 features, 104 bytes
 
 - **Runtime**: one UTF-8 scan extracts a feature vector $\phi(s) \in \mathbb{R}^{26}$—an intercept ($\phi_0 = 1$), 17 character and script counts, and 8 run/transition counts—then takes a single dot product with the tokenizer's 26 `f32` weights $\mathbf{w} \in \mathbb{R}^{26}$ ($26 \times 4 = 104\text{ B}$).
 
@@ -139,7 +143,7 @@ where $\sigma_j^{(t)} = \sqrt{\sum_i \alpha_i^{(t)} x_{ij}^2 \big/ \sum_i \alpha
 
 <ProseCell id="accuracy">
 
-## Still using `len(text) / 4`?
+### <span id="still-using-lentext--4">Accuracy compared with `len(text) / 4`</span>
 
 <ul>
   <li><strong>{bench.tokenizer} error (MAPE)</strong>: <strong>{number(100 * selectedReport.test.all.mape, 2)}%</strong> with stopdividingbyfour vs <strong>{number(100 * selectedReport.test_chars_per_4.all.mape, 2)}%</strong> with <code>chars ÷ 4</code> on held-out text.</li>
@@ -159,7 +163,7 @@ where $\sigma_j^{(t)} = \sqrt{\sum_i \alpha_i^{(t)} x_{ij}^2 \big/ \sum_i \alpha
   url="https://developers.openai.com/api/docs/guides/token-counting#:~:text=estimates%20like%20characters%20/%204%20are%20inaccurate"
 >
 
-### Why use the token counting API?
+#### Why use the token counting API?
 
 Local tokenizers like [tiktoken](https://github.com/openai/tiktoken) work for plain text, but they have limitations:
 
@@ -187,9 +191,11 @@ table({
 });
 ```
 
-<ProseCell id="performance" data-nav="Performance">
+<ProseCell id="performance" data-nav>
 
-## Cold-text CPU cost
+## Performance
+
+### Cold-text CPU cost
 
 - **Workload**: {bench.heldOut.requests} held-out passages (≥ {bench.heldOut.minCodePoints} chars), {bench.tokenizer}, {bench.host.cpu}. Lower is better.
 - **First pass**: stopdividingbyfour uses **{number(stopdividingbyfourPassage.firstPassMsPerMB, 2)} ms/MB** vs **{number(cheapestExactPassage.firstPassMsPerMB, 2)} ms/MB** for the fastest exact engine ({cheapestExactPassage.label}).
@@ -218,7 +224,7 @@ table({
 
 <ProseCell id="first-pass">
 
-## First-pass CPU by prompt size
+### First-pass CPU by prompt size
 
 - **At {byteLimit(bench.protocol.cacheBytes)}**: stopdividingbyfour uses **{number(firstPassAtCacheSize.stopdividingbyfour, 2)} ms/MB** vs **{number(firstPassAtCacheSize.exact.msPerMB, 2)} ms/MB** for {firstPassAtCacheSize.exact.label} (lowest exact counter).
 - **Metric**: CPU milliseconds per decimal MB (lower is better). Synthetic prompts vary order and IDs while reusing eight text fragments.
@@ -241,7 +247,7 @@ lineChart({
 
 <ProseCell id="request-local">
 
-## Per-request wall time
+### Per-request wall time
 
 - **Setup**: {bench.requestLocal.samples[0].requests} complete prompts per median, fresh thread per call, {bench.requestLocal.tokenizer}, {bench.requestLocal.cpu}.
 - **Counting µs**: tokenization only (excludes worker creation and tokenizer fork). **With setup & teardown µs**: full request lifecycle.
@@ -266,7 +272,7 @@ table({
 
 <ProseCell id="microbench">
 
-## Throughput by UTF-8 shape
+### Throughput by UTF-8 shape
 
 - **16 KiB `o200k_base`**: **{number(shapes16k.ascii.mbPerSecond, 0)} MB/s** ASCII (SIMD fast path), **{number(shapes16k.latin1.mbPerSecond, 0)} MB/s** Latin-1, **{number(shapes16k.cjk.mbPerSecond, 0)} MB/s** CJK and emoji.
 - **Method**: Criterion wall-time medians on {microbench.host.cpu} ({microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC), setup and warm-up excluded.
@@ -311,9 +317,11 @@ display(
 );
 ```
 
-<ProseCell id="size" data-nav="Size">
+<ProseCell id="size" data-nav>
 
-## 104 bytes per tokenizer
+## Size
+
+### <span id="104-bytes-per-tokenizer">Model weights (104 bytes per tokenizer)</span>
 
 - **Per model**: 26 uncompressed float weights, no shared lookup table.
 - **Total**: all {modelSizes.length} bundled models take **{number(totalModelBytes)} B** (runtime code and binary overhead excluded).
@@ -336,7 +344,7 @@ table({
 
 <ProseCell id="package-size">
 
-## Download and install size
+### Download and install size
 
 - **Target**: **{packageSize.target}**, including runtime dependencies.
 - **WASM module**: **{fileSize(packageSize.artifactBytes.wasm_raw)}** raw, **{fileSize(packageSize.artifactBytes.wasm_gzip)}** gzipped. Use `npm install --omit=optional stopdividingbyfour` to skip the native addon.
@@ -376,7 +384,7 @@ display(
 );
 ```
 
-<ProseCell id="install" data-nav="Install">
+<ProseCell id="install" data-nav>
 
 ## Install
 
@@ -431,7 +439,7 @@ let n = tokenizer.count_estimate("Hello, world!");
 
 <ProseCell id="notes">
 
-## Measurement notes
+### Measurement notes
 
 - **Native performance**: `npx nx run @stopdividingbyfour/docs:bench` ({bench.estimator}, {bench.host.cpu}, {bench.host.arch}, {bench.host.os} {bench.host.kernel}, {bench.measuredAt.slice(0, 10)} UTC). Medians of {bench.protocol.rounds} rounds × {number(bench.protocol.requests)} mixed prompts; fresh engine per round, loading and warm-up excluded.
 - **Microbenchmarks**: `npx nx run @stopdividingbyfour/docs:microbench` ({microbench.host.cpu}, {microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC) from Criterion targets in `stopdividingbyfour-bench`.
