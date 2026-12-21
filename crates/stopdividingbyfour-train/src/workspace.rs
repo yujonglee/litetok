@@ -279,13 +279,16 @@ impl<'a> Stage<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::eval::{metrics, GateReport, MAX_TEST_MAPE};
-    use crate::training::{FitReport, TokenizerReport};
+    use rstest::{fixture, rstest};
     use stopdividingbyfour_core::{Spec, FEATURE_COUNT};
     use stopdividingbyfour_registry::EstimatorId;
 
-    fn setup_registry() -> (TempDir, Workspace) {
+    use super::*;
+    use crate::eval::{metrics, GateReport, MAX_TEST_MAPE};
+    use crate::training::{FitReport, TokenizerReport};
+
+    #[fixture]
+    fn temp_workspace() -> (TempDir, Workspace) {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("repo");
         let training = root.join("crates/stopdividingbyfour-train");
@@ -345,9 +348,9 @@ mod tests {
         }
     }
 
-    #[test]
-    fn commit_empty_is_noop() {
-        let (_tmp, workspace) = setup_registry();
+    #[rstest]
+    fn commit_empty_is_noop(temp_workspace: (TempDir, Workspace)) {
+        let (_tmp, workspace) = temp_workspace;
         workspace.commit(&[]).unwrap();
         assert!(!workspace.training.join("cache/training.lock").exists());
         assert_eq!(
@@ -356,9 +359,9 @@ mod tests {
         );
     }
 
-    #[test]
-    fn install_swaps_only_modified_entries() {
-        let (_tmp, workspace) = setup_registry();
+    #[rstest]
+    fn install_swaps_only_modified_entries(temp_workspace: (TempDir, Workspace)) {
+        let (_tmp, workspace) = temp_workspace;
         let alpha = workspace.registry.get("alpha").unwrap();
         let bundle = dummy_bundle(alpha);
         let golden = GoldenTexts::load(&workspace.root).unwrap();
@@ -376,9 +379,9 @@ mod tests {
         assert!(!workspace.registry_dir.join("alpha/.generated.old").exists());
     }
 
-    #[test]
-    fn swap_rolls_back_on_mid_batch_error() {
-        let (_tmp, workspace) = setup_registry();
+    #[rstest]
+    fn swap_rolls_back_on_mid_batch_error(temp_workspace: (TempDir, Workspace)) {
+        let (_tmp, workspace) = temp_workspace;
         let stage_root = workspace.root.join("fake-stage");
         let alpha_stage = stage_root.join("alpha/generated");
         fs::create_dir_all(&alpha_stage).unwrap();

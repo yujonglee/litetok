@@ -207,7 +207,7 @@ impl Anchor {
 
 /// Print validation and test MAPE, plus per-domain test metrics for inspecting regressions.
 /// Research manifests live outside the shipped registry.
-#[test]
+#[rstest::rstest]
 #[ignore = "research experiment requiring the reference corpus and tokenizer files"]
 fn compare_context_encodings() {
     let workspace = Workspace::local().unwrap();

@@ -176,34 +176,26 @@ pub(super) const fn feature_class_4byte(cp: u32) -> u8 {
 
 #[cfg(test)]
 mod tests {
+    use core::ops::RangeInclusive;
+
+    use rstest::rstest;
+
     use super::*;
 
-    #[test]
-    fn fast_feature_classes_match_canonical() {
-        for cp in 0x0080..=0x07FF {
-            assert_eq!(
-                feature_class_2byte(cp),
-                unicode_class(cp),
-                "2-byte cp=0x{cp:X}"
-            );
-        }
-        for cp in 0x0800..=0xFFFF {
-            assert_eq!(
-                feature_class_3byte(cp),
-                unicode_class(cp),
-                "3-byte cp=0x{cp:X}"
-            );
-        }
-        for cp in 0x10000..=0x10FFFF {
-            assert_eq!(
-                feature_class_4byte(cp),
-                unicode_class(cp),
-                "4-byte cp=0x{cp:X}"
-            );
+    #[rstest]
+    #[case::two_byte(0x0080..=0x07FF, feature_class_2byte)]
+    #[case::three_byte(0x0800..=0xFFFF, feature_class_3byte)]
+    #[case::four_byte(0x10000..=0x10FFFF, feature_class_4byte)]
+    fn fast_feature_classes_match_canonical(
+        #[case] range: RangeInclusive<u32>,
+        #[case] classify: fn(u32) -> u8,
+    ) {
+        for cp in range {
+            assert_eq!(classify(cp), unicode_class(cp), "cp=0x{cp:X}");
         }
     }
 
-    #[test]
+    #[rstest]
     fn bmp_split_blocks_match_expected_boundaries() {
         let splits: Vec<usize> = BMP_CLASS_32
             .iter()

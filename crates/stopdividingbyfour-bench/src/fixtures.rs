@@ -69,13 +69,19 @@ impl Conversation {
 
 #[cfg(test)]
 mod tests {
+    use rstest::{fixture, rstest};
+
     use super::*;
 
-    #[test]
-    fn suffixes_reconstruct_the_full_conversation() {
-        let conversation = Conversation::new(8);
+    #[fixture]
+    fn sample_conversation() -> Conversation {
+        Conversation::new(8)
+    }
+
+    #[rstest]
+    fn suffixes_reconstruct_the_full_conversation(sample_conversation: Conversation) {
         let mut history = String::new();
-        for (request, suffix) in conversation.requests() {
+        for (request, suffix) in sample_conversation.requests() {
             history.push_str(suffix);
             assert_eq!(history, request);
         }

@@ -202,6 +202,8 @@ impl Evaluation {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::*;
 
     fn row(domain: &str, text: &str) -> Row {
@@ -212,17 +214,18 @@ mod tests {
         }
     }
 
-    #[test]
-    fn gate_rejects_nan_inf_and_above_threshold() {
-        assert!(passes_mape_gate(0.0));
-        assert!(passes_mape_gate(MAX_TEST_MAPE));
-        assert!(!passes_mape_gate(MAX_TEST_MAPE + 1e-6));
-        assert!(!passes_mape_gate(f64::NAN));
-        assert!(!passes_mape_gate(f64::INFINITY));
-        assert!(!passes_mape_gate(f64::NEG_INFINITY));
+    #[rstest]
+    #[case::zero(0.0, true)]
+    #[case::at_threshold(MAX_TEST_MAPE, true)]
+    #[case::above_threshold(MAX_TEST_MAPE + 1e-6, false)]
+    #[case::nan(f64::NAN, false)]
+    #[case::pos_inf(f64::INFINITY, false)]
+    #[case::neg_inf(f64::NEG_INFINITY, false)]
+    fn gate_rejects_nan_inf_and_above_threshold(#[case] value: f64, #[case] expected: bool) {
+        assert_eq!(passes_mape_gate(value), expected);
     }
 
-    #[test]
+    #[rstest]
     fn metrics_handles_empty_and_preserves_absent_bands() {
         let empty = metrics(std::iter::empty());
         assert_eq!(empty.all.n, 0);

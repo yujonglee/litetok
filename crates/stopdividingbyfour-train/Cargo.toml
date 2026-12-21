@@ -38,3 +38,4 @@ thiserror = { workspace = true, features = ["std"] }
 [dev-dependencies]
 cpu-time.workspace = true
 flate2.workspace = true
+rstest.workspace = true

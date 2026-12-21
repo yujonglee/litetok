@@ -68,6 +68,8 @@ pub fn load(source: &dyn Source, expected_digest: Option<&str>) -> Result<Corpus
 
 #[cfg(test)]
 mod tests {
+    use rstest::{fixture, rstest};
+
     use super::*;
 
     /// One file per document, numbered so that repeated splits are distinct files.
@@ -80,45 +82,58 @@ mod tests {
         }
     }
 
-    #[test]
-    fn reads_local_sources_and_checks_the_snapshot_pin() {
-        let dir = tempfile::tempdir().unwrap();
-        snapshot(dir.path(), &["train", "validation", "calibration", "test"]);
-        let pin = load(source(None, dir.path()).unwrap().as_ref(), None)
-            .unwrap()
-            .sha256;
-        for location in [None, Some(dir.path().into())] {
-            let source = source(location, dir.path()).unwrap();
-            let corpus = load(source.as_ref(), Some(&pin)).unwrap();
-            assert_eq!(corpus.sha256, pin);
-            assert_eq!(corpus.split("test")[0].text, "text for test");
-            assert!(corpus.split("train").len() > 1);
-            assert!(load(source.as_ref(), Some(&"0".repeat(64)))
-                .err()
-                .unwrap()
-                .to_string()
-                .contains("SHA-256 mismatch"));
-        }
+    #[fixture]
+    fn temp_dir() -> tempfile::TempDir {
+        tempfile::tempdir().unwrap()
     }
 
-    #[test]
-    fn incomplete_or_duplicate_documents_return_a_training_error() {
+    #[rstest]
+    fn reads_local_sources_and_checks_the_snapshot_pin(
+        temp_dir: tempfile::TempDir,
+        #[values(false, true)] explicit_location: bool,
+    ) {
+        snapshot(
+            temp_dir.path(),
+            &["train", "validation", "calibration", "test"],
+        );
+        let pin = load(source(None, temp_dir.path()).unwrap().as_ref(), None)
+            .unwrap()
+            .sha256;
+        let location = explicit_location.then(|| temp_dir.path().into());
+        let source = source(location, temp_dir.path()).unwrap();
+        let corpus = load(source.as_ref(), Some(&pin)).unwrap();
+        assert_eq!(corpus.sha256, pin);
+        assert_eq!(corpus.split("test")[0].text, "text for test");
+        assert!(corpus.split("train").len() > 1);
+        assert!(load(source.as_ref(), Some(&"0".repeat(64)))
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("SHA-256 mismatch"));
+    }
+
+    #[rstest]
+    fn missing_corpus_returns_error() {
         assert!(matches!(
             source(None, Path::new("missing")),
             Err(Error::MissingCorpus(_))
         ));
-        for (splits, error) in [
-            (vec!["train"], "has no samples"),
-            (vec!["train", "train"], "duplicate document"),
-        ] {
-            let dir = tempfile::tempdir().unwrap();
-            snapshot(dir.path(), &splits);
-            let source = source(None, dir.path()).unwrap();
-            assert!(load(source.as_ref(), None)
-                .err()
-                .unwrap()
-                .to_string()
-                .contains(error));
-        }
+    }
+
+    #[rstest]
+    #[case::incomplete(&["train"], "has no samples")]
+    #[case::duplicate(&["train", "train"], "duplicate document")]
+    fn incomplete_or_duplicate_documents_return_a_training_error(
+        temp_dir: tempfile::TempDir,
+        #[case] splits: &[&str],
+        #[case] expected: &str,
+    ) {
+        snapshot(temp_dir.path(), splits);
+        let source = source(None, temp_dir.path()).unwrap();
+        assert!(load(source.as_ref(), None)
+            .err()
+            .unwrap()
+            .to_string()
+            .contains(expected));
     }
 }

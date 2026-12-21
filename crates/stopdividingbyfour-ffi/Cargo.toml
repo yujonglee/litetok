@@ -32,3 +32,4 @@ stopdividingbyfour-runtime = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 cbindgen.workspace = true
+rstest.workspace = true

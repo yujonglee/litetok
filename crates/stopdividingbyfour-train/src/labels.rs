@@ -558,11 +558,13 @@ fn digit_rule(labeler: &dyn RawCounter) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use rstest::{fixture, rstest};
     use stopdividingbyfour_registry::Registry;
 
-    #[test]
-    fn validates_the_algorithm_even_with_a_byte_level_decoder() {
+    use super::*;
+
+    #[fixture]
+    fn wordpiece_with_byte_level_dir() -> (tempfile::TempDir, String) {
         let dir = tempfile::tempdir().unwrap();
         let mut tokenizer =
             tokenizers::Tokenizer::new(tokenizers::models::wordpiece::WordPiece::default());
@@ -571,38 +573,41 @@ mod tests {
         let pin = sha256_hex(data.as_bytes());
         std::fs::write(dir.path().join(&pin), data).unwrap();
         std::fs::create_dir(dir.path().join("bert")).unwrap();
+        (dir, pin)
+    }
+
+    #[rstest]
+    #[case::bpe("bpe", "tokenizer file contains wordpiece")]
+    #[case::unigram("unigram", "tokenizer file contains wordpiece")]
+    fn validates_the_algorithm_even_with_a_byte_level_decoder(
+        wordpiece_with_byte_level_dir: (tempfile::TempDir, String),
+        #[case] family: &str,
+        #[case] reason: &str,
+    ) {
+        let (dir, pin) = wordpiece_with_byte_level_dir;
         let path = dir
             .path()
             .join("bert")
             .join(stopdividingbyfour_registry::MANIFEST);
-        for (family, reason) in [
-            ("bpe", "tokenizer file contains wordpiece"),
-            ("unigram", "tokenizer file contains wordpiece"),
-        ] {
-            let manifest = format!("family = {family:?}\n[source]\ntype = \"huggingface\"\nrepo = \"test/bert\"\nrevision = \"test\"\nfile = \"tokenizer.json\"\nsha256 = {pin:?}");
-            std::fs::write(&path, manifest).unwrap();
-            let registry = Registry::read(dir.path()).unwrap();
-            let err = load_labeler(registry.get("bert").unwrap(), dir.path())
-                .err()
-                .expect("BPE labeler must reject this file");
-            assert!(matches!(
-                err,
-                Error::Eligibility(EligibilityError::FamilyMismatch { .. })
-            ));
-            assert!(err.to_string().contains(reason), "{err}");
-        }
+        let manifest = format!("family = {family:?}\n[source]\ntype = \"huggingface\"\nrepo = \"test/bert\"\nrevision = \"test\"\nfile = \"tokenizer.json\"\nsha256 = {pin:?}");
+        std::fs::write(&path, manifest).unwrap();
+        let registry = Registry::read(dir.path()).unwrap();
+        let err = load_labeler(registry.get("bert").unwrap(), dir.path())
+            .err()
+            .expect("BPE labeler must reject this file");
+        assert!(matches!(
+            err,
+            Error::Eligibility(EligibilityError::FamilyMismatch { .. })
+        ));
+        assert!(err.to_string().contains(reason), "{err}");
     }
 
-    #[test]
-    fn corrupt_tiktoken_rank_file_returns_operational_error() {
-        type DefaultMap = HashMap<Vec<u8>, u32>;
-        let err =
-            parse_tiktoken_ranks::<std::hash::RandomState>("cl100k_base", b"not-a-valid-line")
-                .unwrap_err();
+    #[rstest]
+    #[case::missing_rank(b"not-a-valid-line")]
+    #[case::invalid_base64(b"!!! 0")]
+    #[case::invalid_rank(b"YQ== notanumber")]
+    fn corrupt_tiktoken_rank_file_returns_operational_error(#[case] input: &[u8]) {
+        let err = parse_tiktoken_ranks::<std::hash::RandomState>("cl100k_base", input).unwrap_err();
         assert!(matches!(err, Error::TiktokenRankFile { .. }), "{err}");
-        let err: Result<(DefaultMap, _)> = parse_tiktoken_ranks("cl100k_base", b"!!! 0");
-        assert!(matches!(err, Err(Error::TiktokenRankFile { .. })));
-        let err: Result<(DefaultMap, _)> = parse_tiktoken_ranks("cl100k_base", b"YQ== notanumber");
-        assert!(matches!(err, Err(Error::TiktokenRankFile { .. })));
     }
 }

@@ -112,11 +112,13 @@ pub fn fit(xs: &Array2<f64>, ys: &Array1<f64>) -> Array1<f64> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use ndarray::array;
+    use rstest::{fixture, rstest};
 
-    #[test]
-    fn fit_recovers_linear_relationship_and_is_deterministic() {
+    use super::*;
+
+    #[fixture]
+    fn linear_samples() -> (Array2<f64>, Array1<f64>) {
         let mut xs = Array2::<f64>::zeros((60, 3));
         let mut ys = Array1::<f64>::zeros(60);
         for i in 0..60 {
@@ -127,7 +129,14 @@ mod tests {
             xs[[i, 2]] = b;
             ys[i] = 1.0 + 0.5 * a + 0.25 * b;
         }
+        (xs, ys)
+    }
 
+    #[rstest]
+    fn fit_recovers_linear_relationship_and_is_deterministic(
+        linear_samples: (Array2<f64>, Array1<f64>),
+    ) {
+        let (xs, ys) = linear_samples;
         let first = fit(&xs, &ys);
         let second = fit(&xs, &ys);
         assert_eq!(first, second);
@@ -142,7 +151,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[rstest]
     fn fit_handles_zero_support_column_without_nan() {
         let xs = array![
             [1.0, 10.0, 0.0],

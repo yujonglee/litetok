@@ -727,66 +727,76 @@ const MIN_PARTIAL: usize = 8;
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::*;
 
-    #[test]
-    fn both_widths_match_scalar() {
+    #[rstest]
+    #[case::u8x16(true)]
+    #[case::u8x32(false)]
+    fn width_matches_scalar(#[case] width_16: bool) {
         let level = level();
-        super::super::tests::exercise_appends(
-            |state, bytes| dispatch!(level, simd => state.scan::<_, u8x16<_>>(simd, bytes)),
-        );
-        super::super::tests::exercise_appends(
-            |state, bytes| dispatch!(level, simd => state.scan::<_, u8x32<_>>(simd, bytes)),
-        );
+        if width_16 {
+            super::super::tests::exercise_appends(
+                |state, bytes| dispatch!(level, simd => state.scan::<_, u8x16<_>>(simd, bytes)),
+            );
+        } else {
+            super::super::tests::exercise_appends(
+                |state, bytes| dispatch!(level, simd => state.scan::<_, u8x32<_>>(simd, bytes)),
+            );
+        }
     }
 
-    #[test]
-    fn latin1_edge_cases_match_scalar() {
+    #[rstest]
+    #[case::dense_latin1(
+        "Le café déjà vu coûte 12345 francs, señor! Über naïve résumé avec unités et dates.\n"
+            .repeat(4)
+            .into_bytes()
+    )]
+    #[case::repeated_2byte("éééééééééééééééééééééééééééééééééééééééé".as_bytes().to_vec())]
+    #[case::block_boundary_2byte(
+        "aaaaaaaaaaaaaaaééaaaaaaaaaaaaaaéébbbbbbbbbbbbbbéé"
+            .as_bytes()
+            .to_vec()
+    )]
+    #[case::long_mixed_word(
+        "développementrésuménaïvecoûteunités1234567890caféAéB"
+            .as_bytes()
+            .to_vec()
+    )]
+    #[case::straddling_lead_and_boundary(
+        "0123456789abcdefé0123456789abcdeé0123456789abcdef\u{027F}\u{0280}\u{02B0}end"
+            .as_bytes()
+            .to_vec()
+    )]
+    #[case::invalid_adjacent_to_latin1(vec![
+        b'a', 0xE9, 0xC3, 0xA9, b' ', 0xC3, b'x', 0x80, 0xC3, 0xA9, 0xC3, 0xA9, b' ', b'b',
+        b'c', b'd', b'e', b'f', b'g', b'h', b'i', b'j', b'k', b'l', b'm', b'n', b'o', b'p',
+        b'q', b'r', b's', b't', b'u', 0xC3, 0xA9, 0xC2, 0x80, 0xC9, 0xBF,
+    ])]
+    #[case::valid_after_invalid_lead(vec![
+        0xC3, 0xC3, 0xA9, b'a', b'b', b'c', b'd', b'e', b'f', b'g', b'h', b'i', b'j', b'k',
+        b'l', b'm', b'n', b'o', b'p', b'q', b'r', b's', b't', b'u', b'v', b'w', b'x', b'y',
+        b'z', b'0', b'1', b'2', b'3', b'4', b'5', b'6', 0xC3, 0xA9,
+    ])]
+    fn latin1_edge_cases_match_scalar(
+        #[case] bytes: Vec<u8>,
+        #[values(true, false)] width_16: bool,
+    ) {
         let level = level();
-        let cases: &[&[u8]] = &[
-            // Dense Latin-1 prose spanning multiple 16/32-byte blocks.
-            "Le café déjà vu coûte 12345 francs, señor! Über naïve résumé avec unités et dates.\n"
-                .repeat(4)
-                .leak()
-                .as_bytes(),
-            // Repeated 2-byte characters, including across block boundaries (15, 16, 31, 32).
-            "éééééééééééééééééééééééééééééééééééééééé".as_bytes(),
-            "aaaaaaaaaaaaaaaééaaaaaaaaaaaaaaéébbbbbbbbbbbbbbéé".as_bytes(),
-            // Long words mixing ASCII and Latin-1 (word_tail + carry across blocks).
-            "développementrésuménaïvecoûteunités1234567890caféAéB".as_bytes(),
-            // Straddling lead byte at byte 16 and byte 32, plus U+027F (0xC9 0xBF) boundary.
-            "0123456789abcdefé0123456789abcdeé0123456789abcdef\u{027F}\u{0280}\u{02B0}end"
-                .as_bytes(),
-            // Invalid UTF-8 bytes adjacent to valid 2-byte Latin-1 sequences.
-            &[
-                b'a', 0xE9, 0xC3, 0xA9, b' ', 0xC3, b'x', 0x80, 0xC3, 0xA9, 0xC3, 0xA9, b' ', b'b',
-                b'c', b'd', b'e', b'f', b'g', b'h', b'i', b'j', b'k', b'l', b'm', b'n', b'o', b'p',
-                b'q', b'r', b's', b't', b'u', 0xC3, 0xA9, 0xC2, 0x80, 0xC9, 0xBF,
-            ],
-            // Block starting with a valid 2-byte char immediately after an invalid copy of its lead byte.
-            &[
-                0xC3, 0xC3, 0xA9, b'a', b'b', b'c', b'd', b'e', b'f', b'g', b'h', b'i', b'j', b'k',
-                b'l', b'm', b'n', b'o', b'p', b'q', b'r', b's', b't', b'u', b'v', b'w', b'x', b'y',
-                b'z', b'0', b'1', b'2', b'3', b'4', b'5', b'6', 0xC3, 0xA9,
-            ],
-        ];
-        for &bytes in cases {
-            let mut scalar = FeatureState::default();
-            scalar.append_scalar(bytes, bytes.len());
-            for width_16 in [true, false] {
-                let mut simd_state = FeatureState::default();
-                if width_16 {
-                    dispatch!(level, simd => simd_state.scan::<_, u8x16<_>>(simd, bytes));
-                } else {
-                    dispatch!(level, simd => simd_state.scan::<_, u8x32<_>>(simd, bytes));
-                }
-                assert_eq!(
-                    simd_state.values(),
-                    scalar.values(),
-                    "mismatch for width_16={width_16}, len={}",
-                    bytes.len()
-                );
-            }
+        let mut scalar = FeatureState::default();
+        scalar.append_scalar(&bytes, bytes.len());
+        let mut simd_state = FeatureState::default();
+        if width_16 {
+            dispatch!(level, simd => simd_state.scan::<_, u8x16<_>>(simd, &bytes));
+        } else {
+            dispatch!(level, simd => simd_state.scan::<_, u8x32<_>>(simd, &bytes));
         }
+        assert_eq!(
+            simd_state.values(),
+            scalar.values(),
+            "mismatch for width_16={width_16}, len={}",
+            bytes.len()
+        );
     }
 }

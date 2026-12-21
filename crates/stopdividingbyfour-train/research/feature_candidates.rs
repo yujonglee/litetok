@@ -351,7 +351,7 @@ fn verify_score(model: &Active<'_>, row: &Row) {
     );
 }
 
-#[test]
+#[rstest::rstest]
 #[ignore = "reference corpus, tokenizer artifacts and native CPU measurement"]
 fn compare_feature_candidates() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));

@@ -290,26 +290,44 @@ impl EstimatorAssignment for Registry {
 
 #[cfg(test)]
 mod tests {
+    use rstest::{fixture, rstest};
+
     use super::*;
 
-    #[test]
-    fn groups_by_algorithm_across_source_formats() {
+    #[fixture]
+    fn tiktoken_manifest() -> &'static str {
+        include_str!("../tokenizers/cl100k_base/tokenizer.toml")
+    }
+
+    #[fixture]
+    fn hf_manifest() -> &'static str {
+        include_str!("../tokenizers/llama3/tokenizer.toml")
+    }
+
+    #[fixture]
+    fn bundled_registry() -> Registry {
+        Registry::read(Registry::bundled_dir()).unwrap()
+    }
+
+    #[rstest]
+    fn groups_by_algorithm_across_source_formats(
+        tiktoken_manifest: &'static str,
+        hf_manifest: &'static str,
+    ) {
         let dir = tempfile::tempdir().unwrap();
-        let tiktoken = include_str!("../tokenizers/cl100k_base/tokenizer.toml");
-        let hf = include_str!("../tokenizers/llama3/tokenizer.toml");
         let write = |id: &str, manifest: &str| {
             fs::create_dir(dir.path().join(id)).unwrap();
             fs::write(dir.path().join(id).join(MANIFEST), manifest).unwrap()
         };
-        write("gpt", tiktoken);
-        write("llama", hf);
+        write("gpt", tiktoken_manifest);
+        write("llama", hf_manifest);
         write(
             "bert",
-            &hf.replace("family = \"bpe\"", "family = \"wordpiece\""),
+            &hf_manifest.replace("family = \"bpe\"", "family = \"wordpiece\""),
         );
         write(
             "legacy",
-            &hf.replace("family = \"bpe\"", "backend = \"specialized\""),
+            &hf_manifest.replace("family = \"bpe\"", "backend = \"specialized\""),
         );
         let registry = Registry::read(dir.path()).unwrap();
         let names = |family| {
@@ -323,15 +341,13 @@ mod tests {
         assert!(names(TokenizerFamily::Unigram).is_empty());
     }
 
-    #[test]
-    fn discovers_untrained_entries_and_validates_their_source() {
+    #[rstest]
+    fn discovers_untrained_entries_and_paths(tiktoken_manifest: &'static str) {
         let dir = tempfile::tempdir().unwrap();
-        let manifest = include_str!("../tokenizers/cl100k_base/tokenizer.toml");
         for id in ["new.v2", "another"] {
             fs::create_dir(dir.path().join(id)).unwrap();
-            fs::write(dir.path().join(id).join(MANIFEST), manifest).unwrap();
+            fs::write(dir.path().join(id).join(MANIFEST), tiktoken_manifest).unwrap();
         }
-        let path = dir.path().join("new.v2").join(MANIFEST);
         fs::write(dir.path().join("README.md"), "not a tokenizer").unwrap();
 
         let registry = Registry::read(dir.path()).unwrap();
@@ -363,38 +379,45 @@ mod tests {
             another.report_path(),
             dir.path().join("another/generated/report.json")
         );
-
-        for invalid in [
-            manifest.replace("family = \"bpe\"", "family = \"unknown\""),
-            manifest.replace("family = \"bpe\"", "family = \"unigram\""),
-            manifest.replace("family = \"bpe\"", ""),
-            format!("backend = \"specialized\"\n{manifest}"),
-            manifest.replace("type = \"tiktoken\"", "type = \"unknown\""),
-            manifest.replace("encoding = \"cl100k_base\"", "encoding = \"\""),
-            manifest.replace("sha256 = \"", "sha256 = \"Z"),
-            format!("{manifest}\nunexpected = true"),
-        ] {
-            fs::write(&path, invalid).unwrap();
-            let err = Registry::read(dir.path()).err().unwrap();
-            assert!(matches!(err, Error::Toml { .. } | Error::Manifest { .. }));
-            assert!(err.to_string().contains("new.v2"));
-        }
     }
 
-    #[test]
-    fn estimator_assignment_maps_raw_text_tokenizers_by_identity() {
-        let registry = Registry::read(Registry::bundled_dir()).unwrap();
+    #[rstest]
+    #[case::unknown_family(|m: &str| m.replace("family = \"bpe\"", "family = \"unknown\""))]
+    #[case::wrong_family(|m: &str| m.replace("family = \"bpe\"", "family = \"unigram\""))]
+    #[case::missing_family(|m: &str| m.replace("family = \"bpe\"", ""))]
+    #[case::legacy_and_family(|m: &str| format!("backend = \"specialized\"\n{m}"))]
+    #[case::unknown_source_type(|m: &str| m.replace("type = \"tiktoken\"", "type = \"unknown\""))]
+    #[case::empty_encoding(|m: &str| m.replace("encoding = \"cl100k_base\"", "encoding = \"\""))]
+    #[case::bad_sha256(|m: &str| m.replace("sha256 = \"", "sha256 = \"Z"))]
+    #[case::unexpected_field(|m: &str| format!("{m}\nunexpected = true"))]
+    fn rejects_invalid_manifest(
+        tiktoken_manifest: &'static str,
+        #[case] mutate: fn(&str) -> String,
+    ) {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("new.v2")).unwrap();
+        fs::write(
+            dir.path().join("new.v2").join(MANIFEST),
+            mutate(tiktoken_manifest),
+        )
+        .unwrap();
+        let err = Registry::read(dir.path()).err().unwrap();
+        assert!(matches!(err, Error::Toml { .. } | Error::Manifest { .. }));
+        assert!(err.to_string().contains("new.v2"));
+    }
+
+    #[rstest]
+    #[case::raw_text("o200k_base", Some("o200k_base"))]
+    #[case::request_model("claude-4.7-5.x", None)]
+    #[case::missing("missing", None)]
+    fn estimator_assignment_maps_raw_text_tokenizers_by_identity(
+        bundled_registry: Registry,
+        #[case] tokenizer: &str,
+        #[case] expected: Option<&str>,
+    ) {
         assert_eq!(
-            registry.estimator(TokenizerId::new("o200k_base").unwrap()),
-            Some(EstimatorId::new("o200k_base").unwrap())
-        );
-        assert_eq!(
-            registry.estimator(TokenizerId::new("claude-4.7-5.x").unwrap()),
-            None
-        );
-        assert_eq!(
-            registry.estimator(TokenizerId::new("missing").unwrap()),
-            None
+            bundled_registry.estimator(TokenizerId::new(tokenizer).unwrap()),
+            expected.map(|id| EstimatorId::new(id).unwrap())
         );
     }
 }

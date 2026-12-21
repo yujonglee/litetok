@@ -150,34 +150,49 @@ impl fmt::Display for EstimatorId<'_> {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::*;
 
-    #[test]
-    fn id_is_one_safe_filename_stem() {
+    #[rstest]
+    fn id_accepts_safe_filename_stem() {
         assert_eq!(TokenizerId::new("v2.a-b_c").unwrap().as_str(), "v2.a-b_c");
         assert_eq!(EstimatorId::new("v2.a-b_c").unwrap().as_str(), "v2.a-b_c");
-        for invalid in ["", ".", "..", "../new", "x/y", "A", "a b"] {
-            assert!(TokenizerId::new(invalid).is_none());
-            assert!(EstimatorId::new(invalid).is_none());
-        }
     }
 
-    #[test]
-    fn model_id_rejects_empty_whitespace_and_control_chars() {
-        for valid in [
+    #[rstest]
+    fn id_rejects_unsafe_filename_stems(
+        #[values("", ".", "..", "../new", "x/y", "A", "a b")] invalid: &str,
+    ) {
+        assert!(TokenizerId::new(invalid).is_none());
+        assert!(EstimatorId::new(invalid).is_none());
+    }
+
+    #[rstest]
+    fn model_id_accepts_valid_ids(
+        #[values(
             "gpt-4o",
             "Qwen/Qwen3-8B",
             "claude-sonnet-5-5",
             "v1.2_beta:latest",
-            "модель",
-        ] {
-            assert_eq!(ModelId::new(valid).unwrap().as_str(), valid);
-        }
+            "модель"
+        )]
+        valid: &str,
+    ) {
+        assert_eq!(ModelId::new(valid).unwrap().as_str(), valid);
+    }
+
+    #[rstest]
+    fn model_id_is_case_sensitive() {
         assert_ne!(
             ModelId::new("GPT-4o").unwrap(),
             ModelId::new("gpt-4o").unwrap()
         );
-        for invalid in [
+    }
+
+    #[rstest]
+    fn model_id_rejects_empty_whitespace_and_control_chars(
+        #[values(
             "",
             " ",
             "gpt 4o",
@@ -186,16 +201,17 @@ mod tests {
             "gpt-4o\0",
             "gpt-4o\u{007f}",
             "gpt-4o\u{00a0}",
-            "gpt-4o\u{3000}",
-        ] {
-            assert!(
-                ModelId::new(invalid).is_none(),
-                "expected rejection: {invalid:?}"
-            );
-        }
+            "gpt-4o\u{3000}"
+        )]
+        invalid: &str,
+    ) {
+        assert!(
+            ModelId::new(invalid).is_none(),
+            "expected rejection: {invalid:?}"
+        );
     }
 
-    #[test]
+    #[rstest]
     fn const_whitespace_and_control_matches_char_methods() {
         for code in 0..=0x10_FFFFu32 {
             if let Some(c) = char::from_u32(code) {

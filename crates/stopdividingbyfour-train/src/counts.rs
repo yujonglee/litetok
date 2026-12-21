@@ -189,14 +189,23 @@ pub fn generate(targets: Targets, out: &Path) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::dataset;
     use std::fs;
 
-    #[test]
-    fn model_aliases_select_one_source_and_unmeasured_models_cannot_generate_labels() {
-        let root = tempfile::tempdir().unwrap();
-        let bpe = root.path().join("bpe");
+    use rstest::{fixture, rstest};
+
+    use super::*;
+    use crate::dataset;
+
+    #[fixture]
+    fn temp_dir() -> tempfile::TempDir {
+        tempfile::tempdir().unwrap()
+    }
+
+    #[rstest]
+    fn model_aliases_select_one_source_and_unmeasured_models_cannot_generate_labels(
+        temp_dir: tempfile::TempDir,
+    ) {
+        let bpe = temp_dir.path().join("bpe");
         fs::create_dir(&bpe).unwrap();
         let manifest = format!(
             r#"
@@ -217,7 +226,7 @@ prefixes = ["first-"]
             "evidence = 'documented'\n[[mapping]]\nmodels = ['example']",
         )
         .unwrap();
-        let catalog = ModelCatalog::read(root.path()).unwrap();
+        let catalog = ModelCatalog::read(temp_dir.path()).unwrap();
         let aliases = Targets::Models(vec!["first".into(), "first-latest".into(), "second".into()]);
         let selected = select(&catalog, aliases).unwrap();
         assert_eq!(selected.len(), 1);
@@ -235,10 +244,9 @@ prefixes = ["first-"]
         ));
     }
 
-    #[test]
-    fn exported_counts_follow_the_dataset_and_include_fixtures() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("samples.jsonl");
+    #[rstest]
+    fn exported_counts_follow_the_dataset_and_include_fixtures(temp_dir: tempfile::TempDir) {
+        let file = temp_dir.path().join("samples.jsonl");
         let docs = ["train", "test", "validation", "calibration"].map(|split| {
             serde_json::json!({
                 "source": split, "domain": "example", "split": split,
@@ -246,13 +254,16 @@ prefixes = ["first-"]
             }).to_string()
         });
         fs::write(file, docs.join("\n")).unwrap();
-        let corpus =
-            dataset::load(dataset::source(None, dir.path()).unwrap().as_ref(), None).unwrap();
+        let corpus = dataset::load(
+            dataset::source(None, temp_dir.path()).unwrap().as_ref(),
+            None,
+        )
+        .unwrap();
         let id = TokenizerId::new("example").unwrap();
         let source = LabelSource::Tiktoken {
             encoding: "p50k_base".into(),
         };
-        let out = dir.path();
+        let out = temp_dir.path();
         let counter = counter(&source, out).unwrap();
         write_labels(&corpus, id, &source, counter.as_ref(), out).unwrap();
         let bytes = fs::read(out.join("example.json")).unwrap();
@@ -269,8 +280,8 @@ prefixes = ["first-"]
         }
     }
 
-    #[test]
-    fn write_labels_writes_fake_raw_counter_counts_in_split_order() {
+    #[rstest]
+    fn write_labels_writes_fake_raw_counter_counts_in_split_order(temp_dir: tempfile::TempDir) {
         struct ByteLenCounter;
         impl RawCounter for ByteLenCounter {
             fn count(&self, text: &str) -> Result<usize> {
@@ -278,8 +289,7 @@ prefixes = ["first-"]
             }
         }
 
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("samples.jsonl");
+        let file = temp_dir.path().join("samples.jsonl");
         let docs = ["train", "test", "validation", "calibration"].map(|split| {
             serde_json::json!({
                 "source": split, "domain": "example", "split": split,
@@ -288,14 +298,17 @@ prefixes = ["first-"]
             .to_string()
         });
         fs::write(file, docs.join("\n")).unwrap();
-        let corpus =
-            dataset::load(dataset::source(None, dir.path()).unwrap().as_ref(), None).unwrap();
+        let corpus = dataset::load(
+            dataset::source(None, temp_dir.path()).unwrap().as_ref(),
+            None,
+        )
+        .unwrap();
         let id = TokenizerId::new("fake").unwrap();
         let source = LabelSource::Tiktoken {
             encoding: "p50k_base".into(),
         };
-        write_labels(&corpus, id, &source, &ByteLenCounter, dir.path()).unwrap();
-        let bytes = fs::read(dir.path().join("fake.json")).unwrap();
+        write_labels(&corpus, id, &source, &ByteLenCounter, temp_dir.path()).unwrap();
+        let bytes = fs::read(temp_dir.path().join("fake.json")).unwrap();
         let data: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         for (split, rows) in corpus.splits() {
             let expected: Vec<_> = rows.iter().map(|row| row.text.len()).collect();
@@ -303,7 +316,7 @@ prefixes = ["first-"]
         }
     }
 
-    #[test]
+    #[rstest]
     fn every_measured_tokenizer_has_current_labels_for_each_split() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
         let source = dataset::source(None, &root.join("corpus")).unwrap();
@@ -340,8 +353,10 @@ prefixes = ["first-"]
         );
     }
 
-    #[test]
-    fn special_strings_are_counted_as_ordinary_input_without_padding_or_truncation() {
+    #[rstest]
+    fn special_strings_are_counted_as_ordinary_input_without_padding_or_truncation(
+        temp_dir: tempfile::TempDir,
+    ) {
         use tokenizers::models::wordlevel::WordLevel;
         use tokenizers::pre_tokenizers::whitespace::WhitespaceSplit;
         use tokenizers::{AddedToken, PaddingParams, PaddingStrategy, Tokenizer, TruncationParams};
@@ -374,9 +389,8 @@ prefixes = ["first-"]
             revision: "a".repeat(40),
             sha256: sha256_hex(&bytes),
         };
-        let cache = tempfile::tempdir().unwrap();
-        fs::write(cache.path().join(sha256_hex(&bytes)), bytes).unwrap();
-        let counter = counter(&source, cache.path()).unwrap();
+        fs::write(temp_dir.path().join(sha256_hex(&bytes)), bytes).unwrap();
+        let counter = counter(&source, temp_dir.path()).unwrap();
         assert_eq!(counter.count("a<ref>b c d").unwrap(), 3);
         assert_eq!(counter.count(" ").unwrap(), 0);
     }

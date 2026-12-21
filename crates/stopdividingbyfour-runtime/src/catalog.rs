@@ -35,29 +35,41 @@ impl EstimatorAssignment for BundledCatalog {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::{Error, ModelId};
+    use rstest::{fixture, rstest};
     use stopdividingbyfour_registry::ModelCatalog;
 
-    #[test]
-    fn bundled_catalog_matches_model_catalog_for_every_model_and_prefix() {
-        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+    use super::*;
+    use crate::{Error, ModelId};
+
+    #[fixture]
+    fn bundled_model_catalog() -> ModelCatalog {
+        ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap()
+    }
+
+    #[rstest]
+    fn bundled_catalog_matches_model_catalog_for_every_model_and_prefix(
+        bundled_model_catalog: ModelCatalog,
+    ) {
         let mut model_count = 0;
-        for (model, expected) in catalog.models() {
+        for (model, expected) in bundled_model_catalog.models() {
             let id = ModelId::new(model).unwrap();
             assert_eq!(BundledCatalog.resolve(id), Some(expected), "model {model}");
-            assert_eq!(catalog.resolve(id), Some(expected), "model {model}");
+            assert_eq!(
+                bundled_model_catalog.resolve(id),
+                Some(expected),
+                "model {model}"
+            );
             model_count += 1;
         }
         assert!(model_count > 0);
 
         let mut prefix_count = 0;
-        for (prefix, _) in catalog.prefixes() {
+        for (prefix, _) in bundled_model_catalog.prefixes() {
             let probe = format!("{prefix}stopdividingbyfour-probe-suffix");
             let id = ModelId::new(&probe).unwrap();
             assert_eq!(
                 BundledCatalog.resolve(id),
-                catalog.resolve(id),
+                bundled_model_catalog.resolve(id),
                 "prefix {prefix}"
             );
             prefix_count += 1;
@@ -65,8 +77,8 @@ mod tests {
         assert!(prefix_count > 0);
     }
 
-    #[test]
-    fn from_model_resolves_supported_and_reports_unknown_or_unsupported() {
+    #[rstest]
+    fn from_model_resolves_supported() {
         if cfg!(any(feature = "all-tokenizers", feature = "o200k_base")) {
             let by_model = Tokenizer::from_model("gpt-4o").unwrap();
             let by_name = Tokenizer::from_name("o200k_base").unwrap();
@@ -83,48 +95,34 @@ mod tests {
                 }
             );
         }
-
-        let unknown = Tokenizer::from_model("no-such-model-xyz").unwrap_err();
-        assert_eq!(
-            unknown,
-            Error::UnknownModel {
-                name: "no-such-model-xyz".into(),
-            }
-        );
-        assert_eq!(unknown.name(), "no-such-model-xyz");
-
-        let invalid = Tokenizer::from_model("bad model").unwrap_err();
-        assert_eq!(
-            invalid,
-            Error::UnknownModel {
-                name: "bad model".into(),
-            }
-        );
-
-        let claude = Tokenizer::from_model("claude-sonnet-5-5").unwrap_err();
-        assert_eq!(
-            claude,
-            Error::UnsupportedTokenizer {
-                model: "claude-sonnet-5-5".into(),
-                tokenizer: "claude-4.7-5.x".into(),
-            }
-        );
-        assert_eq!(claude.name(), "claude-sonnet-5-5");
-        assert!(claude.to_string().contains("claude-4.7-5.x"));
-
-        let qwen = Tokenizer::from_model("Qwen/Qwen3-8B").unwrap_err();
-        assert_eq!(
-            qwen,
-            Error::UnsupportedTokenizer {
-                model: "Qwen/Qwen3-8B".into(),
-                tokenizer: "qwen3".into(),
-            }
-        );
-        assert_eq!(qwen.name(), "Qwen/Qwen3-8B");
-        assert!(qwen.to_string().contains("qwen3"));
     }
 
-    #[test]
+    #[rstest]
+    #[case::unknown("no-such-model-xyz")]
+    #[case::invalid("bad model")]
+    fn from_model_reports_unknown(#[case] model: &str) {
+        let err = Tokenizer::from_model(model).unwrap_err();
+        assert_eq!(err, Error::UnknownModel { name: model.into() });
+        assert_eq!(err.name(), model);
+    }
+
+    #[rstest]
+    #[case::claude("claude-sonnet-5-5", "claude-4.7-5.x")]
+    #[case::qwen("Qwen/Qwen3-8B", "qwen3")]
+    fn from_model_reports_unsupported(#[case] model: &str, #[case] tokenizer: &str) {
+        let err = Tokenizer::from_model(model).unwrap_err();
+        assert_eq!(
+            err,
+            Error::UnsupportedTokenizer {
+                model: model.into(),
+                tokenizer: tokenizer.into(),
+            }
+        );
+        assert_eq!(err.name(), model);
+        assert!(err.to_string().contains(tokenizer));
+    }
+
+    #[rstest]
     fn from_model_with_supports_custom_resolver_and_non_identity_assignment() {
         struct CustomCatalog {
             target_estimator: String,
