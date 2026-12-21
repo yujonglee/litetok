@@ -5,7 +5,7 @@ mod tests;
 use std::{env, path::PathBuf, sync::Arc, time::Duration};
 
 use axum::{
-    extract::{rejection::JsonRejection, State},
+    extract::{FromRequest, Request, State},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::post,
@@ -126,8 +126,16 @@ impl App {
 
 async fn count(
     State(app): State<Arc<App>>,
-    body: Result<Json<CountRequest>, JsonRejection>,
+    request: Request,
 ) -> Result<Json<CountResponse>, ApiError> {
+    let permit = app
+        .requests
+        .clone()
+        .try_acquire_owned()
+        .map_err(|_| ApiError::Busy)?;
+    let body = tokio::time::timeout(Duration::from_secs(30), Json::from_request(request, &()))
+        .await
+        .map_err(|_| ApiError::Timeout)?;
     let Json(CountRequest {
         model,
         tokenizer,
@@ -142,11 +150,6 @@ async fn count(
         (None, Some(name)) => name,
         _ => return Err(ApiError::Selector),
     };
-    let permit = app
-        .requests
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| ApiError::Busy)?;
     let counter = app.counter(&tokenizer, mode).await?;
     let count = spawn_blocking(move || {
         let _permit = permit;
@@ -172,6 +175,7 @@ enum ApiError {
     Unsupported,
     Unavailable,
     Busy,
+    Timeout,
     Internal,
 }
 
@@ -195,6 +199,7 @@ impl IntoResponse for ApiError {
             ),
             Self::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "could not load tokenizer"),
             Self::Busy => (StatusCode::SERVICE_UNAVAILABLE, "server busy"),
+            Self::Timeout => (StatusCode::REQUEST_TIMEOUT, "request body timed out"),
             Self::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "token counting failed"),
         };
         (status, Json(ErrorBody { error })).into_response()

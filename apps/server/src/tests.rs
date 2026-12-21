@@ -30,11 +30,30 @@ async fn request(app: &Router, body: Value) -> (StatusCode, Value) {
 }
 
 #[fixture]
-fn server() -> (Router, TempDir) {
+fn state() -> (Arc<App>, TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
     let cache = TokenizerCache::new(dir.path().into(), 1024, Duration::from_secs(60));
-    (router(Arc::new(App::new(catalog, cache))), dir)
+    (Arc::new(App::new(catalog, cache)), dir)
+}
+
+#[fixture]
+fn server(state: (Arc<App>, TempDir)) -> (Router, TempDir) {
+    (router(state.0), state.1)
+}
+
+#[rstest]
+#[tokio::test]
+async fn busy_server_rejects_before_parsing_the_request(state: (Arc<App>, TempDir)) {
+    let (state, _dir) = state;
+    let _permits = state
+        .requests
+        .acquire_many(state.requests.available_permits() as u32)
+        .await
+        .unwrap();
+    let (status, body) = request(&router(state.clone()), Value::Null).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["error"], "server busy");
 }
 
 #[rstest]

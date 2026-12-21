@@ -13,7 +13,7 @@ curl -H 'Content-Type: application/json' \
 ```
 
 `POST /count` takes raw UTF-8 `text`, a `mode`, and exactly one of `model` or `tokenizer`.
-The JSON body limit is 2 MiB. Literal special-token strings count as text. Counts exclude chat templates, padding, truncation and automatically inserted tokens.
+The JSON body limit is 2 MiB with a 30-second read timeout. Literal special-token strings count as text. Counts exclude chat templates, padding, truncation and automatically inserted tokens.
 
 - `estimate` uses the compiled Rust estimator.
 - `exact` uses the runtime's bundled encoders or the [catalog](../../crates/stopdividingbyfour-registry/families/README.md)'s pinned Hugging Face JSON for the resolved tokenizer.
