@@ -1,0 +1,69 @@
+# Token counting server
+
+Run from the repository root with `cargo run --locked --release -p stopdividingbyfour-server`.
+
+## Endpoints
+
+### `POST /count` (native)
+
+Takes `mode` (`auto`, `estimate`, or `exact`, defaulting to `auto`), exactly one of `model` or `tokenizer`, and exactly one of `text`, `texts`, or `messages`.
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o","mode":"exact","text":"Hello, world!"}' \
+  http://127.0.0.1:3000/count
+```
+
+```json
+{"tokenizer":"o200k_base","mode":"exact","engine":"tiktoken","count":4}
+```
+
+### `POST /v1/responses/input_tokens` (OpenAI Responses shape)
+
+Accepts `model`, `input` (string or message/function-call items), `instructions`, and `tools`. Returns `{"object":"response.input_tokens","input_tokens":N}` with `X-Tokenizer`, `X-Token-Count-Mode`, and `X-Token-Count-Engine` response headers.
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o","input":"Tell me a joke."}' \
+  http://127.0.0.1:3000/v1/responses/input_tokens
+```
+
+### `POST /v1/messages/count_tokens` (Anthropic Messages shape)
+
+Accepts `model`, `system` (string or text blocks), `messages` (text, thinking, `tool_use`, `tool_result`), and `tools`. Returns `{"input_tokens":N}` with the same metadata headers and Anthropic-formatted error responses.
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"model":"claude-sonnet-5-5","system":"You are a scientist","messages":[{"role":"user","content":"Hello, Claude"}]}' \
+  http://127.0.0.1:3000/v1/messages/count_tokens
+```
+
+Both provider endpoints default to `auto` mode (exact via `tiktoken` or Hugging Face when available, falling back to the `stopdividingbyfour` estimator for closed models like Claude). Override per request with `?mode=exact|estimate|auto` or the `X-Token-Count-Mode` header. Image, file, and PDF blocks return `422`.
+
+### `GET /healthz`
+
+Returns `{"status":"ok"}`.
+
+### Optional upstream passthrough routes
+
+When `OPENAI_API_KEY` is set, the router also registers `POST /v1/passthrough/responses/input_tokens`, forwarding raw JSON requests to `OPENAI_BASE_URL` (default `https://api.openai.com`). When `ANTHROPIC_API_KEY` is set, it also registers `POST /v1/passthrough/messages/count_tokens`, forwarding raw JSON requests to `ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`) with `ANTHROPIC_VERSION` (default `2023-06-01`, or the caller's `anthropic-version` header). Unconfigured passthrough routes are not registered.
+
+## Engines
+
+- **`estimate`** (`stopdividingbyfour`): Compiled linear-regression estimator; works for all compiled tokenizers including closed models. Small payloads run inline without spawning a blocking task.
+- **`tiktoken`** (`tiktoken-rs`): Exact BPE for `o200k_base`, `o200k_harmony`, `cl100k_base`, `p50k_base`, `p50k_edit`, `r50k_base`, and `gpt2`.
+- **`huggingface`** (`tokenizers`): Exact tokenization from pinned Hugging Face `tokenizer.json` files loaded on demand with SHA-256 verification and mirror fallback. Literal special-token strings count as text; padding, truncation, and chat templates are disabled.
+
+## Cache and configuration
+
+Concurrent requests for one digest share a single load. Parsed tokenizers expire after idle timeout or under capacity pressure; in-flight requests retain their handles and files stay on disk.
+
+- `BIND_ADDR` defaults to `127.0.0.1:3000`.
+- `TOKENIZER_CATALOG_DIR` defaults to the registry's `families` directory in the build checkout.
+- `TOKENIZER_CACHE_DIR` defaults to `target/tokenizers`. Prepopulate files named by lowercase SHA-256 digest.
+- `TOKENIZER_CACHE_BYTES` defaults to `134217728` (128 MiB).
+- `TOKENIZER_CACHE_IDLE_SECS` defaults to `900` (15 minutes).
+- `MAX_CONCURRENT_REQUESTS` defaults to `32`.
+- `MAX_CONCURRENT_LOADS` defaults to `2`.
+- `BODY_LIMIT_BYTES` defaults to `2097152` (2 MiB).
+- `BODY_TIMEOUT_SECS` defaults to `30`.

@@ -2,6 +2,7 @@ use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use serde::{Deserialize, Serialize};
@@ -42,8 +43,14 @@ impl CatalogEntry {
 #[derive(Debug, Default)]
 pub struct ModelCatalog {
     entries: BTreeMap<String, CatalogEntry>,
-    models: BTreeMap<String, String>,
-    prefixes: BTreeMap<String, String>,
+    models: BTreeMap<String, ModelTarget>,
+    prefixes: BTreeMap<String, ModelTarget>,
+}
+
+#[derive(Debug)]
+struct ModelTarget {
+    tokenizer: String,
+    checkpoints: Arc<[LabelSource]>,
 }
 
 #[derive(Deserialize)]
@@ -72,6 +79,19 @@ struct Variant {
     checkpoints: BTreeMap<String, String>,
     models: Vec<String>,
     prefixes: Vec<String>,
+}
+
+impl Variant {
+    fn checkpoint(&self, repo: &str) -> Option<LabelSource> {
+        let file = self.file.as_ref().filter(|file| valid_path(file))?;
+        let sha256 = self.sha256.as_ref().filter(|sha| hex(sha, 64))?;
+        Some(LabelSource::HuggingFace {
+            repo: repo.to_owned(),
+            revision: self.checkpoints.get(repo)?.clone(),
+            file: file.clone(),
+            sha256: sha256.clone(),
+        })
+    }
 }
 
 fn hex(value: &str, length: usize) -> bool {
@@ -136,14 +156,9 @@ impl Manifest {
                     sha256: sha256.clone(),
                 }
             }
-            (None, None, Some(file), Some(sha256)) if valid_path(file) => {
-                LabelSource::HuggingFace {
-                    repo: pin.clone(),
-                    revision: v.checkpoints[pin].clone(),
-                    file: file.clone(),
-                    sha256: sha256.clone(),
-                }
-            }
+            (None, None, Some(_), _) => v
+                .checkpoint(pin)
+                .ok_or_else(|| invalid("invalid or incomplete label source pin"))?,
             _ => return Err(invalid("invalid or incomplete label source pin")),
         };
         Ok(Some(source))
@@ -212,36 +227,52 @@ impl ModelCatalog {
         if manifest.variant.is_empty() && manifest.mapping.is_empty() {
             return Err(invalid("expected a variant or model mapping"));
         }
-        if self.entries.insert(entry.name.clone(), entry).is_some() {
-            return Err(invalid("duplicate tokenizer ID"));
-        }
-        let add = |index: &mut BTreeMap<String, String>, key: String| {
+        let add = |index: &mut BTreeMap<String, ModelTarget>, key: String, checkpoints| {
             if ModelId::new(&key).is_none() {
                 return Err(invalid("invalid model ID or prefix"));
             }
-            if index.insert(key, id.as_str().to_owned()).is_some() {
+            let target = ModelTarget {
+                tokenizer: id.as_str().to_owned(),
+                checkpoints,
+            };
+            if index.insert(key, target).is_some() {
                 return Err(invalid("duplicate model ID or prefix"));
             }
             Ok(())
         };
         for mapping in manifest.mapping {
             for model in mapping.models {
-                add(&mut self.models, model)?;
+                add(&mut self.models, model, Arc::default())?;
             }
         }
         for variant in manifest.variant {
-            for (repo, revision) in variant.checkpoints {
-                if !valid_path(&repo) || repo.split('/').count() != 2 || !hex(&revision, 40) {
+            // All checkpoints in one variant pin the same bytes. Keep their download
+            // locations together because some repositories require authentication.
+            let mut pins = Vec::new();
+            for (repo, revision) in &variant.checkpoints {
+                if !valid_path(repo) || repo.split('/').count() != 2 || !hex(revision, 40) {
                     return Err(invalid("expected owner/repository and a pinned revision"));
                 }
-                add(&mut self.models, repo)?;
+                if let Some(pin) = variant.checkpoint(repo) {
+                    pins.push(pin);
+                }
             }
-            for model in variant.models {
-                add(&mut self.models, model)?;
+            if let Some(encoding) = &variant.encoding {
+                pins.push(LabelSource::Tiktoken {
+                    encoding: encoding.clone(),
+                });
+            }
+            pins.sort_by_key(|pin| Some(pin) != entry.label_source.as_ref());
+            let pins: Arc<[LabelSource]> = pins.into();
+            for model in variant.checkpoints.into_keys().chain(variant.models) {
+                add(&mut self.models, model, pins.clone())?;
             }
             for prefix in variant.prefixes {
-                add(&mut self.prefixes, prefix)?;
+                add(&mut self.prefixes, prefix, pins.clone())?;
             }
+        }
+        if self.entries.insert(entry.name.clone(), entry).is_some() {
+            return Err(invalid("duplicate tokenizer ID"));
         }
         Ok(())
     }
@@ -250,10 +281,33 @@ impl ModelCatalog {
         self.entries.get(id)
     }
 
+    /// Resolves a model ID to its tokenizer ID and variant-specific label sources,
+    /// checking exact matches first and then the longest matching prefix.
+    pub fn resolve_target(&self, model: ModelId<'_>) -> Option<(TokenizerId<'_>, &[LabelSource])> {
+        let model = model.as_str();
+        self.models
+            .get(model)
+            .or_else(|| {
+                self.prefixes
+                    .iter()
+                    .filter(|(prefix, _)| model.starts_with(prefix.as_str()))
+                    .max_by_key(|(prefix, _)| prefix.len())
+                    .map(|(_, target)| target)
+            })
+            .map(|target| (TokenizerId(&target.tokenizer), target.checkpoints.as_ref()))
+    }
+
+    /// Byte-identical download locations or encoding sources for a model or checkpoint ID.
+    pub fn checkpoints(&self, model: &str) -> &[LabelSource] {
+        ModelId::new(model)
+            .and_then(|id| self.resolve_target(id))
+            .map_or(&[], |(_, sources)| sources)
+    }
+
     pub fn models(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {
         self.models
             .iter()
-            .map(|(model, id)| (model.as_str(), TokenizerId(id)))
+            .map(|(model, target)| (model.as_str(), TokenizerId(&target.tokenizer)))
     }
 
     pub fn entries(&self) -> impl Iterator<Item = &CatalogEntry> {
@@ -263,13 +317,15 @@ impl ModelCatalog {
 
 impl ModelResolver for ModelCatalog {
     fn exact(&self, model: &str) -> Option<TokenizerId<'_>> {
-        self.models.get(model).map(|id| TokenizerId(id))
+        self.models
+            .get(model)
+            .map(|target| TokenizerId(&target.tokenizer))
     }
 
     fn prefixes(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {
         self.prefixes
             .iter()
-            .map(|(prefix, id)| (prefix.as_str(), TokenizerId(id)))
+            .map(|(prefix, target)| (prefix.as_str(), TokenizerId(&target.tokenizer)))
     }
 }
 

@@ -1,0 +1,264 @@
+mod common;
+
+use std::{sync::Arc, time::Duration};
+
+use axum::{
+    http::{HeaderMap, StatusCode},
+    routing::post,
+    Json, Router,
+};
+use common::{post_json, server};
+use rstest::rstest;
+use serde_json::{json, Value};
+use stopdividingbyfour_registry::ModelCatalog;
+use stopdividingbyfour_server::{router, App, HfCache, UpstreamConfig};
+use stopdividingbyfour_tokenizers::tiktoken;
+use tempfile::TempDir;
+use tokio::net::TcpListener;
+
+#[rstest]
+#[tokio::test]
+async fn openai_responses_shape_counts_text_conversations_instructions_and_tools(
+    server: (Router, TempDir),
+) {
+    let (app, _dir) = server;
+
+    let (status, headers, body) = post_json(
+        &app,
+        "/v1/responses/input_tokens",
+        json!({
+            "model": "gpt-4o",
+            "input": "Tell me a joke."
+        }),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-tokenizer"], "o200k_base");
+    assert_eq!(headers["x-token-count-mode"], "exact");
+    assert_eq!(headers["x-token-count-engine"], "tiktoken");
+    assert_eq!(
+        body,
+        json!({
+            "object": "response.input_tokens",
+            "input_tokens": tiktoken("o200k_base").unwrap().encode_ordinary("Tell me a joke.").len()
+        })
+    );
+
+    let (status, headers, body) = post_json(
+        &app,
+        "/v1/responses/input_tokens?mode=estimate",
+        json!({
+            "model": "gpt-4o",
+            "instructions": "You are a helpful assistant.",
+            "tools": [{
+                "type": "function",
+                "name": "get_weather",
+                "description": "Get weather",
+                "parameters": {"type": "object", "properties": {"location": {"type": "string"}}}
+            }],
+            "input": [
+                {"role": "user", "content": [{"type": "input_text", "text": "Weather in SF?"}]},
+                {"type": "function_call", "name": "get_weather", "arguments": "{\"location\":\"SF\"}"},
+                {"type": "function_call_output", "output": "Sunny, 68F"}
+            ]
+        }),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-token-count-mode"], "estimate");
+    assert_eq!(headers["x-token-count-engine"], "estimate");
+    assert_eq!(body["object"], "response.input_tokens");
+    assert!(body["input_tokens"].as_u64().unwrap() > 10);
+
+    let (status, _, body) = post_json(
+        &app,
+        "/v1/responses/input_tokens",
+        json!({
+            "model": "gpt-4o",
+            "input": [{
+                "role": "user",
+                "content": [
+                    {"type": "input_image", "image_url": "https://example.com/chart.png"},
+                    {"type": "input_text", "text": "Summarize this chart."}
+                ]
+            }]
+        }),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["error"]["code"], "unsupported_content");
+}
+
+#[rstest]
+#[tokio::test]
+async fn anthropic_messages_shape_counts_blocks_and_returns_anthropic_errors(
+    server: (Router, TempDir),
+) {
+    let (app, _dir) = server;
+
+    let (status, headers, body) = post_json(
+        &app,
+        "/v1/messages/count_tokens",
+        json!({
+            "model": "claude-sonnet-5-5",
+            "system": [{"type": "text", "text": "You are a scientist"}],
+            "tools": [{
+                "name": "get_weather",
+                "description": "Get weather",
+                "input_schema": {"type": "object", "properties": {"location": {"type": "string"}}}
+            }],
+            "messages": [
+                {"role": "user", "content": "Hello, Claude"},
+                {"role": "assistant", "content": [
+                    {"type": "thinking", "thinking": "Let me think.", "signature": "sig"},
+                    {"type": "tool_use", "id": "toolu_1", "name": "get_weather", "input": {"location": "SF"}}
+                ]},
+                {"role": "user", "content": [
+                    {"type": "tool_result", "tool_use_id": "toolu_1", "content": "Sunny"}
+                ]}
+            ]
+        }),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-token-count-mode"], "estimate");
+    assert_eq!(headers["x-token-count-engine"], "estimate");
+    assert!(body["input_tokens"].as_u64().unwrap() > 10);
+
+    let (status, _, body) = post_json(
+        &app,
+        "/v1/messages/count_tokens",
+        json!({
+            "model": "claude-sonnet-5-5",
+            "messages": [{"role": "user", "content": "Hello"}]
+        }),
+        &[("x-token-count-mode", "exact")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["type"], "error");
+    assert_eq!(body["error"]["type"], "invalid_request_error");
+
+    let (status, _, body) = post_json(
+        &app,
+        "/v1/messages/count_tokens",
+        json!({
+            "model": "claude-sonnet-5-5",
+            "messages": [{
+                "role": "user",
+                "content": [
+                    {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": "AAAA"}},
+                    {"type": "text", "text": "Summarize"}
+                ]
+            }]
+        }),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["type"], "error");
+    assert_eq!(body["error"]["type"], "invalid_request_error");
+}
+
+#[rstest]
+#[tokio::test]
+async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured(
+    server: (Router, TempDir),
+) {
+    let (app, _dir) = server;
+    let (status, _, _) = post_json(
+        &app,
+        "/v1/passthrough/responses/input_tokens",
+        json!({"model": "gpt-4o", "input": "hi"}),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let (status, _, _) = post_json(
+        &app,
+        "/v1/passthrough/messages/count_tokens",
+        json!({"model": "claude-sonnet-4-6", "messages": []}),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let mock_upstream = Router::new()
+        .route(
+            "/v1/responses/input_tokens",
+            post(|headers: HeaderMap, Json(body): Json<Value>| async move {
+                assert_eq!(headers["authorization"], "Bearer test-openai-key");
+                assert_eq!(body["model"], "gpt-4o");
+                Json(json!({"object": "response.input_tokens", "input_tokens": 77}))
+            }),
+        )
+        .route(
+            "/v1/messages/count_tokens",
+            post(|headers: HeaderMap, Json(body): Json<Value>| async move {
+                assert_eq!(headers["x-api-key"], "test-anthropic-key");
+                assert_eq!(headers["anthropic-version"], "2023-06-01");
+                assert_eq!(body["model"], "claude-sonnet-4-6");
+                Json(json!({"input_tokens": 88}))
+            }),
+        );
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move {
+        let _ = axum::serve(listener, mock_upstream).await;
+    });
+
+    let dir = tempfile::tempdir().unwrap();
+    let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
+    let base_url = format!("http://{addr}");
+    let configured = router(Arc::new(App::new(
+        catalog,
+        cache,
+        32,
+        2 * 1024 * 1024,
+        Duration::from_secs(30),
+        Some(UpstreamConfig {
+            base_url: base_url.clone(),
+            api_key: "test-openai-key".into(),
+            anthropic_version: None,
+        }),
+        Some(UpstreamConfig {
+            base_url,
+            api_key: "test-anthropic-key".into(),
+            anthropic_version: Some("2023-06-01".into()),
+        }),
+    )));
+
+    let (status, headers, body) = post_json(
+        &configured,
+        "/v1/passthrough/responses/input_tokens",
+        json!({"model": "gpt-4o", "input": "hi"}),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-token-count-engine"], "passthrough");
+    assert_eq!(
+        body,
+        json!({"object": "response.input_tokens", "input_tokens": 77})
+    );
+
+    let (status, headers, body) = post_json(
+        &configured,
+        "/v1/passthrough/messages/count_tokens",
+        json!({"model": "claude-sonnet-4-6", "messages": []}),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-token-count-engine"], "passthrough");
+    assert_eq!(body, json!({"input_tokens": 88}));
+
+    task.abort();
+}

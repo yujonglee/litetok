@@ -88,14 +88,8 @@ pub enum Error {
     SentencePiece(#[from] sentencepiece::SentencePieceError),
 
     // Labeling operational / integrity failures (hard errors).
-    #[error("{url}: {message}")]
-    Fetch { url: String, message: String },
-    #[error("{url}: sha256 {actual}, registry pins {expected}")]
-    DigestMismatch {
-        url: String,
-        actual: String,
-        expected: String,
-    },
+    #[error(transparent)]
+    TokenizerFile(#[from] stopdividingbyfour_tokenizers::Error),
     #[error("{name}: invalid tiktoken rank file: {message}")]
     TiktokenRankFile { name: String, message: String },
     #[error("{encoding}: failed to load tiktoken-rs reference: {message}")]

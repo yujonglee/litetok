@@ -75,6 +75,8 @@ test('a shared Cargo.lock change reaches Rust crate tests and both bindings', ()
     'stopdividingbyfour-runtime',
     'stopdividingbyfour-bench',
     'stopdividingbyfour-train',
+    'stopdividingbyfour-server',
+    'stopdividingbyfour-tokenizers',
     'stopdividingbyfour-node',
   ]) {
     assert(testProjects.includes(name), `expected ${name}:test to be affected by Cargo.lock`)
@@ -84,7 +86,7 @@ test('a shared Cargo.lock change reaches Rust crate tests and both bindings', ()
 test('every Nx project carries all five closed architectural tag dimensions', () => {
   const graph = projectGraph()
   const names = Object.keys(graph.nodes)
-  assert.equal(names.length, 19)
+  assert.equal(names.length, 21)
   for (const name of names) {
     const node = graph.nodes[name]
     assert(node)
@@ -101,7 +103,12 @@ test('every Nx project carries all five closed architectural tag dimensions', ()
 
 test('application projects have projectType application in the project graph', () => {
   const graph = projectGraph()
-  for (const app of ['@stopdividingbyfour/docs', 'stopdividingbyfour-bench', 'stopdividingbyfour-train']) {
+  for (const app of [
+    '@stopdividingbyfour/docs',
+    'stopdividingbyfour-bench',
+    'stopdividingbyfour-train',
+    'stopdividingbyfour-server',
+  ]) {
     assert.equal(graph.nodes[app]?.type, 'app', `expected ${app} to have graph node type "app"`)
   }
 })

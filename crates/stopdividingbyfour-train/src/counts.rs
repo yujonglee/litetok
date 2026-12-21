@@ -7,6 +7,7 @@ use serde::Serialize;
 use stopdividingbyfour_registry::{
     CatalogEntry, LabelSource, ModelCatalog, ModelId, ModelResolver, TokenizerId,
 };
+use stopdividingbyfour_tokenizers::{count_raw, fetch, tiktoken};
 
 use crate::{
     cli::Targets,
@@ -81,7 +82,7 @@ struct HuggingFace(tokenizers::Tokenizer);
 
 impl RawCounter for HuggingFace {
     fn count(&self, text: &str) -> Result<usize> {
-        Ok(self.0.encode(text, false).map_err(Error::Tokenizer)?.len())
+        count_raw(&self.0, text).map_err(Error::Tokenizer)
     }
 }
 
@@ -96,18 +97,10 @@ impl RawCounter for SentencePiece {
 fn counter(source: &LabelSource, cache: &Path) -> Result<Box<dyn RawCounter>> {
     let data = match source {
         LabelSource::Tiktoken { encoding } => {
-            let bpe = match encoding.as_str() {
-                "cl100k_base" => tiktoken_rs::cl100k_base_singleton(),
-                "o200k_base" => tiktoken_rs::o200k_base_singleton(),
-                "p50k_base" => tiktoken_rs::p50k_base_singleton(),
-                "r50k_base" => tiktoken_rs::r50k_base_singleton(),
-                _ => {
-                    return Err(Error::TiktokenReferenceLoad {
-                        encoding: encoding.clone(),
-                        message: "unsupported encoding".into(),
-                    })
-                }
-            };
+            let bpe = tiktoken(encoding).ok_or_else(|| Error::TiktokenReferenceLoad {
+                encoding: encoding.clone(),
+                message: "unsupported encoding".into(),
+            })?;
             return Ok(Box::new(Tiktoken(bpe)));
         }
         LabelSource::HuggingFace {
@@ -117,14 +110,14 @@ fn counter(source: &LabelSource, cache: &Path) -> Result<Box<dyn RawCounter>> {
             sha256,
         } => {
             let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");
-            let data = labels::fetch(cache, &url, sha256)?;
+            let data = fetch(cache, &url, sha256)?;
             if file.ends_with(".json") {
                 let tokenizer = labels::raw_tokenizer(repo, &data)?;
                 return Ok(Box::new(HuggingFace(tokenizer)));
             }
             data
         }
-        LabelSource::SentencePiece { url, sha256 } => labels::fetch(cache, url, sha256)?,
+        LabelSource::SentencePiece { url, sha256 } => fetch(cache, url, sha256)?,
     };
     Ok(Box::new(SentencePiece(
         SentencePieceProcessor::from_serialized_proto(&data)?,
@@ -357,9 +350,11 @@ prefixes = ["first-"]
     fn special_strings_are_counted_as_ordinary_input_without_padding_or_truncation(
         temp_dir: tempfile::TempDir,
     ) {
-        use tokenizers::models::wordlevel::WordLevel;
-        use tokenizers::pre_tokenizers::whitespace::WhitespaceSplit;
-        use tokenizers::{AddedToken, PaddingParams, PaddingStrategy, Tokenizer, TruncationParams};
+        use tokenizers_offsets::models::wordlevel::WordLevel;
+        use tokenizers_offsets::pre_tokenizers::whitespace::WhitespaceSplit;
+        use tokenizers_offsets::{
+            AddedToken, PaddingParams, PaddingStrategy, Tokenizer, TruncationParams,
+        };
 
         let mut tokenizer = Tokenizer::new(
             WordLevel::builder()

@@ -12,7 +12,9 @@ use stopdividingbyfour_registry::{
 use crate::countable::Exact;
 #[cfg(feature = "exact")]
 use crate::exact::{self, ExactEncoder};
-use crate::{model, BundledCatalog, Countable, Error, Result};
+#[cfg(any(feature = "estimate", feature = "exact"))]
+use crate::Countable;
+use crate::{model, BundledCatalog, Error, Result};
 
 /// A supported tokenizer. Cheap to copy.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]

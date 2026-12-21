@@ -1,0 +1,120 @@
+mod common;
+
+use std::{fs, ptr, sync::Arc, time::Duration};
+
+use axum::http::StatusCode;
+use common::{request, vocabulary, WORDS};
+use rstest::rstest;
+use serde_json::json;
+use sha2::{Digest, Sha256};
+use stopdividingbyfour_registry::{LabelSource, ModelCatalog};
+use stopdividingbyfour_server::{router, App, HfCache};
+use stopdividingbyfour_tokenizers::count_raw;
+use tempfile::TempDir;
+
+#[rstest]
+#[tokio::test]
+async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempDir, String)) {
+    let (dir, digest) = vocabulary;
+    let variant = std::str::from_utf8(WORDS)
+        .unwrap()
+        .replace("WhitespaceSplit", "Whitespace");
+    let variant_digest = format!("{:x}", Sha256::digest(variant.as_bytes()));
+    fs::write(dir.path().join(&variant_digest), variant).unwrap();
+    let family = dir.path().join("wordlevel");
+    fs::create_dir(&family).unwrap();
+    fs::write(
+        family.join("words.toml"),
+        format!(
+            r#"
+        evidence = "measured"
+        label_source = "org/example"
+        text_counts_sha256 = "{digest}"
+        [[variant]]
+        file = "tokenizer.json"
+        sha256 = "{digest}"
+        [variant.checkpoints]
+        "org/example" = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        [[variant]]
+        file = "tokenizer.json"
+        sha256 = "{variant_digest}"
+        [variant.checkpoints]
+        "org/variant" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        "org/mirror" = "cccccccccccccccccccccccccccccccccccccccc"
+    "#
+        ),
+    )
+    .unwrap();
+    let catalog = ModelCatalog::read(dir.path()).unwrap();
+    let mirrors = catalog.checkpoints("org/variant");
+    assert_eq!(mirrors.len(), 2);
+    assert_eq!(mirrors, catalog.checkpoints("org/mirror"));
+    assert!(mirrors.iter().all(
+        |pin| matches!(pin, LabelSource::HuggingFace { sha256, .. } if *sha256 == variant_digest)
+    ));
+    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
+    let app = router(Arc::new(App::new(
+        catalog,
+        cache,
+        32,
+        2 * 1024 * 1024,
+        Duration::from_secs(30),
+        None,
+        None,
+    )));
+    let (status, body) = request(
+        &app,
+        json!({"model": "org/example", "mode": "exact", "text": "hello there"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        json!({"tokenizer": "words", "mode": "exact", "engine": "huggingface", "count": 2})
+    );
+    fs::remove_file(dir.path().join(digest)).unwrap();
+    let (status, body) = request(
+        &app,
+        json!({"tokenizer": "words", "mode": "exact", "text": "hello!"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["count"], 1);
+    let (status, body) = request(
+        &app,
+        json!({"model": "org/variant", "mode": "exact", "text": "hello!"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        json!({"tokenizer": "words", "mode": "exact", "engine": "huggingface", "count": 2})
+    );
+}
+
+#[rstest]
+#[tokio::test]
+async fn concurrent_misses_share_one_load_and_failed_loads_can_retry(
+    vocabulary: (TempDir, String),
+) {
+    let (dir, digest) = vocabulary;
+    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
+    let load = || cache.get(&digest, ["invalid-url".into()]);
+    fs::write(dir.path().join(&digest), b"corrupt").unwrap();
+    assert!(load().await.is_err());
+    fs::write(dir.path().join(&digest), WORDS).unwrap();
+    let (first, second) = tokio::try_join!(load(), load()).unwrap();
+    assert!(ptr::eq(first.get_model(), second.get_model()));
+}
+
+#[rstest]
+#[tokio::test]
+async fn idle_eviction_keeps_in_flight_handles_alive(vocabulary: (TempDir, String)) {
+    let (dir, digest) = vocabulary;
+    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_millis(5), 2);
+    let first = cache.get(&digest, ["invalid-url".into()]).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    let second = cache.get(&digest, ["invalid-url".into()]).await.unwrap();
+    assert!(!ptr::eq(first.get_model(), second.get_model()));
+    assert_eq!(count_raw(&first, "hello").unwrap(), 1);
+}

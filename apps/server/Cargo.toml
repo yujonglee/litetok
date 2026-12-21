@@ -1,0 +1,32 @@
+[package]
+name = "stopdividingbyfour-server"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[package.metadata.nx]
+scope = "scope:server"
+type = "type:app"
+runtime = "runtime:std"
+
+[dependencies]
+axum = { workspace = true }
+axum-extra = { workspace = true }
+envy = { workspace = true }
+headers = { workspace = true }
+moka = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+stopdividingbyfour = { workspace = true }
+stopdividingbyfour-registry = { workspace = true, features = ["catalog"] }
+stopdividingbyfour-tokenizers = { workspace = true }
+strum = { workspace = true }
+tokio = { workspace = true }
+ureq = { workspace = true }
+
+[dev-dependencies]
+rstest = { workspace = true }
+sha2 = { workspace = true }
+tempfile = { workspace = true }
+tower = { workspace = true }

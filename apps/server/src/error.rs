@@ -1,0 +1,155 @@
+use std::borrow::Cow;
+
+use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Json,
+};
+use serde::Serialize;
+
+#[derive(Clone, Copy)]
+pub enum ErrorFormat {
+    Native,
+    OpenAi,
+    Anthropic,
+}
+
+pub enum ApiError {
+    Json(StatusCode),
+    InvalidRequest(Cow<'static, str>),
+    UnsupportedContent(&'static str),
+    Unknown,
+    Unsupported,
+    Unavailable,
+    Busy,
+    Timeout,
+    Internal,
+}
+
+impl ApiError {
+    pub fn format(self, format: ErrorFormat) -> FormattedError {
+        FormattedError(format, self)
+    }
+
+    fn details(&self) -> (StatusCode, &'static str, &'static str, Cow<'static, str>) {
+        match self {
+            Self::Json(status) => (
+                *status,
+                "invalid_request_error",
+                "invalid_json",
+                Cow::Borrowed("invalid JSON request"),
+            ),
+            Self::InvalidRequest(msg) => (
+                StatusCode::BAD_REQUEST,
+                "invalid_request_error",
+                "invalid_request",
+                msg.clone(),
+            ),
+            Self::UnsupportedContent(msg) => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "invalid_request_error",
+                "unsupported_content",
+                Cow::Borrowed(msg),
+            ),
+            Self::Unknown => (
+                StatusCode::NOT_FOUND,
+                "not_found_error",
+                "model_not_found",
+                Cow::Borrowed("unknown model or tokenizer"),
+            ),
+            Self::Unsupported => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "invalid_request_error",
+                "mode_unavailable",
+                Cow::Borrowed("mode unavailable for this tokenizer"),
+            ),
+            Self::Unavailable => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "api_error",
+                "tokenizer_unavailable",
+                Cow::Borrowed("could not load tokenizer"),
+            ),
+            Self::Busy => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "overloaded_error",
+                "server_busy",
+                Cow::Borrowed("server busy"),
+            ),
+            Self::Timeout => (
+                StatusCode::REQUEST_TIMEOUT,
+                "timeout_error",
+                "request_timeout",
+                Cow::Borrowed("request body timed out"),
+            ),
+            Self::Internal => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "api_error",
+                "internal_error",
+                Cow::Borrowed("token counting failed"),
+            ),
+        }
+    }
+}
+
+pub struct FormattedError(pub ErrorFormat, pub ApiError);
+
+impl IntoResponse for FormattedError {
+    fn into_response(self) -> Response {
+        let (status, kind, code, message) = self.1.details();
+        match self.0 {
+            ErrorFormat::Native => {
+                #[derive(Serialize)]
+                struct Body {
+                    error: Cow<'static, str>,
+                }
+                (status, Json(Body { error: message })).into_response()
+            }
+            ErrorFormat::OpenAi => {
+                #[derive(Serialize)]
+                struct Inner {
+                    message: Cow<'static, str>,
+                    #[serde(rename = "type")]
+                    kind: &'static str,
+                    code: &'static str,
+                }
+                #[derive(Serialize)]
+                struct Body {
+                    error: Inner,
+                }
+                (
+                    status,
+                    Json(Body {
+                        error: Inner {
+                            message,
+                            kind,
+                            code,
+                        },
+                    }),
+                )
+                    .into_response()
+            }
+            ErrorFormat::Anthropic => {
+                #[derive(Serialize)]
+                struct Inner {
+                    #[serde(rename = "type")]
+                    kind: &'static str,
+                    message: Cow<'static, str>,
+                }
+                #[derive(Serialize)]
+                struct Body {
+                    #[serde(rename = "type")]
+                    envelope: &'static str,
+                    error: Inner,
+                }
+                (
+                    status,
+                    Json(Body {
+                        envelope: "error",
+                        error: Inner { kind, message },
+                    }),
+                )
+                    .into_response()
+            }
+        }
+    }
+}
