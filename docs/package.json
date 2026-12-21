@@ -10,7 +10,7 @@
     "migrate-local": "pnpm migrate --local",
     "dev": "mise exec -- pnpm nx run litetok-docs:dev",
     "build": "astro build",
-    "preview": "mise exec -- pnpm nx run litetok-docs:preview",
+    "preview": "mise exec -- pnpm nx run litetok-docs:preview-built",
     "typecheck": "astro check",
     "test": "node --test 'src/**/*.test.ts'",
     "bench": "node scripts/benchmark.mjs",

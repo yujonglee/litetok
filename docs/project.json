@@ -44,6 +44,12 @@
       "dependsOn": ["build", "migrate-local"],
       "continuous": true
     },
+    "preview-built": {
+      "command": "astro preview",
+      "options": { "cwd": "{projectRoot}" },
+      "dependsOn": ["migrate-local"],
+      "continuous": true
+    },
     "bench": { "outputs": ["{projectRoot}/data/bench.json"] },
     "microbench": { "outputs": ["{projectRoot}/data/microbench.json"] },
     "size": {
