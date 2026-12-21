@@ -7,6 +7,7 @@ import * as Notebook from '@litetok/notebook-react/notebook';
 import { Share } from '../components/notebook/Share';
 import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import { Star } from 'lucide-react';
+import Plausible from '../components/Plausible.astro';
 import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import SectionMenu, { type NotebookSection } from '../components/notebook/SectionMenu.astro';
@@ -82,6 +83,7 @@ const projectLinks = [
   <link rel="icon" type="image/png" sizes="256x256" href={`${base}favicon-256.png`} />
   <link rel="icon" type="image/svg+xml" href={faviconSvg} />
   <ThemeManager />
+  <Plausible />
   <Font cssVariable="--font-geist" preload />
   <Font cssVariable="--font-bricolage-grotesque" preload />
   <Font cssVariable="--font-geist-mono" />

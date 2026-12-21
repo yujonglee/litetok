@@ -13,6 +13,7 @@
         "^production",
         "jsRuntime",
         { "env": "NODE_ENV" },
+        { "env": "PUBLIC_PLAUSIBLE_SCRIPT_URL" },
         { "dependentTasksOutputFiles": "**/*" }
       ],
       "outputs": ["{projectRoot}/.cloudflare/output", "{projectRoot}/dist"]
