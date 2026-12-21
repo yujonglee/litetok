@@ -1,12 +1,12 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
-import { notebookCells } from '../../lib/notebook-cells';
+import { tokenizers } from 'stopdividingbyfour/wasm';
 import { shares } from '../../lib/share-store';
-import { readBoundedJson, snapshotFrom } from '../../lib/shares';
+import { readBoundedJson, shareInputFrom } from '../../lib/shares';
 
 const MAX_BODY_BYTES = 65536;
 
-// The static GitHub Pages mirror submits its snapshots to the Worker too.
+// The static GitHub Pages mirror submits its shares to the Worker too.
 const pagesOrigin = new URL(__NOTEBOOK_PROJECT__.pagesUrl).origin;
 const headers = {
   'Access-Control-Allow-Origin': pagesOrigin,
@@ -30,8 +30,8 @@ export const POST: APIRoute = async ({ request, url, clientAddress }) => {
   if (body.status === 'too_large') return new Response(null, { status: 413, headers });
   if (body.status === 'invalid') return new Response(null, { status: 400, headers });
 
-  const snapshot = snapshotFrom(body.value, notebookCells);
-  if (!snapshot) return new Response(null, { status: 400, headers });
-  const id = await shares.create(snapshot);
+  const input = shareInputFrom(body.value, tokenizers());
+  if (!input) return new Response(null, { status: 400, headers });
+  const id = await shares.create(input);
   return Response.json({ id }, { status: 201, headers });
 };

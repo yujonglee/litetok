@@ -1,12 +1,16 @@
-export type Snapshot = {
-  cells: Record<string, string>;
+export const DEFAULT_TOKENIZER = 'o200k_base';
+export const MAX_TEXT_BYTES = 32768;
+
+export type TextShareInput = {
+  text: string;
+  tokenizer: string;
   locale: string;
 };
 
-export type Share = Snapshot & { id: string; createdAt: string };
+export type Share = TextShareInput & { id: string; createdAt: string };
 
 export interface ShareStore {
-  create(snapshot: Snapshot): Promise<string>;
+  create(input: TextShareInput): Promise<string>;
   get(id: string): Promise<Share | null>;
 }
 
@@ -56,20 +60,25 @@ export async function readBoundedJson(request: Request, maxBytes: number): Promi
   }
 }
 
-export function snapshotFrom(input: unknown, defaults: Record<string, string>): Snapshot | null {
-  if (!input || typeof input !== 'object' || !('locale' in input) || !('edits' in input)) return null;
-  const { locale, edits } = input;
-  if (typeof locale !== 'string' || locale.length > 64 || !edits || typeof edits !== 'object' || Array.isArray(edits))
-    return null;
+export function shareInputFrom(input: unknown, supportedTokenizers: readonly string[]): TextShareInput | null {
+  if (!input || typeof input !== 'object' || !('text' in input)) return null;
+  const record = input as Record<string, unknown>;
+  const { text } = record;
+  if (typeof text !== 'string' || text.trim().length === 0) return null;
+  if (new TextEncoder().encode(text).byteLength > MAX_TEXT_BYTES) return null;
 
-  const cells = { ...defaults };
-  for (const [id, source] of Object.entries(edits)) {
-    if (!Object.hasOwn(defaults, id) || typeof source !== 'string') return null;
-    cells[id] = source;
-  }
+  const rawTokenizer = record.tokenizer ?? DEFAULT_TOKENIZER;
+  if (typeof rawTokenizer !== 'string' || !supportedTokenizers.includes(rawTokenizer)) return null;
+
+  const rawLocale = record.locale ?? 'en';
+  if (typeof rawLocale !== 'string' || rawLocale.length > 64) return null;
 
   try {
-    return { cells, locale: new Intl.Locale(locale).baseName };
+    return {
+      text,
+      tokenizer: rawTokenizer,
+      locale: new Intl.Locale(rawLocale).baseName,
+    };
   } catch {
     return null;
   }

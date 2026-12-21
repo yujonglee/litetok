@@ -4,12 +4,6 @@ declare namespace Cloudflare {
   }
 }
 
-declare namespace App {
-  interface Locals {
-    readOnly?: boolean;
-  }
-}
-
 declare const __NOTEBOOK_PROJECT__: {
   packageName: string;
   repository: string;
@@ -23,6 +17,9 @@ declare module '*.tsx?artwork' {
     height: number;
     home: string;
     shared: string;
+    heroGlyphWidth: number;
+    heroGlyphHeight: number;
+    heroGlyphs: Record<string, string>;
     glyphWidth: number;
     glyphHeight: number;
     glyphs: Record<string, string>;

@@ -6,8 +6,8 @@ import { createServer } from 'vite';
 const fontPath = import.meta.resolve('@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff');
 
 // Rasterizing a font on each cold request exceeds the Worker CPU limit. Compile
-// both backgrounds and the snapshot caption alphabet into one indexed palette.
-async function artwork({ SocialCard, CaptionGlyph }) {
+// both backgrounds and the share caption alphabets into one indexed palette.
+async function artwork({ SocialCard, HeroGlyph, CaptionGlyph }) {
   const font = await readFile(new URL(fontPath));
   const palette = new Map();
   async function raster(element, width, height, filterBytes = 0) {
@@ -33,17 +33,38 @@ async function artwork({ SocialCard, CaptionGlyph }) {
 
   const width = 1200;
   const height = 630;
-  const glyphWidth = 24;
-  const glyphHeight = 56;
+  const heroGlyphWidth = 52;
+  const heroGlyphHeight = 104;
+  const glyphWidth = 22;
+  const glyphHeight = 50;
   const home = await raster(SocialCard(false), width, height, 1);
   const shared = await raster(SocialCard(true), width, height, 1);
+
+  const heroGlyphs = {};
+  for (const char of new Set('0123456789,~ tokens')) {
+    heroGlyphs[char] = await raster(HeroGlyph(char), heroGlyphWidth, heroGlyphHeight);
+  }
+
   const glyphs = {};
-  for (const char of new Set('0123456789abcdef-· cells')) {
+  for (const char of new Set('0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_./·:%,+() ')) {
     glyphs[char] = await raster(CaptionGlyph(char), glyphWidth, glyphHeight);
   }
-  if (palette.size > 256) throw new Error('Social cards exceed the PNG palette limit');
+
+  if (palette.size > 256) throw new Error(`Social cards exceed the PNG palette limit (${palette.size})`);
   const colors = [...palette.values()].flatMap(({ rgb }) => rgb);
-  return { width, height, home, shared, glyphWidth, glyphHeight, glyphs, colors };
+  return {
+    width,
+    height,
+    home,
+    shared,
+    heroGlyphWidth,
+    heroGlyphHeight,
+    heroGlyphs,
+    glyphWidth,
+    glyphHeight,
+    glyphs,
+    colors,
+  };
 }
 
 export function socialCards() {

@@ -28,13 +28,38 @@ export function SocialCard(share: boolean) {
         </svg>
         stopdividingbyfour
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', fontSize: 94, lineHeight: 1.04, marginTop: 88 }}>
-        <div>{share ? 'Shared notebook' : 'Stop counting tokens.'}</div>
-        <div style={{ color: '#0117be' }}>{share ? 'Read-only snapshot.' : 'Estimate instead.'}</div>
-      </div>
-      {!share && (
-        <div style={{ fontSize: 38, color: '#494f69', marginTop: 62 }}>One UTF-8 scan · 104 bytes per tokenizer</div>
+      {share ? (
+        <div style={{ fontSize: 38, color: '#494f69', marginTop: 44 }}>Shared token estimate</div>
+      ) : (
+        <>
+          <div style={{ display: 'flex', flexDirection: 'column', fontSize: 94, lineHeight: 1.04, marginTop: 88 }}>
+            <div>Stop counting tokens.</div>
+            <div style={{ color: '#0117be' }}>Estimate instead.</div>
+          </div>
+          <div style={{ fontSize: 38, color: '#494f69', marginTop: 62 }}>One UTF-8 scan · 104 bytes per tokenizer</div>
+        </>
       )}
+    </div>
+  );
+}
+
+export function HeroGlyph(char: string) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        width: '100%',
+        height: '100%',
+        justifyContent: 'center',
+        alignItems: 'center',
+        background: '#f5f6ff',
+        color: '#0117be',
+        fontFamily: 'Bricolage Grotesque',
+        fontWeight: 800,
+        fontSize: 84,
+      }}
+    >
+      {char}
     </div>
   );
 }
@@ -52,7 +77,7 @@ export function CaptionGlyph(char: string) {
         color: '#494f69',
         fontFamily: 'Bricolage Grotesque',
         fontWeight: 800,
-        fontSize: 36,
+        fontSize: 34,
       }}
     >
       {char}

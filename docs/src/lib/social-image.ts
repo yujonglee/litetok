@@ -1,9 +1,10 @@
 import { Buffer } from 'node:buffer';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import artwork from '../components/SocialCard.tsx?artwork';
+import { estimateShare } from './share-estimates';
 import type { Share } from './shares';
 
-const { width, height, glyphWidth, glyphHeight } = artwork;
+const { width, height, heroGlyphWidth, heroGlyphHeight, glyphWidth, glyphHeight } = artwork;
 const stride = width + 1; // Each indexed PNG row starts with filter byte 0 (none).
 
 function chunk(type: string, data: Uint8Array) {
@@ -32,25 +33,46 @@ function decode(encoded: string) {
 }
 
 const background = decode(artwork.shared);
+const heroGlyphs = new Map(Object.entries(artwork.heroGlyphs).map(([char, encoded]) => [char, decode(encoded)]));
 const glyphs = new Map(Object.entries(artwork.glyphs).map(([char, encoded]) => [char, decode(encoded)]));
 
-function caption(pixels: Buffer, share: Share) {
-  const count = Object.keys(share.cells).length;
-  const text = `${count} cells · ${share.id.slice(0, 8)} · ${share.createdAt.slice(0, 10)}`;
+function stampLine(
+  pixels: Buffer,
+  text: string,
+  top: number,
+  glyphMap: Map<string, Buffer>,
+  cellWidth: number,
+  cellHeight: number,
+) {
   let left = 80;
   for (const char of text) {
-    const glyph = glyphs.get(char)!;
-    for (let row = 0; row < glyphHeight; row++) {
-      const start = row * glyphWidth;
-      pixels.set(glyph.subarray(start, start + glyphWidth), (493 + row) * stride + left + 1);
+    if (left + cellWidth > width - 80) break;
+    const glyph = glyphMap.get(char) ?? glyphMap.get(' ');
+    if (glyph) {
+      for (let row = 0; row < cellHeight; row++) {
+        const start = row * cellWidth;
+        pixels.set(glyph.subarray(start, start + cellWidth), (top + row) * stride + left + 1);
+      }
     }
-    left += glyphWidth;
+    left += cellWidth;
   }
+}
+
+function formatDelta(percent: number) {
+  if (percent === 0) return 'len/4 matches';
+  return percent > 0 ? `len/4 +${percent}% over` : `len/4 ${Math.abs(percent)}% under`;
 }
 
 function snapshotData(share: Share) {
   const pixels = Buffer.from(background);
-  caption(pixels, share);
+  const summary = estimateShare(share);
+  const tokenLabel = `~${summary.primary.tokens.toLocaleString('en-US')} ${summary.primary.tokens === 1 ? 'token' : 'tokens'}`;
+  const detailLine = `${summary.primary.name} · ${summary.chars.toLocaleString('en-US')} chars · len/4: ${summary.naiveDiv4.toLocaleString('en-US')}`;
+  const metaLine = `${formatDelta(summary.naiveErrorPercent)} · ${share.createdAt.slice(0, 10)}`;
+
+  stampLine(pixels, tokenLabel, 252, heroGlyphs, heroGlyphWidth, heroGlyphHeight);
+  stampLine(pixels, detailLine, 412, glyphs, glyphWidth, glyphHeight);
+  stampLine(pixels, metaLine, 478, glyphs, glyphWidth, glyphHeight);
   return deflateSync(pixels, { level: 1 });
 }
 

@@ -1,14 +1,11 @@
 ---
 import Notebook from '../_notebook.mdx';
 
-// Render the React islands and initial cell outputs once per build. The Worker
-// fills in the request-specific metadata and saved cells on the way out.
+// Render the React islands and initial cell outputs once per build.
 export const prerender = true;
 
 export function getStaticPaths() {
-  return ['edit', 'view'].map((mode) => ({ params: { mode } }));
+  return [{ params: { mode: 'edit' } }];
 }
-
-Astro.locals.readOnly = Astro.params.mode === 'view';
 ---
 <Notebook />
