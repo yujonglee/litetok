@@ -47,12 +47,14 @@ mod model {
 pub use catalog::BundledCatalog;
 #[cfg(feature = "exact")]
 pub use countable::Exact;
-pub use countable::{ContentPart, Countable, Framing, Message, Messages, TokenCounter};
+pub use countable::{
+    ContentPart, Countable, Flattened, Framing, Item, Message, Messages, Request, TokenCounter,
+};
 pub use error::{Error, Result};
 pub use media::{AudioCounter, ImageCounter};
 pub use model_handle::{Model, TokenBreakdown};
 #[cfg(feature = "estimate")]
-pub use request::{request_estimator, request_estimators};
+pub use request::{request_estimator, request_estimators, RequestEstimate};
 #[cfg(feature = "estimate")]
 pub use tokenizer::PrefixEstimate;
 pub use tokenizer::TextTokenizer;

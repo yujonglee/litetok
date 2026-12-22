@@ -302,3 +302,111 @@ impl Countable for Messages<'_> {
             + self.framing.reply
     }
 }
+
+/// One step of a [`Request`], in the order the provider reads them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Item<'a> {
+    /// Starts the system prompt. The parts that follow belong to it.
+    System,
+    /// Starts a message. The parts that follow belong to it.
+    Message {
+        /// The role, such as `"user"`.
+        role: &'a str,
+        /// The participant's name, when the message has one.
+        name: Option<&'a str>,
+    },
+    /// Content of the system prompt or message that started last.
+    Part(ContentPart<'a>),
+    /// A tool definition, as JSON.
+    Tool(&'a str),
+}
+
+/// A whole provider request: system prompt, messages and tools, with their boundaries kept.
+///
+/// Unlike [`Countable`], a counter can tell framing from content, so a model whose estimate
+/// already includes framing does not charge it again for every text.
+pub trait Request {
+    /// The fixed tokens this request format adds around messages, for models whose counter
+    /// covers only the text.
+    fn framing(&self) -> Framing;
+
+    /// Calls `each` with every item, in order.
+    fn visit(&self, each: &mut dyn FnMut(Item<'_>));
+}
+
+impl<T: Request + ?Sized> Request for &T {
+    #[inline]
+    fn framing(&self) -> Framing {
+        (**self).framing()
+    }
+
+    #[inline]
+    fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
+        (**self).visit(each)
+    }
+}
+
+impl Request for Messages<'_> {
+    #[inline]
+    fn framing(&self) -> Framing {
+        self.framing
+    }
+
+    fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
+        for message in self.messages {
+            each(Item::Message {
+                role: message.role,
+                name: message.name,
+            });
+            each(Item::Part(ContentPart::Text(message.content)));
+        }
+    }
+}
+
+/// A [`Request`] as a [`Countable`], for tokenizers that count each text on its own: roles, names,
+/// content and tools are texts, and [`Request::framing`] is the overhead.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Flattened<R>(pub R);
+
+impl<R: Request> Countable for Flattened<R> {
+    fn texts(&self, each: &mut dyn FnMut(&str)) {
+        self.0.visit(&mut |item| match item {
+            Item::Message { role, name } => {
+                each(role);
+                if let Some(name) = name {
+                    each(name);
+                }
+            }
+            Item::Part(ContentPart::Text(text)) | Item::Tool(text) => each(text),
+            Item::System | Item::Part(_) => {}
+        });
+    }
+
+    fn images(&self, each: &mut dyn FnMut(ImageInput)) {
+        self.0.visit(&mut |item| {
+            if let Item::Part(ContentPart::Image(image)) = item {
+                each(image);
+            }
+        });
+    }
+
+    fn audio(&self, each: &mut dyn FnMut(AudioInput)) {
+        self.0.visit(&mut |item| {
+            if let Item::Part(ContentPart::Audio(audio)) = item {
+                each(audio);
+            }
+        });
+    }
+
+    fn overhead(&self) -> usize {
+        let framing = self.0.framing();
+        let (mut messages, mut names) = (0, 0);
+        self.0.visit(&mut |item| {
+            if let Item::Message { name, .. } = item {
+                messages += 1;
+                names += usize::from(name.is_some());
+            }
+        });
+        framing.per_message * messages + framing.per_name * names + framing.reply
+    }
+}

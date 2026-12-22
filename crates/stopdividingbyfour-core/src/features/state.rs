@@ -28,6 +28,14 @@ impl Default for FeatureState {
 }
 
 impl FeatureState {
+    /// Ends the current text, so runs do not continue into the next one.
+    pub(crate) fn end_text(&mut self) {
+        *self = Self {
+            counts: self.counts,
+            ..Self::default()
+        };
+    }
+
     pub fn append(&mut self, s: &[u8]) {
         #[cfg(any(
             target_feature = "neon",

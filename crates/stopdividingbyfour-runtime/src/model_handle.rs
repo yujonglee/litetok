@@ -188,46 +188,7 @@ impl Model {
             return Err(e);
         }
 
-        input.images(&mut |img| {
-            if err.is_some() {
-                return;
-            }
-            match self.image {
-                Some(counter) => {
-                    breakdown.image = breakdown.image.saturating_add(counter.count(img));
-                }
-                None => {
-                    err = Some(Error::UnsupportedModality {
-                        model: self.id.clone(),
-                        modality: Modality::Image,
-                    });
-                }
-            }
-        });
-        if let Some(e) = err {
-            return Err(e);
-        }
-
-        input.audio(&mut |aud| {
-            if err.is_some() {
-                return;
-            }
-            match self.audio {
-                Some(counter) => {
-                    breakdown.audio = breakdown.audio.saturating_add(counter.count(aud));
-                }
-                None => {
-                    err = Some(Error::UnsupportedModality {
-                        model: self.id.clone(),
-                        modality: Modality::Audio,
-                    });
-                }
-            }
-        });
-        if let Some(e) = err {
-            return Err(e);
-        }
-
+        self.add_media(&input, &mut breakdown)?;
         Ok(breakdown)
     }
 
@@ -261,13 +222,26 @@ impl Model {
             return Err(e);
         }
 
+        self.add_media(&input, &mut breakdown)?;
+        Ok(breakdown)
+    }
+
+    /// Adds the image and audio tokens of `input`.
+    #[cfg(any(feature = "estimate", feature = "exact"))]
+    pub(crate) fn add_media(
+        &self,
+        input: &impl Countable,
+        tokens: &mut TokenBreakdown,
+    ) -> Result<()> {
+        let mut err: Option<Error> = None;
+
         input.images(&mut |img| {
             if err.is_some() {
                 return;
             }
             match self.image {
                 Some(counter) => {
-                    breakdown.image = breakdown.image.saturating_add(counter.count(img));
+                    tokens.image = tokens.image.saturating_add(counter.count(img));
                 }
                 None => {
                     err = Some(Error::UnsupportedModality {
@@ -287,7 +261,7 @@ impl Model {
             }
             match self.audio {
                 Some(counter) => {
-                    breakdown.audio = breakdown.audio.saturating_add(counter.count(aud));
+                    tokens.audio = tokens.audio.saturating_add(counter.count(aud));
                 }
                 None => {
                     err = Some(Error::UnsupportedModality {
@@ -297,11 +271,7 @@ impl Model {
                 }
             }
         });
-        if let Some(e) = err {
-            return Err(e);
-        }
-
-        Ok(breakdown)
+        err.map_or(Ok(()), Err)
     }
 }
 
