@@ -7,18 +7,42 @@ use stopdividingbyfour_registry::{
     sources::{repository, MatchReason},
     LabelSource, ModelCatalog, ModelRegistry, ModelSpec,
 };
+use ureq::{http::HeaderValue, typestate::WithoutBody, RequestBuilder};
 
 use crate::{hf, resolver::ResolvedModel, Error};
 
 const METADATA_LIMIT: u64 = 4 << 20;
 const TOKENIZER_LIMIT: u64 = 64 << 20;
 
+pub(crate) fn get(url: &str) -> Result<RequestBuilder<WithoutBody>, Error> {
+    request(url, std::env::var("HF_TOKEN").ok().as_deref())
+}
+
+// Pinned sources can also be direct URLs outside the Hub. Keep ureq's default
+// policy of stripping Authorization on redirects, including CDN downloads.
+fn request(url: &str, token: Option<&str>) -> Result<RequestBuilder<WithoutBody>, Error> {
+    let request = ureq::get(url);
+    let hub = request.uri_ref().is_some_and(|uri| {
+        uri.scheme_str() == Some("https")
+            && uri
+                .authority()
+                .is_some_and(|a| a.as_str() == "huggingface.co")
+    });
+    let Some(token) = token.map(str::trim).filter(|t| hub && !t.is_empty()) else {
+        return Ok(request);
+    };
+    let mut header =
+        HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_| Error::InvalidHubToken)?;
+    header.set_sensitive(true);
+    Ok(request.header("Authorization", header))
+}
+
 fn download(url: &str, limit: u64) -> Result<Vec<u8>, Error> {
     let failure = |source| Error::Fetch {
         url: url.into(),
         source,
     };
-    ureq::get(url)
+    get(url)?
         .config()
         .timeout_global(Some(Duration::from_secs(30)))
         .build()
@@ -37,6 +61,20 @@ pub struct Checkpoint {
     bases: Vec<String>,
 }
 
+// A server credential must not expand which repositories callers can discover.
+fn public_revision(metadata: &Value) -> Result<&str, Error> {
+    if metadata["private"] == true || metadata["gated"].is_string() || metadata["gated"] == true {
+        return Err(Error::RestrictedCheckpoint);
+    }
+    if metadata["private"] != false || metadata["gated"] != false {
+        return Err(Error::InvalidCheckpoint);
+    }
+    metadata["sha"]
+        .as_str()
+        .filter(|s| s.len() == 40 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+        .ok_or(Error::InvalidCheckpoint)
+}
+
 impl Checkpoint {
     pub fn fetch(repo: &str) -> Result<Self, Error> {
         if !repository(repo) {
@@ -46,10 +84,7 @@ impl Checkpoint {
             &format!("https://huggingface.co/api/models/{repo}"),
             METADATA_LIMIT,
         )?)?;
-        let revision = metadata["sha"]
-            .as_str()
-            .filter(|s| s.len() == 40 && s.bytes().all(|c| c.is_ascii_hexdigit()))
-            .ok_or(Error::InvalidCheckpoint)?;
+        let revision = public_revision(&metadata)?;
         let bytes = download(
             &format!("https://huggingface.co/{repo}/resolve/{revision}/tokenizer.json"),
             TOKENIZER_LIMIT,
@@ -79,6 +114,7 @@ impl ModelRegistry<ResolvedModel, Error> for HuggingFace<'_> {
             return Ok(None);
         }
         let checkpoint = match Checkpoint::fetch(repo) {
+            Err(Error::RestrictedCheckpoint) => return Ok(None),
             // Anonymous Hub requests also return 401 for nonexistent or private IDs.
             Err(Error::Fetch {
                 source: ureq::Error::StatusCode(401 | 404),
@@ -240,6 +276,57 @@ mod tests {
         sources::{Artifact, SourceLock},
         TokenizerFamily,
     };
+
+    #[test]
+    fn hub_token_is_optional_sensitive_and_scoped_to_the_hub() {
+        let hub = "https://huggingface.co/api/models/org/model";
+        for url in [
+            hub,
+            "https://huggingface.co/org/model/resolve/main/tokenizer.json",
+        ] {
+            let req = request(url, Some(" example ")).unwrap();
+            let auth = &req.headers_ref().unwrap()["authorization"];
+            assert_eq!(auth, "Bearer example");
+            assert!(auth.is_sensitive());
+        }
+        for (url, token) in [
+            (hub, None),
+            (hub, Some("  ")),
+            ("http://huggingface.co/file", Some("example")),
+            ("https://huggingface.co.example.org/file", Some("example")),
+            ("https://huggingface.co@example.org/file", Some("example")),
+            ("https://huggingface.co:8443/file", Some("example")),
+        ] {
+            let req = request(url, token).unwrap();
+            assert!(!req.headers_ref().unwrap().contains_key("authorization"));
+        }
+        assert!(matches!(
+            request(hub, Some("a\nb")),
+            Err(Error::InvalidHubToken)
+        ));
+    }
+
+    #[test]
+    fn discovery_rejects_restricted_repositories_before_downloading_files() {
+        assert!(matches!(
+            public_revision(&serde_json::json!({})),
+            Err(Error::InvalidCheckpoint)
+        ));
+        let mut metadata =
+            serde_json::json!({"private": false, "gated": false, "sha": "a".repeat(40)});
+        assert!(public_revision(&metadata).is_ok());
+        metadata["private"] = true.into();
+        assert!(matches!(
+            public_revision(&metadata),
+            Err(Error::RestrictedCheckpoint)
+        ));
+        metadata["private"] = false.into();
+        metadata["gated"] = "manual".into();
+        assert!(matches!(
+            public_revision(&metadata),
+            Err(Error::RestrictedCheckpoint)
+        ));
+    }
 
     #[test]
     fn discovery_keeps_the_requested_file_and_skips_config_for_known_bytes() {

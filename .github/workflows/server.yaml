@@ -62,11 +62,13 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           : "${OPENAI_API_KEY:?is not set}" "${ANTHROPIC_API_KEY:?is not set}"
           secrets_file=$(mktemp -p "$RUNNER_TEMP" --suffix=.json)
           trap 'rm -f "$secrets_file"' EXIT
-          jq -n '{OPENAI_API_KEY: env.OPENAI_API_KEY, ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY}' > "$secrets_file"
+          jq -n '{OPENAI_API_KEY: env.OPENAI_API_KEY, ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY}
+            + (if env.HF_TOKEN != "" then {HF_TOKEN: env.HF_TOKEN} else {} end)' > "$secrets_file"
           mise exec -- pnpm nx run @stopdividingbyfour/server-worker:deploy --secrets-file="$secrets_file" --output-style=static
       - if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
         uses: ./.github/actions/nx-cache-save

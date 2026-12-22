@@ -71,6 +71,8 @@ The server checks custom aliases, then bundled providers and pins, then public H
 
 Concurrent requests share a load per pinned digest or discovered repository. Parsed tokenizers expire after idle timeout or under capacity pressure. Pinned files stay on disk. After eviction the server resolves a discovered repository’s revision again.
 
+Set the optional `HF_TOKEN` environment variable to use [authenticated Hub rate limits](https://huggingface.co/docs/hub/rate-limits) for metadata and file requests. The server and trainer use anonymous requests when the variable is absent or blank. Discovery accepts public, ungated repositories. A failed configuration request leaves the parsed tokenizer available for exact counting. Estimate requests retry verification with exponential backoff and jitter, starting at 5–10 seconds and increasing to at most a minute.
+
 Set `TOKENIZER_SOURCES` to a TOML file to add private raw-text aliases or override [Hub configuration rules](../../crates/stopdividingbyfour-registry/families/sources.toml). An alias replaces any provider framing and counting endpoint associated with that ID.
 
 ```toml
@@ -107,7 +109,7 @@ mise exec -- pnpm nx run @stopdividingbyfour/server-worker:dev
 mise exec -- pnpm nx run @stopdividingbyfour/server-worker:deploy
 ```
 
-[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker. It uploads the `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` Actions secrets, and the Worker passes them to the container, which turns on the passthrough routes. A running container picks up a changed key the next time it starts.
+[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker. It uploads the `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` Actions secrets for the passthrough routes and includes `HF_TOKEN` when configured. The Worker passes these secrets to the container at startup. A running container picks up a changed key the next time it starts.
 
 While the container starts, HTTP requests wait up to 25 seconds and then get a `503` with `Retry-After`. The startup continues for the next request. A container that is still unhealthy after 60 seconds is stopped, and the next request starts a new one. The Worker logs each startup with its duration and image, and each failure with its reason.
 
