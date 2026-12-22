@@ -29,24 +29,27 @@ const { class: className, ...props } = Astro.props;
       window.removeEventListener('pageshow', this.onPageShow);
     }
 
-    private expand(trigger: HTMLButtonElement) {
+    private expand(trigger: HTMLButtonElement, moveFocus: boolean) {
       for (const button of this.querySelectorAll('[data-slot="header-menu-trigger"]')) {
         button.setAttribute('aria-expanded', String(button === trigger));
+      }
+      if (moveFocus) {
+        const content = document.getElementById(trigger.getAttribute('aria-controls')!);
+        // The mobile TOC scrolls horizontally. Let focus reveal the selected link.
+        const current = content?.querySelector<HTMLAnchorElement>('a[aria-current="location"]');
+        (current ?? content?.querySelector('a'))?.focus();
       }
     }
 
     // Back may restore the menu the reader used to leave the page.
     private onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted && this.initial) this.expand(this.initial);
+      if (!event.persisted || !this.initial || this.initial.getAttribute('aria-expanded') === 'true') return;
+      this.expand(this.initial, this.contains(document.activeElement));
     };
 
     private onClick = (event: Event) => {
       const trigger = (event.target as Element).closest<HTMLButtonElement>('[data-slot="header-menu-trigger"]');
-      if (!trigger) return;
-      this.expand(trigger);
-      // The trigger disappears, so move focus into the newly visible menu.
-      const content = document.getElementById(trigger.getAttribute('aria-controls')!);
-      content?.querySelector('a')?.focus({ preventScroll: true });
+      if (trigger) this.expand(trigger, true);
     };
   }
 
