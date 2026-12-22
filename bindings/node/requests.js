@@ -93,7 +93,9 @@ class ProviderRequest {
     } catch {
       throw unsupported(path, 'image data is not valid base64')
     }
-    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
+    // `Uint8Array.from` would first list every byte as a string.
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i)
     this.items.push({ kind: 'image', bytes, detail, path })
   }
 
