@@ -86,6 +86,13 @@ mise exec -- pnpm nx run @stopdividingbyfour/server-worker:deploy
 
 [`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker.
 
+While the container starts, requests wait up to 25 seconds, or up to `N` seconds with a `Prefer: wait=N` header. After that they get a `503` with `Retry-After` and a `code`, and the startup continues for the next request:
+
+- `server_starting`: the container is not ready yet.
+- `server_failed`: it exited, or stayed unhealthy for 60 seconds and was stopped. The next request starts a new one.
+
+The Worker logs each startup with its duration and image, and each failure with its reason.
+
 Call it from another Worker in the same account by adding a service binding to that Worker's `cloudflare.config.ts`:
 
 ```ts

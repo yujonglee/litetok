@@ -1,16 +1,18 @@
 export interface ReadinessOptions {
-  attempts: number;
+  /** Whether the container process is still up. */
+  running: () => boolean;
+  deadline: AbortSignal;
   wait: () => Promise<unknown>;
 }
 
-/** `container.start()` returns before the server listens, so poll until it answers. */
+/** `container.start()` returns before the server listens, so poll until it answers, exits, or runs out of time. */
 export async function waitUntilHealthy(
   probe: () => Promise<Response>,
-  { attempts, wait }: ReadinessOptions,
+  { running, deadline, wait }: ReadinessOptions,
 ): Promise<void> {
   let cause: unknown;
-  for (let attempt = 0; attempt < attempts; attempt++) {
-    if (attempt > 0) await wait();
+  while (!deadline.aborted) {
+    if (!running()) throw new Error('container exited before it became healthy', { cause });
     try {
       const response = await probe();
       await response.body?.cancel();
@@ -19,6 +21,7 @@ export async function waitUntilHealthy(
     } catch (error) {
       cause = error;
     }
+    await wait();
   }
-  throw new Error('container did not become healthy', { cause });
+  throw new Error('container did not become healthy in time', { cause });
 }
