@@ -105,7 +105,7 @@ impl TryFrom<Responses> for ProviderRequest {
             request.message("developer", None);
             request.text(instructions);
         }
-        request.tools(body.tools);
+        request.tools(body.tools, "tools")?;
         match body.input {
             None => {}
             Some(Input::Text(text)) => {

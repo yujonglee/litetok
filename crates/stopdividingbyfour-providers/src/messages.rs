@@ -83,7 +83,7 @@ impl TryFrom<Messages> for ProviderRequest {
             request.system();
             push(&mut request, system, None, "system")?;
         }
-        request.tools(body.tools);
+        request.tools(body.tools, "tools")?;
         for (i, message) in body.messages.into_iter().enumerate() {
             let path = Path::new(None, "messages", i);
             request.message(message.role, None);

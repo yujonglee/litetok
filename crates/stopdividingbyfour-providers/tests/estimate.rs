@@ -169,6 +169,21 @@ fn both_openai_shapes_agree() {
     json!({"model": "gpt-4o", "input": "Hi", "previous_response_id": "resp_1"}),
     "previous_response_id"
 )]
+#[case::openai_mcp(
+    estimate_responses,
+    json!({"model": "gpt-4o", "input": "Hi", "tools": [
+        {"type": "function", "name": "get"},
+        {"type": "mcp", "server_label": "s", "server_url": "https://example.com/mcp"},
+    ]}),
+    "tools[1]"
+)]
+#[case::anthropic_mcp(
+    estimate_messages,
+    json!({"model": CLAUDE, "messages": [], "tools": [
+        {"type": "mcp_toolset", "mcp_server_name": "s"},
+    ]}),
+    "tools[0]"
+)]
 fn uncountable_content_names_its_place(
     #[case] estimate: Estimate,
     #[case] body: Value,

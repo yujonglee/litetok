@@ -84,8 +84,8 @@ impl TryFrom<ChatCompletions> for ProviderRequest {
 
     fn try_from(body: ChatCompletions) -> Result<Self> {
         let mut request = Self::new(body.model, Framing::OPENAI);
-        request.tools(body.tools);
-        request.tools(body.functions);
+        request.tools(body.tools, "tools")?;
+        request.tools(body.functions, "functions")?;
         for (i, message) in body.messages.into_iter().enumerate() {
             push(&mut request, message, &Path::new(None, "messages", i))?;
         }

@@ -84,10 +84,15 @@ impl ProviderRequest {
         self.text(value.to_string());
     }
 
-    pub(crate) fn tools(&mut self, tools: Option<Vec<Value>>) {
-        for tool in tools.into_iter().flatten() {
+    pub(crate) fn tools(&mut self, tools: Option<Vec<Value>>, field: &'static str) -> Result<()> {
+        for (i, tool) in tools.into_iter().flatten().enumerate() {
+            if let Some("mcp" | "mcp_toolset") = tool["type"].as_str() {
+                return Err(Path::new(None, field, i)
+                    .unsupported("the tools of an MCP server are not in the request"));
+            }
             self.items.push(Entry::Tool(tool.to_string()));
         }
+        Ok(())
     }
 
     pub(crate) fn image_base64(
