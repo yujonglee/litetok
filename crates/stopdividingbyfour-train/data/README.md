@@ -2,7 +2,7 @@
 
 | Path | Contents |
 | --- | --- |
-| `corpus/*.jsonl` | The frozen corpus, one file per language or kind of text: `english`, `korean`, `japanese`, `chinese`, `arabic`, `russian`, `python`, `javascript`, `json`, `prompts`. |
+| `corpus/*.jsonl` | The frozen corpus, one file per language or kind of text, listed in [`groups.py`](../scripts/groups.py). |
 | `fixtures.jsonl` | The original handwritten samples, added to the corpus after it is read. |
 | `labels/<tokenizer_id>.json` | Exact raw-text counts for one measured tokenizer ID across all splits. |
 
@@ -26,6 +26,7 @@ A group is one file in `corpus/` with one `domain`, such as a language or a kind
    mise exec -- pnpm nx run stopdividingbyfour-train:evaluate --all
    mise exec -- pnpm nx run stopdividingbyfour-train:train --all
    ```
+   English, code and prompts count more than other groups in the fit. To weigh a group differently, edit `importance` in [`training.rs`](../src/training.rs).
 4. Rebuild the raw-text labels as described below.
 
 Models fitted from provider request counts only use samples listed in their `counts.json`, so a new group has no effect on them until its samples are counted.

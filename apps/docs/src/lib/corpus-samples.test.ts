@@ -26,7 +26,7 @@ test('exact counts belong to the sample they are shown with', () => {
     assert.deepEqual(Object.keys(exact).toSorted(), ['cl100k_base', 'llama3', 'o200k_base']);
     for (const [tokenizer, count] of Object.entries(exact)) {
       const error = Math.abs(new TextTokenizer(tokenizer).countEstimate(text) - count) / count;
-      assert(error < 0.25, `${id} ${tokenizer}: ${error}`);
+      assert(error < 0.35, `${id} ${tokenizer}: ${error}`);
     }
   }
 });

@@ -1,7 +1,7 @@
 ---
 layout: ../layouts/Notebook.astro
 title: stopdividingbyfour
-description: Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
+description: Estimate token counts from UTF-8 text with 92 bytes per tokenizer.
 ---
 
 import { byteLimit, fileSize, number } from '@stopdividingbyfour/notebook-core/format';
@@ -54,7 +54,7 @@ Most servers only need a token budget—for routing, rate limiting, prompt trimm
 - **Closed-source tokenizers** (Claude, newer OpenAI models): no local vocabulary, so exact counts mean a network round-trip.
 - **Local BPE tokenizers**: burn CPU, spike p99 latency, and drag megabytes of vocabulary tables into memory and package bundles.
 - **`len(text) / 4`**: fast, but wrong—drifts sharply on code, punctuation, and non-ASCII text.
-- **stopdividingbyfour**: one UTF-8 scan, 26 features, and **104 bytes** of weights per tokenizer. No network call, no vocabulary, no lookup table.
+- **stopdividingbyfour**: one UTF-8 scan, 23 features, and **92 bytes** of weights per tokenizer. No network call, no vocabulary, and one shared 1 KB table.
 
 </ProseCell>
 
@@ -128,9 +128,9 @@ table({
 
 ## How it works
 
-### One scan, 26 features, 104 bytes
+### One scan, 23 features, 92 bytes
 
-- **Runtime**: one UTF-8 scan extracts a feature vector $\phi(s) \in \mathbb{R}^{26}$—an intercept ($\phi_0 = 1$), 17 character and script counts, and 8 run/transition counts—then takes a single dot product with the tokenizer's 26 `f32` weights $\mathbf{w} \in \mathbb{R}^{26}$ ($26 \times 4 = 104\text{ B}$).
+- **Runtime**: one UTF-8 scan extracts a feature vector $\phi(s) \in \mathbb{R}^{23}$—an intercept ($\phi_0 = 1$), 17 character and script counts, 4 run/transition counts, and a score for how unusual the text's letter pairs are in English—then takes a single dot product with the tokenizer's 23 `f32` weights $\mathbf{w} \in \mathbb{R}^{23}$ ($23 \times 4 = 92\text{ B}$).
 
 $$
 \hat{y}(s) = \begin{cases} 0 & s = \varepsilon \\ \operatorname{clamp}\!\left(\left\lfloor \mathbf{w}^\top \phi(s) + \tfrac{1}{2} \right\rfloor,\, 1,\, 2^{31}-1\right) & s \neq \varepsilon \end{cases}
@@ -146,7 +146,7 @@ $$
 
 ### What the scan counts
 
-Characters alone miss how text splits into tokens, so the scan also counts patterns between neighbors: where words start, where scripts change, and how digits group.
+Characters alone miss how text splits into tokens, so the scan also counts patterns between neighbors: where spaces and punctuation start, where case changes, and how digits group. It also adds up how unusual each pair of neighboring letters is in English, because words in other Latin-script languages usually split into more tokens.
 
 </ProseCell>
 
@@ -168,10 +168,10 @@ The exact tokenizer is only needed offline. Its counts train the weights, and on
 
 <ProseCell id="training-math">
 
-Exact tokenizers label a multilingual training corpus with true counts $y_i$. Because the model is linear with 26 weights, stopdividingbyfour minimizes training MAPE directly—no gradient descent or ML framework:
+Exact tokenizers label a multilingual training corpus with true counts $y_i$. Because the model is linear with 23 weights, stopdividingbyfour minimizes training MAPE directly—no gradient descent or ML framework:
 
 $$
-\min_{\mathbf{w} \in \mathbb{R}^{26}} \sum_{i=1}^{n} \frac{|y_i - \mathbf{x}_i^\top \mathbf{w}|}{s_i}, \qquad s_i = \max(1, y_i)
+\min_{\mathbf{w} \in \mathbb{R}^{23}} \sum_{i=1}^{n} \frac{|y_i - \mathbf{x}_i^\top \mathbf{w}|}{s_i}, \qquad s_i = \max(1, y_i)
 $$
 
 The trainer solves this deterministically via $60$ rounds of Iteratively Reweighted Least Squares (IRLS). Each step updates sample weights with a $5\%$ residual floor and solves a column-RMS-scaled weighted ridge system ($\lambda = 0.01$, intercept $w_0$ unpenalized):
@@ -181,10 +181,10 @@ $$
 $$
 
 $$
-\mathbf{w}^{(t)} = \arg\min_{\mathbf{w} \in \mathbb{R}^{26}} \sum_{i=1}^{n} \alpha_i^{(t)} \bigl(y_i - \mathbf{x}_i^\top \mathbf{w}\bigr)^2 + \lambda \sum_{j=1}^{25} \bigl(\sigma_j^{(t)} w_j\bigr)^2
+\mathbf{w}^{(t)} = \arg\min_{\mathbf{w} \in \mathbb{R}^{23}} \sum_{i=1}^{n} \alpha_i^{(t)} \bigl(y_i - \mathbf{x}_i^\top \mathbf{w}\bigr)^2 + \lambda \sum_{j=1}^{22} \bigl(\sigma_j^{(t)} w_j\bigr)^2
 $$
 
-where $\sigma_j^{(t)} = \sqrt{\sum_i \alpha_i^{(t)} x_{ij}^2 \big/ \sum_i \alpha_i^{(t)}}$ is the weighted RMS of feature $j$. Each round is an exact $26 \times 26$ linear solve; the fitted weights are stored as `f32` ($104\text{ B}$).
+where $\sigma_j^{(t)} = \sqrt{\sum_i \alpha_i^{(t)} x_{ij}^2 \big/ \sum_i \alpha_i^{(t)}}$ is the weighted RMS of feature $j$. Each round is an exact $23 \times 23$ linear solve; the fitted weights are stored as `f32` ($92\text{ B}$).
 
 </ProseCell>
 
@@ -248,7 +248,7 @@ table({
 
 ### Text is estimated. Images and audio are calculated.
 
-Media has no text to scan, so the 26 features and `len / 4` do not apply. Providers publish a rule for each model, and stopdividingbyfour runs it locally from the image size or audio length.
+Media has no text to scan, so the 23 features and `len / 4` do not apply. Providers publish a rule for each model, and stopdividingbyfour runs it locally from the image size or audio length.
 
 - **Images**: pixels and detail level set the cost, not file size. [OpenAI](https://developers.openai.com/api/docs/guides/images-vision#calculating-costs) and [Claude](https://platform.claude.com/docs/en/build-with-claude/vision#evaluate-image-size) count tiles or patches. [Gemini 3](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts) charges about the same for any size.
 - **Limits**: these counts follow the published rules and are not checked against billed usage. OpenAI says rounding can move a bill by one token.
@@ -413,9 +413,9 @@ display(
 
 ## Size
 
-### <span id="104-bytes-per-tokenizer">Model weights (104 bytes per tokenizer)</span>
+### <span id="104-bytes-per-tokenizer">Model weights (92 bytes per tokenizer)</span>
 
-- **Per model**: 26 uncompressed float weights, no shared lookup table.
+- **Per model**: 23 uncompressed float weights. All models share one 1 KB table of English letter pairs.
 - **Total**: all {modelSizes.length} bundled models take **{number(totalModelBytes)} B** (runtime code and binary overhead excluded).
 
 </ProseCell>

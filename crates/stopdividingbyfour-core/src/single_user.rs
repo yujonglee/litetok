@@ -109,8 +109,9 @@ impl JointEstimate<'_> {
         round(f64::from(self.features.dot(self.weights)))
     }
 
-    /// Tokens for the request's framing alone: the intercept.
+    /// Tokens for the request's framing alone: the whole tokens of the intercept. Its fraction
+    /// counts toward the text, so that rounding it up cannot leave a short text with none.
     pub fn framing(&self) -> usize {
-        round(f64::from(self.weights[0]))
+        (self.weights[0] as usize).max(1)
     }
 }

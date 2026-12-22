@@ -110,7 +110,7 @@ image rules still need a release.
 | Feature | Adds |
 |---|---|
 | `std` (default) | The standard library. Without it the crate is `no_std` and needs `alloc`; `exact`, `providers`, `fetch`, `pyo3` and `napi` turn it on |
-| `estimate` (default) | `count_estimate`, `prefix` and the estimator weights, 104 bytes per tokenizer |
+| `estimate` (default) | `count_estimate`, `prefix` and the estimator weights, 92 bytes per tokenizer |
 | `exact` | `encode` and `count_exact`, through `tiktoken-rs` for now |
 | `all-tokenizers` (default) | every tokenizer in the registry |
 | `cl100k_base`, `o200k_base`, `llama3`, `claude-4.7-5.x` | that tokenizer alone, when `all-tokenizers` is off |

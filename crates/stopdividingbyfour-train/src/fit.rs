@@ -88,22 +88,29 @@ pub const STEPS: usize = 60;
 
 /// Residuals are floored at 5% of the label to keep the weights bounded.
 pub fn fit(xs: &Array2<f64>, ys: &Array1<f64>) -> Array1<f64> {
+    fit_weighted(xs, ys, &Array1::ones(ys.len()))
+}
+
+/// [`fit`] with each row's error counted `importance` times.
+pub fn fit_weighted(xs: &Array2<f64>, ys: &Array1<f64>, importance: &Array1<f64>) -> Array1<f64> {
     assert_eq!(xs.nrows(), ys.len());
+    assert_eq!(xs.nrows(), importance.len());
     // Only the leading intercept is free. A small dataset may have other constant columns.
     let free = Array1::from_shape_fn(xs.ncols(), |i| {
         i == 0 && xs.column(0).iter().all(|&v| v == 1.0)
     });
     let scale = ys.mapv(|y| y.max(1.0));
-    let mut weights = scale.mapv(|s| 1.0 / (s * s));
+    let mut weights = importance / &scale.mapv(|s| s * s);
     let mut coeffs = weighted_ridge(xs, ys, &weights, &free);
     for _ in 0..STEPS {
         Zip::from(&mut weights)
             .and(xs.rows())
             .and(ys)
             .and(&scale)
-            .for_each(|w, x, &y, &s| {
+            .and(importance)
+            .for_each(|w, x, &y, &s, &n| {
                 let prediction: f64 = x.iter().zip(&coeffs).map(|(a, b)| a * b).sum();
-                *w = 1.0 / (s * (y - prediction).abs().max(0.05 * s));
+                *w = n / (s * (y - prediction).abs().max(0.05 * s));
             });
         coeffs = weighted_ridge(xs, ys, &weights, &free);
     }
@@ -116,6 +123,21 @@ mod tests {
     use rstest::{fixture, rstest};
 
     use super::*;
+
+    #[rstest]
+    fn importance_repeats_a_row() {
+        let xs = array![[1.0, 1.0], [1.0, 2.0], [1.0, 4.0], [1.0, 4.0]];
+        let ys = array![2.0, 5.0, 6.0, 6.0];
+        let repeated = fit(&xs, &ys);
+        let weighted = fit_weighted(
+            &xs.slice(s![..3, ..]).to_owned(),
+            &ys.slice(s![..3]).to_owned(),
+            &array![1.0, 1.0, 2.0],
+        );
+        for (a, b) in repeated.iter().zip(&weighted) {
+            assert!((a - b).abs() < 1e-9, "{a} != {b}");
+        }
+    }
 
     #[fixture]
     fn linear_samples() -> (Array2<f64>, Array1<f64>) {

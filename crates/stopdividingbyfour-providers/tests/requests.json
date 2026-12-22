@@ -33,7 +33,7 @@
         {"role": "user", "content": [{"type": "text", "text": "Hi"}, {"type": "text", "text": ""}]}
       ]
     },
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
   },
   {
     "api": "messages",
@@ -59,7 +59,7 @@
       "tools": [{"name": "f", "input_schema": {"type": "object"}}],
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 294, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 294, "calibrated": false}
   },
   {
     "api": "messages",
@@ -69,7 +69,7 @@
       "system": "Be brief.",
       "messages": [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}]
     },
-    "estimate": {"text": 7, "image": 0, "audio": 0, "overhead": 17, "calibrated": false}
+    "estimate": {"text": 6, "image": 0, "audio": 0, "overhead": 17, "calibrated": false}
   },
   {
     "api": "messages",
@@ -79,7 +79,7 @@
       "system": "Be brief.",
       "messages": [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}]
     },
-    "estimate": {"text": 7, "image": 0, "audio": 0, "overhead": 9, "calibrated": false}
+    "estimate": {"text": 6, "image": 0, "audio": 0, "overhead": 9, "calibrated": false}
   },
   {
     "api": "messages",
@@ -90,7 +90,7 @@
       "tool_choice": {"type": "any"},
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 815, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 815, "calibrated": false}
   },
   {
     "api": "messages",
@@ -101,7 +101,7 @@
       "tool_choice": {"type": "tool", "name": "f"},
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 817, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 817, "calibrated": false}
   },
   {
     "api": "messages",
@@ -112,7 +112,7 @@
       "tool_choice": {"type": "none"},
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 686, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 686, "calibrated": false}
   },
   {
     "api": "messages",
@@ -123,7 +123,7 @@
       "tool_choice": {"type": "auto", "disable_parallel_tool_use": true},
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 415, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 415, "calibrated": false}
   },
   {
     "api": "messages",
@@ -134,7 +134,7 @@
       "tool_choice": {"type": "any", "disable_parallel_tool_use": true},
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 815, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 815, "calibrated": false}
   },
   {
     "api": "messages",
@@ -145,7 +145,7 @@
       "tool_choice": "any",
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 686, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 686, "calibrated": false}
   },
   {
     "api": "messages",
@@ -155,7 +155,7 @@
       "tool_choice": {"type": "any"},
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 11, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 11, "calibrated": false}
   },
   {
     "api": "messages",
@@ -165,7 +165,7 @@
       "tools": [],
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 11, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 11, "calibrated": false}
   },
   {
     "api": "messages",
@@ -184,7 +184,7 @@
         ]}
       ]
     },
-    "estimate": {"text": 56, "image": 0, "audio": 0, "overhead": 934, "calibrated": false}
+    "estimate": {"text": 49, "image": 0, "audio": 0, "overhead": 934, "calibrated": false}
   },
   {
     "api": "messages",
@@ -194,7 +194,7 @@
       "thinking": {"type": "adaptive"},
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
   },
   {
     "api": "messages",
@@ -204,7 +204,7 @@
       "output_config": {"effort": "low"},
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
   },
   {
     "api": "messages",
@@ -217,7 +217,7 @@
       "output_config": null,
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": true}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": true}
   },
   {
     "api": "messages",
@@ -279,7 +279,7 @@
         }
       ]
     },
-    "estimate": {"text": 90, "image": 2, "audio": 0, "overhead": 353, "calibrated": false}
+    "estimate": {"text": 76, "image": 2, "audio": 0, "overhead": 353, "calibrated": false}
   },
   {
     "api": "messages",
@@ -291,7 +291,7 @@
         {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t"}]}
       ]
     },
-    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 34, "calibrated": false}
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 34, "calibrated": false}
   },
   {
     "api": "messages",
@@ -347,7 +347,7 @@
         {"role": "assistant", "content": [{"type": "refusal", "refusal": "No."}], "refusal": "No."}
       ]
     },
-    "estimate": {"text": 70, "image": 85, "audio": 0, "overhead": 22, "calibrated": false}
+    "estimate": {"text": 73, "image": 85, "audio": 0, "overhead": 22, "calibrated": false}
   },
   {
     "api": "chat_completions",
@@ -422,7 +422,7 @@
     "api": "responses",
     "name": "text input",
     "body": {"model": "gpt-4o", "instructions": "Be brief.", "input": "Hi there"},
-    "estimate": {"text": 7, "image": 0, "audio": 0, "overhead": 9, "calibrated": false}
+    "estimate": {"text": 8, "image": 0, "audio": 0, "overhead": 9, "calibrated": false}
   },
   {
     "api": "responses",
@@ -492,7 +492,7 @@
         }
       ]
     },
-    "estimate": {"text": 58, "image": 255, "audio": 0, "overhead": 21, "calibrated": false}
+    "estimate": {"text": 61, "image": 255, "audio": 0, "overhead": 21, "calibrated": false}
   },
   {
     "api": "messages",
@@ -1041,7 +1041,7 @@
       "input": "Hi",
       "tools": [{"enum": [0.000001, 0.0000015, 1e-7, 1e16, 123456789012345680000, 1e20, 1e21, 1.0, -0.0]}]
     },
-    "estimate": {"text": 45, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
+    "estimate": {"text": 43, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
   },
   {
     "api": "messages",
@@ -1050,7 +1050,7 @@
       "model": "claude-sonnet-5-5",
       "messages": [{"role": "assistant", "content": [{"type": "tool_use", "name": "f", "input": {"n": [0.000001, 0.0000015, 1e-7, 1e16, 123456789012345680000, 1e20, 1e21, 1.0, -0.0]}}]}]
     },
-    "estimate": {"text": 43, "image": 0, "audio": 0, "overhead": 47, "calibrated": false}
+    "estimate": {"text": 53, "image": 0, "audio": 0, "overhead": 47, "calibrated": false}
   },
   {
     "api": "responses",
@@ -1060,7 +1060,7 @@
       "input": "Hi",
       "tools": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
     },
-    "estimate": {"text": 3, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
+    "estimate": {"text": 5, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
   },
   {
     "api": "responses",
