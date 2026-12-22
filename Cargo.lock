@@ -2621,6 +2621,9 @@ version = "0.0.1"
 dependencies = [
  "cbindgen",
  "rstest",
+ "serde",
+ "serde_json",
+ "stopdividingbyfour-providers",
  "stopdividingbyfour-runtime",
 ]
 

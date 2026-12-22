@@ -34,7 +34,10 @@ fn an_alias_of_a_custom_handle_inherits_its_effective_frame() {
     let alias = CustomModel::from_base("alias", base).unwrap();
     assert_eq!(alias.try_estimate_bytes(b"Hello world").unwrap(), 22);
     let bound = Model::from_spec(alias.id(), &alias.spec().unwrap()).unwrap();
-    assert_eq!(bound.estimate_single_user(b"Hello world").unwrap(), 22);
+    let estimate = bound
+        .estimate_request(Items(&[USER, text("Hello world")]))
+        .unwrap();
+    assert_eq!(estimate.total(), 22);
 }
 
 #[test]
@@ -279,13 +282,21 @@ fn private_aliases_are_uncalibrated_and_lookup_errors_stop_resolution() {
     assert!(!estimate.calibrated);
     assert_eq!(
         estimate.total(),
-        alias.estimate_single_user(b"hello").unwrap()
+        request_model(CLAUDE)
+            .unwrap()
+            .try_estimate_bytes(b"hello")
+            .unwrap()
     );
     assert!(
         matches!(Model::from_registry("gpt-4o", &registry), Err(ResolveError::Lookup(err)) if err.kind() == std::io::ErrorKind::TimedOut)
     );
     let opus = Model::from_registry("claude-opus-4-7", &registry).unwrap();
-    assert_eq!(opus.estimate_single_user(b"hello").unwrap(), 13);
+    assert_eq!(
+        opus.estimate_request(Items(&[USER, text("hello")]))
+            .unwrap()
+            .total(),
+        13
+    );
 }
 
 #[test]

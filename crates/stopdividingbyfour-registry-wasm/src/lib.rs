@@ -59,11 +59,6 @@ impl Session {
                 return Ok(json!(version));
             }
             1 => return Ok(json!(self.estimator.count_estimate(first, &self.second)?)),
-            2 => {
-                return Ok(json!(self
-                    .estimator
-                    .estimate_single_user(first, &self.second)?))
-            }
             3 => self.estimator.estimate_messages(first)?,
             4 => self.estimator.estimate_chat_completions(first)?,
             5 => self.estimator.estimate_responses(first)?,

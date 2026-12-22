@@ -33,8 +33,8 @@ test('generated estimates agree across WASM, native, strings, bytes and forked p
   assert.deepEqual(wasm.tokenizers(), native.tokenizers())
   assert.deepEqual(wasm.requestModels(), native.requestModels())
   const tokenizers = native.tokenizers().map((name) => [new native.TextTokenizer(name), new wasm.TextTokenizer(name)])
-  const models = native.requestModels()
-  assert.ok(tokenizers.length > 0 && models.length > 0)
+  const models = ['gpt-4o', 'Qwen/Qwen3-8B', 'gemini-3.8-flash']
+  assert.ok(tokenizers.length > 0)
   let index = 0
   for (const [text, suffix] of cases()) {
     const encoded = encoder.encode(text)
@@ -60,17 +60,12 @@ test('generated estimates agree across WASM, native, strings, bytes and forked p
     }
     for (const model of models) {
       const context = `case ${index}, ${model}`
-      if (suffix.length) {
-        const estimate = native.estimateSingleUser(model, suffix)
-        assert.ok(Number.isSafeInteger(estimate) && estimate > 0, context)
-        assert.equal(wasm.estimateSingleUser(model, suffix), estimate, context)
-      }
-      if (!text) continue
-      const count = native.estimateSingleUser(model, encoded)
-      assert.ok(Number.isSafeInteger(count) && count > 0, context)
-      assert.equal(native.estimateSingleUser(model, text), count, context)
-      assert.equal(wasm.estimateSingleUser(model, text), count, context)
-      assert.equal(wasm.estimateSingleUser(model, encoded), count, context)
+      const result = native.estimateText(model, encoded)
+      assert.ok(Number.isSafeInteger(result.count) && (text ? result.count > 0 : result.count === 0), context)
+      assert.deepEqual(native.estimateText(model, text), result, context)
+      assert.deepEqual(wasm.estimateText(model, text), result, context)
+      assert.deepEqual(wasm.estimateText(model, encoded), result, context)
+      assert.deepEqual(wasm.estimateText(model, suffix), native.estimateText(model, suffix), context)
     }
     index++
   }

@@ -32,7 +32,7 @@ estimate.calibrated  # False when the estimator was not measured on this model a
 
 The model comes from the body. Content whose tokens cannot be known from the body, such as an image URL, raises a `ValueError` naming its place.
 
-Use `stopdividingbyfour.request_models()` to list provider models. For a single nonempty Claude user message with default settings, call `stopdividingbyfour.estimate_single_user("claude-sonnet-5-5", "Summarize this paragraph.")`. The result includes message overhead.
+Use `stopdividingbyfour.request_models()` to list provider models. For a single Claude message, pass one user entry in `messages`. The result includes message overhead in `.total`.
 
 ### Custom models
 
@@ -45,7 +45,7 @@ estimator = stopdividingbyfour.Estimator(
 estimator.estimate_messages({**body, "model": "claude-next"})
 ```
 
-`base` is a model in `request_models()`. It supplies the text and image counts, and every `framing` value you leave out. Leave `base` out to correct a built-in model, such as `claude-mythos-5`. The estimator has the same estimate functions as the package, and its models do not affect anything outside it. `calibrated` is always `False` for a custom model. Each value is an integer from 0 to 65535:
+`base` is a model in `request_models()`. It supplies the text and image counts, and every `framing` value you leave out. Leave `base` out to correct a built-in model, such as `claude-mythos-5`. The estimator supports all three request methods and keeps its custom models local to that instance. `calibrated` is always `False` for a custom model. Each value is an integer from 0 to 65535:
 
 | Field | Tokens added |
 |---|---|

@@ -41,21 +41,13 @@ for (const [target, api] of Object.entries({ wasm, native })) {
 
   test(`${target}: single user messages use the custom framing`, () => {
     const estimator = new api.Estimator({ models: [{ id: 'claude-next', base, framing: { reply: 106 } }] })
-    for (const text of ['Hi', 'a'.repeat(1000), '안녕 🐾', new Uint8Array([72, 105])]) {
-      const expected = api.estimateSingleUser(base, text)
-      assert.equal(estimator.estimateSingleUser('claude-next', text), expected + 100)
-      assert.equal(estimator.estimateSingleUser(base, text), expected)
+    const message = (model, content) => ({ model, messages: [{ role: 'user', content }] })
+    for (const text of ['Hi', 'a'.repeat(1000), '안녕 🐾']) {
+      const expected = api.estimateMessages(message(base, text)).total
+      assert.equal(estimator.estimateMessages(message('claude-next', text)).total, expected + 100)
+      assert.equal(estimator.estimateMessages(message(base, text)).total, expected)
     }
-    const invalid = { code: 'InvalidArg' }
-    for (const text of ['', new Uint8Array()]) {
-      assert.throws(() => estimator.estimateSingleUser('claude-next', text), {
-        ...invalid,
-        message: 'expected a nonempty user message',
-      })
-    }
-    assert.throws(() => estimator.estimateSingleUser('claude-other', 'Hi'), invalid)
-    assert.throws(() => estimator.estimateSingleUser('claude-next', undefined))
-    assert.throws(() => estimator.estimateSingleUser('claude-next', { length: 2 }))
+    assert.throws(() => estimator.estimateMessages(message('claude-other', 'Hi')), { code: 'InvalidArg' })
   })
 
   test(`${target}: custom models stay in their estimator`, () => {

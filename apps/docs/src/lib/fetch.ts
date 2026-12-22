@@ -1,5 +1,6 @@
 import { mockFetch, type Handler } from '@stopdividingbyfour/notebook-core';
-import { estimateSingleUser, TextTokenizer } from 'stopdividingbyfour/wasm';
+import { requestModels, TextTokenizer } from 'stopdividingbyfour/wasm';
+import { messageTokens } from './estimate-with.ts';
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -31,7 +32,7 @@ function singleUser(
   return content === undefined ? undefined : { model: body.model, text: content };
 }
 
-// stopdividingbyfour estimates one user text message, so the endpoint answers that request shape alone.
+// The notebook mocks only the single user message shown in the examples.
 function countTokens(endpoint: Endpoint): Handler {
   const invalid = (message: string) => Response.json(endpoint.failed(message), { status: 400 });
   return async (request) => {
@@ -53,7 +54,10 @@ export const fetch = mockFetch({
   'POST https://api.anthropic.com/v1/messages/count_tokens': countTokens({
     field: 'messages',
     text: loneUserText,
-    count: estimateSingleUser,
+    count: (model, text) => {
+      if (!requestModels().includes(model)) throw new Error(`Unsupported Claude model: ${model}`);
+      return messageTokens(model, text);
+    },
     counted: (inputTokens) => ({ input_tokens: inputTokens }),
     failed: (message) => ({ type: 'error', error: { type: 'invalid_request_error', message } }),
   }),

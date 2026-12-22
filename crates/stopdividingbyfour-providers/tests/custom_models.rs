@@ -83,14 +83,13 @@ fn a_copy_of_a_built_in_model_counts_like_it() {
         let estimator = Estimator::builder().model(copy).build().unwrap();
         for text in ["Hi", "Hello, Claude", "안녕 🐾", " "] {
             let expected = model.try_estimate_bytes(text.as_bytes()).unwrap();
-            assert_eq!(estimator.estimate_single_user("copy", text), Ok(expected));
-            assert_eq!(estimator.estimate_single_user(id, text), Ok(expected));
-            let body = json!({"model": "copy", "messages": [{"role": "user", "content": text}]});
-            let estimate = estimator.estimate_messages(&body.to_string()).unwrap();
-            assert_eq!(estimate.total(), expected);
-            assert!(!estimate.calibrated);
+            for name in ["copy", id] {
+                let body = json!({"model": name, "messages": [{"role": "user", "content": text}]});
+                let estimate = estimator.estimate_messages(&body.to_string()).unwrap();
+                assert_eq!(estimate.total(), expected);
+                assert_eq!(estimate.calibrated, name == id && model.is_measured());
+            }
         }
-        assert!(estimator.estimate_single_user("copy", "").is_err());
     }
 }
 

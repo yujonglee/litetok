@@ -40,7 +40,7 @@ enum StopDividingByFourStatus
    */
   STOP_DIVIDING_BY_FOUR_STATUS_EMPTY_MESSAGE = -5,
   /**
-   * Exact encoding received bytes that are not valid UTF-8.
+   * An input requiring UTF-8 received invalid bytes.
    */
   STOP_DIVIDING_BY_FOUR_STATUS_INVALID_UTF8 = -6,
   /**
@@ -79,6 +79,10 @@ enum StopDividingByFourStatus
    * Image header bytes ended before the dimensions.
    */
   STOP_DIVIDING_BY_FOUR_STATUS_TRUNCATED_IMAGE = -15,
+  /**
+   * The request body is malformed or contains unsupported content.
+   */
+  STOP_DIVIDING_BY_FOUR_STATUS_INVALID_REQUEST = -16,
 };
 #ifndef __cplusplus
 #if __STDC_VERSION__ >= 202311L
@@ -87,6 +91,63 @@ typedef enum StopDividingByFourStatus StopDividingByFourStatus;
 typedef int32_t StopDividingByFourStatus;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
+
+#if defined(STOPDIVIDINGBYFOUR_ESTIMATE)
+/**
+ * Why a raw-text estimate used substitute weights.
+ */
+enum StopDividingByFourTextFallback
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : int32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+#if defined(STOPDIVIDINGBYFOUR_ESTIMATE)
+  STOP_DIVIDING_BY_FOUR_TEXT_FALLBACK_NONE = 0,
+#endif
+#if defined(STOPDIVIDINGBYFOUR_ESTIMATE)
+  STOP_DIVIDING_BY_FOUR_TEXT_FALLBACK_NO_ESTIMATOR = 1,
+#endif
+#if defined(STOPDIVIDINGBYFOUR_ESTIMATE)
+  STOP_DIVIDING_BY_FOUR_TEXT_FALLBACK_UNKNOWN_MODEL = 2,
+#endif
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum StopDividingByFourTextFallback StopDividingByFourTextFallback;
+#else
+typedef int32_t StopDividingByFourTextFallback;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+#endif
+
+#if defined(STOPDIVIDINGBYFOUR_ESTIMATE)
+/**
+ * Raw text without message overhead. The estimator ID is a static UTF-8 slice.
+ */
+typedef struct StopDividingByFourTextEstimate {
+  size_t count;
+  const uint8_t *estimator;
+  size_t estimator_len;
+  StopDividingByFourTextFallback fallback;
+} StopDividingByFourTextEstimate;
+#endif
+
+#if defined(STOPDIVIDINGBYFOUR_ESTIMATE)
+/**
+ * Estimated input tokens for a provider request, including framing.
+ */
+typedef struct StopDividingByFourRequestEstimate {
+  size_t total;
+  size_t text;
+  size_t image;
+  size_t audio;
+  size_t overhead;
+  /**
+   * True for a model and request shape measured during training.
+   */
+  bool calibrated;
+} StopDividingByFourRequestEstimate;
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -326,34 +387,60 @@ StopDividingByFourStatus stopdividingbyfour_count_estimate(size_t tokenizer,
 
 #if defined(STOPDIVIDINGBYFOUR_ESTIMATE)
 /**
- * Estimates total input tokens for one nonempty user message using the request model at `model`.
+ * Estimate raw text with a local fallback for unmapped models or unavailable weights.
  *
  * # Safety
  *
- * - `text` must be valid for `text_len` bytes when `text_len > 0`.
- * - `out_tokens` must be non-null and writable.
+ * `model` and `text` must be readable for their respective lengths. `out` must be
+ * non-null, aligned and writable. Only a successful call writes the result.
  */
-StopDividingByFourStatus stopdividingbyfour_estimate_single_user(size_t model,
-                                                                 const uint8_t *text,
-                                                                 size_t text_len,
-                                                                 size_t *out_tokens);
+StopDividingByFourStatus stopdividingbyfour_estimate_text(const uint8_t *model,
+                                                          size_t model_len,
+                                                          const uint8_t *text,
+                                                          size_t text_len,
+                                                          struct StopDividingByFourTextEstimate *out);
 #endif
 
 #if defined(STOPDIVIDINGBYFOUR_ESTIMATE)
 /**
- * Estimates total input tokens for one nonempty user message by provider model ID.
+ * Estimate the input tokens of an Anthropic Messages JSON request.
  *
  * # Safety
  *
- * - `model` must be valid for `model_len` bytes when `model_len > 0`.
- * - `text` must be valid for `text_len` bytes when `text_len > 0`.
- * - `out_tokens` must be non-null and writable.
+ * `body` must be readable for `len` bytes. `out` must be non-null, aligned and
+ * writable. Only a successful call writes the result.
  */
-StopDividingByFourStatus stopdividingbyfour_estimate_single_user_by_name(const uint8_t *model,
-                                                                         size_t model_len,
-                                                                         const uint8_t *text,
-                                                                         size_t text_len,
-                                                                         size_t *out_tokens);
+StopDividingByFourStatus stopdividingbyfour_estimate_messages(const uint8_t *body,
+                                                              size_t len,
+                                                              struct StopDividingByFourRequestEstimate *out);
+#endif
+
+#if defined(STOPDIVIDINGBYFOUR_ESTIMATE)
+/**
+ * Estimate the input tokens of an OpenAI Chat Completions JSON request.
+ *
+ * # Safety
+ *
+ * `body` must be readable for `len` bytes. `out` must be non-null, aligned and
+ * writable. Only a successful call writes the result.
+ */
+StopDividingByFourStatus stopdividingbyfour_estimate_chat_completions(const uint8_t *body,
+                                                                      size_t len,
+                                                                      struct StopDividingByFourRequestEstimate *out);
+#endif
+
+#if defined(STOPDIVIDINGBYFOUR_ESTIMATE)
+/**
+ * Estimate the input tokens of an OpenAI Responses JSON request.
+ *
+ * # Safety
+ *
+ * `body` must be readable for `len` bytes. `out` must be non-null, aligned and
+ * writable. Only a successful call writes the result.
+ */
+StopDividingByFourStatus stopdividingbyfour_estimate_responses(const uint8_t *body,
+                                                               size_t len,
+                                                               struct StopDividingByFourRequestEstimate *out);
 #endif
 
 #if defined(STOPDIVIDINGBYFOUR_ESTIMATE)

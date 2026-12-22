@@ -111,18 +111,6 @@ impl Estimator {
         self.estimate::<Responses>(json)
     }
 
-    /// Estimates the input tokens of one nonempty user message. Invalid UTF-8 is counted byte by
-    /// byte.
-    pub fn estimate_single_user(
-        &self,
-        model: &str,
-        text: impl AsRef<[u8]>,
-    ) -> binding::Result<usize> {
-        self.model(model)
-            .map_err(|_| binding::Error::UnknownModel(model.into()))?
-            .estimate_single_user(text.as_ref())
-    }
-
     /// Local overrides take precedence. Only a lookup miss delegates to the
     /// bundled catalog. A known model retains all of its capability restrictions.
     pub fn model(&self, id: &str) -> stopdividingbyfour_runtime::Result<Model> {

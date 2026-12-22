@@ -25,9 +25,12 @@ mod exact;
 
 #[cfg(feature = "estimate")]
 pub use estimate::{
-    stopdividingbyfour_count_estimate, stopdividingbyfour_estimate_single_user,
-    stopdividingbyfour_estimate_single_user_by_name, stopdividingbyfour_request_model_count,
+    stopdividingbyfour_count_estimate, stopdividingbyfour_estimate_chat_completions,
+    stopdividingbyfour_estimate_messages, stopdividingbyfour_estimate_responses,
+    stopdividingbyfour_estimate_text, stopdividingbyfour_request_model_count,
     stopdividingbyfour_request_model_find, stopdividingbyfour_request_model_name,
+    StopDividingByFourRequestEstimate, StopDividingByFourTextEstimate,
+    StopDividingByFourTextFallback,
 };
 #[cfg(feature = "exact")]
 pub use exact::{stopdividingbyfour_count_exact, stopdividingbyfour_encode};
