@@ -1,7 +1,7 @@
 use stopdividingbyfour_runtime::{
     binding, image_dimensions as sniff_image_dimensions, request_estimators, Audio, AudioCounter,
     AudioInput, BundledCatalog, EstimateError, Image, ImageCounter, ImageDetail, ImageFormat,
-    ImageInput, ModelId, ModelResolver, PrefixEstimate, Text, TextTokenizer,
+    ImageInput, ModelId, ModelResolver, PrefixEstimate, SniffError, Text, TextTokenizer,
 };
 
 /// A text longer than `i32::MAX` bytes.
@@ -14,8 +14,10 @@ const UNSUPPORTED: i32 = -3;
 const INVALID_DIMENSIONS: i32 = -4;
 /// Image detail code was not recognized.
 const INVALID_DETAIL: i32 = -5;
-/// Image header bytes were unrecognized, truncated, or malformed.
+/// Image header bytes were unrecognized or malformed.
 const INVALID_IMAGE: i32 = -6;
+/// Image header bytes were truncated before dimensions could be read.
+const TRUNCATED: i32 = -7;
 
 // The host keeps a checkpoint as its bytes, at the start of memory it grew, and copies them back
 // in before each call.
@@ -239,7 +241,8 @@ pub unsafe extern "C" fn image_dimensions(
                 ImageFormat::Gif => 3,
             }
         }
-        Err(_) => INVALID_IMAGE,
+        Err(SniffError::Truncated) => TRUNCATED,
+        Err(SniffError::UnknownFormat | SniffError::InvalidHeader) => INVALID_IMAGE,
     }
 }
 

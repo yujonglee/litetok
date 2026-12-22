@@ -80,30 +80,24 @@ impl core::error::Error for SniffError {}
 /// Reads `(width, height)` and format from PNG, JPEG, WebP, or GIF header bytes without decoding
 /// pixel data.
 pub fn image_dimensions(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
-    if bytes.len() >= 8 && &bytes[..8] == b"\x89PNG\r\n\x1a\n" {
-        return parse_png(bytes);
+    match *bytes.first().ok_or(SniffError::UnknownFormat)? {
+        0x89 if bytes.get(..8) == Some(b"\x89PNG\r\n\x1a\n") => parse_png(bytes),
+        0xFF if bytes.get(1) == Some(&0xD8) => parse_jpeg(bytes),
+        b'R' if bytes.get(..4) == Some(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") => {
+            parse_webp(bytes)
+        }
+        b'G' if matches!(bytes.get(..6), Some(b"GIF87a" | b"GIF89a")) => parse_gif(bytes),
+        _ => Err(SniffError::UnknownFormat),
     }
-    if bytes.len() >= 6 && (&bytes[..6] == b"GIF87a" || &bytes[..6] == b"GIF89a") {
-        return parse_gif(bytes);
-    }
-    if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        return parse_webp(bytes);
-    }
-    if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xD8 {
-        return parse_jpeg(bytes);
-    }
-    Err(SniffError::UnknownFormat)
 }
 
 fn parse_png(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
-    if bytes.len() < 24 {
-        return Err(SniffError::Truncated);
-    }
-    if &bytes[12..16] != b"IHDR" {
+    let hdr = bytes.first_chunk::<24>().ok_or(SniffError::Truncated)?;
+    if &hdr[12..16] != b"IHDR" {
         return Err(SniffError::InvalidHeader);
     }
-    let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
-    let height = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
+    let width = u32::from_be_bytes([hdr[16], hdr[17], hdr[18], hdr[19]]);
+    let height = u32::from_be_bytes([hdr[20], hdr[21], hdr[22], hdr[23]]);
     if width == 0 || height == 0 {
         return Err(SniffError::InvalidHeader);
     }
@@ -115,11 +109,9 @@ fn parse_png(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
 }
 
 fn parse_gif(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
-    if bytes.len() < 10 {
-        return Err(SniffError::Truncated);
-    }
-    let width = u32::from(u16::from_le_bytes([bytes[6], bytes[7]]));
-    let height = u32::from(u16::from_le_bytes([bytes[8], bytes[9]]));
+    let hdr = bytes.first_chunk::<10>().ok_or(SniffError::Truncated)?;
+    let width = u32::from(u16::from_le_bytes([hdr[6], hdr[7]]));
+    let height = u32::from(u16::from_le_bytes([hdr[8], hdr[9]]));
     if width == 0 || height == 0 {
         return Err(SniffError::InvalidHeader);
     }
@@ -131,19 +123,15 @@ fn parse_gif(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
 }
 
 fn parse_webp(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
-    if bytes.len() < 16 {
-        return Err(SniffError::Truncated);
-    }
-    match &bytes[12..16] {
+    let chunk = bytes.first_chunk::<16>().ok_or(SniffError::Truncated)?;
+    match &chunk[12..16] {
         b"VP8 " => {
-            if bytes.len() < 30 {
-                return Err(SniffError::Truncated);
-            }
-            if bytes[23] != 0x9D || bytes[24] != 0x01 || bytes[25] != 0x2A {
+            let hdr = bytes.first_chunk::<30>().ok_or(SniffError::Truncated)?;
+            if hdr[23] != 0x9D || hdr[24] != 0x01 || hdr[25] != 0x2A {
                 return Err(SniffError::InvalidHeader);
             }
-            let width = u32::from(u16::from_le_bytes([bytes[26], bytes[27]]) & 0x3FFF);
-            let height = u32::from(u16::from_le_bytes([bytes[28], bytes[29]]) & 0x3FFF);
+            let width = u32::from(u16::from_le_bytes([hdr[26], hdr[27]]) & 0x3FFF);
+            let height = u32::from(u16::from_le_bytes([hdr[28], hdr[29]]) & 0x3FFF);
             if width == 0 || height == 0 {
                 return Err(SniffError::InvalidHeader);
             }
@@ -154,13 +142,11 @@ fn parse_webp(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
             })
         }
         b"VP8L" => {
-            if bytes.len() < 25 {
-                return Err(SniffError::Truncated);
-            }
-            if bytes[20] != 0x2F {
+            let hdr = bytes.first_chunk::<25>().ok_or(SniffError::Truncated)?;
+            if hdr[20] != 0x2F {
                 return Err(SniffError::InvalidHeader);
             }
-            let bits = u32::from_le_bytes([bytes[21], bytes[22], bytes[23], bytes[24]]);
+            let bits = u32::from_le_bytes([hdr[21], hdr[22], hdr[23], hdr[24]]);
             let width = (bits & 0x3FFF) + 1;
             let height = ((bits >> 14) & 0x3FFF) + 1;
             Ok(ImageDimensions {
@@ -170,11 +156,9 @@ fn parse_webp(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
             })
         }
         b"VP8X" => {
-            if bytes.len() < 30 {
-                return Err(SniffError::Truncated);
-            }
-            let width = u32::from_le_bytes([bytes[24], bytes[25], bytes[26], 0]) + 1;
-            let height = u32::from_le_bytes([bytes[27], bytes[28], bytes[29], 0]) + 1;
+            let hdr = bytes.first_chunk::<30>().ok_or(SniffError::Truncated)?;
+            let width = u32::from_le_bytes([hdr[24], hdr[25], hdr[26], 0]) + 1;
+            let height = u32::from_le_bytes([hdr[27], hdr[28], hdr[29], 0]) + 1;
             Ok(ImageDimensions {
                 width,
                 height,
@@ -192,6 +176,7 @@ fn parse_jpeg(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
         if bytes[i] != 0xFF {
             return Err(SniffError::InvalidHeader);
         }
+        i += 1;
         while i < bytes.len() && bytes[i] == 0xFF {
             i += 1;
         }
@@ -223,7 +208,10 @@ fn parse_jpeg(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
             0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF
         );
         if is_sof {
-            if i + 7 > bytes.len() || seg_len < 7 {
+            if seg_len < 7 {
+                return Err(SniffError::InvalidHeader);
+            }
+            if i + 7 > bytes.len() {
                 return Err(SniffError::Truncated);
             }
             let height = u32::from(u16::from_be_bytes([bytes[i + 3], bytes[i + 4]]));

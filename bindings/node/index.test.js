@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import * as main from 'stopdividingbyfour'
+import { create } from './glue.js'
 import * as native from './native.js'
 import * as node from 'stopdividingbyfour/node'
 import * as wasm from 'stopdividingbyfour/wasm'
@@ -17,14 +18,43 @@ const texts = [
   'The quick brown fox, 12345 times! こんにちは世界。\n'.repeat(40000),
 ]
 
-function makePngHeader(width, height) {
-  const buf = new Uint8Array(24)
+function makePngHeader(width, height, totalBytes = 24) {
+  const buf = new Uint8Array(totalBytes)
   buf.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0)
   const view = new DataView(buf.buffer)
   view.setUint32(8, 13, false)
   buf.set([0x49, 0x48, 0x44, 0x52], 12)
   view.setUint32(16, width, false)
   view.setUint32(20, height, false)
+  return buf
+}
+
+function makeJpegWithLargeExif(width, height) {
+  // Two 40 KiB APP1 (EXIF) segments push SOF0 past the 64 KiB initial WASM prefix.
+  const app1Payload = 40000
+  const app1SegLen = app1Payload + 2
+  const sofLen = 11
+  const total = 2 + 2 * (2 + app1SegLen) + (2 + sofLen) + 2
+  const buf = new Uint8Array(total)
+  const view = new DataView(buf.buffer)
+  let offset = 0
+  buf[offset++] = 0xff
+  buf[offset++] = 0xd8
+  for (let s = 0; s < 2; s++) {
+    buf[offset++] = 0xff
+    buf[offset++] = 0xe1
+    view.setUint16(offset, app1SegLen, false)
+    offset += app1SegLen
+  }
+  buf[offset++] = 0xff
+  buf[offset++] = 0xc0
+  view.setUint16(offset, sofLen, false)
+  buf[offset + 2] = 8
+  view.setUint16(offset + 3, height, false)
+  view.setUint16(offset + 5, width, false)
+  offset += sofLen
+  buf[offset++] = 0xff
+  buf[offset++] = 0xd9
   return buf
 }
 
@@ -240,4 +270,25 @@ test('wasm and node agree', () => {
     message(() => wasm.estimateSingleUser(model, '')),
     message(() => node.estimateSingleUser(model, '')),
   )
+})
+
+test('large PNG and large-EXIF JPEG sniffing avoid unnecessary WASM memory growth', () => {
+  const largePng = makePngHeader(1920, 1080, 2 * 1024 * 1024)
+  const largeExifJpeg = makeJpegWithLargeExif(3840, 2160)
+
+  for (const api of [node, wasm]) {
+    assert.deepEqual(api.imageDimensions(largePng), { width: 1920, height: 1080, format: 'png' })
+    assert.deepEqual(api.imageDimensions(largeExifJpeg), { width: 3840, height: 2160, format: 'jpeg' })
+  }
+
+  const wasmBytes = readFileSync(new URL('./stopdividingbyfour.wasm', import.meta.url))
+  const instance = new WebAssembly.Instance(new WebAssembly.Module(wasmBytes))
+  const fresh = create(instance)
+  // Trigger initial arena allocation, then verify sniffing a 2 MiB PNG does not grow WASM memory.
+  assert.deepEqual(fresh.imageDimensions(makePngHeader(64, 64)), { width: 64, height: 64, format: 'png' })
+  const bytesBefore = instance.exports.memory.buffer.byteLength
+  assert.deepEqual(fresh.imageDimensions(largePng), { width: 1920, height: 1080, format: 'png' })
+  assert.equal(instance.exports.memory.buffer.byteLength, bytesBefore)
+  // JPEG with ~80 KiB EXIF triggers progressive prefix retry and succeeds.
+  assert.deepEqual(fresh.imageDimensions(largeExifJpeg), { width: 3840, height: 2160, format: 'jpeg' })
 })

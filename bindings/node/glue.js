@@ -20,6 +20,8 @@ const EMPTY = -2
 const INVALID_DIMENSIONS = -4
 const INVALID_DETAIL = -5
 const INVALID_IMAGE = -6
+const TRUNCATED = -7
+const JPEG_PREFIX_INITIAL = 65536
 const FORMATS = ['png', 'jpeg', 'webp', 'gif']
 
 function invalid(message) {
@@ -60,7 +62,7 @@ function checked(n) {
   if (n === EMPTY) throw invalid('expected a nonempty user message')
   if (n === INVALID_DIMENSIONS) throw invalid('image dimensions must be positive')
   if (n === INVALID_DETAIL) throw invalid('invalid image detail; expected "auto", "low", or "high"')
-  if (n === INVALID_IMAGE) throw invalid('invalid or unsupported image header')
+  if (n === INVALID_IMAGE || n === TRUNCATED) throw invalid('invalid or unsupported image header')
   return n
 }
 
@@ -101,6 +103,7 @@ class Arena {
   #textPtr = 0
   #stateView = new Uint8Array(0)
   #textView = new Uint8Array(0)
+  #u32View = new Uint32Array(0)
   #textBuf = null
   #activePrefix = null
 
@@ -118,6 +121,7 @@ class Arena {
     this.#stateView = new Uint8Array(buffer, this.#slot, this.#stateSize)
     this.#textPtr = this.#slot + this.#head
     this.#textView = new Uint8Array(buffer, this.#textPtr, textCap)
+    this.#u32View = new Uint32Array(buffer)
     this.#textBuf = FastBuffer !== null ? FastBuffer.from(buffer, this.#textPtr, textCap) : null
   }
 
@@ -235,15 +239,29 @@ class Arena {
 
   imageDimensions(bytes) {
     if (!(bytes instanceof Uint8Array)) throw new TypeError('expected a Uint8Array')
-    const len = this.writeText(bytes)
     this.#ensureSlot()
-    const outPtr = this.#textPtr - 16
-    const code = checked(this.#wasm.image_dimensions(this.#textPtr, len, outPtr, outPtr + 4))
-    const view = new DataView(this.#wasm.memory.buffer)
+    let code
+    if (bytes.length > 0 && bytes[0] === 0xff) {
+      let cap = Math.min(JPEG_PREFIX_INITIAL, bytes.length)
+      while (true) {
+        const len = this.writeText(cap < bytes.length ? bytes.subarray(0, cap) : bytes)
+        const outPtr = this.#textPtr - 16
+        code = this.#wasm.image_dimensions(this.#textPtr, len, outPtr, outPtr + 4)
+        if (code !== TRUNCATED || cap >= bytes.length) break
+        cap = Math.min(cap * 2, bytes.length)
+      }
+    } else {
+      const slice = bytes.length > 30 ? bytes.subarray(0, 30) : bytes
+      const len = this.writeText(slice)
+      const outPtr = this.#textPtr - 16
+      code = this.#wasm.image_dimensions(this.#textPtr, len, outPtr, outPtr + 4)
+    }
+    const formatIndex = checked(code)
+    const outWord = (this.#textPtr - 16) >>> 2
     return {
-      width: view.getUint32(outPtr, true),
-      height: view.getUint32(outPtr + 4, true),
-      format: FORMATS[code],
+      width: this.#u32View[outWord],
+      height: this.#u32View[outWord + 1],
+      format: FORMATS[formatIndex],
     }
   }
 
