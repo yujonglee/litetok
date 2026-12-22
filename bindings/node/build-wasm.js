@@ -71,7 +71,9 @@ execFileSync(
 )
 const registry = readFileSync(`${targetDir}/${target}/wasm/stopdividingbyfour_registry_wasm.wasm`)
 writeFileSync(here('registry.wasm'), registry)
+// A function lets engines defer materializing the much larger registry string
+// until a fetched or saved snapshot is used.
 writeFileSync(
   here('wasm-bytes.js'),
-  `export default '${optimized.toString('base64')}'\nexport const registryBytes = '${registry.toString('base64')}'\n`,
+  `export default '${optimized.toString('base64')}'\nexport function registryBytes() { return '${registry.toString('base64')}' }\n`,
 )

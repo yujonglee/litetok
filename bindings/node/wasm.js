@@ -22,5 +22,5 @@ export const {
   tokenizers,
 } = create(
   new WebAssembly.Instance(new WebAssembly.Module(bytes)),
-  () => new WebAssembly.Module(Uint8Array.from(atob(registryBytes), (c) => c.charCodeAt(0))),
+  () => new WebAssembly.Module(Uint8Array.from(atob(registryBytes()), (c) => c.charCodeAt(0))),
 )
