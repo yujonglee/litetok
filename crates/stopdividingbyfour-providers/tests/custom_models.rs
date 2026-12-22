@@ -18,15 +18,16 @@ struct Case {
 }
 
 fn outcome(case: &Case) -> (&'static str, Value) {
-    let result = Estimator::from_json(case.models.get(), FieldCase::Snake).and_then(|estimator| {
-        let body = case.body.get();
-        match case.api.as_str() {
-            "messages" => estimator.estimate_messages(body),
-            "chat_completions" => estimator.estimate_chat_completions(body),
-            "responses" => estimator.estimate_responses(body),
-            api => panic!("unknown API {api}"),
-        }
-    });
+    let result =
+        Estimator::from_json(case.models.get(), FieldCase::Snake, None).and_then(|estimator| {
+            let body = case.body.get();
+            match case.api.as_str() {
+                "messages" => estimator.estimate_messages(body),
+                "chat_completions" => estimator.estimate_chat_completions(body),
+                "responses" => estimator.estimate_responses(body),
+                api => panic!("unknown API {api}"),
+            }
+        });
     match result {
         Ok(estimate) => (
             "estimate",
@@ -64,10 +65,10 @@ fn camel_case_names_every_field() {
             "singleCall": 1, "parallelTurn": 1, "parallelCall": 1, "perInput": 1
         }
     }}]"#;
-    assert!(Estimator::from_json(models, FieldCase::Camel).is_ok());
+    assert!(Estimator::from_json(models, FieldCase::Camel, None).is_ok());
     let snake = r#"[{"id": "m", "base": "claude-sonnet-5-5", "framing": {"per_name": 1}}]"#;
     assert_eq!(
-        Estimator::from_json(snake, FieldCase::Camel)
+        Estimator::from_json(snake, FieldCase::Camel, None)
             .unwrap_err()
             .to_string(),
         "invalid custom models: models[0].framing.per_name is not a known field"

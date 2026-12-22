@@ -42,20 +42,37 @@ estimator.estimateMessages({ ...body, model: 'claude-next' })
 
 `base` is a model in `requestModels()`. It supplies the text and image counts, and every `framing` value you leave out. Leave `base` out to correct a built-in model, such as `claude-mythos-5`. The estimator has the same estimate functions as the package, and its models do not affect anything outside it. `calibrated` is always `false` for a custom model. Each value is an integer from 0 to 65535:
 
-| Field | Tokens added |
-|---|---|
-| `perMessage` | for every message |
-| `perName` | for every message with a name |
-| `reply` | once per request |
-| `system` | once, when there is a system prompt |
-| `tools.present` | once, when the request has tools |
-| `tools.presentSerial` | in place of `present`, when `tool_choice` is `auto` with parallel calls turned off |
-| `tools.choiceAny`, `tools.choiceTool` | on top of `present`, when `tool_choice` is `any` or names a tool |
-| `tools.singleCall` | for every message with one tool call |
-| `tools.parallelTurn`, `tools.parallelCall` | for every message with several tool calls, and for each of those calls |
-| `tools.perInput` | for every top-level input of a tool call |
+| Field                                      | Tokens added                                                                       |
+| ------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `perMessage`                               | for every message                                                                  |
+| `perName`                                  | for every message with a name                                                      |
+| `reply`                                    | once per request                                                                   |
+| `system`                                   | once, when there is a system prompt                                                |
+| `tools.present`                            | once, when the request has tools                                                   |
+| `tools.presentSerial`                      | in place of `present`, when `tool_choice` is `auto` with parallel calls turned off |
+| `tools.choiceAny`, `tools.choiceTool`      | on top of `present`, when `tool_choice` is `any` or names a tool                   |
+| `tools.singleCall`                         | for every message with one tool call                                               |
+| `tools.parallelTurn`, `tools.parallelCall` | for every message with several tool calls, and for each of those calls             |
+| `tools.perInput`                           | for every top-level input of a tool call                                           |
 
 To measure a Claude model you have access to, send pairs of requests that differ in one thing to Anthropic's `/v1/messages/count_tokens`, and use the difference in `input_tokens`. For example, adding one tool gives `tools.present` plus the tokens of the tool itself, so subtract the `text` we estimate for it. A second one-word message gives `perMessage` plus the tokens of the word. For `reply`, take `perMessage` and the text from the total of a request with one message.
+
+### Current model data
+
+A release has the model data of its day. `Estimator.fetch` downloads the newest data, so fixes and new models arrive without an upgrade:
+
+```js
+const estimator = await Estimator.fetch({ models: [] })
+estimator.registryVersion // null if the download failed
+```
+
+- Your own models take precedence over fetched ones, and fetched ones over built-in ones. A `base` can also be a fetched model.
+- `registryVersion` is the version of the data. Pass it as `version` to keep the counts the same. That file never changes, and the promise rejects if it cannot be downloaded.
+- Without a `version`, a failed download leaves the built-in data in use, and `registryError` says why. The default timeout is 3 seconds.
+- Models that need a later release are left out.
+- Pass `url` to use a copy you serve yourself.
+
+Nothing else in the package uses the network. Fetched data covers model IDs and `framing`. Text weights and image rules still need a release.
 
 ### Text and errors
 
@@ -67,10 +84,10 @@ Errors throw an `Error` whose `code` is `'InvalidArg'`.
 
 The package is ESM-only and has two builds of the same Rust code with the same API and the same results.
 
-| Import | Build | Runs in |
-|---|---|---|
-| `stopdividingbyfour`, `stopdividingbyfour/wasm` | WebAssembly, about 10 KB, inlined | Node, Bun, Deno, browsers, Cloudflare Workers |
-| `stopdividingbyfour/node` | Native addon, one optional package per platform | Node, Bun |
+| Import                                          | Build                                           | Runs in                                       |
+| ----------------------------------------------- | ----------------------------------------------- | --------------------------------------------- |
+| `stopdividingbyfour`, `stopdividingbyfour/wasm` | WebAssembly, about 10 KB, inlined               | Node, Bun, Deno, browsers, Cloudflare Workers |
+| `stopdividingbyfour/node`                       | Native addon, one optional package per platform | Node, Bun                                     |
 
 The WebAssembly build is the default because it needs nothing from the platform. Neither is faster throughout: the native addon is about 1.5 times faster on long text, and the WebAssembly build is faster on short strings, where its lower call overhead shows. The WebAssembly build uses WebAssembly SIMD, which every current runtime has. On Cloudflare Workers the `workerd` export condition imports `stopdividingbyfour.wasm` as a module, since Workers cannot compile WebAssembly from bytes.
 

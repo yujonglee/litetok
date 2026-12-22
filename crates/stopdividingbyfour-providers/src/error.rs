@@ -24,6 +24,13 @@ pub enum Error {
     /// A custom model cannot be used.
     #[error(transparent)]
     CustomModel(#[from] stopdividingbyfour_runtime::CustomModelError),
+    /// A registry file has the wrong shape.
+    #[error("invalid registry: {0}")]
+    Registry(String),
+    /// A registry file could not be downloaded.
+    #[cfg(feature = "fetch")]
+    #[error("cannot fetch the registry: {0}")]
+    Fetch(#[from] Box<ureq::Error>),
     /// The model is unknown, or does not count this kind of content.
     #[error(transparent)]
     Runtime(#[from] stopdividingbyfour_runtime::Error),

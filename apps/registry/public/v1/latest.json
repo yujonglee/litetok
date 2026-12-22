@@ -1,0 +1,285 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "claude-fable-5",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 4,
+        "system": 1,
+        "tools": {
+          "present": 290,
+          "present_serial": 290,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-fable-5-1",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 6,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-fable-5-2",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 6,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 6,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-mythos-5",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 6,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-mythos-5-1",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 6,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-mythos-5-2",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 6,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-mythos-preview",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 6,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-opus-4-7",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 5,
+        "per_name": 0,
+        "reply": 6,
+        "system": 1,
+        "tools": {
+          "present": 675,
+          "present_serial": 404,
+          "choice_any": 129,
+          "choice_tool": 131,
+          "single_call": 42,
+          "parallel_turn": 25,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-opus-4-8",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 4,
+        "system": 1,
+        "tools": {
+          "present": 290,
+          "present_serial": 290,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-opus-5",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 4,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-opus-5-5",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 6,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-sonnet-5",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 4,
+        "system": 1,
+        "tools": {
+          "present": 354,
+          "present_serial": 354,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "base": "claude-sonnet-5-5",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 6,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      }
+    }
+  ]
+}

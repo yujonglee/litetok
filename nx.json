@@ -16,7 +16,14 @@
     },
     {
       "plugin": "@nx/oxlint",
-      "include": [".oxlintrc.json", "packages/**/*", "apps/docs/**/*", "bindings/node/**/*", "apps/server-worker/**/*"],
+      "include": [
+        ".oxlintrc.json",
+        "packages/**/*",
+        "apps/docs/**/*",
+        "bindings/node/**/*",
+        "apps/registry/**/*",
+        "apps/server-worker/**/*"
+      ],
       "options": {
         "targetName": "lint"
       }
@@ -145,13 +152,23 @@
               "notDependOnProjectsWithTags": ["type:facade", "type:bridge"]
             },
             { "sourceTag": "scope:bench", "onlyDependOnProjectsWithTags": ["scope:bench", "type:facade"] },
-            { "sourceTag": "scope:server", "onlyDependOnProjectsWithTags": ["scope:server", "type:facade", "type:data"] },
+            {
+              "sourceTag": "scope:server",
+              "onlyDependOnProjectsWithTags": ["scope:server", "type:facade", "type:data"]
+            },
+            { "sourceTag": "scope:registry", "onlyDependOnProjectsWithTags": ["scope:registry", "type:data"] },
             { "sourceTag": "scope:bindings", "onlyDependOnProjectsWithTags": ["scope:bindings", "scope:core"] },
             { "sourceTag": "scope:ui", "onlyDependOnProjectsWithTags": ["scope:ui"] },
             { "sourceTag": "scope:notebook", "onlyDependOnProjectsWithTags": ["scope:notebook", "scope:ui"] },
             {
               "sourceTag": "scope:docs",
-              "onlyDependOnProjectsWithTags": ["scope:docs", "scope:notebook", "scope:ui", "scope:bindings", "type:data"],
+              "onlyDependOnProjectsWithTags": [
+                "scope:docs",
+                "scope:notebook",
+                "scope:ui",
+                "scope:bindings",
+                "type:data"
+              ],
               "notDependOnProjectsWithTags": ["scope:training", "scope:bench", "type:bridge", "type:facade"]
             },
             { "sourceTag": "scope:workspace", "onlyDependOnProjectsWithTags": ["scope:workspace", "scope:bindings"] },

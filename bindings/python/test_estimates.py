@@ -5,7 +5,9 @@ import json
 import pathlib
 import random
 import struct
+import threading
 from collections import UserList
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import MappingProxyType
 from typing import Literal, get_args
 
@@ -219,6 +221,62 @@ def test_custom_models():
         stopdividingbyfour.Estimator(models=[{**model, "framing": {"reply": float("nan")}}])
     with pytest.raises(TypeError):
         stopdividingbyfour.Estimator([model])
+
+
+@pytest.fixture
+def registry_url():
+    file = REPO_ROOT / "crates/stopdividingbyfour-providers/tests/registry.json"
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            found = self.path in ("/v1/latest.json", "/v1/6.json", "/v1/7.json")
+            self.send_response(200 if found or self.path.startswith("/html/") else 500)
+            self.end_headers()
+            self.wfile.write(file.read_bytes() if found else b"<html>")
+
+        def log_message(self, format, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield f"http://127.0.0.1:{server.server_port}"
+        server.shutdown()
+
+
+def test_fetch(registry_url):
+    fetch = stopdividingbyfour.Estimator.fetch
+    claude, mythos = "claude-sonnet-5-5", "claude-mythos-5"
+    expected = stopdividingbyfour.estimate_single_user(claude, "Hi")
+    url = registry_url + "/v1"
+
+    fetched = fetch(url=url)
+    assert (fetched.registry_version, fetched.registry_error) == (7, None)
+    assert fetched.estimate_single_user(mythos, "Hi") == expected + 100
+    assert fetched.estimate_single_user("claude-next", "Hi") == expected + 200
+
+    models: list[stopdividingbyfour.CustomModel] = [
+        {"id": mythos, "base": claude, "framing": {"reply": 7}},
+        {"id": "mine", "base": "claude-next", "framing": {"per_message": 3}},
+    ]
+    custom = fetch(url=url, models=models, version=7)
+    assert custom.estimate_single_user(mythos, "Hi") == expected + 1
+    assert custom.estimate_single_user("mine", "Hi") == expected + 201
+
+    for path, reason in [("/error", "500"), ("/html", "invalid registry: ")]:
+        fallback = fetch(url=registry_url + path)
+        assert fallback.registry_version is None
+        assert fallback.registry_error is not None and reason in fallback.registry_error
+        assert fallback.estimate_single_user(claude, "Hi") == expected
+
+    with pytest.raises(RuntimeError, match="another version"):
+        fetch(url=url, version=6)
+    with pytest.raises(RuntimeError, match="500"):
+        fetch(url=url, version=8)
+    with pytest.raises(ValueError):
+        fetch(url=url, version=0)
+    with pytest.raises(ValueError):
+        fetch(url=url, models=[{"id": "mine"}])
+    assert stopdividingbyfour.Estimator().registry_version is None
 
 
 @pytest.mark.parametrize("name", stopdividingbyfour.tokenizers())

@@ -2644,6 +2644,7 @@ dependencies = [
  "serde_json",
  "stopdividingbyfour-runtime",
  "thiserror",
+ "ureq",
 ]
 
 [[package]]

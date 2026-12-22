@@ -73,6 +73,17 @@ impl CustomModel {
         })
     }
 
+    /// This model under another ID.
+    pub fn renamed(&self, id: &str) -> Result<Self, CustomModelError> {
+        if ModelId::new(id).is_none() {
+            return Err(CustomModelError::InvalidId { id: id.to_string() });
+        }
+        Ok(Self {
+            id: id.to_string(),
+            ..self.clone()
+        })
+    }
+
     /// The model ID.
     pub fn id(&self) -> &str {
         &self.id

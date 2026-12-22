@@ -14,6 +14,10 @@ scope = "scope:core"
 type = "type:core"
 runtime = "runtime:std"
 
+[features]
+# `Registry::fetch`: downloads the current registry.
+fetch = ["dep:ureq"]
+
 [dependencies]
 base64.workspace = true
 serde.workspace = true
@@ -22,6 +26,7 @@ serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip", "preserve_order"] }
 stopdividingbyfour-runtime = { workspace = true, features = ["std", "estimate", "sniff"] }
 thiserror = { workspace = true, features = ["std"] }
+ureq = { workspace = true, optional = true }
 
 [dev-dependencies]
 rstest.workspace = true

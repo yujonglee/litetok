@@ -44,8 +44,9 @@ function unknown(path, field) {
 /**
  * Custom models by ID: the index of the base, and `[field, value]` for each framing value given,
  * where `field` counts through `FRAMING` and `TOOLS`.
+ * A base is looked up in `known`, models from here, before the built-in ones.
  */
-export function parseModels(json, modelIndex, debug) {
+export function parseModels(json, modelIndex, debug, known = new Map()) {
   const given = JSON.parse(json)
   if (!Array.isArray(given)) throw mustBe('models', 'an array')
   const ids = []
@@ -58,7 +59,7 @@ export function parseModels(json, modelIndex, debug) {
     if (typeof id !== 'string') throw mustBe(`${path}.id`, 'a string')
     if (typeof base !== 'string') throw mustBe(`${path}.base`, 'a string')
     if (!MODEL_ID.test(id)) throw invalid(`invalid custom model ID ${debug(id)}`)
-    const index = modelIndex.get(base)
+    const index = known.get(base)?.index ?? modelIndex.get(base)
     if (index === undefined) {
       if (model.base === undefined) {
         throw invalid(
@@ -67,7 +68,7 @@ export function parseModels(json, modelIndex, debug) {
       }
       throw invalid(`${debug(base)} is not a built-in model that custom model ${debug(id)} can use as its base`)
     }
-    const values = []
+    const values = [...(known.get(base)?.values ?? [])]
     const read = (object, at, fields, offset) => {
       for (const [field, value] of entries(object, at)) {
         if (offset === 0 && field === 'tools') {
@@ -90,3 +91,46 @@ export function parseModels(json, modelIndex, debug) {
   if (twice !== undefined) throw invalid(`custom model ${debug(twice)} is defined twice`)
   return new Map(models)
 }
+
+// Registry files spell fields in snake case. A name that is not stays unknown.
+function camelCase(value) {
+  if (!isObject(value)) return value
+  const camel = (key) => (/[A-Z]/.test(key) ? `${key}?` : key.replace(/_[a-z]/g, ([, letter]) => letter.toUpperCase()))
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [camel(key), camelCase(entry)]))
+}
+
+/**
+ * The version and the models of a registry file, as `Registry::from_json` reads them. `framing`
+ * takes the index of a built-in model and returns its values, in the order of the fields.
+ */
+export function parseRegistry(json, modelIndex, debug, framing) {
+  let file
+  try {
+    file = JSON.parse(json)
+  } catch (error) {
+    throw invalid(`invalid registry: ${error.message}`)
+  }
+  const { version, models: given } = isObject(file) ? file : {}
+  if (!Number.isInteger(version) || version < 1 || version > 0xffff_ffff || !Array.isArray(given)) {
+    throw invalid('invalid registry: expected a version and a list of models')
+  }
+  const models = new Map()
+  for (const model of given) {
+    let parsed
+    try {
+      parsed = parseModels(JSON.stringify([camelCase(model)]), modelIndex, debug)
+    } catch {
+      // This release cannot estimate the model.
+      continue
+    }
+    for (const [id, custom] of parsed) {
+      // The built-in model is the same, and may be calibrated.
+      const built = modelIndex.get(id) === custom.index ? framing(custom.index) : undefined
+      const unchanged = built !== undefined && custom.values.every(([field, value]) => built[field] === value)
+      if (!unchanged && !models.has(id)) models.set(id, custom)
+    }
+  }
+  return { version, models }
+}
+
+export const FRAMING_FIELDS = FRAMING.length + TOOLS.length

@@ -13,6 +13,7 @@ mod error;
 mod estimator;
 mod json;
 mod messages;
+mod registry;
 mod request;
 mod responses;
 
@@ -21,6 +22,7 @@ pub use definition::FieldCase;
 pub use error::{Error, Result};
 pub use estimator::{Estimator, EstimatorBuilder};
 pub use messages::Messages;
+pub use registry::{Registry, REGISTRY_URL};
 pub use request::ProviderRequest;
 pub use responses::Responses;
 use serde::de::DeserializeOwned;

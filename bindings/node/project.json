@@ -20,14 +20,13 @@
     },
     "build:node": {
       "cache": false,
-      "inputs": [
-        "production",
-        "^production",
-        "rust",
-        "jsRuntime",
-        { "externalDependencies": ["@napi-rs/cli"] }
-      ],
-      "outputs": ["{projectRoot}/native.js", "{projectRoot}/native.d.ts", "{projectRoot}/index.d.ts", "{projectRoot}/*.node"]
+      "inputs": ["production", "^production", "rust", "jsRuntime", { "externalDependencies": ["@napi-rs/cli"] }],
+      "outputs": [
+        "{projectRoot}/native.js",
+        "{projectRoot}/native.d.ts",
+        "{projectRoot}/index.d.ts",
+        "{projectRoot}/*.node"
+      ]
     },
     "build": { "executor": "nx:noop", "cache": false, "dependsOn": ["build:wasm", "build:node"] },
     "typecheck": {
@@ -43,9 +42,11 @@
         { "dependentTasksOutputFiles": "**/*" },
         "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/requests.json",
         "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/custom-models.json",
+        "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/registry.json",
         { "env": "NAPI_RS_NATIVE_LIBRARY_PATH" },
         { "env": "REQUEST_CASES" },
-        { "env": "CUSTOM_MODEL_CASES" }
+        { "env": "CUSTOM_MODEL_CASES" },
+        { "env": "REGISTRY_FILE" }
       ]
     },
     "bench": { "dependsOn": ["build"] },
