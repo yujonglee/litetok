@@ -44,7 +44,7 @@ export declare class Model {
 /** A text estimate checkpoint for an append-only conversation. Made by `TextTokenizer.prefix()`. */
 export declare class PrefixEstimate {
   /** Appends the exact next text, including any separators. */
-  append(suffix: Uint8Array): void
+  append(suffix: Utf8Text): void
   /** Estimated token count for all text appended so far. */
   estimate(): number
   /** Branches from this prefix without changing the original. */
@@ -66,7 +66,7 @@ export declare class TextTokenizer {
   /** `TextTokenizer("o200k_base")`, for `String(tokenizer)` and template literals. */
   toString(): string
   /** Estimated token count for text, without special tokens. */
-  countEstimate(text: Uint8Array): number
+  countEstimate(text: Utf8Text): number
   /** Starts an empty append-only text estimate for this tokenizer. */
   prefix(): PrefixEstimate
 }
@@ -83,8 +83,8 @@ export declare function estimateMessages(body: { model: string; messages: Readon
 /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
 export declare function estimateResponses(body: { model?: string; input?: string | ReadonlyArray<object> | null }): RequestEstimate
 
-/** Estimated input tokens of one nonempty user message for a calibrated provider model. */
-export declare function estimateSingleUser(model: string, text: Uint8Array): number
+/** Estimated input tokens of one nonempty user message for a provider model in `requestModels()`. */
+export declare function estimateSingleUser(model: string, text: Utf8Text): number
 
 /** Sniffs dimensions and format from PNG, JPEG, WebP, or GIF header bytes. */
 export declare function imageDimensions(bytes: Uint8Array): ImageDimensions
@@ -115,3 +115,9 @@ export declare function requestModels(): Array<string>
 
 /** Names of every compiled-in text tokenizer, sorted. */
 export declare function tokenizers(): Array<string>
+
+/**
+ * Text as UTF-8 bytes. Only text parameters use this name, so a wrapper that encodes strings can
+ * tell them from binary data, which stays `Uint8Array`.
+ */
+export type Utf8Text = Uint8Array

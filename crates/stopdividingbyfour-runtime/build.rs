@@ -8,6 +8,7 @@
 //! The build fails unless every registered tokenizer was trained against its currently pinned
 //! source and has a weight for exactly the current features.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::num::NonZeroU32;
@@ -70,6 +71,7 @@ fn generate(target: &Path, options: &Options) {
     let mut out = String::new();
     let mut requests = Vec::new();
     let mut specs = Vec::new();
+    let mut runnable = BTreeSet::new();
     for (i, entry) in tokenizers.entries().iter().enumerate() {
         println!(
             "cargo::rerun-if-changed={}",
@@ -91,10 +93,12 @@ fn generate(target: &Path, options: &Options) {
         );
         if !options.estimate {
             if request.is_none() {
+                runnable.insert(name);
                 specs.push(format!("crate::TextTokenizer {{ {identity}{exact} }}"));
             }
             continue;
         }
+        runnable.insert(name);
         let path = entry.model_path();
         assert!(
             path.is_file(),
@@ -127,7 +131,7 @@ fn generate(target: &Path, options: &Options) {
             .collect();
         if let Some(model) = request {
             let model = model.as_str();
-            requests.push((model, format!(
+            requests.push((name, model, format!(
                 "crate::SingleUserEstimator {{ id: crate::ModelId::new({model:?}).unwrap(), family: crate::TokenizerFamily::{:?}, weights: [{}] }}",
                 entry.family, bits.join(", ")
             )));
@@ -145,13 +149,13 @@ fn generate(target: &Path, options: &Options) {
         ));
     }
     if options.estimate {
-        requests.sort_unstable_by_key(|(model, _)| *model);
-        let requests: Vec<_> = requests.into_iter().map(|(_, spec)| spec).collect();
+        requests.sort_unstable_by_key(|&(_, model, _)| model);
+        let specs: Vec<_> = requests.iter().map(|(_, _, spec)| spec.as_str()).collect();
         writeln!(
             out,
             "pub static REQUESTS: [crate::SingleUserEstimator; {}] = [{}];",
-            requests.len(),
-            requests.join(", ")
+            specs.len(),
+            specs.join(", ")
         )
         .unwrap();
     }
@@ -180,12 +184,43 @@ fn generate(target: &Path, options: &Options) {
     }
     let catalog =
         ModelCatalog::read(families).unwrap_or_else(|e| panic!("{}: {e}", families.display()));
+    if options.estimate {
+        // The measured model, then the rest of its tokenizer's family.
+        let mut models = BTreeMap::new();
+        for (i, &(tokenizer, measured, _)) in requests.iter().enumerate() {
+            let family = catalog.models().filter(|(_, id)| id.as_str() == tokenizer);
+            for model in family.map(|(model, _)| model).chain([measured]) {
+                models.insert(model, i);
+            }
+        }
+        let models: Vec<String> = models
+            .iter()
+            .map(|(model, i)| {
+                format!("crate::RequestModel {{ id: crate::ModelId::new({model:?}).unwrap(), estimator: &REQUESTS[{i}] }}")
+            })
+            .collect();
+        writeln!(
+            out,
+            "pub static REQUEST_MODELS: [crate::RequestModel; {}] = [{}];",
+            models.len(),
+            models.join(", ")
+        )
+        .unwrap();
+    }
+    // An ID this build cannot run is kept only where dropping it would let a runnable prefix claim it.
+    let covered = |name: &str| {
+        catalog.prefixes().any(|(prefix, id)| {
+            prefix != name && name.starts_with(prefix) && runnable.contains(id.as_str())
+        })
+    };
     let models: Vec<String> = catalog
         .models()
+        .filter(|(model, id)| runnable.contains(id.as_str()) || covered(model))
         .map(|(model, id)| format!("({model:?}, {:?})", id.as_str()))
         .collect();
     let prefixes: Vec<String> = catalog
         .prefixes()
+        .filter(|(prefix, id)| runnable.contains(id.as_str()) || covered(prefix))
         .map(|(prefix, id)| format!("({prefix:?}, {:?})", id.as_str()))
         .collect();
     writeln!(

@@ -1,9 +1,10 @@
 #![cfg(all(feature = "estimate", feature = "all-tokenizers"))]
 
 use rstest::rstest;
+use stopdividingbyfour_registry::ModelCatalog;
 use stopdividingbyfour_runtime::{
-    request_estimator, ContentPart, Error, Framing, ImageInput, Item, Message, Messages, Modality,
-    Model, Request,
+    request_estimator, request_model, request_models, ContentPart, Error, Framing, ImageInput,
+    Item, Message, Messages, Modality, Model, Request,
 };
 
 const CLAUDE: &str = "claude-sonnet-5-5";
@@ -41,6 +42,45 @@ fn single_user_message_matches_the_single_user_estimator(#[case] content: &str) 
         request_estimator(CLAUDE).unwrap().estimate(content)
     );
     assert!(estimate.calibrated);
+}
+
+#[rstest]
+fn the_tokenizer_family_shares_one_estimator() {
+    let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+    let mut family: Vec<_> = catalog
+        .models()
+        .filter(|(_, tokenizer)| tokenizer.as_str() == "claude-4.7-5.x")
+        .map(|(model, _)| model)
+        .collect();
+    family.sort_unstable();
+    let models: Vec<_> = request_models()
+        .iter()
+        .map(|model| model.id.as_str())
+        .collect();
+    assert_eq!(models, family);
+    assert!(models.len() > 1);
+    let items = Items(&[USER, text("Hello, Claude")]);
+    let measured = Model::from_id(CLAUDE)
+        .unwrap()
+        .estimate_request(items)
+        .unwrap();
+    for model in models {
+        let items = Items(&[USER, text("Hello, Claude")]);
+        let estimate = Model::from_id(model)
+            .unwrap()
+            .estimate_request(items)
+            .unwrap();
+        assert_eq!(estimate.tokens, measured.tokens, "{model}");
+        assert_eq!(estimate.calibrated, model == CLAUDE, "{model}");
+    }
+}
+
+#[rstest]
+#[case::untrained("claude-sonnet-4-6")]
+#[case::unconfirmed("gpt-6-astra")]
+#[case::unknown("claude-opus-5-5-unknown")]
+fn models_outside_the_family_have_no_estimator(#[case] model: &str) {
+    assert!(request_model(model).is_none());
 }
 
 #[rstest]

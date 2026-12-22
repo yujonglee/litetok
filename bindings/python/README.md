@@ -18,7 +18,7 @@ stopdividingbyfour.estimate_chat_completions(body)       # POST /v1/chat/complet
 stopdividingbyfour.estimate_responses(body)              # POST /v1/responses
 
 estimate.total       # also .text, .image, .audio and .overhead
-estimate.calibrated  # False when the estimator was not measured on this shape of request
+estimate.calibrated  # False when the estimator was not measured on this model and shape of request
 ```
 
 The model comes from the body. Content whose tokens cannot be known from the body, such as an image URL, raises a `ValueError` naming its place.

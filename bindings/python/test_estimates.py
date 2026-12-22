@@ -6,6 +6,7 @@ import random
 import struct
 import unittest
 from types import MappingProxyType
+from typing import get_args
 
 import stopdividingbyfour
 
@@ -71,10 +72,13 @@ class EstimateTests(unittest.TestCase):
         self.assertEqual(gpt4o.count_image(1024, 1024, "high"), 765)
         self.assertEqual(gpt4o.count_image(1024, 1024, "low"), 85)
         self.assertEqual(gpt51.count_image(1024, 1024, "high"), 630)
+        for detail in get_args(stopdividingbyfour.ImageDetail):
+            self.assertGreater(gpt4o.count_image(1024, 1024, detail), 0)
 
         png = make_png_header(1024, 1024)
         dims = stopdividingbyfour.image_dimensions(png)
         self.assertEqual((dims.width, dims.height, dims.format), (1024, 1024, "png"))
+        self.assertIn(dims.format, get_args(stopdividingbyfour.ImageFormat))
         self.assertEqual(gpt4o.count_image_bytes(png, "high"), 765)
         self.assertEqual(stopdividingbyfour.ImageCounter.from_model("gpt-4o").count_bytes(png, "low"), 85)
 
@@ -125,6 +129,12 @@ class EstimateTests(unittest.TestCase):
         self.assertEqual(estimate.total, stopdividingbyfour.estimate_single_user(claude, "Hello, Claude"))
         self.assertTrue(estimate.calibrated)
         self.assertTrue(repr(estimate).endswith(f", total={estimate.total}, calibrated=True)"))
+
+        self.assertIn("claude-opus-5-5", stopdividingbyfour.request_models())
+        for model in stopdividingbyfour.request_models():
+            sibling = stopdividingbyfour.estimate_messages({**messages, "model": model})
+            self.assertEqual(sibling.total, estimate.total)
+            self.assertEqual(sibling.calibrated, model == claude)
 
         chat = {"model": "gpt-4o", "messages": [{"role": "user", "content": "안녕 🐾"}]}
         responses = {"model": "gpt-4o", "input": "안녕 🐾"}

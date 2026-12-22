@@ -30,7 +30,7 @@ impl From<stopdividingbyfour_runtime::PrefixEstimate> for PrefixEstimate {
 #[napi]
 impl PrefixEstimate {
     /// Appends the exact next text, including any separators.
-    #[napi(ts_args_type = "suffix: Uint8Array")]
+    #[napi(ts_args_type = "suffix: Utf8Text")]
     pub fn append(&mut self, suffix: &[u8], len: Option<u32>) -> napi::Result<()> {
         let slice = slice_bytes(suffix, len)?;
         js(binding::append(&mut self.inner, slice))

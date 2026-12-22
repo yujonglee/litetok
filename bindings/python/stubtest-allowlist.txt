@@ -1,0 +1,4 @@
+# mypy expands a multi-value Literal alias into a union of single-value Literals, then rejects the
+# runtime alias because its origin is Literal, not Union. test_estimates.py checks these aliases.
+stopdividingbyfour\.ImageDetail
+stopdividingbyfour\.ImageFormat

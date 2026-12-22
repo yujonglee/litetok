@@ -729,8 +729,8 @@
   {
     "api": "responses",
     "name": "model without a tokenizer",
-    "body": {"model": "Qwen/Qwen3-8B", "input": "Hi"},
-    "error": "model \"Qwen/Qwen3-8B\" does not support text token counting"
+    "body": {"model": "gemini-2.5-flash", "input": "Hi"},
+    "error": "model \"gemini-2.5-flash\" does not support text token counting"
   },
   {
     "api": "messages",

@@ -15,9 +15,7 @@ use stopdividingbyfour_core::{
 use stopdividingbyfour_core::{AudioInput, ImageDetail, ImageInput};
 
 #[cfg(feature = "estimate")]
-use crate::{
-    request_estimator, request_estimators, EstimateError, PrefixEstimate, SingleUserEstimator,
-};
+use crate::{request_estimator, EstimateError, PrefixEstimate, SingleUserEstimator};
 use crate::{AudioCounter, ImageCounter, TextTokenizer};
 
 /// A result that fails with a binding [`Error`].
@@ -292,7 +290,7 @@ pub fn estimate_single_user(model: &str, text: impl AsRef<[u8]>) -> Result<usize
 /// Provider model IDs with single-user-message estimates.
 #[cfg(feature = "estimate")]
 pub fn request_models() -> Vec<&'static str> {
-    request_estimators()
+    crate::request_models()
         .iter()
         .map(|model| model.id.as_str())
         .collect()

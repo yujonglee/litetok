@@ -14,7 +14,7 @@ let ids = tokenizer.encode("Hello, world!")?;        // feature `exact`: [13225,
 let n = tokenizer.count_exact("Hello, world!")?;     // feature `exact`: 4
 ```
 
-An unknown tokenizer name or model ID returns an error; a known model whose tokenizer is not compiled into the build returns `Error::UnsupportedTokenizer` without falling back to another tokenizer.
+An unknown tokenizer name or model ID returns an error. A build knows only the models it can count, so a model whose tokenizer is not compiled in returns `Error::UnknownModel` too, without falling back to another tokenizer. Claude models have request estimates but no text tokenizer, so `TextTokenizer::from_model` returns `Error::UnsupportedTokenizer` for them.
 
 ## What can be counted
 
@@ -63,7 +63,7 @@ providers::estimate_chat_completions(&body)?;     // POST /v1/chat/completions
 providers::estimate_responses(&body)?;            // POST /v1/responses
 
 count.total();    // count.tokens has text, image, audio and overhead
-count.calibrated; // false when the estimator was not measured on this shape of request
+count.calibrated; // false when the estimator was not measured on this model and shape of request
 ```
 
 The model comes from the body. Images sent as base64 are counted. Content whose tokens cannot be
