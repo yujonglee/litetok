@@ -5,6 +5,7 @@ import json
 import pathlib
 import random
 import struct
+from collections import UserList
 from types import MappingProxyType
 from typing import Literal, get_args
 
@@ -206,6 +207,8 @@ def test_custom_models():
     estimator = stopdividingbyfour.Estimator(models=(MappingProxyType(model),))
     expected = stopdividingbyfour.estimate_single_user(claude, "Hi")
     assert estimator.estimate_single_user("claude-next", "Hi") == expected + 100
+    from_user_list = stopdividingbyfour.Estimator(models=UserList([model]))
+    assert from_user_list.estimate_single_user("claude-next", "Hi") == expected + 100
     assert estimator.estimate_single_user(claude, "Hi") == expected
     assert stopdividingbyfour.Estimator().estimate_single_user(claude, "Hi") == expected
     with pytest.raises(ValueError, match="nonempty user message"):

@@ -1,5 +1,5 @@
 use pyo3::prelude::*;
-use pyo3::types::{IntoPyDict, PyDict};
+use pyo3::types::{IntoPyDict, PyDict, PySequence};
 use stopdividingbyfour_providers::{self as providers, FieldCase};
 
 use crate::error::Result;
@@ -79,9 +79,13 @@ impl Estimator {
         let Some(models) = models else {
             return Ok(Self(providers::Estimator::default()));
         };
+        // `json` takes no `Sequence` other than a list or tuple.
+        let json = match models.cast::<PySequence>() {
+            Ok(models) => to_json(models.to_list()?.as_any())?,
+            Err(_) => to_json(models)?,
+        };
         let result: Result<_> =
-            providers::Estimator::from_json(&to_json(models)?, FieldCase::Snake)
-                .map_err(Into::into);
+            providers::Estimator::from_json(&json, FieldCase::Snake).map_err(Into::into);
         Ok(Self(result?))
     }
 
