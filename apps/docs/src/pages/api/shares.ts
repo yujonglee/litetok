@@ -4,7 +4,7 @@ import { exactCounter } from '../../lib/exact-count';
 import { noStore, readShareRequest } from '../../lib/share-request';
 import { shares } from '../../lib/share-store';
 
-// The share is still created without a count. Its social image then asks for one again and saves it.
+// Shares survive a failed count. Only local tokenizers may retry when a reader loads the image.
 const LIMITS = { startupWaitMs: 3000, timeoutMs: 3000 };
 
 export const POST: APIRoute = async (context) => {

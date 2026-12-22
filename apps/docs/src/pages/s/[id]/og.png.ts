@@ -8,8 +8,10 @@ import { socialImage } from '../../../lib/social-image';
 
 const LIMITS = { startupWaitMs: 10_000, timeoutMs: 10_000 };
 
-async function savedOrNewCount(share: Share): Promise<ExactCountResult> {
+async function savedOrNewCount(share: Share): Promise<ExactCountResult | null> {
   if (share.exactTokens !== null) return { status: 'counted', tokens: share.exactTokens };
+  // Older shares predate the xAI disclosure. A reader cannot authorize sending the author's text.
+  if (share.model.startsWith('grok-')) return null;
   const result = await exactCounter.count(share, LIMITS);
   if (result.status === 'counted') {
     // The count is still good for this image when it cannot be saved.
@@ -24,9 +26,9 @@ export const GET: APIRoute = async ({ params, cache, url }) => {
   const result = await savedOrNewCount(share);
   const response = await socialImage(url, {
     ...share,
-    exactTokens: result.status === 'counted' ? result.tokens : null,
+    exactTokens: result?.status === 'counted' ? result.tokens : null,
   });
-  if (result.status === 'starting' || result.status === 'failed') {
+  if (!result || result.status === 'starting' || result.status === 'failed') {
     // Do not keep the estimate-only card once the count is available again.
     cache.set(false);
     response.headers.set('Cache-Control', 'no-store');
