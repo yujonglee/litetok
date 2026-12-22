@@ -47,7 +47,7 @@ export function TryEstimator() {
 
   return (
     <div data-slot="try-estimator" className="flex min-w-0 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-[calc(var(--radius)-1px)] border-b border-border bg-muted/50 px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <label htmlFor={textareaId} className="mr-1 text-xs font-medium text-foreground">
             Try your own text
@@ -98,7 +98,7 @@ export function TryEstimator() {
         className="field-sizing-fixed resize-y rounded-none border-0 px-3.5 py-3 font-mono text-xs leading-5.5 focus-visible:ring-inset sm:text-[13px] md:text-[13px] dark:bg-transparent"
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-3.5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-[calc(var(--radius)-1px)] border-t border-border bg-card px-3.5 py-3">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 tabular-nums">
             <span

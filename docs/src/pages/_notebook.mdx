@@ -5,6 +5,7 @@ description: Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
 ---
 
 import { byteLimit, fileSize, number } from '@stopdividingbyfour/notebook-core/format';
+import { Toolbar } from '@stopdividingbyfour/notebook-react/cell';
 import CodeFence from '../components/notebook/CodeFence.astro';
 import ContentCell from '../components/notebook/ContentCell.astro';
 import DocsExcerpt from '../components/notebook/DocsExcerpt.astro';
@@ -37,7 +38,8 @@ Most servers only need a token budget—for routing, rate limiting, prompt trimm
 
 </ProseCell>
 
-<ContentCell id="try" body={{ variant: 'editable', className: 'overflow-hidden' }}>
+<ContentCell id="try" body={{ variant: 'editable' }}>
+  <Toolbar slot="toolbar" client:visible={{ rootMargin: '200px' }} className="-top-7" />
   <TryEstimator client:load />
 </ContentCell>
 
