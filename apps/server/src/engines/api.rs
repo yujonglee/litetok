@@ -113,7 +113,10 @@ impl<'a> ApiCounter<'a> {
 
     /// Counts independent texts, without the framing of a message.
     pub async fn count_texts(self, texts: &[String]) -> Result<CountResult, ApiError> {
-        let framing = self.api.framing.ok_or(ApiError::Uncalibrated)?;
+        let overhead = self
+            .api
+            .single_message_overhead
+            .ok_or(ApiError::Uncalibrated)?;
         if texts.len() > MAX_TEXTS {
             return Err(ApiError::InvalidRequest(
                 format!("provider counting accepts at most {MAX_TEXTS} texts").into(),
@@ -127,7 +130,7 @@ impl<'a> ApiCounter<'a> {
             };
             let body = self.body(&[message]);
             let count = self.send(body, AnthropicHeaders::default()).await?;
-            total += count.saturating_sub(framing);
+            total += count.saturating_sub(overhead);
         }
         Ok(self.result(total))
     }

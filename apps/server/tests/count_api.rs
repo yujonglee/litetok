@@ -33,7 +33,7 @@ provider = "openai"
 reference = "https://example.com"
 models = ["gpt-api", "uncalibrated"]
 
-[count_api.framing]
+[count_api.single_message_overhead]
 gpt-api = 7
 
 [[count_api]]
@@ -41,7 +41,7 @@ provider = "anthropic"
 reference = "https://example.com"
 models = ["claude-api"]
 
-[count_api.framing]
+[count_api.single_message_overhead]
 claude-api = 8
 "#;
 

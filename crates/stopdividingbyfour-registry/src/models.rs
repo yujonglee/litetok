@@ -54,9 +54,10 @@ pub enum CountProvider {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct CountApi {
     pub provider: CountProvider,
-    /// The tokens the endpoint adds to the text of one user message. `None` until measured, and
-    /// then the endpoint can count whole requests but not text alone.
-    pub framing: Option<usize>,
+    /// The tokens the endpoint adds to a request with one user message and nothing else. It includes
+    /// what is added once per request, so it does not scale with the number of messages. `None`
+    /// until measured, and then the endpoint can count whole requests but not text alone.
+    pub single_message_overhead: Option<usize>,
 }
 
 /// The ways to count a known model's text tokens. All can be missing.
@@ -120,7 +121,7 @@ struct CountApiManifest {
     _reference: String,
     models: Vec<String>,
     #[serde(default)]
-    framing: BTreeMap<String, usize>,
+    single_message_overhead: BTreeMap<String, usize>,
 }
 
 #[derive(Default, Deserialize)]
@@ -338,7 +339,7 @@ impl ModelCatalog {
         for CountApiManifest {
             provider,
             models,
-            mut framing,
+            mut single_message_overhead,
             ..
         } in manifest.count_api
         {
@@ -351,20 +352,24 @@ impl ModelCatalog {
                     return Err(invalid("count_api lists a model this file does not map"));
                 }
                 let mapped = self.framings.get(&model).map(|f| f.per_message + f.reply);
-                let measured = framing.remove(&model);
+                let measured = single_message_overhead.remove(&model);
                 if mapped.is_some() && measured.is_some() {
-                    return Err(invalid("a model has both mapping and count_api framing"));
+                    return Err(invalid(
+                        "a model has both mapping framing and single_message_overhead",
+                    ));
                 }
                 let api = CountApi {
                     provider,
-                    framing: measured.or(mapped),
+                    single_message_overhead: measured.or(mapped),
                 };
                 if self.count_apis.insert(model, api).is_some() {
                     return Err(invalid("duplicate count_api model"));
                 }
             }
-            if !framing.is_empty() {
-                return Err(invalid("count_api framing for a model it does not list"));
+            if !single_message_overhead.is_empty() {
+                return Err(invalid(
+                    "single_message_overhead for a model count_api does not list",
+                ));
             }
         }
         if self.entries.insert(entry.name.clone(), entry).is_some() {
@@ -566,24 +571,30 @@ reference = 'https://example.com'
 
     #[rstest]
     #[case::uncalibrated("models = ['m']", Some(None))]
-    #[case::calibrated("models = ['m']\n[count_api.framing]\nm = 7", Some(Some(7)))]
+    #[case::calibrated(
+        "models = ['m']\n[count_api.single_message_overhead]\nm = 7",
+        Some(Some(7))
+    )]
     #[case::unmapped_model("models = ['m', 'other']", None)]
     #[case::repeated_model("models = ['m', 'm']", None)]
-    #[case::framing_of_unlisted_model("models = ['m']\n[count_api.framing]\nother = 7", None)]
+    #[case::overhead_of_unlisted_model(
+        "models = ['m']\n[count_api.single_message_overhead]\nother = 7",
+        None
+    )]
     #[case::misspelled_field("models = ['m']\nmodel = 'm'", None)]
     fn count_api_lists_models_of_its_file(
         bpe_dir: (tempfile::TempDir, PathBuf),
         #[case] fields: &str,
-        #[case] framing: Option<Option<usize>>,
+        #[case] overhead: Option<Option<usize>>,
     ) {
         let (dir, bpe) = bpe_dir;
         fs::write(bpe.join("a.toml"), format!("{API}{fields}")).unwrap();
         let api = ModelCatalog::read(dir.path())
             .ok()
             .map(|catalog| catalog.count_api("m").unwrap());
-        let expected = framing.map(|framing| CountApi {
+        let expected = overhead.map(|single_message_overhead| CountApi {
             provider: CountProvider::OpenAi,
-            framing,
+            single_message_overhead,
         });
         assert_eq!(api, expected);
     }
@@ -610,8 +621,8 @@ reference = 'https://example.com'
     #[case::tokenizer("Qwen/Qwen3-8B", true, false, None)]
     #[case::ranks_only("moonshotai/Kimi-K2-Instruct", false, false, None)]
     #[case::estimator_and_api("claude-sonnet-5-5", false, true, Some((CountProvider::Anthropic, Some(8))))]
-    #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, None)))]
-    #[case::openai_api("gpt-6.3-astra", false, false, Some((CountProvider::OpenAi, None)))]
+    #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, Some(7))))]
+    #[case::openai_api("gpt-6.3-astra", false, false, Some((CountProvider::OpenAi, Some(6))))]
     #[case::nothing("amazon.nova-2-lite-v1:0", false, false, None)]
     fn count_support_of_bundled_models(
         #[case] model: &str,
@@ -622,7 +633,10 @@ reference = 'https://example.com'
         let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
         let estimators = crate::Registry::read(crate::Registry::bundled_dir()).unwrap();
         let support = |model| catalog.count_support(ModelId::new(model).unwrap(), &estimators);
-        let api = api.map(|(provider, framing)| CountApi { provider, framing });
+        let api = api.map(|(provider, single_message_overhead)| CountApi {
+            provider,
+            single_message_overhead,
+        });
         let expected = CountSupport {
             exact,
             estimate,
