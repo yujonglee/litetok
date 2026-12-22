@@ -70,6 +70,22 @@ The model comes from the body. Images sent as base64 are counted. Content whose 
 known from the body, such as an image URL, is an error naming its place: `messages[0].content[1]`.
 To count your own request type with message boundaries, implement `Request` and call `Model::estimate_request`.
 
+To use a model that is not built in, or to correct one that is, add it to an `Estimator`. The numbers here are made up:
+
+```rust
+use stopdividingbyfour::{providers::Estimator, CustomModel};
+
+let mut model = CustomModel::new("claude-next", "claude-sonnet-5-5")?;
+model.framing.reply = 7;
+model.framing.tools.present = 310;
+let estimator = Estimator::builder().model(model).build()?;
+estimator.estimate_messages(&body)?;
+```
+
+The second ID is the base, one of `request_models()`. It supplies the text and image counts and the
+starting `framing`. To correct a built-in model, pass its ID twice. `calibrated` is always `false` for
+a custom model.
+
 ## Features
 
 | Feature | Adds |

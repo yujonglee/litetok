@@ -18,6 +18,12 @@ pub enum Error {
     /// The texts are longer than `i32::MAX` bytes in total.
     #[error("text is longer than the estimator accepts")]
     TextTooLong,
+    /// A definition of custom models has the wrong shape.
+    #[error("invalid custom models: {0}")]
+    Definition(String),
+    /// A custom model cannot be used.
+    #[error(transparent)]
+    CustomModel(#[from] stopdividingbyfour_runtime::CustomModelError),
     /// The model is unknown, or does not count this kind of content.
     #[error(transparent)]
     Runtime(#[from] stopdividingbyfour_runtime::Error),

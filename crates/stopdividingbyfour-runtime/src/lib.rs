@@ -32,6 +32,8 @@ pub use stopdividingbyfour_core::{features, Spec, FEATURE_COUNT};
 pub mod binding;
 mod catalog;
 mod countable;
+#[cfg(feature = "estimate")]
+mod custom;
 mod error;
 #[cfg(feature = "exact")]
 mod exact;
@@ -52,6 +54,8 @@ pub use countable::{
     ContentPart, Countable, Flattened, FramedItems, Item, Message, Messages, Request, TokenCounter,
     ToolChoice,
 };
+#[cfg(feature = "estimate")]
+pub use custom::{CustomModel, CustomModelError};
 pub use error::{Error, Result};
 pub use media::{AudioCounter, ImageCounter};
 pub use model_handle::{Model, TokenBreakdown};

@@ -1,0 +1,324 @@
+[
+  {
+    "name": "a new model",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 30, "calibrated": false}
+  },
+  {
+    "name": "system",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "system": "Be brief.", "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 5, "image": 0, "audio": 0, "overhead": 60, "calibrated": false}
+  },
+  {
+    "name": "tools",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "tools": [{"name": "f", "input_schema": {"type": "object"}}], "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 430, "calibrated": false}
+  },
+  {
+    "name": "tools, one call at a time",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "tools": [{"name": "f", "input_schema": {"type": "object"}}], "tool_choice": {"type": "auto", "disable_parallel_tool_use": true}, "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 530, "calibrated": false}
+  },
+  {
+    "name": "any tool",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "tools": [{"name": "f", "input_schema": {"type": "object"}}], "tool_choice": {"type": "any"}, "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 490, "calibrated": false}
+  },
+  {
+    "name": "a named tool",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "tools": [{"name": "f", "input_schema": {"type": "object"}}], "tool_choice": {"type": "tool", "name": "f"}, "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 500, "calibrated": false}
+  },
+  {
+    "name": "one tool call",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "f", "input": {"0": 1, "1": 1}}]}]},
+    "estimate": {"text": 14, "image": 0, "audio": 0, "overhead": 143, "calibrated": false}
+  },
+  {
+    "name": "parallel tool calls",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "f", "input": {"0": 1}}, {"type": "tool_use", "id": "t", "name": "f", "input": {"0": 1}}, {"type": "tool_use", "id": "t", "name": "f", "input": {"0": 1}}]}]},
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 474, "calibrated": false}
+  },
+  {
+    "name": "names, through chat completions",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "chat_completions",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "name": "ana", "content": "Hi"}]},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 1030, "calibrated": false}
+  },
+  {
+    "name": "responses",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "responses",
+    "body": {"model": "claude-next", "input": "Hi"},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 30, "calibrated": false}
+  },
+  {
+    "name": "image",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"}}, {"type": "text", "text": "Hi"}]}]},
+    "estimate": {"text": 2, "image": 1, "audio": 0, "overhead": 30, "calibrated": false}
+  },
+  {
+    "name": "framing left out comes from the base",
+    "models": [{"id": "claude-next", "base": "claude-opus-4-7"}],
+    "api": "messages",
+    "body": {"model": "claude-next", "tools": [{"name": "f", "input_schema": {"type": "object"}}], "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 686, "calibrated": false}
+  },
+  {
+    "name": "one tool value replaced",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"tools": {"present": 310}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "tools": [{"name": "f", "input_schema": {"type": "object"}}], "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 318, "calibrated": false}
+  },
+  {
+    "name": "no framing",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 0, "reply": 0}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 0, "calibrated": false}
+  },
+  {
+    "name": "largest framing",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 65535, "reply": 65535}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 131070, "calibrated": false}
+  },
+  {
+    "name": "a built-in model corrected, base left out",
+    "models": [{"id": "claude-mythos-5", "framing": {"reply": 9}}],
+    "api": "messages",
+    "body": {"model": "claude-mythos-5", "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 11, "calibrated": false}
+  },
+  {
+    "name": "the trained model corrected is not calibrated",
+    "models": [{"id": "claude-sonnet-5-5"}],
+    "api": "messages",
+    "body": {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+  },
+  {
+    "name": "the base is always the built-in model",
+    "models": [{"id": "claude-sonnet-5-5", "framing": {"reply": 50}}, {"id": "claude-next", "base": "claude-sonnet-5-5"}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+  },
+  {
+    "name": "a built-in OpenAI model replaced",
+    "models": [{"id": "gpt-4o", "base": "claude-sonnet-5-5"}],
+    "api": "messages",
+    "body": {"model": "gpt-4o", "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+  },
+  {
+    "name": "other built-in models are unchanged",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "messages",
+    "body": {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": true}
+  },
+  {
+    "name": "no custom models",
+    "models": [],
+    "api": "messages",
+    "body": {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": true}
+  },
+  {
+    "name": "an unregistered model",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
+    "api": "messages",
+    "body": {"model": "claude-other", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "model \"claude-other\" does not support text token counting"
+  },
+  {
+    "name": "models not in an array",
+    "models": {"id": "claude-next"},
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models must be an array"
+  },
+  {
+    "name": "model not an object",
+    "models": ["claude-next"],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0] must be an object"
+  },
+  {
+    "name": "unknown model field",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "frame": {}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].frame is not a known field"
+  },
+  {
+    "name": "missing ID",
+    "models": [{"base": "claude-sonnet-5-5"}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].id must be a string"
+  },
+  {
+    "name": "null base",
+    "models": [{"id": "claude-next", "base": null}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].base must be a string"
+  },
+  {
+    "name": "empty ID",
+    "models": [{"id": "", "base": "claude-sonnet-5-5"}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom model ID \"\""
+  },
+  {
+    "name": "whitespace in ID",
+    "models": [{"id": "claude next", "base": "claude-sonnet-5-5"}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom model ID \"claude next\""
+  },
+  {
+    "name": "unknown base",
+    "models": [{"id": "claude-next", "base": "claude-other"}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "\"claude-other\" is not a built-in model that custom model \"claude-next\" can use as its base"
+  },
+  {
+    "name": "base left out of a new model",
+    "models": [{"id": "claude-next"}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].base is required, because models[0].id is not one of the request models"
+  },
+  {
+    "name": "base without a request estimator",
+    "models": [{"id": "claude-next", "base": "gpt-4o"}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "\"gpt-4o\" is not a built-in model that custom model \"claude-next\" can use as its base"
+  },
+  {
+    "name": "base that is another custom model",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5"}, {"id": "claude-more", "base": "claude-next"}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "\"claude-next\" is not a built-in model that custom model \"claude-more\" can use as its base"
+  },
+  {
+    "name": "framing not an object",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": 3}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].framing must be an object"
+  },
+  {
+    "name": "tools not an object",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"tools": []}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].framing.tools must be an object"
+  },
+  {
+    "name": "unknown framing field",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"replies": 1}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].framing.replies is not a known field"
+  },
+  {
+    "name": "field named like a JavaScript method",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"constructor": 1}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].framing.constructor is not a known field"
+  },
+  {
+    "name": "unknown tool field",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"tools": {"tools": 1}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].framing.tools.tools is not a known field"
+  },
+  {
+    "name": "negative value",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"tools": {"present": -1}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].framing.tools.present must be an integer from 0 to 65535"
+  },
+  {
+    "name": "fractional value",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"tools": {"present": 1.5}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].framing.tools.present must be an integer from 0 to 65535"
+  },
+  {
+    "name": "null value",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"tools": {"present": null}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].framing.tools.present must be an integer from 0 to 65535"
+  },
+  {
+    "name": "string value",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"tools": {"present": "4"}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].framing.tools.present must be an integer from 0 to 65535"
+  },
+  {
+    "name": "boolean value",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"tools": {"present": true}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].framing.tools.present must be an integer from 0 to 65535"
+  },
+  {
+    "name": "too large value",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"tools": {"present": 65536}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].framing.tools.present must be an integer from 0 to 65535"
+  },
+  {
+    "name": "far too large value",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"tools": {"present": 1e+300}}}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "invalid custom models: models[0].framing.tools.present must be an integer from 0 to 65535"
+  },
+  {
+    "name": "the same ID twice",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5"}, {"id": "claude-next", "base": "claude-sonnet-5-5"}],
+    "api": "messages",
+    "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
+    "error": "custom model \"claude-next\" is defined twice"
+  }
+]

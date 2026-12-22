@@ -13,7 +13,7 @@ use stopdividingbyfour_registry::{Modality, ModelId, ModelResolver, Text};
 #[cfg(any(feature = "estimate", feature = "exact"))]
 use crate::Countable;
 #[cfg(feature = "estimate")]
-use crate::{request_model, RequestModel};
+use crate::{request_model, CustomModel, Framing, RequestModel};
 use crate::{AudioCounter, BundledCatalog, Error, ImageCounter, Result, TextTokenizer};
 
 /// Per-modality token counts produced by [`Model::count_estimate`] or [`Model::count_exact`].
@@ -47,6 +47,8 @@ pub struct Model {
     audio: Option<AudioCounter>,
     #[cfg(feature = "estimate")]
     request: Option<&'static RequestModel>,
+    #[cfg(feature = "estimate")]
+    custom_framing: Option<Framing>,
 }
 
 impl Model {
@@ -84,7 +86,24 @@ impl Model {
             audio,
             #[cfg(feature = "estimate")]
             request,
+            #[cfg(feature = "estimate")]
+            custom_framing: None,
         })
+    }
+
+    /// A handle for a custom model. It counts text, images and audio as the base model does.
+    #[cfg(feature = "estimate")]
+    pub fn from_custom(model: &CustomModel) -> Result<Self> {
+        Ok(Self {
+            id: model.id().to_string(),
+            custom_framing: Some(model.framing),
+            ..Self::from_id(model.base().id.as_str())?
+        })
+    }
+
+    #[cfg(feature = "estimate")]
+    pub(crate) fn custom_framing(&self) -> Option<&Framing> {
+        self.custom_framing.as_ref()
     }
 
     /// The model identifier this handle was resolved from.
@@ -119,7 +138,8 @@ impl Model {
         self.request.map(|model| model.estimator)
     }
 
-    /// The request estimator and framing for this model, if any.
+    /// The request estimator and framing for this model, if any. For a custom model, those of its
+    /// base.
     #[cfg(feature = "estimate")]
     #[inline]
     pub fn request_model(&self) -> Option<&'static RequestModel> {

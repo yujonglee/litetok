@@ -32,6 +32,7 @@ pub use media::{AudioCounter, ImageCounter, Model};
 pub use prefix::PrefixEstimate;
 #[cfg(feature = "providers")]
 pub use providers::{
-    estimate_chat_completions, estimate_messages, estimate_responses, RequestEstimate,
+    estimate_chat_completions, estimate_messages, estimate_responses, CustomModel, Estimator,
+    Framing, RequestEstimate, ToolFraming,
 };
 pub use tokenizer::TextTokenizer;

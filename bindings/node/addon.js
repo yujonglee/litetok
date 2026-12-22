@@ -3,6 +3,7 @@
 
 import {
   AudioCounter,
+  Estimator as NativeEstimator,
   ImageCounter,
   Model,
   PrefixEstimate,
@@ -17,6 +18,7 @@ import {
   requestModels,
   tokenizers,
 } from './native.js'
+import { modelsJson } from './models.js'
 import { toJson } from './requests.js'
 
 // Maximum UTF-8 byte capacity (4 MiB) kept in the reusable scratch buffer; longer strings encode
@@ -80,6 +82,31 @@ export function estimateSingleUser(model, text) {
   if (text.length * 3 > ENCODE_INTO_MAX) return single(model, Buffer.from(text, 'utf8'))
   const len = encodeUtf8(text)
   return single(model, buffer, len)
+}
+
+export class Estimator extends NativeEstimator {
+  constructor(options) {
+    super(modelsJson(options))
+  }
+
+  estimateMessages(body) {
+    return super.estimateMessages(toJson(body))
+  }
+
+  estimateChatCompletions(body) {
+    return super.estimateChatCompletions(toJson(body))
+  }
+
+  estimateResponses(body) {
+    return super.estimateResponses(toJson(body))
+  }
+
+  estimateSingleUser(model, text) {
+    if (typeof text !== 'string') return super.estimateSingleUser(model, text)
+    if (text.length * 3 > ENCODE_INTO_MAX) return super.estimateSingleUser(model, Buffer.from(text, 'utf8'))
+    const len = encodeUtf8(text)
+    return super.estimateSingleUser(model, buffer, len)
+  }
 }
 
 export const estimateChatCompletions = (body) => chatCompletions(toJson(body))

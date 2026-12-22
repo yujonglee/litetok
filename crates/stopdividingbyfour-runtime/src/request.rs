@@ -37,10 +37,16 @@ impl RequestModel {
     /// `tokens` includes, with this model's framing of `items`. At least one token remains, since
     /// the estimator can score unusual text below its own framing.
     pub fn reframe(&self, tokens: usize, items: &FramedItems) -> usize {
+        self.reframe_as(self.framing, tokens, items)
+    }
+
+    /// [`reframe`](Self::reframe) with another model's `framing`.
+    pub fn reframe_as(&self, framing: &Framing, tokens: usize, items: &FramedItems) -> usize {
         let mut items = *items;
         items.messages = items.messages.max(1);
         let trained = self.trained_framing.per_message + self.trained_framing.reply;
-        (tokens + items.overhead(self.framing))
+        tokens
+            .saturating_add(items.overhead(framing))
             .saturating_sub(trained)
             .max(1)
     }
@@ -135,16 +141,21 @@ impl Model {
         });
 
         let total = joint.total();
-        let base = joint.framing().min(total);
+        let text = total.saturating_sub(joint.framing());
+        let framing = self.custom_framing().unwrap_or(model.framing);
         let mut tokens = TokenBreakdown {
-            text: total - base,
-            overhead: model.reframe(base, &shape.framed),
+            text,
+            overhead: model
+                .reframe_as(framing, total, &shape.framed)
+                .saturating_sub(text),
             ..TokenBreakdown::default()
         };
         self.add_media(&Flattened(request), &mut tokens)?;
         Ok(RequestEstimate {
             tokens,
-            calibrated: model.is_measured() && shape.is_single_user_text(),
+            calibrated: self.custom_framing().is_none()
+                && model.is_measured()
+                && shape.is_single_user_text(),
         })
     }
 }

@@ -27,6 +27,38 @@ The model comes from the body. `calibrated` is `false` when the estimator was no
 
 Use `requestModels()` to list provider models. For a single nonempty Claude user message with default settings, call `estimateSingleUser('claude-sonnet-5-5', 'Summarize this paragraph.')`. The result includes message overhead.
 
+### Custom models
+
+To use a model that is not built in, or to correct one that is, make an estimator with your own values. The numbers here are made up:
+
+```js
+import { Estimator } from 'stopdividingbyfour'
+
+const estimator = new Estimator({
+  models: [{ id: 'claude-next', base: 'claude-sonnet-5-5', framing: { reply: 7, tools: { present: 310 } } }],
+})
+estimator.estimateMessages({ ...body, model: 'claude-next' })
+```
+
+`base` is a model in `requestModels()`. It supplies the text and image counts, and every `framing` value you leave out. Leave `base` out to correct a built-in model, such as `claude-mythos-5`. The estimator has the same estimate functions as the package, and its models do not affect anything outside it. `calibrated` is always `false` for a custom model. Each value is an integer from 0 to 65535:
+
+| Field | Tokens added |
+|---|---|
+| `perMessage` | for every message |
+| `perName` | for every message with a name |
+| `reply` | once per request |
+| `system` | once, when there is a system prompt |
+| `tools.present` | once, when the request has tools |
+| `tools.presentSerial` | in place of `present`, when `tool_choice` is `auto` with parallel calls turned off |
+| `tools.choiceAny`, `tools.choiceTool` | on top of `present`, when `tool_choice` is `any` or names a tool |
+| `tools.singleCall` | for every message with one tool call |
+| `tools.parallelTurn`, `tools.parallelCall` | for every message with several tool calls, and for each of those calls |
+| `tools.perInput` | for every top-level input of a tool call |
+
+To measure a Claude model you have access to, send pairs of requests that differ in one thing to Anthropic's `/v1/messages/count_tokens`, and use the difference in `input_tokens`. For example, adding one tool gives `tools.present` plus the tokens of the tool itself, so subtract the `text` we estimate for it. A second one-word message gives `perMessage` plus the tokens of the word. For `reply`, take `perMessage` and the text from the total of a request with one message.
+
+### Text and errors
+
 Text is a string, or a `Uint8Array` of UTF-8 when you already have the bytes, such as a request body. Invalid sequences in bytes are counted byte by byte.
 
 Errors throw an `Error` whose `code` is `'InvalidArg'`.

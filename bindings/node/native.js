@@ -773,8 +773,9 @@ if (
   }
 }
 
-const { AudioCounter, ImageCounter, Model, PrefixEstimate, TextTokenizer, audioSpecs, estimateChatCompletions, estimateMessages, estimateResponses, estimateSingleUser, imageDimensions, imageSpecs, requestModels, tokenizers } = nativeBinding
+const { AudioCounter, Estimator, ImageCounter, Model, PrefixEstimate, TextTokenizer, audioSpecs, estimateChatCompletions, estimateMessages, estimateResponses, estimateSingleUser, imageDimensions, imageSpecs, requestModels, tokenizers } = nativeBinding
 export { AudioCounter }
+export { Estimator }
 export { ImageCounter }
 export { Model }
 export { PrefixEstimate }

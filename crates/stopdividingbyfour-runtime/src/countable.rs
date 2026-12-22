@@ -363,15 +363,17 @@ impl FramedItems {
     /// The tokens `framing` adds around the items seen.
     pub fn overhead(&self, framing: &Framing) -> usize {
         let tools = &framing.tools;
-        let mut tokens = framing.per_message * self.messages
-            + framing.per_name * self.names
-            + framing.reply
-            + tools.single_call * self.single_calls
-            + tools.parallel_turn * self.parallel_turns
-            + tools.parallel_call * self.parallel_calls
-            + tools.per_input * self.inputs;
+        // 64 bits even where `usize` is 32, so every build gets the same total.
+        let times = |tokens: usize, count: usize| tokens as u64 * count as u64;
+        let mut tokens = times(framing.per_message, self.messages)
+            + times(framing.per_name, self.names)
+            + times(tools.single_call, self.single_calls)
+            + times(tools.parallel_turn, self.parallel_turns)
+            + times(tools.parallel_call, self.parallel_calls)
+            + times(tools.per_input, self.inputs)
+            + framing.reply as u64;
         if self.system {
-            tokens += framing.system;
+            tokens += framing.system as u64;
         }
         if self.tools {
             tokens += match self.choice {
@@ -379,9 +381,9 @@ impl FramedItems {
                 Some(ToolChoice::Serial) => tools.present_serial,
                 Some(ToolChoice::Any) => tools.present + tools.choice_any,
                 Some(ToolChoice::Tool) => tools.present + tools.choice_tool,
-            };
+            } as u64;
         }
-        tokens
+        usize::try_from(tokens).unwrap_or(usize::MAX)
     }
 }
 

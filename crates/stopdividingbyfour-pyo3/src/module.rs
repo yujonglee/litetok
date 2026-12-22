@@ -13,7 +13,7 @@ use crate::media::{AudioCounter, ImageCounter, Model, TokenBreakdown};
 use crate::prefix::PrefixEstimate;
 #[cfg(feature = "providers")]
 use crate::providers::{
-    estimate_chat_completions, estimate_messages, estimate_responses, RequestEstimate,
+    estimate_chat_completions, estimate_messages, estimate_responses, Estimator, RequestEstimate,
 };
 use crate::tokenizer::TextTokenizer;
 
@@ -56,6 +56,8 @@ pub fn register_as(m: &Bound<'_, PyModule>, module: &str) -> PyResult<()> {
         m.add_class::<RequestEstimate>()?;
         m.getattr("RequestEstimate")?
             .setattr("__module__", module)?;
+        m.add_class::<Estimator>()?;
+        m.getattr("Estimator")?.setattr("__module__", module)?;
         m.add_function(wrap_pyfunction!(estimate_messages, m)?)?;
         m.add_function(wrap_pyfunction!(estimate_chat_completions, m)?)?;
         m.add_function(wrap_pyfunction!(estimate_responses, m)?)?;
