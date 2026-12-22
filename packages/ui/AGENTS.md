@@ -6,8 +6,10 @@
   - Text: `--foreground`, `--muted-foreground`, `--primary-foreground`.
   - Lines: `--border` (separators, frames), `--input` (form-control edges), `--ring` (focus; never use `primary` for focus).
   - Intent: `--primary`, `--destructive`, `--success`, `--warning`. Data: `--chart-1..5`, `--code-string..special`. Shape: `--radius`.
+  - Status, chart, and code colors are steps of the IBM Carbon palette (`--primary` is the brand blue); take new ones from it. Keep `--chart-1..4` distinguishable under color blindness.
   - Aliases that exist only for shadcn output (`--secondary`, `--accent`, `--*-foreground` for card/popover/secondary/accent) are declared once; do not use them in hand-written code.
   - Add a token only for a role none of these cover, with a value that differs from the existing tokens in at least one theme.
+- Diagrams compose `Diagram.*` parts and pick a `tone` and `size`; they never set font sizes or colors (`docs/src/lib/diagrams.test.ts`). For custom SVG inside a node, use `Diagram.Text` and `Diagram.toneVariants`.
 - May only depend on `scope:ui` projects; no imports from `scope:notebook`, `scope:docs`, or `scope:bindings` (enforced by `nx.json`).
 - Export public entrypoints explicitly in `package.json#exports`; avoid importing internal paths from consumers.
 - Typecheck and lint are inferred by `@nx/js/typescript` and `@nx/oxlint`: verify with `mise exec -- pnpm nx run-many -t lint typecheck -p @stopdividingbyfour/ui`.

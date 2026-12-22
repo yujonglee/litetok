@@ -61,13 +61,50 @@ export interface ConnectorGeometry {
   readonly labelY: number
 }
 
-const DEFAULT_BOX: DiagramBox = { width: 170, height: 140 }
-const DEFAULT_PITCH: DiagramPitch = { x: 230, y: 180 }
+const SIZES = {
+  regular: { box: { width: 170, height: 140 }, pitch: { x: 230, y: 180 } },
+  tall: { box: { width: 170, height: 176 }, pitch: { x: 230, y: 216 } },
+} as const satisfies Record<string, { box: DiagramBox; pitch: DiagramPitch }>
+
+export type DiagramSize = keyof typeof SIZES
+
+const { box: DEFAULT_BOX, pitch: DEFAULT_PITCH } = SIZES.regular
+const INSET = 16
 const DEFAULT_TIMING: DiagramTiming = {
   start: 0.08,
   step: 0.22,
   contentOffset: 0.12,
 }
+
+/** Fill for text and marks. `primary` is the subject and `baseline` is what it is compared with. */
+export const toneVariants = cva("", {
+  variants: {
+    tone: {
+      default: "fill-foreground",
+      muted: "fill-muted-foreground",
+      primary: "fill-primary",
+      baseline: "fill-chart-3",
+      "series-1": "fill-chart-2",
+      "series-2": "fill-chart-4",
+    },
+  },
+})
+
+export type DiagramTone = NonNullable<VariantProps<typeof toneVariants>["tone"]>
+
+const textVariants = cva("", {
+  variants: {
+    size: {
+      label: "text-[12px]",
+      body: "text-[14px]",
+      value: "text-[26px]",
+    },
+  },
+})
+
+export type DiagramTextSize = NonNullable<
+  VariantProps<typeof textVariants>["size"]
+>
 
 type EdgeTone = "default" | "accent" | "muted"
 
@@ -257,11 +294,9 @@ function resolveNodeDelay(index: number, timing: DiagramTiming): number {
   return timing.start + (index - 1) * timing.step + timing.contentOffset
 }
 
-export type DiagramRootProps = Omit<
-  SVGMotionProps<SVGSVGElement>,
-  "children"
-> & {
+type DiagramCanvasProps = Omit<SVGMotionProps<SVGSVGElement>, "children"> & {
   columns?: number
+  size?: DiagramSize
   box?: DiagramBox
   pitch?: DiagramPitch
   topPadding?: number
@@ -271,10 +306,30 @@ export type DiagramRootProps = Omit<
   children?: ReactNode
 }
 
-export function Root({
+export type DiagramRootProps = Omit<DiagramCanvasProps, "columns"> & {
+  /** Nodes per row. Defaults to two on narrow screens and four from `sm` up. */
+  columns?: number
+}
+
+export function Root({ columns, ...props }: DiagramRootProps) {
+  if (columns !== undefined) return <Canvas columns={columns} {...props} />
+  return (
+    <>
+      <div className="sm:hidden">
+        <Canvas columns={2} {...props} />
+      </div>
+      <div className="max-sm:hidden">
+        <Canvas columns={4} {...props} />
+      </div>
+    </>
+  )
+}
+
+function Canvas({
   columns = 4,
-  box,
-  pitch,
+  size = "regular",
+  box = SIZES[size].box,
+  pitch = SIZES[size].pitch,
   topPadding,
   timing: timingProp,
   nodes: explicitNodes,
@@ -376,8 +431,10 @@ export function NodeFrame({
   )
 }
 
-export type DiagramNodeProps = ComponentProps<"g"> & {
+export type DiagramNodeProps = Omit<ComponentProps<"g">, "title"> & {
   id: string
+  title?: ReactNode
+  note?: ReactNode
   x?: number
   y?: number
   width?: number
@@ -389,6 +446,8 @@ export type DiagramNodeProps = ComponentProps<"g"> & {
 
 export function Node({
   id,
+  title,
+  note,
   x,
   y,
   width,
@@ -424,7 +483,9 @@ export function Node({
         {...props}
       >
         {frame !== undefined ? frame : <NodeFrame rx={radius} tone={tone} />}
+        {title !== undefined && <NodeTitle>{title}</NodeTitle>}
         {children}
+        {note !== undefined && <NodeNote>{note}</NodeNote>}
       </g>
     </DiagramNodeContext.Provider>
   )
@@ -433,7 +494,7 @@ export function Node({
 export type DiagramNodeTitleProps = ComponentProps<"text">
 
 export function NodeTitle({
-  x = 16,
+  x = INSET,
   y = 28,
   className,
   ...props
@@ -490,7 +551,7 @@ export function NodeContent({
 export type DiagramNodeNoteProps = ComponentProps<"text">
 
 export function NodeNote({
-  x = 16,
+  x = INSET,
   y,
   className,
   ...props
@@ -502,7 +563,11 @@ export function NodeNote({
       data-slot="diagram-node-note"
       x={x}
       y={resolvedY}
-      className={cn("fill-muted-foreground text-[12px]", className)}
+      className={cn(
+        toneVariants({ tone: "muted" }),
+        textVariants({ size: "label" }),
+        className
+      )}
       {...props}
     />
   )
@@ -558,27 +623,30 @@ export type DiagramBarsProps = Omit<
   minHeight?: number
   showBaseline?: boolean
   baselineClassName?: string
-  barClassName?: string | ((value: number, index: number) => string)
+  tone?: DiagramTone | ((value: number, index: number) => DiagramTone)
+  stagger?: number
   duration?: number
 }
 
 export function Bars({
   values,
-  x = 16,
-  baseline = 110,
+  x = INSET,
+  baseline,
   step = 5.2,
   barWidth = 3.2,
   radius = 1,
   minHeight = 1,
   showBaseline = false,
   baselineClassName,
-  barClassName = "fill-primary",
+  tone = "primary",
+  stagger: staggerStep = 0.01,
   duration = 0.25,
   className,
   ...props
 }: DiagramBarsProps) {
   const node = useContext(DiagramNodeContext)
   const nodeWidth = node?.width ?? DEFAULT_BOX.width
+  const baselineY = baseline ?? (node?.height ?? DEFAULT_BOX.height) - 30
   const barVariants = {
     hidden: { scaleY: 0 },
     visible: {
@@ -593,38 +661,178 @@ export function Bars({
         <line
           data-slot="diagram-bars-baseline"
           x1={Math.max(0, x - 2)}
-          y1={baseline}
+          y1={baselineY}
           x2={Math.max(x, nodeWidth - x + 2)}
-          y2={baseline}
+          y2={baselineY}
           className={cn("stroke-border", baselineClassName)}
         />
       )}
-      {values.map((value, index) => {
-        const positive = value >= 0
-        const height = Math.max(minHeight, Math.abs(value))
-        const resolvedBarClass =
-          typeof barClassName === "function"
-            ? barClassName(value, index)
-            : barClassName
+      <NodeContent stagger={staggerStep}>
+        {values.map((value, index) => {
+          const positive = value >= 0
+          const height = Math.max(minHeight, Math.abs(value))
+          const barTone = typeof tone === "function" ? tone(value, index) : tone
+          return (
+            <m.rect
+              key={index}
+              data-slot="diagram-bar"
+              x={x + index * step}
+              y={positive ? baselineY - height : baselineY}
+              width={barWidth}
+              height={height}
+              rx={radius}
+              className={toneVariants({ tone: barTone })}
+              style={{
+                transformBox: "fill-box",
+                transformOrigin: positive ? "bottom" : "top",
+              }}
+              variants={barVariants}
+            />
+          )
+        })}
+      </NodeContent>
+    </g>
+  )
+}
+
+export type DiagramTextProps = ComponentProps<"text"> & {
+  size?: DiagramTextSize
+  tone?: DiagramTone
+}
+
+export function Text({
+  size = "body",
+  tone = "default",
+  className,
+  ...props
+}: DiagramTextProps) {
+  return (
+    <text
+      data-slot="diagram-text"
+      className={cn(toneVariants({ tone }), textVariants({ size }), className)}
+      {...props}
+    />
+  )
+}
+
+export type DiagramSpanProps = ComponentProps<"tspan"> & { tone: DiagramTone }
+
+export function Span({ tone, className, ...props }: DiagramSpanProps) {
+  return (
+    <tspan
+      data-slot="diagram-span"
+      className={cn(toneVariants({ tone }), className)}
+      {...props}
+    />
+  )
+}
+
+export interface DiagramRow {
+  readonly label: string
+  readonly value: ReactNode
+}
+
+function LabeledValue({
+  label,
+  value,
+  y,
+  tone,
+}: DiagramRow & { y: number; tone: DiagramTone }) {
+  const width = useContext(DiagramNodeContext)?.width ?? DEFAULT_BOX.width
+  return (
+    <>
+      <Text x={INSET} y={y} size="label" tone="muted">
+        {label}
+      </Text>
+      <Text x={width - INSET} y={y} size="label" tone={tone} textAnchor="end">
+        {value}
+      </Text>
+    </>
+  )
+}
+
+export type DiagramRowsProps = {
+  rows: readonly DiagramRow[]
+  tone?: DiagramTone
+}
+
+export function Rows({ rows, tone = "default" }: DiagramRowsProps) {
+  return (
+    <NodeContent stagger={0.03}>
+      {rows.map((row, index) => (
+        <Reveal key={row.label}>
+          <LabeledValue {...row} y={52 + index * 17} tone={tone} />
+        </Reveal>
+      ))}
+    </NodeContent>
+  )
+}
+
+export interface DiagramMeter extends DiagramRow {
+  /** Filled share of the track, from 0 to 1. */
+  readonly fraction: number
+  readonly tone: DiagramTone
+}
+
+export type DiagramMetersProps = { meters: readonly DiagramMeter[] }
+
+export function Meters({ meters }: DiagramMetersProps) {
+  const width = useContext(DiagramNodeContext)?.width ?? DEFAULT_BOX.width
+  return (
+    <NodeContent stagger={0.08}>
+      {meters.map(({ label, value, fraction, tone }, index) => {
+        const y = 50 + index * 36
         return (
-          <m.rect
-            key={index}
-            data-slot="diagram-bar"
-            x={x + index * step}
-            y={positive ? baseline - height : baseline}
-            width={barWidth}
-            height={height}
-            rx={radius}
-            className={resolvedBarClass}
-            style={{
-              transformBox: "fill-box",
-              transformOrigin: positive ? "bottom" : "top",
-            }}
-            variants={barVariants}
-          />
+          <g key={label} data-slot="diagram-meter">
+            <LabeledValue
+              label={label}
+              value={value}
+              y={y}
+              tone={tone === "primary" ? "primary" : "muted"}
+            />
+            <m.rect
+              x={INSET}
+              y={y + 8}
+              width={(width - 2 * INSET) * fraction}
+              height="8"
+              rx="2"
+              className={toneVariants({ tone })}
+              style={{ transformBox: "fill-box", transformOrigin: "left" }}
+              variants={{
+                hidden: { scaleX: 0 },
+                visible: {
+                  scaleX: 1,
+                  transition: { duration: 0.35, ease: easeOut },
+                },
+              }}
+            />
+          </g>
         )
       })}
-    </g>
+    </NodeContent>
+  )
+}
+
+export type DiagramStatProps = {
+  value: ReactNode
+  caption?: ReactNode
+  tone?: DiagramTone
+}
+
+export function Stat({ value, caption, tone = "primary" }: DiagramStatProps) {
+  return (
+    <NodeContent>
+      <Reveal>
+        <Text x={INSET} y={74} size="value" tone={tone}>
+          {value}
+        </Text>
+        {caption !== undefined && (
+          <Text x={INSET} y={98} tone="muted">
+            {caption}
+          </Text>
+        )}
+      </Reveal>
+    </NodeContent>
   )
 }
 
@@ -635,8 +843,8 @@ export type DiagramTextStackProps = ComponentProps<"g"> & {
 }
 
 export function TextStack({
-  x = 16,
-  y = 64,
+  x = INSET,
+  y = 62,
   lineHeight = 22,
   transform,
   className,

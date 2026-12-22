@@ -47,6 +47,7 @@
   --radius-4xl: calc(var(--radius) * 3.5);
 }
 
+/* Status, chart, and code colors are IBM Carbon palette steps: https://carbondesignsystem.com/elements/color/overview/ */
 :root {
   color-scheme: light;
 
@@ -63,21 +64,21 @@
   --input: #747775;
 
   --primary: #0117be;
-  --destructive: oklch(0.577 0.245 27.325);
-  --success: oklch(0.52 0.15 152);
-  --warning: oklch(0.70 0.16 70);
+  --destructive: #da1e28;
+  --success: #198038;
+  --warning: #8e6a00;
 
-  --chart-2: oklch(0.55 0.14 175);
-  --chart-3: oklch(0.60 0.17 50);
-  --chart-4: oklch(0.54 0.16 310);
-  --chart-5: oklch(0.54 0.14 140);
+  --chart-2: #007d79;
+  --chart-3: #ba4e00;
+  --chart-4: #9f1853;
+  --chart-5: #b28600;
 
-  --code-string: oklch(0.45 0.13 158);
-  --code-constant: oklch(0.50 0.15 48);
-  --code-function: oklch(0.45 0.17 296);
-  --code-type: oklch(0.46 0.13 218);
-  --code-property: oklch(0.36 0.06 255);
-  --code-special: oklch(0.50 0.16 14);
+  --code-string: #0e6027;
+  --code-constant: #8a3800;
+  --code-function: #6929c4;
+  --code-type: #00539a;
+  --code-property: #343a3f;
+  --code-special: #9f1853;
 
   --radius: 0.5rem;
 }
@@ -98,21 +99,21 @@
   --input: oklch(1 0 0 / 35%);
 
   --primary: #9fabff;
-  --destructive: oklch(0.704 0.191 22.216);
-  --success: oklch(0.74 0.15 152);
-  --warning: oklch(0.80 0.15 75);
+  --destructive: #ff8389;
+  --success: #42be65;
+  --warning: #f1c21b;
 
-  --chart-2: oklch(0.74 0.13 175);
-  --chart-3: oklch(0.78 0.15 65);
-  --chart-4: oklch(0.74 0.15 310);
-  --chart-5: oklch(0.75 0.14 145);
+  --chart-2: #08bdba;
+  --chart-3: #ff832b;
+  --chart-4: #ff7eb6;
+  --chart-5: #f1c21b;
 
-  --code-string: oklch(0.78 0.12 158);
-  --code-constant: oklch(0.80 0.13 72);
-  --code-function: oklch(0.78 0.13 300);
-  --code-type: oklch(0.79 0.11 212);
-  --code-property: oklch(0.85 0.05 255);
-  --code-special: oklch(0.76 0.13 18);
+  --code-string: #6fdc8c;
+  --code-constant: #ffb784;
+  --code-function: #d4bbff;
+  --code-type: #82cfff;
+  --code-property: #c1c7cd;
+  --code-special: #ffafd2;
 }
 
 /* Role names shadcn components and charts expect. Set the source token, not these. */
