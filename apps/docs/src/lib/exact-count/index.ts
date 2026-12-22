@@ -10,6 +10,5 @@ const tokenizerService = env.TOKENIZER as unknown as TokenizerService;
 
 export const exactCounter: ExactCounter = firstSupported(
   openAiCounter(catalog),
-  // Hosted raw counts and single-user fits have no public tokenizer to run on the server.
-  tokenServerCounter(tokenizerService, ({ tokenizer }) => catalog.estimators[tokenizer]?.kind === 'text'),
+  tokenServerCounter(tokenizerService, catalog),
 );

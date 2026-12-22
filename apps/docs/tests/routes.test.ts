@@ -190,7 +190,7 @@ describe('docs Worker routes', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        text: 'こんにちは世界！ 안녕하세요 مرحبا بالعالم 你好 ☕',
+        text: 'こんにちは世界！ 안녕하세요 مرحبا بالعالم 你好 ☕ ♫',
         model: 'grok-4.7-latest',
         locale: 'en',
       }),
@@ -222,8 +222,6 @@ describe('docs Worker routes', () => {
     for (const [model, result] of [
       ['gpt-5', { status: 'counted', tokens: 4 }],
       ['claude-sonnet-5-5', { status: 'unsupported' }],
-      ['grok-4.7-latest', { status: 'unsupported' }],
-      ['grok-4.3-latest', { status: 'unsupported' }],
     ] as const) {
       const res = await fetch(`${preview}/api/exact-count`, {
         method: 'POST',

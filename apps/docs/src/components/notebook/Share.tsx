@@ -135,10 +135,16 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const queries = useMemo(() => shareQueries(worker), [worker]);
   const validationError = validateShareText(text);
   const previewing = open && !validationError;
-  const exact = useQuery({ ...queries.exactCount(draft), enabled: previewing });
+  const grok = model.startsWith('grok-');
+  const [countRequested, setCountRequested] = useState<typeof draft>();
+  const create = useMutation(queries.create());
+  const isCurrent = create.variables?.text === text && create.variables.model === model;
+  const shareUrl = isCurrent ? create.data : undefined;
+  // Opening a preview alone must not forward a private draft to xAI.
+  const canCount = !grok || countRequested === draft || Boolean(shareUrl);
+  const exact = useQuery({ ...queries.exactCount(draft), enabled: previewing && canCount });
   const exactTokens = exact.data?.status === 'counted' ? exact.data.tokens : null;
   const card = useQuery({ ...queries.card(draft, exactTokens), enabled: previewing });
-  const create = useMutation(queries.create());
 
   useEffect(() => {
     if (copyState !== 'copied') return;
@@ -146,8 +152,6 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
     return () => window.clearTimeout(timer);
   }, [copyState]);
 
-  const isCurrent = create.variables?.text === text && create.variables.model === model;
-  const shareUrl = isCurrent ? create.data : undefined;
   const creating = isCurrent && create.isPending;
   const savedCard = useQuery(queries.savedCard(shareUrl, exactTokens));
   const cardUrl = savedCard.data ?? card.data?.url;
@@ -219,7 +223,10 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
               <Modal.Title className="text-xl leading-snug font-semibold tracking-tight">
                 Share token estimate
               </Modal.Title>
-              <Modal.Description className="text-pretty">Anyone with the link can see your text.</Modal.Description>
+              <Modal.Description className="text-pretty">
+                Anyone with the link can see your text.
+                {grok && ' Counting or copying the link sends your text to xAI for tokenization.'}
+              </Modal.Description>
             </Modal.Header>
             <Modal.Close
               render={
@@ -255,7 +262,20 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
             )}
           </div>
 
-          {!validationError && <CountStatus notice={countNotice(exact, model)} onRetry={() => void exact.refetch()} />}
+          {!validationError &&
+            (canCount || exact.data?.status === 'counted' ? (
+              <CountStatus notice={countNotice(exact, model)} onRetry={() => void exact.refetch()} />
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={creating}
+                onClick={() => setCountRequested(draft)}
+              >
+                Count with xAI
+              </Button>
+            ))}
 
           {savedCard.error && (
             <p className="text-xs text-muted-foreground">{savedCard.error.message} Your link still works.</p>
