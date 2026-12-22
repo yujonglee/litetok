@@ -8,12 +8,22 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@stopdividingbyfour/ui/components/dialog';
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from '@stopdividingbyfour/ui/components/drawer';
 import { Input } from '@stopdividingbyfour/ui/components/input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
 import { Check, Link2, LoaderCircle, Pencil, Share2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
+import { useMediaQuery } from 'usehooks-ts';
 import {
   ESTIMATOR_TEXT_ID,
   getEstimatorDraft,
@@ -22,13 +32,34 @@ import {
   subscribeEstimatorDraft,
   validateShareText,
 } from '../../lib/estimator-draft';
-import { estimateTokens, tokenizerForModel } from '../../lib/model-estimates';
 import { shareQueries } from '../../lib/share-queries';
 
 // Draft previews only use the bundled Latin fonts. See `socialImage`.
 const NEEDS_FALLBACK_FONT = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]|\p{Emoji_Presentation}/u;
 
 const queryClient = new QueryClient();
+
+const dialogModal = {
+  Root: Dialog,
+  Trigger: DialogTrigger,
+  Content: (props: ComponentProps<typeof DialogContent>) => (
+    <DialogContent showCloseButton={false} className="p-0 sm:max-w-[600px]" {...props} />
+  ),
+  Header: DialogHeader,
+  Title: DialogTitle,
+  Description: DialogDescription,
+  Close: DialogClose,
+};
+
+const drawerModal = {
+  Root: (props: ComponentProps<typeof Drawer>) => <Drawer showSwipeHandle {...props} />,
+  Trigger: DrawerTrigger,
+  Content: DrawerContent,
+  Header: DrawerHeader,
+  Title: DrawerTitle,
+  Description: DrawerDescription,
+  Close: DrawerClose,
+};
 
 /** Safari only allows clipboard writes that start during the tap, so the pending link is handed over right away. */
 async function copyLink(link: Promise<string>): Promise<void> {
@@ -77,6 +108,9 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const draft = useSyncExternalStore(subscribeEstimatorDraft, getEstimatorDraft, getServerEstimatorDraft);
   const { text, model, shareDialogOpen: open } = draft;
 
+  const compact = useMediaQuery('(max-width: 639px)', { initializeWithValue: false });
+  const Modal = compact ? drawerModal : dialogModal;
+
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const returnToEditor = useRef(false);
 
@@ -99,8 +133,6 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const creating = isCurrent && create.isPending;
   const cardUrl = shareUrl ? `${shareUrl}/og.png` : exact.isPending ? undefined : card.data;
   const cardLoading = previewing && !cardUrl && (exact.isPending || card.isFetching);
-  const tokenizer = tokenizerForModel(model);
-  const tokens = previewing && tokenizer ? estimateTokens(tokenizer, text) : undefined;
 
   const handleCopy = async () => {
     setCopyState('idle');
@@ -126,7 +158,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   };
 
   return (
-    <Dialog
+    <Modal.Root
       open={open}
       onOpenChange={(next) => {
         setShareDialogOpen(next);
@@ -135,7 +167,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
     >
       <TooltipProvider delay={200}>
         <Tooltip>
-          <DialogTrigger
+          <Modal.Trigger
             render={
               <TooltipTrigger
                 render={
@@ -154,123 +186,111 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
           >
             <Share2 aria-hidden="true" className="size-3.5 sm:size-4" />
             <span className="max-[480px]:sr-only">Share</span>
-          </DialogTrigger>
+          </Modal.Trigger>
           <TooltipContent side="bottom" sideOffset={6}>
             Share token estimate
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
 
-      <DialogContent
-        data-slot="notebook-share-modal"
-        showCloseButton={false}
-        finalFocus={resolveFinalFocus}
-        className={cn(
-          'gap-5 p-5 sm:max-w-[600px] sm:p-6',
-          'max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]',
-          'max-sm:data-open:zoom-in-100 max-sm:data-open:slide-in-from-bottom-8 max-sm:data-closed:zoom-out-100 max-sm:data-closed:slide-out-to-bottom-8',
-        )}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <DialogHeader className="min-w-0 gap-1">
-            <DialogTitle className="text-xl leading-snug font-semibold tracking-tight">
-              Share token estimate
-            </DialogTitle>
-            <DialogDescription className="text-pretty">
-              {tokens !== undefined && (
-                <>
-                  <span className="font-medium text-foreground tabular-nums">
-                    ~{tokens.toLocaleString('en-US')} {tokens === 1 ? 'token' : 'tokens'}
-                  </span>{' '}
-                  for {model}.{' '}
-                </>
-              )}
-              Anyone with the link can see your text.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogClose
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Close"
-                className="-mt-1.5 -mr-1.5 size-10 rounded-full text-muted-foreground hover:text-foreground sm:size-9"
-              />
-            }
-          >
-            <X aria-hidden="true" className="size-4" />
-          </DialogClose>
-        </div>
+      <Modal.Content data-slot="notebook-share-modal" finalFocus={resolveFinalFocus}>
+        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-5 max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <Modal.Header className="min-w-0 gap-1 p-0 text-left!">
+              <Modal.Title className="text-xl leading-snug font-semibold tracking-tight">
+                Share token estimate
+              </Modal.Title>
+              <Modal.Description className="text-pretty">Anyone with the link can see your text.</Modal.Description>
+            </Modal.Header>
+            <Modal.Close
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Close"
+                  className="-mt-1.5 -mr-1.5 size-10 rounded-full text-muted-foreground hover:text-foreground sm:size-9"
+                />
+              }
+            >
+              <X aria-hidden="true" className="size-4" />
+            </Modal.Close>
+          </div>
 
-        <div
-          data-slot="notebook-share-og-preview"
-          className="aspect-[1200/630] w-full overflow-hidden rounded-xl border border-border bg-card shadow-sm"
-        >
-          {cardUrl ? (
-            <img
-              src={cardUrl}
-              alt={`Link preview card for the ${model} token estimate`}
-              className="block size-full object-cover"
-            />
-          ) : cardLoading ? (
-            <CardSkeleton />
-          ) : (
-            <div className="flex size-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
-              {validationError ?? card.error?.message}
+          <div
+            data-slot="notebook-share-og-preview"
+            className="aspect-[1200/630] w-full overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+          >
+            {cardUrl ? (
+              <img
+                src={cardUrl}
+                alt={`Link preview card for the ${model} token estimate`}
+                className="block size-full object-cover"
+              />
+            ) : cardLoading ? (
+              <CardSkeleton />
+            ) : (
+              <div className="flex size-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
+                {validationError ?? card.error?.message}
+              </div>
+            )}
+          </div>
+
+          {!shareUrl && NEEDS_FALLBACK_FONT.test(text) && (
+            <p className="text-xs text-muted-foreground">
+              Emoji and non-Latin characters may show as boxes until you copy the link.
+            </p>
+          )}
+
+          {isCurrent && create.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {create.error.message}
+            </p>
+          )}
+
+          {copyState === 'failed' && shareUrl && (
+            <div className="flex flex-col gap-1.5">
+              <p role="alert" className="text-sm text-muted-foreground">
+                Your browser blocked copying. Copy the link here:
+              </p>
+              <Input
+                readOnly
+                aria-label="Share link"
+                value={shareUrl}
+                onFocus={(event) => event.currentTarget.select()}
+                className="font-mono"
+              />
             </div>
           )}
-        </div>
 
-        {!shareUrl && NEEDS_FALLBACK_FONT.test(text) && (
-          <p className="text-xs text-muted-foreground">
-            Emoji and non-Latin characters may show as boxes until you copy the link.
-          </p>
-        )}
-
-        {isCurrent && create.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {create.error.message}
-          </p>
-        )}
-
-        {copyState === 'failed' && shareUrl && (
-          <div className="flex flex-col gap-1.5">
-            <p role="alert" className="text-sm text-muted-foreground">
-              Your browser blocked copying. Copy the link here:
-            </p>
-            <Input
-              readOnly
-              aria-label="Share link"
-              value={shareUrl}
-              onFocus={(event) => event.currentTarget.select()}
-              className="font-mono"
-            />
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleEdit}
+              className="h-11 gap-2 rounded-full px-5 sm:h-10"
+            >
+              <Pencil aria-hidden="true" />
+              Edit
+            </Button>
+            <Button
+              type="button"
+              disabled={Boolean(validationError) || creating}
+              onClick={() => void handleCopy()}
+              className="h-11 gap-2 rounded-full px-5 sm:h-10 sm:min-w-36"
+            >
+              {creating ? (
+                <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+              ) : copyState === 'copied' ? (
+                <Check aria-hidden="true" />
+              ) : (
+                <Link2 aria-hidden="true" />
+              )}
+              <span aria-live="polite">{creating ? 'Copying…' : copyState === 'copied' ? 'Copied' : 'Copy link'}</span>
+            </Button>
           </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-2.5 sm:flex sm:justify-end">
-          <Button type="button" variant="outline" onClick={handleEdit} className="h-11 gap-2 rounded-full px-5 sm:h-10">
-            <Pencil aria-hidden="true" />
-            Edit
-          </Button>
-          <Button
-            type="button"
-            disabled={Boolean(validationError) || creating}
-            onClick={() => void handleCopy()}
-            className="h-11 gap-2 rounded-full px-5 sm:h-10 sm:min-w-36"
-          >
-            {creating ? (
-              <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-            ) : copyState === 'copied' ? (
-              <Check aria-hidden="true" />
-            ) : (
-              <Link2 aria-hidden="true" />
-            )}
-            <span aria-live="polite">{creating ? 'Copying…' : copyState === 'copied' ? 'Copied' : 'Copy link'}</span>
-          </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </Modal.Content>
+    </Modal.Root>
   );
 }
