@@ -30,8 +30,13 @@ all-tokenizers = []
 cl100k_base = []
 "claude-4.7-5.x" = []
 claude-sonnet-5-5 = ["claude-4.7-5.x"]
+gemma4-json = []
 llama3 = []
+muse-spark = []
 o200k_base = []
+qwen3 = []
+"qwen3.5" = []
+qwen4-compat = []
 
 [dependencies]
 stopdividingbyfour-core.workspace = true

@@ -306,7 +306,7 @@ mod tests {
     #[rstest]
     #[case::unknown("no-such-model-xyz")]
     #[case::invalid("bad model")]
-    #[case::without_a_compiled_tokenizer("Qwen/Qwen3-8B")]
+    #[case::without_a_compiled_tokenizer("Qwen/Qwen-7B")]
     fn from_model_reports_unknown(#[case] model: &str) {
         let err = TextTokenizer::from_model(model).unwrap_err();
         assert_eq!(err, Error::UnknownModel { name: model.into() });

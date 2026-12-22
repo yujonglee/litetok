@@ -1416,7 +1416,8 @@ reference = 'https://example.com'
 
     #[rstest]
     #[case::tokenizer_and_estimator("gpt-5", true, true, None)]
-    #[case::tokenizer("Qwen/Qwen3-8B", true, false, None)]
+    #[case::checkpoint_and_estimator("Qwen/Qwen3-8B", true, true, None)]
+    #[case::tokenizer("gemini-2.5-pro", true, false, None)]
     #[case::ranks_only("moonshotai/Kimi-K2-Instruct", false, false, None)]
     #[case::estimator_and_api("claude-sonnet-5-5", false, true, Some((CountProvider::Anthropic, Some(8))))]
     #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, Some(7))))]

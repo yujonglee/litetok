@@ -28,8 +28,6 @@ pub enum EligibilityError {
         name: String,
         family: TokenizerFamily,
     },
-    #[error("{name}: the BPE trainer requires a ByteLevel decoder")]
-    NotByteLevel { name: String },
     #[error("{name}: invalid source byte range {start}..{end}")]
     InvalidOffsets {
         name: String,

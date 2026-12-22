@@ -2,6 +2,12 @@ evidence = "measured"
 label_source = "google/gemma-4-26B-A4B-it"
 text_counts_sha256 = "795107cb48ab96abddf90a42cc5c8ddcc658a6eded91e38433f7d8dd2dc530ab"
 
+[estimator]
+id = "gemma4-json"
+scope = "raw_text"
+train_on = "google/gemma-4-26B-A4B-it"
+reuse = "matching_raw_counts"
+
 [[source]]
 kind = "huggingface"
 file = "tokenizer.json"

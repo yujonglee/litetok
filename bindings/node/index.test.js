@@ -62,8 +62,10 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
   test(`${entry}: best-effort estimation reports the actual weights and reason`, () => {
     for (const [model, estimator, fallback] of [
       ['gpt-6-astra', 'o200k_base', null],
-      ['gemini-3.5-flash', 'o200k_base', 'no_estimator'],
-      ['Qwen/Qwen3-8B', 'llama3', 'no_estimator'],
+      ['gemini-2.5-pro', 'o200k_base', 'no_estimator'],
+      ['gemini-3.5-flash', 'gemma4-json', null],
+      ['Qwen/Qwen3-8B', 'qwen3', null],
+      ['meta-models/Muse-Spark-Open-816B-A42B', 'muse-spark', null],
       ['qwen3.7-plus', 'o200k_base', 'unknown_model'],
     ]) {
       const tokenizer = new stopdividingbyfour.TextTokenizer(estimator)
@@ -120,7 +122,7 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
     assert.equal(gemini.countAudio(1000), 32)
     assert.equal(stopdividingbyfour.AudioCounter.fromModel('gemini-2.5-flash').count(1500), 48)
 
-    for (const model of ['Qwen/Qwen3-8B', 'no-such-model']) {
+    for (const model of ['Qwen/Qwen-7B', 'no-such-model']) {
       assert.throws(() => new stopdividingbyfour.Model(model), { message: /^unknown model / })
     }
   })

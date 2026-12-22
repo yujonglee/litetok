@@ -1,0 +1,10 @@
+evidence = "measured"
+# Public mirror of the gated Meta checkpoint, pinned to the same tokenizer SHA-256.
+label_source = "unsloth/Muse-Spark-Open-816B-A42B"
+text_counts_sha256 = "67fd29ccb19f2a3ab42cdb83921f95a268070792ebf19e8be36adc8085cc26ce"
+
+[estimator]
+id = "muse-spark"
+scope = "raw_text"
+train_on = "unsloth/Muse-Spark-Open-816B-A42B"
+reuse = "matching_raw_counts"

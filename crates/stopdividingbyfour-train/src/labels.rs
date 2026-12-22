@@ -292,21 +292,14 @@ fn load_labeler(entry: &Entry, cache: &Path) -> Result<Box<dyn TokenLabeler>> {
                 }
                 .into());
             }
-            if matches!(
-                actual,
-                TokenizerFamily::WordPiece | TokenizerFamily::Unigram
-            ) {
-                return Ok(Box::new(OffsetLabeler(offset_tokenizer(&name, &data)?)));
-            }
-            if actual != TokenizerFamily::Bpe {
-                return Err(EligibilityError::UnsupportedFamily {
-                    name,
-                    family: actual,
+            match actual {
+                TokenizerFamily::Bpe if tokenizer.get_decoder().is_some_and(uses_byte_level) => {}
+                // Gemma's BPE uses whitespace markers and byte fallback. Like WordPiece
+                // and Unigram, its vocabulary pieces need source offsets for boundaries.
+                TokenizerFamily::Bpe | TokenizerFamily::WordPiece | TokenizerFamily::Unigram => {
+                    return Ok(Box::new(OffsetLabeler(offset_tokenizer(&name, &data)?)));
                 }
-                .into());
-            }
-            if !tokenizer.get_decoder().is_some_and(uses_byte_level) {
-                return Err(EligibilityError::NotByteLevel { name }.into());
+                family => return Err(EligibilityError::UnsupportedFamily { name, family }.into()),
             }
             let decoder = byte_decoder();
             let mut pieces = vec![None; tokenizer.get_vocab_size(true)];
@@ -522,14 +515,49 @@ fn digit_rule(labeler: &dyn RawCounter) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use rstest::{fixture, rstest};
+    use rstest::rstest;
     use stopdividingbyfour_registry::Registry;
 
     use super::*;
 
-    #[fixture]
-    fn wordpiece_with_byte_level_dir() -> (tempfile::TempDir, String) {
+    fn test_labeler(family: &str, data: &str) -> Result<Box<dyn TokenLabeler>> {
         let dir = tempfile::tempdir().unwrap();
+        let pin = crate::dataset::sha256_hex(data.as_bytes());
+        std::fs::write(dir.path().join(&pin), data).unwrap();
+        let path = dir.path().join("test");
+        std::fs::create_dir(&path).unwrap();
+        let manifest = format!("family = {family:?}\n[source]\ntype = \"huggingface\"\nrepo = \"test/model\"\nrevision = \"test\"\nfile = \"tokenizer.json\"\nsha256 = {pin:?}");
+        std::fs::write(path.join(stopdividingbyfour_registry::MANIFEST), manifest).unwrap();
+        let registry = Registry::read(dir.path()).unwrap();
+        load_labeler(registry.get("test").unwrap(), dir.path())
+    }
+
+    #[test]
+    fn bpe_byte_fallback_uses_source_offsets() {
+        let vocab: BTreeMap<_, _> = (0..=u8::MAX)
+            .map(|byte| (format!("<0x{byte:02X}>"), byte))
+            .collect();
+        let data = serde_json::json!({
+            "version": "1.0",
+            "decoder": {"type": "ByteFallback"},
+            "model": {
+                "type": "BPE", "byte_fallback": true, "merges": [], "vocab": vocab
+            }
+        });
+        let labeler = test_labeler("bpe", &data.to_string()).unwrap();
+        let mut starts = [0; 3];
+        let id = TokenizerId::new("test").unwrap();
+        assert_eq!(labeler.label(id, "éx", Some(&mut starts)).unwrap(), 3);
+        assert_eq!(starts, [1, 0, 1]);
+    }
+
+    #[rstest]
+    #[case::bpe("bpe", "tokenizer file contains wordpiece")]
+    #[case::unigram("unigram", "tokenizer file contains wordpiece")]
+    fn validates_the_algorithm_even_with_a_byte_level_decoder(
+        #[case] family: &str,
+        #[case] reason: &str,
+    ) {
         let data = r###"{
             "version": "1.0",
             "decoder": {"type": "ByteLevel"},
@@ -538,29 +566,7 @@ mod tests {
                 "max_input_chars_per_word": 100, "vocab": {"[UNK]": 0, "hello": 1}
             }
         }"###;
-        let pin = crate::dataset::sha256_hex(data.as_bytes());
-        std::fs::write(dir.path().join(&pin), data).unwrap();
-        std::fs::create_dir(dir.path().join("bert")).unwrap();
-        (dir, pin)
-    }
-
-    #[rstest]
-    #[case::bpe("bpe", "tokenizer file contains wordpiece")]
-    #[case::unigram("unigram", "tokenizer file contains wordpiece")]
-    fn validates_the_algorithm_even_with_a_byte_level_decoder(
-        wordpiece_with_byte_level_dir: (tempfile::TempDir, String),
-        #[case] family: &str,
-        #[case] reason: &str,
-    ) {
-        let (dir, pin) = wordpiece_with_byte_level_dir;
-        let path = dir
-            .path()
-            .join("bert")
-            .join(stopdividingbyfour_registry::MANIFEST);
-        let manifest = format!("family = {family:?}\n[source]\ntype = \"huggingface\"\nrepo = \"test/bert\"\nrevision = \"test\"\nfile = \"tokenizer.json\"\nsha256 = {pin:?}");
-        std::fs::write(&path, manifest).unwrap();
-        let registry = Registry::read(dir.path()).unwrap();
-        let err = load_labeler(registry.get("bert").unwrap(), dir.path())
+        let err = test_labeler(family, data)
             .err()
             .expect("BPE labeler must reject this file");
         assert!(
