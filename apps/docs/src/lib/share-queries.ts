@@ -1,4 +1,4 @@
-import { keepPreviousData, mutationOptions, queryOptions } from '@tanstack/react-query';
+import { mutationOptions, queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 
 export interface ShareDraft {
@@ -80,7 +80,7 @@ export function shareQueries(worker: string) {
         staleTime: Infinity,
         retry,
       }),
-    /** The social card as a data URL. The previous card stays visible while the next one renders. */
+    /** The social card as a data URL. */
     card: ({ text, model }: ShareDraft, exactTokens: number | null) =>
       queryOptions({
         queryKey: ['share-card', worker, model, text, exactTokens],
@@ -94,7 +94,6 @@ export function shareQueries(worker: string) {
           return dataUrl(await response.blob());
         },
         staleTime: Infinity,
-        placeholderData: keepPreviousData,
         retry,
       }),
     create: () =>

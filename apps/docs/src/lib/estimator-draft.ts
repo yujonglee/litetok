@@ -4,6 +4,9 @@ import { MAX_TEXT_BYTES } from './shares.ts';
 
 export const DEFAULT_SAMPLE_TEXT = samples.find((sample) => sample.id === 'json')!.text;
 
+/** Lets the share dialog send people back to the page's text editor. */
+export const ESTIMATOR_TEXT_ID = 'try-estimator-text';
+
 export function findSample(text: string) {
   return samples.find((sample) => sample.text === text);
 }

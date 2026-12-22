@@ -17,6 +17,7 @@
     "./components/data-table": "./src/components/data-table.tsx",
     "./components/diagram": "./src/components/diagram.tsx",
     "./components/dialog": "./src/components/dialog.tsx",
+    "./components/drawer": "./src/components/drawer.tsx",
     "./components/dropdown-menu": "./src/components/dropdown-menu.tsx",
     "./components/input": "./src/components/input.tsx",
     "./components/kbd": "./src/components/kbd.tsx",
