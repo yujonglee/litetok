@@ -213,7 +213,10 @@ export declare class Registry {
   private constructor()
   /** Reads a registry file, without using the network. */
   static fromJson(json: string): Registry
-  /** Downloads a registry. Always rejects when `STOPDIVIDINGBYFOUR_OFFLINE` is set. */
+  /**
+   * Downloads the requested registry version or the latest by default.
+   * A nonempty `STOPDIVIDINGBYFOUR_OFFLINE` value other than `0` blocks downloads.
+   */
   static fetch(options?: RegistryRequest): Promise<Registry>
   /** The version of the data. It goes up with every change. */
   get version(): number

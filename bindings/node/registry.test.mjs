@@ -131,14 +131,20 @@ for (const [target, { Estimator, Registry, estimateSingleUser }] of Object.entri
       delete process.env.STOPDIVIDINGBYFOUR_OFFLINE
     })
     process.env.STOPDIVIDINGBYFOUR_REGISTRY_URL = `${origin}/v1`
-    process.env.STOPDIVIDINGBYFOUR_OFFLINE = '0'
+    delete process.env.STOPDIVIDINGBYFOUR_OFFLINE
     assert.equal((await Registry.fetch()).version, 7)
+    for (const value of ['', '0']) {
+      process.env.STOPDIVIDINGBYFOUR_OFFLINE = value
+      assert.equal((await Registry.fetch()).version, 7)
+    }
     await assert.rejects(Registry.fetch({ url: `${origin}/error` }), /status 500/)
 
-    process.env.STOPDIVIDINGBYFOUR_OFFLINE = '1'
     const count = requested.length
     const get = () => assert.fail('fetched')
-    await assert.rejects(Registry.fetch({ fetch: get }), /STOPDIVIDINGBYFOUR_OFFLINE is set/)
+    for (const value of ['false', '1']) {
+      process.env.STOPDIVIDINGBYFOUR_OFFLINE = value
+      await assert.rejects(Registry.fetch({ fetch: get }), /STOPDIVIDINGBYFOUR_OFFLINE is set/)
+    }
     await assert.rejects(Estimator.fetch({ version: 7 }), /STOPDIVIDINGBYFOUR_OFFLINE is set/)
     const estimator = await Estimator.fetch()
     assert.match(estimator.registryError, /STOPDIVIDINGBYFOUR_OFFLINE is set/)

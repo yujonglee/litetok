@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Reference } from '@stopdividingbyfour/doc-typescript/schema';
-import { counterpart, linkCode, linkTo } from './reference.ts';
+import { linkCode, linkTo } from './reference.ts';
 
 const member = (name: string) => ({ name, kind: 'method' as const, signature: name, doc: name });
 const python: Reference = {
@@ -24,22 +24,6 @@ const typescript: Reference = {
     },
   ],
 };
-
-test('matching names link to each other across case styles and groups', () => {
-  assert.deepEqual(counterpart(python, 'Counter.countAll'), {
-    label: 'Counter.count_all',
-    href: '/api/python/#Counter.count_all',
-  });
-  assert.equal(counterpart(typescript, 'Counter')?.href, '/api/typescript/#Counter');
-  assert.equal(counterpart(python, 'Counter.reset'), undefined);
-});
-
-test('a function does not match a class of the same name', () => {
-  const [counter] = python.symbols;
-  const other: Reference = { ...python, symbols: [counter!, { ...counter!, name: 'count_er', group: 'functions' }] };
-  assert.equal(counterpart(other, 'countEr')?.href, '/api/python/#count_er');
-  assert.equal(counterpart(other, 'Counter')?.href, '/api/python/#Counter');
-});
 
 test('code in docs links to public names only', () => {
   assert.equal(

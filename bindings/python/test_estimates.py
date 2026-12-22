@@ -339,15 +339,19 @@ def test_fetch_with_http_client():
 def test_fetch_variables(registry_url, monkeypatch):
     Registry, Estimator = stopdividingbyfour.Registry, stopdividingbyfour.Estimator
     monkeypatch.setenv("STOPDIVIDINGBYFOUR_REGISTRY_URL", registry_url + "/v1")
-    monkeypatch.setenv("STOPDIVIDINGBYFOUR_OFFLINE", "0")
+    monkeypatch.delenv("STOPDIVIDINGBYFOUR_OFFLINE", raising=False)
     assert Registry.fetch().version == 7
+    for value in ("", "0"):
+        monkeypatch.setenv("STOPDIVIDINGBYFOUR_OFFLINE", value)
+        assert Registry.fetch().version == 7
     with pytest.raises(RuntimeError, match="500"):
         Registry.fetch(url=registry_url + "/error")
 
-    monkeypatch.setenv("STOPDIVIDINGBYFOUR_OFFLINE", "1")
     client = FakeClient(FakeResponse(b""))
-    with pytest.raises(RuntimeError, match="STOPDIVIDINGBYFOUR_OFFLINE is set"):
-        Registry.fetch(http_client=client)
+    for value in ("false", "1"):
+        monkeypatch.setenv("STOPDIVIDINGBYFOUR_OFFLINE", value)
+        with pytest.raises(RuntimeError, match="STOPDIVIDINGBYFOUR_OFFLINE is set"):
+            Registry.fetch(http_client=client)
     assert "STOPDIVIDINGBYFOUR_OFFLINE is set" in (Estimator.fetch(http_client=client).registry_error or "")
     assert client.urls == []
 
