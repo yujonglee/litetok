@@ -1,0 +1,33 @@
+name: Check Bun and Deno
+description: Smoke test the npm tarballs already installed in consumer/.
+
+inputs:
+  package-name:
+    description: Main npm package with the default and WASM exports.
+    required: true
+  native-package:
+    description: Platform package containing the native addon.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        bun-version: '1.5.0'
+    - name: Check WASM and native estimates in Bun
+      shell: bash
+      working-directory: consumer
+      env:
+        PACKAGE_NAME: ${{ inputs.package-name }}
+        NATIVE_PACKAGE: ${{ inputs.native-package }}
+      run: bun installed.mjs "$PACKAGE_NAME" "$NATIVE_PACKAGE"
+    - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+      with:
+        deno-version: '2.9.9'
+    - name: Check WASM estimates without permissions in Deno
+      shell: bash
+      working-directory: consumer
+      env:
+        PACKAGE_NAME: ${{ inputs.package-name }}
+      run: deno run --no-prompt --cached-only installed.mjs "$PACKAGE_NAME"

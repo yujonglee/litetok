@@ -231,8 +231,13 @@ jobs:
           echo '{"private":true}' > package.json
           npm install --offline --ignore-scripts --no-audit --no-fund \
             "../tarballs/$PACKAGE_NAME-$VERSION.tgz" "../tarballs/$NATIVE_PACKAGE-$VERSION.tgz"
-          node installed.mjs
+          node installed.mjs "$PACKAGE_NAME" "$NATIVE_PACKAGE"
           node --test estimates.test.mjs requests.test.mjs custom-models.test.mjs registry.test.mjs
+      - if: matrix.task == 'pack'
+        uses: ./.github/actions/check-js-runtimes
+        with:
+          package-name: ${{ needs.plan.outputs.package_name }}
+          native-package: ${{ matrix.native }}
 
   bundle:
     needs: [plan, installed]
