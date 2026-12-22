@@ -2,18 +2,27 @@ import hashlib
 import json
 import unittest
 
-from match_tokenizer import rank, split_texts, spread
+from match_tokenizer import rank, split_samples, spread, stratified
 
 
 class MatchTokenizerTest(unittest.TestCase):
     def test_texts_follow_the_label_order(self):
         sources = ["a", "b", "c", "d"]
         lines = [
-            json.dumps({"source": s, "split": "train" if s == "d" else "test", "samples": [["x", s + "1"], ["x", s + "2"]]})
+            json.dumps({
+                "source": s,
+                "domain": "code",
+                "split": "train" if s == "d" else "test",
+                "samples": [["x", s + "1"], ["x", s + "2"]],
+            })
             for s in sources
         ]
         ordered = sorted("abc", key=lambda s: hashlib.sha256(s.encode()).hexdigest())
-        self.assertEqual(split_texts(lines), [s + n for s in ordered for n in "12"])
+        self.assertEqual(split_samples(lines), [("code", s + n) for s in ordered for n in "12"])
+
+    def test_stratified_preserves_indices_and_handles_small_domains(self):
+        samples = [("code", "abc"), ("prompt", "x"), ("code", "éé"), ("code", "a"), ("code", "ab")]
+        self.assertEqual(stratified(samples), [3, 4, 0, 2, 1])
 
     def test_spread_covers_the_range_without_repeats(self):
         self.assertEqual(spread(10, 5), [0, 2, 4, 6, 8])

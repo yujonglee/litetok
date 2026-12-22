@@ -76,6 +76,8 @@ Each `[[source]]` declares a `kind`. Use `tiktoken` for an encoding, `sentencepi
 
 Declare explicit `models` and a `reference` for a `provider` source. Use `prefixes` on a `tiktoken` source for SDK prefix rules. Group models with the same request overhead under one `[source.framing]`. A `single_user_request` estimator trains on an explicit provider model and keeps each model’s framing separate.
 
+Use `kind = "count_match"` for explicit provider IDs whose measured text counts agree with a local tokenizer. Record the date, samples and endpoint above the source and link the endpoint in `reference`. This source requires a raw text estimator with `reuse = "matching_raw_counts"`. It shares the estimate while keeping the family’s exact encoder unavailable for those IDs. See [o200k_base](bpe/o200k_base.toml).
+
 Unknown fields are errors, so a misspelled one fails the build.
 
 ## Provider counting

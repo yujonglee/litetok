@@ -1,7 +1,7 @@
 evidence = "measured"
 label_source = "o200k_base"
 text_counts_sha256 = "34a1f640f1605520c8c753aa161748f7b5ce3543c988efba5fe238486b4f0342"
-note = "Harmony shares ordinary ranks with o200k_base and defines extra controls. No GPT-6 rule was verified."
+note = "Harmony shares ordinary ranks with o200k_base and defines extra controls."
 reference = "https://github.com/openai/gpt-oss/blob/main/gpt_oss/tokenizer.py"
 
 [[source]]
@@ -28,6 +28,69 @@ encoding = "o200k_harmony"
 controls_sha256 = "47586cf60285780abea571ff0ae97148064f980b464609a2ccc9025bedd66cfb"
 reference = "https://github.com/openai/tiktoken/blob/main/tiktoken/model.py"
 prefixes = ["gpt-oss-"]
+
+# 2026-12-22, /v1/responses/input_tokens, one user message. After removing each
+# model's measured overhead, all 15 matched on 112 texts from 28 corpus groups.
+# gpt-6-astra and gpt-6.3-astra also matched the full test split (1,830 texts)
+# and 118 edge and control inputs. Token IDs and segmentation are unverified.
+[[source]]
+kind = "count_match"
+reference = "https://developers.openai.com/api/docs/guides/token-counting"
+models = [
+    "gpt-6-astra",
+    "gpt-6-astra-healthcare",
+    "gpt-6-luna",
+    "gpt-6-luna-healthcare",
+    "gpt-6-sol",
+    "gpt-6.1-sol",
+    "gpt-6.1-sol-healthcare",
+    "gpt-6.1-terra",
+    "gpt-6.1-terra-healthcare",
+    "gpt-6.2-astra",
+    "gpt-6.2-astra-healthcare",
+    "gpt-6.2-sol",
+    "gpt-6.2-sol-healthcare",
+    "gpt-6.3-astra",
+    "gpt-6.3-astra-healthcare",
+]
+
+[[count_api]]
+provider = "openai"
+reference = "https://developers.openai.com/api/docs/guides/token-counting"
+models = [
+    "gpt-6-astra",
+    "gpt-6-astra-healthcare",
+    "gpt-6-luna",
+    "gpt-6-luna-healthcare",
+    "gpt-6-sol",
+    "gpt-6.1-sol",
+    "gpt-6.1-sol-healthcare",
+    "gpt-6.1-terra",
+    "gpt-6.1-terra-healthcare",
+    "gpt-6.2-astra",
+    "gpt-6.2-astra-healthcare",
+    "gpt-6.2-sol",
+    "gpt-6.2-sol-healthcare",
+    "gpt-6.3-astra",
+    "gpt-6.3-astra-healthcare",
+]
+
+[count_api.single_message_overhead]
+"gpt-6-astra" = 6
+"gpt-6-astra-healthcare" = 6
+"gpt-6-luna" = 6
+"gpt-6-luna-healthcare" = 6
+"gpt-6-sol" = 6
+"gpt-6.1-sol" = 6
+"gpt-6.1-sol-healthcare" = 6
+"gpt-6.1-terra" = 6
+"gpt-6.1-terra-healthcare" = 6
+"gpt-6.2-astra" = 6
+"gpt-6.2-astra-healthcare" = 6
+"gpt-6.2-sol" = 6
+"gpt-6.2-sol-healthcare" = 6
+"gpt-6.3-astra" = 6
+"gpt-6.3-astra-healthcare" = 6
 
 [estimator]
 id = "o200k_base"
