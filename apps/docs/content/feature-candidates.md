@@ -67,4 +67,4 @@ STOPDIVIDINGBYFOUR_CORPUS_SHA256=541a0a101cfd8f53097861174e108df24bc7ffb2a096352
   cargo test --locked --release -p stopdividingbyfour-train compare_feature_candidates -- --ignored --nocapture
 ```
 
-The `metric` rows give per-ID MAPE, rate of undercounts greater than 10%, and 95th percentile undercount, all in percent. The `cpu` rows give thread nanoseconds per byte. [Rust experiment](../../crates/stopdividingbyfour-train/research/feature_candidates.rs)
+The `metric` rows give per-ID MAPE, rate of undercounts greater than 10%, and 95th percentile undercount, all in percent. The `cpu` rows give thread nanoseconds per byte. [Rust experiment](../../../crates/stopdividingbyfour-train/research/feature_candidates.rs)

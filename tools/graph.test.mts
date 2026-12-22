@@ -147,7 +147,7 @@ test('workflow selectors each identify a single project at the expected root', (
   const nodes = Object.values(projectGraph().nodes)
   for (const [tag, root] of Object.entries({
     'scope:workspace': '.',
-    'scope:docs': 'docs',
+    'scope:docs': 'apps/docs',
     'release:npm': 'bindings/node',
     'release:pypi': 'bindings/python',
   })) {

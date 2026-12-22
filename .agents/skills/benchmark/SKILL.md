@@ -35,7 +35,7 @@ Run commands from the repository root with the tool versions in [mise.toml](../.
 - **Rust** ([api.rs](../../../crates/stopdividingbyfour-bench/benches/api.rs), [count.rs](../../../crates/stopdividingbyfour-bench/benches/count.rs), [support/mod.rs](../../../crates/stopdividingbyfour-bench/benches/support/mod.rs)):
   - Keep deterministic inputs in [fixtures.rs](../../../crates/stopdividingbyfour-bench/src/fixtures.rs) and wrap inputs and outputs in `std::hint::black_box`.
   - Keep expensive setup and warm-up inside the benchmark callback before `b.iter(...)` because `codspeed-criterion-compat >= 6.0.0` runs each benchmark in a fresh process (process isolation).
-  - Preserve file, function, group, and case IDs when refactoring so CodSpeed history stays continuous; give changed workloads a new ID and update [docs/src/microbench.mjs](../../../docs/src/microbench.mjs) when measured groups change.
+  - Preserve file, function, group, and case IDs when refactoring so CodSpeed history stays continuous; give changed workloads a new ID and update [apps/docs/src/microbench.mjs](../../../apps/docs/src/microbench.mjs) when measured groups change.
 - **Node & WASM** ([bindings/node/bench.js](../../../bindings/node/bench.js)):
   - Wrap `new Bench(...)` with `withCodSpeed(...)` from `@codspeed/tinybench-plugin >= 5.2.0` (supports `simulation,memory`).
   - Measure ASCII, Latin-1, UTF-16 strings, and `Uint8Array` separately because V8's internal string layout determines FFI crossing cost.

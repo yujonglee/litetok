@@ -32,7 +32,7 @@ try {
   charts = JSON.parse(await readFile(chartsManifest, 'utf8'));
 } catch {
   throw new Error(
-    'Missing docs/dist/charts.json. Run `pnpm nx run @stopdividingbyfour/docs:readme` to generate charts first.',
+    'Missing apps/docs/dist/charts.json. Run `pnpm nx run @stopdividingbyfour/docs:readme` to generate charts first.',
   );
 }
 
@@ -60,4 +60,4 @@ ${links.join('\n')}
 ${chartBlocks.join('\n\n')}
 `;
 
-await writeFile(new URL('../../README.md', import.meta.url), readme);
+await writeFile(new URL('../../../README.md', import.meta.url), readme);

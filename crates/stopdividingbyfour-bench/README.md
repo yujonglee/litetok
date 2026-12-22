@@ -46,7 +46,7 @@ For instrumented local measurements, install the [CodSpeed CLI](https://codspeed
 
 Keep deterministic inputs in [fixtures](src/fixtures.rs), registration in [api](benches/api.rs) or [count](benches/count.rs), and engine-independent timing in [support](benches/support/mod.rs). Keep expensive setup inside the selected benchmark callback and before `b.iter` because [process isolation](https://codspeed.io/docs/features/process-isolation) repeats registration in each process.
 
-CodSpeed includes the registration file, Criterion macro and function names, group and case ID in the benchmark URI. Preserve those names when extracting helpers. Give a changed workload a distinct ID. Update the [published groups](../../docs/src/microbench.mjs) when the measured cases change. Registry additions alone do not expand the suite.
+CodSpeed includes the registration file, Criterion macro and function names, group and case ID in the benchmark URI. Preserve those names when extracting helpers. Give a changed workload a distinct ID. Update the [published groups](../../apps/docs/src/microbench.mjs) when the measured cases change. Registry additions alone do not expand the suite.
 
 ## Local engine comparisons
 
@@ -164,15 +164,15 @@ Process CPU includes all threads and the simulated work. `cpu_pct_one_core` is 1
 
 ## Refresh the docs snapshots
 
-- `npx nx run @stopdividingbyfour/docs:microbench` captures the fixed regression suite as local Criterion wall times in `docs/data/microbench.json`. Capture checks group membership and medians before replacing the snapshot.
-- `npx nx run @stopdividingbyfour/docs:size` writes package measurements to `docs/data/size.json`.
-- `npx nx run @stopdividingbyfour/docs:bench` captures native comparisons in `docs/data/bench.json` on a quiet host with the inputs below.
+- `npx nx run @stopdividingbyfour/docs:microbench` captures the fixed regression suite as local Criterion wall times in `apps/docs/data/microbench.json`. Capture checks group membership and medians before replacing the snapshot.
+- `npx nx run @stopdividingbyfour/docs:size` writes package measurements to `apps/docs/data/size.json`.
+- `npx nx run @stopdividingbyfour/docs:bench` captures native comparisons in `apps/docs/data/bench.json` on a quiet host with the inputs below.
 
 The script builds the stable and nightly release binaries, reads the registry-pinned Llama 3 tokenizer from the training cache, and runs the engines sequentially. Set `STOPDIVIDINGBYFOUR_BENCH_MODEL` to use another local copy of that same tokenizer.json. The script verifies its SHA-256 before measuring.
 
 The held-out run reads the training corpus in `crates/stopdividingbyfour-train/data/corpus/` or the local directory in `STOPDIVIDINGBYFOUR_CORPUS`. Only aggregate measurements are published.
 
-The resulting `docs/data/bench.json` holds individual rounds, engine versions, host details and workload settings. The scheduled-load comparison uses a single simulated worker. `npm --prefix docs run build` renders the snapshot alongside the shipped accuracy reports and model sizes.
+The resulting `apps/docs/data/bench.json` holds individual rounds, engine versions, host details and workload settings. The scheduled-load comparison uses a single simulated worker. `npm --prefix apps/docs run build` renders the snapshot alongside the shipped accuracy reports and model sizes.
 
 ## SIMD feature extraction
 

@@ -34,7 +34,7 @@ export const RequestReport = z.object({
 });
 export type RequestReport = z.infer<typeof RequestReport>;
 
-const files = import.meta.glob('../../../crates/stopdividingbyfour-registry/tokenizers/*/generated/report.json', {
+const files = import.meta.glob('../../../../crates/stopdividingbyfour-registry/tokenizers/*/generated/report.json', {
   eager: true,
   import: 'default',
 });

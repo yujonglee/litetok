@@ -6,8 +6,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { groupBenchmarks } from '../src/microbench.mjs';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const outPath = join(root, 'docs', 'data', 'microbench.json');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const outPath = join(root, 'apps', 'docs', 'data', 'microbench.json');
 const temporaryPath = `${outPath}.${process.pid}.tmp`;
 const directory = mkdtempSync(join(tmpdir(), 'stopdividingbyfour-microbench-'));
 

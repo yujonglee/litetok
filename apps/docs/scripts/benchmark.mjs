@@ -9,7 +9,7 @@ import { parse } from 'smol-toml';
 import { measureRequestLocal } from './request-local.mjs';
 import { measureGrowing } from './growing.mjs';
 
-process.chdir(fileURLToPath(new URL('../..', import.meta.url)));
+process.chdir(fileURLToPath(new URL('../../..', import.meta.url)));
 const tokenizer = 'llama3';
 const source = parse(
   readFileSync(`crates/stopdividingbyfour-registry/tokenizers/${tokenizer}/tokenizer.toml`, 'utf8'),
@@ -237,7 +237,7 @@ const snapshot = {
   growing: measureGrowing(tokenizer, model),
   requestLocal: measureRequestLocal(tokenizer, model),
 };
-const outPath = 'docs/data/bench.json';
+const outPath = 'apps/docs/data/bench.json';
 const temporaryPath = `${outPath}.${process.pid}.tmp`;
 writeFileSync(temporaryPath, JSON.stringify(snapshot, null, 2) + '\n');
 renameSync(temporaryPath, outPath);

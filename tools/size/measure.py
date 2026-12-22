@@ -118,7 +118,7 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--artifacts", type=Path, default=ROOT / "target/size")
     source.add_argument("--run-id", type=int, help="Download the artifacts from a Check run for the docs")
-    parser.add_argument("--docs", action="store_true", help="Measure comparisons and refresh docs/data/size.json")
+    parser.add_argument("--docs", action="store_true", help="Measure comparisons and refresh apps/docs/data/size.json")
     args = parser.parse_args()
     if args.run_id and not args.docs:
         parser.error("--run-id requires --docs")
@@ -142,7 +142,7 @@ def main():
     if args.docs:
         from comparisons import compare
         report["packages"].extend(compare(config["comparisons"]))
-        (ROOT / "docs/data/size.json").write_text(json.dumps(report, indent=2) + "\n")
+        (ROOT / "apps/docs/data/size.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
 if __name__ == "__main__":

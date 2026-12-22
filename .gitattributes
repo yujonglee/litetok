@@ -1,7 +1,7 @@
 # Trainer and benchmark output: collapsed in GitHub diffs and left out of language statistics.
 crates/stopdividingbyfour-registry/tokenizers/generated/** linguist-generated
 crates/stopdividingbyfour-registry/tokenizers/*/generated/** linguist-generated
-docs/data/bench.json linguist-generated
+apps/docs/data/bench.json linguist-generated
 
 crates/stopdividingbyfour-train/data/corpus/*.jsonl text eol=lf
 crates/stopdividingbyfour-train/data/fixtures.jsonl text eol=lf
