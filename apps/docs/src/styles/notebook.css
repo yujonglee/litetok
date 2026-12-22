@@ -47,6 +47,30 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="notebook-logo"]:is(:hover, :focus-visible) [data-logo-half] {
+    animation: logo-split 600ms cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  [data-logo-half="left"] {
+    --logo-split-direction: -1;
+  }
+
+  [data-logo-half="right"] {
+    --logo-split-direction: 1;
+  }
+}
+
+@keyframes logo-split {
+  40% {
+    transform: translate(calc(var(--logo-split-direction) * 2.4px), calc(var(--logo-split-direction) * 0.8px));
+  }
+
+  75% {
+    transform: translate(calc(var(--logo-split-direction) * -0.5px), calc(var(--logo-split-direction) * -0.17px));
+  }
+}
+
 ::view-transition-group(notebook-header),
 ::view-transition-group(notebook-body),
 ::view-transition-group(notebook-cta),
