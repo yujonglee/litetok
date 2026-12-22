@@ -216,7 +216,7 @@ prefixes = ["first-"]
         fs::write(bpe.join("example.toml"), manifest).unwrap();
         fs::write(
             bpe.join("other.toml"),
-            "evidence = 'documented'\n[[mapping]]\nmodels = ['example']",
+            "evidence = 'documented'\n[[mapping]]\nreference = 'https://example.com'\nmodels = ['example']",
         )
         .unwrap();
         let catalog = ModelCatalog::read(temp_dir.path()).unwrap();

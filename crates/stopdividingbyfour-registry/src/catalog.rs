@@ -4,6 +4,7 @@ use std::{
 };
 
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
+use strum::{IntoStaticStr, VariantArray};
 
 use crate::{
     Error, EstimatorAssignment, EstimatorId, ModelId, Result, TokenizerFamily, TokenizerId,
@@ -137,17 +138,17 @@ impl Entry {
 
     /// The generated linear-model weights file.
     pub fn model_path(&self) -> PathBuf {
-        self.generated_dir().join(GENERATED[0])
+        self.generated_dir().join(GeneratedFile::Model.into_str())
     }
 
     /// The generated golden-output regression file.
     pub fn golden_path(&self) -> PathBuf {
-        self.generated_dir().join(GENERATED[1])
+        self.generated_dir().join(GeneratedFile::Golden.into_str())
     }
 
     /// The generated training evaluation report.
     pub fn report_path(&self) -> PathBuf {
-        self.generated_dir().join(GENERATED[2])
+        self.generated_dir().join(GeneratedFile::Report.into_str())
     }
 
     /// The label file of a [`Source::SingleUserCounts`] entry, next to its manifest.
@@ -158,10 +159,19 @@ impl Entry {
 
 /// The hand-written manifest in each tokenizer's directory.
 pub const MANIFEST: &str = "tokenizer.toml";
-/// The directory of trainer output in each tokenizer's directory, holding its [`GENERATED`] files.
+/// The directory of trainer output in each tokenizer's directory, holding each [`GeneratedFile`].
 pub const GENERATED_DIR: &str = "generated";
-/// The files the trainer generates for each tokenizer.
-pub const GENERATED: [&str; 3] = ["model.toml", "golden.toml", "report.json"];
+/// A file the trainer generates for each tokenizer. [`Self::into_str`] is its name.
+#[derive(Clone, Copy, Debug, Eq, IntoStaticStr, PartialEq, VariantArray)]
+#[strum(const_into_str)]
+pub enum GeneratedFile {
+    #[strum(serialize = "model.toml")]
+    Model,
+    #[strum(serialize = "golden.toml")]
+    Golden,
+    #[strum(serialize = "report.json")]
+    Report,
+}
 const COUNTS: &str = "counts.json";
 
 /// A snapshot of the registered tokenizers, sorted by ID.

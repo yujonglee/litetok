@@ -2591,6 +2591,7 @@ dependencies = [
  "rstest",
  "stopdividingbyfour-registry",
  "stopdividingbyfour-text",
+ "strum",
 ]
 
 [[package]]
@@ -2673,6 +2674,7 @@ version = "0.0.1"
 dependencies = [
  "rstest",
  "serde",
+ "strum",
  "tempfile",
  "thiserror",
  "toml",
@@ -2755,6 +2757,7 @@ dependencies = [
  "stopdividingbyfour-dataset",
  "stopdividingbyfour-registry",
  "stopdividingbyfour-tokenizers",
+ "strum",
  "tempfile",
  "thiserror",
  "tiktoken-rs",

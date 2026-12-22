@@ -8,7 +8,8 @@ use std::{
     path::{Path, PathBuf},
     process::Command as Process,
 };
-use stopdividingbyfour_registry::{Entry, Registry, GENERATED, GENERATED_DIR, MANIFEST};
+use stopdividingbyfour_registry::{Entry, GeneratedFile, Registry, GENERATED_DIR, MANIFEST};
+use strum::VariantArray;
 use tempfile::TempDir;
 
 use crate::{
@@ -203,7 +204,7 @@ impl<'a> Stage<'a> {
                 let name = entry.id().as_str();
                 let staged = stage_entry(&workspace.registry_dir, &model, name)?;
                 let generated = entry.generated_dir();
-                for file in GENERATED {
+                for file in GeneratedFile::VARIANTS.iter().map(|file| file.into_str()) {
                     fs::copy(generated.join(file), staged.join(file))?;
                 }
                 seeded.insert(name.to_owned());
@@ -304,7 +305,7 @@ mod tests {
             let gen_dir = registry_dir.join(name).join(GENERATED_DIR);
             fs::create_dir_all(&gen_dir).unwrap();
             fs::write(registry_dir.join(name).join(MANIFEST), manifest).unwrap();
-            for file in GENERATED {
+            for file in GeneratedFile::VARIANTS.iter().map(|file| file.into_str()) {
                 fs::write(gen_dir.join(file), format!("original-{name}-{file}")).unwrap();
             }
         }

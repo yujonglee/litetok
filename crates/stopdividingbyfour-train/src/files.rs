@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use serde::Serialize;
-use stopdividingbyfour_registry::GENERATED;
+use stopdividingbyfour_registry::GeneratedFile;
 
 use crate::error::{Error, Result};
 
@@ -70,7 +70,7 @@ fn write_model(
         .map(|(name, w)| format!("{name} = {:?}\n", *w as f64))
         .collect();
     std::fs::write(
-        dir.join(GENERATED[0]),
+        dir.join(GeneratedFile::Model.into_str()),
         format!(
             "{HEADER} Weights are f32 values, as the runtime multiplies in f32.\n\
              source_sha256 = {}\n\n[weights]\n{rows}",
@@ -114,7 +114,7 @@ fn write_golden(dir: &Path, hash: &str, estimates: &[usize], raw: &[f64]) -> Res
     let estimates: Vec<String> = estimates.iter().map(usize::to_string).collect();
     let raw: String = raw.iter().map(|r| format!("  {r:?},\n")).collect();
     std::fs::write(
-        dir.join(GENERATED[1]),
+        dir.join(GeneratedFile::Golden.into_str()),
         format!(
             "{HEADER} Results for {GOLDEN_REL_PATH}, checked by cargo test.\n\
              texts = {}\nestimates = [{}]\nraw = [\n{raw}]\n",
@@ -127,7 +127,7 @@ fn write_golden(dir: &Path, hash: &str, estimates: &[usize], raw: &[f64]) -> Res
 
 fn write_report<R: Serialize>(dir: &Path, report: &R) -> Result<()> {
     std::fs::write(
-        dir.join(GENERATED[2]),
+        dir.join(GeneratedFile::Report.into_str()),
         serde_json::to_string_pretty(report)? + "\n",
     )?;
     Ok(())

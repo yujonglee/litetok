@@ -3,13 +3,17 @@ use std::{borrow::Cow, sync::Arc};
 use axum::{extract::State, response::Response};
 use serde::{Deserialize, Serialize};
 use stopdividingbyfour::{ContentPart, Framing, Item, Request};
+use tokio::sync::OwnedSemaphorePermit;
 
 use crate::{
     api::{
         extract::{NativeFormat, RequestPermit, TimedJson},
         json_with_metadata,
     },
-    engines::{resolve_counter, run_count, EngineKind, Mode, ResolvedMode, Selector},
+    engines::{
+        api::{ApiCounter, Message},
+        resolve_counter, run_count, CountResult, EngineKind, Mode, ResolvedMode, Selector,
+    },
     error::{ApiError, ErrorFormat, FormattedError},
     App,
 };
@@ -75,6 +79,44 @@ struct CountResponse {
     count: usize,
 }
 
+async fn count(
+    app: &App,
+    selector: Selector<'_>,
+    mode: Mode,
+    input: Input,
+    mut permit: OwnedSemaphorePermit,
+) -> Result<CountResult, ApiError> {
+    if let Selector::Model(model) = selector {
+        permit = match ApiCounter::resolve(app, model, mode, permit) {
+            Ok(counter) => return count_with_api(counter, &input).await,
+            Err(permit) => permit,
+        };
+    }
+    let (tokenizer, counter) = resolve_counter(&app.catalog, &app.hf_cache, selector, mode).await?;
+    run_count(tokenizer, counter, input, permit).await
+}
+
+async fn count_with_api(counter: ApiCounter<'_>, input: &Input) -> Result<CountResult, ApiError> {
+    match input {
+        Input::Texts(texts) => counter.count_texts(texts).await,
+        Input::Messages(messages) => {
+            if messages.iter().any(|message| message.name.is_some()) {
+                return Err(ApiError::UnsupportedContent(Cow::Borrowed(
+                    "message names cannot be counted for this model",
+                )));
+            }
+            let messages: Vec<_> = messages
+                .iter()
+                .map(|message| Message {
+                    role: &message.role,
+                    content: &message.content,
+                })
+                .collect();
+            counter.count_messages(&messages).await
+        }
+    }
+}
+
 pub async fn handler(
     State(app): State<Arc<App>>,
     RequestPermit(permit, _): RequestPermit<NativeFormat>,
@@ -103,10 +145,7 @@ pub async fn handler(
         }
     };
 
-    let (tokenizer, counter) = resolve_counter(&app.catalog, &app.hf_cache, selector, body.mode)
-        .await
-        .map_err(|err| err.format(ErrorFormat::Native))?;
-    let result = run_count(tokenizer, counter, input, permit)
+    let result = count(&app, selector, body.mode, input, permit)
         .await
         .map_err(|err| err.format(ErrorFormat::Native))?;
 

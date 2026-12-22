@@ -35,7 +35,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config.cache_idle,
         config.max_concurrent_loads,
     );
-    let state = Arc::new(App::new(
+    let app = App::new(
         catalog,
         hf_cache,
         config.max_concurrent_requests,
@@ -43,7 +43,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config.body_timeout,
         config.openai_upstream,
         config.anthropic_upstream,
-    ));
+    );
+    let state = Arc::new(app.with_count_api_fallback(config.count_api_fallback));
     let listener = TcpListener::bind(&config.bind_addr).await?;
     eprintln!("Listening on {}", listener.local_addr()?);
     let app = router(state.clone());
