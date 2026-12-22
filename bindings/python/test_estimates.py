@@ -3,6 +3,7 @@
 import random
 import struct
 import unittest
+from types import MappingProxyType
 
 import stopdividingbyfour
 
@@ -131,6 +132,9 @@ class EstimateTests(unittest.TestCase):
         )
         self.assertEqual(estimate.overhead, 6)
         self.assertFalse(estimate.calibrated)
+
+        proxy = MappingProxyType({**chat, "messages": [MappingProxyType(chat["messages"][0])]})
+        self.assertEqual(stopdividingbyfour.estimate_chat_completions(proxy), estimate)
 
         content.append({"type": "image", "source": {"type": "url", "url": "https://example.com/a.png"}})
         with self.assertRaisesRegex(ValueError, r"^messages\[0\]\.content\[1\]: "):

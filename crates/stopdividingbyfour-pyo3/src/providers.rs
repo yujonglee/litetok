@@ -1,4 +1,5 @@
 use pyo3::prelude::*;
+use pyo3::types::{IntoPyDict, PyDict};
 use stopdividingbyfour_providers as providers;
 
 use crate::error::Result;
@@ -44,10 +45,12 @@ impl RequestEstimate {
 type Estimate = fn(&str) -> providers::Result<stopdividingbyfour_runtime::RequestEstimate>;
 
 fn estimate(body: &Bound<'_, PyAny>, estimate: Estimate) -> PyResult<RequestEstimate> {
-    let json = body
-        .py()
+    let py = body.py();
+    // `json` serializes only `dict`; `default=dict` lets it take any other `Mapping`.
+    let options = [("default", py.get_type::<PyDict>())].into_py_dict(py)?;
+    let json = py
         .import("json")?
-        .call_method1("dumps", (body,))?
+        .call_method("dumps", (body,), Some(&options))?
         .extract::<String>()?;
     let result: Result<_> = estimate(&json).map_err(Into::into);
     let result = result?;
