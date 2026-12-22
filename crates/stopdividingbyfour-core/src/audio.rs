@@ -167,7 +167,7 @@ fn encoder_padding(tag: &[u8]) -> Option<u64> {
         }
     }
     let extension = tag.get(offset..)?;
-    if !extension.starts_with(b"LAME") && !extension.starts_with(b"Lavc") {
+    if !matches!(extension.get(..4), Some(b"LAME" | b"Lavc" | b"Lavf")) {
         return Some(0);
     }
     let packed = extension.get(21..24)?;
@@ -234,10 +234,12 @@ mod tests {
             frame[..4].copy_from_slice(&[0xff, 0xfb, 0x14, 0xc0]);
         }
         clip[21..25].copy_from_slice(b"Info");
-        clip[29..33].copy_from_slice(b"LAME");
         // 576 leading and 96 trailing samples leave 480 samples at 48 kHz.
         clip[50..53].copy_from_slice(&[0x24, 0, 96]);
-        assert_eq!(Mp3.duration_ms(&clip), Some(10));
+        for encoder in [b"LAME", b"Lavc", b"Lavf"] {
+            clip[29..33].copy_from_slice(encoder);
+            assert_eq!(Mp3.duration_ms(&clip), Some(10));
+        }
         assert_eq!(Mp3.duration_ms(&clip[..96]), None);
     }
 }
