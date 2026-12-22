@@ -51,20 +51,3 @@ stopdividingbyfour-napi = { workspace = true, optional = true }
 
 [package.metadata.docs.rs]
 features = ["exact", "providers", "fetch", "pyo3", "napi"]
-
-# The Rust examples in the docs guides.
-[[example]]
-name = "estimate-request"
-required-features = ["providers"]
-
-[[example]]
-name = "openai-requests"
-required-features = ["providers"]
-
-[[example]]
-name = "custom-model"
-required-features = ["providers"]
-
-[[example]]
-name = "fetch-models"
-required-features = ["fetch"]

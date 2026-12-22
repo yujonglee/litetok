@@ -1,18 +1,15 @@
 ---
-import type { Language } from '@stopdividingbyfour/doc-typescript/schema';
-import { type ApiSymbol, usesOf } from '../../data/api';
+import type { ApiSymbol } from '../../data/api';
 import Entry from './Entry.astro';
 import Example from './Example.astro';
 
 interface Props {
-  language: Language;
   symbol: ApiSymbol;
   /** The examples to show in full. */
   examples?: string[];
 }
 
-const { language, symbol, examples = [] } = Astro.props;
-const guides = new Map(usesOf(language, symbol.name).map(([, { guide }]) => [guide.href, guide.label]));
+const { symbol, examples = [] } = Astro.props;
 ---
 <section class="border-t border-border pt-8">
   <Entry id={symbol.name} level={3} entry={symbol} />
@@ -22,10 +19,4 @@ const guides = new Map(usesOf(language, symbol.name).map(([, { guide }]) => [gui
     </div>
   )}
   {examples.map((example) => <div class="mt-6"><Example name={example} /></div>)}
-  {guides.size > 0 && (
-    <p class="mt-4 text-sm text-muted-foreground">
-      In the guides:{' '}
-      {[...guides].map(([href, label], index) => <>{index > 0 && ', '}<a href={href}>{label}</a></>)}
-    </p>
-  )}
 </section>

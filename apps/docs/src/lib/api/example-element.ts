@@ -12,7 +12,7 @@ function stored(): Choices {
 
 let choices = stored();
 
-/** Shows the chosen language, syntax and runtime, and keeps every example on the page in step. */
+/** Shows the chosen syntax and runtime, and keeps every example on the page in step. */
 class ApiExample extends HTMLElement {
   connectedCallback() {
     this.addEventListener('click', this.onClick);
@@ -25,9 +25,8 @@ class ApiExample extends HTMLElement {
       const { group, value } = button.dataset;
       button.setAttribute('aria-pressed', String(choices[group as keyof Choices] === value));
     }
-    const code = this.querySelector('[data-group="language"]') ? choices.language : choices.syntax;
-    for (const panel of this.querySelectorAll<HTMLElement>('[data-codes]')) {
-      panel.hidden = !isVisible(panel.dataset, code, choices.runtime);
+    for (const panel of this.querySelectorAll<HTMLElement>('[data-syntax]')) {
+      panel.hidden = !isVisible(panel.dataset, choices);
     }
   }
 

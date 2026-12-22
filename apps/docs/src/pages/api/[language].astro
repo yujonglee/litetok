@@ -1,7 +1,7 @@
 ---
 import { groups, languages } from '@stopdividingbyfour/doc-typescript/schema';
 import Symbol from '../../components/reference/Symbol.astro';
-import { references, usesOf } from '../../data/api';
+import { examplesUsing, references } from '../../data/api';
 import Docs from '../../layouts/Docs.astro';
 import { groupNames, languageNames } from '../../lib/api/reference';
 
@@ -24,7 +24,7 @@ const examplesOf = new Map<string, string[]>();
 if (language === 'typescript') {
   const shown = new Set<string>();
   for (const { name } of sections.filter(({ group }) => group !== 'types').flatMap(({ symbols }) => symbols)) {
-    const examples = usesOf(language, name).map(([key]) => key).filter((key) => !shown.has(key));
+    const examples = examplesUsing(name).filter((key) => !shown.has(key));
     for (const example of examples) shown.add(example);
     examplesOf.set(name, examples);
   }
@@ -42,7 +42,7 @@ const nav = sections.map(({ group, symbols }) => ({
 ---
 <Docs title={title} description={description} nav={nav}>
   <h1>{title}</h1>
-  <p class="mt-3">{description} The <a href="/api#guides">guides</a> show how to use them. The package is on <a href={registry.href}>{registry.name}</a>.</p>
+  <p class="mt-3">{description} The package is on <a href={registry.href}>{registry.name}</a>.</p>
   {language === 'typescript' && (
     <p class="mt-3">
       <code>{packageName}</code> and <code>{packageName}/wasm</code> load the WebAssembly build.{' '}
@@ -52,7 +52,7 @@ const nav = sections.map(({ group, symbols }) => ({
   {sections.map(({ group, symbols }) => (
     <h2 id={group}>{groupNames[group]}</h2>
     <div class="space-y-10">
-      {symbols.map((symbol) => <Symbol language={language} symbol={symbol} examples={examplesOf.get(symbol.name)} />)}
+      {symbols.map((symbol) => <Symbol symbol={symbol} examples={examplesOf.get(symbol.name)} />)}
     </div>
   ))}
 </Docs>

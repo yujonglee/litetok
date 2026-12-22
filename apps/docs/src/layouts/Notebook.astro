@@ -1,7 +1,6 @@
 ---
 import '../styles/notebook.css';
 import { Font } from 'astro:assets';
-import { ClientRouter } from 'astro:transitions';
 import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@stopdividingbyfour/notebook-react/hotkeys';
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
@@ -79,7 +78,6 @@ const worker = base;
     }}
   />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <ClientRouter />
   <link rel="icon" type="image/png" sizes="256x256" href={`${base}favicon-256.png`} />
   <link rel="icon" type="image/svg+xml" href={faviconSvg} />
   <ThemeManager />
@@ -90,7 +88,7 @@ const worker = base;
 </head>
 <body>
   <Notebook.Root>
-    <SiteHeader title={notebookTitle} home={base} logoHref={shareMode ? base : '#top'} sectionMenu={sections.length > 0}>
+    <SiteHeader title={notebookTitle} home={base} isHome={!shareMode} logoHref={shareMode ? base : '#top'} sectionMenu={sections.length > 0}>
       {shareMode && (
         <span slot="badge" class="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground lg:inline-flex">
           <Share2 aria-hidden="true" className="size-3" />

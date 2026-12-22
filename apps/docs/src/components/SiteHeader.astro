@@ -1,6 +1,6 @@
 ---
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
-import { Code, List, Star } from 'lucide-react';
+import { ArrowUpRight, Code, List, Star } from 'lucide-react';
 import { spring } from 'motion';
 import { siGithub, siPython, siRust, siTypescript } from 'simple-icons';
 import Logo from '../assets/logo.svg';
@@ -9,22 +9,29 @@ import ThemeToggle from './ThemeToggle.astro';
 interface Props {
   title: string;
   home: string;
+  /** Whether this page is the notebook. Its template renders under another path, so the URL cannot tell. */
+  isHome?: boolean;
   logoHref?: string;
   /** Whether the `toolbar` slot holds the section menu. Phones show it or the API links, one at a time. */
   sectionMenu?: boolean;
 }
 
-const { title, home, logoHref = home, sectionMenu = false } = Astro.props;
+const { title, home, isHome = false, logoHref = home, sectionMenu = false } = Astro.props;
 const { packageName, repository, rustDocsLive } = __NOTEBOOK_PROJECT__;
 const githubUrl = `https://github.com/${repository}`;
 const path = Astro.url.pathname.replace(/\/$/, '');
 const links = [
-  { name: 'Rust', href: rustDocsLive ? `https://docs.rs/${packageName}` : '/api', icon: siRust },
   { name: 'Python', href: '/api/python', icon: siPython },
   { name: 'JS / TS', href: '/api/typescript', icon: siTypescript },
-  { name: 'GitHub', href: githubUrl, icon: siGithub },
+  {
+    name: 'Rust',
+    href: rustDocsLive ? `https://docs.rs/${packageName}` : `${githubUrl}/tree/main/crates/${packageName}`,
+    icon: siRust,
+    external: true,
+  },
+  { name: 'GitHub', href: githubUrl, icon: siGithub, external: true },
 ];
-const isCurrent = (name: string, href: string) => (href === path && name !== 'Rust' ? 'page' : undefined);
+const isCurrent = (href: string) => (href === path ? 'page' : undefined);
 const panel =
   'contents max-sm:relative max-sm:flex max-sm:min-w-0 max-sm:shrink-0 max-sm:grow-0 max-sm:basis-8 max-sm:overflow-clip max-sm:rounded-2xl max-sm:bg-muted max-sm:transition-[flex-grow] max-sm:[transition-duration:inherit] max-sm:[transition-timing-function:inherit] motion-reduce:transition-none';
 // The contents keep their open width, so the pill uncovers them instead of squeezing them.
@@ -46,7 +53,7 @@ const hidden = {
   </a>
   <Notebook.Heading>
     <Notebook.Title>
-      <span><a href={home} class="underline-offset-4 hover:underline">{title}<span class="max-[480px]:sr-only">.ipynb</span></a></span>
+      <span><a href={home} aria-current={isHome ? 'page' : undefined} class="text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground">{title}<span class="max-[480px]:sr-only">.ipynb</span></a></span>
       <a
         href={githubUrl}
         aria-label={`Star ${packageName} on GitHub`}
@@ -85,8 +92,11 @@ const hidden = {
         </button>
         <div class:list={[contents, hidden.sections]}>
           <Notebook.Menu aria-label="API and source" className="justify-around">
-            {links.map(({ name, href }) => (
-              <a href={href} aria-current={isCurrent(name, href)} class="aria-[current=page]:text-primary">{name}</a>
+            {links.map(({ name, href, external }) => (
+              <a href={href} aria-current={isCurrent(href)} class="inline-flex items-center gap-0.5 aria-[current=page]:text-primary">
+                {name}
+                {external && <ArrowUpRight aria-hidden="true" className="size-3 opacity-60" />}
+              </a>
             ))}
           </Notebook.Menu>
         </div>
@@ -95,14 +105,15 @@ const hidden = {
   </Notebook.Heading>
   <Notebook.Actions className="gap-2 sm:gap-2.5 md:gap-4">
     <nav aria-label="API and source" class="hidden items-center gap-0.5 sm:flex lg:gap-4">
-      {links.map(({ name, href, icon }) => (
+      {links.map(({ name, href, icon, external }) => (
         <a
           href={href}
-          aria-current={isCurrent(name, href)}
+          aria-current={isCurrent(href)}
           class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground aria-[current=page]:text-primary sm:size-8 lg:h-10 lg:w-auto"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current"><path d={icon.path} /></svg>
           <span class="max-lg:sr-only">{name}</span>
+          {external && <ArrowUpRight aria-hidden="true" className="-ml-1 size-3 opacity-60 max-lg:hidden" />}
         </a>
       ))}
     </nav>
@@ -112,8 +123,6 @@ const hidden = {
 </Notebook.Header>
 
 <script>
-  import '../lib/canvas-scroll';
-
   class HeaderMenus extends HTMLElement {
     connectedCallback() {
       this.addEventListener('click', this.onClick);

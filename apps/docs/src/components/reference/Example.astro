@@ -1,61 +1,30 @@
 ---
-import type { Runtime } from '@stopdividingbyfour/doc-typescript/examples';
+import type { Runtime, Syntax } from '@stopdividingbyfour/doc-typescript/examples';
 import { CodeBlock } from '@stopdividingbyfour/notebook-react/code-block';
 import { examples } from '../../data/api';
-import rustApi from '../../../data/rust-api.json';
+import { defaults, isVisible } from '../../lib/api/choices';
 import Switch from './Switch.astro';
 
 interface Props {
   name: string;
-  /** Rust names the example uses, such as `TextTokenizer::from_name`. Leave out on a reference page. */
-  rust?: string[];
 }
 
-const { name, rust } = Astro.props;
+const { name } = Astro.props;
 const example = examples[name];
 if (!example) throw new Error(`There is no example ${name}`);
 
-const { rustDocsLive } = __NOTEBOOK_PROJECT__;
-const rustLinks = rust?.map((label) => {
-  const href = (rustApi as Record<string, string>)[label];
-  if (!href) throw new Error(`The Rust reference has no ${label}, used by the example ${name}`);
-  return { label, href: rustDocsLive ? href : undefined };
-});
-
-const languages = { rust: 'Rust', python: 'Python', js: 'JavaScript', ts: 'TypeScript' };
-const syntaxes = { ts: 'TypeScript', js: 'JavaScript' };
+const syntaxes: Record<Syntax, string> = { ts: 'TypeScript', js: 'JavaScript' };
 const runtimes: Record<Runtime, string> = { wasm: 'WASM', node: 'Node.js native' };
-
-const group = rust ? 'language' : 'syntax';
-const initial = rust ? 'python' : 'ts';
-const panels = [
-  ...(rust ? [{ code: 'python', runtime: undefined, html: example.python }] : []),
-  ...example.javascript.map(({ syntax, runtime, html }) => ({ code: syntax as string, runtime, html })),
-  ...(rust ? [{ code: 'rust', runtime: undefined, html: example.rust }] : []),
-];
-const apiLinks = rustLinks && [
-  { codes: 'python', links: example.api.python },
-  { codes: 'js ts', links: example.api.typescript },
-  { codes: 'rust', links: rustLinks },
-];
 ---
 <api-example class="block rounded-lg border border-border bg-card">
   <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border p-2">
-    <Switch group={group} label={rust ? 'Language' : 'Syntax'} options={rust ? languages : syntaxes} selected={initial} />
-    <div data-codes="js ts" hidden={initial !== 'ts'}>
-      <Switch group="runtime" label="Runtime" options={runtimes} selected="wasm" />
-    </div>
+    <Switch group="syntax" label="Syntax" options={syntaxes} selected={defaults.syntax} />
+    <Switch group="runtime" label="Runtime" options={runtimes} selected={defaults.runtime} />
   </div>
-  {panels.map(({ code, runtime, html }) => (
-    <div data-codes={code} data-runtime={runtime} hidden={code !== initial || runtime === 'node'}>
+  {example.javascript.map(({ syntax, runtime, html }) => (
+    <div data-syntax={syntax} data-runtime={runtime} hidden={!isVisible({ syntax, runtime }, defaults)}>
       <CodeBlock html={html} className="px-4 py-3" />
     </div>
-  ))}
-  {apiLinks?.map(({ codes, links }) => (
-    <p data-codes={codes} hidden={codes !== initial} class="flex max-w-none! flex-wrap gap-x-3 gap-y-1 border-t border-border px-4 py-2 text-sm text-muted-foreground">
-      <span>API</span>
-      {links.map(({ label, href }) => (href ? <a href={href}><code>{label}</code></a> : <code>{label}</code>))}
-    </p>
   ))}
 </api-example>
 

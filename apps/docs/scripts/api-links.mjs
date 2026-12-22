@@ -6,7 +6,7 @@ import { preview } from 'astro';
 import { brokenLinks } from '../src/lib/api/links.ts';
 
 const section = '/api';
-const paths = [section, ...languages.map((language) => `${section}/${language}`)];
+const paths = languages.map((language) => `${section}/${language}`);
 
 const server = await preview({
   root: fileURLToPath(new URL('..', import.meta.url)),

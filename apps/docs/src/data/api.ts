@@ -12,11 +12,9 @@ export type ApiSymbol = Omit<ReferenceSymbol, 'signature' | 'members'> &
     members: ApiMember[];
   };
 export type ApiExample = {
-  guide: Link;
   javascript: { syntax: Syntax; runtime: Runtime; html: HighlightedHtml }[];
-  python: HighlightedHtml;
-  rust: HighlightedHtml;
-  api: Record<Language, Link[]>;
+  /** The public API it uses, such as `TextTokenizer.countEstimate`. */
+  api: string[];
 };
 export type ApiDocs = {
   references: Record<Language, ApiSymbol[]>;
@@ -25,8 +23,8 @@ export type ApiDocs = {
 
 export const { references, examples } = api;
 
-/** The examples that use a symbol or one of its members. */
-export const usesOf = (language: Language, symbol: string) =>
-  Object.entries(examples).filter(([, { api }]) =>
-    api[language].some(({ label }) => label === symbol || label.startsWith(`${symbol}.`)),
-  );
+/** The names of the examples that use a symbol or one of its members. */
+export const examplesUsing = (symbol: string) =>
+  Object.entries(examples)
+    .filter(([, { api }]) => api.some((name) => name === symbol || name.startsWith(`${symbol}.`)))
+    .map(([name]) => name);
