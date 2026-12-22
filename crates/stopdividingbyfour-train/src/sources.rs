@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, fs, io::Write, path::Path};
 use serde::Deserialize;
 use stopdividingbyfour_registry::{
     sources::{repository, Artifact, MatchReason, Probes, SourceLock, LOCK},
-    ModelCatalog, ModelResolver,
+    LabelSource, ModelCatalog, ModelResolver,
 };
 
 use crate::{
@@ -189,7 +189,18 @@ fn update(
         }
         // The catalog includes inline sources. The in-progress lock also includes
         // repositories pinned earlier in this invocation.
-        let existing = catalog.exact(repo).map(|id| id.as_str()).or_else(|| {
+        let existing = catalog.exact(repo);
+        if existing.is_some()
+            && !catalog.checkpoints(repo).iter().any(|pin| {
+                matches!(pin, LabelSource::HuggingFace { repo: pinned, file, .. }
+                if pinned == repo && file == "tokenizer.json")
+            })
+        {
+            return Err(Error::Discovery(format!(
+                "{repo} already has a model declaration without a tokenizer.json pin"
+            )));
+        }
+        let existing = existing.map(|id| id.as_str()).or_else(|| {
             lock.artifact
                 .iter()
                 .find(|a| a.checkpoints.contains_key(repo))
@@ -288,6 +299,29 @@ mod tests {
             select("org/model", "sha", &ids[..1], None).unwrap(),
             ("one".into(), MatchReason::MatchingRawCounts)
         );
+    }
+
+    #[test]
+    fn a_documented_alias_is_not_a_tokenizer_pin() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("bytes")).unwrap();
+        fs::write(
+            root.join("bytes/byt5.toml"),
+            r#"evidence = "documented"
+[[source]]
+kind = "provider"
+reference = "https://huggingface.co/docs/transformers/model_doc/byt5"
+models = ["google/byt5-small"]
+"#,
+        )
+        .unwrap();
+        let err = update(root, &["google/byt5-small".into()], |_| {
+            panic!("unexpected fetch")
+        })
+        .unwrap_err();
+        assert!(err.to_string().contains("without a tokenizer.json pin"));
+        assert!(!root.join(LOCK).exists());
     }
 
     #[test]
