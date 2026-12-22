@@ -15,7 +15,15 @@ curl -H 'Content-Type: application/json' \
 ```
 
 ```json
-{"tokenizer":"o200k_base","mode":"exact","engine":"tiktoken","count":4}
+{"tokenizer":"o200k_base","mode":"exact","engine":"tiktoken","count":4,"fallback":null}
+```
+
+For a valid `model` ID, `estimate` and `auto` use substitute weights when the requested mode has no counter. `auto` first tries the model's normal counting path, including any [configured provider fallback](#provider-counting-fallback). Explicit `tokenizer` selections and `exact` mode require a matching counter. Lookup failures such as a registry outage still return errors.
+
+Local estimates identify the weights in `estimator`. A `fallback` of `null` means the server used the normal counting path. A known model without a usable estimator gets `"no_estimator"`, and an unrecognized model gets `"unknown_model"`. For example, `{"model":"gemini-3.8-flash","text":"Hello, world!"}` returns
+
+```json
+{"tokenizer":"o200k_base","mode":"estimate","engine":"estimate","count":5,"estimator":"o200k_base","fallback":"unknown_model"}
 ```
 
 ### `POST /v1/responses/input_tokens` (OpenAI Responses shape)

@@ -14,6 +14,7 @@ __all__ = [
     "PrefixEstimate",
     "Registry",
     "RequestEstimate",
+    "TextEstimate",
     "TextTokenizer",
     "TokenBreakdown",
     "ToolFraming",
@@ -22,6 +23,7 @@ __all__ = [
     "estimate_messages",
     "estimate_responses",
     "estimate_single_user",
+    "estimate_text",
     "image_dimensions",
     "image_specs",
     "request_models",
@@ -30,6 +32,15 @@ __all__ = [
 
 ImageDetail = Literal["auto", "low", "high"]
 ImageFormat = Literal["png", "jpeg", "webp", "gif"]
+
+@final
+class TextEstimate:
+    @property
+    def count(self) -> int: ...
+    @property
+    def estimator(self) -> str: ...
+    @property
+    def fallback(self) -> Literal["no_estimator", "unknown_model"] | None: ...
 
 @final
 class TextTokenizer:
@@ -212,4 +223,5 @@ def estimate_messages(body: Mapping[str, Any]) -> RequestEstimate: ...
 def estimate_chat_completions(body: Mapping[str, Any]) -> RequestEstimate: ...
 def estimate_responses(body: Mapping[str, Any]) -> RequestEstimate: ...
 def estimate_single_user(model: str, text: str) -> int: ...
+def estimate_text(model: str, text: str) -> TextEstimate: ...
 def request_models() -> list[str]: ...

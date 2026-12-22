@@ -6,6 +6,31 @@ use crate::error::Result;
 #[cfg(feature = "sniff")]
 use crate::media::ImageDimensions;
 
+/// Estimated raw-text count, estimator ID and optional fallback reason.
+#[cfg(feature = "estimate")]
+#[pyclass(frozen, eq, hash, from_py_object, get_all)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TextEstimate {
+    /// Estimated raw-text tokens, excluding message framing.
+    pub count: usize,
+    /// ID of the estimator that produced the count.
+    pub estimator: &'static str,
+    /// Why substitute weights were used, or None for assigned weights.
+    pub fallback: Option<&'static str>,
+}
+
+/// Estimate raw text using the model's assigned weights or a local substitute.
+#[cfg(feature = "estimate")]
+#[pyfunction]
+pub fn estimate_text(model: &str, text: &str) -> Result<TextEstimate> {
+    let result = stopdividingbyfour_runtime::estimate_text(model, text)?;
+    Ok(TextEstimate {
+        count: result.count,
+        estimator: result.estimator,
+        fallback: result.fallback.map(|reason| reason.as_str()),
+    })
+}
+
 /// Estimated input tokens of one nonempty user message for a provider model in `request_models()`.
 #[cfg(feature = "estimate")]
 #[pyfunction]

@@ -268,6 +268,9 @@ pub fn append(prefix: &mut PrefixEstimate, suffix: impl AsRef<[u8]>) -> Result<(
     Ok(prefix.try_append_bytes(suffix.as_ref())?)
 }
 
+#[cfg(feature = "estimate")]
+pub use crate::estimate::text_estimator_index;
+
 /// Estimated input tokens of one nonempty user message for a resolved provider model.
 #[cfg(feature = "estimate")]
 #[inline]

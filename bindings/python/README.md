@@ -1,6 +1,15 @@
 # stopdividingbyfour
 
-Fast token count estimates selected by tokenizer name, such as `cl100k_base`, `o200k_base` or `llama3`.
+Estimate raw text locally by model ID, including models without dedicated weights.
+
+```python
+import stopdividingbyfour
+
+result = stopdividingbyfour.estimate_text("gemini-3.8-flash", "Hello, world!")
+print(result.count, result.estimator, result.fallback)  # 5 o200k_base unknown_model
+```
+
+`fallback` is `None` for assigned weights, `"no_estimator"` for a known model without raw-text weights, and `"unknown_model"` for an unrecognized ID. The default substitute is `o200k_base`. Models mapped to `qwen3` use `llama3`. Use `TextTokenizer.from_model(id)` for strict lookup or choose a tokenizer by name.
 
 ```python
 import stopdividingbyfour

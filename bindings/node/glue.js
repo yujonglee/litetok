@@ -618,6 +618,14 @@ export function create(instance) {
     return { total: text + image + overhead, text, image, audio: 0, overhead, calibrated }
   }
 
+  const fallbackReasons = [null, 'no_estimator', 'unknown_model']
+  function estimateText(model, text) {
+    const result = arena.resolveModel(wasm.text_estimator_for_model, model)
+    if (result < 0) throw invalid(`unknown model ${debug(model)}`)
+    const index = result >>> 2
+    return { count: arena.countEstimate(index, text), estimator: rows[index][2], fallback: fallbackReasons[result & 3] }
+  }
+
   function estimateSingleUser(model, text) {
     const index = modelIndex.get(string(model))
     if (index === undefined) throw invalid(`unknown single-user-message model ${debug(model)}`)
@@ -684,6 +692,7 @@ export function create(instance) {
     estimateMessages: estimateWith(messages),
     estimateResponses: estimateWith(responses),
     estimateSingleUser,
+    estimateText,
     imageDimensions: (bytes) => arena.imageDimensions(bytes),
     imageSpecs: () => [...imgSpecs],
     requestModels: () => [...models],

@@ -133,6 +133,9 @@ export declare function estimateResponses(body: { model?: string; input?: string
 /** Estimated input tokens of one nonempty user message for a provider model in `requestModels()`. */
 export declare function estimateSingleUser(model: string, text: string | Uint8Array): number
 
+/** Estimate raw text using the model's assigned weights or a local substitute. */
+export declare function estimateText(model: string, text: string | Uint8Array): TextEstimate
+
 /**
  * Fixed tokens a model adds around a request. A missing value is the base model's. Each is an
  * integer from 0 to 65535.
@@ -184,6 +187,16 @@ export interface RequestEstimate {
 
 /** Provider model IDs with single-user-message estimates. */
 export declare function requestModels(): Array<string>
+
+/** Estimated raw-text count, estimator ID and optional fallback reason. */
+export interface TextEstimate {
+  /** Estimated raw-text tokens, excluding message framing. */
+  count: number
+  /** ID of the estimator that produced the count. */
+  estimator: string
+  /** Why substitute weights were used, or null for assigned weights. */
+  fallback: 'no_estimator' | 'unknown_model' | null
+}
 
 /** Names of every compiled-in text tokenizer, sorted. */
 export declare function tokenizers(): Array<string>

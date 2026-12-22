@@ -25,6 +25,27 @@ CUSTOM_MODEL_CASES = json.loads(
 )
 
 
+@pytest.mark.parametrize(
+    "model, estimator, fallback",
+    [
+        ("gpt-6-astra", "o200k_base", None),
+        ("gemini-3.5-flash", "o200k_base", "no_estimator"),
+        ("Qwen/Qwen3-8B", "llama3", "no_estimator"),
+        ("qwen3.7-plus", "o200k_base", "unknown_model"),
+    ],
+)
+def test_estimate_text(model, estimator, fallback):
+    text = "Hello, 세계!"
+    result = stopdividingbyfour.estimate_text(model, text)
+    assert isinstance(result, stopdividingbyfour.TextEstimate)
+    assert result.count == stopdividingbyfour.TextTokenizer(estimator).count_estimate(text)
+    assert result.estimator == estimator
+    assert result.fallback == fallback
+    if fallback:
+        with pytest.raises(ValueError):
+            stopdividingbyfour.TextTokenizer.from_model(model)
+
+
 def make_png_header(width: int, height: int) -> bytes:
     return (
         b"\x89PNG\r\n\x1a\n"

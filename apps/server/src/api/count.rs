@@ -2,7 +2,7 @@ use std::{borrow::Cow, sync::Arc};
 
 use axum::{extract::State, response::Response};
 use serde::{Deserialize, Serialize};
-use stopdividingbyfour::{ContentPart, Framing, Item, Request};
+use stopdividingbyfour::{fallback_text_estimator, ContentPart, Framing, Item, ModelId, Request};
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::{
@@ -12,7 +12,8 @@ use crate::{
     },
     engines::{
         api::{ApiCounter, Message},
-        resolve_counter, run_count, CountResult, EngineKind, Mode, ResolvedMode, Selector,
+        estimate::EstimateCounter,
+        resolve_counter, run_count, CountResult, Counter, Mode, Selector,
     },
     error::{ApiError, ErrorFormat, FormattedError},
     App,
@@ -73,10 +74,25 @@ impl Request for Input {
 
 #[derive(Serialize)]
 struct CountResponse {
-    tokenizer: String,
-    mode: ResolvedMode,
-    engine: EngineKind,
-    count: usize,
+    #[serde(flatten)]
+    result: CountResult,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    estimator: Option<&'static str>,
+    fallback: Option<&'static str>,
+}
+
+async fn substitute(
+    tokenizer: Option<&str>,
+    input: Input,
+    permit: OwnedSemaphorePermit,
+) -> Result<CountResponse, ApiError> {
+    let (weights, reason) = fallback_text_estimator(tokenizer).ok_or(ApiError::Unsupported)?;
+    let counter = Counter::Estimate(EstimateCounter::Tokenizer(weights));
+    Ok(CountResponse {
+        result: run_count(weights.name().to_owned(), counter, input, permit).await?,
+        estimator: Some(weights.estimator().as_str()),
+        fallback: Some(reason.as_str()),
+    })
 }
 
 async fn count(
@@ -85,16 +101,46 @@ async fn count(
     mode: Mode,
     input: Input,
     mut permit: OwnedSemaphorePermit,
-) -> Result<CountResult, ApiError> {
-    let resolved = app.resolve(selector, mode).await?;
+) -> Result<CountResponse, ApiError> {
+    // Only valid model IDs can use substitute weights. Explicit tokenizer names
+    // and exact requests keep their strict resolution semantics.
+    let best_effort = mode != Mode::Exact
+        && matches!(selector, Selector::Model(id) if ModelId::new(id).is_some());
+    let resolved = match app.resolve(selector, mode).await {
+        Err(ApiError::Unknown) if best_effort => return substitute(None, input, permit).await,
+        result => result?,
+    };
     if let Selector::Model(model) = selector {
         permit = match ApiCounter::resolve(app, &resolved, model, mode, permit) {
-            Ok(counter) => return count_with_api(counter, &input).await,
+            Ok(counter) => {
+                return Ok(CountResponse {
+                    result: count_with_api(counter, &input).await?,
+                    estimator: None,
+                    fallback: None,
+                })
+            }
             Err(permit) => permit,
         };
     }
-    let (tokenizer, counter) = resolve_counter(&resolved, &app.hf_cache, selector, mode).await?;
-    run_count(tokenizer, counter, input, permit).await
+    let (tokenizer, counter) = match resolve_counter(&resolved, &app.hf_cache, selector, mode).await
+    {
+        Err(ApiError::Unsupported) if best_effort => {
+            return substitute(Some(&resolved.tokenizer), input, permit).await;
+        }
+        result => result?,
+    };
+    let estimator = match &counter {
+        Counter::Estimate(EstimateCounter::Tokenizer(t)) => Some(t.estimator().as_str()),
+        Counter::Estimate(EstimateCounter::Request(model)) => {
+            model.request_model().map(|m| m.estimator.id.as_str())
+        }
+        _ => None,
+    };
+    Ok(CountResponse {
+        result: run_count(tokenizer, counter, input, permit).await?,
+        estimator,
+        fallback: None,
+    })
 }
 
 async fn count_with_api(counter: ApiCounter<'_>, input: &Input) -> Result<CountResult, ApiError> {
@@ -146,15 +192,8 @@ pub async fn handler(
         }
     };
 
-    let result = count(&app, selector, body.mode, input, permit)
+    let response = count(&app, selector, body.mode, input, permit)
         .await
         .map_err(|err| err.format(ErrorFormat::Native))?;
-
-    let response = CountResponse {
-        tokenizer: result.tokenizer.clone(),
-        mode: result.mode,
-        engine: result.engine,
-        count: result.count,
-    };
-    Ok(json_with_metadata(response, &result))
+    Ok(json_with_metadata(&response, &response.result))
 }

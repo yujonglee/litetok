@@ -17,6 +17,39 @@ use crate::media::ImageDimensions;
 #[expect(dead_code, reason = "only the generated declarations use it")]
 pub type Utf8Text = napi::bindgen_prelude::Uint8Array;
 
+/// Estimated raw-text count, estimator ID and optional fallback reason.
+#[cfg(feature = "estimate")]
+#[napi(object, use_nullable = true)]
+pub struct TextEstimate {
+    /// Estimated raw-text tokens, excluding message framing.
+    pub count: u32,
+    /// ID of the estimator that produced the count.
+    pub estimator: String,
+    /// Why substitute weights were used, or null for assigned weights.
+    #[napi(ts_type = "'no_estimator' | 'unknown_model'")]
+    pub fallback: Option<String>,
+}
+
+/// Estimate raw text using the model's assigned weights or a local substitute.
+#[cfg(feature = "estimate")]
+#[napi(ts_args_type = "model: string, text: Utf8Text")]
+pub fn estimate_text(
+    env: Env,
+    model: JsString<'_>,
+    text: &[u8],
+    len: Option<u32>,
+) -> napi::Result<TextEstimate> {
+    let slice = slice_bytes(text, len)?;
+    with_js_str(env, model, |model| {
+        let result = js(stopdividingbyfour_runtime::estimate_text(model, slice))?;
+        Ok(TextEstimate {
+            count: count(result.count),
+            estimator: result.estimator.to_string(),
+            fallback: result.fallback.map(|reason| reason.as_str().to_string()),
+        })
+    })
+}
+
 /// Estimated input tokens of one nonempty user message for a provider model in `requestModels()`.
 #[cfg(feature = "estimate")]
 #[napi(ts_args_type = "model: string, text: Utf8Text")]

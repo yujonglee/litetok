@@ -13,6 +13,7 @@ import {
   estimateMessages as messages,
   estimateResponses as responses,
   estimateSingleUser as single,
+  estimateText as estimate,
   imageDimensions,
   imageSpecs,
   requestModels,
@@ -78,11 +79,19 @@ PrefixEstimate.prototype.append = function (suffix) {
   return append.call(this, buffer, len)
 }
 
-export function estimateSingleUser(model, text) {
-  if (typeof text !== 'string') return single(model, text)
-  if (text.length * 3 > ENCODE_INTO_MAX) return single(model, Buffer.from(text, 'utf8'))
+function withText(fn, model, text) {
+  if (typeof text !== 'string') return fn(model, text)
+  if (text.length * 3 > ENCODE_INTO_MAX) return fn(model, Buffer.from(text, 'utf8'))
   const len = encodeUtf8(text)
-  return single(model, buffer, len)
+  return fn(model, buffer, len)
+}
+
+export function estimateSingleUser(model, text) {
+  return withText(single, model, text)
+}
+
+export function estimateText(model, text) {
+  return withText(estimate, model, text)
 }
 
 export class Estimator extends NativeEstimator {

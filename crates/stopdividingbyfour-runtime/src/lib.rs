@@ -35,6 +35,8 @@ mod countable;
 #[cfg(feature = "estimate")]
 mod custom;
 mod error;
+#[cfg(feature = "estimate")]
+mod estimate;
 #[cfg(feature = "exact")]
 mod exact;
 mod media;
@@ -57,6 +59,8 @@ pub use countable::{
 #[cfg(feature = "estimate")]
 pub use custom::{CustomModel, CustomModelError};
 pub use error::{Error, Result};
+#[cfg(feature = "estimate")]
+pub use estimate::{estimate_text, fallback_text_estimator, TextEstimate, TextFallback};
 pub use media::{AudioCounter, ImageCounter};
 pub use model_handle::{Model, ResolveError, TokenBreakdown};
 #[cfg(feature = "estimate")]

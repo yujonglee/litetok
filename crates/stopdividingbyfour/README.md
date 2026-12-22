@@ -1,8 +1,19 @@
 # stopdividingbyfour
 
-Token counts selected by tokenizer name (`cl100k_base`, `o200k_base`, `llama3`) or model ID (`gpt-4o`).
-Grab a tokenizer, then ask it for a
-fast estimate or for the exact encoding.
+Estimate raw text locally by model ID, including models without dedicated weights.
+
+```rust
+use stopdividingbyfour::{estimate_text, TextFallback};
+
+let result = estimate_text("gemini-3.8-flash", "Hello, world!")?;
+assert_eq!(result.count, 5);
+assert_eq!(result.estimator, "o200k_base");
+assert_eq!(result.fallback, Some(TextFallback::UnknownModel));
+```
+
+`fallback` is `None` for assigned weights, `NoEstimator` for a known model without raw-text weights, and `UnknownModel` for an unrecognized ID. The default substitute is `o200k_base`. Models mapped to `qwen3` prefer `llama3`. A reduced build uses the first available raw-text estimator if the preferred weights are missing. Invalid IDs and builds without any raw-text weights return an error.
+
+Use `TextTokenizer` for strict lookup by model ID or tokenizer name.
 
 ```rust
 use stopdividingbyfour::TextTokenizer;
