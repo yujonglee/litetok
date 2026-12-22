@@ -623,12 +623,13 @@ pub fn count_image_formula(formula: ImageFormula, input: ImageInput) -> usize {
             let patch = u64::from(patch_size.get());
             let rounded = |side| u128::from((round_half_even(side, patch) * patch).max(patch / 2));
             let tile = u128::from(tile_size.get());
-            let tiles = if rounded(size.w) * rounded(size.h) > 2 * tile * tile {
-                let (columns, rows) = size.aspect_grid(tile_size, 2, max_tiles.get());
-                columns * rows
-            } else {
-                0
-            };
+            let tiles =
+                if max_tiles.get() >= 2 && rounded(size.w) * rounded(size.h) > 2 * tile * tile {
+                    let (columns, rows) = size.aspect_grid(tile_size, 2, max_tiles.get());
+                    columns * rows
+                } else {
+                    0
+                };
             u128::from(columns * rows) + u128::from(tiles) * u128::from(max_patches.get())
         }
         ImageFormula::GeminiCrop {
@@ -770,6 +771,18 @@ mod tests {
 
     fn image(width: u32, height: u32) -> ImageInput {
         ImageInput::new(width, height).unwrap()
+    }
+
+    #[test]
+    fn liquid_single_tile_budget_uses_only_the_thumbnail() {
+        let formula = ImageFormula::LiquidTile {
+            patch_size: nz32(32),
+            min_patches: nz32(64),
+            max_patches: nz32(256),
+            tile_size: nz32(512),
+            max_tiles: core::num::NonZeroU8::MIN,
+        };
+        assert_eq!(count_image_formula(formula, image(1024, 1024)), 256);
     }
 
     const OPENAI_85_170: ImageFormula = ImageFormula::OpenAiTile {

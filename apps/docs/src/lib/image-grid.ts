@@ -305,7 +305,7 @@ function layout(formula: ImageFormula, size: Size, detail: Detail): Layout {
       const { patch_size: patch, tile_size: tile } = formula;
       const thumbnail = patchGrid(size, patch, formula.max_patches, formula.min_patches, 1);
       const rounded = (side: number) => Math.max(patch / 2, roundHalfToEven(side / patch) * patch);
-      if (rounded(size.width) * rounded(size.height) <= 2 * tile * tile) return thumbnail;
+      if (formula.max_tiles < 2 || rounded(size.width) * rounded(size.height) <= 2 * tile * tile) return thumbnail;
       const { columns, rows } = aspectCanvas(size, tile, 2, formula.max_tiles);
       return {
         size: { width: columns * tile, height: rows * tile },
