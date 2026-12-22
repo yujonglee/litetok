@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, fs, io::Write, path::Path};
 use fs2::FileExt;
 use serde::Deserialize;
 use stopdividingbyfour_registry::{
-    sources::{repository, Artifact, MatchReason, Probes, SourceLock, LOCK},
+    sources::{repository, tokenizer_json, Artifact, MatchReason, Probes, SourceLock, LOCK},
     LabelSource, ModelCatalog, ModelResolver,
 };
 
@@ -265,7 +265,7 @@ fn update(
         if existing.is_some()
             && !catalog.checkpoints(repo).iter().any(|pin| {
                 matches!(pin, LabelSource::HuggingFace { repo: pinned, file, .. }
-                if pinned == repo && Path::new(file).ends_with("tokenizer.json"))
+                if pinned == repo && tokenizer_json(file))
             })
         {
             return Err(Error::Discovery(format!(
@@ -440,6 +440,7 @@ models = ["google/byt5-small"]
     fn inline_pins_and_their_mirrors_share_a_fingerprint() {
         check_inline_mirror("tokenizer.json");
         check_inline_mirror("tokenizer-compat/tokenizer.json");
+        check_inline_mirror("custom/v2.json");
     }
 
     fn check_inline_mirror(file: &str) {

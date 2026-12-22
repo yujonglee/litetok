@@ -7,7 +7,10 @@ use std::{
 use crate::error::ApiError;
 use moka::future::Cache;
 use stopdividingbyfour::Countable;
-use stopdividingbyfour_registry::{sources::repository, LabelSource, ModelCatalog, ModelRegistry};
+use stopdividingbyfour_registry::{
+    sources::{repository, tokenizer_json},
+    LabelSource, ModelCatalog, ModelRegistry,
+};
 use stopdividingbyfour_tokenizers::{
     fetch_from_mirrors,
     hf::{self, Error, Tokenizer},
@@ -52,8 +55,7 @@ impl<'a> HfPin<'a> {
         let LabelSource::HuggingFace { file, sha256, .. } = sources.first()? else {
             return None;
         };
-        // Mistral's tekken.json uses a different schema from Hugging Face tokenizer.json.
-        if !file.ends_with(".json") || file.rsplit('/').next() == Some("tekken.json") {
+        if !tokenizer_json(file) {
             return None;
         }
         let urls = sources

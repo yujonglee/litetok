@@ -706,7 +706,7 @@ impl ModelCatalog {
             if source
                 .file
                 .as_ref()
-                .is_some_and(|file| Path::new(file).ends_with("tokenizer.json"))
+                .is_some_and(|file| crate::sources::tokenizer_json(file))
             {
                 if let Some(hash) = &source.sha256 {
                     // A mirror can serve identical bytes at a different path.
@@ -1046,6 +1046,31 @@ mod tests {
         let policy = catalog.get("llama3.3").unwrap().estimator.clone();
         catalog.entries.get_mut("qwen3").unwrap().estimator = policy;
         assert!(catalog.validate_reuse().is_err());
+    }
+
+    #[test]
+    fn renamed_checkpoint_json_requires_reuse_evidence() {
+        let dir = tempfile::tempdir().unwrap();
+        let family = "bpe/cl100k_base.toml";
+        let mut manifest = fs::read_to_string(ModelCatalog::bundled_dir().join(family)).unwrap();
+        manifest.push_str(&format!(
+            r#"
+[[source]]
+kind = "huggingface"
+file = "custom/v2.json"
+sha256 = "{}"
+[source.checkpoints]
+"org/alternate" = "{}"
+"#,
+            "b".repeat(64),
+            "a".repeat(40)
+        ));
+        fs::create_dir(dir.path().join("bpe")).unwrap();
+        fs::write(dir.path().join(family), manifest).unwrap();
+        assert!(matches!(
+            ModelCatalog::read(dir.path()),
+            Err(Error::InvalidReuse { .. })
+        ));
     }
 
     #[test]
