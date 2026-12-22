@@ -5,9 +5,9 @@ import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 
 test('cn resolves conflicting Tailwind utilities and custom semantic tokens', () => {
   assert.equal(cn('px-4 py-2', 'px-8'), 'py-2 px-8');
-  assert.equal(cn('bg-surface', 'bg-toolbar'), 'bg-toolbar');
-  assert.equal(cn('border-border', 'border-border-strong'), 'border-border-strong');
-  assert.equal(cn('border-2', 'border-divider'), 'border-2 border-divider');
+  assert.equal(cn('bg-card', 'bg-popover'), 'bg-popover');
+  assert.equal(cn('border-border', 'border-input'), 'border-input');
+  assert.equal(cn('border-2', 'border-border'), 'border-2 border-border');
   assert.equal(cn('text-sm', 'text-muted-foreground', 'text-primary'), 'text-sm text-primary');
 });
 
@@ -31,16 +31,16 @@ test('cva composes with cn so user className overrides variant classes', () => {
 
   assert.equal(cn(pill(), 'px-4'), 'rounded-lg py-1 text-sm bg-muted text-foreground px-4');
   assert.equal(
-    cn(pill({ tone: 'primary' }), 'bg-surface'),
-    'rounded-lg px-2 py-1 text-sm text-primary-foreground bg-surface',
+    cn(pill({ tone: 'primary' }), 'bg-card'),
+    'rounded-lg px-2 py-1 text-sm text-primary-foreground bg-card',
   );
 });
 
 test('shared style primitives compose cleanly with cn', () => {
   const merged = cn(focusRing, disabledState, iconSvg, codeText, 'text-sm');
   assert.match(merged, /\boutline-hidden\b/);
-  assert.match(merged, /focus-visible:border-primary/);
-  assert.match(merged, /focus-visible:ring-primary\/50/);
+  assert.match(merged, /focus-visible:border-ring/);
+  assert.match(merged, /focus-visible:ring-ring\/50/);
   assert.match(merged, /disabled:pointer-events-none/);
   assert.match(merged, /disabled:opacity-50/);
   assert.match(merged, /aria-disabled:pointer-events-none/);

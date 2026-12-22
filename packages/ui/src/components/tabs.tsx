@@ -33,7 +33,7 @@ const tabsListVariants = cva(
       variant: {
         default: "bg-muted",
         line: "gap-1 rounded-none bg-transparent",
-        pill: "rounded-full bg-toolbar",
+        pill: "rounded-full bg-muted",
       },
     },
     defaultVariants: {
@@ -53,7 +53,7 @@ function TabsList({
     <GeneratedTabsList
       variant={generatedVariant}
       data-variant={variant}
-      className={cn(variant === "pill" && "rounded-full bg-toolbar", className)}
+      className={cn(variant === "pill" && "rounded-full bg-muted", className)}
       {...props}
     />
   )

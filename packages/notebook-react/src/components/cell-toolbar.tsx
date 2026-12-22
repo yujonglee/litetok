@@ -36,7 +36,7 @@ export type CellToolbarProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
 
 const action = cn(
   buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
-  'cursor-pointer rounded text-muted-foreground hover:bg-card hover:text-foreground dark:hover:bg-card data-popup-open:bg-card data-popup-open:text-foreground [&_svg:not([class*="size-"])]:size-4',
+  'cursor-pointer rounded text-muted-foreground hover:bg-muted hover:text-foreground dark:hover:bg-muted data-popup-open:bg-muted data-popup-open:text-foreground [&_svg:not([class*="size-"])]:size-4',
 );
 
 const badgeMotion = {
@@ -101,7 +101,7 @@ export function Toolbar({
           aria-label="Cell actions"
           data-slot="cell-toolbar"
           className={cn(
-            'absolute -top-4 right-3 z-10 flex items-center gap-1 rounded-lg bg-surface px-1.5 py-1 text-muted-foreground shadow-sm ring-1 ring-divider [&_svg]:size-4',
+            'absolute -top-4 right-3 z-10 flex items-center gap-1 rounded-lg bg-popover px-1.5 py-1 text-muted-foreground shadow-sm ring-1 ring-border [&_svg]:size-4',
             // Keep the actions in the tab order even in cells with no other focusable content.
             'pointer-events-none opacity-0 group-hover/cell:pointer-events-auto group-hover/cell:opacity-100',
             'group-focus-within/cell:pointer-events-auto group-focus-within/cell:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100',

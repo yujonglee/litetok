@@ -74,7 +74,7 @@ export function Root({
           data-slot="scroll-nav"
           layoutScroll
           className={cn(
-            "no-scrollbar flex gap-1 scroll-px-1 overflow-x-auto rounded-full bg-toolbar p-1 text-sm font-medium whitespace-nowrap",
+            "no-scrollbar flex gap-1 scroll-px-1 overflow-x-auto rounded-full bg-muted p-1 text-sm font-medium whitespace-nowrap",
             className
           )}
           {...props}

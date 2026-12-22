@@ -26,6 +26,7 @@
     "./components/separator": "./src/components/separator.tsx",
     "./components/table": "./src/components/table.tsx",
     "./components/tabs": "./src/components/tabs.tsx",
+    "./components/textarea": "./src/components/textarea.tsx",
     "./components/tooltip": "./src/components/tooltip.tsx"
   },
   "dependencies": {
