@@ -11,6 +11,12 @@ function stored(): Choices {
   }
 }
 
+function save(choices: Choices) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(choices));
+  } catch {}
+}
+
 type Snippets = Record<string, HighlightedHtml>;
 const variants = new Map<string, Promise<Snippets>>();
 let displayed = defaults;
@@ -47,7 +53,10 @@ async function select(choices: Choices, source?: ApiExample) {
     example.removeAttribute('aria-busy');
   }
   // Selecting the current variant also cancels a pending switch without replacing the code.
-  if (isVisible(choices, displayed)) return;
+  if (isVisible(choices, displayed)) {
+    if (source) save(choices);
+    return;
+  }
   source?.setAttribute('aria-busy', 'true');
   let snippets: Snippets | undefined;
   try {
@@ -71,9 +80,7 @@ async function select(choices: Choices, source?: ApiExample) {
       top: source.getBoundingClientRect().top - top,
       behavior: 'instant',
     });
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(choices));
-    } catch {}
+    save(choices);
   }
 }
 
