@@ -32,11 +32,13 @@ async function cardShare(share: SocialImageShare): Promise<SocialCardShare> {
   };
 }
 
-export async function socialImage(share?: SocialImageShare, cacheControl = 'public, max-age=3600') {
+/** Drafts are not public yet, so their characters must not reach the third-party font and emoji hosts. */
+export async function socialImage(share?: SocialImageShare, { draft = false } = {}) {
   return ImageResponse.async(createElement(SocialCard, { share: share && (await cardShare(share)) }), {
     width: 1200,
     height: 630,
     fonts: [{ name: 'Bricolage Grotesque', data: font, weight: 800 }],
-    headers: { 'Cache-Control': cacheControl },
+    loadAdditionalAsset: draft ? () => [] : undefined,
+    headers: { 'Cache-Control': draft ? 'no-store' : 'public, max-age=3600' },
   });
 }

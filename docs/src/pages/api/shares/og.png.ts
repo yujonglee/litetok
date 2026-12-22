@@ -20,5 +20,5 @@ export const POST: APIRoute = async ({ request, url }) => {
   const input = shareInputFrom(body.value, tokenizerForModel);
   if (!input) return new Response(null, { status: 400, headers });
 
-  return socialImage({ ...input, createdAt: new Date().toISOString() }, 'no-store');
+  return socialImage({ ...input, createdAt: new Date().toISOString() }, { draft: true });
 };
