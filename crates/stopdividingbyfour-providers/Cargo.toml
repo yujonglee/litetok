@@ -18,10 +18,12 @@ runtime = "runtime:std"
 base64.workspace = true
 serde.workspace = true
 # preserve_order: tools and tool inputs count as the text the caller sends.
-serde_json = { workspace = true, features = ["preserve_order"] }
+# float_roundtrip: their numbers are read exactly as JavaScript reads them.
+serde_json = { workspace = true, features = ["float_roundtrip", "preserve_order"] }
 stopdividingbyfour-runtime = { workspace = true, features = ["std", "estimate", "sniff"] }
 thiserror = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 rstest.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 stopdividingbyfour-runtime = { workspace = true, features = ["all-tokenizers"] }

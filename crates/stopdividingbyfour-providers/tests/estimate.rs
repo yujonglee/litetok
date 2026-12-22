@@ -1,15 +1,13 @@
 use rstest::rstest;
 use serde_json::{json, Value};
 use stopdividingbyfour_providers::{
-    estimate_chat_completions, estimate_messages, estimate_responses, Error, Result,
+    estimate_chat_completions, estimate_messages, estimate_responses, Error,
 };
-use stopdividingbyfour_runtime::{request_estimator, ImageInput, Model, RequestEstimate};
+use stopdividingbyfour_runtime::{request_estimator, ImageInput, Model};
 
 const CLAUDE: &str = "claude-sonnet-5-5";
 /// The first bytes of a 1x1 PNG, through its dimensions.
 const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ";
-
-type Estimate = fn(&str) -> Result<RequestEstimate>;
 
 fn png_tokens(model: &str) -> usize {
     Model::from_id(model)
@@ -33,18 +31,6 @@ fn messages_matches_the_calibrated_estimator(#[case] content: Value) {
         request_estimator(CLAUDE).unwrap().estimate("Hello, Claude")
     );
     assert!(estimate.calibrated);
-}
-
-#[rstest]
-#[case::system(json!({"system": "Be brief."}))]
-#[case::tools(json!({"tools": [{"name": "f", "input_schema": {"type": "object"}}]}))]
-#[case::thinking(json!({"thinking": {"type": "enabled", "budget_tokens": 1024}}))]
-fn messages_outside_the_training_shape_are_not_calibrated(#[case] extra: Value) {
-    let mut body = json!({"model": CLAUDE, "messages": [{"role": "user", "content": "Hi"}]});
-    body.as_object_mut()
-        .unwrap()
-        .extend(extra.as_object().unwrap().clone());
-    assert!(!estimate_messages(&body.to_string()).unwrap().calibrated);
 }
 
 #[rstest]
@@ -135,75 +121,6 @@ fn both_openai_shapes_agree() {
 }
 
 #[rstest]
-#[case::image_url(
-    estimate_messages,
-    json!({"model": CLAUDE, "messages": [{"role": "user", "content": [
-        {"type": "text", "text": "Hi"},
-        {"type": "image", "source": {"type": "url", "url": "https://example.com/a.png"}},
-    ]}]}),
-    "messages[0].content[1]"
-)]
-#[case::document(
-    estimate_messages,
-    json!({"model": CLAUDE, "messages": [{"role": "user", "content": [
-        {"type": "tool_result", "tool_use_id": "t", "content": [{"type": "document"}]},
-    ]}]}),
-    "messages[0].content[0].content[0]"
-)]
-#[case::audio(
-    estimate_chat_completions,
-    json!({"model": "gpt-4o", "messages": [{"role": "user", "content": [
-        {"type": "input_audio", "input_audio": {"data": "AAAA", "format": "wav"}},
-    ]}]}),
-    "messages[0].content[0]"
-)]
-#[case::file(
-    estimate_responses,
-    json!({"model": "gpt-4o", "input": [{"role": "user", "content": [
-        {"type": "input_file", "file_id": "f"},
-    ]}]}),
-    "input[0].content[0]"
-)]
-#[case::stored(
-    estimate_responses,
-    json!({"model": "gpt-4o", "input": "Hi", "previous_response_id": "resp_1"}),
-    "previous_response_id"
-)]
-#[case::openai_mcp(
-    estimate_responses,
-    json!({"model": "gpt-4o", "input": "Hi", "tools": [
-        {"type": "function", "name": "get"},
-        {"type": "mcp", "server_label": "s", "server_url": "https://example.com/mcp"},
-    ]}),
-    "tools[1]"
-)]
-#[case::anthropic_mcp(
-    estimate_messages,
-    json!({"model": CLAUDE, "messages": [], "tools": [
-        {"type": "mcp_toolset", "mcp_server_name": "s"},
-    ]}),
-    "tools[0]"
-)]
-fn uncountable_content_names_its_place(
-    #[case] estimate: Estimate,
-    #[case] body: Value,
-    #[case] expected: &str,
-) {
-    let Error::Unsupported { path, .. } = estimate(&body.to_string()).unwrap_err() else {
-        panic!("expected an unsupported content error");
-    };
-    assert_eq!(path, expected);
-}
-
-#[rstest]
-#[case::not_json(estimate_messages, "{")]
-#[case::wrong_api(estimate_messages, r#"{"model": "gpt-4o", "input": "Hi"}"#)]
-fn malformed_bodies_are_json_errors(#[case] estimate: Estimate, #[case] body: &str) {
-    assert!(matches!(estimate(body), Err(Error::Json(_))));
-}
-
-#[rstest]
-fn unknown_models_are_runtime_errors() {
-    let body = r#"{"model": "no-such-model", "messages": []}"#;
-    assert!(matches!(estimate_messages(body), Err(Error::Runtime(_))));
+fn bodies_that_are_not_json_are_malformed() {
+    assert!(matches!(estimate_messages("{"), Err(Error::Json(_))));
 }

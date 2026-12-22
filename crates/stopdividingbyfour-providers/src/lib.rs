@@ -9,6 +9,7 @@
 
 mod chat_completions;
 mod error;
+mod json;
 mod messages;
 mod request;
 mod responses;
@@ -20,6 +21,8 @@ pub use request::ProviderRequest;
 pub use responses::Responses;
 use serde::de::DeserializeOwned;
 use stopdividingbyfour_runtime::RequestEstimate;
+
+use json::Object;
 
 /// Estimates the input tokens of an Anthropic Messages body (`POST /v1/messages`).
 pub fn estimate_messages(json: &str) -> Result<RequestEstimate> {
@@ -40,5 +43,7 @@ fn estimate<T>(json: &str) -> Result<RequestEstimate>
 where
     T: DeserializeOwned + TryInto<ProviderRequest, Error = Error>,
 {
-    serde_json::from_str::<T>(json)?.try_into()?.estimate()
+    // Through a `Value`, serde_json's nesting limit of 127 also covers the fields `T` ignores.
+    let Object(body) = serde_json::from_value::<Object<T>>(serde_json::from_str(json)?)?;
+    body.try_into()?.estimate()
 }

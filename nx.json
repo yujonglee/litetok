@@ -72,6 +72,7 @@
       "{workspaceRoot}/crates/stopdividingbyfour-ffi/include/**/*",
       "{workspaceRoot}/crates/stopdividingbyfour-ffi/tests/**/*",
       "{workspaceRoot}/crates/stopdividingbyfour-registry/tokenizers/**/*",
+      "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/**/*",
       "{workspaceRoot}/crates/stopdividingbyfour-runtime/tests/**/*",
       "{workspaceRoot}/crates/stopdividingbyfour-train/data/fixtures.jsonl",
       "{workspaceRoot}/bindings/**/Cargo.toml",

@@ -1,6 +1,6 @@
 // OpenAI and Anthropic request bodies, reduced to what is counted. The WebAssembly module has no
 // allocator to parse JSON with, so this mirrors `crates/stopdividingbyfour-providers`, which the
-// native addon uses. The tests check that both agree.
+// native addon uses. Both must pass the cases in that crate's `tests/requests.json`.
 
 function invalid(message) {
   return Object.assign(new Error(message), { code: 'InvalidArg' })
@@ -46,64 +46,88 @@ function objects(value, path) {
   })
 }
 
-function unsupported(path, reason) {
-  return invalid(`${path}: ${reason}`)
-}
-
 const IMAGE_NOT_INLINE = 'the size of an image given by URL or file ID is unknown; send it as base64'
 const UNKNOWN_PART = 'this content part type cannot be counted'
 const DETAILS = ['auto', 'low', 'high']
 
+// Unlike `atob`, rejects whitespace and nonzero bits after the last byte, and takes partial padding.
+function decodeBase64(data) {
+  if (/\s/.test(data)) return
+  const digits = data.replace(/={1,2}$/, '')
+  const tail = digits.length % 4
+  if (data.length - digits.length > (4 - tail) % 4) return
+  try {
+    const binary = atob(digits)
+    if (tail === 0 || btoa(binary.slice(1 - tail)).startsWith(digits.slice(-tail))) return binary
+  } catch {}
+}
+
+// serde_json's limit.
+const MAX_DEPTH = 127
+
+function deeperThan(value, depth) {
+  if (typeof value !== 'object' || value === null) return false
+  return depth === 0 || Object.values(value).some((entry) => deeperThan(entry, depth - 1))
+}
+
 class ProviderRequest {
   items = []
   defaultSettings = true
+  // The first content that cannot be counted. It is not thrown until the whole body is read,
+  // because a malformed body is an error of its own, and an earlier image may prove unreadable.
+  error
 
   constructor(body, framing) {
+    if (deeperThan(body, MAX_DEPTH)) throw invalid(`invalid request body: nested more than ${MAX_DEPTH} levels deep`)
     this.model = required(body, 'model')
     this.framing = framing
   }
 
+  unsupported(path, reason) {
+    this.error ??= invalid(`${path}: ${reason}`)
+  }
+
+  push(item) {
+    if (this.error === undefined) this.items.push(item)
+  }
+
   system() {
-    this.items.push({ kind: 'system' })
+    this.push({ kind: 'system' })
   }
 
   message(role, name) {
-    this.items.push({ kind: 'message', role, name })
+    this.push({ kind: 'message', role, name })
   }
 
   text(text) {
-    this.items.push({ kind: 'text', text })
+    this.push({ kind: 'text', text })
   }
 
   tools(tools, path) {
     if (tools == null) return
     for (const [i, tool] of array(tools, path).entries()) {
       if (tool?.type === 'mcp' || tool?.type === 'mcp_toolset') {
-        throw unsupported(`${path}[${i}]`, 'the tools of an MCP server are not in the request')
+        this.unsupported(`${path}[${i}]`, 'the tools of an MCP server are not in the request')
+      } else {
+        this.push({ kind: 'tool', text: JSON.stringify(tool) })
       }
-      this.items.push({ kind: 'tool', text: JSON.stringify(tool) })
     }
   }
 
   imageBase64(data, detail, path) {
-    let binary
-    try {
-      if (/\s/.test(data)) throw new Error()
-      binary = atob(data)
-    } catch {
-      throw unsupported(path, 'image data is not valid base64')
-    }
+    const binary = decodeBase64(data)
+    if (binary === undefined) return this.unsupported(path, 'image data is not valid base64')
     // `Uint8Array.from` would first list every byte as a string.
     const bytes = new Uint8Array(binary.length)
     for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i)
-    this.items.push({ kind: 'image', bytes, detail, path })
+    this.push({ kind: 'image', bytes, detail, path })
   }
 
   imageUrl(url, detail = 'auto', path) {
-    if (!DETAILS.includes(detail)) throw unsupported(path, 'this image detail is not supported')
+    if (!DETAILS.includes(detail)) return this.unsupported(path, 'this image detail is not supported')
     const marker = ';base64,'
     const start = url?.startsWith('data:') ? url.indexOf(marker) : -1
-    if (start < 0) throw unsupported(path, IMAGE_NOT_INLINE)
+    if (start < 0) return this.unsupported(path, IMAGE_NOT_INLINE)
     this.imageBase64(url.slice(start + marker.length), detail, path)
   }
 
@@ -153,11 +177,13 @@ function messagesBlock(request, block, path) {
     case 'image': {
       const { source } = block
       if (!isObject(source)) throw malformed(`${path}.source`, 'an object')
-      if (required(source, 'type', `${path}.source`) !== 'base64') throw unsupported(path, IMAGE_NOT_INLINE)
+      if (required(source, 'type', `${path}.source`) !== 'base64') {
+        return request.unsupported(path, IMAGE_NOT_INLINE)
+      }
       return request.imageBase64(required(source, 'data', `${path}.source`), 'auto', path)
     }
     default:
-      throw unsupported(path, 'this content block type cannot be counted')
+      return request.unsupported(path, 'this content block type cannot be counted')
   }
 }
 
@@ -167,7 +193,7 @@ export function chatCompletions(body) {
   request.tools(body.tools, 'tools')
   request.tools(body.functions, 'functions')
   for (const [message, at] of objects(body.messages, 'messages')) {
-    if (message.audio != null) throw unsupported(at, 'audio given by ID cannot be counted')
+    if (message.audio != null) request.unsupported(at, 'audio given by ID cannot be counted')
     request.message(required(message, 'role', at), optional(message, 'name', at))
     if (message.content != null) request.content(message.content, `${at}.content`, chatPart)
     const refusal = optional(message, 'refusal', at)
@@ -178,7 +204,7 @@ export function chatCompletions(body) {
         const type = required(tool, 'type', toolAt)
         if (type === 'function') call(request, tool.function, 'arguments', `${toolAt}.function`)
         else if (type === 'custom') call(request, tool.custom, 'input', `${toolAt}.custom`)
-        else throw unsupported(toolAt, 'this tool call type cannot be counted')
+        else request.unsupported(toolAt, 'this tool call type cannot be counted')
       }
     }
   }
@@ -203,18 +229,19 @@ function chatPart(request, part, path) {
       return request.imageUrl(required(part.image_url, 'url', at), optional(part.image_url, 'detail', at), path)
     }
     case 'input_audio':
-      throw unsupported(path, 'the duration of audio data is unknown')
+      return request.unsupported(path, 'the duration of audio data is unknown')
     default:
-      throw unsupported(path, UNKNOWN_PART)
+      return request.unsupported(path, UNKNOWN_PART)
   }
 }
 
 /** An OpenAI Responses body. */
 export function responses(body) {
-  for (const key of ['previous_response_id', 'conversation', 'prompt']) {
-    if (body[key] != null) throw unsupported(key, 'content stored by OpenAI cannot be counted')
-  }
   const request = new ProviderRequest(body, OPENAI)
+  optional(body, 'previous_response_id')
+  for (const key of ['previous_response_id', 'conversation', 'prompt']) {
+    if (body[key] != null) request.unsupported(key, 'content stored by OpenAI cannot be counted')
+  }
   const instructions = optional(body, 'instructions')
   if (instructions !== undefined) {
     request.message('developer')
@@ -231,7 +258,7 @@ export function responses(body) {
 }
 
 function responsesItem(request, item, path) {
-  switch (item.type ?? 'message') {
+  switch (optional(item, 'type', path) ?? 'message') {
     case 'message':
       request.message(required(item, 'role', path))
       if (item.content != null) request.content(item.content, `${path}.content`, responsesPart)
@@ -247,7 +274,7 @@ function responsesItem(request, item, path) {
       request.message('tool')
       return request.content(item.output, `${path}.output`, responsesPart)
     default:
-      throw unsupported(path, 'this input item type cannot be counted')
+      return request.unsupported(path, 'this input item type cannot be counted')
   }
 }
 
@@ -262,6 +289,6 @@ function responsesPart(request, part, path) {
     case 'input_image':
       return request.imageUrl(optional(part, 'image_url', path), optional(part, 'detail', path), path)
     default:
-      throw unsupported(path, UNKNOWN_PART)
+      return request.unsupported(path, UNKNOWN_PART)
   }
 }
