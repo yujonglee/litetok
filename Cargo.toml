@@ -45,6 +45,7 @@ pico-args = "0.5"
 # A range, so a host extension on either pyo3 line can link stopdividingbyfour's classes into its own module.
 pyo3 = ">=0.29.2, <0.31"
 pyo3-build-config = ">=0.29.2, <0.31"
+rayon = "1"
 rstest = { version = "0.29", default-features = false }
 sentencepiece = { version = "0.14", features = ["static"] }
 serde = { version = "1", features = ["derive"] }

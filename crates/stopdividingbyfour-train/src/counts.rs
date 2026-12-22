@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
+use rayon::prelude::*;
 use sentencepiece::SentencePieceProcessor;
 use serde::Serialize;
 use stopdividingbyfour_registry::{
@@ -173,11 +174,10 @@ pub fn generate(targets: Targets, out: &Path) -> Result<()> {
     let corpus = workspace::load_corpus(training)?;
     let cache = training.join("cache");
     std::fs::create_dir_all(out)?;
-    for (id, source) in selected {
+    selected.into_par_iter().try_for_each(|(id, source)| {
         let counter = counter(source, &cache)?;
-        write_labels(&corpus, id, source, counter.as_ref(), out)?;
-    }
-    Ok(())
+        write_labels(&corpus, id, source, counter.as_ref(), out)
+    })
 }
 
 #[cfg(test)]
