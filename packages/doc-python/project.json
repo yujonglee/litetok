@@ -4,19 +4,16 @@
   "projectType": "library",
   "tags": ["scope:reference", "type:docgen", "lang:python", "runtime:std", "release:private"],
   "implicitDependencies": ["stopdividingbyfour-python"],
+  "namedInputs": {
+    "production": ["default", "!{projectRoot}/**/*_test.py", "!{projectRoot}/**/AGENTS.md", "!{projectRoot}/**/README.md"]
+  },
   "targets": {
     "generate": {
       "command": "python -I generate.py",
       "options": { "cwd": "{projectRoot}" },
-      "dependsOn": ["stopdividingbyfour-python:build"],
+      "dependsOn": [{ "projects": ["stopdividingbyfour-python"], "target": "build:wheel" }],
       "cache": true,
-      "inputs": [
-        "production",
-        "rust",
-        "pythonRuntime",
-        { "input": "production", "projects": ["stopdividingbyfour-python"] },
-        { "input": "production", "projects": ["stopdividingbyfour-python"], "dependencies": true }
-      ],
+      "inputs": ["production", "^production", "rust", "pythonRuntime", { "externalDependencies": [] }],
       "outputs": ["{projectRoot}/generated"]
     },
     "test": {

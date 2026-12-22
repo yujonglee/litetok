@@ -4,6 +4,7 @@ __pycache__/
 crates/stopdividingbyfour-train/cache/
 bindings/python/stopdividingbyfour/*.so
 bindings/python/stopdividingbyfour/*.pyd
+bindings/python/dist/
 .ruff_cache/
 
 /.venv/

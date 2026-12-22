@@ -3,7 +3,31 @@
   "name": "stopdividingbyfour-python",
   "projectType": "library",
   "tags": ["scope:bindings", "type:binding", "lang:python", "runtime:std", "release:pypi"],
+  "namedInputs": {
+    "production": [
+      "default",
+      "!{projectRoot}/test_*.py",
+      "!{projectRoot}/benchmarks/**/*",
+      "!{projectRoot}/stubtest-allowlist.txt",
+      "!{projectRoot}/**/AGENTS.md",
+      "!{projectRoot}/**/README.md"
+    ]
+  },
   "targets": {
+    "build:wheel": {
+      "command": "python -c \"import shutil; shutil.rmtree('dist', ignore_errors=True)\" && maturin build --locked --release --auditwheel skip --out dist",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": true,
+      "inputs": [
+        "production",
+        "^production",
+        "{projectRoot}/README.md",
+        "rust",
+        "pythonRuntime",
+        { "externalDependencies": [] }
+      ],
+      "outputs": ["{projectRoot}/dist"]
+    },
     "build": {
       "cache": false,
       "inputs": ["production", "^production", "rust", "pythonRuntime"],

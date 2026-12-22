@@ -29,7 +29,22 @@
       "outputs": ["{projectRoot}/.cloudflare/output", "{projectRoot}/dist"]
     },
     "typecheck": {
-      "dependsOn": ["^typecheck", "^generate", "^build:wasm", "cf-types"],
+      "dependsOn": [
+        {
+          "projects": [
+            "@stopdividingbyfour/doc-typescript",
+            "@stopdividingbyfour/notebook-core",
+            "@stopdividingbyfour/notebook-markdown",
+            "@stopdividingbyfour/notebook-react",
+            "@stopdividingbyfour/tokenizer-contract",
+            "@stopdividingbyfour/ui",
+            "stopdividingbyfour-node"
+          ],
+          "target": "typecheck"
+        },
+        "^build:wasm",
+        "cf-types"
+      ],
       "inputs": [
         "default",
         "^production",
