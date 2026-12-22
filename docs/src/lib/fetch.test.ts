@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { estimateSingleUser, requestModels, Tokenizer } from 'stopdividingbyfour/wasm';
+import { estimateSingleUser, requestModels, TextTokenizer } from 'stopdividingbyfour/wasm';
 import { fetch } from './fetch.ts';
 
 const claude = 'https://api.anthropic.com/v1/messages/count_tokens';
@@ -26,7 +26,7 @@ test("the Claude endpoint answers with stopdividingbyfour's request estimate for
 test('the OpenAI endpoint answers a string input and a lone user message alike', async () => {
   const counted = {
     status: 200,
-    body: { object: 'response.input_tokens', input_tokens: new Tokenizer('o200k_base').countEstimate(text) },
+    body: { object: 'response.input_tokens', input_tokens: new TextTokenizer('o200k_base').countEstimate(text) },
   };
   assert.deepEqual(await post(openai, { model: 'any-model', input: text }), counted);
   assert.deepEqual(await post(openai, { model: 'any-model', input: lone }), counted);

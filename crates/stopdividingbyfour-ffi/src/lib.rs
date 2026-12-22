@@ -12,6 +12,8 @@ mod status;
 
 mod tokenizer;
 
+mod media;
+
 #[cfg(feature = "estimate")]
 mod estimate;
 
@@ -29,6 +31,16 @@ pub use estimate::{
 };
 #[cfg(feature = "exact")]
 pub use exact::{stopdividingbyfour_count_exact, stopdividingbyfour_encode};
+#[cfg(feature = "sniff")]
+pub use media::stopdividingbyfour_image_dimensions;
+pub use media::{
+    stopdividingbyfour_audio_count, stopdividingbyfour_audio_spec_count,
+    stopdividingbyfour_audio_spec_find, stopdividingbyfour_audio_spec_find_for_model,
+    stopdividingbyfour_audio_spec_name, stopdividingbyfour_image_count,
+    stopdividingbyfour_image_spec_count, stopdividingbyfour_image_spec_find,
+    stopdividingbyfour_image_spec_find_for_model, stopdividingbyfour_image_spec_name,
+    StopDividingByFourImageDetail,
+};
 #[cfg(feature = "estimate")]
 pub use prefix::{
     stopdividingbyfour_prefix_align, stopdividingbyfour_prefix_append,

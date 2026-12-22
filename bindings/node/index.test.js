@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import * as main from 'stopdividingbyfour'
+import { create } from './glue.js'
 import * as native from './native.js'
 import * as node from 'stopdividingbyfour/node'
 import * as wasm from 'stopdividingbyfour/wasm'
@@ -17,20 +18,100 @@ const texts = [
   'The quick brown fox, 12345 times! こんにちは世界。\n'.repeat(40000),
 ]
 
+function makePngHeader(width, height, totalBytes = 24) {
+  const buf = new Uint8Array(totalBytes)
+  buf.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0)
+  const view = new DataView(buf.buffer)
+  view.setUint32(8, 13, false)
+  buf.set([0x49, 0x48, 0x44, 0x52], 12)
+  view.setUint32(16, width, false)
+  view.setUint32(20, height, false)
+  return buf
+}
+
+function makeJpegWithLargeExif(width, height) {
+  // Two 40 KiB APP1 (EXIF) segments push SOF0 past the 64 KiB initial WASM prefix.
+  const app1Payload = 40000
+  const app1SegLen = app1Payload + 2
+  const sofLen = 11
+  const total = 2 + 2 * (2 + app1SegLen) + (2 + sofLen) + 2
+  const buf = new Uint8Array(total)
+  const view = new DataView(buf.buffer)
+  let offset = 0
+  buf[offset++] = 0xff
+  buf[offset++] = 0xd8
+  for (let s = 0; s < 2; s++) {
+    buf[offset++] = 0xff
+    buf[offset++] = 0xe1
+    view.setUint16(offset, app1SegLen, false)
+    offset += app1SegLen
+  }
+  buf[offset++] = 0xff
+  buf[offset++] = 0xc0
+  view.setUint16(offset, sofLen, false)
+  buf[offset + 2] = 8
+  view.setUint16(offset + 3, height, false)
+  view.setUint16(offset + 5, width, false)
+  offset += sofLen
+  buf[offset++] = 0xff
+  buf[offset++] = 0xd9
+  return buf
+}
+
 for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
-  test(`${entry}: tokenizer`, () => {
-    const tokenizer = new stopdividingbyfour.Tokenizer('o200k_base')
+  test(`${entry}: text tokenizer`, () => {
+    const tokenizer = new stopdividingbyfour.TextTokenizer('o200k_base')
     assert.equal(tokenizer.name, 'o200k_base')
     assert.equal(tokenizer.family, 'bpe')
     assert.ok(tokenizer.countEstimate('Hello, world!') > 0)
     assert.equal(tokenizer.countEstimate(''), 0)
-    assert.equal(String(tokenizer), 'Tokenizer("o200k_base")')
-    assert.equal(stopdividingbyfour.Tokenizer.fromName('llama3').name, 'llama3')
+    assert.equal(String(tokenizer), 'TextTokenizer("o200k_base")')
+    assert.equal(stopdividingbyfour.TextTokenizer.fromName('llama3').name, 'llama3')
+    assert.equal(stopdividingbyfour.TextTokenizer.fromModel('gpt-4o').name, 'o200k_base')
     assert.ok(stopdividingbyfour.tokenizers().includes('o200k_base'))
   })
 
+  test(`${entry}: multimodal model, image, audio, and header sniffing`, () => {
+    assert.ok(stopdividingbyfour.imageSpecs().includes('openai-tile-85-170'))
+    assert.ok(stopdividingbyfour.audioSpecs().includes('gemini-audio-32tps'))
+
+    const gpt4o = new stopdividingbyfour.Model('gpt-4o')
+    const gpt51 = new stopdividingbyfour.Model('gpt-5.1')
+    const gpt54 = new stopdividingbyfour.Model('gpt-5.4')
+    assert.equal(gpt4o.id, 'gpt-4o')
+    assert.equal(gpt4o.text.name, 'o200k_base')
+    assert.equal(gpt51.text.name, 'o200k_base')
+    assert.equal(gpt54.text.name, 'o200k_base')
+    assert.equal(gpt4o.image.name, 'openai-tile-85-170')
+    assert.equal(gpt51.image.name, 'openai-tile-70-140')
+    assert.equal(gpt54.image.name, 'openai-patch-32-x12')
+    assert.equal(gpt4o.countImage(1024, 1024, 'high'), 765)
+    assert.equal(gpt4o.countImage(1024, 1024, 'low'), 85)
+    assert.equal(gpt51.countImage(1024, 1024, 'high'), 630)
+
+    const png = makePngHeader(1024, 1024)
+    assert.deepEqual(stopdividingbyfour.imageDimensions(png), {
+      width: 1024,
+      height: 1024,
+      format: 'png',
+    })
+    assert.equal(gpt4o.countImageBytes(png, 'high'), 765)
+    assert.equal(stopdividingbyfour.ImageCounter.fromModel('gpt-4o').countBytes(png, 'low'), 85)
+
+    const gemini = new stopdividingbyfour.Model('gemini-2.5-flash')
+    assert.equal(gemini.audio.name, 'gemini-audio-32tps')
+    assert.equal(gemini.countAudio(1000), 32)
+    assert.equal(stopdividingbyfour.AudioCounter.fromModel('gemini-2.5-flash').count(1500), 48)
+
+    const qwen = new stopdividingbyfour.Model('Qwen/Qwen3-8B')
+    assert.equal(qwen.id, 'Qwen/Qwen3-8B')
+    assert.equal(qwen.text, null)
+    assert.equal(qwen.image, null)
+    assert.equal(qwen.audio, null)
+  })
+
   test(`${entry}: prefix matches a full rescan`, () => {
-    const tokenizer = new stopdividingbyfour.Tokenizer('llama3')
+    const tokenizer = new stopdividingbyfour.TextTokenizer('llama3')
     const prefix = tokenizer.prefix()
     assert.equal(prefix.estimate(), 0)
     prefix.append('Hello, ')
@@ -41,7 +122,7 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
   })
 
   test(`${entry}: interleaved prefixes, forks, and large buffer growth`, () => {
-    const tokenizer = new stopdividingbyfour.Tokenizer('o200k_base')
+    const tokenizer = new stopdividingbyfour.TextTokenizer('o200k_base')
     const p1 = tokenizer.prefix()
     const p2 = tokenizer.prefix()
     const chunkA = 'alpha 🐾 '
@@ -51,11 +132,9 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
     p1.append(chunkA)
     const f1 = p1.fork()
     p2.append(chunkB)
-    // Forking an inactive prefix (p1 is inactive while p2 is active) and an active one (p2).
     const f1Inactive = p1.fork()
     const f2 = p2.fork()
 
-    // Trigger scratch buffer / WASM linear memory growth while p2 is active.
     assert.equal(tokenizer.countEstimate(largeChunk), tokenizer.countEstimate(new TextEncoder().encode(largeChunk)))
     p1.append(largeChunk)
     p2.append('tail-2')
@@ -71,7 +150,7 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
   })
 
   test(`${entry}: text as UTF-8 bytes`, () => {
-    const tokenizer = new stopdividingbyfour.Tokenizer('o200k_base')
+    const tokenizer = new stopdividingbyfour.TextTokenizer('o200k_base')
     const encoder = new TextEncoder()
     for (const text of texts) {
       const bytes = encoder.encode(text)
@@ -86,7 +165,6 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
       stopdividingbyfour.estimateSingleUser(model, encoder.encode('Summarize this.')),
       stopdividingbyfour.estimateSingleUser(model, 'Summarize this.'),
     )
-    // Invalid sequences are counted byte by byte.
     assert.ok(tokenizer.countEstimate(new Uint8Array([0xff, 0xfe, 0x41, 0xc3])) > 0)
     assert.throws(() => stopdividingbyfour.estimateSingleUser(model, new Uint8Array()), invalid)
   })
@@ -97,7 +175,12 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
   })
 
   test(`${entry}: errors carry InvalidArg`, () => {
-    assert.throws(() => new stopdividingbyfour.Tokenizer('nope'), invalid)
+    assert.throws(() => new stopdividingbyfour.TextTokenizer('nope'), invalid)
+    assert.throws(() => new stopdividingbyfour.Model('nope'), invalid)
+    assert.throws(() => new stopdividingbyfour.ImageCounter('nope'), invalid)
+    assert.throws(() => new stopdividingbyfour.AudioCounter('nope'), invalid)
+    assert.throws(() => new stopdividingbyfour.Model('gpt-4o').countImage(0, 100), invalid)
+    assert.throws(() => stopdividingbyfour.imageDimensions(new Uint8Array([1, 2, 3])), invalid)
     assert.throws(() => stopdividingbyfour.estimateSingleUser('nope', 'x'), invalid)
     assert.throws(() => stopdividingbyfour.estimateSingleUser(stopdividingbyfour.requestModels()[0], ''), invalid)
   })
@@ -107,8 +190,8 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
 // parameter for text, an entry that forgets to encode fails instead.
 test('the addon takes text as bytes only', () => {
   const declarations = readFileSync(new URL('native.d.ts', import.meta.url), 'utf8')
-  const strings = new Set([...declarations.matchAll(/(\w+): string\b/g)].map((match) => match[1]))
-  assert.deepEqual([...strings].sort(), ['model', 'name'])
+  const strings = new Set([...declarations.matchAll(/(\w+)\??: string\b/g)].map((match) => match[1]))
+  assert.ok(!strings.has('text'), `native addon should not accept text as string: ${[...strings]}`)
   assert.throws(() => native.estimateSingleUser(native.requestModels()[0], 'a string'))
 })
 
@@ -116,13 +199,13 @@ test('node and native surfaces do not leak internal *_len or *_slice helpers', (
   const internalName = /(Len|Slice|_len|_slice)$/
   for (const [label, target] of [
     ['node exports', node],
-    ['node Tokenizer', node.Tokenizer],
-    ['node Tokenizer.prototype', node.Tokenizer.prototype],
+    ['node TextTokenizer', node.TextTokenizer],
+    ['node TextTokenizer.prototype', node.TextTokenizer.prototype],
     ['node PrefixEstimate', node.PrefixEstimate],
     ['node PrefixEstimate.prototype', node.PrefixEstimate.prototype],
     ['native exports', native],
-    ['native Tokenizer', native.Tokenizer],
-    ['native Tokenizer.prototype', native.Tokenizer.prototype],
+    ['native TextTokenizer', native.TextTokenizer],
+    ['native TextTokenizer.prototype', native.TextTokenizer.prototype],
     ['native PrefixEstimate', native.PrefixEstimate],
     ['native PrefixEstimate.prototype', native.PrefixEstimate.prototype],
   ]) {
@@ -132,14 +215,17 @@ test('node and native surfaces do not leak internal *_len or *_slice helpers', (
 })
 
 test('the bare import is the wasm entry', () => {
-  assert.equal(main.Tokenizer, wasm.Tokenizer)
+  assert.equal(main.TextTokenizer, wasm.TextTokenizer)
+  assert.equal(main.Model, wasm.Model)
 })
 
 test('wasm and node agree', () => {
   assert.deepEqual(wasm.tokenizers(), node.tokenizers())
+  assert.deepEqual(wasm.imageSpecs(), node.imageSpecs())
+  assert.deepEqual(wasm.audioSpecs(), node.audioSpecs())
   assert.deepEqual(wasm.requestModels(), node.requestModels())
   for (const name of node.tokenizers()) {
-    const [a, b] = [new wasm.Tokenizer(name), new node.Tokenizer(name)]
+    const [a, b] = [new wasm.TextTokenizer(name), new node.TextTokenizer(name)]
     assert.equal(a.family, b.family)
     assert.equal(String(a), String(b))
     const [prefixA, prefixB] = [a.prefix(), b.prefix()]
@@ -153,6 +239,16 @@ test('wasm and node agree', () => {
     const garbage = new Uint8Array([0xff, 0xfe, 0x41, 0xc3, 0xe3, 0x81])
     assert.equal(a.countEstimate(garbage), b.countEstimate(garbage))
   }
+  for (const spec of node.imageSpecs()) {
+    const [a, b] = [new wasm.ImageCounter(spec), new node.ImageCounter(spec)]
+    for (const detail of ['auto', 'low', 'high']) {
+      assert.equal(a.count(1024, 768, detail), b.count(1024, 768, detail))
+    }
+  }
+  for (const spec of node.audioSpecs()) {
+    const [a, b] = [new wasm.AudioCounter(spec), new node.AudioCounter(spec)]
+    assert.equal(a.count(12_345), b.count(12_345))
+  }
   for (const model of node.requestModels()) {
     for (const text of texts.slice(1)) {
       assert.equal(wasm.estimateSingleUser(model, text), node.estimateSingleUser(model, text))
@@ -165,11 +261,10 @@ test('wasm and node agree', () => {
       return error.message
     }
   }
-  // The wasm entry writes these messages in JavaScript, quoting the name as Rust does.
   for (const name of ['nope', '', 'o200k base', 'a"b\\c', 'tab\there\nand\r\0', '\x01\x7f\x9f', 'héllo 世界 🐾']) {
     assert.equal(
-      message(() => new wasm.Tokenizer(name)),
-      message(() => new node.Tokenizer(name)),
+      message(() => new wasm.TextTokenizer(name)),
+      message(() => new node.TextTokenizer(name)),
     )
     assert.equal(
       message(() => wasm.estimateSingleUser(name, 'x')),
@@ -181,4 +276,25 @@ test('wasm and node agree', () => {
     message(() => wasm.estimateSingleUser(model, '')),
     message(() => node.estimateSingleUser(model, '')),
   )
+})
+
+test('large PNG and large-EXIF JPEG sniffing avoid unnecessary WASM memory growth', () => {
+  const largePng = makePngHeader(1920, 1080, 2 * 1024 * 1024)
+  const largeExifJpeg = makeJpegWithLargeExif(3840, 2160)
+
+  for (const api of [node, wasm]) {
+    assert.deepEqual(api.imageDimensions(largePng), { width: 1920, height: 1080, format: 'png' })
+    assert.deepEqual(api.imageDimensions(largeExifJpeg), { width: 3840, height: 2160, format: 'jpeg' })
+  }
+
+  const wasmBytes = readFileSync(new URL('./stopdividingbyfour.wasm', import.meta.url))
+  const instance = new WebAssembly.Instance(new WebAssembly.Module(wasmBytes))
+  const fresh = create(instance)
+  // Trigger initial arena allocation, then verify sniffing a 2 MiB PNG does not grow WASM memory.
+  assert.deepEqual(fresh.imageDimensions(makePngHeader(64, 64)), { width: 64, height: 64, format: 'png' })
+  const bytesBefore = instance.exports.memory.buffer.byteLength
+  assert.deepEqual(fresh.imageDimensions(largePng), { width: 1920, height: 1080, format: 'png' })
+  assert.equal(instance.exports.memory.buffer.byteLength, bytesBefore)
+  // JPEG with ~80 KiB EXIF triggers progressive prefix retry and succeeds.
+  assert.deepEqual(fresh.imageDimensions(largeExifJpeg), { width: 3840, height: 2160, format: 'jpeg' })
 })

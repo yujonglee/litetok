@@ -10,7 +10,7 @@ pub fn load(engine: &str, name: &str, model: Option<&Path>) -> Result<Counter> {
     Ok(match engine {
         "noop" => Box::new(|_| Ok(0)),
         "stopdividingbyfour" => {
-            let tokenizer = stopdividingbyfour::Tokenizer::from_name(name)?;
+            let tokenizer = stopdividingbyfour::TextTokenizer::from_name(name)?;
             Box::new(move |s| Ok(tokenizer.count_estimate(s)))
         }
         #[cfg(feature = "engines")]

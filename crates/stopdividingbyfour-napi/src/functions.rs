@@ -3,8 +3,12 @@ use napi::{Env, JsString};
 use napi_derive::napi;
 use stopdividingbyfour_runtime::binding;
 
+#[cfg(any(feature = "estimate", feature = "sniff"))]
+use crate::error::js;
 #[cfg(feature = "estimate")]
-use crate::error::{count, js, slice_bytes, with_js_str};
+use crate::error::{count, slice_bytes, with_js_str};
+#[cfg(feature = "sniff")]
+use crate::media::ImageDimensions;
 
 /// Estimated input tokens of one nonempty user message for a calibrated provider model.
 #[cfg(feature = "estimate")]
@@ -28,8 +32,31 @@ pub fn request_models() -> Vec<&'static str> {
     binding::request_models()
 }
 
-/// Names of every compiled-in tokenizer, sorted.
+/// Names of every compiled-in text tokenizer, sorted.
 #[napi]
 pub fn tokenizers() -> Vec<&'static str> {
     binding::tokenizers()
+}
+
+/// Names of every compiled-in image spec, sorted.
+#[napi]
+pub fn image_specs() -> Vec<&'static str> {
+    binding::image_specs()
+}
+
+/// Names of every compiled-in audio spec, sorted.
+#[napi]
+pub fn audio_specs() -> Vec<&'static str> {
+    binding::audio_specs()
+}
+
+/// Sniffs dimensions and format from PNG, JPEG, WebP, or GIF header bytes.
+#[cfg(feature = "sniff")]
+#[napi]
+pub fn image_dimensions(bytes: &[u8]) -> napi::Result<ImageDimensions> {
+    js(binding::image_dimensions(bytes)).map(|dims| ImageDimensions {
+        width: dims.width,
+        height: dims.height,
+        format: dims.format.as_str().to_string(),
+    })
 }

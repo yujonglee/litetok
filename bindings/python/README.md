@@ -5,7 +5,7 @@ Fast token count estimates selected by tokenizer name, such as `cl100k_base`, `o
 ```python
 import stopdividingbyfour
 
-tokenizer = stopdividingbyfour.Tokenizer("o200k_base")
+tokenizer = stopdividingbyfour.TextTokenizer("o200k_base")
 tokenizer.count_estimate("Hello, world!")  # fast, approximate
 stopdividingbyfour.tokenizers()  # every supported name
 ```

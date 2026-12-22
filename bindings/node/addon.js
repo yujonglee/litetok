@@ -1,7 +1,19 @@
 // The native addon. It takes text as UTF-8 bytes only, because Node transcodes a string for an
 // addon far slower than encoding directly into a reusable Buffer here.
 
-import { PrefixEstimate, Tokenizer, estimateSingleUser as single, requestModels, tokenizers } from './native.js'
+import {
+  AudioCounter,
+  ImageCounter,
+  Model,
+  PrefixEstimate,
+  TextTokenizer,
+  audioSpecs,
+  estimateSingleUser as single,
+  imageDimensions,
+  imageSpecs,
+  requestModels,
+  tokenizers,
+} from './native.js'
 
 // Maximum UTF-8 byte capacity (4 MiB) kept in the reusable scratch buffer; longer strings encode
 // into a one-off Buffer so a single huge input does not pin memory for the process lifetime.
@@ -43,8 +55,8 @@ function encodeUtf8(text) {
   return buffer.utf8Write(text, 0)
 }
 
-const { countEstimate } = Tokenizer.prototype
-Tokenizer.prototype.countEstimate = function (text) {
+const { countEstimate } = TextTokenizer.prototype
+TextTokenizer.prototype.countEstimate = function (text) {
   if (typeof text !== 'string') return countEstimate.call(this, text)
   if (text.length * 3 > ENCODE_INTO_MAX) return countEstimate.call(this, Buffer.from(text, 'utf8'))
   const len = encodeUtf8(text)
@@ -66,4 +78,15 @@ export function estimateSingleUser(model, text) {
   return single(model, buffer, len)
 }
 
-export { PrefixEstimate, Tokenizer, requestModels, tokenizers }
+export {
+  AudioCounter,
+  ImageCounter,
+  Model,
+  PrefixEstimate,
+  TextTokenizer,
+  audioSpecs,
+  imageDimensions,
+  imageSpecs,
+  requestModels,
+  tokenizers,
+}

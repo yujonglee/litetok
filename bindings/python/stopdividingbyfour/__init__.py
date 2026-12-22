@@ -1,12 +1,40 @@
-"""Fast token count estimates selected by tokenizer name.
+"""Fast token count estimates and multimodal token counting.
 
     >>> import stopdividingbyfour
-    >>> tokenizer = stopdividingbyfour.Tokenizer("o200k_base")
+    >>> tokenizer = stopdividingbyfour.TextTokenizer("o200k_base")
     >>> tokenizer.count_estimate("Hello, world!")
-
-Mapping a model name such as "gpt-4o" to its tokenizer is left to the caller.
+    >>> model = stopdividingbyfour.Model("gpt-4o")
+    >>> model.count_image(1024, 1024, "high")
 """
 
-from stopdividingbyfour._stopdividingbyfour import PrefixEstimate, Tokenizer, estimate_single_user, request_models, tokenizers
+from stopdividingbyfour._stopdividingbyfour import (
+    AudioCounter,
+    ImageCounter,
+    ImageDimensions,
+    Model,
+    PrefixEstimate,
+    TextTokenizer,
+    TokenBreakdown,
+    audio_specs,
+    estimate_single_user,
+    image_dimensions,
+    image_specs,
+    request_models,
+    tokenizers,
+)
 
-__all__ = ["PrefixEstimate", "Tokenizer", "estimate_single_user", "request_models", "tokenizers"]
+__all__ = [
+    "AudioCounter",
+    "ImageCounter",
+    "ImageDimensions",
+    "Model",
+    "PrefixEstimate",
+    "TextTokenizer",
+    "TokenBreakdown",
+    "audio_specs",
+    "estimate_single_user",
+    "image_dimensions",
+    "image_specs",
+    "request_models",
+    "tokenizers",
+]

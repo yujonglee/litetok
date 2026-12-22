@@ -1,6 +1,5 @@
 use core::ffi::c_char;
 
-#[cfg(any(feature = "estimate", feature = "exact"))]
 use stopdividingbyfour_runtime::binding;
 
 /// Status code returned by fallible `stopdividingbyfour_*` C ABI functions.
@@ -13,7 +12,7 @@ pub enum StopDividingByFourStatus {
     NullPointer = -1,
     /// Tokenizer name was not found or tokenizer index was out of bounds.
     UnknownTokenizer = -2,
-    /// Request model name was not found or model index was out of bounds.
+    /// Model name was not found or model index was out of bounds.
     UnknownModel = -3,
     /// Input text (or accumulated prefix) exceeds `i32::MAX` bytes.
     TextTooLong = -4,
@@ -25,14 +24,44 @@ pub enum StopDividingByFourStatus {
     ExactUnavailable = -7,
     /// Caller-provided output or state buffer is smaller than required.
     BufferTooSmall = -8,
+    /// Image spec name was not found or spec index was out of bounds.
+    UnknownImageSpec = -9,
+    /// Audio spec name was not found or spec index was out of bounds.
+    UnknownAudioSpec = -10,
+    /// Model does not support the requested modality.
+    UnsupportedModality = -11,
+    /// Image width or height was zero.
+    InvalidDimensions = -12,
+    /// Image header bytes were unrecognized, truncated, or malformed.
+    InvalidImage = -13,
+    /// Image detail value was not recognized.
+    InvalidDetail = -14,
 }
 
-#[cfg(any(feature = "estimate", feature = "exact"))]
 #[inline]
 pub(crate) fn map_error(err: binding::Error) -> StopDividingByFourStatus {
     match err {
         binding::Error::Runtime(stopdividingbyfour_runtime::Error::UnknownTokenizer { .. }) => {
             StopDividingByFourStatus::UnknownTokenizer
+        }
+        binding::Error::Runtime(stopdividingbyfour_runtime::Error::UnknownModel { .. }) => {
+            StopDividingByFourStatus::UnknownModel
+        }
+        binding::Error::Runtime(stopdividingbyfour_runtime::Error::UnknownImageSpec { .. }) => {
+            StopDividingByFourStatus::UnknownImageSpec
+        }
+        binding::Error::Runtime(stopdividingbyfour_runtime::Error::UnknownAudioSpec { .. }) => {
+            StopDividingByFourStatus::UnknownAudioSpec
+        }
+        binding::Error::Runtime(stopdividingbyfour_runtime::Error::UnsupportedModality {
+            ..
+        }) => StopDividingByFourStatus::UnsupportedModality,
+        binding::Error::Runtime(stopdividingbyfour_runtime::Error::InvalidDimensions {
+            ..
+        }) => StopDividingByFourStatus::InvalidDimensions,
+        #[cfg(feature = "sniff")]
+        binding::Error::Runtime(stopdividingbyfour_runtime::Error::Sniff(_)) => {
+            StopDividingByFourStatus::InvalidImage
         }
         // `stopdividingbyfour-runtime`'s `exact` feature can be unified on by another workspace crate even
         // when `stopdividingbyfour-ffi`'s `exact` feature is off.
@@ -42,6 +71,7 @@ pub(crate) fn map_error(err: binding::Error) -> StopDividingByFourStatus {
         binding::Error::UnknownModel(_) => StopDividingByFourStatus::UnknownModel,
         binding::Error::EmptyMessage => StopDividingByFourStatus::EmptyMessage,
         binding::Error::InvalidUtf8 => StopDividingByFourStatus::InvalidUtf8,
+        binding::Error::InvalidImageDetail(_) => StopDividingByFourStatus::InvalidDetail,
     }
 }
 
@@ -68,12 +98,20 @@ pub extern "C" fn stopdividingbyfour_status_message(
         StopDividingByFourStatus::Ok => c"ok",
         StopDividingByFourStatus::NullPointer => c"null pointer argument",
         StopDividingByFourStatus::UnknownTokenizer => c"unknown tokenizer",
-        StopDividingByFourStatus::UnknownModel => c"unknown single-user-message model",
+        StopDividingByFourStatus::UnknownModel => c"unknown model",
         StopDividingByFourStatus::TextTooLong => c"text is longer than the estimator accepts",
         StopDividingByFourStatus::EmptyMessage => c"expected a nonempty user message",
         StopDividingByFourStatus::InvalidUtf8 => c"text is not valid UTF-8",
         StopDividingByFourStatus::ExactUnavailable => c"tokenizer has no exact encoder",
         StopDividingByFourStatus::BufferTooSmall => c"buffer is smaller than required",
+        StopDividingByFourStatus::UnknownImageSpec => c"unknown image spec",
+        StopDividingByFourStatus::UnknownAudioSpec => c"unknown audio spec",
+        StopDividingByFourStatus::UnsupportedModality => {
+            c"model does not support the requested modality"
+        }
+        StopDividingByFourStatus::InvalidDimensions => c"image dimensions must be positive",
+        StopDividingByFourStatus::InvalidImage => c"invalid or unsupported image header",
+        StopDividingByFourStatus::InvalidDetail => c"invalid image detail",
     };
     msg.as_ptr()
 }

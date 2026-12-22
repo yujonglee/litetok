@@ -3,7 +3,7 @@ pub mod hf;
 pub mod tiktoken;
 
 use serde::{Deserialize, Serialize};
-use stopdividingbyfour::{Countable, Tokenizer};
+use stopdividingbyfour::{Countable, TextTokenizer};
 use stopdividingbyfour_registry::{LabelSource, ModelCatalog, ModelId};
 use stopdividingbyfour_tokenizers::hf::Error as HfError;
 use strum::{EnumString, IntoStaticStr};
@@ -112,7 +112,7 @@ pub async fn resolve_counter(
         Selector::Tokenizer(name) => (name.to_owned(), None, &[][..]),
     };
 
-    let compiled = Tokenizer::from_name(&name).ok();
+    let compiled = TextTokenizer::from_name(&name).ok();
     let entry = catalog.get(&name);
     if compiled.is_none() && entry.is_none() {
         return Err(ApiError::Unknown);

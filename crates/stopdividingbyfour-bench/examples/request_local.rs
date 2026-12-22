@@ -3,7 +3,7 @@ use stopdividingbyfour_bench::{Error, Result};
 
 fn main() -> Result<()> {
     let (name, model) = support::config()?;
-    let estimator = stopdividingbyfour::Tokenizer::from_name(&name)?;
+    let estimator = stopdividingbyfour::TextTokenizer::from_name(&name)?;
     support::measure("stopdividingbyfour", &name, || {
         move |s| Ok(estimator.count_estimate(s))
     })?;

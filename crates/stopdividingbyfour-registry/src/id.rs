@@ -148,6 +148,86 @@ impl fmt::Display for EstimatorId<'_> {
     }
 }
 
+/// An image token-counting specification name, such as `"openai-tile-85-170"`.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct ImageSpecId<'a>(pub(crate) &'a str);
+
+impl<'a> ImageSpecId<'a> {
+    /// Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.
+    pub const fn new(name: &'a str) -> Option<Self> {
+        if is_safe_stem(name) {
+            Some(Self(name))
+        } else {
+            None
+        }
+    }
+
+    /// The image spec name.
+    pub const fn as_str(self) -> &'a str {
+        self.0
+    }
+}
+
+impl fmt::Display for ImageSpecId<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+/// An audio token-counting specification name, such as `"gemini-audio-32tps"`.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct AudioSpecId<'a>(pub(crate) &'a str);
+
+impl<'a> AudioSpecId<'a> {
+    /// Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.
+    pub const fn new(name: &'a str) -> Option<Self> {
+        if is_safe_stem(name) {
+            Some(Self(name))
+        } else {
+            None
+        }
+    }
+
+    /// The audio spec name.
+    pub const fn as_str(self) -> &'a str {
+        self.0
+    }
+}
+
+impl fmt::Display for AudioSpecId<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+/// Input modality supported by a model.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum Modality {
+    /// Plain text tokens.
+    Text,
+    /// Image tokens.
+    Image,
+    /// Audio tokens.
+    Audio,
+}
+
+impl Modality {
+    /// Lowercase identifier for this modality.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Image => "image",
+            Self::Audio => "audio",
+        }
+    }
+}
+
+impl fmt::Display for Modality {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use rstest::rstest;

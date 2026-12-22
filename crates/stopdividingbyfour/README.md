@@ -5,10 +5,10 @@ Grab a tokenizer, then ask it for a
 fast estimate or for the exact encoding.
 
 ```rust
-use stopdividingbyfour::Tokenizer;
+use stopdividingbyfour::TextTokenizer;
 
-let tokenizer = Tokenizer::from_model("gpt-4o")?;    // resolves to o200k_base
-let tokenizer = Tokenizer::from_name("o200k_base")?; // or look up by tokenizer name directly
+let tokenizer = TextTokenizer::from_model("gpt-4o")?;    // resolves to o200k_base
+let tokenizer = TextTokenizer::from_name("o200k_base")?; // or look up by tokenizer name directly
 let n = tokenizer.count_estimate("Hello, world!");   // feature `estimate`, on by default
 let ids = tokenizer.encode("Hello, world!")?;        // feature `exact`: [13225, 11, 2375, 0]
 let n = tokenizer.count_exact("Hello, world!")?;     // feature `exact`: 4
@@ -72,7 +72,7 @@ Today `cl100k_base` and `o200k_base` have one. Check once with `supports_exact()
 is `encode(text).len()` for each text, and special-token strings such as `<|endoftext|>` are encoded as plain
 text, the same rule the estimate uses.
 
-Use `Tokenizer::all()` for raw-text models. For one nonempty Claude user message with default settings, the provider estimator includes message overhead:
+Use `TextTokenizer::all()` for raw-text models. For one nonempty Claude user message with default settings, the provider estimator includes message overhead:
 
 ```rust
 let model = stopdividingbyfour::request_estimator("claude-sonnet-5-5").unwrap();
@@ -86,7 +86,7 @@ Building the Rust library requires Rust 1.89 or newer. On x86-64, `fearless_simd
 Keep a checkpoint for the exact text prefix your gateway has already serialized. Append each new suffix, including the same separators you use for a full request.
 
 ```rust
-let tokenizer = stopdividingbyfour::Tokenizer::from_name("llama3")?;
+let tokenizer = stopdividingbyfour::TextTokenizer::from_name("llama3")?;
 let mut history = tokenizer.prefix();
 history.append("System instructions\n");
 let mut branch = history.clone();
@@ -100,7 +100,7 @@ Claude’s automatic prompt cache advances a breakpoint as message history grows
 
 ## Embedding in a PyO3 extension
 
-With the `pyo3` feature, `stopdividingbyfour::pyo3` holds the same `Tokenizer`, `PrefixEstimate` and functions
+With the `pyo3` feature, `stopdividingbyfour::pyo3` holds the same `TextTokenizer`, `PrefixEstimate` and functions
 as the `stopdividingbyfour` Python package. They follow the features you enable on `stopdividingbyfour`: without `exact`
 there is no `encode` or `count_exact`, and `tokenizers()` lists only the tokenizers compiled in.
 It supports pyo3 0.29.2 through 0.30.x and leaves `abi3` and other build options to your extension.
@@ -114,13 +114,13 @@ use pyo3::prelude::*;
 
 // The classes as plain Rust types in your own functions.
 #[pyfunction]
-fn count(tokenizer: stopdividingbyfour::pyo3::Tokenizer, text: &str) -> usize {
+fn count(tokenizer: stopdividingbyfour::pyo3::TextTokenizer, text: &str) -> usize {
     tokenizer.inner().count_estimate(text)
 }
 
 #[pymodule]
 fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    // As a submodule: mypkg._rust.stopdividingbyfour.Tokenizer
+    // As a submodule: mypkg._rust.stopdividingbyfour.TextTokenizer
     m.add_submodule(&stopdividingbyfour::pyo3::submodule(m.py(), "mypkg._rust.stopdividingbyfour")?)?;
     // Or straight into this module: stopdividingbyfour::pyo3::register(m)?;
     m.add_function(wrap_pyfunction!(count, m)?)
@@ -134,7 +134,7 @@ Both binding layers get their validation and error messages from `stopdividingby
 
 ## Embedding in a napi-rs addon
 
-With the `napi` feature, `stopdividingbyfour::napi` holds the same `Tokenizer`, `PrefixEstimate` and functions
+With the `napi` feature, `stopdividingbyfour::napi` holds the same `TextTokenizer`, `PrefixEstimate` and functions
 as the `stopdividingbyfour` npm package, following the features you enable on `stopdividingbyfour` in the same way.
 It is built against napi-rs 3 and leaves the Node-API version to your addon.
 
@@ -149,7 +149,7 @@ use napi_derive::napi;
 pub use stopdividingbyfour::napi::*;
 
 #[napi]
-fn count(tokenizer: &stopdividingbyfour::napi::Tokenizer, text: &[u8]) -> u32 {
+fn count(tokenizer: &stopdividingbyfour::napi::TextTokenizer, text: &[u8]) -> u32 {
     tokenizer.inner().count_estimate_bytes(text) as u32
 }
 ```

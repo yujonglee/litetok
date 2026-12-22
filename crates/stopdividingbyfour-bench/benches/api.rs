@@ -2,7 +2,7 @@
 
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use std::hint::black_box;
-use stopdividingbyfour::{Framing, Message, Messages, Tokenizer};
+use stopdividingbyfour::{Framing, Message, Messages, TextTokenizer};
 use stopdividingbyfour_bench::fixtures::{repeated, synthetic};
 
 const SIZES: [usize; 2] = [1024, 16384];
@@ -11,7 +11,7 @@ fn exact(c: &mut Criterion) {
     let mut group = c.benchmark_group("exact");
     // Registry additions should not silently expand the regression suite.
     for name in ["cl100k_base", "o200k_base"] {
-        let tokenizer = Tokenizer::from_name(name).unwrap();
+        let tokenizer = TextTokenizer::from_name(name).unwrap();
         for size in SIZES {
             let text = synthetic(0, size);
             group.throughput(Throughput::Bytes(text.len() as u64));
@@ -49,7 +49,7 @@ fn request(c: &mut Criterion) {
 
 /// A 16-message chat with OpenAI framing, about 8 KiB of content.
 fn messages(c: &mut Criterion) {
-    let tokenizer = Tokenizer::from_name("o200k_base").unwrap();
+    let tokenizer = TextTokenizer::from_name("o200k_base").unwrap();
     c.bench_function("messages/o200k_base/16", |b| {
         let contents: Vec<String> = (0..16).map(|i| synthetic(i, 512)).collect();
         let messages: Vec<Message> = contents
@@ -85,7 +85,7 @@ fn shapes(c: &mut Criterion) {
             "서울의 오늘 날씨는 어떤가요? 東京の気温を確認してください。🚲 → 🚉 08:45\n",
         ),
     ];
-    let tokenizer = Tokenizer::from_name("o200k_base").unwrap();
+    let tokenizer = TextTokenizer::from_name("o200k_base").unwrap();
     let mut group = c.benchmark_group("shapes");
     for &(shape, sample) in SAMPLES {
         for size in SIZES {

@@ -29,7 +29,7 @@ const bench = withCodSpeed(new Bench({ time: 200 }))
 const encoder = new TextEncoder()
 
 for (const [entryName, stopdividingbyfour] of entries) {
-  const tokenizer = new stopdividingbyfour.Tokenizer('o200k_base')
+  const tokenizer = new stopdividingbyfour.TextTokenizer('o200k_base')
 
   for (const [shape, sample] of shapes) {
     for (const chars of sizes) {

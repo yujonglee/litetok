@@ -1,11 +1,25 @@
 use stopdividingbyfour_runtime::{
-    binding, request_estimators, EstimateError, PrefixEstimate, Tokenizer,
+    binding, image_dimensions as sniff_image_dimensions, request_estimators, Audio, AudioCounter,
+    AudioInput, BundledCatalog, EstimateError, Image, ImageCounter, ImageDetail, ImageFormat,
+    ImageInput, ModelId, ModelResolver, PrefixEstimate, SniffError, Text, TextTokenizer,
 };
 
 /// A text longer than `i32::MAX` bytes.
 const TOO_LONG: i32 = -1;
 /// A single-user-message estimate asked for empty text.
 const EMPTY: i32 = -2;
+/// Model does not support the requested modality or is unknown.
+const UNSUPPORTED: i32 = -3;
+/// Image width or height was zero.
+const INVALID_DIMENSIONS: i32 = -4;
+/// Image detail code was not recognized.
+const INVALID_DETAIL: i32 = -5;
+/// Image header bytes were unrecognized or malformed.
+const INVALID_IMAGE: i32 = -6;
+/// Image header bytes were truncated before dimensions could be read.
+const TRUNCATED: i32 = -7;
+/// Model is recognized for text, but its tokenizer is not compiled into this build.
+const TEXT_UNCOMPILED: i32 = -8;
 
 // The host keeps a checkpoint as its bytes, at the start of memory it grew, and copies them back
 // in before each call.
@@ -17,12 +31,12 @@ const _: () = assert!(!core::mem::needs_drop::<PrefixEstimate>());
 /// # Safety
 ///
 /// `ptr` and `len` describe bytes the host wrote into the module's memory.
-unsafe fn text<'a>(ptr: *const u8, len: usize) -> &'a [u8] {
+unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> &'a [u8] {
     core::slice::from_raw_parts(ptr, len)
 }
 
-fn tokenizer_at(index: usize) -> Tokenizer {
-    Tokenizer::by_index(index).unwrap()
+fn tokenizer_at(index: usize) -> TextTokenizer {
+    TextTokenizer::by_index(index).unwrap()
 }
 
 /// Text written to the host's buffer. Past the buffer's end it only measures.
@@ -44,7 +58,7 @@ impl Out {
     }
 }
 
-/// Writes one `name family` line per tokenizer, in index order, and returns their length. If
+/// Writes one `name family` line per text tokenizer, in index order, and returns their length. If
 /// that is more than `cap`, the host calls again with a buffer that long.
 ///
 /// # Safety
@@ -53,7 +67,7 @@ impl Out {
 #[no_mangle]
 pub unsafe extern "C" fn tokenizers(ptr: *mut u8, cap: usize) -> usize {
     let mut out = Out { ptr, cap, len: 0 };
-    for tokenizer in Tokenizer::all() {
+    for tokenizer in TextTokenizer::all() {
         out.push(tokenizer.name());
         out.push(" ");
         out.push(tokenizer.family().as_str());
@@ -77,14 +91,171 @@ pub unsafe extern "C" fn request_models(ptr: *mut u8, cap: usize) -> usize {
     out.len
 }
 
+/// Writes one image spec name per line, in index order.
+///
+/// # Safety
+///
+/// The host owns `cap` bytes at `ptr`.
+#[no_mangle]
+pub unsafe extern "C" fn image_specs(ptr: *mut u8, cap: usize) -> usize {
+    let mut out = Out { ptr, cap, len: 0 };
+    for spec in ImageCounter::all() {
+        out.push(spec.name());
+        out.push("\n");
+    }
+    out.len
+}
+
+/// Writes one audio spec name per line, in index order.
+///
+/// # Safety
+///
+/// The host owns `cap` bytes at `ptr`.
+#[no_mangle]
+pub unsafe extern "C" fn audio_specs(ptr: *mut u8, cap: usize) -> usize {
+    let mut out = Out { ptr, cap, len: 0 };
+    for spec in AudioCounter::all() {
+        out.push(spec.name());
+        out.push("\n");
+    }
+    out.len
+}
+
+/// Resolves a model ID to a compiled-in text tokenizer index, or [`UNSUPPORTED`].
+///
+/// # Safety
+///
+/// See [`bytes`].
+#[no_mangle]
+pub unsafe extern "C" fn text_tokenizer_for_model(ptr: *const u8, len: usize) -> i32 {
+    let Ok(model) = core::str::from_utf8(bytes(ptr, len)) else {
+        return UNSUPPORTED;
+    };
+    let Some(id) = ModelId::new(model) else {
+        return UNSUPPORTED;
+    };
+    let Some(tok_id) = ModelResolver::<Text>::resolve(&BundledCatalog, id) else {
+        return UNSUPPORTED;
+    };
+    match TextTokenizer::index_of(tok_id.as_str()) {
+        Some(idx) => idx as i32,
+        None => TEXT_UNCOMPILED,
+    }
+}
+
+/// Resolves a model ID to a compiled-in image spec index, or [`UNSUPPORTED`].
+///
+/// # Safety
+///
+/// See [`bytes`].
+#[no_mangle]
+pub unsafe extern "C" fn image_spec_for_model(ptr: *const u8, len: usize) -> i32 {
+    let Ok(model) = core::str::from_utf8(bytes(ptr, len)) else {
+        return UNSUPPORTED;
+    };
+    let Some(id) = ModelId::new(model) else {
+        return UNSUPPORTED;
+    };
+    let Some(spec_id) = ModelResolver::<Image>::resolve(&BundledCatalog, id) else {
+        return UNSUPPORTED;
+    };
+    match ImageCounter::index_of(spec_id.as_str()) {
+        Some(idx) => idx as i32,
+        None => UNSUPPORTED,
+    }
+}
+
+/// Resolves a model ID to a compiled-in audio spec index, or [`UNSUPPORTED`].
+///
+/// # Safety
+///
+/// See [`bytes`].
+#[no_mangle]
+pub unsafe extern "C" fn audio_spec_for_model(ptr: *const u8, len: usize) -> i32 {
+    let Ok(model) = core::str::from_utf8(bytes(ptr, len)) else {
+        return UNSUPPORTED;
+    };
+    let Some(id) = ModelId::new(model) else {
+        return UNSUPPORTED;
+    };
+    let Some(spec_id) = ModelResolver::<Audio>::resolve(&BundledCatalog, id) else {
+        return UNSUPPORTED;
+    };
+    match AudioCounter::index_of(spec_id.as_str()) {
+        Some(idx) => idx as i32,
+        None => UNSUPPORTED,
+    }
+}
+
+/// Counts tokens for an image of `(width, height, detail_code)` using the image spec at `spec`.
+/// `detail_code`: `0 = Auto`, `1 = Low`, `2 = High`.
+/// Returns token count, or [`INVALID_DIMENSIONS`] / [`INVALID_DETAIL`].
+#[no_mangle]
+pub extern "C" fn count_image(spec: usize, width: u32, height: u32, detail_code: u32) -> i32 {
+    let detail = match detail_code {
+        0 => ImageDetail::Auto,
+        1 => ImageDetail::Low,
+        2 => ImageDetail::High,
+        _ => return INVALID_DETAIL,
+    };
+    let counter = ImageCounter::by_index(spec).unwrap();
+    match counter.count(ImageInput {
+        width,
+        height,
+        detail,
+    }) {
+        Ok(tokens) => tokens.min(i32::MAX as usize) as i32,
+        Err(_) => INVALID_DIMENSIONS,
+    }
+}
+
+/// Counts tokens for audio of `duration_ms` milliseconds using the audio spec at `spec`.
+#[no_mangle]
+pub extern "C" fn count_audio(spec: usize, duration_ms: u64) -> i32 {
+    let counter = AudioCounter::by_index(spec).unwrap();
+    counter
+        .count(AudioInput::from_ms(duration_ms))
+        .min(i32::MAX as usize) as i32
+}
+
+/// Sniffs `(width, height)` from PNG/JPEG/WebP/GIF header bytes.
+/// Writes width to `out_w` and height to `out_h`.
+/// Returns format code (`0 = png`, `1 = jpeg`, `2 = webp`, `3 = gif`), or [`INVALID_IMAGE`].
+///
+/// # Safety
+///
+/// `ptr` and `len` describe bytes in linear memory; `out_w` and `out_h` are writable pointers.
+#[no_mangle]
+pub unsafe extern "C" fn image_dimensions(
+    ptr: *const u8,
+    len: usize,
+    out_w: *mut u32,
+    out_h: *mut u32,
+) -> i32 {
+    match sniff_image_dimensions(bytes(ptr, len)) {
+        Ok(dims) => {
+            *out_w = dims.width;
+            *out_h = dims.height;
+            match dims.format {
+                ImageFormat::Png => 0,
+                ImageFormat::Jpeg => 1,
+                ImageFormat::Webp => 2,
+                ImageFormat::Gif => 3,
+            }
+        }
+        Err(SniffError::Truncated) => TRUNCATED,
+        Err(SniffError::UnknownFormat | SniffError::InvalidHeader) => INVALID_IMAGE,
+    }
+}
+
 /// Estimated token count for text, or [`TOO_LONG`].
 ///
 /// # Safety
 ///
-/// See [`text`].
+/// See [`bytes`].
 #[no_mangle]
 pub unsafe extern "C" fn count_estimate(tokenizer: usize, ptr: *const u8, len: usize) -> i32 {
-    match binding::count_estimate(tokenizer_at(tokenizer), text(ptr, len)) {
+    match binding::count_estimate(tokenizer_at(tokenizer), bytes(ptr, len)) {
         // Estimates are capped at `i32::MAX`.
         Ok(tokens) => tokens as i32,
         Err(_) => TOO_LONG,
@@ -95,13 +266,13 @@ pub unsafe extern "C" fn count_estimate(tokenizer: usize, ptr: *const u8, len: u
 ///
 /// # Safety
 ///
-/// See [`text`].
+/// See [`bytes`].
 #[no_mangle]
 pub unsafe extern "C" fn estimate_single_user(model: usize, ptr: *const u8, len: usize) -> i32 {
     if len > i32::MAX as usize {
         return TOO_LONG;
     }
-    match request_estimators()[model].try_estimate_bytes(text(ptr, len)) {
+    match request_estimators()[model].try_estimate_bytes(bytes(ptr, len)) {
         Ok(tokens) => tokens as i32,
         Err(EstimateError::TextTooLong) => TOO_LONG,
         Err(EstimateError::EmptyMessage) => EMPTY,
@@ -129,14 +300,14 @@ pub unsafe extern "C" fn prefix_new(tokenizer: usize, state: *mut PrefixEstimate
 ///
 /// # Safety
 ///
-/// `state` holds a checkpoint this module wrote, and see [`text`].
+/// `state` holds a checkpoint this module wrote, and see [`bytes`].
 #[no_mangle]
 pub unsafe extern "C" fn prefix_append(
     state: *mut PrefixEstimate,
     ptr: *const u8,
     len: usize,
 ) -> i32 {
-    match binding::append(&mut *state, text(ptr, len)) {
+    match binding::append(&mut *state, bytes(ptr, len)) {
         Ok(()) => 0,
         Err(_) => TOO_LONG,
     }

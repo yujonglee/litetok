@@ -24,6 +24,7 @@ doctest = false
 default = []
 estimate = ["stopdividingbyfour-runtime/estimate"]
 exact = ["stopdividingbyfour-runtime/exact"]
+sniff = ["stopdividingbyfour-runtime/sniff"]
 
 [dependencies]
 stopdividingbyfour-runtime = { workspace = true, features = ["std"] }

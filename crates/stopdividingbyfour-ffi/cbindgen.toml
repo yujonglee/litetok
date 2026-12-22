@@ -14,3 +14,4 @@ prefix_with_name = true
 [defines]
 "feature = estimate" = "STOPDIVIDINGBYFOUR_ESTIMATE"
 "feature = exact" = "STOPDIVIDINGBYFOUR_EXACT"
+"feature = sniff" = "STOPDIVIDINGBYFOUR_SNIFF"

@@ -3,7 +3,7 @@ use stopdividingbyfour_runtime::binding;
 
 use crate::error::{count, js, slice_bytes};
 
-/// A text estimate checkpoint for an append-only conversation. Made by `Tokenizer.prefix()`.
+/// A text estimate checkpoint for an append-only conversation. Made by `TextTokenizer.prefix()`.
 #[napi]
 pub struct PrefixEstimate {
     inner: stopdividingbyfour_runtime::PrefixEstimate,

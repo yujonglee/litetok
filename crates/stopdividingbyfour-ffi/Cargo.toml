@@ -17,9 +17,10 @@ runtime = "runtime:std"
 crate-type = ["rlib", "staticlib", "cdylib"]
 
 [features]
-default = ["estimate", "all-tokenizers"]
+default = ["estimate", "sniff", "all-tokenizers"]
 estimate = ["stopdividingbyfour-runtime/estimate"]
 exact = ["stopdividingbyfour-runtime/exact"]
+sniff = ["stopdividingbyfour-runtime/sniff"]
 all-tokenizers = ["stopdividingbyfour-runtime/all-tokenizers"]
 cl100k_base = ["stopdividingbyfour-runtime/cl100k_base"]
 "claude-4.7-5.x" = ["stopdividingbyfour-runtime/claude-4.7-5.x"]

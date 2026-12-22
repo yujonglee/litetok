@@ -1,4 +1,4 @@
-import { estimateSingleUser, requestModels, Tokenizer, tokenizers } from 'stopdividingbyfour/wasm';
+import { estimateSingleUser, requestModels, TextTokenizer, tokenizers } from 'stopdividingbyfour/wasm';
 import { estimateTokens } from './model-estimates';
 import type { Share } from './shares';
 
@@ -41,7 +41,7 @@ export function estimateShare(share: Pick<Share, 'text' | 'model' | 'tokenizer'>
   const naiveDiv4 = Math.ceil(chars / 4);
 
   const allTokenizers: TokenizerEstimate[] = tokenizers().map((name) => {
-    const tok = new Tokenizer(name);
+    const tok = new TextTokenizer(name);
     const tokens = tok.countEstimate(share.text);
     return {
       name,

@@ -1,9 +1,19 @@
 """Run against both maturin develop and the installed release wheel."""
 
 import random
+import struct
 import unittest
 
 import stopdividingbyfour
+
+
+def make_png_header(width: int, height: int) -> bytes:
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + struct.pack(">I", 13)
+        + b"IHDR"
+        + struct.pack(">II", width, height)
+    )
 
 
 def cases():
@@ -22,7 +32,7 @@ class EstimateTests(unittest.TestCase):
     def test_prefixes_match_full_scans(self):
         self.assertIn("llama3", stopdividingbyfour.tokenizers())
         for name in stopdividingbyfour.tokenizers():
-            tokenizer = stopdividingbyfour.Tokenizer(name)
+            tokenizer = stopdividingbyfour.TextTokenizer(name)
             for index, text in enumerate(cases()):
                 with self.subTest(tokenizer=name, case=index):
                     count = tokenizer.count_estimate(text)
@@ -40,6 +50,34 @@ class EstimateTests(unittest.TestCase):
                     self.assertEqual(fork.estimate(), count)
                     self.assertEqual(prefix.estimate(), tokenizer.count_estimate(text[:split]))
 
+    def test_multimodal_models_and_media(self):
+        self.assertIn("openai-tile-85-170", stopdividingbyfour.image_specs())
+        self.assertIn("gemini-audio-32tps", stopdividingbyfour.audio_specs())
+
+        gpt4o = stopdividingbyfour.Model("gpt-4o")
+        gpt51 = stopdividingbyfour.Model("gpt-5.1")
+        gpt54 = stopdividingbyfour.Model("gpt-5.4")
+        self.assertEqual(gpt4o.text.name, "o200k_base")
+        self.assertEqual(gpt51.text.name, "o200k_base")
+        self.assertEqual(gpt54.text.name, "o200k_base")
+        self.assertEqual(gpt4o.image.name, "openai-tile-85-170")
+        self.assertEqual(gpt51.image.name, "openai-tile-70-140")
+        self.assertEqual(gpt54.image.name, "openai-patch-32-x12")
+        self.assertEqual(gpt4o.count_image(1024, 1024, "high"), 765)
+        self.assertEqual(gpt4o.count_image(1024, 1024, "low"), 85)
+        self.assertEqual(gpt51.count_image(1024, 1024, "high"), 630)
+
+        png = make_png_header(1024, 1024)
+        dims = stopdividingbyfour.image_dimensions(png)
+        self.assertEqual((dims.width, dims.height, dims.format), (1024, 1024, "png"))
+        self.assertEqual(gpt4o.count_image_bytes(png, "high"), 765)
+        self.assertEqual(stopdividingbyfour.ImageCounter.from_model("gpt-4o").count_bytes(png, "low"), 85)
+
+        gemini = stopdividingbyfour.Model("gemini-2.5-flash")
+        self.assertEqual(gemini.audio.name, "gemini-audio-32tps")
+        self.assertEqual(gemini.count_audio(1000), 32)
+        self.assertEqual(stopdividingbyfour.AudioCounter.from_model("gemini-2.5-flash").count(1500), 48)
+
     def test_single_user_messages(self):
         self.assertTrue(stopdividingbyfour.request_models())
         for model in stopdividingbyfour.request_models():
@@ -55,16 +93,22 @@ class EstimateTests(unittest.TestCase):
 
     def test_error_paths_and_surface(self):
         with self.assertRaises(ValueError):
-            stopdividingbyfour.Tokenizer("not-a-real-tokenizer")
+            stopdividingbyfour.TextTokenizer("not-a-real-tokenizer")
         with self.assertRaises(ValueError):
-            stopdividingbyfour.Tokenizer.from_name("not-a-real-tokenizer")
+            stopdividingbyfour.TextTokenizer.from_name("not-a-real-tokenizer")
+        with self.assertRaises(ValueError):
+            stopdividingbyfour.Model("not-a-real-model")
+        with self.assertRaises(ValueError):
+            stopdividingbyfour.Model("gpt-4o").count_image(0, 100)
+        with self.assertRaises(ValueError):
+            stopdividingbyfour.image_dimensions(b"nope")
         with self.assertRaises(ValueError):
             stopdividingbyfour.estimate_single_user("not-a-real-model", "hello")
         with self.assertRaises(TypeError):
             stopdividingbyfour.PrefixEstimate()
 
         for name in stopdividingbyfour.tokenizers():
-            tokenizer = stopdividingbyfour.Tokenizer.from_name(name)
+            tokenizer = stopdividingbyfour.TextTokenizer.from_name(name)
             self.assertEqual(tokenizer.name, name)
             self.assertIn(tokenizer.family, {"bpe", "wordpiece", "unigram", "wordlevel"})
 
@@ -83,7 +127,7 @@ class EstimateTests(unittest.TestCase):
             if not golden_path.is_file():
                 continue
             expected = tomllib.loads(golden_path.read_text(encoding="utf-8"))["estimates"]
-            tokenizer = stopdividingbyfour.Tokenizer(name)
+            tokenizer = stopdividingbyfour.TextTokenizer(name)
             actual = [tokenizer.count_estimate(text) for text in texts]
             with self.subTest(tokenizer=name):
                 self.assertEqual(actual, expected)

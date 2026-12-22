@@ -15,13 +15,15 @@ type = "type:core"
 runtime = "runtime:nostd"
 
 [features]
-default = ["std", "estimate", "all-tokenizers"]
+default = ["std", "estimate", "sniff", "all-tokenizers"]
 # Off for `no_std` targets, which still need `alloc`. The bindings and `exact` need it.
-std = ["stopdividingbyfour-core?/std", "stopdividingbyfour-registry/std", "thiserror/std"]
-# `Tokenizer::count_estimate`: the learned estimator and its weights.
-estimate = ["dep:stopdividingbyfour-core"]
-# `Tokenizer::encode` and `Tokenizer::count_exact`: the tokenizer's real vocabulary.
+std = ["stopdividingbyfour-core/std", "stopdividingbyfour-registry/std", "thiserror/std"]
+# `TextTokenizer::count_estimate`: the learned estimator and its weights.
+estimate = []
+# `TextTokenizer::encode` and `TextTokenizer::count_exact`: the tokenizer's real vocabulary.
 exact = ["std", "dep:tiktoken-rs"]
+# Zero-dep, `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
+sniff = ["stopdividingbyfour-core/sniff"]
 # Every tokenizer in the registry. Without it, only the tokenizers named below are compiled in.
 all-tokenizers = []
 cl100k_base = []
@@ -31,7 +33,7 @@ llama3 = []
 o200k_base = []
 
 [dependencies]
-stopdividingbyfour-core = { workspace = true, optional = true }
+stopdividingbyfour-core.workspace = true
 stopdividingbyfour-registry.workspace = true
 tiktoken-rs = { workspace = true, optional = true }
 thiserror.workspace = true

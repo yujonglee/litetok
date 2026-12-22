@@ -2,6 +2,16 @@
 import { create } from './glue.js'
 import module from './stopdividingbyfour.wasm'
 
-export const { PrefixEstimate, Tokenizer, estimateSingleUser, requestModels, tokenizers } = create(
-  new WebAssembly.Instance(module),
-)
+export const {
+  AudioCounter,
+  ImageCounter,
+  Model,
+  PrefixEstimate,
+  TextTokenizer,
+  audioSpecs,
+  estimateSingleUser,
+  imageDimensions,
+  imageSpecs,
+  requestModels,
+  tokenizers,
+} = create(new WebAssembly.Instance(module))

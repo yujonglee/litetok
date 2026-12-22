@@ -1,4 +1,5 @@
-//! Tokenizer lookup, token count estimation, exact encoding and embedded model data.
+//! Model and per-modality token counting (text, image, audio), exact encoding, and embedded
+//! registry data.
 //!
 //! This crate is an implementation detail. For the public Rust API, add
 //! [`stopdividingbyfour`](https://docs.rs/stopdividingbyfour/) with `cargo add stopdividingbyfour`.
@@ -7,10 +8,17 @@
 
 extern crate alloc;
 
+pub use stopdividingbyfour_core::{
+    count_audio_formula, count_image_formula, AudioInput, AudioSpec, ImageDetail, ImageInput,
+    ImageSpec, MediaError, ParseImageDetailError,
+};
+#[cfg(feature = "sniff")]
+pub use stopdividingbyfour_core::{image_dimensions, ImageDimensions, ImageFormat, SniffError};
 #[cfg(feature = "estimate")]
 pub use stopdividingbyfour_core::{EstimateError, SingleUserEstimator};
 pub use stopdividingbyfour_registry::{
-    EstimatorAssignment, EstimatorId, ModelId, ModelResolver, TokenizerFamily, TokenizerId,
+    Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Image, ImageFormula,
+    ImageSpecId, Modality, ModelId, ModelResolver, Text, TokenizerFamily, TokenizerId,
 };
 
 // Compatibility for callers of the original low-level estimator API.
@@ -24,6 +32,8 @@ mod countable;
 mod error;
 #[cfg(feature = "exact")]
 mod exact;
+mod media;
+mod model_handle;
 #[cfg(feature = "estimate")]
 mod request;
 mod tokenizer;
@@ -35,10 +45,12 @@ mod model {
 pub use catalog::BundledCatalog;
 #[cfg(feature = "exact")]
 pub use countable::Exact;
-pub use countable::{Countable, Framing, Message, Messages, TokenCounter};
+pub use countable::{ContentPart, Countable, Framing, Message, Messages, TokenCounter};
 pub use error::{Error, Result};
+pub use media::{AudioCounter, ImageCounter};
+pub use model_handle::{Model, TokenBreakdown};
 #[cfg(feature = "estimate")]
 pub use request::{request_estimator, request_estimators};
 #[cfg(feature = "estimate")]
 pub use tokenizer::PrefixEstimate;
-pub use tokenizer::Tokenizer;
+pub use tokenizer::TextTokenizer;

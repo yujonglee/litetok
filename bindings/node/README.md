@@ -3,9 +3,9 @@
 Fast token count estimates selected by tokenizer name, such as `cl100k_base`, `o200k_base` or `llama3`.
 
 ```js
-import { Tokenizer, tokenizers } from 'stopdividingbyfour'
+import { TextTokenizer, tokenizers } from 'stopdividingbyfour'
 
-const tokenizer = new Tokenizer('o200k_base')
+const tokenizer = new TextTokenizer('o200k_base')
 tokenizer.countEstimate('Hello, world!') // fast, approximate
 tokenizers() // every supported name
 ```

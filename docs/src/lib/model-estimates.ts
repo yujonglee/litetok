@@ -1,4 +1,4 @@
-import { estimateSingleUser, Tokenizer } from 'stopdividingbyfour/wasm';
+import { estimateSingleUser, TextTokenizer } from 'stopdividingbyfour/wasm';
 import { groupModels, resolveTokenizer } from './model-catalog';
 import catalog from './model-catalog.ts?estimators';
 
@@ -15,5 +15,5 @@ export function includesMessageFraming(tokenizer: string): boolean {
 export function estimateTokens(tokenizer: string, text: string): number {
   const estimator = catalog.estimators[tokenizer];
   if (estimator?.kind === 'single-user') return text.length > 0 ? estimateSingleUser(estimator.model, text) : 0;
-  return new Tokenizer(tokenizer).countEstimate(text);
+  return new TextTokenizer(tokenizer).countEstimate(text);
 }

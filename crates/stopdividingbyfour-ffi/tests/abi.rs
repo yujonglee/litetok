@@ -7,7 +7,7 @@ use rstest::rstest;
 use stopdividingbyfour_ffi::*;
 #[cfg(feature = "estimate")]
 use stopdividingbyfour_runtime::request_estimators;
-use stopdividingbyfour_runtime::Tokenizer;
+use stopdividingbyfour_runtime::TextTokenizer;
 
 #[cfg(any(feature = "estimate", feature = "exact"))]
 #[fixture]
@@ -32,7 +32,13 @@ fn status_messages_are_nonempty(
         StopDividingByFourStatus::EmptyMessage,
         StopDividingByFourStatus::InvalidUtf8,
         StopDividingByFourStatus::ExactUnavailable,
-        StopDividingByFourStatus::BufferTooSmall
+        StopDividingByFourStatus::BufferTooSmall,
+        StopDividingByFourStatus::UnknownImageSpec,
+        StopDividingByFourStatus::UnknownAudioSpec,
+        StopDividingByFourStatus::UnsupportedModality,
+        StopDividingByFourStatus::InvalidDimensions,
+        StopDividingByFourStatus::InvalidImage,
+        StopDividingByFourStatus::InvalidDetail
     )]
     status: StopDividingByFourStatus,
 ) {
@@ -45,7 +51,7 @@ fn status_messages_are_nonempty(
 #[rstest]
 fn tokenizer_discovery_and_lookup() {
     let count = stopdividingbyfour_tokenizer_count();
-    assert_eq!(count, Tokenizer::all().len());
+    assert_eq!(count, TextTokenizer::all().len());
     assert!(count > 0);
 
     for index in 0..count {
@@ -94,7 +100,7 @@ fn tokenizer_discovery_and_lookup() {
 #[rstest]
 fn estimate_and_prefix_match_runtime(o200k_index: usize) {
     let idx = o200k_index;
-    let tok = Tokenizer::from_name("o200k_base").unwrap();
+    let tok = TextTokenizer::from_name("o200k_base").unwrap();
 
     let text = b"Hello, world! 12345 \xe4\xbd\xa0\xe5\xa5\xbd";
     let mut est = 0;
@@ -308,4 +314,86 @@ fn exact_count_and_encode(o200k_index: usize) {
         },
         StopDividingByFourStatus::InvalidUtf8
     );
+}
+
+#[rstest]
+fn image_audio_and_sniff_ffi() {
+    assert!(stopdividingbyfour_image_spec_count() > 0);
+    assert!(stopdividingbyfour_audio_spec_count() > 0);
+
+    let model = b"gpt-4o";
+    let mut img_idx = 0;
+    assert_eq!(
+        unsafe {
+            stopdividingbyfour_image_spec_find_for_model(model.as_ptr(), model.len(), &mut img_idx)
+        },
+        StopDividingByFourStatus::Ok
+    );
+
+    let mut tokens = 0;
+    assert_eq!(
+        unsafe {
+            stopdividingbyfour_image_count(
+                img_idx,
+                1024,
+                1024,
+                StopDividingByFourImageDetail::High as u8,
+                &mut tokens,
+            )
+        },
+        StopDividingByFourStatus::Ok
+    );
+    assert_eq!(tokens, 765);
+
+    assert_eq!(
+        unsafe {
+            stopdividingbyfour_image_count(
+                img_idx,
+                0,
+                1024,
+                StopDividingByFourImageDetail::High as u8,
+                &mut tokens,
+            )
+        },
+        StopDividingByFourStatus::InvalidDimensions
+    );
+
+    assert_eq!(
+        unsafe { stopdividingbyfour_image_count(img_idx, 1024, 1024, 99, &mut tokens) },
+        StopDividingByFourStatus::InvalidDetail
+    );
+
+    let audio_model = b"gemini-2.5-flash";
+    let mut audio_idx = 0;
+    assert_eq!(
+        unsafe {
+            stopdividingbyfour_audio_spec_find_for_model(
+                audio_model.as_ptr(),
+                audio_model.len(),
+                &mut audio_idx,
+            )
+        },
+        StopDividingByFourStatus::Ok
+    );
+    assert_eq!(
+        unsafe { stopdividingbyfour_audio_count(audio_idx, 1000, &mut tokens) },
+        StopDividingByFourStatus::Ok
+    );
+    assert_eq!(tokens, 32);
+
+    #[cfg(feature = "sniff")]
+    {
+        let mut png = Vec::new();
+        png.extend_from_slice(b"\x89PNG\r\n\x1a\n");
+        png.extend_from_slice(&13u32.to_be_bytes());
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&640u32.to_be_bytes());
+        png.extend_from_slice(&480u32.to_be_bytes());
+        let (mut w, mut h) = (0, 0);
+        assert_eq!(
+            unsafe { stopdividingbyfour_image_dimensions(png.as_ptr(), png.len(), &mut w, &mut h) },
+            StopDividingByFourStatus::Ok
+        );
+        assert_eq!((w, h), (640, 480));
+    }
 }

@@ -1,11 +1,13 @@
 use alloc::string::ToString;
+#[cfg(feature = "exact")]
+use alloc::vec::Vec;
 use core::fmt;
 use core::str::FromStr;
 
 #[cfg(feature = "estimate")]
 use stopdividingbyfour_core::{EstimateError, Spec};
 use stopdividingbyfour_registry::{
-    EstimatorAssignment, EstimatorId, ModelId, ModelResolver, TokenizerFamily, TokenizerId,
+    EstimatorAssignment, EstimatorId, ModelId, ModelResolver, Text, TokenizerFamily, TokenizerId,
 };
 
 #[cfg(feature = "exact")]
@@ -16,9 +18,9 @@ use crate::exact::{self, ExactEncoder};
 use crate::Countable;
 use crate::{model, BundledCatalog, Error, Result};
 
-/// A supported tokenizer. Cheap to copy.
+/// A supported text tokenizer. Cheap to copy.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Tokenizer {
+pub struct TextTokenizer {
     pub(crate) id: TokenizerId<'static>,
     pub(crate) family: TokenizerFamily,
     #[cfg(feature = "estimate")]
@@ -27,12 +29,12 @@ pub struct Tokenizer {
     pub(crate) exact: Option<exact::Encoding>,
 }
 
-/// An append-only estimate bound to one tokenizer. Clone it to branch from a known prefix.
+/// An append-only text estimate bound to one tokenizer. Clone it to branch from a known prefix.
 #[cfg(feature = "estimate")]
 pub type PrefixEstimate = stopdividingbyfour_core::PrefixEstimate<'static>;
 
-impl Tokenizer {
-    /// Looks up a tokenizer by its registry name, such as `"o200k_base"`.
+impl TextTokenizer {
+    /// Looks up a text tokenizer by its registry name, such as `"o200k_base"`.
     #[inline]
     pub fn from_name(name: &str) -> Result<Self> {
         Self::index_of(name)
@@ -42,13 +44,13 @@ impl Tokenizer {
             })
     }
 
-    /// Looks up a tokenizer by its registry ID.
+    /// Looks up a text tokenizer by its registry ID.
     #[inline]
     pub fn from_id(id: TokenizerId<'_>) -> Result<Self> {
         Self::from_name(id.as_str())
     }
 
-    /// Looks up a tokenizer by provider or checkpoint model ID, such as `"gpt-4o"`.
+    /// Looks up a text tokenizer by provider or checkpoint model ID, such as `"gpt-4o"`.
     ///
     /// Exact model IDs take precedence over the longest matching prefix. Models whose tokenizer
     /// is not compiled into this build return [`Error::UnsupportedTokenizer`].
@@ -57,7 +59,7 @@ impl Tokenizer {
         Self::from_model_with(model, &BundledCatalog, &BundledCatalog)
     }
 
-    /// Looks up a tokenizer by model ID using a caller-supplied [`ModelResolver`] and
+    /// Looks up a text tokenizer by model ID using a caller-supplied [`ModelResolver<Text>`] and
     /// [`EstimatorAssignment`].
     ///
     /// Models not found in `resolver` return [`Error::UnknownModel`]. Models whose assigned
@@ -65,7 +67,7 @@ impl Tokenizer {
     #[inline]
     pub fn from_model_with(
         model: &str,
-        resolver: &impl ModelResolver,
+        resolver: &impl ModelResolver<Text>,
         assignment: &impl EstimatorAssignment,
     ) -> Result<Self> {
         let id = ModelId::new(model)
@@ -133,13 +135,13 @@ impl Tokenizer {
         }
     }
 
-    /// Returns the tokenizer at `index` in [`Tokenizer::all`], or `None` if out of bounds.
+    /// Returns the tokenizer at `index` in [`TextTokenizer::all`], or `None` if out of bounds.
     #[inline]
     pub fn by_index(index: usize) -> Option<Self> {
         model::TOKENIZERS.get(index).copied()
     }
 
-    /// Returns the index of the tokenizer named `name` in [`Tokenizer::all`], or `None` if unknown.
+    /// Returns the index of the tokenizer named `name` in [`TextTokenizer::all`], or `None` if unknown.
     #[inline]
     pub fn index_of(name: &str) -> Option<usize> {
         model::TOKENIZERS
@@ -159,9 +161,9 @@ impl Tokenizer {
         self.family
     }
 
-    /// Every tokenizer compiled in, sorted by name.
+    /// Every text tokenizer compiled in, sorted by name.
     #[inline]
-    pub fn all() -> impl ExactSizeIterator<Item = Tokenizer> {
+    pub fn all() -> impl ExactSizeIterator<Item = TextTokenizer> {
         model::TOKENIZERS.iter().copied()
     }
 
@@ -183,7 +185,7 @@ impl Tokenizer {
 }
 
 #[cfg(feature = "estimate")]
-impl Tokenizer {
+impl TextTokenizer {
     /// The estimator whose weights this tokenizer uses.
     #[inline]
     pub fn estimator(self) -> EstimatorId<'static> {
@@ -239,7 +241,7 @@ impl Tokenizer {
 }
 
 #[cfg(feature = "exact")]
-impl Tokenizer {
+impl TextTokenizer {
     /// Wraps this tokenizer as an [`Exact`] [`crate::TokenCounter`].
     #[inline]
     pub const fn exact(self) -> Exact {
@@ -256,8 +258,8 @@ impl Tokenizer {
     }
 
     /// The exact token count for `input`: a text, several texts, or any other [`Countable`]
-    /// such as [`crate::Messages`]. Each text counts as the length of [`Tokenizer::encode`], then
-    /// the input's overhead is added.
+    /// such as [`crate::Messages`]. Each text counts as the length of [`TextTokenizer::encode`],
+    /// then the input's overhead is added.
     pub fn count_exact(self, input: impl Countable) -> Result<usize> {
         let encoding = self
             .exact
@@ -268,19 +270,19 @@ impl Tokenizer {
     }
 }
 
-impl fmt::Debug for Tokenizer {
+impl fmt::Debug for TextTokenizer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("Tokenizer").field(&self.name()).finish()
+        f.debug_tuple("TextTokenizer").field(&self.name()).finish()
     }
 }
 
-impl fmt::Display for Tokenizer {
+impl fmt::Display for TextTokenizer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }
 }
 
-impl FromStr for Tokenizer {
+impl FromStr for TextTokenizer {
     type Err = Error;
 
     fn from_str(name: &str) -> Result<Self> {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { Tokenizer } from 'stopdividingbyfour/wasm';
+import { TextTokenizer } from 'stopdividingbyfour/wasm';
 import { readCorpusSamples } from '../../plugins/corpus-samples.mjs';
 
 const corpus = new URL('../../../crates/stopdividingbyfour-train/data/corpus/', import.meta.url);
@@ -25,7 +25,7 @@ test('exact counts belong to the sample they are shown with', () => {
   for (const { id, text, exact } of samples) {
     assert.deepEqual(Object.keys(exact).toSorted(), ['cl100k_base', 'llama3', 'o200k_base']);
     for (const [tokenizer, count] of Object.entries(exact)) {
-      const error = Math.abs(new Tokenizer(tokenizer).countEstimate(text) - count) / count;
+      const error = Math.abs(new TextTokenizer(tokenizer).countEstimate(text) - count) / count;
       assert(error < 0.25, `${id} ${tokenizer}: ${error}`);
     }
   }

@@ -70,6 +70,9 @@ fn header_compiles(
     if cfg!(feature = "exact") {
         cmd.arg("-DSTOPDIVIDINGBYFOUR_EXACT");
     }
+    if cfg!(feature = "sniff") {
+        cmd.arg("-DSTOPDIVIDINGBYFOUR_SNIFF");
+    }
     cmd.arg(crate_dir.join("tests/c_smoke.c"));
 
     let output = cmd.output().expect("failed to invoke compiler");

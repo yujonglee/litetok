@@ -773,10 +773,16 @@ if (
   }
 }
 
-const { PrefixEstimate, Tokenizer, estimateSingleUser, requestModels, tokenizers } = nativeBinding
+const { AudioCounter, ImageCounter, Model, PrefixEstimate, TextTokenizer, audioSpecs, estimateSingleUser, imageDimensions, imageSpecs, requestModels, tokenizers } = nativeBinding
+export { AudioCounter }
+export { ImageCounter }
+export { Model }
 export { PrefixEstimate }
-export { Tokenizer }
+export { TextTokenizer }
+export { audioSpecs }
 export { estimateSingleUser }
+export { imageDimensions }
+export { imageSpecs }
 export { requestModels }
 export { tokenizers }
 export const __napiBindingTarget = __napiLoadedBindingTarget

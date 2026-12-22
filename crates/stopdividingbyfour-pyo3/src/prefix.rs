@@ -4,7 +4,7 @@ use stopdividingbyfour_runtime::binding;
 
 use crate::error::Result;
 
-/// A text estimate checkpoint for an append-only conversation. Made by `Tokenizer.prefix()`.
+/// A text estimate checkpoint for an append-only conversation. Made by `TextTokenizer.prefix()`.
 // Not Clone: pyo3 0.29 and 0.30 disagree on how a Clone pyclass opts out of FromPyObject.
 #[pyclass]
 pub struct PrefixEstimate {
