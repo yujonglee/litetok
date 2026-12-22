@@ -30,7 +30,7 @@ function makePngHeader(width, height, totalBytes = 24) {
 }
 
 function makeJpegWithLargeExif(width, height) {
-  // Two 40 KiB APP1 (EXIF) segments push SOF0 past the 64 KiB initial WASM prefix.
+  // Two 40 KB APP1 (EXIF) segments push SOF0 past one 64 KiB page of WASM memory.
   const app1Payload = 40000
   const app1SegLen = app1Payload + 2
   const sofLen = 11
@@ -297,6 +297,37 @@ test('wasm and node agree', () => {
   )
 })
 
+test('wasm and node sniff every prefix of a header alike', () => {
+  const ascii = (text) => Uint8Array.from(text, (char) => char.charCodeAt(0))
+  const exifJpeg = makeJpegWithLargeExif(3, 2)
+  const files = [
+    makePngHeader(3, 2),
+    ascii('GIF89a\x03\0\x02\0'),
+    ascii('RIFF\0\0\0\0WEBPVP8 \0\0\0\0\0\0\0\x9d\x01\x2a\x03\0\x02\0'),
+    ascii('RIFF\0\0\0\0WEBPVP8L\0\0\0\0\x2f\x02\x40\0\0'),
+    ascii('RIFF\0\0\0\0WEBPVP8X\0\0\0\0\0\0\0\0\x02\0\0\x01\0\0'),
+    exifJpeg,
+  ]
+  const sniff = (api, bytes) => {
+    try {
+      return api.imageDimensions(bytes)
+    } catch (error) {
+      assert.equal(error.code, 'InvalidArg')
+      return null
+    }
+  }
+  for (const file of files) {
+    const expected = sniff(node, file)
+    assert.equal(expected.width, 3)
+    assert.deepEqual(sniff(wasm, file), expected)
+    const lengths = file === exifJpeg ? [0, 1, 2, 5, 600, 40_004, 40_006, 80_006, 80_012] : file.keys()
+    for (const len of lengths) {
+      assert.equal(sniff(node, file.subarray(0, len)), null)
+      assert.equal(sniff(wasm, file.subarray(0, len)), null)
+    }
+  }
+})
+
 test('large PNG and large-EXIF JPEG sniffing avoid unnecessary WASM memory growth', () => {
   const largePng = makePngHeader(1920, 1080, 2 * 1024 * 1024)
   const largeExifJpeg = makeJpegWithLargeExif(3840, 2160)
@@ -309,13 +340,12 @@ test('large PNG and large-EXIF JPEG sniffing avoid unnecessary WASM memory growt
   const wasmBytes = readFileSync(new URL('./stopdividingbyfour.wasm', import.meta.url))
   const instance = new WebAssembly.Instance(new WebAssembly.Module(wasmBytes))
   const fresh = create(instance)
-  // Trigger initial arena allocation, then verify sniffing a 2 MiB PNG does not grow WASM memory.
+  // Trigger initial arena allocation, then verify sniffing copies too little to grow it.
   assert.deepEqual(fresh.imageDimensions(makePngHeader(64, 64)), { width: 64, height: 64, format: 'png' })
   const bytesBefore = instance.exports.memory.buffer.byteLength
   assert.deepEqual(fresh.imageDimensions(largePng), { width: 1920, height: 1080, format: 'png' })
-  assert.equal(instance.exports.memory.buffer.byteLength, bytesBefore)
-  // JPEG with ~80 KiB EXIF triggers progressive prefix retry and succeeds.
   assert.deepEqual(fresh.imageDimensions(largeExifJpeg), { width: 3840, height: 2160, format: 'jpeg' })
+  assert.equal(instance.exports.memory.buffer.byteLength, bytesBefore)
 })
 
 test('wasm: media counts that are not numbers carry InvalidArg', () => {

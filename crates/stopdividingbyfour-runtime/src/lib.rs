@@ -13,7 +13,9 @@ pub use stopdividingbyfour_core::{
     ImageSpec, MediaError, ParseImageDetailError,
 };
 #[cfg(feature = "sniff")]
-pub use stopdividingbyfour_core::{image_dimensions, ImageDimensions, ImageFormat, SniffError};
+pub use stopdividingbyfour_core::{
+    image_dimensions, sniff_step, ImageDimensions, ImageFormat, SniffError, SniffStep, SNIFF_WINDOW,
+};
 #[cfg(feature = "estimate")]
 pub use stopdividingbyfour_core::{EstimateError, SingleUserEstimator};
 pub use stopdividingbyfour_registry::{
