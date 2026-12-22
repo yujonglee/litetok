@@ -1,0 +1,21 @@
+---
+import { TrainingDiagram as Diagram, type TrainingDiagramProps } from './TrainingDiagram';
+
+export type Props = Partial<TrainingDiagramProps>;
+
+const { columns } = Astro.props;
+---
+{
+  columns ? (
+    <Diagram client:visible={{ rootMargin: '200px' }} columns={columns} />
+  ) : (
+    <>
+      <div class="sm:hidden">
+        <Diagram client:visible={{ rootMargin: '200px' }} columns={2} />
+      </div>
+      <div class="max-sm:hidden">
+        <Diagram client:visible={{ rootMargin: '200px' }} columns={4} />
+      </div>
+    </>
+  )
+}
