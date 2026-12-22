@@ -196,7 +196,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
                     data-slot="notebook-share-button"
                     aria-label="Share token estimate"
                     className={cn(
-                      'h-7 shrink-0 gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium max-[480px]:size-7 max-[480px]:px-0 sm:h-10 sm:gap-2 sm:px-4 sm:text-sm',
+                      'h-7 w-full gap-1.5 rounded-full px-0 text-xs sm:h-10 sm:gap-2 sm:text-sm',
                       className,
                     )}
                   />

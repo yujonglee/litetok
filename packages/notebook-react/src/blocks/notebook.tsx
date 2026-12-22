@@ -138,7 +138,7 @@ export function Canvas({ className, ...props }: ComponentProps<'main'>) {
   return (
     <main
       data-slot="notebook-canvas"
-      className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto px-2 py-4 sm:px-6 sm:py-6', className)}
+      className={cn('my-4 min-h-0 min-w-0 flex-1 overflow-y-auto px-2 sm:my-6 sm:px-6', className)}
       {...props}
     />
   );
