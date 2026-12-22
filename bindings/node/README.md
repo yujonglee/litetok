@@ -34,7 +34,7 @@ estimateResponses(body) // POST /v1/responses
 
 The model comes from the body. `calibrated` is `false` when the estimator was not measured on this model and shape of request. Content whose tokens cannot be known from the body, such as an image URL, throws an error naming its place: `messages[0].content[1]`.
 
-Use `requestModels()` to list provider models. For a single nonempty Claude user message with default settings, call `estimateSingleUser('claude-sonnet-5-5', 'Summarize this paragraph.')`. The result includes message overhead.
+Use `requestModels()` to list provider models. For a single Claude message, pass one user entry in `messages`. The result includes message overhead in `.total`.
 
 ### Custom models
 
@@ -49,7 +49,7 @@ const estimator = new Estimator({
 estimator.estimateMessages({ ...body, model: 'claude-next' })
 ```
 
-`base` is a model in `requestModels()`. It supplies the text and image counts, and every `framing` value you leave out. Leave `base` out to correct a built-in model, such as `claude-mythos-5`. The estimator has the same estimate functions as the package, and its models do not affect anything outside it. `calibrated` is always `false` for a custom model. Each value is an integer from 0 to 65535:
+`base` is a model in `requestModels()`. It supplies the text and image counts, and every `framing` value you leave out. Leave `base` out to correct a built-in model, such as `claude-mythos-5`. The estimator supports all three request methods and keeps its custom models local to that instance. `calibrated` is always `false` for a custom model. Each value is an integer from 0 to 65535:
 
 | Field                                      | Tokens added                                                                       |
 | ------------------------------------------ | ---------------------------------------------------------------------------------- |

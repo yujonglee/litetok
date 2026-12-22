@@ -295,11 +295,6 @@ impl Estimator {
     fn count_estimate(&self, model: &str, text: &str) -> Result<usize> {
         Ok(self.estimator.count_estimate(model, text)?)
     }
-
-    /// Estimated input tokens of one nonempty user message.
-    fn estimate_single_user(&self, model: &str, text: &str) -> Result<usize> {
-        Ok(self.estimator.estimate_single_user(model, text)?)
-    }
 }
 
 /// Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`).

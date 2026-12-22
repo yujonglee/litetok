@@ -16,7 +16,6 @@ export const {
   estimateChatCompletions,
   estimateMessages,
   estimateResponses,
-  estimateSingleUser,
   estimateText,
   imageDimensions,
   imageSpecs,

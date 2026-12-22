@@ -18,7 +18,7 @@ crate-type = ["rlib", "staticlib", "cdylib"]
 
 [features]
 default = ["estimate", "sniff", "all-tokenizers"]
-estimate = ["stopdividingbyfour-runtime/estimate"]
+estimate = ["stopdividingbyfour-runtime/estimate", "dep:stopdividingbyfour-providers"]
 exact = ["stopdividingbyfour-runtime/exact"]
 sniff = ["stopdividingbyfour-runtime/sniff"]
 all-tokenizers = ["stopdividingbyfour-runtime/all-tokenizers"]
@@ -29,8 +29,11 @@ llama3 = ["stopdividingbyfour-runtime/llama3"]
 o200k_base = ["stopdividingbyfour-runtime/o200k_base"]
 
 [dependencies]
+stopdividingbyfour-providers = { workspace = true, optional = true }
 stopdividingbyfour-runtime = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 cbindgen.workspace = true
 rstest.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }

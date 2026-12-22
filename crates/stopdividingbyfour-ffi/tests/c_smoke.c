@@ -30,6 +30,21 @@ int main(void) {
     );
     assert(est > 0);
 
+    const char *model = "gemini-3.8-flash";
+    StopDividingByFourTextEstimate raw;
+    assert(stopdividingbyfour_estimate_text((const uint8_t *)model, strlen(model),
+                                           (const uint8_t *)text, strlen(text), &raw)
+           == STOP_DIVIDING_BY_FOUR_STATUS_OK);
+    assert(raw.count == est && raw.fallback == STOP_DIVIDING_BY_FOUR_TEXT_FALLBACK_UNKNOWN_MODEL);
+    assert(raw.estimator_len == strlen(name) && memcmp(raw.estimator, name, strlen(name)) == 0);
+
+    const char *body = "{\"model\":\"claude-sonnet-5-5\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello, Claude\"}]}";
+    StopDividingByFourRequestEstimate request;
+    assert(stopdividingbyfour_estimate_messages((const uint8_t *)body, strlen(body), &request)
+           == STOP_DIVIDING_BY_FOUR_STATUS_OK);
+    assert(request.calibrated && request.total == request.text + request.overhead);
+    assert(request.total == 13);
+
     size_t psize = stopdividingbyfour_prefix_size();
     assert(psize > 0);
     assert(stopdividingbyfour_prefix_align() > 0);

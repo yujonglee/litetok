@@ -1,3 +1,7 @@
-import { estimateSingleUser } from 'stopdividingbyfour';
+import { estimateMessages } from 'stopdividingbyfour';
 
-console.log(estimateSingleUser('claude-sonnet-5-5', 'What is a token?'));
+const estimate = estimateMessages({
+  model: 'claude-sonnet-5-5',
+  messages: [{ role: 'user', content: 'What is a token?' }],
+});
+console.log(estimate.total);

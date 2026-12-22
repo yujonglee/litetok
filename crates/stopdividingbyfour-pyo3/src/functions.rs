@@ -31,13 +31,6 @@ pub fn estimate_text(model: &str, text: &str) -> Result<TextEstimate> {
     })
 }
 
-/// Estimated input tokens of one nonempty user message for a provider model in `request_models()`.
-#[cfg(feature = "estimate")]
-#[pyfunction]
-pub fn estimate_single_user(model: &str, text: &str) -> Result<usize> {
-    Ok(binding::estimate_single_user(model, text)?)
-}
-
 /// Provider model IDs with single-user-message estimates.
 #[cfg(feature = "estimate")]
 #[pyfunction]

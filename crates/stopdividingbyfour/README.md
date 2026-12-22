@@ -242,7 +242,7 @@ fn count(tokenizer: &stopdividingbyfour::napi::TextTokenizer, text: &[u8]) -> u3
 }
 ```
 
-The exports land on your addon's own module object, named in camelCase: `countEstimate`, `estimateSingleUser`.
+The exports land on your addon's own module object, named in camelCase: `countEstimate`, `estimateText`.
 Text to count is a `Uint8Array` of UTF-8, never a string, because Node transcodes a string for an addon far slower than `TextEncoder` writes the same bytes: call `tokenizer.countEstimate(new TextEncoder().encode(text))`.
 `encode` returns a `Uint32Array`. Errors throw an `Error` whose `code` is `"InvalidArg"`;
 `stopdividingbyfour::napi::Error` converts into the same `napi::Error`, and `From<stopdividingbyfour::Error>` lets `?` reach it from your code.

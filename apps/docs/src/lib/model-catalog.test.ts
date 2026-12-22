@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { estimateSingleUser, TextTokenizer } from 'stopdividingbyfour/wasm';
+import { estimateMessages, TextTokenizer } from 'stopdividingbyfour/wasm';
 import { estimateWith } from './estimate-with.ts';
 import { shareInputFrom } from './shares.ts';
 import { readEstimatorCatalog } from '../../plugins/vite/estimator-models.ts';
@@ -56,7 +56,7 @@ test('all model estimates use the selected WASM tokenizer or provider framing', 
   for (const [model, tokenizer] of Object.entries(catalog.models)) {
     const expected =
       catalog.estimators[tokenizer]?.kind === 'single-user'
-        ? estimateSingleUser(model, text)
+        ? estimateMessages({ model, messages: [{ role: 'user', content: text }] }).total
         : TextTokenizer.fromModel(model).countEstimate(text);
     assert.equal(estimateWith(catalog, model, tokenizer, text), expected, model);
   }

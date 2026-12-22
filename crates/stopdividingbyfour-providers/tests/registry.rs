@@ -21,7 +21,14 @@ fn explicit_ids_include_aliases() {
 
 #[test]
 fn custom_models_override_the_registry_and_it_overrides_built_in_models() {
-    let hi = |estimator: &Estimator, id| estimator.estimate_single_user(id, "Hi").unwrap();
+    let hi = |estimator: &Estimator, id: &str| {
+        let body =
+            serde_json::json!({"model": id, "messages": [{"role": "user", "content": "Hi"}]});
+        estimator
+            .estimate_messages(&body.to_string())
+            .unwrap()
+            .total()
+    };
     let expected = hi(&Estimator::default(), BASE);
 
     let fetched = estimator("[]");
@@ -177,7 +184,9 @@ fn target_updates_do_not_move_training_or_change_old_handles() {
     file["models"][0]["framing"]["reply"] = 16.into();
     let changed = generation(&file).estimate_messages(body).unwrap();
     assert_eq!((changed.total(), changed.calibrated), (22, false));
-    assert_eq!(handle.estimate_single_user(b"Hello world").unwrap(), 12);
+    let messages: stopdividingbyfour_providers::Messages = serde_json::from_str(body).unwrap();
+    let request = stopdividingbyfour_providers::ProviderRequest::try_from(messages).unwrap();
+    assert_eq!(handle.estimate_request(&request).unwrap(), before);
     assert_eq!(original.estimate_messages(body).unwrap(), before);
 
     file["fits"][0]["training"]["single_user_request"]["trained"]["reply"] = 16.into();
@@ -190,20 +199,14 @@ fn target_updates_do_not_move_training_or_change_old_handles() {
 #[test]
 fn reassigning_a_training_id_preserves_the_fit_for_other_models() {
     let mut file: serde_json::Value = serde_json::from_str(FILE).unwrap();
-    let before = generation(&file)
-        .estimate_single_user("claude-next", "Hello world")
-        .unwrap();
+    let body = r#"{"model":"claude-next","messages":[{"role":"user","content":"Hello world"}]}"#;
+    let before = generation(&file).estimate_messages(body).unwrap();
     let model = &mut file["models"][0];
     model["tokenizer"] = "o200k_base".into();
     model.as_object_mut().unwrap().remove("framing");
     let updated = generation(&file);
     assert!(updated.count_estimate(BASE, "Hello world").is_ok());
-    assert_eq!(
-        updated
-            .estimate_single_user("claude-next", "Hello world")
-            .unwrap(),
-        before
-    );
+    assert_eq!(updated.estimate_messages(body).unwrap(), before);
     assert_eq!(
         updated
             .model("claude-next")
@@ -357,8 +360,6 @@ fn audio_only_catalog_needs_no_weights_or_tokenizers() {
         Some(Registry::from_json(&file.to_string()).unwrap()),
     )
     .unwrap();
-    assert_eq!(
-        custom.estimate_single_user("mine", "Hello world").unwrap(),
-        12
-    );
+    let body = r#"{"model":"mine","messages":[{"role":"user","content":"Hello world"}]}"#;
+    assert_eq!(custom.estimate_messages(body).unwrap().total(), 12);
 }

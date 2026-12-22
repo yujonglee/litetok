@@ -251,11 +251,6 @@ class Arena {
     return this.checked(this.#wasm.count_estimate(tokenizerIndex, this.#textPtr, len))
   }
 
-  estimateSingleUser(modelIndex, text) {
-    const len = this.writeText(text)
-    return this.checked(this.#wasm.estimate_single_user(modelIndex, this.#textPtr, len))
-  }
-
   // Scores the texts of one request together and adds the model's framing of its items. `framing`
   // replaces values of the model's, as `parseModels` lists them.
   estimateJoint(modelIndex, items, texts, framing = []) {
@@ -620,12 +615,6 @@ export function create(instance, loadRegistry) {
     return { count: arena.countEstimate(index, text), estimator: rows[index][2], fallback: fallbackReasons[result & 3] }
   }
 
-  function estimateSingleUser(model, text) {
-    const index = modelIndex.get(string(model))
-    if (index === undefined) throw invalid(`unknown single-user-message model ${debug(model)}`)
-    return arena.estimateSingleUser(index, text)
-  }
-
   // Keep the allocator and serde separate from the no_std counting ABI. Compile
   // once on first fetch, and let GC reclaim the entire generation with its owner.
   let registryModule
@@ -699,16 +688,6 @@ export function create(instance, loadRegistry) {
       if (this.#bound) return this.#bound.run(5, toJson(body))
       return estimateWith(responses, this.#models)(body)
     }
-
-    estimateSingleUser(model, text) {
-      if (this.#bound) return this.#bound.run(2, string(model), text)
-      const custom = this.#models.get(string(model))
-      if (custom === undefined) return estimateSingleUser(model, text)
-      // The base rejects an empty text, or one of the wrong type.
-      if (!text?.length) return arena.estimateSingleUser(custom.index, text)
-      const estimate = arena.estimateJoint(custom.index, [], [text], custom.values)
-      return estimate.text + estimate.overhead
-    }
   }
 
   return {
@@ -723,7 +702,6 @@ export function create(instance, loadRegistry) {
     estimateChatCompletions: estimateWith(chatCompletions),
     estimateMessages: estimateWith(messages),
     estimateResponses: estimateWith(responses),
-    estimateSingleUser,
     estimateText,
     imageDimensions: (bytes) => arena.imageDimensions(bytes),
     imageSpecs: () => [...imgSpecs],

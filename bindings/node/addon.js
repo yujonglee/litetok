@@ -12,7 +12,6 @@ import {
   estimateChatCompletions as chatCompletions,
   estimateMessages as messages,
   estimateResponses as responses,
-  estimateSingleUser as single,
   estimateText as estimate,
   imageDimensions,
   imageSpecs,
@@ -79,19 +78,11 @@ PrefixEstimate.prototype.append = function (suffix) {
   return append.call(this, buffer, len)
 }
 
-function withText(fn, model, text) {
-  if (typeof text !== 'string') return fn(model, text)
-  if (text.length * 3 > ENCODE_INTO_MAX) return fn(model, Buffer.from(text, 'utf8'))
-  const len = encodeUtf8(text)
-  return fn(model, buffer, len)
-}
-
-export function estimateSingleUser(model, text) {
-  return withText(single, model, text)
-}
-
 export function estimateText(model, text) {
-  return withText(estimate, model, text)
+  if (typeof text !== 'string') return estimate(model, text)
+  if (text.length * 3 > ENCODE_INTO_MAX) return estimate(model, Buffer.from(text, 'utf8'))
+  const len = encodeUtf8(text)
+  return estimate(model, buffer, len)
 }
 
 const Registry = registryClass((json) => new NativeEstimator('[]', json).registryVersion)
@@ -133,13 +124,6 @@ export class Estimator extends NativeEstimator {
 
   estimateResponses(body) {
     return super.estimateResponses(toJson(body))
-  }
-
-  estimateSingleUser(model, text) {
-    if (typeof text !== 'string') return super.estimateSingleUser(model, text)
-    if (text.length * 3 > ENCODE_INTO_MAX) return super.estimateSingleUser(model, Buffer.from(text, 'utf8'))
-    const len = encodeUtf8(text)
-    return super.estimateSingleUser(model, buffer, len)
   }
 }
 

@@ -50,21 +50,6 @@ pub fn estimate_text(
     })
 }
 
-/// Estimated input tokens of one nonempty user message for a provider model in `requestModels()`.
-#[cfg(feature = "estimate")]
-#[napi(ts_args_type = "model: string, text: Utf8Text")]
-pub fn estimate_single_user(
-    env: Env,
-    model: JsString<'_>,
-    text: &[u8],
-    len: Option<u32>,
-) -> napi::Result<u32> {
-    let slice = slice_bytes(text, len)?;
-    with_js_str(env, model, |model| {
-        js(binding::estimate_single_user(model, slice)).map(count)
-    })
-}
-
 /// Provider model IDs with single-user-message estimates.
 #[cfg(feature = "estimate")]
 #[napi]

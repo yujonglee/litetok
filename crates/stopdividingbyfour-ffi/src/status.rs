@@ -18,7 +18,7 @@ pub enum StopDividingByFourStatus {
     TextTooLong = -4,
     /// Single-user-message estimate was called with empty text.
     EmptyMessage = -5,
-    /// Exact encoding received bytes that are not valid UTF-8.
+    /// An input requiring UTF-8 received invalid bytes.
     InvalidUtf8 = -6,
     /// Exact encoding is not supported for this tokenizer in this build.
     ExactUnavailable = -7,
@@ -38,6 +38,8 @@ pub enum StopDividingByFourStatus {
     InvalidDetail = -14,
     /// Image header bytes ended before the dimensions.
     TruncatedImage = -15,
+    /// The request body is malformed or contains unsupported content.
+    InvalidRequest = -16,
 }
 
 #[inline]
@@ -106,6 +108,7 @@ pub extern "C" fn stopdividingbyfour_status_message(
         StopDividingByFourStatus::InvalidImage => c"invalid or unsupported image header",
         StopDividingByFourStatus::InvalidDetail => c"invalid image detail",
         StopDividingByFourStatus::TruncatedImage => c"image header is truncated",
+        StopDividingByFourStatus::InvalidRequest => c"invalid or unsupported request body",
     };
     msg.as_ptr()
 }

@@ -234,24 +234,6 @@ impl Model {
         Ok(resolved)
     }
 
-    /// Estimate one message using this handle's effective request framing.
-    #[cfg(feature = "estimate")]
-    pub fn estimate_single_user(&self, text: &[u8]) -> crate::binding::Result<usize> {
-        let request = self.request_model().ok_or_else(|| {
-            #[cfg(feature = "snapshot")]
-            if self.binding.is_some() {
-                return crate::binding::Error::Runtime(self.missing_estimator());
-            }
-            crate::binding::Error::UnknownModel(self.id.clone())
-        })?;
-        let tokens = request.estimator.try_estimate_bytes(text)?;
-        Ok(request.reframe_as(
-            self.custom_framing().unwrap_or(request.framing),
-            tokens,
-            &crate::FramedItems::default(),
-        ))
-    }
-
     #[cfg(feature = "estimate")]
     pub(crate) fn custom_framing(&self) -> Option<&Framing> {
         self.custom_framing.as_ref()
