@@ -9,7 +9,7 @@ use stopdividingbyfour_runtime::{
     RequestEstimate,
 };
 
-use crate::{Error, Result};
+use crate::{json, Error, Result};
 
 /// Any provider's request, reduced to what is counted.
 #[derive(Clone, Debug)]
@@ -81,7 +81,7 @@ impl ProviderRequest {
     }
 
     pub(crate) fn json(&mut self, value: &Value) {
-        self.text(value.to_string());
+        self.text(json::to_string(value));
     }
 
     pub(crate) fn tools(&mut self, tools: Option<Vec<Value>>, field: &'static str) -> Result<()> {
@@ -90,7 +90,7 @@ impl ProviderRequest {
                 return Err(Path::new(None, field, i)
                     .unsupported("the tools of an MCP server are not in the request"));
             }
-            self.items.push(Entry::Tool(tool.to_string()));
+            self.items.push(Entry::Tool(json::to_string(&tool)));
         }
         Ok(())
     }

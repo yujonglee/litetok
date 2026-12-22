@@ -62,6 +62,14 @@ function decodeBase64(data) {
   } catch {}
 }
 
+// serde_json's limit.
+const MAX_DEPTH = 127
+
+function deeperThan(value, depth) {
+  if (typeof value !== 'object' || value === null) return false
+  return depth === 0 || Object.values(value).some((entry) => deeperThan(entry, depth - 1))
+}
+
 class ProviderRequest {
   items = []
   defaultSettings = true
@@ -70,6 +78,7 @@ class ProviderRequest {
   error
 
   constructor(body, framing) {
+    if (deeperThan(body, MAX_DEPTH)) throw invalid(`invalid request body: nested more than ${MAX_DEPTH} levels deep`)
     this.model = required(body, 'model')
     this.framing = framing
   }

@@ -43,8 +43,7 @@ fn estimate<T>(json: &str) -> Result<RequestEstimate>
 where
     T: DeserializeOwned + TryInto<ProviderRequest, Error = Error>,
 {
-    serde_json::from_str::<Object<T>>(json)?
-        .0
-        .try_into()?
-        .estimate()
+    // Through a `Value`, serde_json's nesting limit of 127 also covers the fields `T` ignores.
+    let Object(body) = serde_json::from_value::<Object<T>>(serde_json::from_str(json)?)?;
+    body.try_into()?.estimate()
 }

@@ -4,10 +4,21 @@
 //! Each case has an `estimate`, the exact `error`, or `malformed: true` where only the kind of
 //! error is shared. Retraining an estimator may change the `text` and `overhead` of its cases.
 
-use serde_json::{json, Value};
+use serde::Deserialize;
+use serde_json::{json, value::RawValue, Map, Value};
 use stopdividingbyfour_providers::{
     estimate_chat_completions, estimate_messages, estimate_responses, Error,
 };
+
+#[derive(Deserialize)]
+struct Case {
+    api: String,
+    name: String,
+    /// Raw, because some bodies nest deeper than serde_json reads.
+    body: Box<RawValue>,
+    #[serde(flatten)]
+    expected: Map<String, Value>,
+}
 
 fn outcome(api: &str, body: &str) -> (&'static str, Value) {
     let result = match api {
@@ -34,14 +45,19 @@ fn outcome(api: &str, body: &str) -> (&'static str, Value) {
 
 #[test]
 fn shared_request_cases() {
-    let cases: Vec<Value> = serde_json::from_str(include_str!("requests.json")).unwrap();
+    let cases: Vec<Case> = serde_json::from_str(include_str!("requests.json")).unwrap();
     assert!(!cases.is_empty());
     let mut failures = Vec::new();
-    for case in &cases {
-        let api = case["api"].as_str().unwrap();
-        let (kind, actual) = outcome(api, &case["body"].to_string());
-        if case.get(kind) != Some(&actual) {
-            failures.push(format!("{api}, {}: got {kind} {actual}", case["name"]));
+    for Case {
+        api,
+        name,
+        body,
+        expected,
+    } in &cases
+    {
+        let (kind, actual) = outcome(api, body.get());
+        if expected.get(kind) != Some(&actual) {
+            failures.push(format!("{api}, {name}: got {kind} {actual}"));
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));

@@ -907,5 +907,54 @@
     "name": "stored prompt without a model",
     "body": {"prompt": {"id": "p"}},
     "malformed": true
+  },
+  {
+    "api": "responses",
+    "name": "numbers in a tool",
+    "body": {
+      "model": "gpt-4o",
+      "input": "Hi",
+      "tools": [{"enum": [0.000001, 0.0000015, 1e-7, 1e16, 123456789012345680000, 1e20, 1e21, 1.0, -0.0]}]
+    },
+    "estimate": {"text": 45, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "numbers in a tool input",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "messages": [{"role": "assistant", "content": [{"type": "tool_use", "name": "f", "input": {"n": [0.000001, 0.0000015, 1e-7, 1e16, 123456789012345680000, 1e20, 1e21, 1.0, -0.0]}}]}]
+    },
+    "estimate": {"text": 43, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+  },
+  {
+    "api": "responses",
+    "name": "tool at the nesting limit",
+    "body": {
+      "model": "gpt-4o",
+      "input": "Hi",
+      "tools": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+    },
+    "estimate": {"text": 3, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
+  },
+  {
+    "api": "responses",
+    "name": "tool over the nesting limit",
+    "body": {
+      "model": "gpt-4o",
+      "input": "Hi",
+      "tools": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+    },
+    "malformed": true
+  },
+  {
+    "api": "responses",
+    "name": "uncounted field over the nesting limit",
+    "body": {
+      "model": "gpt-4o",
+      "input": "Hi",
+      "metadata": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+    },
+    "malformed": true
   }
 ]
