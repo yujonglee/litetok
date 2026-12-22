@@ -33,7 +33,8 @@ function string(value) {
 
 function parseDetailCode(detail) {
   if (detail === undefined || detail === null) return 0
-  if (typeof detail !== 'string') throw invalid(`invalid image detail ${debug(String(detail))}; expected "auto", "low", or "high"`)
+  if (typeof detail !== 'string')
+    throw invalid(`invalid image detail ${debug(String(detail))}; expected "auto", "low", or "high"`)
   if (detail === 'auto') return 0
   if (detail === 'low') return 1
   if (detail === 'high') return 2
