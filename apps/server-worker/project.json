@@ -8,6 +8,15 @@
       "command": "cf build",
       "options": { "cwd": "{projectRoot}" },
       "cache": false,
+      "inputs": [
+        "production",
+        "jsRuntime",
+        { "input": "production", "projects": "stopdividingbyfour-server" },
+        { "input": "production", "projects": "stopdividingbyfour-server", "dependencies": true },
+        "{workspaceRoot}/Cargo.toml",
+        "{workspaceRoot}/Cargo.lock",
+        "{workspaceRoot}/.cargo/**/*"
+      ],
       "outputs": ["{projectRoot}/.cloudflare/output"]
     },
     "typecheck": {

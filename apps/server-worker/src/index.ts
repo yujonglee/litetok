@@ -1,8 +1,11 @@
 import { DurableObject } from 'cloudflare:workers';
+import { drain } from './drain.ts';
 import { waitUntilHealthy } from './readiness.ts';
 
 const PORT = 3000;
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
+const DRAIN_TIMEOUT_MS = 30 * 1000;
+const PROBE_TIMEOUT_MS = 1000;
 
 export class TokenizerServer extends DurableObject {
   #ready: Promise<void> | undefined;
@@ -30,7 +33,9 @@ export class TokenizerServer extends DurableObject {
   async #start(container: Container): Promise<void> {
     // Deploys leave the running container on its old image. The image is empty while it is still starting.
     const running = await container.inspect();
-    if (running?.image && running.image !== container.images.server) await container.destroy();
+    if (running?.image && running.image !== container.images.server) {
+      await drain(container, scheduler.wait(DRAIN_TIMEOUT_MS));
+    }
 
     if (!container.running) {
       container.start({
@@ -44,10 +49,13 @@ export class TokenizerServer extends DurableObject {
     }
     await container.setInactivityTimeout(IDLE_TIMEOUT_MS);
     const port = container.getTcpPort(PORT);
-    await waitUntilHealthy(() => port.fetch('http://container/healthz'), {
-      attempts: 100,
-      wait: () => scheduler.wait(200),
-    });
+    await waitUntilHealthy(
+      () => port.fetch('http://container/healthz', { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) }),
+      {
+        attempts: 100,
+        wait: () => scheduler.wait(200),
+      },
+    );
   }
 }
 

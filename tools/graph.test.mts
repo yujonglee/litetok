@@ -64,6 +64,16 @@ test('the docs and both bindings consume registry data', () => {
     assert(projects.includes(name), name)
 })
 
+test('the server Worker build consumes everything its container image is built from', () => {
+  for (const file of [
+    'apps/server/Dockerfile',
+    'apps/server/src/main.rs',
+    'crates/stopdividingbyfour-core/src/lib.rs',
+    'Cargo.lock',
+  ])
+    assert(affected(file, '--with-target=build').includes('@stopdividingbyfour/server-worker'), file)
+})
+
 test('the docs consume the training corpus and its labels', () => {
   for (const file of ['corpus/json.jsonl', 'labels/llama3.json'])
     assert(affected('crates/stopdividingbyfour-train/data/' + file).includes('@stopdividingbyfour/docs'), file)
