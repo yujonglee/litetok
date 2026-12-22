@@ -139,10 +139,11 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const [countRequested, setCountRequested] = useState<typeof draft>();
   const create = useMutation(queries.create());
   const isCurrent = create.variables?.text === text && create.variables.model === model;
-  const shareUrl = isCurrent ? create.data : undefined;
+  const saved = isCurrent ? create.data : undefined;
+  const shareUrl = saved?.url;
   // Opening a preview alone must not forward a private draft to xAI.
   const canCount = !grok || countRequested === draft || Boolean(shareUrl);
-  const exact = useQuery({ ...queries.exactCount(draft), enabled: previewing && canCount });
+  const exact = useQuery({ ...queries.exactCount(draft, grok ? saved : undefined), enabled: previewing && canCount });
   const exactTokens = exact.data?.status === 'counted' ? exact.data.tokens : null;
   const card = useQuery({ ...queries.card(draft, exactTokens), enabled: previewing });
 
@@ -160,7 +161,9 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const handleCopy = async () => {
     setCopyState('idle');
     try {
-      await copyLink(shareUrl ? Promise.resolve(shareUrl) : create.mutateAsync({ text, model }));
+      await copyLink(
+        shareUrl ? Promise.resolve(shareUrl) : create.mutateAsync({ text, model }).then((share) => share.url),
+      );
       setCopyState('copied');
     } catch {
       setCopyState('failed');

@@ -7,7 +7,8 @@ export interface ShareDraft {
   model: string;
 }
 
-const createShareResponse = z.object({ id: z.string() });
+const createShareResponse = z.object({ id: z.string(), exactTokens: z.int().nonnegative().nullish() });
+type SavedShare = z.infer<typeof createShareResponse>;
 
 const TYPING_PAUSE_MS = 250;
 const STARTING_POLL_MS = 500;
@@ -63,14 +64,15 @@ export function shareQueries(worker: string) {
   const base = () => new URL(worker, window.location.href);
   return {
     /** Asks again while the server is starting. */
-    exactCount: ({ text, model }: ShareDraft) =>
+    exactCount: ({ text, model }: ShareDraft, saved?: SavedShare) =>
       queryOptions({
-        queryKey: ['exact-count', worker, model, text],
+        queryKey: ['exact-count', worker, model, text, saved?.id],
         queryFn: async ({ signal }) => {
+          if (saved?.exactTokens != null) return { status: 'counted' as const, tokens: saved.exactTokens };
           await typingPause(signal);
           const response = await post(
             new URL('api/exact-count', base()),
-            { text, model },
+            { text, model, shareId: saved?.id },
             'Exact count unavailable right now.',
             signal,
           );
@@ -128,8 +130,8 @@ export function shareQueries(worker: string) {
             { text, model },
             'Could not create share link. Try again.',
           );
-          const { id } = createShareResponse.parse(await response.json());
-          return new URL('s/' + id, base()).href;
+          const saved = createShareResponse.parse(await response.json());
+          return { ...saved, url: new URL('s/' + saved.id, base()).href };
         },
       }),
   };

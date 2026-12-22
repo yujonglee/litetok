@@ -12,6 +12,7 @@ export const POST: APIRoute = async (context) => {
   if (draft instanceof Response) return draft;
   const result = await exactCounter.count(draft.input, LIMITS);
   const exactTokens = result.status === 'counted' ? result.tokens : null;
-  const id = await shares.create({ ...draft.input, exactTokens });
-  return Response.json({ id }, { status: 201, headers: noStore });
+  const saved = await shares.create({ ...draft.input, exactTokens });
+  const response = draft.input.model.startsWith('grok-') ? saved : { id: saved.id };
+  return Response.json(response, { status: 201, headers: noStore });
 };
