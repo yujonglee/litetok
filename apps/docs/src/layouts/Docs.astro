@@ -1,5 +1,4 @@
 ---
-import '../styles/notebook.css';
 import '../styles/reference.css';
 import { Font } from 'astro:assets';
 import { SEO } from 'astro-seo';
@@ -41,7 +40,7 @@ const pageTitle = `${title} | ${packageName}`;
   <Plausible />
   <Font cssVariable="--font-geist" preload />
   <Font cssVariable="--font-bricolage-grotesque" preload />
-  <Font cssVariable="--font-geist-mono" />
+  <Font cssVariable="--font-geist-mono" preload />
 </head>
 <body>
   <Notebook.Root>

@@ -1,5 +1,4 @@
-// Fails the build when an API page, as the built Worker renders it, links to a page or heading
-// that does not exist.
+// Fail the build when a prerendered API page links to a missing page or heading.
 import { fileURLToPath } from 'node:url';
 import { languages } from '@stopdividingbyfour/doc-typescript/schema';
 import { preview } from 'astro';
@@ -17,7 +16,7 @@ let broken;
 try {
   const pages = new Map();
   for (const path of paths) {
-    const response = await fetch(`http://127.0.0.1:${server.port}${path}`);
+    const response = await fetch(`http://127.0.0.1:${server.port}${path}/`);
     if (!response.ok) throw new Error(`${path} returned ${response.status}`);
     pages.set(path, await response.text());
   }

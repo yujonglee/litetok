@@ -1,0 +1,32 @@
+@import "./logo.css";
+
+/* Sized so the page title wraps the same before and after Bricolage Grotesque loads. */
+@font-face {
+  font-family: "Heading Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  font-weight: 200 800;
+  size-adjust: 97%;
+  ascent-override: 95.9%;
+  descent-override: 27.8%;
+  line-gap-override: 0%;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-bricolage-grotesque);
+}
+
+/* Keep whole links inside the padded TOC, including after a horizontal swipe. */
+@variant max-sm {
+  .mobile-toc [data-slot="notebook-menu"] {
+    @apply grid auto-cols-[50%] grid-flow-col snap-x snap-mandatory scroll-px-0 gap-0 rounded-none px-0;
+
+    @container (width >= 17.25rem) { grid-auto-columns: calc(100% / 3); }
+    @container (width >= 23rem) { grid-auto-columns: 25%; }
+    @container (width >= 28.75rem) { grid-auto-columns: 20%; }
+
+    > * { @apply flex snap-start justify-center; }
+    a { @apply px-1; }
+  }
+}

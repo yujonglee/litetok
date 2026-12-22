@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./styles.css": "./src/styles.css",
+    "./frame.css": "./src/frame.css",
     "./cell": "./src/components/cell.tsx",
     "./charts": "./src/components/charts.ts",
     "./code-block": "./src/components/code-block.tsx",

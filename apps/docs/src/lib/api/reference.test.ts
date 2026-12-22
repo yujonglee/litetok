@@ -28,23 +28,23 @@ const typescript: Reference = {
 test('matching names link to each other across case styles and groups', () => {
   assert.deepEqual(counterpart(python, 'Counter.countAll'), {
     label: 'Counter.count_all',
-    href: '/api/python#Counter.count_all',
+    href: '/api/python/#Counter.count_all',
   });
-  assert.equal(counterpart(typescript, 'Counter')?.href, '/api/typescript#Counter');
+  assert.equal(counterpart(typescript, 'Counter')?.href, '/api/typescript/#Counter');
   assert.equal(counterpart(python, 'Counter.reset'), undefined);
 });
 
 test('a function does not match a class of the same name', () => {
   const [counter] = python.symbols;
   const other: Reference = { ...python, symbols: [counter!, { ...counter!, name: 'count_er', group: 'functions' }] };
-  assert.equal(counterpart(other, 'countEr')?.href, '/api/python#count_er');
-  assert.equal(counterpart(other, 'Counter')?.href, '/api/python#Counter');
+  assert.equal(counterpart(other, 'countEr')?.href, '/api/python/#count_er');
+  assert.equal(counterpart(other, 'Counter')?.href, '/api/python/#Counter');
 });
 
 test('code in docs links to public names only', () => {
   assert.equal(
     linkCode('<code>Counter.reset()</code> <code>Counter</code> <code>null</code>', typescript, 'Counter'),
-    '<a href="/api/typescript#Counter.reset"><code>Counter.reset()</code></a> <code>Counter</code> <code>null</code>',
+    '<a href="/api/typescript/#Counter.reset"><code>Counter.reset()</code></a> <code>Counter</code> <code>null</code>',
   );
 });
 

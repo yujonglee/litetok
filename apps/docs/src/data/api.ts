@@ -18,13 +18,8 @@ export type ApiExample = {
 };
 export type ApiDocs = {
   references: Record<Language, ApiSymbol[]>;
+  markdown: Record<Language, string>;
   examples: Record<string, ApiExample>;
 };
 
-export const { references, examples } = api;
-
-/** The names of the examples that use a symbol or one of its members. */
-export const examplesUsing = (symbol: string) =>
-  Object.entries(examples)
-    .filter(([, { api }]) => api.some((name) => name === symbol || name.startsWith(`${symbol}.`)))
-    .map(([name]) => name);
+export const { references, markdown, examples } = api;

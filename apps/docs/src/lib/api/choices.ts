@@ -7,6 +7,10 @@ export type Choices = { [Group in keyof typeof options]: (typeof options)[Group]
 
 export const defaults: Choices = { syntax: 'ts', runtime: 'wasm' };
 
+export function variantKey({ syntax, runtime }: Choices) {
+  return `${syntax}-${runtime}`;
+}
+
 export function choose(choices: Choices, group: keyof Choices, value: string): Choices {
   if (!(options[group] as readonly string[] | undefined)?.includes(value)) return choices;
   return { ...choices, [group]: value };

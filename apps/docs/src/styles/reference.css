@@ -1,4 +1,11 @@
-@reference "./notebook.css";
+@import "@stopdividingbyfour/ui/frame.css" source(none);
+@import "@stopdividingbyfour/notebook-react/frame.css";
+@import "./theme.css";
+
+@source "../layouts/Docs.astro";
+@source "../pages/api";
+@source "../components/*.astro";
+@source "../components/reference";
 
 @layer components {
   [data-slot="docs-content"] :is(h1, h2, h3, h4) { @apply scroll-mt-3; }
@@ -9,7 +16,8 @@
   [data-slot="docs-content"] h2 { @apply mt-12 mb-4 font-heading text-2xl leading-tight font-semibold tracking-tight sm:text-3xl; }
   [data-slot="docs-content"] h3 { @apply font-mono text-lg font-semibold; }
   [data-slot="docs-content"] h4 { @apply font-mono text-sm font-semibold; }
-  [data-slot="docs-content"] :is(p, li) { @apply max-w-[80ch] leading-relaxed; }
+  /* 80ch in Geist. Keep the line width stable while the fallback font is in use. */
+  [data-slot="docs-content"] :is(p, li) { @apply max-w-[53rem] leading-relaxed; }
   [data-slot="docs-content"] :is(p, li, td) a { @apply text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary; }
   [data-slot="docs-content"] :not(pre) > code { @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] break-words; }
   [data-slot="docs-content"] :is(h3, h4):target { @apply text-primary; }
