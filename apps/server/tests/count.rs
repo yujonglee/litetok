@@ -142,6 +142,9 @@ async fn native_count_supports_texts_messages_and_auto_fallback(server: (Router,
 #[case("gemini-3.8-flash", "auto", "o200k_base", json!("unknown_model"))]
 #[case("qwen3.7-plus", "estimate", "o200k_base", json!("unknown_model"))]
 #[case("gpt-6-astra", "auto", "o200k_base", Value::Null)]
+#[case("mistral-medium-2312", "estimate", "mistral-sp-v1", Value::Null)]
+#[case("mistral-medium-3-5", "estimate", "mistral-nemo", Value::Null)]
+#[case("mistral-5-flash", "estimate", "nemochonk", Value::Null)]
 #[tokio::test]
 async fn best_effort_matches_sdk(
     server: (Router, TempDir),
@@ -182,7 +185,6 @@ async fn best_effort_matches_sdk(
 #[case::ambiguous_input(json!({"tokenizer":"llama3","mode":"estimate","text":"a","texts":["b"]}), StatusCode::BAD_REQUEST)]
 #[case::unknown(json!({"tokenizer":"../invalid","mode":"exact","text":""}), StatusCode::NOT_FOUND)]
 #[case::unsupported(json!({"tokenizer":"claude-4.7-5.x","mode":"exact","text":""}), StatusCode::UNPROCESSABLE_ENTITY)]
-#[case::tekken(json!({"model":"mistralai/Devstral-Small-2505","mode":"exact","text":"hello"}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::invalid_mode(json!({"tokenizer":"llama3","mode":"invalid","text":""}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[tokio::test]
 async fn rejects_invalid_requests(

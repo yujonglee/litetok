@@ -71,6 +71,7 @@ It applies to `auto` mode on all three counting endpoints, for models listed und
 - **`estimate`** (`stopdividingbyfour`): Compiled linear-regression estimator; works for all compiled tokenizers including closed models. Small payloads run inline without spawning a blocking task.
 - **`tiktoken`** (`tiktoken-rs`): Exact BPE for `o200k_base`, `o200k_harmony`, `cl100k_base`, `p50k_base`, `p50k_edit`, `r50k_base`, and `gpt2`.
 - **`huggingface`** (`tokenizers`): Exact tokenization with the requested checkpoint’s `tokenizer.json`. Pinned files use SHA-256 verification and mirror fallback. Literal special-token strings count as text; padding, truncation, and chat templates are disabled.
+- **`sentencepiece`** and **`tekken`** count raw text with Mistral’s pinned tokenizer files. The server skips chat templates and automatic beginning and end tokens.
 - **`api`**: The provider's counting endpoint, only with the [fallback](#provider-counting-fallback) on.
 
 ## Cache and configuration

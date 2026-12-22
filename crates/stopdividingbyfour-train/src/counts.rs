@@ -8,7 +8,7 @@ use serde::Serialize;
 use stopdividingbyfour_registry::{
     CatalogEntry, LabelSource, ModelCatalog, ModelId, ModelRegistry, TokenizerId,
 };
-use stopdividingbyfour_tokenizers::{count_raw, fetch, tiktoken};
+use stopdividingbyfour_tokenizers::{count_raw, fetch_from_mirrors, tiktoken};
 
 use crate::{
     cli::Targets,
@@ -89,42 +89,58 @@ impl RawCounter for HuggingFace {
     }
 }
 
-struct SentencePiece(SentencePieceProcessor);
-
-impl RawCounter for SentencePiece {
+impl RawCounter for SentencePieceProcessor {
     fn count(&self, text: &str) -> Result<usize> {
-        Ok(self.0.encode(text)?.len())
+        Ok(self.encode(text)?.len())
+    }
+}
+
+impl RawCounter for tiktoken_rs::CoreBPE {
+    fn count(&self, text: &str) -> Result<usize> {
+        Ok(self.count_ordinary(text))
     }
 }
 
 fn counter(source: &LabelSource, cache: &Path) -> Result<Box<dyn RawCounter>> {
-    let data = match source {
-        LabelSource::Tiktoken { encoding } => {
-            let bpe = tiktoken(encoding).ok_or_else(|| Error::TiktokenReferenceLoad {
-                encoding: encoding.clone(),
-                message: "unsupported encoding".into(),
-            })?;
-            return Ok(Box::new(Tiktoken(bpe)));
-        }
-        LabelSource::HuggingFace {
-            repo,
-            revision,
-            file,
-            sha256,
-        } => {
-            let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");
-            let data = fetch(cache, &url, sha256)?;
-            if file.ends_with(".json") {
-                let tokenizer = labels::raw_tokenizer(repo, &data)?;
-                return Ok(Box::new(HuggingFace(tokenizer)));
+    if let LabelSource::Tiktoken { encoding } = source {
+        let bpe = tiktoken(encoding).ok_or_else(|| Error::TiktokenReferenceLoad {
+            encoding: encoding.clone(),
+            message: "unsupported encoding".into(),
+        })?;
+        return Ok(Box::new(Tiktoken(bpe)));
+    }
+    file_counter(std::slice::from_ref(source), cache)
+}
+
+/// The catalog groups mirrors by digest. Use the same parser for label generation
+/// and for checking whether a second file can reuse a fit.
+pub(crate) fn file_counter(pins: &[LabelSource], cache: &Path) -> Result<Box<dyn RawCounter>> {
+    let urls: Vec<_> = pins.iter().filter_map(LabelSource::url).collect();
+    let fetch = |sha: &str| fetch_from_mirrors(cache, &urls, sha);
+    let data = match pins.first() {
+        Some(LabelSource::HuggingFace {
+            repo, file, sha256, ..
+        }) => {
+            let data = fetch(sha256)?;
+            if stopdividingbyfour_registry::sources::tokenizer_json(file) {
+                return Ok(Box::new(HuggingFace(labels::raw_tokenizer(repo, &data)?)));
+            }
+            if stopdividingbyfour_registry::sources::tekken_json(file) {
+                return Ok(Box::new(stopdividingbyfour_tokenizers::tekken(&data)?));
             }
             data
         }
-        LabelSource::SentencePiece { url, sha256 } => fetch(cache, url, sha256)?,
+        Some(LabelSource::Tekken { sha256, .. }) => {
+            return Ok(Box::new(stopdividingbyfour_tokenizers::tekken(&fetch(
+                sha256,
+            )?)?));
+        }
+        Some(LabelSource::SentencePiece { sha256, .. }) => fetch(sha256)?,
+        _ => return Err(Error::Discovery("missing tokenizer file pin".into())),
     };
-    Ok(Box::new(SentencePiece(
-        SentencePieceProcessor::from_serialized_proto(&data)?,
-    )))
+    Ok(Box::new(SentencePieceProcessor::from_serialized_proto(
+        &data,
+    )?))
 }
 
 #[derive(Serialize)]

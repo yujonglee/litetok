@@ -1,0 +1,8 @@
+family = "bpe"
+
+[source]
+type = "huggingface"
+repo = "mistralai/Mistral-Large-4-1T-A52B"
+revision = "6c0166e17ab8a3d504ff1553804abec9fb0993dc"
+file = "tokenizer.json"
+sha256 = "23a444357919e98375ac640bdd08723430ba5965da96c5f920ee2bad2390dc3e"

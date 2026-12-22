@@ -17,7 +17,7 @@ Qwen/Qwen3-8B      qwen3
 
 ## Generating raw counts
 
-Measured families use `label_source`. The training family's `[estimator].train_on` must agree with that pin. These select a pinned checkpoint, tiktoken encoding, or SentencePiece URL from the file. A second model using this tokenizer needs only a mapping. The source stays fixed when new aliases are added.
+Measured families use `label_source`. The training family's `[estimator].train_on` must agree with that pin. These select a pinned checkpoint, tiktoken encoding, or native SentencePiece or Tekken URL from the file. A second model using this tokenizer needs only a mapping. The source stays fixed when new aliases are added.
 
 ```sh
 cargo run --locked --release -p stopdividingbyfour-train -- labels --out target/labels --model Qwen/Qwen2.5-7B Qwen/Qwen3-8B
@@ -72,7 +72,9 @@ reuse = "matching_raw_counts"
 | `ranks`, `vocabulary` | Only part of the tokenizer is pinned. [Kimi](bpe/kimi-k2.toml) illustrates why its wrapper matters. |
 | `documented` | A provider or SDK identifies a tokenizer. Check the linked reference for its scope. |
 
-Each `[[source]]` declares a `kind`. Use `tiktoken` for an encoding, `sentencepiece` for a direct URL, `huggingface` for repository files, and `provider` for documented model IDs. `sha256` hashes file bytes. `git_blob` is the Git object ID for metadata-only evidence.
+Mistral API IDs pin native SentencePiece or Tekken files for exact server counts. Set `serve = true` on a SentencePiece source to enable it in the server. The trainer and server both use the Tekken file’s split pattern and reserve the configured number of special tokens before selecting ordinary ranks.
+
+Each `[[source]]` declares a `kind`. Use `tiktoken` for an encoding, `sentencepiece` or `tekken` for a direct URL, `huggingface` for repository files, and `provider` for documented model IDs. `sha256` hashes file bytes. `git_blob` is the Git object ID for metadata-only evidence.
 
 Declare explicit `models` and a `reference` for a `provider` source. Use `prefixes` on a `tiktoken` source for SDK prefix rules. Group models with the same request overhead under one `[source.framing]`. A `single_user_request` estimator trains on an explicit provider model and keeps each model’s framing separate.
 

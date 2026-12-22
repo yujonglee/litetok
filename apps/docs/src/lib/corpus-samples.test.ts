@@ -25,14 +25,29 @@ test('exact counts belong to the sample they are shown with', () => {
   for (const { id, text, exact } of samples) {
     assert.deepEqual(Object.keys(exact).toSorted(), [
       'cl100k_base',
+      'devstral-small-2505',
+      'devstral-small-2507',
       'gemma4-json',
       'llama3',
       'llama3.3',
+      'magistral-small-2506',
+      'magistral-small-2509',
+      'mistral-large-4',
+      'mistral-nemo',
+      'mistral-small-3.2',
+      'mistral-sp-v1',
+      'mistral-sp-v2',
+      'mistral-sp-v3',
+      'mistral-sp-v7',
+      'mistral-tekken-v3',
       'muse-spark',
+      'nemochonk',
       'o200k_base',
+      'pixtral-12b',
       'qwen3',
       'qwen3.5',
       'qwen4-compat',
+      'voxtral-small',
     ]);
     assert.equal(exact['llama3.3'], exact.llama3);
     for (const [tokenizer, count] of Object.entries(exact)) {

@@ -7,9 +7,10 @@ use std::{
 use crate::error::ApiError;
 use backon::{BackoffBuilder, ExponentialBackoff, ExponentialBuilder};
 use moka::future::Cache;
+use sentencepiece::SentencePieceProcessor;
 use stopdividingbyfour::Countable;
 use stopdividingbyfour_registry::{
-    sources::{repository, tokenizer_json},
+    sources::{repository, tekken_json, tokenizer_json},
     LabelSource, ModelCatalog, ModelRegistry,
 };
 use stopdividingbyfour_tokenizers::{
@@ -17,13 +18,26 @@ use stopdividingbyfour_tokenizers::{
     hf::{self, Error, Tokenizer},
     hub::HuggingFace,
     resolver::ResolvedModel,
+    tekken, CoreBPE,
 };
 use tokio::{sync::Semaphore, task::spawn_blocking};
 
 #[derive(Clone)]
-pub struct HfCounter(pub(super) Tokenizer);
+pub enum FileCounter {
+    HuggingFace(Tokenizer),
+    Tekken(Arc<CoreBPE>),
+    SentencePiece(Arc<SentencePieceProcessor>),
+}
 
-impl HfCounter {
+impl FileCounter {
+    pub const fn engine(&self) -> super::EngineKind {
+        match self {
+            Self::HuggingFace(_) => super::EngineKind::HuggingFace,
+            Self::Tekken(_) => super::EngineKind::Tekken,
+            Self::SentencePiece(_) => super::EngineKind::SentencePiece,
+        }
+    }
+
     pub fn count(&self, input: &(impl Countable + ?Sized)) -> Result<usize, Error> {
         let options = hf::raw_options();
         let mut tokens = Vec::new();
@@ -34,8 +48,18 @@ impl HfCounter {
                 return;
             }
             tokens.clear();
-            match self.0.encode_into(text, &options, &mut tokens) {
-                Ok(()) => total += tokens.len(),
+            let count = match self {
+                Self::HuggingFace(tokenizer) => tokenizer
+                    .encode_into(text, &options, &mut tokens)
+                    .map(|()| tokens.len()),
+                Self::Tekken(bpe) => Ok(bpe.count_ordinary(text)),
+                Self::SentencePiece(processor) => processor
+                    .encode(text)
+                    .map(|pieces| pieces.len())
+                    .map_err(Error::from),
+            };
+            match count {
+                Ok(n) => total += n,
                 Err(err) => error = Some(err),
             }
         });
@@ -46,41 +70,44 @@ impl HfCounter {
     }
 }
 
-pub struct HfPin<'a> {
+enum Format {
+    HuggingFace,
+    Tekken,
+    SentencePiece,
+}
+
+pub struct FilePin<'a> {
+    format: Format,
     pub sha256: &'a str,
     pub urls: Vec<String>,
 }
 
-impl<'a> HfPin<'a> {
+impl<'a> FilePin<'a> {
     pub fn from_sources(sources: &'a [LabelSource]) -> Option<Self> {
-        let LabelSource::HuggingFace { file, sha256, .. } = sources.first()? else {
-            return None;
+        let (format, sha256) = match sources.first()? {
+            LabelSource::HuggingFace { file, sha256, .. } if tokenizer_json(file) => {
+                (Format::HuggingFace, sha256)
+            }
+            LabelSource::HuggingFace { file, sha256, .. } if tekken_json(file) => {
+                (Format::Tekken, sha256)
+            }
+            LabelSource::Tekken { sha256, .. } => (Format::Tekken, sha256),
+            LabelSource::SentencePiece { sha256, .. } => (Format::SentencePiece, sha256),
+            _ => return None,
         };
-        if !tokenizer_json(file) {
-            return None;
-        }
-        let urls = sources
-            .iter()
-            .filter_map(|source| match source {
-                LabelSource::HuggingFace {
-                    repo,
-                    revision,
-                    file,
-                    ..
-                } => Some(format!(
-                    "https://huggingface.co/{repo}/resolve/{revision}/{file}"
-                )),
-                _ => None,
-            })
-            .collect();
-        Some(Self { sha256, urls })
+        let urls = sources.iter().filter_map(LabelSource::url).collect();
+        Some(Self {
+            format,
+            sha256,
+            urls,
+        })
     }
 }
 
 #[derive(Clone)]
 enum Loaded {
     Pinned {
-        tokenizer: Tokenizer,
+        tokenizer: FileCounter,
         file_bytes: u32,
     },
     Discovered(Arc<Discovery>),
@@ -216,6 +243,23 @@ impl HfCache {
         digest: &str,
         urls: impl IntoIterator<Item = String>,
     ) -> Result<Tokenizer, Arc<Error>> {
+        let pin = FilePin {
+            format: Format::HuggingFace,
+            sha256: digest,
+            urls: urls.into_iter().collect(),
+        };
+        match self.load(pin).await? {
+            FileCounter::HuggingFace(tokenizer) => Ok(tokenizer),
+            _ => Err(Arc::new("expected Hugging Face tokenizer".into())),
+        }
+    }
+
+    pub(super) async fn load(&self, pin: FilePin<'_>) -> Result<FileCounter, Arc<Error>> {
+        let FilePin {
+            format,
+            sha256: digest,
+            urls,
+        } = pin;
         if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(Arc::new("invalid tokenizer digest".into()));
         }
@@ -225,13 +269,18 @@ impl HfCache {
                 let permit = self.loads.clone().acquire_owned().await?;
                 let directory = self.directory.clone();
                 let digest = digest.to_owned();
-                let urls: Vec<_> = urls.into_iter().collect();
                 spawn_blocking(move || {
                     // Keep the permit until parsing finishes even if the client disconnects.
                     let _permit = permit;
                     let data = fetch_from_mirrors(&directory, &urls, &digest)?;
                     Ok(Loaded::Pinned {
-                        tokenizer: hf::from_bytes(&data)?,
+                        tokenizer: match format {
+                            Format::HuggingFace => FileCounter::HuggingFace(hf::from_bytes(&data)?),
+                            Format::Tekken => FileCounter::Tekken(Arc::new(tekken(&data)?)),
+                            Format::SentencePiece => FileCounter::SentencePiece(Arc::new(
+                                SentencePieceProcessor::from_serialized_proto(&data)?,
+                            )),
+                        },
                         file_bytes: data.len().try_into()?,
                     })
                 })
@@ -293,10 +342,6 @@ impl HfCache {
         }
     }
 
-    pub async fn load(&self, pin: HfPin<'_>) -> Result<HfCounter, Arc<Error>> {
-        self.get(pin.sha256, pin.urls).await.map(HfCounter)
-    }
-
     // Moka otherwise only reclaims expired entries when there is traffic.
     pub async fn maintain(&self) {
         loop {
@@ -309,6 +354,37 @@ impl HfCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_estimates_keep_model_specific_exact_pins() {
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        for (model, filename) in [
+            ("mistral-medium-2312", "tokenizer.model.v1"),
+            (
+                "mistral-large-2402",
+                "mistral_instruct_tokenizer_240216.model.v2",
+            ),
+            (
+                "codestral-2405",
+                "mistral_instruct_tokenizer_240323.model.v3",
+            ),
+            (
+                "pixtral-large-2411",
+                "mistral_instruct_tokenizer_241114.model.v7",
+            ),
+            ("mistral-small-2409", "tekken_240718.json"),
+            ("pixtral-12b-2409", "tekken_240911.json"),
+            ("mistral-medium-3-5", "tekken.json"),
+            ("mistralai/Devstral-Small-2505", "tekken.json"),
+        ] {
+            let pin = FilePin::from_sources(catalog.checkpoints(model)).unwrap();
+            assert!(pin.urls[0].ends_with(filename), "{model}");
+            assert_eq!(
+                matches!(pin.format, Format::Tekken),
+                filename.ends_with(".json")
+            );
+        }
+    }
 
     #[test]
     fn verification_retries_back_off_from_each_failure_and_stay_bounded() {

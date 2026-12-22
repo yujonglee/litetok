@@ -250,6 +250,12 @@ fn load_labeler(entry: &Entry, cache: &Path) -> Result<Box<dyn TokenLabeler>> {
     let name = entry.id().as_str().to_owned();
     match &entry.source {
         Source::SingleUserCounts { .. } => Err(EligibilityError::NoTokenBoundaries { name }.into()),
+        Source::SentencePiece { url, sha256 } => {
+            let bytes = fetch(cache, url, sha256)?;
+            Ok(Box::new(
+                sentencepiece::SentencePieceProcessor::from_serialized_proto(&bytes)?,
+            ))
+        }
         Source::Tiktoken {
             encoding,
             url,
@@ -282,6 +288,9 @@ fn load_labeler(entry: &Entry, cache: &Path) -> Result<Box<dyn TokenLabeler>> {
         } => {
             let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");
             let data = fetch(cache, &url, sha256)?;
+            if stopdividingbyfour_registry::sources::tekken_json(file) {
+                return Ok(Box::new(stopdividingbyfour_tokenizers::tekken(&data)?));
+            }
             let tokenizer = raw_tokenizer(&name, &data)?;
             let actual = family(&tokenizer);
             if actual != entry.family {
@@ -316,11 +325,11 @@ fn load_labeler(entry: &Entry, cache: &Path) -> Result<Box<dyn TokenLabeler>> {
     }
 }
 
-fn verify_pieces<'a>(
+fn verify_pieces<B: AsRef<[u8]>>(
     id: TokenizerId<'_>,
     text: &str,
     ids: &[u32],
-    piece_of: impl Fn(u32) -> Option<&'a [u8]>,
+    piece_of: impl Fn(u32) -> Option<B>,
     mut starts: Option<&mut [u8]>,
 ) -> Result<usize> {
     let name = || id.as_str().to_owned();
@@ -333,6 +342,7 @@ fn verify_pieces<'a>(
             id: token,
             preview: preview.clone(),
         })?;
+        let piece = piece.as_ref();
         if piece.is_empty() {
             return Err(EligibilityError::EmptyToken {
                 name: name(),
@@ -360,6 +370,48 @@ fn verify_pieces<'a>(
         .into());
     }
     Ok(ids.len())
+}
+
+impl TokenLabeler for CoreBPE {
+    fn label(&self, id: TokenizerId<'_>, text: &str, starts: Option<&mut [u8]>) -> Result<usize> {
+        let ids = self.encode_ordinary(text);
+        verify_pieces(
+            id,
+            text,
+            &ids,
+            |token| self.decode_bytes(&[token]).ok(),
+            starts,
+        )
+    }
+}
+
+impl TokenLabeler for sentencepiece::SentencePieceProcessor {
+    fn label(
+        &self,
+        id: TokenizerId<'_>,
+        text: &str,
+        mut starts: Option<&mut [u8]>,
+    ) -> Result<usize> {
+        let pieces = self.encode(text)?;
+        for piece in &pieces {
+            let (start, end) = (piece.span.0 as usize, piece.span.1 as usize);
+            // A dummy prefix or byte fallback can produce zero-width spans.
+            if start > end || end > text.len() {
+                return Err(EligibilityError::InvalidOffsets {
+                    name: id.to_string(),
+                    start,
+                    end,
+                }
+                .into());
+            }
+            if let Some(starts) = starts.as_deref_mut() {
+                if start < starts.len() {
+                    starts[start] = 1;
+                }
+            }
+        }
+        Ok(pieces.len())
+    }
 }
 
 impl RawCounter for OffsetLabeler {

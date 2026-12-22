@@ -4,6 +4,14 @@ evidence = "file"
 kind = "huggingface"
 file = "tekken.json"
 sha256 = "85a515798166e759a4cded03b01373dd6bf3c4e801c4e03a989169ddc09cac08"
+reference = "https://docs.mistral.ai/llms/models/magistral-small-1-0-25-06/llms.txt"
+models = ["magistral-small-2506"]
 
 [source.checkpoints]
 "mistralai/Magistral-Small-2506" = "ad2fce5b4113139e1877dcadfd826c9262ad8e8c"
+
+[estimator]
+id = "mistral-nemo"
+scope = "raw_text"
+train_on = "mistralai/Ministral-3-14B-Instruct-2512"
+reuse = "matching_raw_counts"
