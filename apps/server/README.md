@@ -67,3 +67,19 @@ Concurrent requests for one digest share a single load. Parsed tokenizers expire
 - `MAX_CONCURRENT_LOADS` defaults to `2`.
 - `BODY_LIMIT_BYTES` defaults to `2097152` (2 MiB).
 - `BODY_TIMEOUT_SECS` defaults to `30`.
+
+## Container
+
+[`Dockerfile`](Dockerfile) includes the tokenizers for common Qwen, Llama, DeepSeek, and GLM models. Others download on first use. Build from the repository root:
+
+```sh
+docker build -f apps/server/Dockerfile -t stopdividingbyfour-server .
+docker run --rm -p 3000:3000 stopdividingbyfour-server
+```
+
+[`apps/server-worker`](../server-worker) runs this image on [Cloudflare Containers](https://developers.cloudflare.com/containers/). One `basic` instance handles every request and stops after 10 minutes without traffic. The endpoint has no authentication. These tasks need Docker, and deploying also needs a Workers Paid plan:
+
+```sh
+mise exec -- pnpm nx run @stopdividingbyfour/server-worker:dev
+mise exec -- pnpm nx run @stopdividingbyfour/server-worker:deploy
+```

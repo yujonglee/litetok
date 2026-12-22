@@ -1,0 +1,22 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "@stopdividingbyfour/server-worker",
+  "projectType": "application",
+  "tags": ["scope:server", "type:app", "lang:ts", "runtime:isomorphic", "release:private"],
+  "targets": {
+    "build": {
+      "command": "cf build",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": false
+    },
+    "typecheck": {
+      "dependsOn": ["cf-types"],
+      "inputs": ["default", "jsRuntime", { "externalDependencies": ["typescript"] }, { "dependentTasksOutputFiles": "**/*" }]
+    },
+    "dev": {
+      "command": "cf dev",
+      "options": { "cwd": "{projectRoot}" },
+      "continuous": true
+    }
+  }
+}

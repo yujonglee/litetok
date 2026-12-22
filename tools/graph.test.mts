@@ -91,7 +91,7 @@ test('a shared Cargo.lock change reaches Rust crate tests and both bindings', ()
 test('every Nx project carries all five closed architectural tag dimensions', () => {
   const graph = projectGraph()
   const names = Object.keys(graph.nodes)
-  assert.equal(names.length, 21)
+  assert.equal(names.length, 22)
   for (const name of names) {
     const node = graph.nodes[name]
     assert(node)
@@ -113,6 +113,7 @@ test('application projects have projectType application in the project graph', (
     'stopdividingbyfour-bench',
     'stopdividingbyfour-train',
     'stopdividingbyfour-server',
+    '@stopdividingbyfour/server-worker',
   ]) {
     assert.equal(graph.nodes[app]?.type, 'app', `expected ${app} to have graph node type "app"`)
   }
