@@ -69,7 +69,7 @@ fn wav(bytes: &[u8]) -> Option<(u64, u32)> {
         encoding = u16::from_le_bytes([ext[8], ext[9]]);
     }
     let size = data?;
-    if !matches!((encoding, bits), (1, 8 | 16 | 24 | 32) | (3, 32 | 64))
+    if !matches!((encoding, bits), (1, 8 | 16 | 24 | 32 | 64) | (3, 32 | 64))
         || channels == 0
         || rate == 0
         || channels.checked_mul(bits / 8)? != align
@@ -216,6 +216,13 @@ mod tests {
             broken[offset] = 0;
             assert_eq!(Wav.duration_ms(&broken), None);
         }
+    }
+
+    #[test]
+    fn wav_counts_64_bit_integer_sample_frames() {
+        let clip = b"RIFF\x2c\0\0\0WAVEfmt \x10\0\0\0\
+                     \x01\0\x01\0\xe8\x03\0\0\x40\x1f\0\0\x08\0\x40\0data\x08\0\0\0abcdefgh";
+        assert_eq!(Wav.duration_ms(clip), Some(1));
     }
 
     #[test]
