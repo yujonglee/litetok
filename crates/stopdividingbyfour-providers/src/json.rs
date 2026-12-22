@@ -77,21 +77,37 @@ impl Formatter for JsNumbers {
     }
 }
 
-/// ECMAScript's `Number::toString`: like Rust's `Display`, but with an exponent from 1e21 and
-/// below 1e-6.
+/// ECMAScript's `Number::toString`: plain decimals from 1e-6 up to 1e21, else an exponent.
 fn js_number(value: f64) -> String {
     if value == 0.0 {
         return "0".to_owned();
     }
-    // Rust gives the same shortest digits, so only the notation differs.
-    if (1e-6..1e21).contains(&value.abs()) {
-        return value.to_string();
-    }
-    let number = format!("{value:e}");
-    if value.abs() >= 1e21 {
-        number.replace('e', "e+")
-    } else {
-        number
+    // Of two equally close shortest spellings, `f64`'s `Display` may pick the other one than
+    // JavaScript. serde_json picks the same.
+    let number = Value::from(value.abs()).to_string();
+    let (decimal, exponent) = number.split_once('e').unwrap_or((&number, "0"));
+    let (whole, fraction) = decimal.split_once('.').unwrap_or((decimal, ""));
+    let digits = format!("{whole}{fraction}");
+    let significant = digits.trim_start_matches('0');
+    // The value is 0.`significant` times ten to the `point`.
+    let point = whole.len() as i32 - (digits.len() - significant.len()) as i32
+        + exponent.parse::<i32>().expect("an exponent is an integer");
+    let digits = significant.trim_end_matches('0');
+    let sign = if value < 0.0 { "-" } else { "" };
+    match point {
+        -5..=0 => format!("{sign}0.{}{digits}", "0".repeat(-point as usize)),
+        1..=21 if digits.len() <= point as usize => {
+            format!("{sign}{digits:0<width$}", width = point as usize)
+        }
+        1..=21 => {
+            let (whole, fraction) = digits.split_at(point as usize);
+            format!("{sign}{whole}.{fraction}")
+        }
+        _ => {
+            let (first, rest) = digits.split_at(1);
+            let dot = if rest.is_empty() { "" } else { "." };
+            format!("{sign}{first}{dot}{rest}e{:+}", point - 1)
+        }
     }
 }
 
@@ -114,6 +130,10 @@ mod tests {
             (
                 "[9007199254740993, 18446744073709551615]",
                 "[9007199254740992,18446744073709552000]",
+            ),
+            (
+                "[2.9802322387695312e-8, 1513650185774539.2]",
+                "[2.9802322387695312e-8,1513650185774539.2]",
             ),
         ] {
             assert_eq!(to_string(&serde_json::from_str(json).unwrap()), expected);
