@@ -8,7 +8,7 @@
 
 Provider-reported counts for tokenizers that cannot be run locally live with their registry entry, in `crates/stopdividingbyfour-registry/tokenizers/<name>/counts.json`.
 
-The trainer reads every `*.jsonl` file in `corpus/`. Ordinary Cargo builds and tests use the packaged weights and never read it.
+The trainer reads every `*.jsonl` file in `corpus/`. Ordinary Cargo builds and tests use the packaged weights and never read it. The docs build shows one `test` sample per file with its exact counts, and fails if a label file does not match the corpus.
 
 ## Rebuild the raw-text labels
 

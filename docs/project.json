@@ -4,6 +4,12 @@
   "projectType": "application",
   "tags": ["scope:docs", "type:app", "lang:ts", "runtime:astro", "release:private"],
   "implicitDependencies": ["stopdividingbyfour-registry"],
+  "namedInputs": {
+    "corpusSamples": [
+      "{workspaceRoot}/crates/stopdividingbyfour-train/data/corpus/*.jsonl",
+      "{workspaceRoot}/crates/stopdividingbyfour-train/data/labels/*.json"
+    ]
+  },
   "targets": {
     "build": {
       "command": "astro build",
@@ -13,6 +19,7 @@
       "inputs": [
         "production",
         "^production",
+        "corpusSamples",
         "jsRuntime",
         { "env": "NODE_ENV" },
         { "env": "DOCS_WORKER_NAME" },
@@ -33,7 +40,7 @@
     },
     "test": {
       "dependsOn": ["^build:wasm"],
-      "inputs": ["default", "^production", "jsRuntime", { "dependentTasksOutputFiles": "**/*" }]
+      "inputs": ["default", "^production", "corpusSamples", "jsRuntime", { "dependentTasksOutputFiles": "**/*" }]
     },
     "dev": {
       "command": "astro dev",

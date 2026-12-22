@@ -33,6 +33,11 @@ declare module '*.mdx?fences' {
   export default fences;
 }
 
+declare module '*.ts?samples' {
+  const samples: readonly import('./lib/corpus-samples').CorpusSample[];
+  export default samples;
+}
+
 declare module '*.ts?estimators' {
   const catalog: import('./lib/model-catalog').EstimatorCatalog;
   export default catalog;
