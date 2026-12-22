@@ -1,12 +1,13 @@
 """Run against both maturin develop and the installed release wheel."""
 
+import ast
 import json
 import pathlib
 import random
 import struct
 import unittest
 from types import MappingProxyType
-from typing import get_args
+from typing import Literal, get_args
 
 import stopdividingbyfour
 
@@ -86,6 +87,18 @@ class EstimateTests(unittest.TestCase):
         self.assertEqual(gemini.audio.name, "gemini-audio-32tps")
         self.assertEqual(gemini.count_audio(1000), 32)
         self.assertEqual(stopdividingbyfour.AudioCounter.from_model("gemini-2.5-flash").count(1500), 48)
+
+    def test_literal_aliases_match_stub(self):
+        stub = pathlib.Path(stopdividingbyfour.__file__).with_suffix(".pyi")
+        aliases = {
+            node.targets[0].id: eval(ast.unparse(node.value), {"Literal": Literal})
+            for node in ast.parse(stub.read_text(encoding="utf-8")).body
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Subscript)
+        }
+        self.assertEqual(aliases.keys(), {"ImageDetail", "ImageFormat"})
+        for name, alias in aliases.items():
+            with self.subTest(name):
+                self.assertEqual(getattr(stopdividingbyfour, name), alias)
 
     def test_single_user_messages(self):
         self.assertTrue(stopdividingbyfour.request_models())
