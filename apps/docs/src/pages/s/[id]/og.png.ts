@@ -22,7 +22,10 @@ export const GET: APIRoute = async ({ params, cache, url }) => {
   const share = await shares.get(params.id!);
   if (!share) return new Response(null, { status: 404, headers: noStore });
   const result = await savedOrNewCount(share);
-  const response = await socialImage(url, { ...share, exactTokens: result.status === 'counted' ? result.tokens : null });
+  const response = await socialImage(url, {
+    ...share,
+    exactTokens: result.status === 'counted' ? result.tokens : null,
+  });
   if (result.status === 'starting' || result.status === 'failed') {
     // Do not keep the estimate-only card once the count is available again.
     cache.set(false);

@@ -262,9 +262,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
           )}
 
           {!savedCard.data && card.data?.missingGlyphs && (
-            <p className="text-xs text-muted-foreground">
-              Some characters may show as boxes until you copy the link.
-            </p>
+            <p className="text-xs text-muted-foreground">Some characters may show as boxes until you copy the link.</p>
           )}
 
           {isCurrent && create.error && (

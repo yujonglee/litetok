@@ -189,7 +189,11 @@ describe('docs Worker routes', () => {
     const res = await fetch(`${preview}/api/shares/og.png`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'こんにちは世界！ 안녕하세요 مرحبا بالعالم 你好 ☕', model: 'grok-4.7-latest', locale: 'en' }),
+      body: JSON.stringify({
+        text: 'こんにちは世界！ 안녕하세요 مرحبا بالعالم 你好 ☕',
+        model: 'grok-4.7-latest',
+        locale: 'en',
+      }),
     });
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/png');
