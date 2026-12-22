@@ -1,0 +1,26 @@
+{
+  "name": "@stopdividingbyfour/doc-typescript",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./schema": "./src/schema.ts",
+    "./examples": "./src/examples.ts",
+    "./reference.json": "./generated/reference.json"
+  },
+  "scripts": {
+    "test": "node --test 'src/**/*.test.ts'"
+  },
+  "dependencies": {
+    "@shikijs/twoslash": "^4.6.1",
+    "oxfmt": "0.81.0",
+    "shiki": "^4.6.1",
+    "stopdividingbyfour": "workspace:*",
+    "twoslash": "^0.3.9",
+    "typedoc": "^0.28.20",
+    "typescript": "catalog:",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:"
+  }
+}

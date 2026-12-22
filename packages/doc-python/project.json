@@ -1,0 +1,29 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "@stopdividingbyfour/doc-python",
+  "projectType": "library",
+  "tags": ["scope:reference", "type:docgen", "lang:python", "runtime:std", "release:private"],
+  "implicitDependencies": ["stopdividingbyfour-python"],
+  "targets": {
+    "generate": {
+      "command": "python -I generate.py",
+      "options": { "cwd": "{projectRoot}" },
+      "dependsOn": ["stopdividingbyfour-python:build"],
+      "cache": true,
+      "inputs": [
+        "production",
+        "rust",
+        "pythonRuntime",
+        { "input": "production", "projects": ["stopdividingbyfour-python"] },
+        { "input": "production", "projects": ["stopdividingbyfour-python"], "dependencies": true }
+      ],
+      "outputs": ["{projectRoot}/generated"]
+    },
+    "test": {
+      "command": "python -m unittest discover -p '*_test.py'",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": true,
+      "inputs": ["default", "pythonRuntime"]
+    }
+  }
+}

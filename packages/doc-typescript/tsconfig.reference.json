@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "composite": false, "types": [] },
+  "files": ["../../bindings/node/index.d.ts"]
+}

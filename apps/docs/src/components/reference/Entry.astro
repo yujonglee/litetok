@@ -1,0 +1,27 @@
+---
+import { CodeBlock } from '@stopdividingbyfour/notebook-react/code-block';
+import type { ApiMember, ApiSymbol } from '../../data/api';
+import { languageNames } from '../../lib/api/reference';
+
+interface Props {
+  id: string;
+  level: 3 | 4;
+  entry: ApiSymbol | ApiMember;
+}
+
+const { id, level, entry } = Astro.props;
+const Heading = `h${level}` as const;
+const other = entry.counterpart?.href.startsWith('/api/python') ? 'python' : 'typescript';
+---
+<div>
+  <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+    <Heading id={id}><a href={`#${id}`}>{entry.name}</a></Heading>
+    {entry.counterpart && (
+      <a href={entry.counterpart.href} class="text-xs" aria-label={`${entry.counterpart.label} in ${languageNames[other]}`}>
+        {other === 'python' ? 'Python' : 'JS/TS'}: <code>{entry.counterpart.label}</code>
+      </a>
+    )}
+  </div>
+  <CodeBlock html={entry.signature} className="mt-2 rounded-md bg-card px-3 py-2" />
+  {entry.doc && <div class="mt-2 space-y-2" set:html={entry.doc} />}
+</div>

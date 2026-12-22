@@ -7,13 +7,15 @@ import react from '@astrojs/react';
 import { codeFences } from '@stopdividingbyfour/notebook-markdown/code-fences';
 import { math } from '@stopdividingbyfour/notebook-markdown/math';
 import tailwindcss from '@tailwindcss/vite';
+import { apiDocs } from './plugins/api-docs.mjs';
+import { apiLinks } from './plugins/api-links.mjs';
 import { clientParsed } from './plugins/client-parsed.mjs';
 import { corpusSamples } from './plugins/corpus-samples.mjs';
 import { estimatorModels } from './plugins/estimator-models.mjs';
 import { imageRules } from './plugins/image-rules.mjs';
 import { notebookFences } from './plugins/notebook-fences.mjs';
 import { notebookSections } from './plugins/notebook-sections.mjs';
-import { packageName, repository, site } from './project.mjs';
+import { packageName, repository, rustDocsLive, site } from './project.mjs';
 import { socialCardColors } from './theme-colors.mjs';
 
 const installed = fontProviders.npm({ remote: false });
@@ -34,6 +36,7 @@ export default defineConfig({
   session: false,
   integrations: [
     clientParsed(),
+    apiLinks(),
     react(),
     mdx({
       processor: satteri({
@@ -74,10 +77,10 @@ export default defineConfig({
   vite: {
     // Read the package manifest and theme at build time, outside the Workers runtime.
     define: {
-      __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site }),
+      __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, rustDocsLive, site }),
       __SOCIAL_CARD_COLORS__: JSON.stringify(socialCardColors),
     },
-    plugins: [tailwindcss(), notebookFences(), estimatorModels(), imageRules(), corpusSamples()],
+    plugins: [tailwindcss(), notebookFences(), estimatorModels(), imageRules(), corpusSamples(), apiDocs()],
     ssr: {
       noExternal: [/^@base-ui\//],
       // Avoid reloading the Workers runtime mid-render on the first dev request.

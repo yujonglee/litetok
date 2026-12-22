@@ -14,12 +14,13 @@
     "build": {
       "command": "astro build",
       "options": { "cwd": "{projectRoot}" },
-      "dependsOn": ["^build:wasm", "cf-types"],
+      "dependsOn": ["^generate", "rust-api", "^build:wasm", "cf-types"],
       "cache": true,
       "inputs": [
         "production",
         "^production",
         "corpusSamples",
+        "{workspaceRoot}/crates/stopdividingbyfour/examples/*.rs",
         "jsRuntime",
         { "env": "NODE_ENV" },
         { "env": "DOCS_WORKER_NAME" },
@@ -28,8 +29,21 @@
       ],
       "outputs": ["{projectRoot}/.cloudflare/output", "{projectRoot}/dist"]
     },
+    "rust-api": {
+      "command": "node scripts/rust-api.mjs",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/scripts/rust-api.mjs",
+        "rust",
+        "jsRuntime",
+        { "input": "production", "projects": ["stopdividingbyfour"] },
+        { "input": "production", "projects": ["stopdividingbyfour"], "dependencies": true }
+      ],
+      "outputs": ["{projectRoot}/data/rust-api.json"]
+    },
     "typecheck": {
-      "dependsOn": ["^typecheck", "^build:wasm", "cf-types"],
+      "dependsOn": ["^typecheck", "^generate", "rust-api", "^build:wasm", "cf-types"],
       "inputs": [
         "default",
         "^production",
@@ -45,7 +59,7 @@
     "dev": {
       "command": "astro dev",
       "options": { "cwd": "{projectRoot}" },
-      "dependsOn": ["^build:wasm", "cf-types", "migrate-local"],
+      "dependsOn": ["^generate", "rust-api", "^build:wasm", "cf-types", "migrate-local"],
       "continuous": true
     },
     "preview": {

@@ -17,7 +17,14 @@ export interface RegistryRequest {
   /** A version of the data, which never changes. The newest when left out. */
   version?: number
   /** Used in place of the global \`fetch\` with a timeout of 3 seconds. */
-  fetch?: (url: string) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>
+  fetch?: (url: string) => Promise<{
+    /** Whether the request succeeded. */
+    ok: boolean
+    /** The HTTP status code. */
+    status: number
+    /** Reads the body. */
+    text(): Promise<string>
+  }>
 }`
 const REGISTRY = `/** Model data newer than the data in this release, for an \`Estimator\`. */
 export declare class Registry {

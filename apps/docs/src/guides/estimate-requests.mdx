@@ -1,0 +1,24 @@
+---
+title: Estimate a whole request
+order: 4
+---
+
+A provider adds tokens around messages, system prompts and tools. To include them, pass the same body you send to the API. The model is read from the body.
+
+<Example name="estimate-request" rust={['providers::estimate_messages', 'RequestEstimate']} />
+
+The result splits the total into text, images, audio and overhead. It is calibrated when the estimator was measured on that model with requests of the same shape. Content that cannot be counted from the body, such as an image URL, is an error that names its place.
+
+In Rust, turn on the `providers` feature of the crate.
+
+#### OpenAI requests
+
+Chat Completions and Responses bodies each have their own function.
+
+<Example name="openai-requests" rust={['providers::estimate_chat_completions', 'providers::estimate_responses']} />
+
+#### One user message
+
+When a request is a single user message, the model and the text are enough.
+
+<Example name="single-message" rust={['request_model', 'RequestModel::try_estimate_bytes']} />

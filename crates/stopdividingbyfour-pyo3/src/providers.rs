@@ -9,12 +9,16 @@ use crate::error::Result;
 #[pyclass(frozen, eq, hash, from_py_object)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct RequestEstimate {
+    /// Tokens for text.
     #[pyo3(get)]
     pub text: usize,
+    /// Tokens for images.
     #[pyo3(get)]
     pub image: usize,
+    /// Tokens for audio.
     #[pyo3(get)]
     pub audio: usize,
+    /// Tokens the provider adds around the content.
     #[pyo3(get)]
     pub overhead: usize,
     /// Whether the estimator was trained on provider counts of requests with this shape.
@@ -68,6 +72,8 @@ fn estimate(
 }
 
 /// The request estimates, with custom models added to the built-in ones.
+///
+/// A custom model takes precedence over a built-in one with the same ID.
 #[pyclass(frozen)]
 pub struct Estimator {
     estimator: providers::Estimator,

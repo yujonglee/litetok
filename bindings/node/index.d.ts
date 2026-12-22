@@ -2,10 +2,15 @@
 
 /** A supported audio token counter, looked up by spec name or model ID. */
 export declare class AudioCounter {
+  /** Looks up an audio counter by its spec name. */
   constructor(name: string)
+  /** Looks up an audio counter by its spec name. Same as new AudioCounter(name). */
   static fromName(name: string): AudioCounter
+  /** Looks up an audio counter by provider model ID. */
   static fromModel(model: string): AudioCounter
+  /** The spec name. */
   get name(): string
+  /** Tokens for `durationMs` milliseconds of audio. */
   count(durationMs: number): number
 }
 
@@ -34,24 +39,39 @@ export declare class Estimator {
 
 /** A supported image token counter, looked up by spec name or model ID. */
 export declare class ImageCounter {
+  /** Looks up an image counter by its spec name. */
   constructor(name: string)
+  /** Looks up an image counter by its spec name. Same as new ImageCounter(name). */
   static fromName(name: string): ImageCounter
+  /** Looks up an image counter by provider model ID. */
   static fromModel(model: string): ImageCounter
+  /** The spec name. */
   get name(): string
+  /** Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high", and "auto" when left out. */
   count(width: number, height: number, detail?: string | undefined | null): number
+  /** Tokens for PNG, JPEG, WebP, or GIF data, with the size read from its header. `detail` is "auto", "low" or "high", and "auto" when left out. */
   countBytes(bytes: Uint8Array, detail?: string | undefined | null): number
 }
 
 /** A resolved multimodal model handle. */
 export declare class Model {
+  /** Looks up a model by provider model ID. */
   constructor(id: string)
+  /** Looks up a model by provider model ID. Same as new Model(id). */
   static fromId(id: string): Model
+  /** The model ID. */
   get id(): string
+  /** The text tokenizer, or `null` when the model has none. */
   get text(): TextTokenizer | null
+  /** The image counter, or `null` when the model has none. */
   get image(): ImageCounter | null
+  /** The audio counter, or `null` when the model has none. */
   get audio(): AudioCounter | null
+  /** Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high", and "auto" when left out. */
   countImage(width: number, height: number, detail?: string | undefined | null): number
+  /** Tokens for `durationMs` milliseconds of audio. */
   countAudio(durationMs: number): number
+  /** Tokens for PNG, JPEG, WebP, or GIF data, with the size read from its header. `detail` is "auto", "low" or "high", and "auto" when left out. */
   countImageBytes(bytes: Uint8Array, detail?: string | undefined | null): number
 }
 
@@ -97,6 +117,7 @@ export interface CustomModel {
    * value left out. May be left out when `id` is itself in `requestModels()`.
    */
   base?: string
+  /** The fixed tokens that differ from the base model. */
   framing?: Framing
 }
 
@@ -134,8 +155,11 @@ export declare function imageDimensions(bytes: Uint8Array): ImageDimensions
 
 /** Dimensions and format sniffed from an image header. */
 export interface ImageDimensions {
+  /** Width in pixels. */
   width: number
+  /** Height in pixels. */
   height: number
+  /** "png", "jpeg", "webp" or "gif". */
   format: string
 }
 
@@ -144,10 +168,15 @@ export declare function imageSpecs(): Array<string>
 
 /** Estimated input tokens of a provider request body. */
 export interface RequestEstimate {
+  /** Total input tokens. */
   total: number
+  /** Tokens for text. */
   text: number
+  /** Tokens for images. */
   image: number
+  /** Tokens for audio. */
   audio: number
+  /** Tokens the provider adds around the content. */
   overhead: number
   /** Whether the estimator was trained on provider counts of requests with this shape. */
   calibrated: boolean
@@ -202,5 +231,12 @@ export interface RegistryRequest {
   /** A version of the data, which never changes. The newest when left out. */
   version?: number
   /** Used in place of the global `fetch` with a timeout of 3 seconds. */
-  fetch?: (url: string) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>
+  fetch?: (url: string) => Promise<{
+    /** Whether the request succeeded. */
+    ok: boolean
+    /** The HTTP status code. */
+    status: number
+    /** Reads the body. */
+    text(): Promise<string>
+  }>
 }

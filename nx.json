@@ -166,17 +166,20 @@
                 "scope:docs",
                 "scope:notebook",
                 "scope:ui",
+                "scope:reference",
                 "scope:bindings",
                 "type:data"
               ],
               "notDependOnProjectsWithTags": ["scope:training", "scope:bench", "type:bridge", "type:facade"]
             },
+            { "sourceTag": "scope:reference", "onlyDependOnProjectsWithTags": ["scope:reference", "scope:bindings"] },
             { "sourceTag": "scope:workspace", "onlyDependOnProjectsWithTags": ["scope:workspace", "scope:bindings"] },
             { "sourceTag": "type:data", "onlyDependOnProjectsWithTags": ["type:data"] },
             { "sourceTag": "type:core", "onlyDependOnProjectsWithTags": ["type:core", "type:data"] },
             { "sourceTag": "type:bridge", "onlyDependOnProjectsWithTags": ["type:core"] },
             { "sourceTag": "type:facade", "onlyDependOnProjectsWithTags": ["type:core", "type:bridge"] },
             { "sourceTag": "type:binding", "onlyDependOnProjectsWithTags": ["type:facade", "type:bridge"] },
+            { "sourceTag": "type:docgen", "onlyDependOnProjectsWithTags": ["type:docgen", "type:binding"] },
             { "sourceTag": "type:ui", "onlyDependOnProjectsWithTags": ["type:ui", "type:core"] },
             {
               "sourceTag": "type:app",

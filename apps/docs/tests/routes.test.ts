@@ -57,6 +57,24 @@ describe('docs Worker routes', () => {
     }
   });
 
+  it('serves the API landing page, with the guides and one page per language', async () => {
+    const page = async (path: string) => {
+      const res = await fetch(`${preview}${path}`);
+      expect(res.status).toBe(200);
+      return res.text();
+    };
+    const landing = await page('/api');
+    expect(landing).toContain('href="/api/python"');
+    expect(landing).toContain('href="/api/typescript"');
+    expect(landing).toContain('href="/api/python#TextTokenizer.count_estimate"');
+    expect(landing).toContain('id="count-text"');
+
+    expect(await page('/api/python')).toContain('href="/api/typescript#TextTokenizer.countEstimate"');
+    const typescript = await page('/api/typescript');
+    expect(typescript).toContain('href="/api/python#TextTokenizer.count_estimate"');
+    expect(typescript).toContain('twoslash-popup-container');
+  });
+
   it('serves a 1200x630 Open Graph PNG with edge caching', async () => {
     const res = await fetch(`${preview}/og.png`);
     expect(res.status).toBe(200);

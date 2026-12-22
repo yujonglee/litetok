@@ -7,6 +7,8 @@ declare namespace Cloudflare {
 declare const __NOTEBOOK_PROJECT__: {
   packageName: string;
   repository: string;
+  /** Whether docs.rs has the Rust reference. */
+  rustDocsLive: boolean;
   site: string;
 };
 
@@ -26,6 +28,11 @@ declare module '*.ts?samples' {
 declare module '*.ts?estimators' {
   const catalog: import('./lib/model-catalog').EstimatorCatalog;
   export default catalog;
+}
+
+declare module '*.ts?api' {
+  const api: import('./data/api').ApiDocs;
+  export default api;
 }
 
 declare module '*.ts?rules' {

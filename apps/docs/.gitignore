@@ -3,3 +3,4 @@ node_modules/
 .cloudflare/
 .wrangler/
 dist/
+data/rust-api.json

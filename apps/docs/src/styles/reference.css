@@ -1,0 +1,29 @@
+@reference "./notebook.css";
+
+@layer components {
+  html:has([data-slot="docs-content"]) { @apply scroll-pt-20; }
+  [data-slot="docs-content"] h1 { @apply font-heading text-3xl font-semibold tracking-tight sm:text-4xl; }
+  [data-slot="docs-content"] h2 { @apply mt-12 mb-4 font-heading text-2xl font-semibold tracking-tight; }
+  [data-slot="docs-content"] h3 { @apply font-mono text-lg font-semibold; }
+  [data-slot="docs-content"] h4 { @apply font-mono text-sm font-semibold; }
+  [data-slot="docs-content"] :is(p, li) { @apply max-w-[80ch] leading-relaxed; }
+  [data-slot="docs-content"] :is(p, li, td) a { @apply text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary; }
+  [data-slot="docs-content"] :not(pre) > code { @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] break-words; }
+  [data-slot="docs-content"] :is(h3, h4):target { @apply text-primary; }
+  [data-slot="docs-guide"] > * + * { @apply mt-4; }
+  [data-slot="docs-guide"] > :is(h3, h4) { @apply font-heading; }
+  [data-slot="docs-guide"] > h3 { @apply text-xl; }
+  [data-slot="docs-guide"] > h4 { @apply mt-8 text-base; }
+  [data-slot="docs-guide"] > ul { @apply list-disc pl-5; }
+  :is([data-slot="docs-sidebar"], [data-slot="docs-nav"]) a { @apply break-words text-muted-foreground hover:text-foreground aria-[current=page]:font-medium aria-[current=page]:text-primary; }
+
+  .twoslash-hover { @apply border-b border-dotted border-transparent; }
+  .twoslash:hover .twoslash-hover { @apply border-muted-foreground/60; }
+  .twoslash-popup-container {
+    @apply pointer-events-none invisible fixed z-30 flex max-h-72 max-w-[min(36rem,calc(100vw-1rem))] flex-col overflow-y-auto rounded-md border border-border bg-popover text-xs whitespace-pre-wrap shadow-md;
+  }
+  .twoslash-hover:hover > .twoslash-popup-container { @apply pointer-events-auto visible; }
+  .twoslash-popup-arrow { @apply hidden; }
+  .twoslash-popup-code { @apply block px-3 py-2; }
+  .twoslash-popup-docs { @apply border-t border-border px-3 py-2 font-sans text-muted-foreground; }
+}

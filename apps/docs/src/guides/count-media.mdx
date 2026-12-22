@@ -1,0 +1,16 @@
+---
+title: Count images and audio
+order: 3
+---
+
+Providers charge for an image by its size in pixels and for audio by its length, so neither needs the file itself. Look up a counter by model ID, or by the name of the rule it follows.
+
+The detail level of an image changes its count. When you leave it out, the default of the model applies.
+
+<Example name="count-media" rust={['ImageCounter::from_model', 'ImageCounter::count_dims', 'ImageDetail', 'AudioCounter::from_name', 'AudioCounter::count_ms']} />
+
+#### Count an image file
+
+With the bytes of a PNG, JPEG, WebP or GIF, the size is read from the header. The image is not decoded.
+
+<Example name="image-bytes" rust={['image_dimensions', 'Model::from_id', 'Model::count_image_bytes']} />

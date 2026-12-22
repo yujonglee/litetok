@@ -1,0 +1,21 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "@stopdividingbyfour/doc-typescript",
+  "projectType": "library",
+  "tags": ["scope:reference", "type:docgen", "lang:ts", "runtime:node", "release:private"],
+  "targets": {
+    "generate": {
+      "command": "node src/generate.ts",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": true,
+      "inputs": [
+        "production",
+        "jsRuntime",
+        "{workspaceRoot}/bindings/node/index.d.ts",
+        "{workspaceRoot}/bindings/node/package.json",
+        { "externalDependencies": ["typedoc", "typescript", "zod"] }
+      ],
+      "outputs": ["{projectRoot}/generated"]
+    }
+  }
+}
