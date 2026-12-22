@@ -1,0 +1,6 @@
+evidence = "documented"
+note = "No public tokenizer, and Amazon Bedrock's CountTokens API does not support it."
+
+[[mapping]]
+reference = "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html"
+models = ["amazon.nova-2-lite-v1:0"]

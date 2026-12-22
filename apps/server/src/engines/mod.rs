@@ -1,22 +1,25 @@
+pub mod api;
 pub mod estimate;
 pub mod hf;
 pub mod tiktoken;
 
+use axum::body::Bytes;
 use serde::{Deserialize, Serialize};
 use stopdividingbyfour::{
     providers::{Error as ProviderError, ProviderRequest},
     ContentPart, Countable, Flattened, Item, Model, Request, TextTokenizer,
 };
-use stopdividingbyfour_registry::{LabelSource, ModelCatalog, ModelId};
+use stopdividingbyfour_registry::{CountProvider, LabelSource, ModelCatalog, ModelId};
 use strum::{EnumString, IntoStaticStr};
 use tokio::{sync::OwnedSemaphorePermit, task::spawn_blocking};
 
 use self::{
+    api::ApiCounter,
     estimate::EstimateCounter,
     hf::{HfCache, HfCounter, HfPin},
     tiktoken::TiktokenCounter,
 };
-use crate::{error::ApiError, App};
+use crate::{error::ApiError, upstream::AnthropicHeaders, App};
 
 const INLINE_ESTIMATE_BYTES: usize = 64 * 1024;
 
@@ -47,6 +50,8 @@ pub enum EngineKind {
     Estimate,
     Tiktoken,
     HuggingFace,
+    /// The provider's counting endpoint.
+    Api,
 }
 
 pub enum Selector<'a> {
@@ -94,6 +99,13 @@ pub struct CountResult {
     pub mode: ResolvedMode,
     pub engine: EngineKind,
     pub count: usize,
+}
+
+/// A parsed provider request with what is needed to forward it.
+pub struct ProviderBody<B> {
+    pub body: B,
+    pub raw: Bytes,
+    pub headers: AnthropicHeaders,
 }
 
 enum ExactSource<'a> {
@@ -153,6 +165,16 @@ pub async fn resolve_counter(
     Err(ApiError::Unsupported)
 }
 
+/// Whether [`resolve_counter`] has a tokenizer or estimator for a model.
+fn has_local_counter(catalog: &ModelCatalog, model: &str) -> bool {
+    let Some((id, sources)) = ModelId::new(model).and_then(|id| catalog.resolve_target(id)) else {
+        return false;
+    };
+    let name = id.as_str();
+    select_exact_source(catalog, name, catalog.get(name), sources).is_some()
+        || EstimateCounter::resolve(TextTokenizer::from_name(name).ok(), Some(model)).is_some()
+}
+
 fn select_exact_source<'a>(
     catalog: &'a ModelCatalog,
     name: &str,
@@ -184,13 +206,33 @@ fn exact_from_sources(sources: &[LabelSource]) -> Option<ExactSource<'_>> {
 /// Counts a provider body, including its images, with the model it names.
 pub async fn count_provider_request<B>(
     app: &App,
-    body: B,
+    provider: CountProvider,
+    ProviderBody { body, raw, headers }: ProviderBody<B>,
     mode: Mode,
-    permit: OwnedSemaphorePermit,
+    mut permit: OwnedSemaphorePermit,
 ) -> Result<CountResult, ApiError>
 where
     B: TryInto<ProviderRequest, Error = ProviderError>,
 {
+    #[derive(Deserialize)]
+    struct Named {
+        model: String,
+    }
+
+    // The provider can count content that a local counter must reject, so it comes first.
+    if app.count_api_fallback {
+        let Named { model } = serde_json::from_slice(&raw).map_err(|_| ApiError::Internal)?;
+        if app
+            .catalog
+            .count_api(&model)
+            .is_some_and(|api| api.provider == provider)
+        {
+            permit = match ApiCounter::resolve(app, &model, mode, permit) {
+                Ok(counter) => return counter.count_body(&raw, headers).await,
+                Err(permit) => permit,
+            };
+        }
+    }
     let request = body.try_into().map_err(|err| match err {
         ProviderError::Unsupported { .. } => ApiError::UnsupportedContent(err.to_string().into()),
         _ => ApiError::Internal,

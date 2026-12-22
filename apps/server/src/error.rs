@@ -21,6 +21,8 @@ pub enum ApiError {
     Unknown,
     Unsupported,
     Unavailable,
+    ProviderUnavailable,
+    Uncalibrated,
     Busy,
     Timeout,
     Internal,
@@ -68,6 +70,18 @@ impl ApiError {
                 "api_error",
                 "tokenizer_unavailable",
                 Cow::Borrowed("could not load tokenizer"),
+            ),
+            Self::ProviderUnavailable => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "api_error",
+                "provider_unavailable",
+                Cow::Borrowed("the provider could not count the request"),
+            ),
+            Self::Uncalibrated => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "invalid_request_error",
+                "framing_unknown",
+                Cow::Borrowed("text alone cannot be counted for this model, only messages"),
             ),
             Self::Busy => (
                 StatusCode::SERVICE_UNAVAILABLE,

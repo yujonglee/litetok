@@ -1,0 +1,249 @@
+mod common;
+
+use std::{
+    fs,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use axum::{
+    http::{HeaderMap, StatusCode},
+    routing::post,
+    Json, Router,
+};
+use common::{post_json, request};
+use rstest::{fixture, rstest};
+use serde_json::{json, Value};
+use stopdividingbyfour_registry::ModelCatalog;
+use stopdividingbyfour_server::{router, App, HfCache, UpstreamConfig};
+use tempfile::TempDir;
+use tokio::net::TcpListener;
+
+type Requests = Arc<Mutex<Vec<(HeaderMap, Value)>>>;
+
+const FAMILY: &str = r#"
+evidence = "documented"
+
+[[mapping]]
+reference = "https://example.com"
+models = ["gpt-api", "claude-api", "uncalibrated", "unsupported"]
+
+[[count_api]]
+provider = "openai"
+reference = "https://example.com"
+models = ["gpt-api", "uncalibrated"]
+
+[count_api.framing]
+gpt-api = 7
+
+[[count_api]]
+provider = "anthropic"
+reference = "https://example.com"
+models = ["claude-api"]
+
+[count_api.framing]
+claude-api = 8
+"#;
+
+struct Server {
+    app: Router,
+    requests: Requests,
+    _dir: TempDir,
+}
+
+impl Server {
+    fn bodies(&self) -> Vec<Value> {
+        let requests = self.requests.lock().unwrap();
+        requests.iter().map(|(_, body)| body.clone()).collect()
+    }
+}
+
+async fn start(fallback: bool, status: StatusCode, reply: Value) -> Server {
+    let requests = Requests::default();
+    let log = requests.clone();
+    let count = post(
+        move |headers: HeaderMap, Json(body): Json<Value>| async move {
+            log.lock().unwrap().push((headers, body));
+            (status, Json(reply))
+        },
+    );
+    let upstream = Router::new()
+        .route("/v1/responses/input_tokens", count.clone())
+        .route("/v1/messages/count_tokens", count);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, upstream).await });
+
+    let dir = tempfile::tempdir().unwrap();
+    let kind = dir.path().join("families/unknown");
+    fs::create_dir_all(&kind).unwrap();
+    fs::write(kind.join("api-only.toml"), FAMILY).unwrap();
+    for name in ["bpe/o200k_base.toml", "unknown/claude-4.7-5.x.toml"] {
+        let target = dir.path().join("families").join(name);
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::copy(ModelCatalog::bundled_dir().join(name), target).unwrap();
+    }
+    let config = |api_key: &str| UpstreamConfig {
+        base_url: base_url.clone(),
+        api_key: api_key.into(),
+        anthropic_version: None,
+    };
+    let app = App::new(
+        ModelCatalog::read(&dir.path().join("families")).unwrap(),
+        HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2),
+        1,
+        2 * 1024 * 1024,
+        Duration::from_secs(30),
+        Some(config("openai-key")),
+        Some(config("anthropic-key")),
+    );
+    Server {
+        app: router(Arc::new(app.with_count_api_fallback(fallback))),
+        requests,
+        _dir: dir,
+    }
+}
+
+#[fixture]
+async fn server() -> Server {
+    start(true, StatusCode::OK, json!({"input_tokens": 20})).await
+}
+
+#[rstest]
+#[case::one_text("gpt-api", json!({"text": "hi"}), 13, 1)]
+#[case::each_text_is_its_own_request("claude-api", json!({"texts": ["hi", "", "yo"]}), 24, 2)]
+#[case::messages_keep_framing("claude-api", json!({"messages": [{"role": "user", "content": "hi"}]}), 20, 1)]
+#[case::messages_need_no_framing("uncalibrated", json!({"messages": [{"role": "user", "content": "hi"}]}), 20, 1)]
+#[tokio::test]
+async fn native_requests_fall_back_to_the_provider(
+    #[future(awt)] server: Server,
+    #[case] model: &str,
+    #[case] mut body: Value,
+    #[case] count: usize,
+    #[case] requests: usize,
+) {
+    body["model"] = model.into();
+    let (status, body) = request(&server.app, body).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        json!({"tokenizer": "api-only", "mode": "estimate", "engine": "api", "count": count})
+    );
+    assert_eq!(server.bodies().len(), requests);
+}
+
+#[rstest]
+#[case::local_tokenizer(json!({"model": "gpt-4o", "text": "hi"}), StatusCode::OK)]
+#[case::local_estimator(json!({"model": "claude-sonnet-5-5", "text": "hi"}), StatusCode::OK)]
+#[case::exact_mode(json!({"model": "gpt-api", "mode": "exact", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::estimate_mode(json!({"model": "gpt-api", "mode": "estimate", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::no_framing(json!({"model": "uncalibrated", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::too_many_texts(json!({"model": "gpt-api", "texts": vec!["hi"; 33]}), StatusCode::BAD_REQUEST)]
+#[case::named_message(json!({"model": "gpt-api", "messages": [{"role": "user", "name": "a", "content": "hi"}]}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::known_but_unsupported(json!({"model": "unsupported", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::unknown(json!({"model": "no-such-model", "text": "hi"}), StatusCode::NOT_FOUND)]
+#[tokio::test]
+async fn other_requests_never_reach_the_provider(
+    #[future(awt)] server: Server,
+    #[case] body: Value,
+    #[case] expected: StatusCode,
+) {
+    let (status, _) = request(&server.app, body).await;
+    assert_eq!(status, expected);
+    assert!(server.bodies().is_empty());
+}
+
+#[tokio::test]
+async fn nothing_is_sent_unless_the_fallback_is_enabled() {
+    let server = start(false, StatusCode::OK, json!({"input_tokens": 20})).await;
+    let (status, _) = request(&server.app, json!({"model": "gpt-api", "text": "hi"})).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let body = json!({"model": "gpt-api", "input": "hi"});
+    let (status, _, _) = post_json(&server.app, "/v1/responses/input_tokens", body, &[]).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(server.bodies().is_empty());
+}
+
+#[rstest]
+#[tokio::test]
+async fn provider_bodies_are_forwarded_without_generation_fields(#[future(awt)] server: Server) {
+    let image =
+        json!({"type": "image", "source": {"type": "url", "url": "https://example.com/a.png"}});
+    let counted = json!({
+        "model": "claude-api",
+        "messages": [{"role": "user", "content": [image]}],
+        "tool_choice": {"type": "auto"},
+    });
+    let mut body = counted.clone();
+    body["max_tokens"] = 1024.into();
+    body["stream"] = true.into();
+    let headers = [("anthropic-version", "2024-01-01"), ("anthropic-beta", "b")];
+    let (status, reply_headers, reply) =
+        post_json(&server.app, "/v1/messages/count_tokens", body, &headers).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(reply, json!({"input_tokens": 20}));
+    assert_eq!(reply_headers["x-token-count-engine"], "api");
+    let requests = server.requests.lock().unwrap();
+    let (sent, body) = &requests[0];
+    assert_eq!(*body, counted);
+    assert_eq!(sent["x-api-key"], "anthropic-key");
+    assert_eq!(sent["anthropic-version"], "2024-01-01");
+    assert_eq!(sent["anthropic-beta"], "b");
+}
+
+#[rstest]
+#[tokio::test]
+async fn a_body_in_another_providers_format_is_not_forwarded(#[future(awt)] server: Server) {
+    let body = json!({"model": "claude-api", "input": "hi"});
+    let (status, _, _) = post_json(&server.app, "/v1/responses/input_tokens", body, &[]).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(server.bodies().is_empty());
+}
+
+#[rstest]
+#[tokio::test]
+async fn leading_system_messages_become_the_anthropic_system_prompt(#[future(awt)] server: Server) {
+    let messages = json!([{"role": "system", "content": "s"}, {"role": "user", "content": "hi"}]);
+    let (status, _) = request(
+        &server.app,
+        json!({"model": "claude-api", "messages": messages}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        server.bodies(),
+        [json!({
+            "model": "claude-api",
+            "system": [{"type": "text", "text": "s"}],
+            "messages": [{"role": "user", "content": "hi"}],
+        })]
+    );
+}
+
+#[rstest]
+#[case::rejected(
+    StatusCode::BAD_REQUEST,
+    StatusCode::BAD_REQUEST,
+    "the provider rejected the request: why"
+)]
+#[case::bad_key(
+    StatusCode::UNAUTHORIZED,
+    StatusCode::SERVICE_UNAVAILABLE,
+    "the provider could not count the request"
+)]
+#[case::rate_limited(
+    StatusCode::TOO_MANY_REQUESTS,
+    StatusCode::SERVICE_UNAVAILABLE,
+    "the provider could not count the request"
+)]
+#[tokio::test]
+async fn only_errors_about_the_request_are_passed_on(
+    #[case] upstream: StatusCode,
+    #[case] expected: StatusCode,
+    #[case] message: &str,
+) {
+    let server = start(true, upstream, json!({"error": {"message": "why"}})).await;
+    let (status, body) = request(&server.app, json!({"model": "gpt-api", "text": "hi"})).await;
+    assert_eq!(status, expected);
+    assert_eq!(body, json!({"error": message}));
+}

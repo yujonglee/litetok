@@ -30,4 +30,4 @@ pub use id::{AudioSpecId, EstimatorId, ImageSpecId, Modality, ModelId, Tokenizer
 pub use media::{AudioCatalog, AudioCatalogEntry, ImageCatalog, ImageCatalogEntry};
 pub use media::{AudioFormula, ImageFormula, PatchLimits};
 #[cfg(feature = "catalog")]
-pub use models::{CatalogEntry, LabelSource, ModelCatalog};
+pub use models::{CatalogEntry, CountApi, CountProvider, CountSupport, LabelSource, ModelCatalog};

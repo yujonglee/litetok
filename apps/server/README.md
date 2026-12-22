@@ -48,11 +48,22 @@ Returns `{"status":"ok"}`.
 
 When `OPENAI_API_KEY` is set, the router also registers `POST /v1/passthrough/responses/input_tokens`, forwarding raw JSON requests to `OPENAI_BASE_URL` (default `https://api.openai.com`). When `ANTHROPIC_API_KEY` is set, it also registers `POST /v1/passthrough/messages/count_tokens`, forwarding raw JSON requests to `ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`) with `ANTHROPIC_VERSION` (default `2023-06-01`, or the caller's `anthropic-version` header). Unconfigured passthrough routes are not registered.
 
+### Provider counting fallback
+
+With `COUNT_API_FALLBACK=true`, a model that has no local tokenizer or estimator is counted by its provider. **This sends the request's text to OpenAI or Anthropic.** It is off by default, and needs that provider's API key.
+
+It applies to `auto` mode on all three counting endpoints, for models listed under [`[[count_api]]`](../../crates/stopdividingbyfour-registry/families/README.md#provider-counting) in the catalog. `exact` and `estimate` never send anything. The response has the engine `api` and the mode `estimate`.
+
+- **Provider endpoints** forward the body, without fields such as `max_tokens` that only affect the reply. The model must belong to the endpoint's provider.
+- **`/count` with `messages`** sends one request. Messages with a `name` return `422`.
+- **`/count` with `text` or `texts`** sends one request per text, 32 at most, and subtracts the model's framing. A model without a measured framing returns `422`.
+
 ## Engines
 
 - **`estimate`** (`stopdividingbyfour`): Compiled linear-regression estimator; works for all compiled tokenizers including closed models. Small payloads run inline without spawning a blocking task.
 - **`tiktoken`** (`tiktoken-rs`): Exact BPE for `o200k_base`, `o200k_harmony`, `cl100k_base`, `p50k_base`, `p50k_edit`, `r50k_base`, and `gpt2`.
 - **`huggingface`** (`tokenizers`): Exact tokenization from pinned Hugging Face `tokenizer.json` files loaded on demand with SHA-256 verification and mirror fallback. Literal special-token strings count as text; padding, truncation, and chat templates are disabled.
+- **`api`**: The provider's counting endpoint, only with the [fallback](#provider-counting-fallback) on.
 
 ## Cache and configuration
 
@@ -67,6 +78,7 @@ Concurrent requests for one digest share a single load. Parsed tokenizers expire
 - `MAX_CONCURRENT_LOADS` defaults to `2`.
 - `BODY_LIMIT_BYTES` defaults to `2097152` (2 MiB).
 - `BODY_TIMEOUT_SECS` defaults to `30`.
+- `COUNT_API_FALLBACK` defaults to `false`.
 
 ## Container
 

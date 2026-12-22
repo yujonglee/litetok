@@ -21,6 +21,7 @@ pub struct Config {
     pub body_timeout: Duration,
     pub openai_upstream: Option<UpstreamConfig>,
     pub anthropic_upstream: Option<UpstreamConfig>,
+    pub count_api_fallback: bool,
 }
 
 #[derive(Deserialize)]
@@ -51,6 +52,8 @@ struct EnvConfig {
     anthropic_base_url: String,
     #[serde(default = "default_anthropic_version")]
     anthropic_version: String,
+    #[serde(default)]
+    count_api_fallback: bool,
 }
 
 fn default_bind_addr() -> String {
@@ -130,6 +133,7 @@ impl Config {
             body_timeout: Duration::from_secs(env.body_timeout_secs),
             openai_upstream,
             anthropic_upstream,
+            count_api_fallback: env.count_api_fallback,
         })
     }
 }
