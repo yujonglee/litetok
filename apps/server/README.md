@@ -86,13 +86,21 @@ mise exec -- pnpm nx run @stopdividingbyfour/server-worker:deploy
 
 [`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker.
 
+While the container starts, HTTP requests wait up to 25 seconds and then get a `503` with `Retry-After`. The startup continues for the next request. A container that is still unhealthy after 60 seconds is stopped, and the next request starts a new one. The Worker logs each startup with its duration and image, and each failure with its reason.
+
 Call it from another Worker in the same account by adding a service binding to that Worker's `cloudflare.config.ts`:
 
 ```ts
 env: { TOKENIZER: bindings.worker({ worker: 'stopdividingbyfour-server' }) }
 ```
 
-The URL's host is ignored:
+The binding has a typed RPC method for exact counts. Its types are in [`packages/tokenizer-contract`](../../packages/tokenizer-contract/src/index.ts):
+
+```ts
+const result = await env.TOKENIZER.countExact({ model: 'Qwen/Qwen3-8B', text }, { startupWaitMs: 2000 });
+```
+
+It also serves the HTTP API. The URL's host is ignored:
 
 ```ts
 const response = await env.TOKENIZER.fetch('http://tokenizer/count', {

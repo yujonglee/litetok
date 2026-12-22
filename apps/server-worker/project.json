@@ -10,6 +10,7 @@
       "cache": false,
       "inputs": [
         "production",
+        "^production",
         "jsRuntime",
         { "input": "production", "projects": "stopdividingbyfour-server" },
         { "input": "production", "projects": "stopdividingbyfour-server", "dependencies": true },
@@ -21,7 +22,7 @@
     },
     "typecheck": {
       "dependsOn": ["cf-types"],
-      "inputs": ["default", "jsRuntime", { "externalDependencies": ["typescript"] }, { "dependentTasksOutputFiles": "**/*" }]
+      "inputs": ["default", "^production", "jsRuntime", { "externalDependencies": ["typescript"] }, { "dependentTasksOutputFiles": "**/*" }]
     },
     "dev": {
       "command": "cf dev",

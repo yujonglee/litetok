@@ -1,0 +1,6 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "@stopdividingbyfour/managed-container",
+  "projectType": "library",
+  "tags": ["scope:server", "type:core", "lang:ts", "runtime:isomorphic", "release:private"]
+}

@@ -17,6 +17,12 @@
     },
     {
       "path": "./packages/notebook-react"
+    },
+    {
+      "path": "./packages/managed-container"
+    },
+    {
+      "path": "./packages/tokenizer-contract"
     }
   ]
 }

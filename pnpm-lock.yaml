@@ -405,6 +405,16 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))
 
   apps/server-worker:
+    dependencies:
+      '@stopdividingbyfour/managed-container':
+        specifier: workspace:*
+        version: link:../../packages/managed-container
+      '@stopdividingbyfour/tokenizer-contract':
+        specifier: workspace:*
+        version: link:../../packages/tokenizer-contract
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@cloudflare/vite-plugin':
         specifier: 2.2.0
@@ -436,6 +446,18 @@ importers:
       tinybench:
         specifier: 6.2.5
         version: 6.2.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/managed-container:
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20261216.1
+        version: 5.20261216.1
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -553,6 +575,16 @@ importers:
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/tokenizer-contract:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

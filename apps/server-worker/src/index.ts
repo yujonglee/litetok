@@ -1,66 +1,71 @@
-import { DurableObject } from 'cloudflare:workers';
-import { drain } from './drain.ts';
-import { waitUntilHealthy } from './readiness.ts';
+import { ManagedContainer, type ContainerSpec } from '@stopdividingbyfour/managed-container';
+import type { ExactCountRequest, ExactCountResult, TokenizerService } from '@stopdividingbyfour/tokenizer-contract';
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
+import { countExact } from './exact-count.ts';
 
-const PORT = 3000;
-const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
-const DRAIN_TIMEOUT_MS = 30 * 1000;
-const PROBE_TIMEOUT_MS = 1000;
+const tokenizerServer: ContainerSpec = {
+  port: 3000,
+  healthPath: '/healthz',
+  start: (images) => ({
+    image: images.server!,
+    instance: 'basic',
+    // Tokenizers missing from the image are downloaded from Hugging Face.
+    enableInternet: true,
+    // Parsing several large tokenizers at once can exhaust the 1 GiB of a `basic` instance.
+    env: { MAX_CONCURRENT_LOADS: '1' },
+  }),
+  timeouts: {
+    idleMs: 10 * 60_000,
+    drainMs: 30_000,
+    // A new image may still have to be pulled.
+    startupMs: 60_000,
+    probeMs: 1000,
+    probeIntervalMs: 200,
+  },
+};
 
-export class TokenizerServer extends DurableObject {
-  #ready: Promise<void> | undefined;
+const HTTP_STARTUP_WAIT_MS = 25_000;
+
+const unavailable = {
+  starting: { error: 'server is starting', retryAfter: '1' },
+  failed: { error: 'server failed', retryAfter: '5' },
+};
+
+function unavailableResponse(state: keyof typeof unavailable): Response {
+  const { error, retryAfter } = unavailable[state];
+  return Response.json({ error }, { status: 503, headers: { 'Retry-After': retryAfter } });
+}
+
+export class TokenizerServer extends DurableObject implements TokenizerService {
+  readonly #server = new ManagedContainer(this.ctx, tokenizerServer);
 
   override async fetch(request: Request): Promise<Response> {
-    const container = this.ctx.container;
-    if (!container) throw new Error('TokenizerServer has no container configured');
-
-    if (!container.running) this.#ready = undefined;
-    this.#ready ??= this.#start(container);
-    try {
-      await this.#ready;
-    } catch (error) {
-      this.#ready = undefined;
-      console.error(error);
-      return Response.json({ error: 'server is starting' }, { status: 503, headers: { 'Retry-After': '5' } });
-    }
-
-    const url = new URL(request.url);
-    url.protocol = 'http:';
-    url.host = 'container';
-    return container.getTcpPort(PORT).fetch(new Request(url, request));
+    const state = await this.#server.ready(HTTP_STARTUP_WAIT_MS);
+    if (state !== 'ready') return unavailableResponse(state);
+    return (await this.#server.fetch(request)) ?? unavailableResponse('failed');
   }
 
-  async #start(container: Container): Promise<void> {
-    // Deploys leave the running container on its old image. The image is empty while it is still starting.
-    const running = await container.inspect();
-    if (running?.image && running.image !== container.images.server) {
-      await drain(container, scheduler.wait(DRAIN_TIMEOUT_MS));
-    }
-
-    if (!container.running) {
-      container.start({
-        image: container.images.server!,
-        instance: 'basic',
-        // Tokenizers missing from the image are downloaded from Hugging Face.
-        enableInternet: true,
-        // Parsing several large tokenizers at once can exhaust the 1 GiB of a `basic` instance.
-        env: { MAX_CONCURRENT_LOADS: '1' },
-      });
-    }
-    await container.setInactivityTimeout(IDLE_TIMEOUT_MS);
-    const port = container.getTcpPort(PORT);
-    await waitUntilHealthy(
-      () => port.fetch('http://container/healthz', { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) }),
-      {
-        attempts: 100,
-        wait: () => scheduler.wait(200),
-      },
-    );
+  async countExact(
+    request: ExactCountRequest,
+    { startupWaitMs }: { startupWaitMs: number },
+  ): Promise<ExactCountResult> {
+    const state = await this.#server.ready(startupWaitMs);
+    if (state !== 'ready') return { status: state };
+    return countExact(this.#server, request);
   }
 }
 
-export default {
-  fetch(request, _env, ctx) {
-    return ctx.exports.TokenizerServer.getByName('primary').fetch(request);
-  },
-} satisfies ExportedHandler;
+/** Private: other Workers reach the server's HTTP API with `fetch`, or use the typed RPC methods. */
+export default class Tokenizer extends WorkerEntrypoint implements TokenizerService {
+  get #server() {
+    return this.ctx.exports.TokenizerServer.getByName('primary');
+  }
+
+  override fetch(request: Request): Promise<Response> {
+    return this.#server.fetch(request);
+  }
+
+  countExact(request: ExactCountRequest, options: { startupWaitMs: number }): Promise<ExactCountResult> {
+    return this.#server.countExact(request, options);
+  }
+}

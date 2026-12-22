@@ -1,0 +1,6 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "@stopdividingbyfour/tokenizer-contract",
+  "projectType": "library",
+  "tags": ["scope:server", "type:data", "lang:ts", "runtime:isomorphic", "release:private"]
+}

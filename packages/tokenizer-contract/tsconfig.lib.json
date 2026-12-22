@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "allowImportingTsExtensions": true,
+    "types": [],
+    "rootDir": "src",
+    "outDir": "out-tsc/lib",
+    "tsBuildInfoFile": "out-tsc/lib/tsconfig.tsbuildinfo"
+  },
+  "include": ["src/**/*.ts"]
+}
