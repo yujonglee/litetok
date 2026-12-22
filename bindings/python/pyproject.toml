@@ -19,6 +19,12 @@ dynamic = ["version"]
 module-name = "stopdividingbyfour._stopdividingbyfour"
 python-source = "."
 
+[tool.pytest.ini_options]
+# The default mode puts this directory on sys.path, which would shadow an installed wheel.
+addopts = ["--import-mode=importlib"]
+empty_parameter_set_mark = "fail_at_collect"
+
 [dependency-groups]
-bench = ["pytest>=8", "pytest-codspeed>=4.3.0"]
+test = ["pytest>=8"]
+bench = [{ include-group = "test" }, "pytest-codspeed>=4.3.0"]
 typecheck = ["mypy==2.4.1"]
