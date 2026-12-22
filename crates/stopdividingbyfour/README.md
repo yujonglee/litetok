@@ -84,7 +84,9 @@ defaults to one frame per second and includes the soundtrack once. For silent vi
 separately counted audio, use `.with_audio(false)`. The sampling rate accepts 0.001 to 24 FPS
 in steps of 0.001.
 
-These estimates use the model's per-frame budget and about five tokens per timestamp.
+Pass the effective FPS after capping it at the source frame rate. If the provider redirects
+a retired model ID, use the model that processes the clip. These estimates use the model's
+per-frame budget and about five tokens per timestamp.
 Long clips and subsecond timestamps can cost more. Auto routing, agentic sampling and
 transcripts require information beyond the clip duration.
 [Google's video processing guide](https://ai.google.dev/gemini-api/docs/video-understanding)
@@ -98,9 +100,11 @@ Partial frames and fractional audio tokens round up independently.
 | 2.0 / 2.5 | 258 | 66 | 258 | 258 | 32 |
 | 3 / 4 | 70 | 70 | 70 | 280 | 25 |
 
-Frame budgets exclude the timestamp allowance. See Google's
-[model-specific frame and timestamp rules](https://docs.cloud.google.com/gemini/platform/models/capabilities/video-understanding)
-and [media resolution table](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts).
+Frame budgets exclude the timestamp allowance. For Gemini 2.x the counter follows the
+[Google Cloud video guide](https://docs.cloud.google.com/gemini/platform/models/capabilities/video-understanding).
+The [Gemini API resolution table](https://aistudio.google.com/docs/media-resolution?generate-content=true#token-counts)
+lists two fewer tokens per frame for 2.5 (256 or 64). The counter uses the resolution
+table for Gemini 3 and 4, including the audio rate.
 
 ## Provider request bodies
 

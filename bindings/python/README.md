@@ -51,7 +51,9 @@ Pass the duration in milliseconds after clipping. Static sampling defaults to on
 second and includes the soundtrack once. For silent video or separately counted audio, set
 `include_audio` to `False`. The sampling rate accepts 0.001 to 24 FPS in steps of 0.001.
 
-These estimates use the model's per-frame budget and about five tokens per timestamp.
+Pass the effective FPS after capping it at the source frame rate. If the provider redirects
+a retired model ID, use the model that processes the clip. These estimates use the model's
+per-frame budget and about five tokens per timestamp.
 Long clips and subsecond timestamps can cost more. Auto routing, agentic sampling and
 transcripts require information beyond the clip duration.
 [Google's video processing guide](https://ai.google.dev/gemini-api/docs/video-understanding)
