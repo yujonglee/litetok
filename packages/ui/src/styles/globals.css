@@ -47,38 +47,38 @@
   --radius-4xl: calc(var(--radius) * 3.5);
 }
 
-/* All colors are IBM Carbon palette steps: https://carbondesignsystem.com/elements/color/overview/ */
+/* All colors are Flexoki palette steps: https://stephango.com/flexoki#extended-palette */
 :root {
   color-scheme: light;
 
-  --background: #f4f4f4;
-  --card: #ffffff;
-  --popover: #ffffff;
-  --muted: #e8e8e8;
+  --background: #f2f0e5;
+  --card: #fffcf0;
+  --popover: #fffcf0;
+  --muted: #e6e4d9;
 
-  --foreground: #161616;
-  --muted-foreground: #525252;
-  --primary-foreground: #ffffff;
+  --foreground: #100f0f;
+  --muted-foreground: #575653;
+  --primary-foreground: #fffcf0;
 
-  --border: #e0e0e0;
-  --input: #8d8d8d;
+  --border: #dad8ce;
+  --input: #878580;
 
-  --primary: #0f62fe;
-  --destructive: #da1e28;
-  --success: #198038;
-  --warning: #8e6a00;
+  --primary: #205ea6;
+  --destructive: #af3029;
+  --success: #536907;
+  --warning: #664d01;
 
-  --chart-2: #007d79;
-  --chart-3: #ba4e00;
-  --chart-4: #9f1853;
-  --chart-5: #b28600;
+  --chart-2: #3d4c07;
+  --chart-3: #bc5215;
+  --chart-4: #87285e;
+  --chart-5: #ad8301;
 
-  --code-string: #0e6027;
-  --code-constant: #8a3800;
-  --code-function: #6929c4;
-  --code-type: #00539a;
-  --code-property: #343a3f;
-  --code-special: #9f1853;
+  --code-string: #1c6c66;
+  --code-constant: #9d4310;
+  --code-function: #5e409d;
+  --code-type: #536907;
+  --code-property: #403e3c;
+  --code-special: #a02f6f;
 
   --radius: 0.5rem;
 }
@@ -86,34 +86,34 @@
 .dark {
   color-scheme: dark;
 
-  --background: #161616;
-  --card: #262626;
-  --popover: #262626;
-  --muted: #393939;
+  --background: #100f0f;
+  --card: #1c1b1a;
+  --popover: #1c1b1a;
+  --muted: #282726;
 
-  --foreground: #f4f4f4;
-  --muted-foreground: #c6c6c6;
-  --primary-foreground: #161616;
+  --foreground: #cecdc3;
+  --muted-foreground: #9f9d96;
+  --primary-foreground: #100f0f;
 
-  --border: #525252;
-  --input: #8d8d8d;
+  --border: #403e3c;
+  --input: #6f6e69;
 
-  --primary: #78a9ff;
-  --destructive: #ff8389;
-  --success: #42be65;
-  --warning: #f1c21b;
+  --primary: #66a0c8;
+  --destructive: #e8705f;
+  --success: #a0af54;
+  --warning: #d0a215;
 
-  --chart-2: #3ddbd9;
-  --chart-3: #ff832b;
-  --chart-4: #ff7eb6;
-  --chart-5: #f1c21b;
+  --chart-2: #bec97e;
+  --chart-3: #ec8b49;
+  --chart-4: #ce5d97;
+  --chart-5: #d0a215;
 
-  --code-string: #6fdc8c;
-  --code-constant: #ffb784;
-  --code-function: #d4bbff;
-  --code-type: #82cfff;
-  --code-property: #c1c7cd;
-  --code-special: #ffafd2;
+  --code-string: #5abdac;
+  --code-constant: #ec8b49;
+  --code-function: #a699d0;
+  --code-type: #a0af54;
+  --code-property: #dad8ce;
+  --code-special: #e47da8;
 }
 
 /* Role names shadcn components and charts expect. Set the source token, not these. */

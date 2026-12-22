@@ -6,7 +6,7 @@
   - Text: `--foreground`, `--muted-foreground`, `--primary-foreground`.
   - Lines: `--border` (separators, frames), `--input` (form-control edges), `--ring` (focus; never use `primary` for focus).
   - Intent: `--primary`, `--destructive`, `--success`, `--warning`. Data: `--chart-1..5`, `--code-string..special`. Shape: `--radius`.
-  - All colors are steps of the IBM Carbon palette; take new ones from it. `docs/public/favicon.svg` and `docs/src/components/SocialCard.tsx` cannot read tokens and repeat them; update both with `--primary`. Keep `--chart-1..4` distinguishable under color blindness.
+  - All colors are steps of the Flexoki extended palette; take new ones from it. `docs/public/favicon.svg` and `docs/public/favicon-256.png` cannot read tokens and repeat `--primary`; update both with it. Keep text at 4.5:1 contrast on `--card` in both themes, and keep `--chart-1..4` distinguishable under color blindness.
   - Aliases that exist only for shadcn output (`--secondary`, `--accent`, `--*-foreground` for card/popover/secondary/accent) are declared once; do not use them in hand-written code.
   - Add a token only for a role none of these cover, with a value that differs from the existing tokens in at least one theme.
 - Diagrams compose `Diagram.*` parts and pick a `tone` and `size`; they never set font sizes or colors (`docs/src/lib/diagrams.test.ts`). For custom SVG inside a node, use `Diagram.Text` and `Diagram.toneVariants`.

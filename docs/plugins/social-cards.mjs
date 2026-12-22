@@ -1,14 +1,29 @@
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { render } from '@cf-wasm/og/node';
 import { createServer } from 'vite';
 
 const fontPath = import.meta.resolve('@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff');
+const themePath = fileURLToPath(import.meta.resolve('@stopdividingbyfour/ui/globals.css'));
+
+// The rasterizer cannot read CSS variables, so pass it the light theme values.
+async function lightColors() {
+  const light = (await readFile(themePath, 'utf8')).match(/^:root \{([^}]*)\}/m)?.[1] ?? '';
+  return Object.fromEntries(
+    ['card', 'foreground', 'muted-foreground', 'primary'].map((name) => {
+      const value = light.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))?.[1];
+      if (!value) throw new Error(`Missing hex color --${name} in ${themePath}`);
+      return [name, value];
+    }),
+  );
+}
 
 // Rasterizing a font on each cold request exceeds the Worker CPU limit. Compile
 // both backgrounds and the share caption alphabets into one indexed palette.
 async function artwork({ SocialCard, HeroGlyph, CaptionGlyph }) {
   const font = await readFile(new URL(fontPath));
+  const colors = await lightColors();
   const palette = new Map();
   async function raster(element, width, height, filterBytes = 0) {
     const { pixels } = await render(element, {
@@ -37,21 +52,21 @@ async function artwork({ SocialCard, HeroGlyph, CaptionGlyph }) {
   const heroGlyphHeight = 104;
   const glyphWidth = 22;
   const glyphHeight = 50;
-  const home = await raster(SocialCard(false), width, height, 1);
-  const shared = await raster(SocialCard(true), width, height, 1);
+  const home = await raster(SocialCard(false, colors), width, height, 1);
+  const shared = await raster(SocialCard(true, colors), width, height, 1);
 
   const heroGlyphs = {};
   for (const char of new Set('0123456789,~ tokens')) {
-    heroGlyphs[char] = await raster(HeroGlyph(char), heroGlyphWidth, heroGlyphHeight);
+    heroGlyphs[char] = await raster(HeroGlyph(char, colors), heroGlyphWidth, heroGlyphHeight);
   }
 
   const glyphs = {};
   for (const char of new Set('0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_./·:%,+() ')) {
-    glyphs[char] = await raster(CaptionGlyph(char), glyphWidth, glyphHeight);
+    glyphs[char] = await raster(CaptionGlyph(char, colors), glyphWidth, glyphHeight);
   }
 
   if (palette.size > 256) throw new Error(`Social cards exceed the PNG palette limit (${palette.size})`);
-  const colors = [...palette.values()].flatMap(({ rgb }) => rgb);
+  const plte = [...palette.values()].flatMap(({ rgb }) => rgb);
   return {
     width,
     height,
@@ -63,7 +78,7 @@ async function artwork({ SocialCard, HeroGlyph, CaptionGlyph }) {
     glyphWidth,
     glyphHeight,
     glyphs,
-    colors,
+    colors: plte,
   };
 }
 
@@ -75,6 +90,7 @@ export function socialCards() {
       if (!id.endsWith('.tsx?artwork')) return;
       const component = id.split('?')[0];
       this.addWatchFile(component);
+      this.addWatchFile(themePath);
       const vite = await createServer({
         configFile: false,
         server: { middlewareMode: true, watch: null, hmr: false, ws: false },
