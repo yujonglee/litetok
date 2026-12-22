@@ -76,8 +76,9 @@ impl<'a> ApiCounter<'a> {
             return Err(permit);
         }
         let target = || {
-            let api = app.catalog.count_api(model)?;
-            let (tokenizer, _) = app.catalog.resolve_target(ModelId::new(model)?)?;
+            let resolved = app.catalog.resolve_text(ModelId::new(model)?)?;
+            let api = resolved.api?;
+            let tokenizer = resolved.tokenizer.id();
             let upstream = match api.provider {
                 CountProvider::OpenAi => app.openai_upstream.as_ref(),
                 CountProvider::Anthropic => app.anthropic_upstream.as_ref(),

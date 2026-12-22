@@ -2,10 +2,11 @@ evidence = "measured"
 label_source = "microsoft/deberta-v3-base"
 text_counts_sha256 = "87acb2375c24e95091a8f94716cfcd5cb02c24ba473fa2132ae7cf8e3af0a6e2"
 
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "spm.model"
 sha256 = "c679fbf93643d19aab7ee10c0b99e460bdbc02fedf34b92b05af343b4af586fd"
 controls_sha256 = "b62d3c712c99cc0f06c43b5a1b5775a95289dab4e9105bb53269b1f371e3b29e"
 
-[variant.checkpoints]
+[source.checkpoints]
 "microsoft/deberta-v3-base" = "8ccc9b6f36199bec6961081d44eb72fb3f7353f3"

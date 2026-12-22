@@ -65,6 +65,11 @@ pub enum Error {
     #[error(transparent)]
     Eligibility(#[from] EligibilityError),
 
+    #[error("source discovery: {0}")]
+    Discovery(String),
+    #[error(transparent)]
+    Lock(#[from] toml::ser::Error),
+
     // Inputs.
     #[error(
         "set STOPDIVIDINGBYFOUR_CORPUS to a directory of JSONL files or s3://bucket/prefix, or restore the corpus at {}",

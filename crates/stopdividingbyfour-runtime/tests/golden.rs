@@ -96,7 +96,7 @@ fn golden_tokenizers(golden_fixture: GoldenFixture) {
     for tokenizer in TextTokenizer::all() {
         let path = golden_fixture
             .model_dir
-            .join(tokenizer.name())
+            .join(tokenizer.estimator().as_str())
             .join("generated/golden.toml");
         let (_, golden) = read(&path);
         assert_eq!(

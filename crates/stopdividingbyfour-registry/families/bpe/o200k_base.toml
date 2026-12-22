@@ -1,10 +1,10 @@
 evidence = "measured"
-label_source = "o200k_base"
 text_counts_sha256 = "34a1f640f1605520c8c753aa161748f7b5ce3543c988efba5fe238486b4f0342"
 note = "Harmony shares ordinary ranks with o200k_base and defines extra controls. No GPT-6 rule was verified."
 reference = "https://github.com/openai/gpt-oss/blob/main/gpt_oss/tokenizer.py"
 
-[[variant]]
+[[source]]
+kind = "tiktoken"
 encoding = "o200k_base"
 controls_sha256 = "47586cf60285780abea571ff0ae97148064f980b464609a2ccc9025bedd66cfb"
 reference = "https://github.com/openai/tiktoken/blob/main/tiktoken/model.py"
@@ -21,43 +21,15 @@ prefixes = [
     "o4-mini-",
 ]
 
-[[variant]]
+[[source]]
+kind = "tiktoken"
 encoding = "o200k_harmony"
 controls_sha256 = "47586cf60285780abea571ff0ae97148064f980b464609a2ccc9025bedd66cfb"
 reference = "https://github.com/openai/tiktoken/blob/main/tiktoken/model.py"
 prefixes = ["gpt-oss-"]
 
-[[variant]]
-file = "tokenizer.json"
-sha256 = "0614fe83cadab421296e664e1f48f4261fa8fef6e03e63bb75c20f38e37d07d3"
-controls_sha256 = "8a4ac9d8576f37007ba62a58dbaf7610c67d14df2e1179cbaf478ecb84ef4089"
-
-[variant.checkpoints]
-"openai/gpt-oss-120b" = "b5c939de8f754692c1647ca79fbf85e8c1e70f8a"
-"openai/gpt-oss-20b" = "6cee5e81ee83917806bbde320786a8fb61efebee"
-"openai/gpt-oss-safeguard-20b" = "8a11e17b25c973a24099d4016bf2e17dd7ec1574"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "9fb6333a7db8fe5da90728e741e4a3ee4ac2ae12c5dd4958cc6f31688787d3c2"
-controls_sha256 = "183ab52d3140bdfcc12f50bfff043756a675fe13b8c8121001edb1285839e891"
-
-[variant.checkpoints]
-"thinkingmachines/Inkling" = "828496eeae4c243ff1a22f7f28ff83694f2f7bc9"
-"thinkingmachines/Inkling-Small" = "8cc5877b44d343f88b92086aa1fb72897950f06a"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "382cc235b56c725945e149cc25f191da667c836655efd0857b004320e90e91ea"
-controls_sha256 = "f5faa8a106daee6b408e7b1e7eccd2fd3e19c0d2e0c668d91b1b59b02b315551"
-
-[variant.checkpoints]
-"microsoft/Phi-4-mini-instruct" = "cfbefacb99257ffa30c83adab238a50856ac3083"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "4c1b9f641d4f8b7247b8d5007dd3b6a9f6a87cb5123134fe0d326f14d10c0585"
-controls_sha256 = "f5faa8a106daee6b408e7b1e7eccd2fd3e19c0d2e0c668d91b1b59b02b315551"
-
-[variant.checkpoints]
-"microsoft/Phi-4-multimodal-instruct" = "93f923e1a7727d1c4f446756212d9d3e8fcc5d81"
+[estimator]
+id = "o200k_base"
+scope = "raw_text"
+train_on = "o200k_base"
+reuse = "matching_raw_counts"

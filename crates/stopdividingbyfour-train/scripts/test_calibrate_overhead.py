@@ -5,7 +5,8 @@ from calibrate_overhead import PROBES, add_overhead, measure, uncalibrated
 
 MANIFEST = """evidence = "documented"
 
-[[mapping]]
+[[source]]
+kind = 'provider'
 reference = "https://example.com"
 models = ["a", "b"]
 

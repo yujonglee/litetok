@@ -1,6 +1,8 @@
 //! Verified tokenizer files and raw-text encoding shared by training and serving.
 
 pub mod hf;
+pub mod hub;
+pub mod resolver;
 pub mod tiktoken;
 
 use std::{fs, io::Write, path::Path, time::Duration};
@@ -12,6 +14,12 @@ pub use tiktoken::{encoding as tiktoken, CoreBPE, Encoding};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("invalid Hugging Face repository or revision")]
+    InvalidCheckpoint,
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+    #[error("invalid tokenizer: {0}")]
+    Tokenizer(#[from] hf::Error),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("{url}: {source}")]

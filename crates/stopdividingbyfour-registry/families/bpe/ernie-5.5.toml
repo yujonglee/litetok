@@ -1,11 +1,3 @@
 evidence = "measured"
 label_source = "baidu/ERNIE-5.5-Flash-Preview"
 text_counts_sha256 = "80dd14881230600238e06512110a288d57440dfe66f530d6761244baa75cddb1"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "20e7c81f36fdfb90db664583fc6426d5c2ac6d6bcaf631c910941a8d8f30f2d9"
-controls_sha256 = "79b29aef7348d65a3f594c0ae7b54088ed9fefe74a1be64e16c4666e0125a477"
-
-[variant.checkpoints]
-"baidu/ERNIE-5.5-Flash-Preview" = "32b76b6af10728554292bfc0f53e5dbb827109b4"

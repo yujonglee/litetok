@@ -1,8 +1,9 @@
 evidence = "vocabulary"
 
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "vocab.json"
 git_blob = "0a39732b2d8be8e493cab3da68b68cc3e28221de"
 
-[variant.checkpoints]
+[source.checkpoints]
 "facebook/opt-125m" = "27dcfa74d334bc871f3234de431e71c6eeba5dd6"

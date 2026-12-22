@@ -7,7 +7,7 @@ Serves the request models of `crates/stopdividingbyfour-registry` to `Estimator.
 | `/v1/latest.json`    | the newest version               |
 | `/v1/<version>.json` | one version, which never changes |
 
-After changing a model ID or `[mapping.framing]`, write a new version and commit it. The tests fail until you do.
+After changing a model ID or `[source.framing]`, write a new version and commit it. The tests fail until you do.
 
 ```sh
 mise exec -- pnpm nx run @stopdividingbyfour/registry-worker:snapshot

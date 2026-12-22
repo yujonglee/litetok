@@ -4,10 +4,11 @@ text_counts_sha256 = "6e535600d682092238d716e3f7d057e7b2a9e9f1d741bb41f5a053e9c0
 note = "Only the compatibility export was measured. Qwen4 uses a separate chat renderer."
 reference = "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/README-tokenizer.md"
 
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "tokenizer-compat/tokenizer.json"
 sha256 = "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
 controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
 
-[variant.checkpoints]
+[source.checkpoints]
 "Qwen/Qwen4-35B-A3B" = "c93e56b88723044caa5fb44d752795e41f7a0cc8"

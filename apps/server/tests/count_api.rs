@@ -24,7 +24,8 @@ type Requests = Arc<Mutex<Vec<(HeaderMap, Value)>>>;
 const FAMILY: &str = r#"
 evidence = "documented"
 
-[[mapping]]
+[[source]]
+kind = 'provider'
 reference = "https://example.com"
 models = ["gpt-api", "claude-api", "uncalibrated", "unsupported"]
 

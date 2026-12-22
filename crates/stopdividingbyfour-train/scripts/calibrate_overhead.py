@@ -52,7 +52,7 @@ def measure(count_text):
 
 def uncalibrated(manifest):
     """The (provider, model) pairs that have no overhead in the file."""
-    mapped = {m for mapping in manifest.get("mapping", []) if "framing" in mapping for m in mapping["models"]}
+    mapped = {m for mapping in manifest.get("source", []) if "framing" in mapping for m in mapping["models"]}
     for api in manifest.get("count_api", []):
         for model in api["models"]:
             if model not in mapped and model not in api.get("single_message_overhead", {}):

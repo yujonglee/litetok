@@ -6,9 +6,7 @@ use std::{
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
 use strum::{IntoStaticStr, VariantArray};
 
-use crate::{
-    Error, EstimatorAssignment, EstimatorId, ModelId, Result, TokenizerFamily, TokenizerId,
-};
+use crate::{Error, ModelId, Result, TokenizerFamily, TokenizerId};
 
 /// The pinned inputs needed to reproduce the tokenizer's labels.
 #[derive(Debug, Deserialize, Serialize)]
@@ -287,17 +285,6 @@ impl Registry {
     }
 }
 
-impl EstimatorAssignment for Registry {
-    fn estimator(&self, tokenizer: TokenizerId<'_>) -> Option<EstimatorId<'_>> {
-        self.entries
-            .binary_search_by(|entry| entry.name.as_str().cmp(tokenizer.as_str()))
-            .ok()
-            .map(|i| &self.entries[i])
-            .filter(|entry| entry.request_model().is_none())
-            .map(|entry| EstimatorId(&entry.name))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use rstest::{fixture, rstest};
@@ -420,13 +407,14 @@ mod tests {
     #[case::raw_text("o200k_base", Some("o200k_base"))]
     #[case::request_model("claude-4.7-5.x", None)]
     #[case::missing("missing", None)]
-    fn estimator_assignment_maps_raw_text_tokenizers_by_identity(
-        bundled_registry: Registry,
+    fn estimator_assignment_uses_declared_raw_text_policy(
         #[case] tokenizer: &str,
         #[case] expected: Option<&str>,
     ) {
+        use crate::{EstimatorAssignment, EstimatorId, ModelCatalog};
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
         assert_eq!(
-            bundled_registry.estimator(TokenizerId::new(tokenizer).unwrap()),
+            catalog.estimator(TokenizerId::new(tokenizer).unwrap()),
             expected.map(|id| EstimatorId::new(id).unwrap())
         );
     }

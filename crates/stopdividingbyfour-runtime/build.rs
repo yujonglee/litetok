@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use stopdividingbyfour_core::FEATURE_NAMES;
 use stopdividingbyfour_registry::{
-    AudioCatalog, AudioFormula, Framing, ImageCatalog, ImageFormula, ModelCatalog, ModelResolver,
-    PatchLimits, Registry, Source,
+    AudioCatalog, AudioFormula, EstimatorAssignment, Framing, ImageCatalog, ImageFormula,
+    ModelCatalog, ModelResolver, PatchLimits, Registry, Source,
 };
 use toml::{Table, Value};
 
@@ -68,9 +68,28 @@ fn generate(target: &Path, options: &Options) {
     let tokenizers =
         Registry::read(&registry).unwrap_or_else(|e| panic!("{}: {e}", registry.display()));
 
+    let families = ModelCatalog::bundled_dir();
+    println!("cargo::rerun-if-changed={}", families.display());
+    for kind in fs::read_dir(families).unwrap_or_else(|e| panic!("{}: {e}", families.display())) {
+        let kind = kind.unwrap().path();
+        if !kind.is_dir() {
+            continue;
+        }
+        println!("cargo::rerun-if-changed={}", kind.display());
+        for entry in fs::read_dir(&kind).unwrap_or_else(|e| panic!("{}: {e}", kind.display())) {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|ext| ext == "toml") {
+                println!("cargo::rerun-if-changed={}", path.display());
+            }
+        }
+    }
+    let catalog =
+        ModelCatalog::read(families).unwrap_or_else(|e| panic!("{}: {e}", families.display()));
+    catalog.validate_estimators(&tokenizers).unwrap();
+
     let mut out = String::new();
     let mut requests = Vec::new();
-    let mut specs = Vec::new();
+    let mut specs = BTreeMap::new();
     let mut runnable = BTreeSet::new();
     for (i, entry) in tokenizers.entries().iter().enumerate() {
         println!(
@@ -94,7 +113,10 @@ fn generate(target: &Path, options: &Options) {
         if !options.estimate {
             if request.is_none() {
                 runnable.insert(name);
-                specs.push(format!("crate::TextTokenizer {{ {identity}{exact} }}"));
+                specs.insert(
+                    name,
+                    format!("crate::TextTokenizer {{ {identity}{exact} }}"),
+                );
             }
             continue;
         }
@@ -144,9 +166,37 @@ fn generate(target: &Path, options: &Options) {
             bits.join(", ")
         )
         .unwrap();
-        specs.push(format!(
-            "crate::TextTokenizer {{ {identity}, model: &SPEC{i}{exact} }}"
-        ));
+        specs.insert(
+            name,
+            format!("crate::TextTokenizer {{ {identity}, model: &SPEC{i}{exact} }}"),
+        );
+    }
+    // A shared estimator never supplies the other tokenizer's exact encoder.
+    if options.estimate {
+        for family in catalog.entries() {
+            let Some(estimator) = catalog.estimator(family.id()) else {
+                continue;
+            };
+            let name = family.id().as_str();
+            if estimator.as_str() == name {
+                continue;
+            }
+            let Some(i) = tokenizers
+                .entries()
+                .iter()
+                .position(|e| e.id().as_str() == estimator.as_str())
+            else {
+                continue;
+            };
+            if !(options.include)(estimator.as_str()) {
+                continue;
+            }
+            runnable.insert(name);
+            let exact = if options.exact { ", exact: None" } else { "" };
+            specs.insert(name, format!(
+                "crate::TextTokenizer {{ id: crate::TokenizerId::new({name:?}).unwrap(), family: crate::TokenizerFamily::{:?}, model: &SPEC{i}{exact} }}", family.family()
+            ));
+        }
     }
     if options.estimate {
         requests.sort_unstable_by_key(|&(_, model, _)| model);
@@ -163,32 +213,20 @@ fn generate(target: &Path, options: &Options) {
         out,
         "pub static TOKENIZERS: [crate::TextTokenizer; {}] = [{}];",
         specs.len(),
-        specs.join(", ")
+        specs.into_values().collect::<Vec<_>>().join(", ")
     )
     .unwrap();
 
-    let families = ModelCatalog::bundled_dir();
-    println!("cargo::rerun-if-changed={}", families.display());
-    for kind in fs::read_dir(families).unwrap_or_else(|e| panic!("{}: {e}", families.display())) {
-        let kind = kind.unwrap().path();
-        if !kind.is_dir() {
-            continue;
-        }
-        println!("cargo::rerun-if-changed={}", kind.display());
-        for entry in fs::read_dir(&kind).unwrap_or_else(|e| panic!("{}: {e}", kind.display())) {
-            let path = entry.unwrap().path();
-            if path.extension().is_some_and(|ext| ext == "toml") {
-                println!("cargo::rerun-if-changed={}", path.display());
-            }
-        }
-    }
-    let catalog =
-        ModelCatalog::read(families).unwrap_or_else(|e| panic!("{}: {e}", families.display()));
     if options.estimate {
         // The measured model, then the rest of its tokenizer's family.
         let mut models = BTreeMap::new();
         for (i, &(tokenizer, measured, _)) in requests.iter().enumerate() {
-            let family = catalog.models().filter(|(_, id)| id.as_str() == tokenizer);
+            let family = catalog.models().filter(|(_, id)| {
+                catalog
+                    .get(id.as_str())
+                    .and_then(|e| e.estimator.as_ref())
+                    .is_some_and(|policy| policy.id == tokenizer)
+            });
             for model in family.map(|(model, _)| model).chain([measured]) {
                 models.insert(model, i);
             }

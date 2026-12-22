@@ -1,8 +1,1 @@
 evidence = "file"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "22e009b4fcb58eddbabf347e71b9881ea1e6eb72d44e5ea9477c7587df68fd8d"
-
-[variant.checkpoints]
-"meta-llama/Llama-Guard-4-12B" = "87acb4b94e930c3d679e6e7ee9d57e2feab9ea71"

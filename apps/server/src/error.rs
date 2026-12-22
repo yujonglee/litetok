@@ -14,6 +14,7 @@ pub enum ErrorFormat {
     Anthropic,
 }
 
+#[derive(Clone)]
 pub enum ApiError {
     Json(StatusCode),
     InvalidRequest(Cow<'static, str>),

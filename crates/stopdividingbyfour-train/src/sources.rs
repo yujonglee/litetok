@@ -1,0 +1,303 @@
+//! Extend the reviewed source lock. Network access is confined to new pins.
+use std::{collections::BTreeMap, fs, io::Write, path::Path};
+
+use serde::Deserialize;
+use stopdividingbyfour_registry::{
+    sources::{repository, Artifact, MatchReason, Probes, SourceLock, LOCK},
+    ModelCatalog,
+};
+
+use crate::{
+    counts::{raw_counts, HuggingFace},
+    dataset::{self, sha256_hex},
+    error::{Error, Result},
+    labels,
+};
+
+fn checkpoint(repo: &str) -> Result<(String, Vec<u8>)> {
+    let checkpoint = stopdividingbyfour_tokenizers::hub::Checkpoint::fetch(repo)?;
+    Ok((checkpoint.revision, checkpoint.bytes))
+}
+
+#[derive(Deserialize)]
+struct Reference {
+    tokenizer_id: String,
+    corpus_sha256: String,
+    fixtures_sha256: String,
+    counts: BTreeMap<String, Vec<usize>>,
+}
+
+fn corpus() -> Result<dataset::Corpus> {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
+    let source = dataset::source(None, &data.join("corpus"))?;
+    dataset::load(source.as_ref(), None)
+}
+
+fn references(corpus: &dataset::Corpus) -> Result<Vec<Reference>> {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
+    let fixtures = sha256_hex(include_bytes!("../data/fixtures.jsonl"));
+    let mut references = Vec::new();
+    for entry in fs::read_dir(data.join("labels"))? {
+        let path = entry?.path();
+        if path.extension().is_none_or(|ext| ext != "json") {
+            continue;
+        }
+        let reference: Reference = serde_json::from_slice(&fs::read(&path)?)?;
+        if path
+            .file_stem()
+            .is_none_or(|stem| stem != reference.tokenizer_id.as_str())
+            || reference.corpus_sha256 != corpus.sha256
+            || reference.fixtures_sha256 != fixtures
+            || reference.counts.len() != corpus.splits().count()
+            || corpus.splits().any(|(split, rows)| {
+                reference
+                    .counts
+                    .get(split)
+                    .is_none_or(|values| values.len() != rows.len())
+            })
+        {
+            return Err(Error::Discovery(format!(
+                "stale labels in {}",
+                path.display()
+            )));
+        }
+        references.push(reference);
+    }
+    Ok(references)
+}
+
+// Include every fixture. Add the shortest distinguishing text for each pair
+// of references still tied, keeping on-demand discovery independent of training data.
+fn probes() -> Result<Probes> {
+    let corpus = corpus()?;
+    let references = references(&corpus)?;
+    let mut probes = Probes::default();
+    let mut rows = Vec::new();
+    for (split, samples) in corpus.splits() {
+        for (i, sample) in samples.iter().enumerate() {
+            rows.push((split, i, sample));
+        }
+    }
+    rows.sort_by_key(|(_, _, sample)| (!sample.domain.starts_with("fixture-"), sample.text.len()));
+    let mut groups = vec![(0..references.len()).collect::<Vec<_>>()];
+    for (split, i, sample) in rows {
+        let count = |index: usize| references[index].counts[split][i];
+        if !sample.domain.starts_with("fixture-")
+            && !groups
+                .iter()
+                .any(|group| group.iter().any(|&j| count(j) != count(group[0])))
+        {
+            continue;
+        }
+        probes.texts.push(sample.text.clone());
+        for (j, reference) in references.iter().enumerate() {
+            probes
+                .counts
+                .entry(reference.tokenizer_id.clone())
+                .or_default()
+                .push(count(j));
+        }
+        let mut next = Vec::new();
+        for group in groups {
+            let mut by_count = BTreeMap::<usize, Vec<usize>>::new();
+            for j in group {
+                by_count.entry(count(j)).or_default().push(j);
+            }
+            next.extend(by_count.into_values().filter(|group| group.len() > 1));
+        }
+        groups = next;
+    }
+    Ok(probes)
+}
+
+fn candidates(root: &Path, tokenizer: tokenizers::Tokenizer) -> Result<Vec<String>> {
+    let corpus = corpus()?;
+    let family = labels::family(&tokenizer);
+    let counts = raw_counts(&corpus, &HuggingFace(tokenizer))?;
+    let mut matches = Vec::new();
+    for reference in references(&corpus)? {
+        let id = reference.tokenizer_id;
+        if root
+            .join(family.as_str())
+            .join(format!("{id}.toml"))
+            .is_file()
+            && counts.len() == reference.counts.len()
+            && counts
+                .iter()
+                .all(|(split, values)| reference.counts.get(*split) == Some(values))
+        {
+            matches.push(id);
+        }
+    }
+    matches.sort();
+    Ok(matches)
+}
+
+fn select(
+    name: &str,
+    sha: &str,
+    matches: &[String],
+    choice: Option<&str>,
+) -> Result<(String, MatchReason)> {
+    if let Some(id) = choice {
+        if !matches.iter().any(|candidate| candidate == id) {
+            return Err(Error::Discovery(format!(
+                "{name}: {id} does not match the raw counts"
+            )));
+        }
+        return Ok((id.into(), MatchReason::Explicit));
+    }
+    match matches {
+        [] => Ok((format!("hf-{sha}"), MatchReason::ExactOnly)),
+        [id] => Ok((id.clone(), MatchReason::MatchingRawCounts)),
+        _ => Err(Error::Discovery(format!(
+            "{name}: specify REPO=TOKENIZER, matches {matches:?}"
+        ))),
+    }
+}
+
+fn classify(root: &Path, name: &str, bytes: &[u8], choice: Option<&str>) -> Result<Artifact> {
+    let sha256 = sha256_hex(bytes);
+    let tokenizer = labels::raw_tokenizer(name, bytes)?;
+    let family = labels::family(&tokenizer);
+    let matches = candidates(root, tokenizer)?;
+    let (tokenizer, reason) = select(name, &sha256, &matches, choice)?;
+    Ok(Artifact {
+        sha256,
+        family,
+        tokenizer,
+        reason,
+        controls_sha256: None,
+        checkpoints: BTreeMap::new(),
+    })
+}
+
+fn update(
+    root: &Path,
+    pins: &[String],
+    fetch: impl Fn(&str) -> Result<(String, Vec<u8>)>,
+) -> Result<()> {
+    let mut lock = SourceLock::read(root)?;
+    lock.probes = probes()?;
+    for pin in pins {
+        let (repo, choice) = pin
+            .split_once('=')
+            .map_or((pin.as_str(), None), |(repo, id)| (repo, Some(id)));
+        if !repository(repo) {
+            return Err(Error::Discovery(format!("invalid Hub repository {repo}")));
+        }
+        if let Some(known) = lock
+            .artifact
+            .iter()
+            .find(|a| a.checkpoints.contains_key(repo))
+        {
+            if choice.is_some_and(|id| id != known.tokenizer) {
+                return Err(Error::Discovery(format!(
+                    "{repo} already pinned to {}",
+                    known.tokenizer
+                )));
+            }
+            continue;
+        }
+        let (revision, bytes) = fetch(repo)?;
+        let hash = sha256_hex(&bytes);
+        let artifact = match lock.artifact.iter_mut().find(|a| a.sha256 == hash) {
+            Some(known) if choice.is_some_and(|id| id != known.tokenizer) => {
+                return Err(Error::Discovery(format!(
+                    "{repo} already matches {}",
+                    known.tokenizer
+                )))
+            }
+            Some(known) => known,
+            None => {
+                let new = classify(root, repo, &bytes, choice)?;
+                lock.artifact.push(new);
+                lock.artifact.last_mut().unwrap()
+            }
+        };
+        artifact.checkpoints.insert(repo.to_owned(), revision);
+    }
+    lock.artifact.sort_by(|a, b| a.sha256.cmp(&b.sha256));
+    let content = toml::to_string(&lock)?;
+    ModelCatalog::from_lock(root, lock)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(root)?;
+    tmp.write_all(content.as_bytes())?;
+    tmp.persist(root.join(LOCK)).map_err(|e| e.error)?;
+    Ok(())
+}
+
+pub fn generate(pins: &[String]) -> Result<()> {
+    update(ModelCatalog::bundled_dir(), pins, checkpoint)
+}
+
+pub fn identify(path: &Path) -> Result<()> {
+    let root = ModelCatalog::bundled_dir();
+    let catalog = ModelCatalog::read(root)?;
+    let bytes = fs::read(path)?;
+    let (family, id, reason) = if let Some(entry) = catalog.identify(&bytes) {
+        (entry.family(), entry.id().to_string(), "sha256")
+    } else {
+        let artifact = classify(root, &path.display().to_string(), &bytes, None)?;
+        let reason = if artifact.reason == MatchReason::ExactOnly {
+            "exact_only"
+        } else {
+            "matching_raw_counts"
+        };
+        (artifact.family, artifact.tokenizer, reason)
+    };
+    let estimator = catalog
+        .get(&id)
+        .filter(|entry| reason == "sha256" || entry.matches_raw_counts())
+        .and_then(|entry| entry.estimator.as_ref());
+    println!(
+        "{}",
+        serde_json::json!({"family":family, "tokenizer":id, "reason":reason, "estimator":estimator})
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stopdividingbyfour_registry::ModelId;
+
+    #[test]
+    fn ambiguous_counts_require_a_matching_choice() {
+        let ids = ["one".into(), "two".into()];
+        assert!(select("org/model", "sha", &ids, None).is_err());
+        assert!(select("org/model", "sha", &ids, Some("other")).is_err());
+        assert_eq!(
+            select("org/model", "sha", &ids, Some("two")).unwrap(),
+            ("two".into(), MatchReason::Explicit)
+        );
+        assert_eq!(
+            select("org/model", "sha", &ids[..1], None).unwrap(),
+            ("one".into(), MatchReason::MatchingRawCounts)
+        );
+    }
+
+    #[test]
+    fn new_sources_share_identical_artifacts_and_regenerate_offline() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let pins = ["org/a".into(), "org/b".into()];
+        let bytes = br#"{"version":"1.0","pre_tokenizer":{"type":"WhitespaceSplit"},"model":{"type":"WordLevel","vocab":{"[UNK]":0,"hello":1},"unk_token":"[UNK]"}}"#;
+        update(root, &pins, |_| Ok(("a".repeat(40), bytes.to_vec()))).unwrap();
+        let catalog = ModelCatalog::read(root).unwrap();
+        let entry = catalog.identify(bytes).unwrap();
+        assert_eq!(entry.kind, "wordlevel");
+        assert!(entry.estimator.is_none());
+        let resolved = catalog
+            .resolve_text(ModelId::new("org/a").unwrap())
+            .unwrap();
+        assert_eq!(resolved.tokenizer.id(), entry.id());
+        assert_eq!(resolved.sources.len(), 2);
+        assert_eq!(resolved.reason, MatchReason::ExactOnly);
+        let before = fs::read(root.join(LOCK)).unwrap();
+        update(root, &pins, |_| panic!("unexpected network request")).unwrap();
+        assert_eq!(before, fs::read(root.join(LOCK)).unwrap());
+        let pins = ["org/c".into()];
+        assert!(update(root, &pins, |_| Ok(("b".repeat(40), b"broken".to_vec()))).is_err());
+        assert_eq!(before, fs::read(root.join(LOCK)).unwrap());
+    }
+}

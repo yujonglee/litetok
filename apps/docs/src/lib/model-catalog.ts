@@ -22,7 +22,7 @@ export function resolveModel(catalog: ModelMap, model: string): string | undefin
   if (!/^[\w.:/-]{1,128}$/.test(model)) return undefined;
   if (Object.hasOwn(catalog.models, model)) return catalog.models[model];
   const prefix = Object.keys(catalog.prefixes)
-    .filter((candidate) => model.startsWith(candidate))
+    .filter((candidate) => model.startsWith(candidate) && (!model.includes('/') || candidate.includes('/')))
     .toSorted((a, b) => b.length - a.length)[0];
   return prefix === undefined ? undefined : catalog.prefixes[prefix];
 }

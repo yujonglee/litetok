@@ -20,7 +20,7 @@ pub use stopdividingbyfour_core::{
 pub use stopdividingbyfour_core::{EstimateError, JointEstimate, SingleUserEstimator};
 pub use stopdividingbyfour_registry::{
     Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Framing, Image,
-    ImageFormula, ImageSpecId, Modality, ModelId, ModelResolver, PatchLimits, Text,
+    ImageFormula, ImageSpecId, Modality, ModelId, ModelRegistry, ModelResolver, PatchLimits, Text,
     TokenizerFamily, TokenizerId, ToolFraming,
 };
 

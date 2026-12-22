@@ -18,8 +18,12 @@ mod id;
 mod media;
 #[cfg(feature = "catalog")]
 mod models;
+#[cfg(feature = "catalog")]
+pub mod sources;
 
-pub use boundary::{Audio, EstimatorAssignment, Image, ModalityTarget, ModelResolver, Text};
+pub use boundary::{
+    Audio, EstimatorAssignment, Image, ModalityTarget, ModelRegistry, ModelResolver, Text,
+};
 #[cfg(feature = "catalog")]
 pub use catalog::{Entry, GeneratedFile, Registry, Source, GENERATED_DIR, MANIFEST};
 pub use error::{Error, Result};
@@ -30,4 +34,7 @@ pub use id::{AudioSpecId, EstimatorId, ImageSpecId, Modality, ModelId, Tokenizer
 pub use media::{AudioCatalog, AudioCatalogEntry, ImageCatalog, ImageCatalogEntry};
 pub use media::{AudioFormula, ImageFormula, PatchLimits};
 #[cfg(feature = "catalog")]
-pub use models::{CatalogEntry, CountApi, CountProvider, CountSupport, LabelSource, ModelCatalog};
+pub use models::{
+    CatalogEntry, CountApi, CountProvider, CountSupport, EstimatorPolicy, LabelSource,
+    ModelCatalog, ResolvedText, Scope,
+};

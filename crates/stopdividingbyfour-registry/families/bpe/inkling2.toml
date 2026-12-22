@@ -1,12 +1,3 @@
 evidence = "measured"
 label_source = "thinkingmachines/Inkling-2-Mini"
 text_counts_sha256 = "60bfe4278844089af0440ee0fa884e1b54dddf4558b06b517f5d73a0763d8989"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "7f332727f9a3f093dd452a39cc978e6757627e5dad1b0673aa4e75174f236dd6"
-controls_sha256 = "532dc6196f18f55ea87e639992d9be93c15a421399a95e5867077728f2e8a051"
-
-[variant.checkpoints]
-"thinkingmachines/Inkling-2-Mini" = "5703cc202c340ac1bfcaa761345d5fd4cfc1d21c"
-"thinkingmachines/Inkling-2-Small" = "885d78bfca61a7e9a498e33cfa7ad35850533b8c"

@@ -1,5 +1,6 @@
 //! Hugging Face `tokenizers` raw-text encoding helpers.
 
+use stopdividingbyfour_registry::TokenizerFamily;
 pub use tokenizers::{EncodeOptions, Error, Result, Tokenizer};
 
 /// Count literal special-token strings as text, independent of the checkpoint's defaults.
@@ -18,4 +19,15 @@ pub fn count_raw(tokenizer: &Tokenizer, text: &str) -> Result<usize> {
     let mut tokens = Vec::new();
     tokenizer.encode_into(text, &raw_options(), &mut tokens)?;
     Ok(tokens.len())
+}
+
+pub fn family(tokenizer: &tokenizers::Tokenizer) -> TokenizerFamily {
+    use tokenizers::pipeline::Model;
+    match tokenizer.get_model() {
+        Model::BPE(_) => TokenizerFamily::Bpe,
+        Model::WordPiece(_) => TokenizerFamily::WordPiece,
+        Model::Unigram(_) => TokenizerFamily::Unigram,
+        Model::WordLevel(_) => TokenizerFamily::WordLevel,
+        _ => TokenizerFamily::Unknown,
+    }
 }

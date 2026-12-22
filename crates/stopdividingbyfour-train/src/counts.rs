@@ -6,7 +6,7 @@ use rayon::prelude::*;
 use sentencepiece::SentencePieceProcessor;
 use serde::Serialize;
 use stopdividingbyfour_registry::{
-    CatalogEntry, LabelSource, ModelCatalog, ModelId, ModelResolver, TokenizerId,
+    CatalogEntry, LabelSource, ModelCatalog, ModelId, ModelRegistry, TokenizerId,
 };
 use stopdividingbyfour_tokenizers::{count_raw, fetch, tiktoken};
 
@@ -22,18 +22,20 @@ fn catalog() -> Result<ModelCatalog> {
 }
 
 fn lookup<'a>(catalog: &'a ModelCatalog, model: &str) -> Result<&'a CatalogEntry> {
-    let id = ModelId::new(model)
-        .and_then(|model| catalog.resolve(model))
-        .ok_or_else(|| Error::UnknownModel(model.into()))?;
-    catalog
-        .get(id.as_str())
+    ModelId::new(model)
+        .and_then(|model| catalog.resolve_text(model))
+        .map(|target| target.tokenizer)
         .ok_or_else(|| Error::UnknownModel(model.into()))
 }
 
 pub fn resolve(models: &[String]) -> Result<()> {
     let catalog = catalog()?;
+    let resolver = stopdividingbyfour_tokenizers::resolver::resolver(&catalog);
     for model in models {
-        println!("{model}\t{}", lookup(&catalog, model)?.id());
+        let result = resolver
+            .lookup(model)?
+            .ok_or_else(|| Error::UnknownModel(model.clone()))?;
+        println!("{model}\t{}", result.tokenizer);
     }
     Ok(())
 }
@@ -79,7 +81,7 @@ impl RawCounter for Tiktoken {
     }
 }
 
-struct HuggingFace(tokenizers::Tokenizer);
+pub(crate) struct HuggingFace(pub tokenizers::Tokenizer);
 
 impl RawCounter for HuggingFace {
     fn count(&self, text: &str) -> Result<usize> {
@@ -134,14 +136,11 @@ struct Labels<'a> {
     counts: BTreeMap<&'static str, Vec<usize>>,
 }
 
-fn write_labels(
+pub(crate) fn raw_counts(
     corpus: &Corpus,
-    id: TokenizerId<'_>,
-    source: &LabelSource,
     counter: &dyn RawCounter,
-    out: &Path,
-) -> Result<()> {
-    let counts = corpus
+) -> Result<BTreeMap<&'static str, Vec<usize>>> {
+    corpus
         .splits()
         .map(|(name, rows)| {
             let values = rows
@@ -150,7 +149,17 @@ fn write_labels(
                 .collect::<Result<Vec<_>>>()?;
             Ok((name, values))
         })
-        .collect::<Result<_>>()?;
+        .collect()
+}
+
+fn write_labels(
+    corpus: &Corpus,
+    id: TokenizerId<'_>,
+    source: &LabelSource,
+    counter: &dyn RawCounter,
+    out: &Path,
+) -> Result<()> {
+    let counts = raw_counts(corpus, counter)?;
     let labels = Labels {
         tokenizer_id: id.as_str(),
         source,
@@ -206,7 +215,8 @@ evidence = "measured"
 label_source = "p50k_base"
 text_counts_sha256 = "{}"
 
-[[variant]]
+[[source]]
+kind = 'tiktoken'
 encoding = "p50k_base"
 models = ["first", "second"]
 prefixes = ["first-"]
@@ -216,7 +226,7 @@ prefixes = ["first-"]
         fs::write(bpe.join("example.toml"), manifest).unwrap();
         fs::write(
             bpe.join("other.toml"),
-            "evidence = 'documented'\n[[mapping]]\nreference = 'https://example.com'\nmodels = ['example']",
+            "evidence = 'documented'\n[[source]]\nkind = 'provider'\nreference = 'https://example.com'\nmodels = ['example']",
         )
         .unwrap();
         let catalog = ModelCatalog::read(temp_dir.path()).unwrap();

@@ -1,5 +1,6 @@
 evidence = "documented"
 
-[[mapping]]
+[[source]]
+kind = "provider"
 reference = "https://github.com/facebookresearch/blt"
 models = ["BLT"]

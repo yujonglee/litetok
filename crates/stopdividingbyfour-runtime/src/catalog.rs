@@ -5,6 +5,15 @@ use stopdividingbyfour_registry::{
 
 use crate::TextTokenizer;
 
+impl crate::ModelRegistry<crate::Model, crate::Error> for BundledCatalog {
+    fn lookup(&self, id: &str) -> crate::Result<Option<crate::Model>> {
+        match crate::Model::from_id(id) {
+            Err(crate::Error::UnknownModel { .. }) => Ok(None),
+            result => result.map(Some),
+        }
+    }
+}
+
 /// The per-modality model catalog and tokenizer-to-estimator assignment compiled into this build.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct BundledCatalog;
