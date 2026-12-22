@@ -14,6 +14,7 @@ import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
 import { Share2, SquarePen, Star } from 'lucide-react';
 import Logo from '../assets/logo.svg';
 import Plausible from '../components/Plausible.astro';
+import SectionMenuPreload from '../components/SectionMenuPreload.astro';
 import ThemeManager from '../components/ThemeManager.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 
@@ -122,7 +123,7 @@ const projectLinks = [
           )}
         </Notebook.Title>
         <slot name="toolbar">
-          {sections.length > 0 && <SectionMenu client:load sections={sections} />}
+          {sections.length > 0 && <SectionMenu client:parsed sections={sections} />}
         </slot>
       </Notebook.Heading>
       <Notebook.Actions className="gap-2 sm:gap-2.5 md:gap-4">
@@ -154,6 +155,8 @@ const projectLinks = [
         </div>
       </Notebook.Actions>
     </Notebook.Header>
+
+    {sections.length > 0 && <SectionMenuPreload />}
 
     <Notebook.Body>
       <Notebook.Canvas tabIndex={0}>
