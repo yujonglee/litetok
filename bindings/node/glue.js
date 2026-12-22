@@ -599,10 +599,7 @@ export function create(instance) {
     }
     const model = new Model(request.model)
     const { text, overhead, calibrated } = estimateTexts(model, request)
-    const image = images.reduce(
-      (sum, [{ width, height }, detail]) => sum + model.countImage(width, height, detail),
-      0,
-    )
+    const image = images.reduce((sum, [{ width, height }, detail]) => sum + model.countImage(width, height, detail), 0)
     return { total: text + image + overhead, text, image, audio: 0, overhead, calibrated }
   }
 

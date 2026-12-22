@@ -16,7 +16,13 @@ const counted = {
   'empty message': ['estimateMessages', { model: claude, messages: user('') }],
   'message and an empty block': [
     'estimateMessages',
-    { model: claude, messages: user([{ type: 'text', text: 'Hi' }, { type: 'text', text: '' }]) },
+    {
+      model: claude,
+      messages: user([
+        { type: 'text', text: 'Hi' },
+        { type: 'text', text: '' },
+      ]),
+    },
   ],
   'thinking setting': ['estimateMessages', { model: claude, thinking: { type: 'adaptive' }, messages: user('Hi') }],
   'full messages body': [
@@ -114,11 +120,6 @@ const rejected = {
     /detail/,
   ],
   'stored response': ['estimateResponses', { model: gpt, previous_response_id: 'r' }, /^previous_response_id: /],
-  'mcp server': [
-    'estimateResponses',
-    { model: gpt, input: 'Hi', tools: [{ type: 'mcp', server_label: 's' }] },
-    /^tools\[0\]: /,
-  ],
   'unknown item': ['estimateResponses', { model: gpt, input: [{ type: 'reasoning' }] }, /^input\[0\]: /],
   'unknown model': ['estimateResponses', { model: 'nope', input: 'Hi' }, /^unknown model/],
   'model without a tokenizer': ['estimateResponses', { model: 'Qwen/Qwen3-8B', input: 'Hi' }, /text token counting$/],
@@ -164,6 +165,11 @@ test('malformed bodies carry InvalidArg', () => {
       assert.throws(() => api[method](body), { code: 'InvalidArg', message: /^invalid request body: / })
     }
   }
+})
+
+test('wasm rejects MCP tools', () => {
+  const body = { model: gpt, input: 'Hi', tools: [{ type: 'mcp', server_label: 's' }] }
+  assert.throws(() => wasm.estimateResponses(body), { code: 'InvalidArg', message: /^tools\[0\]: / })
 })
 
 test('one Claude message is the calibrated estimate', () => {

@@ -15,9 +15,7 @@ export function toJson(body) {
   if (!/\\ud[89a-f]/.test(json)) return json
   const encoder = new TextEncoder()
   const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
-  return JSON.stringify(body, (_, value) =>
-    typeof value === 'string' ? decoder.decode(encoder.encode(value)) : value,
-  )
+  return JSON.stringify(body, (_, value) => (typeof value === 'string' ? decoder.decode(encoder.encode(value)) : value))
 }
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
