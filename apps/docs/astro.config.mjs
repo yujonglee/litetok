@@ -27,7 +27,6 @@ export default defineConfig({
   cache: { provider: cacheCloudflare() },
   routeRules: {
     '/': { maxAge: 300 },
-    '/api/[language]': { maxAge: 300 },
     '/s/[id]': { maxAge: 300 },
     '/og.png': { maxAge: 86400 },
     '/s/[id]/og.png': { maxAge: 86400 },
@@ -67,7 +66,7 @@ export default defineConfig({
       name: 'Bricolage Grotesque Variable',
       cssVariable: '--font-bricolage-grotesque',
       weights: ['200 800'],
-      // Astro matches regular Arial, but headings are semibold. See `Heading Fallback` in notebook.css.
+      // Astro matches regular Arial, but headings are semibold. See `Heading Fallback` in theme.css.
       fallbacks: ['Heading Fallback', 'sans-serif'],
       optimizedFallbacks: false,
       options: { package: '@fontsource-variable/bricolage-grotesque', file: 'opsz.css' },

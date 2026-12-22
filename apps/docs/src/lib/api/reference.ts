@@ -15,7 +15,7 @@ export type Link = { label: string; href: string };
 // The first letter keeps its case, which tells `imageDimensions` from `ImageDimensions`.
 const key = (name: string) => name.slice(0, 1) + name.slice(1).replaceAll('_', '').toLowerCase();
 
-const linkOf = (language: Language, name: string): Link => ({ label: name, href: `/api/${language}#${name}` });
+const linkOf = (language: Language, name: string): Link => ({ label: name, href: `/api/${language}/#${name}` });
 
 /** The link of a name such as `TextTokenizer` or `TextTokenizer.prefix`, if it is public. */
 export function linkTo({ language, symbols }: Reference, name: string): Link | undefined {
