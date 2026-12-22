@@ -116,6 +116,18 @@ fn tokenizer_models_count_each_text_and_add_framing() {
 }
 
 #[rstest]
+fn an_empty_chat_still_primes_the_reply() {
+    let model = Model::from_id("gpt-4o").unwrap();
+    let messages = Messages {
+        messages: &[],
+        framing: Framing::OPENAI,
+    };
+    let estimate = model.estimate_request(messages).unwrap();
+    assert_eq!(estimate.tokens, model.count_estimate(messages).unwrap());
+    assert_eq!(estimate.total(), 3);
+}
+
+#[rstest]
 fn unsupported_media_is_an_error() {
     let audio = stopdividingbyfour_runtime::AudioInput::from_secs(1);
     let err = Model::from_id(CLAUDE)

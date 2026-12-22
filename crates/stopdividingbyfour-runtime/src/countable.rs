@@ -407,9 +407,6 @@ impl<R: Request> Countable for Flattened<R> {
                 names += usize::from(name.is_some());
             }
         });
-        if messages == 0 {
-            return 0;
-        }
         framing.per_message * messages + framing.per_name * names + framing.reply
     }
 }
