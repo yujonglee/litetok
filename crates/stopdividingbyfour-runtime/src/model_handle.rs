@@ -27,7 +27,7 @@ pub struct TokenBreakdown {
     pub image: usize,
     /// Tokens from audio parts.
     pub audio: usize,
-    /// Static video frames, timestamps, and any included soundtrack.
+    /// Video frames, any modeled timestamps and the selected soundtrack.
     pub video: usize,
     /// Fixed framing or message overhead.
     pub overhead: usize,
@@ -345,7 +345,7 @@ impl Model {
         self.audio.map(AudioCounter::formula)
     }
 
-    /// Frame budgets and soundtrack rate for static video, if assigned.
+    /// Video processing rule, if assigned.
     pub fn video_formula(&self) -> Option<crate::VideoFormula> {
         self.video.map(VideoCounter::formula)
     }
@@ -420,7 +420,7 @@ impl Model {
         Ok(crate::count_audio_formula(counter, input))
     }
 
-    /// Estimates static tokens for one video input, or returns [`Error::UnsupportedModality`] if this model
+    /// Estimates tokens for one video input, or returns [`Error::UnsupportedModality`] if this model
     /// has no video counter.
     #[inline]
     pub fn count_video(&self, input: VideoInput) -> Result<usize> {
@@ -430,7 +430,7 @@ impl Model {
                 model: self.id.clone(),
                 modality: Modality::Video,
             })?;
-        Ok(crate::count_video_formula(counter, input))
+        crate::count_video_formula(counter, input).map_err(Into::into)
     }
 
     /// Estimates tokens across all modalities present in `input`.

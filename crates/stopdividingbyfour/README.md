@@ -106,6 +106,49 @@ The [Gemini API resolution table](https://aistudio.google.com/docs/media-resolut
 lists two fewer tokens per frame for 2.5 (256 or 64). The counter uses the resolution
 table for Gemini 3 and 4, including the audio rate.
 
+## Video sampling by model
+
+```rust
+use stopdividingbyfour::{VideoCounter, VideoInput};
+
+let nova = VideoCounter::from_model("amazon.nova-pro-v1:0").unwrap();
+assert_eq!(nova.count_ms(60_000).unwrap(), 17_280);
+
+let qwen = VideoCounter::from_model("qwen3-vl-plus").unwrap();
+let file = VideoInput::from_ms(10_600).with_dimensions(1280, 720).with_source_frames(318);
+assert_eq!(qwen.count(file).unwrap(), 6536);
+
+let astra = VideoCounter::from_model("gpt-6.3-astra").unwrap();
+let read = VideoInput::from_secs(2).with_dimensions(768, 432).with_sampled_frames(4);
+assert_eq!(astra.count(read).unwrap(), 1656);
+```
+
+Use the clipped duration. For a file, `source_frames` is the number of frames before
+sampling. For a frame array or tool read, set `sampled_frames` and omit both FPS and
+`source_frames`. Supply width and height together. Incomplete inputs return an error.
+The C entry point `stopdividingbyfour_video_count_with_metadata` uses zero for omitted
+FPS, dimensions or frame counts.
+
+| Model or processor | Inputs and estimate |
+| --- | --- |
+| Nova Lite and Pro v1 | 288 tokens per second up to 960 sampled frames, then a uniform 960. Embedded audio is ignored. |
+| Nova Premier and Nova 2 Lite | One FPS through 3,200 and 960 frames respectively. Longer clips return an error because AWS leaves their sampling unclear. |
+| MiMo v2.6 | Source dimensions, default 2 FPS. High selects the max budget. Includes timestamps, markers and optional audio. |
+| Qwen3-VL Plus, 3.5–3.8 and Omni | Source dimensions and frame count for files. Native FPS is inferred from duration. Preselected frames also work. Uses DashScope default per-frame limits and the published maximum total pixel budget. Only Omni adds audio. |
+| Perceptron Mk1 and BytePlus Seed | Source dimensions. Seed also needs source frame count. Estimates the adaptive visual budget before compression and timestamp text. Seed Lite and Mini can include audio. |
+| GPT-6.3 Astra | One actual read at its returned dimensions, before compression. Use the audio duration and count repeated reads separately. |
+| Gemini Embedding 2 | Developer API caps at 32 frames over at most 120 seconds and ignores audio. Use the SDK alias `vertex_ai/gemini-embedding-2` for Cloud, up to 120 frames with optional audio and timestamps. |
+| Voyage multimodal 3.5 | Submitted dimensions and frame count or FPS after optimization. The basic client estimate drops an unpaired last frame. |
+| Jina Omni | File dimensions and source count capped at 32 frames, or dimensions and supplied frame count for arrays. |
+| Marengo 3.5 | Duration and optional soundtrack, using the Twelve Labs embedding pricing calculator. |
+| Local checkpoints | Actual sampled frames. Fixed-size processors such as InternVL and LLaVA assume default preprocessing. Gemma 4 uses source dimensions. Grid processors such as Kimi, Qwen, MiniMax, GLM, Muse, Cosmos, Nemotron Omni and Hy4 require aligned processed dimensions. |
+
+Local processor counts cover visual positions before pruning. Count timestamp text, chat
+wrappers and separate audio inputs independently. Hosted services can use different
+preprocessing. For dynamic keyframes, unknown reads or provider-specific compression,
+use the provider's token counter or reported usage. Duration-billed services have no
+input-token conversion here.
+
 ## Provider request bodies
 
 With the `providers` feature, pass the exact JSON body of an OpenAI or Anthropic request:

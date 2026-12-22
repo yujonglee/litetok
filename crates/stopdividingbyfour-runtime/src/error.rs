@@ -13,6 +13,9 @@ pub type Result<T, E = Error> = core::result::Result<T, E>;
 /// Why a model, tokenizer, or media operation failed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
+    /// Invalid or missing metadata for the selected video rule.
+    #[error("{0}")]
+    InvalidVideo(&'static str),
     /// Returned by [`TextTokenizer::from_name`] for a name that is not in the registry.
     #[error("unknown tokenizer {name:?}; supported: {}", supported_text(|_| true))]
     UnknownTokenizer {
@@ -93,6 +96,7 @@ impl From<MediaError> for Error {
     #[inline]
     fn from(err: MediaError) -> Self {
         match err {
+            MediaError::InvalidVideo(reason) => Self::InvalidVideo(reason),
             MediaError::InvalidDimensions { width, height } => {
                 Self::InvalidDimensions { width, height }
             }
@@ -114,7 +118,7 @@ impl Error {
             }
             #[cfg(feature = "snapshot")]
             Self::EstimationDisabled { model } => model,
-            Self::InvalidDimensions { .. } => "",
+            Self::InvalidDimensions { .. } | Self::InvalidVideo(_) => "",
             #[cfg(feature = "exact")]
             Self::ExactUnavailable { name } => name,
             #[cfg(feature = "sniff")]

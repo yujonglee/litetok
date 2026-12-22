@@ -382,6 +382,25 @@ StopDividingByFourStatus stopdividingbyfour_video_count(size_t spec_index,
                                                         bool include_audio,
                                                         size_t *out_tokens);
 
+/**
+ * Estimates a clip with optional frame metadata. Zero means absent for FPS,
+ * dimensions and frame counts. Supply both dimensions together.
+ *
+ * # Safety
+ *
+ * `out_tokens` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_video_count_with_metadata(size_t spec_index,
+                                                                      uint64_t duration_ms,
+                                                                      uint8_t resolution,
+                                                                      double fps,
+                                                                      bool include_audio,
+                                                                      uint32_t width,
+                                                                      uint32_t height,
+                                                                      uint32_t source_frames,
+                                                                      uint32_t sampled_frames,
+                                                                      size_t *out_tokens);
+
 #if defined(STOPDIVIDINGBYFOUR_SNIFF)
 /**
  * Sniffs `(width, height)` from PNG, JPEG, WebP, or GIF header bytes.

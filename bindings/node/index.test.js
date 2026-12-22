@@ -90,6 +90,28 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
     assert.ok(stopdividingbyfour.tokenizers().includes('o200k_base'))
   })
 
+  test(`${entry}: provider-specific sampling and video frame metadata`, () => {
+    const video = (id) => stopdividingbyfour.VideoCounter.fromModel(id)
+    assert.equal(video('amazon.nova-pro-v1:0').count(1200000), 276480)
+    const mimo = stopdividingbyfour.Model.fromId('mimo-v2.6-pro')
+    assert.equal(mimo.countVideo(60000, undefined, undefined, true, { width: 1920, height: 1080 }), 17240)
+    const qwen = video('qwen3-vl-plus')
+    const source = { width: 1280, height: 720, sourceFrames: 318 }
+    assert.equal(qwen.count(10600, 'default', 2, false, source), 6536)
+    assert.equal(
+      video('gpt-6.3-astra').count(2000, undefined, undefined, true, {
+        width: 768,
+        height: 432,
+        sampledFrames: 4,
+      }),
+      1656,
+    )
+    assert.throws(() => qwen.count(10600), invalid)
+    for (const width of [0, -1, 1.1, NaN, 2 ** 32]) {
+      assert.throws(() => qwen.count(10600, 'default', 2, true, { ...source, width }), invalid)
+    }
+  })
+
   test(`${entry}: static video counter and model`, () => {
     const model = stopdividingbyfour.Model.fromId('gemini-3.5-flash')
     const counter = stopdividingbyfour.VideoCounter.fromModel(model.id)

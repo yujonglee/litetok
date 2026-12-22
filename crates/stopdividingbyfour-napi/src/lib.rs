@@ -27,7 +27,7 @@ pub use functions::{audio_specs, image_specs, tokenizers, video_specs};
 pub use functions::{estimate_text, request_models, TextEstimate};
 #[cfg(feature = "sniff")]
 pub use media::ImageDimensions;
-pub use media::{AudioCounter, ImageCounter, Model, VideoCounter};
+pub use media::{AudioCounter, ImageCounter, Model, VideoCounter, VideoMetadata};
 #[cfg(feature = "estimate")]
 pub use prefix::PrefixEstimate;
 #[cfg(feature = "providers")]

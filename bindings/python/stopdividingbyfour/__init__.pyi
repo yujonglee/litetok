@@ -207,8 +207,13 @@ class VideoCounter:
         self,
         duration_ms: int,
         resolution: VideoResolution = "default",
-        fps: float = 1.0,
+        fps: float | None = None,
         include_audio: bool = True,
+        *,
+        width: int | None = None,
+        height: int | None = None,
+        source_frames: int | None = None,
+        sampled_frames: int | None = None,
     ) -> int: ...
 
 @final
@@ -233,8 +238,13 @@ class Model:
         self,
         duration_ms: int,
         resolution: VideoResolution = "default",
-        fps: float = 1.0,
+        fps: float | None = None,
         include_audio: bool = True,
+        *,
+        width: int | None = None,
+        height: int | None = None,
+        source_frames: int | None = None,
+        sampled_frames: int | None = None,
     ) -> int: ...
 
 @final

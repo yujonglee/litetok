@@ -1,0 +1,12 @@
+reference = "https://www.alibabacloud.com/help/en/model-studio/qwen-omni"
+note = "Paired frames at 2 FPS plus optional 12.5 audio tokens per second."
+models = [
+    "qwen3-omni-flash",
+]
+
+[formula]
+type = "qwen_omni"
+max_frames = 128
+max_seconds = 150
+budget = 16384
+audio_milli_rate = 12500

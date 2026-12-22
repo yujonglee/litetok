@@ -1,0 +1,15 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/glm46v/processing_glm46v.py"
+note = "Local visual positions using actual processed dimensions and sample count. Excludes separate audio, pruning, chat and timestamp text."
+models = [
+    "zai-org/GLM-4.1V-9B-Thinking",
+    "zai-org/GLM-4.5V",
+    "zai-org/GLM-4.6V",
+    "zai-org/GLM-4.6V-Flash",
+    "zai-org/GLM-5.3-Flash",
+]
+
+[formula]
+type = "grid"
+side = 28
+row_separator = false
+temporal = 2

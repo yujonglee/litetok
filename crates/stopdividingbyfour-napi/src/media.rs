@@ -150,17 +150,55 @@ impl AudioCounter {
     }
 }
 
+/// Input metadata for video models with spatial or frame-count rules.
+#[napi(object)]
+#[derive(Default)]
+pub struct VideoMetadata {
+    /// Frame width in pixels, paired with height.
+    pub width: Option<f64>,
+    /// Frame height in pixels, paired with width.
+    pub height: Option<f64>,
+    /// Number of frames in the clipped source before sampling.
+    pub source_frames: Option<f64>,
+    /// Actual frame count after sampling. Omit FPS and sourceFrames when supplied.
+    pub sampled_frames: Option<f64>,
+}
+
+fn video_field(value: Option<f64>) -> napi::Result<Option<u32>> {
+    value
+        .map(|v| {
+            let n = v as u32;
+            if n == 0 || f64::from(n) != v {
+                return Err(napi::Error::new(
+                    napi::Status::InvalidArg,
+                    "expected a positive video dimension or frame count",
+                ));
+            }
+            Ok(n)
+        })
+        .transpose()
+}
+
 fn video_input(
     duration_ms: f64,
     resolution: Option<String>,
     fps: Option<f64>,
     include_audio: Option<bool>,
+    metadata: Option<VideoMetadata>,
 ) -> napi::Result<stopdividingbyfour_runtime::VideoInput> {
-    js(binding::video_input(
+    let input = js(binding::video_input(
         js(binding::duration_from_f64(duration_ms))?,
         resolution.as_deref().unwrap_or("default"),
-        fps.unwrap_or(1.0),
+        fps,
         include_audio.unwrap_or(true),
+    ))?;
+    let metadata = metadata.unwrap_or_default();
+    js(binding::video_metadata(
+        input,
+        video_field(metadata.width)?,
+        video_field(metadata.height)?,
+        video_field(metadata.source_frames)?,
+        video_field(metadata.sampled_frames)?,
     ))
 }
 
@@ -213,9 +251,9 @@ impl VideoCounter {
         self.inner.name()
     }
 
-    /// Static video estimate for the clipped duration. Defaults to one FPS with audio.
+    /// Video estimate using model defaults and optional frame metadata.
     #[napi(
-        ts_args_type = "durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean"
+        ts_args_type = "durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean, metadata?: VideoMetadata"
     )]
     pub fn count(
         &self,
@@ -223,9 +261,10 @@ impl VideoCounter {
         resolution: Option<String>,
         fps: Option<f64>,
         include_audio: Option<bool>,
+        metadata: Option<VideoMetadata>,
     ) -> napi::Result<u32> {
-        let input = video_input(duration_ms, resolution, fps, include_audio)?;
-        Ok(count(self.inner.count(input)))
+        let input = video_input(duration_ms, resolution, fps, include_audio, metadata)?;
+        js(self.inner.count(input)).map(count)
     }
 }
 
@@ -300,9 +339,9 @@ impl Model {
         js(self.inner.count_image(input)).map(count)
     }
 
-    /// Static video estimate for the clipped duration. Defaults to one FPS with audio.
+    /// Video estimate using model defaults and optional frame metadata.
     #[napi(
-        ts_args_type = "durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean"
+        ts_args_type = "durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean, metadata?: VideoMetadata"
     )]
     pub fn count_video(
         &self,
@@ -310,8 +349,9 @@ impl Model {
         resolution: Option<String>,
         fps: Option<f64>,
         include_audio: Option<bool>,
+        metadata: Option<VideoMetadata>,
     ) -> napi::Result<u32> {
-        let input = video_input(duration_ms, resolution, fps, include_audio)?;
+        let input = video_input(duration_ms, resolution, fps, include_audio, metadata)?;
         js(self.inner.count_video(input)).map(count)
     }
 

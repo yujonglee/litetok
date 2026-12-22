@@ -666,15 +666,16 @@ fn format_patch_limits(limits: PatchLimits) -> String {
 }
 
 fn format_video_formula(formula: VideoFormula) -> String {
-    let VideoFormula {
-        default_tokens,
-        low_tokens,
-        medium_tokens,
-        high_tokens,
-        timestamp_tokens,
-        audio_tokens_per_second,
-    } = formula;
-    format!("crate::VideoFormula {{ default_tokens: {default_tokens}, low_tokens: {low_tokens}, medium_tokens: {medium_tokens}, high_tokens: {high_tokens}, timestamp_tokens: {timestamp_tokens}, audio_tokens_per_second: {audio_tokens_per_second} }}")
+    if let VideoFormula::Grid {
+        side,
+        temporal,
+        row_separator,
+    } = formula
+    {
+        return format!("crate::VideoFormula::Grid {{ side: core::num::NonZeroU32::new({side}).unwrap(), temporal: core::num::NonZeroU32::new({temporal}).unwrap(), row_separator: {row_separator} }}");
+    }
+    // Remaining variants contain only numeric and boolean literals.
+    format!("crate::VideoFormula::{formula:?}")
 }
 
 fn format_audio_formula(formula: AudioFormula) -> String {

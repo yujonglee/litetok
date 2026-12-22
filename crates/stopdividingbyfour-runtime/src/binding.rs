@@ -127,6 +127,7 @@ impl Error {
                 crate::Error::EstimationDisabled { .. } => ErrorKind::UnsupportedModality,
                 crate::Error::UnsupportedModality { .. } => ErrorKind::UnsupportedModality,
                 crate::Error::InvalidDimensions { .. } => ErrorKind::InvalidDimensions,
+                crate::Error::InvalidVideo(_) => ErrorKind::InvalidVideo,
                 #[cfg(feature = "exact")]
                 crate::Error::ExactUnavailable { .. } => ErrorKind::ExactUnavailable,
                 #[cfg(feature = "sniff")]
@@ -240,11 +241,29 @@ pub fn image_input_from_f64(width: f64, height: f64, detail: ImageDetail) -> Res
     })
 }
 
-/// Validates options for a statically sampled video.
+/// Set optional source or processor metadata without treating zero as missing.
+pub fn video_metadata(
+    mut input: VideoInput,
+    width: Option<u32>,
+    height: Option<u32>,
+    source_frames: Option<u32>,
+    sampled_frames: Option<u32>,
+) -> Result<VideoInput> {
+    input.dimensions = match (width, height) {
+        (Some(w), Some(h)) => Some((w, h)),
+        (None, None) => None,
+        _ => return Err(crate::Error::InvalidVideo("provide both video width and height").into()),
+    };
+    input.source_frames = source_frames;
+    input.sampled_frames = sampled_frames;
+    Ok(input)
+}
+
+/// Validates video options before applying model-specific defaults.
 pub fn video_input(
     duration_ms: u64,
     resolution: &str,
-    fps: f64,
+    fps: Option<f64>,
     include_audio: bool,
 ) -> Result<VideoInput> {
     let resolution = match resolution {
@@ -254,11 +273,13 @@ pub fn video_input(
         "high" => VideoResolution::High,
         _ => return Err(Error::InvalidVideoResolution),
     };
-    VideoInput::from_ms(duration_ms)
+    let input = VideoInput::from_ms(duration_ms)
         .with_resolution(resolution)
-        .with_audio(include_audio)
-        .with_fps(fps)
-        .ok_or(Error::InvalidVideoFps)
+        .with_audio(include_audio);
+    match fps {
+        Some(rate) => input.with_fps(rate).ok_or(Error::InvalidVideoFps),
+        None => Ok(input),
+    }
 }
 
 /// An audio input from a JavaScript number of milliseconds, a nonnegative safe integer.

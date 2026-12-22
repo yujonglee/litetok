@@ -258,17 +258,23 @@ impl VideoCounter {
         self.inner.name()
     }
 
-    /// Estimate static frames and timestamps, with the soundtrack included by default.
-    #[pyo3(signature = (duration_ms, resolution = "default", fps = 1.0, include_audio = true))]
+    /// Estimate a clip using the model sampling defaults or supplied frame metadata.
+    #[pyo3(signature = (duration_ms, resolution = "default", fps = None, include_audio = true, *, width = None, height = None, source_frames = None, sampled_frames = None))]
+    #[allow(clippy::too_many_arguments)]
     fn count(
         &self,
         duration_ms: u64,
         resolution: &str,
-        fps: f64,
+        fps: Option<f64>,
         include_audio: bool,
+        width: Option<u32>,
+        height: Option<u32>,
+        source_frames: Option<u32>,
+        sampled_frames: Option<u32>,
     ) -> Result<usize> {
         let input = binding::video_input(duration_ms, resolution, fps, include_audio)?;
-        Ok(self.inner.count(input))
+        let input = binding::video_metadata(input, width, height, source_frames, sampled_frames)?;
+        Ok(self.inner.count(input)?)
     }
 
     fn __repr__(&self) -> String {
@@ -352,16 +358,22 @@ impl Model {
         Ok(self.inner.count_image_bytes(data, detail)?)
     }
 
-    /// Estimate static frames and timestamps, with the soundtrack included by default.
-    #[pyo3(signature = (duration_ms, resolution = "default", fps = 1.0, include_audio = true))]
+    /// Estimate a clip using the model sampling defaults or supplied frame metadata.
+    #[pyo3(signature = (duration_ms, resolution = "default", fps = None, include_audio = true, *, width = None, height = None, source_frames = None, sampled_frames = None))]
+    #[allow(clippy::too_many_arguments)]
     fn count_video(
         &self,
         duration_ms: u64,
         resolution: &str,
-        fps: f64,
+        fps: Option<f64>,
         include_audio: bool,
+        width: Option<u32>,
+        height: Option<u32>,
+        source_frames: Option<u32>,
+        sampled_frames: Option<u32>,
     ) -> Result<usize> {
         let input = binding::video_input(duration_ms, resolution, fps, include_audio)?;
+        let input = binding::video_metadata(input, width, height, source_frames, sampled_frames)?;
         Ok(self.inner.count_video(input)?)
     }
 

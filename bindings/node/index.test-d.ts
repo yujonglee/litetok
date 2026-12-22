@@ -20,6 +20,11 @@ export const _imgTokens: number = model.countImage(1024, 1024, 'high')
 export const _audTokens: number = model.countAudio(1000)
 
 export const _videoTokens: number = model.countVideo(2000, 'high', 0.5, false)
+export const _file: number = model.countVideo(10600, 'default', 2, false, {
+  width: 1280,
+  height: 720,
+  sourceFrames: 318,
+})
 declare const video: VideoCounter
 export const _static: number = video.count(1000)
 // @ts-expect-error Video has no ultra-high resolution.

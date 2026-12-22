@@ -71,8 +71,8 @@ export declare class Model {
   get video(): VideoCounter | null
   /** Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high", and "auto" when left out. */
   countImage(width: number, height: number, detail?: string | undefined | null): number
-  /** Static video estimate for the clipped duration. Defaults to one FPS with audio. */
-  countVideo(durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean): number
+  /** Video estimate using model defaults and optional frame metadata. */
+  countVideo(durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean, metadata?: VideoMetadata): number
   /** Tokens for `durationMs` milliseconds of audio. */
   countAudio(durationMs: number): number
   /** Tokens for PNG, JPEG, WebP, or GIF data, with the size read from its header. `detail` is "auto", "low" or "high", and "auto" when left out. */
@@ -119,8 +119,8 @@ export declare class VideoCounter {
   static fromModel(model: string): VideoCounter
   /** The spec name. */
   get name(): string
-  /** Static video estimate for the clipped duration. Defaults to one FPS with audio. */
-  count(durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean): number
+  /** Video estimate using model defaults and optional frame metadata. */
+  count(durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean, metadata?: VideoMetadata): number
 }
 
 /** Names of every compiled-in audio spec, sorted. */
@@ -234,6 +234,18 @@ export interface ToolFraming {
   parallelCall?: number
   /** Added for every top-level input of a tool call. */
   perInput?: number
+}
+
+/** Input metadata for video models with spatial or frame-count rules. */
+export interface VideoMetadata {
+  /** Frame width in pixels, paired with height. */
+  width?: number
+  /** Frame height in pixels, paired with width. */
+  height?: number
+  /** Number of frames in the clipped source before sampling. */
+  sourceFrames?: number
+  /** Actual frame count after sampling. Omit FPS and sourceFrames when supplied. */
+  sampledFrames?: number
 }
 
 /** Names of every compiled-in video spec, sorted. */

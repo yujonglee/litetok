@@ -165,8 +165,8 @@ impl VideoResolution {
     }
 }
 
-/// A clipped interval of statically sampled video. Dynamic processing and
-/// transcript extraction cannot be estimated from a duration.
+/// One clipped video, selected frame sequence or observed tool read.
+/// Dynamic sampling and transcript extraction require more than a duration.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct VideoInput {
     /// Duration after clipping, in milliseconds.
@@ -174,17 +174,26 @@ pub struct VideoInput {
     pub resolution: VideoResolution,
     /// Include the soundtrack once in the video subtotal.
     pub include_audio: bool,
-    milli_fps: u16,
+    milli_fps: Option<u16>,
+    /// Source size, or processed frame size for already sampled inputs.
+    pub dimensions: Option<(u32, u32)>,
+    /// Frames in the clipped source, before provider sampling.
+    pub source_frames: Option<u32>,
+    /// Actual frames after sampling, for a processor or a single tool read.
+    pub sampled_frames: Option<u32>,
 }
 
 impl VideoInput {
-    /// Default resolution, one frame per second, with audio.
+    /// Model defaults for resolution and sampling, with audio when processed.
     pub const fn from_ms(duration_ms: u64) -> Self {
         Self {
             duration_ms,
             resolution: VideoResolution::Default,
             include_audio: true,
-            milli_fps: 1000,
+            milli_fps: None,
+            dimensions: None,
+            source_frames: None,
+            sampled_frames: None,
         }
     }
 
@@ -204,8 +213,29 @@ impl VideoInput {
         if (canonical - fps).abs() > canonical * f64::EPSILON {
             return None;
         }
-        self.milli_fps = milli_fps;
+        self.milli_fps = Some(milli_fps);
         Some(self)
+    }
+
+    /// Use source dimensions for files, or the processed size for a grid or tool read.
+    #[must_use]
+    pub const fn with_dimensions(mut self, width: u32, height: u32) -> Self {
+        self.dimensions = Some((width, height));
+        self
+    }
+
+    /// Set the frame count before sampling for the clipped duration.
+    #[must_use]
+    pub const fn with_source_frames(mut self, frames: u32) -> Self {
+        self.source_frames = Some(frames);
+        self
+    }
+
+    /// Set the actual frame count. Omit the sampling rate and source count.
+    #[must_use]
+    pub const fn with_sampled_frames(mut self, frames: u32) -> Self {
+        self.sampled_frames = Some(frames);
+        self
     }
 
     #[must_use]
@@ -225,6 +255,8 @@ impl VideoInput {
 /// Why a media input is not countable.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MediaError {
+    /// The selected rule requires different input metadata or processing options.
+    InvalidVideo(&'static str),
     /// Width or height was zero.
     InvalidDimensions { width: u32, height: u32 },
 }
@@ -232,6 +264,7 @@ pub enum MediaError {
 impl fmt::Display for MediaError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
+            Self::InvalidVideo(reason) => f.write_str(reason),
             Self::InvalidDimensions { width, height } => {
                 write!(f, "image dimensions must be positive, got {width}x{height}")
             }
@@ -287,7 +320,7 @@ pub struct VideoSpec<'a> {
 impl VideoSpec<'_> {
     /// Computes the token count for `input`.
     #[inline]
-    pub fn count(&self, input: VideoInput) -> usize {
+    pub fn count(&self, input: VideoInput) -> Result<usize, MediaError> {
         count_video_formula(self.formula, input)
     }
 }
@@ -841,25 +874,8 @@ pub fn count_audio_formula(formula: AudioFormula, input: AudioInput) -> usize {
     saturate(tokens + u128::from(overhead))
 }
 
-/// Estimates static frame and timestamp tokens, plus optional audio at its
-/// own rate. Both partial frames and fractional audio tokens round up.
-pub fn count_video_formula(formula: VideoFormula, input: VideoInput) -> usize {
-    let budget = match input.resolution {
-        VideoResolution::Default => formula.default_tokens,
-        VideoResolution::Low => formula.low_tokens,
-        VideoResolution::Medium => formula.medium_tokens,
-        VideoResolution::High => formula.high_tokens,
-    };
-    let duration = u128::from(input.duration_ms);
-    let frames = (duration * u128::from(input.milli_fps)).div_ceil(1_000_000);
-    let visual = frames * (u128::from(budget) + u128::from(formula.timestamp_tokens));
-    let audio = if input.include_audio {
-        (duration * u128::from(formula.audio_tokens_per_second)).div_ceil(1000)
-    } else {
-        0
-    };
-    saturate(visual + audio)
-}
+mod video;
+pub use video::count_video_formula;
 
 #[cfg(test)]
 mod tests {

@@ -1,0 +1,10 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/video_llava/processing_video_llava.py"
+note = "Visual positions including CLS per selected 224px frame."
+models = [
+    "LanguageBind/Video-LLaVA-7B-hf",
+]
+
+[formula]
+type = "frames"
+per_frame = 257
+overhead = 0

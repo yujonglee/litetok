@@ -1,0 +1,11 @@
+reference = "https://docs.aws.amazon.com/nova/latest/userguide/modalities-video.html"
+note = "AWS Premier examples cover one FPS up to 3200 frames. Embedded audio ignored."
+models = [
+    "amazon.nova-premier-v1:0",
+    "us.amazon.nova-premier-v1:0",
+]
+
+[formula]
+type = "nova"
+max_frames = 3200
+resample = false

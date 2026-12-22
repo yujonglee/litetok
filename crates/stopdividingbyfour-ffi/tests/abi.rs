@@ -533,3 +533,37 @@ fn video_ffi_counts_static_and_preserves_output_on_error() {
         }
     }
 }
+
+#[test]
+fn video_metadata_ffi_uses_provider_sampling_and_preserves_output_on_error() {
+    let mut spec = usize::MAX;
+    let mut tokens = 0;
+    let id = b"qwen3-vl-plus";
+    unsafe {
+        assert_eq!(
+            stopdividingbyfour_video_spec_find_for_model(id.as_ptr(), id.len(), &mut spec),
+            StopDividingByFourStatus::Ok
+        );
+        for (source_frames, status) in [
+            (318, StopDividingByFourStatus::Ok),
+            (0, StopDividingByFourStatus::InvalidVideo),
+        ] {
+            assert_eq!(
+                stopdividingbyfour_video_count_with_metadata(
+                    spec,
+                    10600,
+                    0,
+                    0.0,
+                    false,
+                    1280,
+                    720,
+                    source_frames,
+                    0,
+                    &mut tokens,
+                ),
+                status
+            );
+            assert_eq!(tokens, 6536);
+        }
+    }
+}

@@ -17,6 +17,7 @@ models = [
 ]
 
 [formula]
+type = "static"
 default_tokens = 258
 low_tokens = 66
 medium_tokens = 258

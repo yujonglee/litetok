@@ -1,0 +1,11 @@
+reference = "https://github.com/nvidia-cosmos/cosmos-reason2"
+note = "Local visual positions using actual processed dimensions and sample count. Excludes separate audio, pruning, chat and timestamp text."
+models = [
+    "nvidia/Cosmos-Reason2-8B",
+]
+
+[formula]
+type = "grid"
+side = 32
+row_separator = false
+temporal = 2

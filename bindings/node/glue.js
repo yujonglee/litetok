@@ -30,6 +30,14 @@ function number(value) {
   return value
 }
 
+function videoField(value) {
+  if (value == null) return 0
+  if (!Number.isInteger(value) || value < 1 || value > 0xffffffff) {
+    throw invalid('expected a positive video dimension or frame count')
+  }
+  return value
+}
+
 // A name as Rust's `{:?}` prints it, so messages match the addon's. Rust also escapes
 // characters Unicode has not assigned or does not print; those are left as they are here.
 function debug(name) {
@@ -529,11 +537,25 @@ export function create(instance, loadRegistry) {
       return videoSpecs[this.#index]
     }
 
-    count(durationMs, resolution, fps, includeAudio) {
+    count(durationMs, resolution, fps, includeAudio, metadata) {
       const code = ['default', 'low', 'medium', 'high'].indexOf(resolution ?? 'default')
       const audio = includeAudio ?? true
       if (typeof audio !== 'boolean') throw invalid('expected a boolean')
-      return arena.checked(wasm.count_video(this.#index, number(durationMs), code, number(fps ?? 1), audio))
+      if (fps === 0) throw invalid('fps must be between 0.001 and 24 in steps of 0.001')
+      if (metadata != null && typeof metadata !== 'object') throw invalid('expected video metadata')
+      return arena.checked(
+        wasm.count_video(
+          this.#index,
+          number(durationMs),
+          code,
+          number(fps ?? 0),
+          audio,
+          videoField(metadata?.width),
+          videoField(metadata?.height),
+          videoField(metadata?.sourceFrames),
+          videoField(metadata?.sampledFrames),
+        ),
+      )
     }
   }
 
@@ -605,11 +627,11 @@ export function create(instance, loadRegistry) {
       return this.#audio.count(durationMs)
     }
 
-    countVideo(durationMs, resolution, fps, includeAudio) {
+    countVideo(durationMs, resolution, fps, includeAudio, metadata) {
       if (this.#video === null) {
         throw invalid(`model ${debug(this.#id)} does not support video token counting`)
       }
-      return this.#video.count(durationMs, resolution, fps, includeAudio)
+      return this.#video.count(durationMs, resolution, fps, includeAudio, metadata)
     }
   }
 

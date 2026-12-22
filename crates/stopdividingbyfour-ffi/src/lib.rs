@@ -42,9 +42,10 @@ pub use media::{
     stopdividingbyfour_audio_spec_name, stopdividingbyfour_image_count,
     stopdividingbyfour_image_spec_count, stopdividingbyfour_image_spec_find,
     stopdividingbyfour_image_spec_find_for_model, stopdividingbyfour_image_spec_name,
-    stopdividingbyfour_video_count, stopdividingbyfour_video_spec_count,
-    stopdividingbyfour_video_spec_find, stopdividingbyfour_video_spec_find_for_model,
-    stopdividingbyfour_video_spec_name, StopDividingByFourImageDetail,
+    stopdividingbyfour_video_count, stopdividingbyfour_video_count_with_metadata,
+    stopdividingbyfour_video_spec_count, stopdividingbyfour_video_spec_find,
+    stopdividingbyfour_video_spec_find_for_model, stopdividingbyfour_video_spec_name,
+    StopDividingByFourImageDetail,
 };
 #[cfg(feature = "estimate")]
 pub use prefix::{

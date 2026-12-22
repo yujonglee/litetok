@@ -45,6 +45,7 @@ statuses! {
     InvalidAudio = -11 => "invalid or unsupported audio data",
     InvalidVideoFps = -12 => messages::INVALID_VIDEO_FPS,
     InvalidVideoResolution = -13 => messages::INVALID_VIDEO_RESOLUTION,
+    InvalidVideo = -14 => "missing or invalid video metadata or unsupported sampling options",
 }
 
 impl From<SniffError> for Status {
@@ -397,6 +398,10 @@ pub extern "C" fn count_video(
     resolution: u8,
     fps: f64,
     include_audio: bool,
+    width: u32,
+    height: u32,
+    source_frames: u32,
+    sampled_frames: u32,
 ) -> i32 {
     let Some(counter) = VideoCounter::by_index(spec) else {
         return Status::Unsupported as i32;
@@ -407,10 +412,29 @@ pub extern "C" fn count_video(
     let Some(resolution) = VideoResolution::from_u8(resolution) else {
         return Status::InvalidVideoResolution as i32;
     };
-    let Some(input) = VideoInput::from_ms(ms).with_fps(fps) else {
-        return Status::InvalidVideoFps as i32;
+    let mut input = VideoInput::from_ms(ms)
+        .with_resolution(resolution)
+        .with_audio(include_audio);
+    if fps != 0.0 {
+        let Some(updated) = input.with_fps(fps) else {
+            return Status::InvalidVideoFps as i32;
+        };
+        input = updated;
+    }
+    let field = |n| (n != 0).then_some(n);
+    let Ok(input) = binding::video_metadata(
+        input,
+        field(width),
+        field(height),
+        field(source_frames),
+        field(sampled_frames),
+    ) else {
+        return Status::InvalidVideo as i32;
     };
-    binding::js_count(counter.count(input.with_resolution(resolution).with_audio(include_audio)))
+    match counter.count(input) {
+        Ok(tokens) => binding::js_count(tokens),
+        Err(_) => Status::InvalidVideo as i32,
+    }
 }
 
 /// The most bytes of an image to pass to [`sniff_image`] at once.

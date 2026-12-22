@@ -431,3 +431,17 @@ def test_static_video() -> None:
         model.count_video(1000, fps=0)
     with pytest.raises(OverflowError):
         counter.count(-1)
+
+
+def test_video_frame_metadata() -> None:
+    assert stopdividingbyfour.VideoCounter.from_model("amazon.nova-pro-v1:0").count(1_200_000) == 276480
+    mimo = stopdividingbyfour.Model.from_id("mimo-v2.6-pro")
+    assert mimo.count_video(60_000, width=1920, height=1080) == 17240
+    qwen = stopdividingbyfour.VideoCounter.from_model("qwen3-vl-plus")
+    assert qwen.count(10_600, width=1280, height=720, source_frames=318) == 6536
+    read = stopdividingbyfour.VideoCounter.from_model("gpt-6.3-astra")
+    assert read.count(2000, width=768, height=432, sampled_frames=4) == 1656
+    with pytest.raises(ValueError, match="frames"):
+        qwen.count(10_600, width=1280, height=720)
+    with pytest.raises(ValueError, match="width"):
+        mimo.count_video(60_000, height=720)

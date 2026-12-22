@@ -333,15 +333,15 @@ impl VideoCounter {
         self.spec.formula
     }
 
-    /// Estimates static video tokens for a [`VideoInput`].
+    /// Estimates one clip, tool read or sequence of selected frames.
     #[inline]
-    pub fn count(self, input: VideoInput) -> usize {
-        self.spec.count(input)
+    pub fn count(self, input: VideoInput) -> Result<usize> {
+        self.spec.count(input).map_err(Into::into)
     }
 
-    /// Estimates static video tokens for a duration in milliseconds.
+    /// Uses model defaults. Returns an error if the model requires frame metadata.
     #[inline]
-    pub fn count_ms(self, duration_ms: u64) -> usize {
+    pub fn count_ms(self, duration_ms: u64) -> Result<usize> {
         self.count(VideoInput::from_ms(duration_ms))
     }
 }

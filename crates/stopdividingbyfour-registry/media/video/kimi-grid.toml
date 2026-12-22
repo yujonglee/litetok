@@ -1,0 +1,13 @@
+reference = "https://huggingface.co/moonshotai/Kimi-K2.6/blob/main/kimi_k25_vision_processing.py"
+note = "Supply actual sampled frames and aligned processed dimensions. Visual positions only, before pruning, excluding text and audio."
+models = [
+    "moonshotai/Kimi-K2.5",
+    "moonshotai/Kimi-K2.6",
+    "moonshotai/Kimi-K2.7-Code",
+]
+
+[formula]
+type = "grid"
+side = 28
+temporal = 4
+row_separator = false

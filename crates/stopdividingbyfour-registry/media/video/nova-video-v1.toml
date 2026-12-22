@@ -1,0 +1,15 @@
+reference = "https://docs.aws.amazon.com/nova/latest/userguide/modalities-video.html"
+note = "AWS examples imply 288 tokens per frame. One FPS up to 960 frames then uniform sampling. Embedded audio ignored."
+models = [
+    "amazon.nova-lite-v1:0",
+    "amazon.nova-pro-v1:0",
+    "eu.amazon.nova-lite-v1:0",
+    "eu.amazon.nova-pro-v1:0",
+    "us.amazon.nova-lite-v1:0",
+    "us.amazon.nova-pro-v1:0",
+]
+
+[formula]
+type = "nova"
+max_frames = 960
+resample = true

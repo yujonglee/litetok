@@ -58,6 +58,27 @@ Long clips and subsecond timestamps can cost more. Auto routing, agentic samplin
 transcripts require information beyond the clip duration.
 [Google's video processing guide](https://ai.google.dev/gemini-api/docs/video-understanding)
 
+### Video sampling by model
+
+```python
+from stopdividingbyfour import VideoCounter
+
+VideoCounter.from_model("amazon.nova-pro-v1:0").count(60_000)  # 17,280
+qwen = VideoCounter.from_model("qwen3-vl-plus")
+qwen.count(10_600, width=1280, height=720, source_frames=318)  # 6,536
+read = VideoCounter.from_model("gpt-6.3-astra")
+read.count(2000, width=768, height=432, sampled_frames=4)  # 1,656
+```
+
+`Model.count_video` takes the same arguments. Omit FPS for the model default. Supply
+`source_frames` before sampling or `sampled_frames` for actual frames with FPS omitted.
+MiMo needs source dimensions. Qwen files and BytePlus Seed also need the source frame
+count. Count each OpenAI read separately at the returned dimensions before compression.
+Local checkpoints count visual positions from selected frames. For grid processors, use
+the aligned dimensions after resizing. Unsupported models and missing inputs raise errors.
+See the [model guide](https://github.com/yujonglee/stopdividingbyfour/tree/main/crates/stopdividingbyfour#video-sampling-by-model)
+for sampling limits and embedding models.
+
 ### Custom models
 
 To use a model that is not built in, or to correct one that is, make an estimator with your own values. The numbers here are made up:

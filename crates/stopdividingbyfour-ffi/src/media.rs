@@ -391,6 +391,42 @@ pub unsafe extern "C" fn stopdividingbyfour_video_count(
     include_audio: bool,
     out_tokens: *mut usize,
 ) -> StopDividingByFourStatus {
+    if fps == 0.0 {
+        return StopDividingByFourStatus::InvalidVideo;
+    }
+    stopdividingbyfour_video_count_with_metadata(
+        spec_index,
+        duration_ms,
+        resolution,
+        fps,
+        include_audio,
+        0,
+        0,
+        0,
+        0,
+        out_tokens,
+    )
+}
+
+/// Estimates a clip with optional frame metadata. Zero means absent for FPS,
+/// dimensions and frame counts. Supply both dimensions together.
+///
+/// # Safety
+///
+/// `out_tokens` must be non-null and writable.
+#[no_mangle]
+pub unsafe extern "C" fn stopdividingbyfour_video_count_with_metadata(
+    spec_index: usize,
+    duration_ms: u64,
+    resolution: u8,
+    fps: f64,
+    include_audio: bool,
+    width: u32,
+    height: u32,
+    source_frames: u32,
+    sampled_frames: u32,
+    out_tokens: *mut usize,
+) -> StopDividingByFourStatus {
     if out_tokens.is_null() {
         return StopDividingByFourStatus::NullPointer;
     }
@@ -400,10 +436,29 @@ pub unsafe extern "C" fn stopdividingbyfour_video_count(
     let Some(resolution) = VideoResolution::from_u8(resolution) else {
         return StopDividingByFourStatus::InvalidVideo;
     };
-    let Some(input) = VideoInput::from_ms(duration_ms).with_fps(fps) else {
+    let mut input = VideoInput::from_ms(duration_ms)
+        .with_resolution(resolution)
+        .with_audio(include_audio);
+    if fps != 0.0 {
+        let Some(updated) = input.with_fps(fps) else {
+            return StopDividingByFourStatus::InvalidVideo;
+        };
+        input = updated;
+    }
+    let field = |n| (n != 0).then_some(n);
+    let Ok(input) = binding::video_metadata(
+        input,
+        field(width),
+        field(height),
+        field(source_frames),
+        field(sampled_frames),
+    ) else {
         return StopDividingByFourStatus::InvalidVideo;
     };
-    *out_tokens = counter.count(input.with_resolution(resolution).with_audio(include_audio));
+    let Ok(tokens) = counter.count(input) else {
+        return StopDividingByFourStatus::InvalidVideo;
+    };
+    *out_tokens = tokens;
     StopDividingByFourStatus::Ok
 }
 

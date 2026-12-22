@@ -1,0 +1,8 @@
+reference = "https://developers.openai.com/api/docs/guides/tools-video-understanding"
+note = "One observed read with actual returned dimensions and frame count, before compression. Duration is audio read length."
+models = [
+    "gpt-6.3-astra",
+]
+
+[formula]
+type = "open_ai_read"

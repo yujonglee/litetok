@@ -1,0 +1,10 @@
+reference = "https://github.com/LLaVA-VL/LLaVA-NeXT/blob/main/llava/model/llava_arch.py"
+note = "Local visual positions at default grid per selected frame, before any pruning. One tile per frame. Excludes chat and timestamp text."
+models = [
+    "lmms-lab/LLaVA-Video-7B-Qwen2",
+]
+
+[formula]
+type = "frames"
+per_frame = 210
+overhead = 0

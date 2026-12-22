@@ -1,0 +1,13 @@
+reference = "https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-dashscope"
+note = "DashScope 32px grid, default per-frame pixel limits and maximum total pixel budget. Up to 8000 frames, two hours. Video only."
+models = [
+    "qwen3.8-max",
+    "qwen3.8-max-0902",
+    "qwen3.8-max-2026-09-02",
+]
+
+[formula]
+type = "qwen"
+max_frames = 8000
+max_seconds = 7200
+pixel_budget = 262144

@@ -183,17 +183,65 @@ pub struct PatchLimits {
     pub max_patches: Option<NonZeroU32>,
 }
 
-/// Static video frame budgets and soundtrack rate. Bundled SDK data only.
-/// The v1 wire format has no video capability.
+/// Local video processing rule. The downloadable v1 schema has no video capability.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-#[cfg_attr(feature = "catalog", derive(Deserialize), serde(deny_unknown_fields))]
-pub struct VideoFormula {
-    pub default_tokens: u32,
-    pub low_tokens: u32,
-    pub medium_tokens: u32,
-    pub high_tokens: u32,
-    pub timestamp_tokens: u32,
-    pub audio_tokens_per_second: u32,
+#[cfg_attr(
+    feature = "catalog",
+    derive(Deserialize),
+    serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)
+)]
+pub enum VideoFormula {
+    /// Fixed per-frame budgets, timestamps and optional soundtrack.
+    Static {
+        default_tokens: u32,
+        low_tokens: u32,
+        medium_tokens: u32,
+        high_tokens: u32,
+        timestamp_tokens: u32,
+        audio_tokens_per_second: u32,
+    },
+    /// One frame per second until the cap. Only v1 Lite/Pro spread frames across longer clips.
+    Nova {
+        max_frames: u32,
+        resample: bool,
+    },
+    MiMo,
+    Qwen {
+        max_frames: u32,
+        max_seconds: u32,
+        pixel_budget: u32,
+    },
+    QwenOmni {
+        max_frames: u32,
+        max_seconds: u32,
+        budget: u32,
+        audio_milli_rate: u32,
+    },
+    OpenAiRead,
+    Voyage,
+    /// Jina Omni file sampling or an explicit array of input frames.
+    Jina,
+    GeminiEmbedding {
+        cloud: bool,
+    },
+    Perceptron,
+    Seed {
+        audio: bool,
+    },
+    /// Twelve Labs embedding calculator, with separate video and audio rates.
+    Marengo,
+    /// Visual positions in an explicitly sampled, fixed-grid frame sequence.
+    Frames {
+        per_frame: u32,
+        overhead: u32,
+    },
+    /// Spatial grid of a processed frame, pooled in groups of temporal frames.
+    Grid {
+        side: NonZeroU32,
+        temporal: NonZeroU32,
+        row_separator: bool,
+    },
+    Gemma,
 }
 
 /// Deterministic analytical formula for audio token counts.

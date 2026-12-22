@@ -1,0 +1,9 @@
+reference = "https://huggingface.co/jinaai/jina-embeddings-v5.1-omni-small/blob/main/custom_st.py"
+note = "Source dimensions with up to 32 frames for files, or explicit image arrays. Counts visual positions before timestamp text and wrappers."
+models = [
+    "jinaai/jina-embeddings-v5.1-omni-nano",
+    "jinaai/jina-embeddings-v5.1-omni-small",
+]
+
+[formula]
+type = "jina"
