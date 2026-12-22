@@ -1,8 +1,8 @@
 evidence = "file"
+note = "All 14,674 raw training, evaluation and fixture counts match llama3."
 
-[[variant]]
-file = "tokenizer.json"
-sha256 = "6b9e4e7fb171f92fd137b777cc2714bf87d11576700a1dcd7a399e7bbe39537b"
-
-[variant.checkpoints]
-"meta-llama/Llama-3.3-70B-Instruct" = "6f6073b423013f6a7d4d9f39144961bfbfbc386b"
+[estimator]
+id = "llama3"
+scope = "raw_text"
+train_on = "NousResearch/Meta-Llama-3.1-8B"
+reuse = "matching_raw_counts"

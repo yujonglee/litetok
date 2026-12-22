@@ -1,16 +1,19 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
+use crate::error::ApiError;
 use moka::future::Cache;
 use stopdividingbyfour::Countable;
-use stopdividingbyfour_registry::LabelSource;
+use stopdividingbyfour_registry::{sources::repository, LabelSource, ModelCatalog, ModelRegistry};
 use stopdividingbyfour_tokenizers::{
     fetch_from_mirrors,
     hf::{self, Error, Tokenizer},
+    hub::HuggingFace,
+    resolver::{Local, ResolvedModel},
 };
 use tokio::{sync::Semaphore, task::spawn_blocking};
 
 #[derive(Clone)]
-pub struct HfCounter(Tokenizer);
+pub struct HfCounter(pub(super) Tokenizer);
 
 impl HfCounter {
     pub fn count(&self, input: &(impl Countable + ?Sized)) -> Result<usize, Error> {
@@ -68,12 +71,24 @@ impl<'a> HfPin<'a> {
 }
 
 #[derive(Clone)]
-struct Loaded {
-    tokenizer: Tokenizer,
-    file_bytes: u32,
+enum Loaded {
+    Pinned {
+        tokenizer: Tokenizer,
+        file_bytes: u32,
+    },
+    Discovered(Arc<ResolvedModel>),
 }
 
-/// Lazy, SHA-256-verified Moka cache of parsed Hugging Face `tokenizers::Tokenizer` instances.
+impl Loaded {
+    fn weight(&self) -> u32 {
+        match self {
+            Self::Pinned { file_bytes, .. } => *file_bytes,
+            Self::Discovered(model) => model.file_bytes,
+        }
+    }
+}
+
+/// Pinned digests and discovered repositories share the same capacity and load limit.
 pub struct HfCache {
     directory: PathBuf,
     entries: Cache<String, Loaded>,
@@ -85,7 +100,7 @@ impl HfCache {
         // Serialized size is a stable proxy for the relative cost of different vocabularies.
         let entries = Cache::builder()
             .max_capacity(capacity)
-            .weigher(|_: &String, value: &Loaded| value.file_bytes)
+            .weigher(|_: &String, value: &Loaded| value.weight())
             .time_to_idle(idle)
             .build();
         Self {
@@ -100,6 +115,9 @@ impl HfCache {
         digest: &str,
         urls: impl IntoIterator<Item = String>,
     ) -> Result<Tokenizer, Arc<Error>> {
+        if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(Arc::new("invalid tokenizer digest".into()));
+        }
         // Aliases and concurrent requests share one initialization. Failed loads can retry.
         self.entries
             .try_get_with_by_ref(digest, async {
@@ -111,7 +129,7 @@ impl HfCache {
                     // Keep the permit until parsing finishes even if the client disconnects.
                     let _permit = permit;
                     let data = fetch_from_mirrors(&directory, &urls, &digest)?;
-                    Ok(Loaded {
+                    Ok(Loaded::Pinned {
                         tokenizer: hf::from_bytes(&data)?,
                         file_bytes: data.len().try_into()?,
                     })
@@ -119,7 +137,53 @@ impl HfCache {
                 .await?
             })
             .await
-            .map(|loaded| loaded.tokenizer)
+            .map(|loaded| match loaded {
+                Loaded::Pinned { tokenizer, .. } => tokenizer,
+                Loaded::Discovered(_) => unreachable!("digest keys cannot contain a slash"),
+            })
+    }
+
+    /// Local aliases, provider rules and pinned checkpoints take precedence. Only
+    /// public Hub lookups consume a download permit and run on a blocking thread.
+    pub(super) async fn resolve(
+        &self,
+        catalog: &Arc<ModelCatalog>,
+        id: &str,
+    ) -> Result<Arc<ResolvedModel>, ApiError> {
+        if let Some(model) = Local(catalog).lookup(id).map_err(|_| ApiError::Internal)? {
+            return Ok(Arc::new(model));
+        }
+        if !repository(id) {
+            return Err(ApiError::Unknown);
+        }
+        let loaded = self
+            .entries
+            .try_get_with_by_ref(id, async {
+                let permit = self
+                    .loads
+                    .clone()
+                    .acquire_owned()
+                    .await
+                    .map_err(|_| ApiError::Internal)?;
+                let catalog = catalog.clone();
+                let repo = id.to_owned();
+                spawn_blocking(move || {
+                    let _permit = permit;
+                    let model = HuggingFace(&catalog)
+                        .lookup(&repo)
+                        .map_err(|_| ApiError::Unavailable)?
+                        .ok_or(ApiError::Unknown)?;
+                    Ok::<_, ApiError>(Loaded::Discovered(Arc::new(model)))
+                })
+                .await
+                .map_err(|_| ApiError::Unavailable)?
+            })
+            .await
+            .map_err(|error| (*error).clone())?;
+        match loaded {
+            Loaded::Discovered(model) => Ok(model),
+            Loaded::Pinned { .. } => unreachable!("repository keys contain a slash"),
+        }
     }
 
     pub async fn load(&self, pin: HfPin<'_>) -> Result<HfCounter, Arc<Error>> {

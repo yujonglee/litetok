@@ -1,8 +1,9 @@
 evidence = "file"
 
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "spiece.model"
 sha256 = "f4bda2cd84ff0ac659cda40e746c55f47ee3e57cf18471670ad26998c28be52d"
 
-[variant.checkpoints]
+[source.checkpoints]
 "AI-Sweden-Models/gpt-sw3-126m" = "8b8d842903b523bb76c1d814907f49cb2b6ddc59"

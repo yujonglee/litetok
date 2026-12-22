@@ -62,12 +62,23 @@ It applies to `auto` mode on all three counting endpoints, for models listed und
 
 - **`estimate`** (`stopdividingbyfour`): Compiled linear-regression estimator; works for all compiled tokenizers including closed models. Small payloads run inline without spawning a blocking task.
 - **`tiktoken`** (`tiktoken-rs`): Exact BPE for `o200k_base`, `o200k_harmony`, `cl100k_base`, `p50k_base`, `p50k_edit`, `r50k_base`, and `gpt2`.
-- **`huggingface`** (`tokenizers`): Exact tokenization from pinned Hugging Face `tokenizer.json` files loaded on demand with SHA-256 verification and mirror fallback. Literal special-token strings count as text; padding, truncation, and chat templates are disabled.
+- **`huggingface`** (`tokenizers`): Exact tokenization with the requested checkpoint’s `tokenizer.json`. Pinned files use SHA-256 verification and mirror fallback. Literal special-token strings count as text; padding, truncation, and chat templates are disabled.
 - **`api`**: The provider's counting endpoint, only with the [fallback](#provider-counting-fallback) on.
 
 ## Cache and configuration
 
-Concurrent requests for one digest share a single load. Parsed tokenizers expire after idle timeout or under capacity pressure; in-flight requests retain their handles and files stay on disk.
+The server checks custom aliases, then bundled providers and pins, then public Hugging Face repositories. For an unlisted `owner/repo`, the first request sends the repository ID to the Hub and downloads metadata and tokenizer data at the resolved revision. The [catalog rules](../../crates/stopdividingbyfour-registry/families/README.md#adding-a-model) determine whether an estimator can be reused.
+
+Concurrent requests share a load per pinned digest or discovered repository. Parsed tokenizers expire after idle timeout or under capacity pressure. Pinned files stay on disk. After eviction the server resolves a discovered repository’s revision again.
+
+Set `TOKENIZER_SOURCES` to a TOML file to add private raw-text aliases or override [Hub configuration rules](../../crates/stopdividingbyfour-registry/families/sources.toml). An alias replaces any provider framing and counting endpoint associated with that ID.
+
+```toml
+[[source]]
+kind = "alias"
+models = ["acme/chat"]
+tokenizer = "cl100k_base"
+```
 
 - `BIND_ADDR` defaults to `127.0.0.1:3000`.
 - `TOKENIZER_CATALOG_DIR` defaults to the registry's `families` directory in the build checkout.

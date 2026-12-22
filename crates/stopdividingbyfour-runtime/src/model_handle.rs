@@ -91,6 +91,35 @@ impl Model {
         })
     }
 
+    /// Resolve a model using caller-supplied layers. A registry can return any
+    /// compiled model under a private deployment ID.
+    ///
+    /// ```
+    /// use stopdividingbyfour_runtime::{BundledCatalog, Model, ModelRegistry};
+    /// let aliases = |id: &str| match id {
+    ///     "internal/chat" => BundledCatalog.lookup("gpt-4o"),
+    ///     _ => Ok(None),
+    /// };
+    /// let registry = aliases.or(BundledCatalog);
+    /// let model = Model::from_registry("internal/chat", &registry)?;
+    /// assert_eq!(model.id(), "internal/chat");
+    /// # Ok::<(), stopdividingbyfour_runtime::Error>(())
+    /// ```
+    pub fn from_registry(
+        id: &str,
+        registry: &impl crate::ModelRegistry<Self, Error>,
+    ) -> Result<Self> {
+        let unknown = || Error::UnknownModel {
+            name: id.to_string(),
+        };
+        ModelId::new(id).ok_or_else(unknown)?;
+        let mut model = registry.lookup(id)?.ok_or_else(unknown)?;
+        if model.id != id {
+            model.id = id.to_string();
+        }
+        Ok(model)
+    }
+
     /// A handle for a custom model. It counts text, images and audio as the base model does.
     #[cfg(feature = "estimate")]
     pub fn from_custom(model: &CustomModel) -> Result<Self> {

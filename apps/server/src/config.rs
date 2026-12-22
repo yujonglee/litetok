@@ -12,6 +12,7 @@ pub struct UpstreamConfig {
 pub struct Config {
     pub bind_addr: String,
     pub catalog_dir: PathBuf,
+    pub sources: Option<PathBuf>,
     pub cache_dir: PathBuf,
     pub cache_bytes: u64,
     pub cache_idle: Duration,
@@ -30,6 +31,7 @@ struct EnvConfig {
     bind_addr: String,
     #[serde(default = "default_catalog_dir")]
     tokenizer_catalog_dir: PathBuf,
+    tokenizer_sources: Option<PathBuf>,
     #[serde(default = "default_cache_dir")]
     tokenizer_cache_dir: PathBuf,
     #[serde(default = "default_cache_bytes")]
@@ -124,6 +126,7 @@ impl Config {
         Ok(Self {
             bind_addr: env.bind_addr,
             catalog_dir: env.tokenizer_catalog_dir,
+            sources: env.tokenizer_sources,
             cache_dir: env.tokenizer_cache_dir,
             cache_bytes: env.tokenizer_cache_bytes,
             cache_idle: Duration::from_secs(env.tokenizer_cache_idle_secs),

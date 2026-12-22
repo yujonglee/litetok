@@ -31,6 +31,7 @@ mod files;
 mod fit;
 mod labels;
 mod requests;
+mod sources;
 mod training;
 mod workspace;
 
@@ -47,6 +48,8 @@ use workspace::Workspace;
 
 fn run(command: Command) -> Result<()> {
     let (selection, train) = match command {
+        Command::Sources(pins) => return sources::generate(&pins),
+        Command::Identify(path) => return sources::identify(&path),
         Command::Resolve(models) => return counts::resolve(&models),
         Command::Labels { targets, out } => return counts::generate(targets, &out),
         Command::Train(selection) => (selection, true),

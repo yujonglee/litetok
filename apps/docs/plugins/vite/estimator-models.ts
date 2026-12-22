@@ -1,5 +1,5 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { glob, readFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'smol-toml';
 import type { Plugin } from 'vite';
@@ -7,12 +7,6 @@ import type { EstimatorCatalog } from '../../src/lib/model-catalog.ts';
 
 const registry = fileURLToPath(new URL('../../../../crates/stopdividingbyfour-registry/', import.meta.url));
 const suffix = '?estimators';
-
-/** `tokenizers/<tokenizer>/tokenizer.toml`. */
-interface TokenizerSpec {
-  family: string;
-  source: { type: 'single_user_counts'; model: string } | { type: 'huggingface' | 'tiktoken' };
-}
 
 interface FamilyEntry {
   models?: string[];
@@ -22,8 +16,8 @@ interface FamilyEntry {
 
 /** `families/<family>/<tokenizer>.toml`. */
 interface FamilySpec {
-  variant?: FamilyEntry[];
-  mapping?: FamilyEntry[];
+  source?: FamilyEntry[];
+  estimator?: { id: string; scope: 'raw_text' | 'single_user_request'; train_on: string };
 }
 
 async function readToml<T>(path: string) {
@@ -33,20 +27,24 @@ async function readToml<T>(path: string) {
 /** Joins the model catalog with the shipped estimators: model -> tokenizer family -> estimator. */
 export async function readEstimatorCatalog() {
   const catalog: EstimatorCatalog = { estimators: {}, models: {}, prefixes: {} };
-  const files: string[] = [];
-  for (const tokenizer of (await readdir(join(registry, 'tokenizers'))).toSorted()) {
-    const { family, source } = await readToml<TokenizerSpec>(join(registry, 'tokenizers', tokenizer, 'tokenizer.toml'));
-    const familyFile = join(registry, 'families', family, `${tokenizer}.toml`);
-    files.push(familyFile, join(registry, 'tokenizers', tokenizer, 'tokenizer.toml'));
-
-    catalog.estimators[tokenizer] =
-      source.type === 'single_user_counts' ? { kind: 'single-user', model: source.model } : { kind: 'text' };
-    const { variant = [], mapping = [] } = await readToml<FamilySpec>(familyFile);
-    for (const entry of [...variant, ...mapping]) {
+  const families = join(registry, 'families');
+  const lock = join(families, 'sources.lock.toml');
+  const files = [lock];
+  const { artifact } = await readToml<{ artifact: (FamilyEntry & { tokenizer: string })[] }>(lock);
+  for await (const file of glob('*/*.toml', { cwd: families })) {
+    const path = join(families, file);
+    files.push(path);
+    const { source = [], estimator } = await readToml<FamilySpec>(path);
+    if (!estimator) continue;
+    const tokenizer = basename(file, '.toml');
+    catalog.estimators[estimator.id] =
+      estimator.scope === 'single_user_request' ? { kind: 'single-user', model: estimator.train_on } : { kind: 'text' };
+    const locked = artifact.filter((entry) => entry.tokenizer === tokenizer);
+    for (const entry of [...source, ...locked]) {
       for (const model of [...(entry.models ?? []), ...Object.keys(entry.checkpoints ?? {})]) {
-        catalog.models[model] = tokenizer;
+        catalog.models[model] = estimator.id;
       }
-      for (const prefix of entry.prefixes ?? []) catalog.prefixes[prefix] = tokenizer;
+      for (const prefix of entry.prefixes ?? []) catalog.prefixes[prefix] = estimator.id;
     }
   }
   return { catalog, files };

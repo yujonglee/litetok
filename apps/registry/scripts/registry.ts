@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { globSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'smol-toml';
 import { z } from 'zod';
@@ -33,34 +33,22 @@ export const snapshotSchema = z.strictObject({
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;
 
-const tokenizer = z.object({
-  source: z.object({ type: z.string(), model: z.string().optional() }),
-});
 const family = z.object({
-  mapping: z.array(z.object({ models: z.array(z.string()).default([]), framing: framing.optional() })).default([]),
+  estimator: z.object({ scope: z.enum(['raw_text', 'single_user_request']), train_on: z.string() }).optional(),
+  source: z.array(z.object({ models: z.array(z.string()).default([]), framing: framing.optional() })).default([]),
 });
 
 const readToml = (path: string): unknown => parse(readFileSync(path, 'utf8'));
 
-function familyFile(name: string): string {
-  const families = join(data, 'families');
-  const kind = readdirSync(families, { withFileTypes: true }).find(
-    (entry) => entry.isDirectory() && readdirSync(join(families, entry.name)).includes(`${name}.toml`),
-  );
-  if (!kind) throw new Error(`no family file for ${name}`);
-  return join(families, kind.name, `${name}.toml`);
-}
-
 /** The models of every request estimator, from the registry's TOML files. */
 export function currentModels(): Snapshot['models'] {
   const models: Snapshot['models'] = [];
-  for (const entry of readdirSync(join(data, 'tokenizers'), { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const { source } = tokenizer.parse(readToml(join(data, 'tokenizers', entry.name, 'tokenizer.toml')));
-    // Only an estimator of whole requests has models with framing.
-    if (source.type !== 'single_user_counts' || source.model === undefined) continue;
-    const base = source.model;
-    for (const mapping of family.parse(readToml(familyFile(entry.name))).mapping) {
+  const families = join(data, 'families');
+  for (const file of globSync('*/*.toml', { cwd: families })) {
+    const { estimator, source } = family.parse(readToml(join(families, file)));
+    if (estimator?.scope !== 'single_user_request') continue;
+    const base = estimator.train_on;
+    for (const mapping of source) {
       for (const id of mapping.models) {
         if (!mapping.framing) throw new Error(`${id} has no framing`);
         models.push({ id, base, framing: mapping.framing });

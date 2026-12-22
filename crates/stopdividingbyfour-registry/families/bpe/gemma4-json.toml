@@ -2,37 +2,13 @@ evidence = "measured"
 label_source = "google/gemma-4-26B-A4B-it"
 text_counts_sha256 = "795107cb48ab96abddf90a42cc5c8ddcc658a6eded91e38433f7d8dd2dc530ab"
 
-[[variant]]
-file = "tokenizer.json"
-sha256 = "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
-controls_sha256 = "d2593ec361da6d060e3d0294b7764dd89702ec54f6eb194308e5617b0fa0eea6"
-
-[variant.checkpoints]
-"google/gemma-4-26B-A4B-it" = "4d7ae4984b7db7de8f8457170b3f1a419ee76d52"
-"google/gemma-4-31B-it" = "842da3794eaa0b77d5f08bae87a17459d91ff475"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "9788bdb6a021b3170357cd3587b5d622b1177561ad3c5bf43d73728fd71aeacb"
-controls_sha256 = "d2593ec361da6d060e3d0294b7764dd89702ec54f6eb194308e5617b0fa0eea6"
-
-[variant.checkpoints]
-"google/gemma-4-12B-it" = "43c9d014b231474fa7212dbb48a762566c2b255d"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "ab26b2add729e6f645bd869f228f14190a06615538f3be6f7786f33d13d78ad2"
-controls_sha256 = "d2593ec361da6d060e3d0294b7764dd89702ec54f6eb194308e5617b0fa0eea6"
-
-[variant.checkpoints]
-"google/gemma-4-E2B-it" = "4adf15748de9e1a0097b6274cee9c15836c41c37"
-
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "tokenizer.json"
 sha256 = "91d9cf86906f78e197021fda88214d448e5c120665d0243a8e776e046986c6bc"
 controls_sha256 = "d2593ec361da6d060e3d0294b7764dd89702ec54f6eb194308e5617b0fa0eea6"
 reference = "https://github.com/googleapis/python-genai/blob/main/google/genai/_local_tokenizer_loader.py"
 models = ["gemini-3.1-flash-lite", "gemini-3.1-pro-preview", "gemini-3.5-flash"]
 
-[variant.checkpoints]
+[source.checkpoints]
 "google/gemma-4-E4B-it" = "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c"

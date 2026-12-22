@@ -1,12 +1,3 @@
 evidence = "measured"
 label_source = "meta-models/Muse-Glimmer-1.5-30B"
 text_counts_sha256 = "67fd29ccb19f2a3ab42cdb83921f95a268070792ebf19e8be36adc8085cc26ce"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "c9dbee66967b58f31a7c27f723c3760da3526ccd0427578e8905b0abb0031c4d"
-controls_sha256 = "cc6b78b189bec519365a51ad48276ecae313480beba0df58a78aee2f9a861c34"
-
-[variant.checkpoints]
-"meta-models/Muse-Glimmer-1.5-30B" = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
-"meta-models/Muse-Glimmer-30B" = "1b461a261934254dc8f8a1cdce71687c72498b50"

@@ -2,11 +2,12 @@ evidence = "ranks"
 note = "Kimi releases share ranks, but the preprocessing code changes between K2 and K3."
 reference = "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/tokenization_kimi.py"
 
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "tiktoken.model"
 sha256 = "b6c497a7469b33ced9c38afb1ad6e47f03f5e5dc05f15930799210ec050c5103"
 
-[variant.checkpoints]
+[source.checkpoints]
 "moonshotai/Kimi-K2-Base" = "ce72df012259dcc55d945e890f815fe7ef69159c"
 "moonshotai/Kimi-K2-Instruct" = "fd1984e2b7a3350dbf7305fe73a4ede25c14de50"
 "moonshotai/Kimi-K2-Instruct-0905" = "ac6c49f04883bd0a0598b790693a72061c676629"

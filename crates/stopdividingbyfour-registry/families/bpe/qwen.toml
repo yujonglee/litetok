@@ -1,8 +1,9 @@
 evidence = "ranks"
 
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "qwen.tiktoken"
 git_blob = "9b9b0e0416d84d7c88333eb261c77e5fe2d7f7be"
 
-[variant.checkpoints]
+[source.checkpoints]
 "Qwen/Qwen-7B" = "ef3c5c9c57b252f3149c1408daf4d649ec8b6c85"

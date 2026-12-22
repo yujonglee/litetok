@@ -1,9 +1,10 @@
 evidence = "file"
 
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "tekken.json"
 sha256 = "27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c"
 
-[variant.checkpoints]
+[source.checkpoints]
 "mistralai/NemoChonk-Flash-422B-A24B-Preview" = "5941d164b2d55751022d52304750b9878eafac29"
 "mistralai/NemoChonk-Nano-95B-A7B-Preview" = "8b1fcd46eae2d962c3ccdab0d1dc929990ac2a07"

@@ -79,12 +79,17 @@ export default defineConfig({
       __SOCIAL_CARD_COLORS__: JSON.stringify(socialCardColors),
     },
     plugins: [tailwindcss(), notebookFences(), estimatorModels(), imageRules(), corpusSamples(), apiDocs()],
+    // Scan the notebook islands and lazy editors before the first client render.
+    optimizeDeps: {
+      entries: ['src/components/**/*.tsx', '../../packages/notebook-react/src/blocks/*.tsx'],
+    },
     ssr: {
       noExternal: [/^@base-ui\//],
       // Avoid reloading the Workers runtime mid-render on the first dev request.
       optimizeDeps: {
         include: [
           'astro-seo',
+          'motion',
           '@stopdividingbyfour/ui > @base-ui/react/dialog',
           '@stopdividingbyfour/notebook-react > @tanstack/react-hotkeys',
         ],

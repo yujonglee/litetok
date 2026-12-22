@@ -1,0 +1,1654 @@
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "0327721d51d744a802ba638105e92adf603f1f9cd7ce7b3a3defc7c518c708c1"
+reason = "imported"
+controls_sha256 = "8a2c046e278267e9fb1e7598eb141ab61d76793539337a57e642edf9fc446393"
+
+[artifact.checkpoints]
+"reflection/Beam-1.0-501B-A23B" = "26ffcbfd40e0167180348f80658bc36f33fe9b10"
+
+[[artifact]]
+tokenizer = "o200k_base"
+family = "bpe"
+sha256 = "0614fe83cadab421296e664e1f48f4261fa8fef6e03e63bb75c20f38e37d07d3"
+reason = "imported"
+controls_sha256 = "8a4ac9d8576f37007ba62a58dbaf7610c67d14df2e1179cbaf478ecb84ef4089"
+
+[artifact.checkpoints]
+"openai/gpt-oss-120b" = "b5c939de8f754692c1647ca79fbf85e8c1e70f8a"
+"openai/gpt-oss-20b" = "6cee5e81ee83917806bbde320786a8fb61efebee"
+"openai/gpt-oss-safeguard-20b" = "8a11e17b25c973a24099d4016bf2e17dd7ec1574"
+
+[[artifact]]
+tokenizer = "llama-sp"
+family = "bpe"
+sha256 = "072ab882d6c7192a42f78790945d16c064691321a73251a4b18f6a380f0fbe39"
+reason = "imported"
+controls_sha256 = "459517e3690ba2e1fbe7450c3e1d81b5ab337d7105e27310f30b0b5712a4dab8"
+
+[artifact.checkpoints]
+"microsoft/Phi-3-mini-4k-instruct" = "f39ac1d28e925b323eae81227eaba4464caced4e"
+
+[[artifact]]
+tokenizer = "deepseek-v2"
+family = "bpe"
+sha256 = "091b9dadb9845f0e8386c38bdb87e98db8adc7b0aacf36cb9257c00d0a668714"
+reason = "imported"
+controls_sha256 = "6e6a84d8d8a800fe2a2d7defdbbca42e1046b114e903968731de0557b0f16b63"
+
+[artifact.checkpoints]
+"deepseek-ai/DeepSeek-Coder-V2-Instruct" = "2453c79a2a0947968a054947b53daa598cb3be52"
+
+[[artifact]]
+tokenizer = "qwen3.5"
+family = "bpe"
+sha256 = "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3"
+reason = "imported"
+controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
+
+[artifact.checkpoints]
+"Qwen/Qwen3.8-2.4T-A95B" = "4f885e51d6bbfee5866446d56d3f96f336c39723"
+"Qwen/Qwen3.8-27B" = "37561816e66b5b9153b1b64c10968c18c1e6f4a0"
+"Qwen/Qwen3.8-Flash-Next" = "812d96e10a0dd82b69d749e68693698cf6c36daa"
+"RadixArk/DaisyRose-27B" = "64a4ec665091bb0c1931babce4e97e686eef3c5c"
+
+[[artifact]]
+tokenizer = "mistral-7b"
+family = "bpe"
+sha256 = "11c08db21487c885d8c792180f0be237f6a261b89a46f128a6a80a3aa4bd1720"
+reason = "imported"
+controls_sha256 = "ac0716bb99dd6e55e59cf8e1851cac381eadc058e418bd630320622a770d358b"
+
+[artifact.checkpoints]
+"mistralai/Mistral-7B-Instruct-v0.2" = "f34bdf28eac2f42ef39caa783a0790ca99ba9bc8"
+"mistralai/Mistral-7B-v0.1" = "27d67f1b5f57dc0953326b2601d68371d40ea8da"
+"mistralai/Mixtral-8x7B-Instruct-v0.1" = "602298b38fe326f77cfaa480a57cd0494aaf3bfb"
+
+[[artifact]]
+tokenizer = "command-a-plus"
+family = "bpe"
+sha256 = "14bd1c49d7d11874921d324986713df4be21cd06060530c497dacef99919b7a5"
+reason = "imported"
+controls_sha256 = "08902040847f942204ee4b38788c51aaf7300ce41d95466ad59cb6253a81ddcf"
+
+[artifact.checkpoints]
+"CohereLabs/command-a-plus-05-2026-bf16" = "5fb6fde5fd12ff89356aae552e11883bc49f069b"
+
+[[artifact]]
+tokenizer = "llama4"
+family = "bpe"
+sha256 = "172c9eb4beafc72601690da3ccfcede5c2e6806a8d5ec1fca33e22acea8023a4"
+reason = "imported"
+
+[artifact.checkpoints]
+"meta-llama/Llama-4-Maverick-17B-128E-Instruct" = "73d14711bcc77c16df3470856949c3764056b617"
+"meta-llama/Llama-4-Scout-17B-16E-Instruct" = "92f3b1597a195b523d8d9e5700e57e4fbb8f20d3"
+
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "19564a48c4f71a2a1b937cce34c737a1e662b171c5f5d7edf641a15cd896f07d"
+reason = "imported"
+controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
+
+[artifact.checkpoints]
+"Qwen/QwQ-32B" = "976055f8c83f394f35dbd3ab09a285a984907bd0"
+"Qwen/Qwen3-Coder-30B-A3B-Instruct" = "b2cff646eb4bb1d68355c01b18ae02e7cf42d120"
+"Qwen/Qwen3-Coder-480B-A35B-Instruct" = "9d90cf8fca1bf7b7acca42d3fc9ae694a2194069"
+"Qwen/Qwen3-Coder-Next" = "a7fbcb5c0e12d62a448eaa0e260346bf5dcc0feb"
+
+[[artifact]]
+tokenizer = "glm-5"
+family = "bpe"
+sha256 = "19e773648cb4e65de8660ea6365e10acca112d42a854923df93db4a6f333a82d"
+reason = "imported"
+controls_sha256 = "16f200f59406266e7508b4bd2c13bf1f26f0f63be386a1954e12d2c6c5fef252"
+
+[artifact.checkpoints]
+"zai-org/GLM-4.7-Flash" = "7dd20894a642a0aa287e9827cb1a1f7f91386b67"
+"zai-org/GLM-5" = "c183ef8c61faee82855eca1ed9bb3a9a7ce3b0b2"
+"zai-org/GLM-5.1" = "26e1bd6e011feb778d25ae34b09b07074139d92d"
+"zai-org/GLM-5.2" = "cf457fa734ab149ffef225f80893eb38c6ff5cdc"
+"zai-org/GLM-5.3" = "ba32f8c19c8738e2c57c71798c601d477a7bf844"
+"zai-org/GLM-5.3-Flash" = "46a050bec13002ad29ee795c16e61cf4fa3c4a9c"
+
+[[artifact]]
+tokenizer = "ernie-5.5"
+family = "bpe"
+sha256 = "20e7c81f36fdfb90db664583fc6426d5c2ac6d6bcaf631c910941a8d8f30f2d9"
+reason = "imported"
+controls_sha256 = "79b29aef7348d65a3f594c0ae7b54088ed9fefe74a1be64e16c4666e0125a477"
+
+[artifact.checkpoints]
+"baidu/ERNIE-5.5-Flash-Preview" = "32b76b6af10728554292bfc0f53e5dbb827109b4"
+
+[[artifact]]
+tokenizer = "bge-m3"
+family = "unigram"
+sha256 = "21106b6d7dab2952c1d496fb21d5dc9db75c28ed361a05f5020bbba27810dd08"
+reason = "imported"
+controls_sha256 = "c1beab2882922560f8d810d65c7101de479cdf286f26b632f456f40fd151eac3"
+
+[artifact.checkpoints]
+"BAAI/bge-m3" = "5617a9f61b028005a4858fdac845db406aefb181"
+
+[[artifact]]
+tokenizer = "llama-guard-4"
+family = "bpe"
+sha256 = "22e009b4fcb58eddbabf347e71b9881ea1e6eb72d44e5ea9477c7587df68fd8d"
+reason = "imported"
+
+[artifact.checkpoints]
+"meta-llama/Llama-Guard-4-12B" = "87acb4b94e930c3d679e6e7ee9d57e2feab9ea71"
+
+[[artifact]]
+tokenizer = "mistral-large-4"
+family = "bpe"
+sha256 = "23a444357919e98375ac640bdd08723430ba5965da96c5f920ee2bad2390dc3e"
+reason = "imported"
+controls_sha256 = "f528666951527e3fc4c156e642bf0123d9eb9b72bc8e78a6c6eaa17d2a3aa26c"
+
+[artifact.checkpoints]
+"mistralai/Mistral-Large-4-1T-A52B" = "6c0166e17ab8a3d504ff1553804abec9fb0993dc"
+
+[[artifact]]
+tokenizer = "mistral-small-2501"
+family = "bpe"
+sha256 = "23ad081f384b2bdb3c97f6e5461dfce52c1174c7328854a55006988f0fef9da7"
+reason = "imported"
+controls_sha256 = "ee44f3bd5a0b856cdf932a51eafd94a0ee22ec9ae6683cebd2d423defda5a6f2"
+
+[artifact.checkpoints]
+"dphn/Dolphin-Mistral-24B-Venice-Edition" = "b23ff40b4a25e4f93de432bd896d4464479a9f79"
+
+[[artifact]]
+tokenizer = "mistral-large-2411"
+family = "bpe"
+sha256 = "2482d54bc351bc5f9ccc899ffd51b8d6cbe0fc1987e8a81a2d7c3670c0b666fc"
+reason = "imported"
+controls_sha256 = "37d7e02dbe0e09aa89302c69f7a89c114553794bf40c72aaf30b3b6227985880"
+
+[artifact.checkpoints]
+"mistralai/Mistral-Large-Instruct-2411" = "d1490ce9ce24d80866a4d7269f1b67fc0c07829f"
+
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "2a6a814c406eb5c55379c32ab90f87fa63d098896b5335c513bc3ee1094dfdaf"
+reason = "imported"
+controls_sha256 = "60e7d08cad1fd2c4768815c802ea80c430902172f73ed4e8f1464ec94aa90b07"
+
+[artifact.checkpoints]
+"MongoDB/voyage-3-lite" = "0a7e3b82581fa95f989c39293ab2554f4d3deb07"
+
+[[artifact]]
+tokenizer = "mistral-nemo"
+family = "bpe"
+sha256 = "2ba5b3330fd84d5376fcca797cfb3b42eee6241ce23e3271e6fb2a115a8751bd"
+reason = "imported"
+controls_sha256 = "ee44f3bd5a0b856cdf932a51eafd94a0ee22ec9ae6683cebd2d423defda5a6f2"
+
+[artifact.checkpoints]
+"mistralai/Mistral-Medium-3.5-128B" = "ff62230e1c990bdf05bbf6efa1c73fefe094ebf4"
+"mistralai/Mistral-Small-4-119B-2603" = "7ecb947bde3885a67436a956c76681660eb32456"
+
+[[artifact]]
+tokenizer = "hy4"
+family = "bpe"
+sha256 = "2e3f3d22065c2be5765ce99ab2410411ae338b32ce809ea20dcdb61d00198e83"
+reason = "imported"
+controls_sha256 = "fc188781fe58ab386600298086438a0eece63ffaa6e8283d584d986d219314f9"
+
+[artifact.checkpoints]
+"tencent/Hy4" = "d5189e504c89ca3bcf58a2d1b58e5a9f2ecdbe3d"
+"tencent/Hy4-flash" = "1e3e4005da28b6ef7f53c1298b09c8e00bfc659e"
+
+[[artifact]]
+tokenizer = "deepseek-v3"
+family = "bpe"
+sha256 = "32b34a41212e92f62e859cbbea121ae705a1fabbf157d9acf22d134ecd8dcf70"
+reason = "imported"
+controls_sha256 = "4b37d2c0ae080e4b78745510a2dc4e0932cdf369d52cf4b194877c9435f76422"
+
+[artifact.checkpoints]
+"deepseek-ai/DeepSeek-V3.1" = "c0781d039fb7a1ba2abc4add0bdc293e92d2b8db"
+"deepseek-ai/DeepSeek-V3.1-Terminus" = "19510d6dc61f79dbd925bd51ee8a9081c509a4b6"
+"deepseek-ai/DeepSeek-V3.2-Exp" = "194c67e12b1b0d6df0ef373ddcf215bc84027409"
+
+[[artifact]]
+tokenizer = "phi-2"
+family = "bpe"
+sha256 = "337da36be7a71a6e88aa9148967a7bc8736f4b47c7de8e19ba92b89e80734cfc"
+reason = "imported"
+controls_sha256 = "616695fdabf6c6ca34451bc93ff16ae9b34d60ff6485efcaf6bb70118fb84e3a"
+
+[artifact.checkpoints]
+"microsoft/phi-2" = "810d367871c1d460086d9f82db8696f2e0a0fcd0"
+
+[[artifact]]
+tokenizer = "minimax-m2"
+family = "bpe"
+sha256 = "369f547b736fad84af7c5bd8523ab1414b7116b5d167d84a10cf37c45dc79348"
+reason = "imported"
+controls_sha256 = "2a2fb713bb6c812adbeb5e572b9deb25c6f58a8268934748cadc66434ea74be6"
+
+[artifact.checkpoints]
+"MiniMaxAI/MiniMax-M1-80k" = "8d1494b1a260e22040d5b9b2eb332eb44500b34d"
+
+[[artifact]]
+tokenizer = "o200k_base"
+family = "bpe"
+sha256 = "382cc235b56c725945e149cc25f191da667c836655efd0857b004320e90e91ea"
+reason = "imported"
+controls_sha256 = "f5faa8a106daee6b408e7b1e7eccd2fd3e19c0d2e0c668d91b1b59b02b315551"
+
+[artifact.checkpoints]
+"microsoft/Phi-4-mini-instruct" = "cfbefacb99257ffa30c83adab238a50856ac3083"
+
+[[artifact]]
+tokenizer = "llama3"
+family = "bpe"
+sha256 = "39e4573a56ca97b0233ddc2dd63f634aeee35b84f352d2ce2aaa5992735cfcad"
+reason = "imported"
+controls_sha256 = "da087cdf169aa6e4f1772f88ca435edc41c95fcae0b08b429f5a71c1d53f65d0"
+
+[artifact.checkpoints]
+"NousResearch/Hermes-4-405B" = "88e3dce03c4a5535e2f4a2bcc08e939a2b302f82"
+
+[[artifact]]
+tokenizer = "bge-m3"
+family = "unigram"
+sha256 = "39feb9863a378165ab9c5c689047203d789422966c0c58721c5309fd039a8edc"
+reason = "imported"
+controls_sha256 = "c1beab2882922560f8d810d65c7101de479cdf286f26b632f456f40fd151eac3"
+
+[artifact.checkpoints]
+"Snowflake/snowflake-arctic-embed-l-v2.0" = "ac6544c8a46e00af67e330e85a9028c66b8cfd9a"
+
+[[artifact]]
+tokenizer = "gemma2-json"
+family = "bpe"
+sha256 = "3f289bc05132635a8bc7aca7aa21255efd5e18f3710f43e3cdb96bcd41be4922"
+reason = "imported"
+
+[artifact.checkpoints]
+"google/gemma-2-27b-it" = "aaf20e6b9f4c0fcf043f6fb2a2068419086d77b0"
+"google/gemma-2-2b-it" = "299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8"
+
+[[artifact]]
+tokenizer = "bloom"
+family = "bpe"
+sha256 = "3fa39cd4b1500feb205bcce3b9703a4373414cafe4970e0657b413f7ddd2a9d3"
+reason = "imported"
+controls_sha256 = "d44dcce0f8fb42c9d009e842bc4e255692687feab6f214f42ee8d2e68249dec5"
+
+[artifact.checkpoints]
+"bigscience/bloom" = "7f10a99ce7c08f03c7719a586cb2cbda1433ac05"
+"bigscience/bloomz-560m" = "a2845d7e13dd12efae154a9f1c63fcc2e0cc4b05"
+
+[[artifact]]
+tokenizer = "ling3"
+family = "bpe"
+sha256 = "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60"
+reason = "imported"
+controls_sha256 = "6cd80835f13151c2b141b71cad7b2d3621c3fc8d35c33bcee6673d4d886332ec"
+
+[artifact.checkpoints]
+"inclusionAI/Ling-3.0-flash" = "fcc60a52b34c69c6271d0ac8a8cb0815020b6a43"
+"inclusionAI/Ling-3.1-flash" = "c252f7838ab7192c982ec503f3a32b32bad0bd1f"
+
+[[artifact]]
+tokenizer = "hunyuan"
+family = "bpe"
+sha256 = "4185389a69284fdd3ebf737c6120bbeee36cbed9763151fa5bac5986a39e05d4"
+reason = "imported"
+controls_sha256 = "e5a9cc37cf669ede99abb9676c0aa8807186cf4cf1c513e04ed6e68387e43134"
+
+[artifact.checkpoints]
+"tencent/Hunyuan-A13B-Instruct" = "290ddb9a56ed23c2c83a1c8081533e58925df952"
+"tencent/Hy-MT2-7B" = "125aa8a93ef1467be31637a92d434fe3fb78e15f"
+
+[[artifact]]
+tokenizer = "deepseek-v2"
+family = "bpe"
+sha256 = "41f3bf64213da8c012d8bd0871a58a1fdf70463e8f08f110ddbb1082f529f669"
+reason = "imported"
+controls_sha256 = "37d824ffc5182a9e1c2cd4fa1b3cb609acc366f013c51741224703c72f84dfab"
+
+[artifact.checkpoints]
+"deepseek-ai/DeepSeek-V2" = "4461458f186c35188585855f28f77af5661ad489"
+
+[[artifact]]
+tokenizer = "gemma3-json"
+family = "bpe"
+sha256 = "4667f2089529e8e7657cfb6d1c19910ae71ff5f28aa7ab2ff2763330affad795"
+reason = "imported"
+
+[artifact.checkpoints]
+"google/gemma-3-12b-it" = "96b6f1eccf38110c56df3a15bffe176da04bfd80"
+"google/gemma-3-27b-it" = "005ad3404e59d6023443cb575daa05336842228a"
+"google/gemma-3-4b-it" = "093f9f388b31de276ce2de164bdc2081324b9767"
+
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "47d3a3ffb1ff38eb6a22f8a2d207306bfa3ea2499ff70df4baeaa559bf7453c7"
+reason = "imported"
+controls_sha256 = "cfc095bf0f13316f04d87f15c9885f3cd69b0978403fa11774441ae742609ce4"
+
+[artifact.checkpoints]
+"deepseek-ai/DeepSeek-R1-0528-Qwen3-8B" = "6e8885a6ff5c1dc5201574c8fd700323f23c25fa"
+
+[[artifact]]
+tokenizer = "o200k_base"
+family = "bpe"
+sha256 = "4c1b9f641d4f8b7247b8d5007dd3b6a9f6a87cb5123134fe0d326f14d10c0585"
+reason = "imported"
+controls_sha256 = "f5faa8a106daee6b408e7b1e7eccd2fd3e19c0d2e0c668d91b1b59b02b315551"
+
+[artifact.checkpoints]
+"microsoft/Phi-4-multimodal-instruct" = "93f923e1a7727d1c4f446756212d9d3e8fcc5d81"
+
+[[artifact]]
+tokenizer = "yi-1.5"
+family = "bpe"
+sha256 = "4c5b294ae0af51894980134a59f4e39ca824471acecd6996d50935876ed73cdf"
+reason = "imported"
+controls_sha256 = "8e126ba4e29e8060aff026c788b635ca70480f416e132018c211cdae07898874"
+
+[artifact.checkpoints]
+"01-ai/Yi-1.5-9B-Chat" = "1a0fc698cf883c4f5c325f026ca79f0ebd9955a5"
+
+[[artifact]]
+tokenizer = "ernie-4.5"
+family = "bpe"
+sha256 = "4e5b4d49475d27c7ef7a61eea2d675f9cc013e91e3ddb5e06d964f5027c1814a"
+reason = "imported"
+controls_sha256 = "20d79bc28f79bb1caf9f23282510ed627c219bb78ed15d5205f025a0704717f3"
+
+[artifact.checkpoints]
+"baidu/ERNIE-4.5-0.3B-PT" = "b565cf6caebdb7a1eadf00100857b1ed5e044f12"
+
+[[artifact]]
+tokenizer = "falcon-h1"
+family = "bpe"
+sha256 = "51922642a37b5aa79b25e7f9fa119c3c272ab580cd14acb3df165e5b80ed33c6"
+reason = "imported"
+controls_sha256 = "9c42be2261310432b87f58f675c66309332190396a9cf3a08f3ad10486d4b75f"
+
+[artifact.checkpoints]
+"tiiuae/Falcon-H1-7B-Instruct" = "41e72f27effbab80cd45b6e884688452253a3686"
+
+[[artifact]]
+tokenizer = "mistral-nemo"
+family = "bpe"
+sha256 = "577575622324b2e099e2648be26bdeb5e5815ffe66d7004e9e3ddbf421db6bf1"
+reason = "imported"
+controls_sha256 = "ee44f3bd5a0b856cdf932a51eafd94a0ee22ec9ae6683cebd2d423defda5a6f2"
+
+[artifact.checkpoints]
+"mistralai/Mistral-Large-3-675B-Instruct-2512" = "51330c9da67945183568346369a07be224e5e1b0"
+
+[[artifact]]
+tokenizer = "bert-cased"
+family = "wordpiece"
+sha256 = "5b3360be30cdf39081153cf9d30bfb0503c011462fc9f77f097127c83ef0f4d9"
+reason = "imported"
+controls_sha256 = "08e3bc97d1d16510d1e6e886649cfbcd607939e787b4cd3d2455ab08d2e3af5e"
+
+[artifact.checkpoints]
+"google-bert/bert-base-cased" = "cd5ef92a9fb2f889e972770a36d4ed042daf221e"
+
+[[artifact]]
+tokenizer = "command-a"
+family = "bpe"
+sha256 = "5bad1341109519f60380bdefb784dbe92e1e044390109143baddf1fa53539e47"
+reason = "imported"
+
+[artifact.checkpoints]
+"CohereLabs/c4ai-command-a-03-2025" = "066daaa11d57404b07cc650d1068936d31431979"
+
+[[artifact]]
+tokenizer = "mistral-7b"
+family = "bpe"
+sha256 = "5bbd20ebc1349f5e40b5e585330c6eb100810586de46ea22c830f7861eaa1fcc"
+reason = "imported"
+controls_sha256 = "37d7e02dbe0e09aa89302c69f7a89c114553794bf40c72aaf30b3b6227985880"
+
+[artifact.checkpoints]
+"mistralai/Codestral-22B-v0.1" = "28b1c1a51dabe9d86ca8c41420ada1984632498f"
+
+[[artifact]]
+tokenizer = "qwen3.5"
+family = "bpe"
+sha256 = "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+reason = "imported"
+controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
+
+[artifact.checkpoints]
+"Qwen/Qwen3.5-0.8B" = "2fc06364715b967f1860aea9cf38778875588b17"
+"Qwen/Qwen3.5-122B-A10B" = "dc4d348443bc740c68e2d77492492c11606384d5"
+"Qwen/Qwen3.5-27B" = "81a287ca484a5e71148f5beb7f367bb5286d70f9"
+"Qwen/Qwen3.5-2B" = "15852e8c16360a2fea060d615a32b45270f8a8fc"
+"Qwen/Qwen3.5-35B-A3B" = "2508b2437e382c605eb0fc52b83f5545960f6b4a"
+"Qwen/Qwen3.5-397B-A17B" = "8472618112abcbd45acbcdc58436aff4233c23f7"
+"Qwen/Qwen3.5-4B" = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+"Qwen/Qwen3.5-9B" = "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
+"Qwen/Qwen3.6-27B" = "1cda14dd71a3f47115850eb790f416f165da1cb5"
+"Qwen/Qwen3.6-35B-A3B" = "345d467b117d1fd5eda9b879a5988de9ae5f47a7"
+
+[[artifact]]
+tokenizer = "starcoder2"
+family = "bpe"
+sha256 = "6190a6649d90a7fe35bfed8bff990c3e7aafc3cfa5beea185045f03f0890402b"
+reason = "imported"
+controls_sha256 = "0b8336e33dff0b410042b0a113126929317af5893b526a26cee1374f3658c9be"
+
+[artifact.checkpoints]
+"bigcode/starcoder2-15b" = "46d44742909c03ac8cee08eb03fdebce02e193ec"
+"bigcode/starcoder2-3b" = "733247c55e3f73af49ce8e9c7949bf14af205928"
+
+[[artifact]]
+tokenizer = "deepseek-v3"
+family = "bpe"
+sha256 = "621ac2e32d0dba658404412318818aaa8ce8cda492e59830109d8da6b517fb41"
+reason = "imported"
+controls_sha256 = "bab5d3805241510ba12d9ac9de50d6130fb0f13b5b30b80bc63cecafab8472d1"
+
+[artifact.checkpoints]
+"deepseek-ai/DeepSeek-V3" = "e815299b0bcbac849fa540c768ef21845365c9eb"
+"deepseek-ai/DeepSeek-V3-0324" = "e9b33add76883f293d6bf61f6bd89b497e80e335"
+
+[[artifact]]
+tokenizer = "mistral-nemo"
+family = "bpe"
+sha256 = "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7"
+reason = "imported"
+controls_sha256 = "466596c0899196a01326f9a318208212ce55852797df2df6cddb239587e88b28"
+
+[artifact.checkpoints]
+"nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16" = "dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f"
+"nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8" = "744b1880a37996c5d56bf454ae164dfd74d77c4e"
+"nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16" = "77df655d5e9f8362164ed14dd8b48f8bce657498"
+"nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16" = "a9904d24bcc1d289a1950fa9d2b978c47cf903b9"
+
+[[artifact]]
+tokenizer = "xlm-roberta"
+family = "unigram"
+sha256 = "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626"
+reason = "imported"
+controls_sha256 = "c1beab2882922560f8d810d65c7101de479cdf286f26b632f456f40fd151eac3"
+
+[artifact.checkpoints]
+"intfloat/multilingual-e5-large" = "3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3"
+
+[[artifact]]
+tokenizer = "xlm-roberta"
+family = "unigram"
+sha256 = "69564b696052886ed0ac63fa393e928384e0f8caada38c1f4864a9bfbf379c15"
+reason = "imported"
+controls_sha256 = "c1beab2882922560f8d810d65c7101de479cdf286f26b632f456f40fd151eac3"
+
+[artifact.checkpoints]
+"BAAI/bge-reranker-v2-m3" = "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+
+[[artifact]]
+tokenizer = "lfm3"
+family = "bpe"
+sha256 = "695be7802a0e4b8a81048f0ff5ebb7fc811a0ba5a6be63dbb24deb5a81096f41"
+reason = "imported"
+controls_sha256 = "b9ddf2d4168f41dbaa25fc7d0daaa9d1355e0cdcec5cff380e733b61ecd3ef0f"
+
+[artifact.checkpoints]
+"LiquidAI/LFM2.5-24B-A2B" = "4d5edc994e9146ba9c02985c126b1c5c10be758e"
+
+[[artifact]]
+tokenizer = "llama3.3"
+family = "bpe"
+sha256 = "6b9e4e7fb171f92fd137b777cc2714bf87d11576700a1dcd7a399e7bbe39537b"
+reason = "imported"
+
+[artifact.checkpoints]
+"meta-llama/Llama-3.3-70B-Instruct" = "6f6073b423013f6a7d4d9f39144961bfbfbc386b"
+
+[[artifact]]
+tokenizer = "albert"
+family = "unigram"
+sha256 = "6e2aa3d5ca4c6841bc36a5028179cb4d63c129931fa18fce38fdb38cec4d2ac3"
+reason = "imported"
+controls_sha256 = "8cba3ecbf238226d225dd3450780dc5f7756d4a7c1d092a6fb8390e58d96b0b5"
+
+[artifact.checkpoints]
+"albert/albert-base-v2" = "8e2f239c5f8a2c0f253781ca60135db913e5c80c"
+
+[[artifact]]
+tokenizer = "cl100k_base"
+family = "bpe"
+sha256 = "73fd5254624f39a88e3faac6a8e11300fc3c735ed37880d4f4f08db898eaecca"
+reason = "imported"
+controls_sha256 = "80f427b4b2b97690f2fbcf97b464134657474c43fa0e0a3610cae02c7c891861"
+
+[artifact.checkpoints]
+"allenai/OLMo-2-1124-7B" = "7df9a82518afdecae4e8c026b27adccc8c1f0032"
+"allenai/Olmo-3-32B-Think" = "f2edda15216e738ef2bb73771e11890e152b2112"
+"ricursiveAI/Ripple-65B-Preview" = "d58dbcf43344e27494a40cec6727e180450f4a6b"
+
+[[artifact]]
+tokenizer = "minimax-m2"
+family = "bpe"
+sha256 = "757622126525aeeb131756849d93298070ff3f0319c455ec8c5bb0f6b1cebbe8"
+reason = "imported"
+controls_sha256 = "128ffbe06ec86b1f01f4add7f5cdc04da7241dd38361a59dc11395477c7dc991"
+
+[artifact.checkpoints]
+"MiniMaxAI/MiniMax-M2" = "2a6104622dd83ee7e424e7d218736021a56745bd"
+"MiniMaxAI/MiniMax-M2.1" = "369ab97103ad5fa93f79081d1733529520d408fa"
+"MiniMaxAI/MiniMax-M2.5" = "36f171c15db66576b4b40a4011eb77fe9ac770c2"
+"MiniMaxAI/MiniMax-M2.7" = "0a6536713b0b03f3be97494e5cf8d22f668a3164"
+
+[[artifact]]
+tokenizer = "llama3"
+family = "bpe"
+sha256 = "76e48799b099d43365bd24ccd8ecc5aedac831718da780552f03b0a6eb4412aa"
+reason = "imported"
+controls_sha256 = "459934f3c246079e44cc06c377afe3bd131bbda87428dd627a4e8d857094d73e"
+
+[artifact.checkpoints]
+"NousResearch/Meta-Llama-3.1-8B" = "1f47e50cdbe801ad8a5174156ec3a0655108fb9f"
+"meta-llama/Llama-3.1-405B" = "b906e4dc842aa489c962f9db26554dcfdde901fe"
+"meta-llama/Llama-3.1-70B" = "349b2ddb53ce8f2849a6c168a81980ab25258dac"
+"meta-llama/Llama-3.1-8B" = "d04e592bb4f6aa9cfee91e2e20afa771667e1d4b"
+
+[[artifact]]
+tokenizer = "glm-4"
+family = "bpe"
+sha256 = "76ebeac0d8bd7879ead7b43c16b44981f277e47225de2bd7de9ae1a6cc664a8c"
+reason = "imported"
+controls_sha256 = "7fb9146b622359c89cb3762ccc2196806439e35c509657dc6342240258255d22"
+
+[artifact.checkpoints]
+"zai-org/GLM-4-32B-0414" = "077b5c2f5c43bd3239fd605a0600229e8facbd4a"
+
+[[artifact]]
+tokenizer = "cl100k_base"
+family = "bpe"
+sha256 = "7738a25c46a6043a0e2e605138851baa450269ce9d800af6ca9bf6192e45510c"
+reason = "imported"
+controls_sha256 = "80f427b4b2b97690f2fbcf97b464134657474c43fa0e0a3610cae02c7c891861"
+
+[artifact.checkpoints]
+"allenai/Olmo-3-7B-Instruct" = "6e5971d9eba42665f5bd5a0fcf047f299ce1dccc"
+
+[[artifact]]
+tokenizer = "arctic"
+family = "bpe"
+sha256 = "7880d52ee8fec5458fb8f5e1647577d9473c8d6821a9ecc956c8af05b7fbcac6"
+reason = "imported"
+controls_sha256 = "0b9e5bb4347da207797da8978d6780c156ffb73e77c0a5ad45334d01f18c8e59"
+
+[artifact.checkpoints]
+"Snowflake/snowflake-arctic-instruct" = "be318cae5aba5291208f27d30991a5150500887d"
+
+[[artifact]]
+tokenizer = "llama3"
+family = "bpe"
+sha256 = "79e3e522635f3171300913bb421464a87de6222182a0570b9b2ccba2a964b2b4"
+reason = "imported"
+controls_sha256 = "459934f3c246079e44cc06c377afe3bd131bbda87428dd627a4e8d857094d73e"
+
+[artifact.checkpoints]
+"aion-labs/Aion-RP-Llama-3.1-8B" = "a5aa9152edc978c991977d2717b4eec3a9a82e91"
+"meta-llama/Llama-3.1-70B-Instruct" = "1605565b47bb9346c5515c34102e054115b4f98b"
+"meta-llama/Llama-3.1-8B-Instruct" = "0e9e39f249a16976918f6564b8830bc894c89659"
+"meta-llama/Llama-3.2-1B" = "4e20de362430cd3b72f300e6b0f18e50e7166e08"
+"meta-llama/Llama-3.2-3B-Instruct" = "0cb88a4f764b7a12671c53f0838cd831a0843b95"
+
+[[artifact]]
+tokenizer = "smollm3"
+family = "bpe"
+sha256 = "7b6a500b662a34eb3f0374db856ba4ad7de4c81040571d78dc0d357238930005"
+reason = "imported"
+controls_sha256 = "4ca04a9a723379818fba3adfb5eed9fb44f0a134c991f1f4e47210e222a1d7ce"
+
+[artifact.checkpoints]
+"HuggingFaceTB/SmolLM3-3B" = "fcdab600285a1a9288ed2b08a38e2499bb9cca79"
+
+[[artifact]]
+tokenizer = "gemma3-270m-json"
+family = "bpe"
+sha256 = "7d4046bf0505a327dd5a0abbb427ecd4fc82f99c2ceaa170bc61ecde12809b0c"
+reason = "imported"
+
+[artifact.checkpoints]
+"google/gemma-3-270m-it" = "ac82b4e820549b854eebf28ce6dedaf9fdfa17b3"
+
+[[artifact]]
+tokenizer = "lfm3"
+family = "bpe"
+sha256 = "7e226e34bface23ccf6e495d157bf77186c1c30a7659880e1a8994db528c3701"
+reason = "imported"
+controls_sha256 = "0090012b7a0673bdd161cf59f2735850e28d603b9951939ea41419a3a0ff8583"
+
+[artifact.checkpoints]
+"LiquidAI/LFM3-1.7B" = "f72dfe953f534820b0cbbbff63b003fd2d43ced5"
+
+[[artifact]]
+tokenizer = "inkling2"
+family = "bpe"
+sha256 = "7f332727f9a3f093dd452a39cc978e6757627e5dad1b0673aa4e75174f236dd6"
+reason = "imported"
+controls_sha256 = "532dc6196f18f55ea87e639992d9be93c15a421399a95e5867077728f2e8a051"
+
+[artifact.checkpoints]
+"thinkingmachines/Inkling-2-Mini" = "5703cc202c340ac1bfcaa761345d5fd4cfc1d21c"
+"thinkingmachines/Inkling-2-Small" = "885d78bfca61a7e9a498e33cfa7ad35850533b8c"
+
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "83cdf8c3a34f68862319cb1810ee7b1e2c0a44e0864ae930194ddb76bb7feb8d"
+reason = "imported"
+controls_sha256 = "3019ca39f724282ef6c496a43afdeb1bed780f229ff5d4b1008a80d64f4e1315"
+
+[artifact.checkpoints]
+"Qwen/Qwen3-Embedding-8B" = "1d8ad4ca9b3dd8059ad90a75d4983776a23d44af"
+
+[[artifact]]
+tokenizer = "r50k_base"
+family = "bpe"
+sha256 = "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+reason = "imported"
+controls_sha256 = "616695fdabf6c6ca34451bc93ff16ae9b34d60ff6485efcaf6bb70118fb84e3a"
+
+[artifact.checkpoints]
+"openai-community/gpt2" = "607a30d783dfa663caf39e06633721c8d4cfcd7e"
+"openai-community/gpt2-xl" = "15ea56dee5df4983c59b2538573817e1667135e2"
+
+[[artifact]]
+tokenizer = "r50k_base"
+family = "bpe"
+sha256 = "847bbeab6174d66a88898f729d52fa8d355fafe1bea101cf960dd404581df70e"
+reason = "imported"
+controls_sha256 = "d65fb4f6d43ba7f9e4c1266308ebb008bbbfe0e4fb39f414fe7d59a5475d66cb"
+
+[artifact.checkpoints]
+"FacebookAI/roberta-base" = "e2da8e2f811d1448a5b465c236feacd80ffbac7b"
+"facebook/bart-large" = "cb48c1365bd826bd521f650dc2e0940aee54720c"
+
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "88145e3c3249adc2546ede277e9819d6e405e19072456e4b521cbc724bd60773"
+reason = "imported"
+controls_sha256 = "fd61346e8fc4e0239486b10dc3eb587d05b7f3b0a5854330f9c046513a8e194c"
+
+[artifact.checkpoints]
+"deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B" = "ad9f0ae0864d7fbcd1cd905e3c6c5b069cc8b562"
+"deepseek-ai/DeepSeek-R1-Distill-Qwen-14B" = "1df8507178afcc1bef68cd8c393f61a886323761"
+"deepseek-ai/DeepSeek-R1-Distill-Qwen-32B" = "711ad2ea6aa40cfca18895e8aca02ab92df1a746"
+"deepseek-ai/DeepSeek-R1-Distill-Qwen-7B" = "916b56a44061fd5cd7d6a8fb632557ed4f724f60"
+
+[[artifact]]
+tokenizer = "granite4.2"
+family = "bpe"
+sha256 = "883975314d58743726347caaf2c32ac89afd5ad57222cffbc4f052f2ab27b2d7"
+reason = "imported"
+controls_sha256 = "86da48a8acf09e56a745defbb4fe13180f18a50b01435d28680d8eab91fd3ef2"
+
+[artifact.checkpoints]
+"ibm-granite/granite-4.2-8b" = "a7042144125ce5ae64f89610e8289647fc000b9a"
+
+[[artifact]]
+tokenizer = "llama-sp"
+family = "bpe"
+sha256 = "8eea70c4866c4f1320ba096fc986ac82038a8374dbe135212ba7628835b4a6f1"
+reason = "imported"
+controls_sha256 = "f6a91eebb545381073353c194e857e8e659eb97e719bed24a5f5c1cd80754801"
+
+[artifact.checkpoints]
+"hf-internal-testing/llama-tokenizer" = "d02ad6cb9dd2c2296a6332199fa2fdca5938fef0"
+
+[[artifact]]
+tokenizer = "deepseek-v3"
+family = "bpe"
+sha256 = "8f9f37ca37fdc4f5fd36d5cf4d3b0e8392edb4e894fd10cc0d70b4957c8633cf"
+reason = "imported"
+controls_sha256 = "4b37d2c0ae080e4b78745510a2dc4e0932cdf369d52cf4b194877c9435f76422"
+
+[artifact.checkpoints]
+"deepseek-ai/DeepSeek-V4-Flash" = "60d8d70770c6776ff598c94bb586a859a38244f1"
+"deepseek-ai/DeepSeek-V4-Flash-0731" = "7872f01b1d1fe23eabc4c98b48bffcef5a386062"
+"deepseek-ai/DeepSeek-V4-Pro" = "b5968e9190ef611bbf34a7229255be88a0e937c1"
+"deepseek-ai/DeepSeek-V4-Pro-0813" = "72e1d3230f6c080a530b0a1d46f8eb4602340597"
+
+[[artifact]]
+tokenizer = "granite3"
+family = "bpe"
+sha256 = "91168e938f05796aa6dcca7e485e4b30ab52785320c7a6391ecef86e6c84681e"
+reason = "imported"
+controls_sha256 = "bea646ba8b58e24eb000a7870967ed664dfb57a28e092f859f23b474dc3a569a"
+
+[artifact.checkpoints]
+"ibm-granite/granite-3.3-8b-instruct" = "51dd4bc2ade4059a6bd87649d68aa11e4fb2529b"
+
+[[artifact]]
+tokenizer = "glm-4"
+family = "bpe"
+sha256 = "9340665016419c825c4bdabbcc9acc43b7ca2c68ce142724afa829abb1be5efd"
+reason = "imported"
+controls_sha256 = "16f200f59406266e7508b4bd2c13bf1f26f0f63be386a1954e12d2c6c5fef252"
+
+[artifact.checkpoints]
+"zai-org/GLM-4.5" = "cbb2c7cfb52fa128a9660cb1a7a78e017899e115"
+"zai-org/GLM-4.5-Air" = "a24ceef6ce4f3536971efe9b778bdaa1bab18daa"
+"zai-org/GLM-4.6" = "be72194883d968d7923a07e2f61681ea9a2826d1"
+"zai-org/GLM-4.6V" = "4e2d47eb0b41c5280d8294b17cef9e94fdcfff46"
+"zai-org/GLM-4.7" = "602d01efcdd332c5238ca4bcede555defbe83eb7"
+
+[[artifact]]
+tokenizer = "command-r7b"
+family = "bpe"
+sha256 = "953b2730d23ca19e7dca96f75f3e10b497bb679290b06d8981190bff2039fc72"
+reason = "imported"
+
+[artifact.checkpoints]
+"CohereLabs/c4ai-command-r7b-12-2024" = "4f3d0aa6856e322f2f4480fe65420d5d53d297b8"
+
+[[artifact]]
+tokenizer = "motif3"
+family = "bpe"
+sha256 = "956d8a693e0ede5283c803aba3fe1d4b46b202d9faac007f947c6f5b61ce7864"
+reason = "imported"
+controls_sha256 = "f57dbfb16b99590deacca2cb38bb8c581459f583d647a35e77184025f88b5274"
+
+[artifact.checkpoints]
+"Motif-Technologies/Motif-3" = "2ed2ed5cfabffa10fdabb2fc0d0288f8e6de893a"
+
+[[artifact]]
+tokenizer = "aya-23"
+family = "bpe"
+sha256 = "9619890aebac311d644236f49462d7f8618ebef7c7020c52645ccb597434a3c9"
+reason = "imported"
+
+[artifact.checkpoints]
+"CohereLabs/aya-23-8B" = "89da1a0ed02d6130f93ae0ffdbedb63b760c0471"
+
+[[artifact]]
+tokenizer = "falcon3"
+family = "bpe"
+sha256 = "96c1b62711ea59cb36cf4ab46cc551fc64b2168ac0a288448026088fb9ec7f4a"
+reason = "imported"
+controls_sha256 = "014903d86b2e9ab63cb145639eeeb9b6ac0d11bafb489181fadee08b71bc10ec"
+
+[artifact.checkpoints]
+"tiiuae/Falcon3-7B-Instruct" = "1e57a0ecd176c7c139f289c60a74e57f887c3dfb"
+
+[[artifact]]
+tokenizer = "gemma4-json"
+family = "bpe"
+sha256 = "9788bdb6a021b3170357cd3587b5d622b1177561ad3c5bf43d73728fd71aeacb"
+reason = "imported"
+controls_sha256 = "d2593ec361da6d060e3d0294b7764dd89702ec54f6eb194308e5617b0fa0eea6"
+
+[artifact.checkpoints]
+"google/gemma-4-12B-it" = "43c9d014b231474fa7212dbb48a762566c2b255d"
+
+[[artifact]]
+tokenizer = "lfm2"
+family = "bpe"
+sha256 = "98cff83b4f6d7e9d8929bebc62b07e92cf1b3f99c80d16bafe8b84a75448f40b"
+reason = "imported"
+controls_sha256 = "ff6b019f5d0bc74794a0824698def12b85a44219bed93c43f30434b2f4018a89"
+
+[artifact.checkpoints]
+"LiquidAI/LFM2-1.2B" = "40f3da0d0164913923aee9462c23077868b816a3"
+"LiquidAI/LFM2-350M" = "f37d3f5c8c5484bc01dad379a595cf4c68c4e70e"
+
+[[artifact]]
+tokenizer = "mistral-nemo"
+family = "bpe"
+sha256 = "99cf274236c60277fcfad861a5a1007518687ad06ba8938760f50b55ffa0b1ef"
+reason = "imported"
+controls_sha256 = "ee44f3bd5a0b856cdf932a51eafd94a0ee22ec9ae6683cebd2d423defda5a6f2"
+
+[artifact.checkpoints]
+"mistralai/Devstral-2-123B-Instruct-2512" = "9e1ea36ef022e0eeee598f0edbd27a54b8e09334"
+"mistralai/Ministral-3-14B-Instruct-2512" = "d5c22c88d8d86ab6a1eb7a0a804720a111810dee"
+"mistralai/Ministral-3-3B-Instruct-2512" = "d07744a1b69c36ce86636d90ac03c7ca710d40d4"
+"mistralai/Ministral-3-8B-Instruct-2512" = "d2ff65a33fc5f72d77a65a2bc366feefd44ca320"
+
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "9c5ae00e602b8860cbd784ba82a8aa14e8feecec692e7076590d014d7b7fdafa"
+reason = "imported"
+controls_sha256 = "3019ca39f724282ef6c496a43afdeb1bed780f229ff5d4b1008a80d64f4e1315"
+
+[artifact.checkpoints]
+"ByteDance-Seed/UI-TARS-1.5-7B" = "683d002dd99d8f95104d31e70391a39348857f4e"
+
+[[artifact]]
+tokenizer = "smollm"
+family = "bpe"
+sha256 = "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c"
+reason = "imported"
+controls_sha256 = "1f9e2070ab7034aa29b1f14e467f379a80341609609d40a2dcc8b857ee31eaa7"
+
+[artifact.checkpoints]
+"HuggingFaceTB/SmolLM-135M" = "1d461723eec654e65efdc40cf49301c89c0c92f4"
+"HuggingFaceTB/SmolLM2-1.7B" = "effd688a12921b4cc83e3312b6feb579f70f9c71"
+
+[[artifact]]
+tokenizer = "llama-sp"
+family = "bpe"
+sha256 = "9e2ae3d66819f163cdcfedba5078f3a3af8118c2712491ed60912f77886bda6f"
+reason = "imported"
+controls_sha256 = "459517e3690ba2e1fbe7450c3e1d81b5ab337d7105e27310f30b0b5712a4dab8"
+
+[artifact.checkpoints]
+"microsoft/Phi-3.5-mini-instruct" = "2fe192450127e6a83f7441aef6e3ca586c338b77"
+
+[[artifact]]
+tokenizer = "cl100k_base"
+family = "bpe"
+sha256 = "9f38d05d9d25756bb2f181ab5a0cebcd59e638df10336fc7ed1010f7296d0298"
+reason = "imported"
+controls_sha256 = "80f427b4b2b97690f2fbcf97b464134657474c43fa0e0a3610cae02c7c891861"
+
+[artifact.checkpoints]
+"microsoft/phi-4" = "2db69c1c3e91a05d2c64a3185acfbaf36f744e25"
+
+[[artifact]]
+tokenizer = "o200k_base"
+family = "bpe"
+sha256 = "9fb6333a7db8fe5da90728e741e4a3ee4ac2ae12c5dd4958cc6f31688787d3c2"
+reason = "imported"
+controls_sha256 = "183ab52d3140bdfcc12f50bfff043756a675fe13b8c8121001edb1285839e891"
+
+[artifact.checkpoints]
+"thinkingmachines/Inkling" = "828496eeae4c243ff1a22f7f28ff83694f2f7bc9"
+"thinkingmachines/Inkling-Small" = "8cc5877b44d343f88b92086aa1fb72897950f06a"
+
+[[artifact]]
+tokenizer = "gpt-neox"
+family = "bpe"
+sha256 = "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1"
+reason = "imported"
+controls_sha256 = "865df4f28b088c2ece0d0b3b30f2e972fd4b3b6823b91bec3a4337a5372663da"
+
+[artifact.checkpoints]
+"answerdotai/ModernBERT-base" = "8949b909ec900327062f0ebf497f51aef5e6f0c8"
+
+[[artifact]]
+tokenizer = "deepseek-v2"
+family = "bpe"
+sha256 = "a08b02921f08548065a7b2ec13b2ffeed873231add60f9c3c7b08b04f2cc212a"
+reason = "imported"
+controls_sha256 = "37d824ffc5182a9e1c2cd4fa1b3cb609acc366f013c51741224703c72f84dfab"
+
+[artifact.checkpoints]
+"deepseek-ai/deepseek-llm-7b-base" = "7683fea62db869066ddaff6a41d032262c490d4f"
+
+[[artifact]]
+tokenizer = "gpt-neox"
+family = "bpe"
+sha256 = "a094266ac6c4982efba277bc251349a5a6d6ad37efb39a2a90f53d8be2a40a40"
+reason = "imported"
+controls_sha256 = "eae8256f2073ff6fd00808805170b87afc755f2a784fa66a26fddcefe1b0a3d3"
+
+[artifact.checkpoints]
+"allenai/OLMoE-1B-7B-0924" = "6d84c48581ece794365f2b8e9cfb043c68ade9c5"
+
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "a12e3ba5d5e0ad173cf7b408ab8534c6be8cbc6a146714e9c7dc8cf2346603b1"
+reason = "imported"
+controls_sha256 = "60e7d08cad1fd2c4768815c802ea80c430902172f73ed4e8f1464ec94aa90b07"
+
+[artifact.checkpoints]
+"MongoDB/rerank-2" = "c2cad1842d91a789027f2ecceaad5b8db3410f15"
+"MongoDB/rerank-2-lite" = "699832288892915aa724d51a7013b3189da8ac77"
+
+[[artifact]]
+tokenizer = "flint"
+family = "bpe"
+sha256 = "a263cce0b7e2b03f7ee07ce809783ef4b47f160c3f268a4ea1524f638da45b68"
+reason = "imported"
+controls_sha256 = "a22e4ed4e11238d048776d3448d6b960eb7af7a11ce6d67500a56028d47bb439"
+
+[artifact.checkpoints]
+"RecursiveSI/flint-v1.1" = "db1fdc0fbffecf3b1df4fa2b0d44b75e5237e469"
+
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "a5d85b6dcc535e6b93115a9ef287e6132fdbf30270da6218194ba742261173c7"
+reason = "imported"
+controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
+
+[artifact.checkpoints]
+"Qwen/Qwen3-VL-235B-A22B-Instruct" = "710c13861be6c466e66de3f484069440b8f31389"
+"Qwen/Qwen3-VL-30B-A3B-Instruct" = "9c4b90e1e4ba969fd3b5378b57d966d725f1b86c"
+"Qwen/Qwen3-VL-8B-Instruct" = "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b"
+
+[[artifact]]
+tokenizer = "xlm-roberta"
+family = "unigram"
+sha256 = "a898ea75433890f6610f4e470b8ebeb0c21dce5c8dd61f892eb09eb5919d2e2c"
+reason = "imported"
+controls_sha256 = "c1beab2882922560f8d810d65c7101de479cdf286f26b632f456f40fd151eac3"
+
+[artifact.checkpoints]
+"FacebookAI/xlm-roberta-base" = "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089"
+"FacebookAI/xlm-roberta-large" = "c23d21b0620b635a76227c604d44e43a9f0ee389"
+
+[[artifact]]
+tokenizer = "gemma4-json"
+family = "bpe"
+sha256 = "ab26b2add729e6f645bd869f228f14190a06615538f3be6f7786f33d13d78ad2"
+reason = "imported"
+controls_sha256 = "d2593ec361da6d060e3d0294b7764dd89702ec54f6eb194308e5617b0fa0eea6"
+
+[artifact.checkpoints]
+"google/gemma-4-E2B-it" = "4adf15748de9e1a0097b6274cee9c15836c41c37"
+
+[[artifact]]
+tokenizer = "muse-spark"
+family = "unknown"
+sha256 = "ac2f41ef2444dec82fdc90e334f80543f298535005fe78aec7e8311ef86f84d0"
+reason = "imported"
+
+[artifact.checkpoints]
+"meta-models/Muse-Spark-Open-816B-A42B" = "a604fa753b672b5dca3304d8648cf756120e29db"
+
+[[artifact]]
+tokenizer = "hy-mt2"
+family = "bpe"
+sha256 = "ad96ef9f641b79bb63807bea87cecf1dd0534325b463dad44cccbb3d0c571db7"
+reason = "imported"
+controls_sha256 = "d1637edf043f2464a468968b44704c0161f6192d0aef82efb4da1c74802b846c"
+
+[artifact.checkpoints]
+"tencent/Hy-MT2-30B-A3B" = "64a60e8cdeb00ac3e836a1dde56f6c44f4be3752"
+
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+reason = "imported"
+controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
+
+[artifact.checkpoints]
+"Qwen/Qwen3-0.6B" = "c1899de289a04d12100db370d81485cdf75e47ca"
+"Qwen/Qwen3-1.7B" = "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+"Qwen/Qwen3-14B" = "40c069824f4251a91eefaf281ebe4c544efd3e18"
+"Qwen/Qwen3-235B-A22B" = "8efa61729e24bd65b1d152b5ab5409052aa80e65"
+"Qwen/Qwen3-235B-A22B-Instruct-2507" = "ac9c66cc9b46af7306746a9250f23d47083d689e"
+"Qwen/Qwen3-30B-A3B" = "ad44e777bcd18fa416d9da3bd8f70d33ebb85d39"
+"Qwen/Qwen3-30B-A3B-Instruct-2507" = "0d7cf23991f47feeb3a57ecb4c9cee8ea4a17bfe"
+"Qwen/Qwen3-32B" = "9216db5781bf21249d130ec9da846c4624c16137"
+"Qwen/Qwen3-4B" = "1cfa9a7208912126459214e8b04321603b3df60c"
+"Qwen/Qwen3-8B" = "b968826d9c46dd6066d109eabc6255188de91218"
+"Qwen/Qwen3-Next-80B-A3B-Instruct" = "9c7f2fbe84465e40164a94cc16cd30b6999b0cc7"
+"Qwen/Qwen3-Reranker-8B" = "77d193c791ed757ca307ee72715aa132723da912"
+
+[[artifact]]
+tokenizer = "mistral-nemo"
+family = "bpe"
+sha256 = "b0240ce510f08e6c2041724e9043e33be9d251d1e4a4d94eb68cd47b954b61d2"
+reason = "imported"
+controls_sha256 = "ee44f3bd5a0b856cdf932a51eafd94a0ee22ec9ae6683cebd2d423defda5a6f2"
+
+[artifact.checkpoints]
+"TheDrummer/UnslopNemo-12B-v4.1" = "c20fadc8281ea8237acb8054f4a84524ca257478"
+
+[[artifact]]
+tokenizer = "cl100k_base"
+family = "bpe"
+sha256 = "b28a32dcbbb2779573aa8e345457e7b10f470ccfd262d01672c2469698cbd4f7"
+reason = "imported"
+controls_sha256 = "c5a17bdfaabb847e140bd4bc2ecebc6eb42d21e1722139316380dee9ecfb0225"
+
+[artifact.checkpoints]
+"microsoft/Phi-4-reasoning" = "1de18ec97600877ce63dbf60c73b998da99f0195"
+
+[[artifact]]
+tokenizer = "hy-mt2"
+family = "bpe"
+sha256 = "b475bbef1b0b2fd57dcb865332b546475bd1ede2deb3bb91bafd0c047a8a530a"
+reason = "imported"
+controls_sha256 = "d1637edf043f2464a468968b44704c0161f6192d0aef82efb4da1c74802b846c"
+
+[artifact.checkpoints]
+"tencent/Hy-MT2-1.8B" = "2518b5470cae9c6752518a7b2d2cdbebcde2e622"
+
+[[artifact]]
+tokenizer = "deepseek-v3"
+family = "bpe"
+sha256 = "b564c620eb77fa11d0926011c2202347d6cfc358d79724ee04ae7007e13636f0"
+reason = "imported"
+controls_sha256 = "bdd1f6ce8c099d1b38eed7a662278d93909b9badd1b2b2be10b06af00f5f2b8a"
+
+[artifact.checkpoints]
+"stepfun-ai/Step-3.7-Flash" = "5f6244077ac62e04eec3f320501ff8c2b293373a"
+
+[[artifact]]
+tokenizer = "mistral-small-2501"
+family = "bpe"
+sha256 = "b76085f9923309d873994d444989f7eb6ec074b06f25b58f1e8d7b7741070949"
+reason = "imported"
+controls_sha256 = "ee44f3bd5a0b856cdf932a51eafd94a0ee22ec9ae6683cebd2d423defda5a6f2"
+
+[artifact.checkpoints]
+"TheDrummer/Cydonia-24B-v4.1" = "717e35eceb939ee36c7cdd35559c3e0af66d5d24"
+"TheDrummer/Skyfall-36B-v2" = "8d5f36e2fbf323fc17157ba8d8bc9716927825a5"
+"mistralai/Mistral-Small-24B-Instruct-2501" = "8f4e4ef338fcc155464a42e15580e27a3bc91dd9"
+"mistralai/Mistral-Small-3.1-24B-Instruct-2503" = "6422280d08bb8453a133c022ef110d6fdef41559"
+
+[[artifact]]
+tokenizer = "bert-uncased"
+family = "wordpiece"
+sha256 = "b8be2c30ba5dd723a6d5ee26d013da103d5408d92ddcb23747622f9e48f1d842"
+reason = "imported"
+controls_sha256 = "88f55b79b128d97cc505fd26565102534b5c06b0e9c3e2e87cbbd5af8bb1a361"
+
+[artifact.checkpoints]
+"sentence-transformers/all-mpnet-base-v2" = "e8c3b32edf5434bc2275fc9bab85f82640a19130"
+
+[[artifact]]
+tokenizer = "llama3"
+family = "bpe"
+sha256 = "b9c9eb63a8e03059914880f918cd28a880dec8b6e15e4461e1ff677e3743dbb8"
+reason = "imported"
+controls_sha256 = "ad8f87bc657a830abff951d45ae999c0b1efdc6e4123ffa538037f2052a96484"
+
+[artifact.checkpoints]
+"deepseek-ai/DeepSeek-R1-Distill-Llama-70B" = "b1c0b44b4369b597ad119a196caf79a9c40e141e"
+"deepseek-ai/DeepSeek-R1-Distill-Llama-8B" = "6a6f4aa4197940add57724a7707d069478df56b1"
+
+[[artifact]]
+tokenizer = "minimax-m2"
+family = "bpe"
+sha256 = "bb1f1626cf01448f1e3b6036d0a061ffc66c91d9046aada14ea23a5441b5ad6e"
+reason = "imported"
+controls_sha256 = "61d311bf6e5215a2e95a2eea1d193414632df14df49577ba8ad482efddfb244b"
+
+[artifact.checkpoints]
+"MiniMaxAI/MiniMax-M3" = "8f11016727d9e05be3ca12d45ce8ad88ccb2bafe"
+"MiniMaxAI/MiniMax-M3.1-Flash" = "ce7f4df87d2e05262f5775f373dac4772f134041"
+
+[[artifact]]
+tokenizer = "bert-uncased"
+family = "wordpiece"
+sha256 = "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"
+reason = "imported"
+controls_sha256 = "08e3bc97d1d16510d1e6e886649cfbcd607939e787b4cd3d2455ab08d2e3af5e"
+
+[artifact.checkpoints]
+"sentence-transformers/all-MiniLM-L6-v2" = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+
+[[artifact]]
+tokenizer = "solar"
+family = "bpe"
+sha256 = "bf5305ee08ab38eba9028485a56093475343ba3e4834592a0b75f2d91b544c7d"
+reason = "imported"
+controls_sha256 = "4c6ed3ef21331a02b3a74282684b1f2d3387ee525fe411e5cea1d559c5d61f9e"
+
+[artifact.checkpoints]
+"Nexusflow/Starling-LM-7B-beta" = "39a4d501472dfede947ca5f4c5af0c1896d0361b"
+
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539"
+reason = "imported"
+controls_sha256 = "3019ca39f724282ef6c496a43afdeb1bed780f229ff5d4b1008a80d64f4e1315"
+
+[artifact.checkpoints]
+"MongoDB/rerank-2.5" = "5cf631991ecd82024c3dc64d8e34de27318d5b9e"
+"MongoDB/rerank-2.5-lite" = "cd39f6e7342335e12609121952aa3cc749628b3c"
+"MongoDB/voyage-3-large" = "d856baa31d0d467511b9f55f681bd2b17350a46c"
+"MongoDB/voyage-3.5" = "47c5de6b4f45822930dc3beae47ef9d50ec490ff"
+"MongoDB/voyage-3.5-lite" = "33312328aabd70772ce77188d404b2075291c4f2"
+"MongoDB/voyage-4" = "44f3b2ae4ddf33403ed4dd66bec3fa48ff7dbbf9"
+"MongoDB/voyage-4-large" = "bb931c2635a93efe400c24741363d8ff61d7bb32"
+"MongoDB/voyage-4-lite" = "0335ddf7698395712e3220733b4079006951cfef"
+"MongoDB/voyage-4-nano" = "587d8d6dcaec029a9779c2098d6af020e4a07c01"
+"MongoDB/voyage-code-3" = "fc45be56eee91614eb32585585acf252197b53a1"
+"MongoDB/voyage-context-3" = "ba00fc92d95c9f07c07017c457ad9a0c2b48e883"
+"MongoDB/voyage-multimodal-3.5" = "e33df0507cb152ea6fc576e5d96d9c51443e4191"
+"Qwen/Qwen2.5-0.5B" = "060db6499f32faf8b98477b0a26969ef7d8b9987"
+"Qwen/Qwen2.5-72B-Instruct" = "495f39366efef23836d0cfae4fbe635880d2be31"
+"Qwen/Qwen2.5-7B" = "d149729398750b98c0af14eb82c78cfe92750796"
+"Qwen/Qwen2.5-Coder-32B-Instruct" = "381fc969f78efac66bc87ff7ddeadb7e73c218a7"
+"Qwen/Qwen2.5-Math-7B" = "b101308fe89651ea5ce025f25317fea6fc07e96e"
+"Qwen/Qwen2.5-VL-72B-Instruct" = "89c86200743eec961a297729e7990e8f2ddbc4c5"
+
+[[artifact]]
+tokenizer = "gemma-json"
+family = "bpe"
+sha256 = "c15eb04bc5ad609fb26533e8525302c5640a945e5f67f65b7c849900acda7d99"
+reason = "imported"
+
+[artifact.checkpoints]
+"google/gemma-2b" = "9cf48e52b224239de00d483ec8eb84fb8d0f3a3a"
+
+[[artifact]]
+tokenizer = "gpt-neox"
+family = "bpe"
+sha256 = "c24618a1b3e6a38167beff1c72cffd126c3a66254347304b50547d12c5f25624"
+reason = "imported"
+controls_sha256 = "eae8256f2073ff6fd00808805170b87afc755f2a784fa66a26fddcefe1b0a3d3"
+
+[artifact.checkpoints]
+"EleutherAI/gpt-neox-20b" = "c292233c833e336628618a88a648727eb3dff0a7"
+"EleutherAI/pythia-12b" = "bb1e3e710cdf6b524461d543cfb5ba773f0a81b6"
+"EleutherAI/pythia-70m" = "a39f36b100fe8a5377810d56c3f4789b9c53ac42"
+
+[[artifact]]
+tokenizer = "gemma3n-json"
+family = "bpe"
+sha256 = "c4c19736bf24d1c6805cf49340e31bd02c70fb7857a2cb31065c90c2b5719c4e"
+reason = "imported"
+
+[artifact.checkpoints]
+"google/gemma-3n-E4B-it" = "c1221e9c62e34a43ab7ffacd1be0ea71f126ef10"
+
+[[artifact]]
+tokenizer = "mistral-nemo"
+family = "bpe"
+sha256 = "c6021eb6847e682f89aa52d5eb6e8c7d902a23acfc8137e25211cf84828f1592"
+reason = "imported"
+controls_sha256 = "466596c0899196a01326f9a318208212ce55852797df2df6cddb239587e88b28"
+
+[artifact.checkpoints]
+"nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16" = "bf77c3174f68ad409e1c2aa60daeb46e32d1c606"
+
+[[artifact]]
+tokenizer = "command-r"
+family = "bpe"
+sha256 = "c69a7ea6c0927dfac8c349186ebcf0466a4723c21cbdb2e850cf559f0bee92b8"
+reason = "imported"
+
+[artifact.checkpoints]
+"CohereLabs/aya-expanse-8b" = "5062468bf9bc0c6035fd64e06274333ec127d980"
+"CohereLabs/c4ai-command-r-plus-08-2024" = "e808c1a2249354ca211c9f08d1338e5039f633f8"
+"CohereLabs/c4ai-command-r-v01" = "760ddb6c203d87ebdbe3c9785b49570e1bf95585"
+
+[[artifact]]
+tokenizer = "deepseek-v3"
+family = "bpe"
+sha256 = "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b"
+reason = "imported"
+controls_sha256 = "4b37d2c0ae080e4b78745510a2dc4e0932cdf369d52cf4b194877c9435f76422"
+
+[artifact.checkpoints]
+"deepseek-ai/DeepSeek-V4-Flash-Vision-Exp" = "6821d6ad3681a4b137b066b76094fa82ebd0a380"
+"deepseek-ai/DeepSeek-V4.1-Flash" = "314113f8a7dadb388215396ba5fbee2c610a04d6"
+"deepseek-ai/DeepSeek-V4.1-Flash-1017" = "08c8657f02291e11b6f6b63e0e16014f8e748518"
+"deepseek-ai/DeepSeek-V4.1-Flash-1214" = "1589ebaad349c28fa53ee02584ff0b48c1728522"
+"nex-agi/Nex-IC" = "d59a72b05251cbc5533a788ce2bd6dd1dba428f8"
+
+[[artifact]]
+tokenizer = "ergo"
+family = "bpe"
+sha256 = "c93b11a3d64e1cd925d2264178fce1741f31bf44d20ee1f2259ea2bdd01f8282"
+reason = "imported"
+controls_sha256 = "b2d6e506b791652852c337990ab7f8158dc5814634bebf036b049cdd00e7ea95"
+
+[artifact.checkpoints]
+"Amazon-FMR/Ergo" = "6c3135eb42c8ef2ae46eb693e1a503f57432ff26"
+
+[[artifact]]
+tokenizer = "muse-glimmer"
+family = "bpe"
+sha256 = "c9dbee66967b58f31a7c27f723c3760da3526ccd0427578e8905b0abb0031c4d"
+reason = "imported"
+controls_sha256 = "cc6b78b189bec519365a51ad48276ecae313480beba0df58a78aee2f9a861c34"
+
+[artifact.checkpoints]
+"meta-models/Muse-Glimmer-1.5-30B" = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
+"meta-models/Muse-Glimmer-30B" = "1b461a261934254dc8f8a1cdce71687c72498b50"
+
+[[artifact]]
+tokenizer = "gemma4-json"
+family = "bpe"
+sha256 = "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+reason = "imported"
+controls_sha256 = "d2593ec361da6d060e3d0294b7764dd89702ec54f6eb194308e5617b0fa0eea6"
+
+[artifact.checkpoints]
+"google/gemma-4-26B-A4B-it" = "4d7ae4984b7db7de8f8457170b3f1a419ee76d52"
+"google/gemma-4-31B-it" = "842da3794eaa0b77d5f08bae87a17459d91ff475"
+
+[[artifact]]
+tokenizer = "deepseek-v3"
+family = "bpe"
+sha256 = "cd050be35cae877f8f0aa847f45aa87e23835a56ca32b29b28545597852784e5"
+reason = "imported"
+controls_sha256 = "4b37d2c0ae080e4b78745510a2dc4e0932cdf369d52cf4b194877c9435f76422"
+
+[artifact.checkpoints]
+"deepseek-ai/DeepSeek-V3.2" = "a7e62ac04ecb2c0a54d736dc46601c5606cf10a6"
+
+[[artifact]]
+tokenizer = "bert-uncased"
+family = "wordpiece"
+sha256 = "ce64fce797c24f68df90b40a3f74f579b336a493db14bd583fd520ea0d8c9a98"
+reason = "imported"
+controls_sha256 = "08e3bc97d1d16510d1e6e886649cfbcd607939e787b4cd3d2455ab08d2e3af5e"
+
+[artifact.checkpoints]
+"distilbert/distilbert-base-uncased" = "12040accade4e8a0f71eabdb258fecc2e7e948be"
+"google-bert/bert-base-uncased" = "86b5e0934494bd15c9632b12f734a8a67f723594"
+"google-bert/bert-large-uncased" = "6da4b6a26a1877e173fca3225479512db81a5e5b"
+
+[[artifact]]
+tokenizer = "voyage-finance-2"
+family = "bpe"
+sha256 = "cf7ef17d26468676030d667b82c9ccb94b24a91c15751b4f82dbbd04fd30909d"
+reason = "imported"
+controls_sha256 = "830b2bf5412559e5d6d5485d0822452ef55fea75f60f2c53e63c79e23a0c8998"
+
+[artifact.checkpoints]
+"MongoDB/voyage-finance-2" = "5354e8ce3b4b879a476df11ddabf3c4ec8a55571"
+
+[[artifact]]
+tokenizer = "nemotron-omni"
+family = "bpe"
+sha256 = "d0432ad8b1c2984a2e2dca82e1933e3fd5628df6e95c51fba4c3ee9950dce299"
+reason = "imported"
+controls_sha256 = "466596c0899196a01326f9a318208212ce55852797df2df6cddb239587e88b28"
+
+[artifact.checkpoints]
+"nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16" = "fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe"
+
+[[artifact]]
+tokenizer = "bert-uncased"
+family = "wordpiece"
+sha256 = "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66"
+reason = "imported"
+controls_sha256 = "08e3bc97d1d16510d1e6e886649cfbcd607939e787b4cd3d2455ab08d2e3af5e"
+
+[artifact.checkpoints]
+"BAAI/bge-large-en-v1.5" = "d4aa6901d3a41ba39fb536a557fa166f842b0e09"
+"intfloat/e5-large-v2" = "f169b11e22de13617baa190a028a32f3493550b6"
+"mixedbread-ai/mxbai-embed-large-v1" = "b33106f585b9ce46904ad7443a3b52b7a63e231c"
+"nomic-ai/nomic-embed-text-v1.5" = "e9b6763023c676ca8431644204f50c2b100d9aab"
+
+[[artifact]]
+tokenizer = "t5"
+family = "unigram"
+sha256 = "d2acde0d8d71dd30a711834b07781b9c89feaac33fd332f60507699282740066"
+reason = "imported"
+controls_sha256 = "4f3026c8ade579e33498df1573d88d5edcd1f18a72e946c574cc087f4a42b1a8"
+
+[artifact.checkpoints]
+"google-t5/t5-base" = "a9723ea7f1b39c1eae772870f3b547bf6ef7e6c1"
+"google-t5/t5-small" = "df1b051c49625cf57a3d0d8d3863ed4d13564fe4"
+
+[[artifact]]
+tokenizer = "deepseek-v3"
+family = "bpe"
+sha256 = "d530214eb867f380ca0f76c1f2064439b4b1bd6e5056cbff1100fb4088b695ac"
+reason = "imported"
+controls_sha256 = "4b37d2c0ae080e4b78745510a2dc4e0932cdf369d52cf4b194877c9435f76422"
+
+[artifact.checkpoints]
+"PrimeIntellect/INTELLECT-4" = "443d0b7be99c37a3fd7a7bbdce1fb29ccb8c3a57"
+
+[[artifact]]
+tokenizer = "falcon"
+family = "bpe"
+sha256 = "d6c5cdac1421ea998722aa88ea1cb630b2a9ec63bf8a85331bb3d9d321507186"
+reason = "imported"
+controls_sha256 = "58667933f55b7c9ffb0a662fd47234b79c2864665936c482cf4f0a45fba4e628"
+
+[artifact.checkpoints]
+"tiiuae/falcon-40b" = "05ab2ee8d6b593bdbab17d728de5c028a7a94d83"
+"tiiuae/falcon-7b" = "ec89142b67d748a1865ea4451372db8313ada0d8"
+
+[[artifact]]
+tokenizer = "mistral-nemo"
+family = "bpe"
+sha256 = "d7edbeaf20dd7f571b5dd1c54d9ace4f9b6299127cc7ba2afb14a6d51a4a79a4"
+reason = "imported"
+controls_sha256 = "ee44f3bd5a0b856cdf932a51eafd94a0ee22ec9ae6683cebd2d423defda5a6f2"
+
+[artifact.checkpoints]
+"mistralai/Ministral-8B-Instruct-2410" = "2f494a194c5b980dfb9772cb92d26cbb671fce5a"
+
+[[artifact]]
+tokenizer = "cl100k_base"
+family = "bpe"
+sha256 = "dd72f298f5c40d5beb51ee6192b0ae5b992b729a229012df6dcc78bc4a140f12"
+reason = "imported"
+controls_sha256 = "150a5a879350e4e51af5e68acd5a03de4801e574e31c1c121068ecc6adef5177"
+
+[artifact.checkpoints]
+"RekaAI/reka-flash-3" = "8d251ecb02eca9f0f4aa052b29ef922628d2806f"
+
+[[artifact]]
+tokenizer = "lfm2"
+family = "bpe"
+sha256 = "df1d8d5ec5d091b460562ffd545e4a5e91d17d4a0db7ebe733be34ed374377bd"
+reason = "imported"
+controls_sha256 = "4502edf9bc4d4d11f0e5225ed1cc3904304f454ea3a07b5e03a145c55d3f17d0"
+
+[artifact.checkpoints]
+"LiquidAI/LFM2.5-1.2B-Instruct" = "b9d816ab510f9a28dca37cb182e9da8b0226e13c"
+
+[[artifact]]
+tokenizer = "mistral-nemo"
+family = "bpe"
+sha256 = "e11c71726323d33da7b8d6f6f269f1988931c0a52b7122bcdd8c05042974e0db"
+reason = "imported"
+controls_sha256 = "ee44f3bd5a0b856cdf932a51eafd94a0ee22ec9ae6683cebd2d423defda5a6f2"
+
+[artifact.checkpoints]
+"mistralai/Mistral-Nemo-Base-2407" = "a4477a2f977929a969745b69bbd62e03043551a5"
+"mistralai/Mistral-Nemo-Instruct-2407" = "04d8a90549d23fc6bd7f642064003592df51e9b3"
+
+[[artifact]]
+tokenizer = "llama3"
+family = "bpe"
+sha256 = "e134af98b985517b4f068e3755ae90d4e9cd2d45d328325dc503f1c6b2d06cc7"
+reason = "imported"
+controls_sha256 = "459934f3c246079e44cc06c377afe3bd131bbda87428dd627a4e8d857094d73e"
+
+[artifact.checkpoints]
+"Sao10K/L3-8B-Lunaris-v1" = "8479c2a7ee119c935b9a02c921cc2a85b698dfe8"
+"meta-llama/Meta-Llama-3-70B" = "c82494877ce7f6d7d317c56ec081328e382c72fe"
+"meta-llama/Meta-Llama-3-8B" = "8cde5ca8380496c9a6cc7ef3a8b46a0372a1d920"
+
+[[artifact]]
+tokenizer = "cl100k_base"
+family = "bpe"
+sha256 = "e2bad66439538cb4d5a7580680932432ed9ece9d3b8577e675512bdf11599253"
+reason = "imported"
+controls_sha256 = "93a0624b0f28b6dcbfc1ea7da51bce7005c9c7231b4e9db6ab4e82a7f2c1775a"
+
+[artifact.checkpoints]
+"ibm-granite/granite-4.0-h-micro" = "d5f01a3ea75f088947be3aae039f4ad52837dfde"
+"ibm-granite/granite-4.0-h-small" = "b8c0982bab7fde4eb48110f5a069527c008fab39"
+
+[[artifact]]
+tokenizer = "ling3"
+family = "bpe"
+sha256 = "e4089d45b9ad65634649f4d15733bd7c50cff78b8e2b42dbc150f2d60bebe050"
+reason = "imported"
+controls_sha256 = "6cd80835f13151c2b141b71cad7b2d3621c3fc8d35c33bcee6673d4d886332ec"
+
+[artifact.checkpoints]
+"inclusionAI/Ling-3.2-air" = "d2c0f18ceafe47b3f7e5a894cc26ddc975f6668b"
+"inclusionAI/Ling-3.2-flash" = "e3042e5f03c61d012b1574a0956bb03b16f464fc"
+
+[[artifact]]
+tokenizer = "mistral-7b"
+family = "bpe"
+sha256 = "e553af6fff7d7ad76e830608b218c5c0b0822998d5a1a96099a74cd3c1cb1a49"
+reason = "imported"
+controls_sha256 = "37d7e02dbe0e09aa89302c69f7a89c114553794bf40c72aaf30b3b6227985880"
+
+[artifact.checkpoints]
+"mistralai/Mistral-7B-Instruct-v0.3" = "c170c708c41dac9275d15a8fff4eca08d52bab71"
+"mistralai/Mixtral-8x22B-Instruct-v0.1" = "cc88a6cc19fbd17d9f1c0ee0b0d70a748dce698d"
+
+[[artifact]]
+tokenizer = "nemotron-omni"
+family = "bpe"
+sha256 = "e5e7dc84d72e8f248321611c3d6dce23407b135f55f8caf5b26119798d12f85f"
+reason = "imported"
+controls_sha256 = "466596c0899196a01326f9a318208212ce55852797df2df6cddb239587e88b28"
+
+[artifact.checkpoints]
+"nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16" = "e5e9932441de940c9a62185c870ea5bcd4cd24e2"
+
+[[artifact]]
+tokenizer = "deepseek-v3"
+family = "bpe"
+sha256 = "ecb6f9fc369894346f0511f4074ca75cee5cd5f3b06d02f1ba35fcd39f8e121d"
+reason = "imported"
+controls_sha256 = "4b37d2c0ae080e4b78745510a2dc4e0932cdf369d52cf4b194877c9435f76422"
+
+[artifact.checkpoints]
+"deepseek-ai/DeepSeek-R1" = "56d4cbbb4d29f4355bab4b9a39ccb717a14ad5ad"
+"deepseek-ai/DeepSeek-R1-0528" = "4236a6af538feda4548eca9ab308586007567f52"
+"tngtech/DeepSeek-TNG-R1T2-Chimera" = "748c3e0469acd9e7ac6abfafe4acf4e04119f6fb"
+
+[[artifact]]
+tokenizer = "granite3"
+family = "bpe"
+sha256 = "ed944c0b3d71e2d651a5ba0f8e7b350faff30031c8e3353de70b12b9c1bf5654"
+reason = "imported"
+controls_sha256 = "bea646ba8b58e24eb000a7870967ed664dfb57a28e092f859f23b474dc3a569a"
+
+[artifact.checkpoints]
+"ibm-granite/granite-3.0-8b-instruct" = "5af56291a1c6ca9056df597aab0cff53edabddb0"
+
+[[artifact]]
+tokenizer = "deepseek-coder"
+family = "bpe"
+sha256 = "ef48ebdc8546c2d8092349d321f1d162de804a1c8900df2b615c7dc8b02ce141"
+reason = "imported"
+controls_sha256 = "6caaf00e4ae9ee31deeedde82d0f7390fe65bfd3cebb62c6c0849c880d39a296"
+
+[artifact.checkpoints]
+"deepseek-ai/deepseek-coder-6.7b-base" = "ce2207a8bfef3ee92bd7dd4cc31c52cfa0046912"
+
+[[artifact]]
+tokenizer = "lfm2"
+family = "bpe"
+sha256 = "f3910942aa907c48b0cc20ec426ee38bfa8dcda8feecf035ced981918cb30f14"
+reason = "imported"
+controls_sha256 = "ff6b019f5d0bc74794a0824698def12b85a44219bed93c43f30434b2f4018a89"
+
+[artifact.checkpoints]
+"LiquidAI/LFM2-VL-450M" = "d355d88bf86e5c7054230232120e573ca2238286"
+"LiquidAI/LFM2.5-VL-450M" = "fc6221ca597f3315e4f82fc2df606783267b34ba"
+
+[[artifact]]
+tokenizer = "bert-multilingual-cased"
+family = "wordpiece"
+sha256 = "f4a4d5bf7301717e261fafbe26e1eb967f6ba4cb3ae0ab7a29f4642ec229f386"
+reason = "imported"
+controls_sha256 = "d261aab4412e196227850961680cebfe20398858083edca3fa603fe17ebc47c2"
+
+[artifact.checkpoints]
+"google-bert/bert-base-multilingual-cased" = "3f076fdb1ab68d5b2880cb87a0886f315b8146f8"
+
+[[artifact]]
+tokenizer = "xlm-roberta"
+family = "unigram"
+sha256 = "f59925fcb90c92b894cb93e51bb9b4a6105c5c249fe54ce1c704420ac39b81af"
+reason = "imported"
+controls_sha256 = "c1beab2882922560f8d810d65c7101de479cdf286f26b632f456f40fd151eac3"
+
+[artifact.checkpoints]
+"jinaai/jina-embeddings-v3" = "ab036b023d30b4d1138c4c3bfa9f0c445ab455d6"
+
+[[artifact]]
+tokenizer = "gpt-neox"
+family = "bpe"
+sha256 = "f6be7e4f0ee192755599bb2756cc57a44bd0456fe8c2aac7caab42628ca786d5"
+reason = "imported"
+controls_sha256 = "eae8256f2073ff6fd00808805170b87afc755f2a784fa66a26fddcefe1b0a3d3"
+
+[artifact.checkpoints]
+"allenai/OLMo-7B-hf" = "11fb3186a2e4f681edea621fa8b4345147a9db6a"
+
+[[artifact]]
+tokenizer = "r50k_base"
+family = "bpe"
+sha256 = "f758fc1ee05a0775387ad8fa3983fab0c40e4a05cf6b7aea00a29e696cd6205c"
+reason = "imported"
+controls_sha256 = "616695fdabf6c6ca34451bc93ff16ae9b34d60ff6485efcaf6bb70118fb84e3a"
+
+[artifact.checkpoints]
+"EleutherAI/gpt-j-6b" = "47e169305d2e8376be1d31e765533382721b2cc1"
+
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "f7c9b2dba4a296b1aa76c16a34b8225c0c118978400d4bb66bff0902d702f5b8"
+reason = "imported"
+controls_sha256 = "60e7d08cad1fd2c4768815c802ea80c430902172f73ed4e8f1464ec94aa90b07"
+
+[artifact.checkpoints]
+"MongoDB/voyage-3" = "5d7d7779cf11f3f2d235a99579bc510536e91cbb"
+"MongoDB/voyage-multimodal-3" = "1dea4a36f6c0b857c25147725895846e19cde93b"
+"Qwen/Qwen1.5-7B" = "831096e3a59a0789a541415da25ef195ceb802fe"
+"Qwen/Qwen2-7B" = "453ed1575b739b5b03ce3758b23befdb0967f40e"
+
+[[artifact]]
+tokenizer = "command-r-2024-08"
+family = "bpe"
+sha256 = "f7e773a231706a3ee5d05050ff27aa122a19df09ee7dd59eafa906b7487035b9"
+reason = "imported"
+
+[artifact.checkpoints]
+"CohereLabs/c4ai-command-r-08-2024" = "dc835b893cd3fb8f14b24970dbc2a0a6d3c22ee3"
+
+[[artifact]]
+tokenizer = "ling3"
+family = "bpe"
+sha256 = "fb7864e20c56d0b76b9de42a845b2f072b33739552c180e9d6180860610904db"
+reason = "imported"
+controls_sha256 = "6cd80835f13151c2b141b71cad7b2d3621c3fc8d35c33bcee6673d4d886332ec"
+
+[artifact.checkpoints]
+"inclusionAI/LingSante-3.1-air-VL" = "1f398c937d6069994a156689636832c47d8c09be"
+
+[[artifact]]
+tokenizer = "solar"
+family = "bpe"
+sha256 = "fc4f0bd70b3709312d9d1d9e5ba674794b6bc5abc17429897a540f93882f25fc"
+reason = "imported"
+controls_sha256 = "4c6ed3ef21331a02b3a74282684b1f2d3387ee525fe411e5cea1d559c5d61f9e"
+
+[artifact.checkpoints]
+"upstage/SOLAR-10.7B-v1.0" = "5a06298f374dae1fb918d73fba72c7722ce71d36"
+
+[[artifact]]
+tokenizer = "flan-t5"
+family = "unigram"
+sha256 = "fe2ebbbbde2985be723e0ce18217853e4020c5e9d35bd07be2c27ab9d3ead57a"
+reason = "imported"
+controls_sha256 = "4f3026c8ade579e33498df1573d88d5edcd1f18a72e946c574cc087f4a42b1a8"
+
+[artifact.checkpoints]
+"google/flan-t5-base" = "7bcac572ce56db69c1ea7c8af255c5d7c9672fc2"
+
+[[artifact]]
+tokenizer = "qwen3"
+family = "bpe"
+sha256 = "ff15eb925890d6b71b5160de4b846fbd13178438ab463b38ecc953e8cd1dcb3e"
+reason = "imported"
+controls_sha256 = "d5de4c551909ad390c08d8403491ab7a29da8a8f3e21d15b8d881d884c9d2e5d"
+
+[artifact.checkpoints]
+"XiaomiMiMo/MiMo-V2.6-Flash-MOPD" = "a4e75e0c97f418be3bca40d6371c3a09638c0b94"
+"XiaomiMiMo/MiMo-V2.6-Flash-RL" = "9ab15d2b55a7c40b0886b26ca22ef3b52f1d9f92"
+"XiaomiMiMo/MiMo-V2.6-Pro-RL" = "c8cea722e6b03e0358b9e0ae3684b6d9c6fa01e8"
+
+[probes]
+texts = ["a", "0", " ", "42", "{}", "你", "猫", "안", "да", "🎉", "2026", "Hello", "x = 1", "你好", "안녕", '", "js', "3.14159", '{"a": 1}', "🔥🚀", "return 0;", "مرحبا", "你好世界", "Привет", "Hello, world!", "こんにちは", "안녕하세요", "The cat sat on the mat.", "https://example.com/docs/v1", " and punctuation, and a typica", """
+s = buckets(raw)
+    return int""", "Ship it. 🎉🔥✨🚀 ✅❌ 👍 🎯 🌟", "order 004281 id 550e8400-e29b-41d4-a716-446655440", "000 port 443 total 1234567.89 ratio 1/4 year 2026", "лько видов символов и умнож", " 😀😁😂 🇺🇸 🇯🇵 🇰🇷 🇨🇳 done.", "The token estimator does not run a tokenizer. It counts a few ki", "nds of characters and multiplies each count by a weight learned ", "from real token totals. English prose is mostly letters, spaces,", """
+def estimate(text: str, model: str = 'cl100k') -> int:
+    raw =""", """
+ text.encode('utf-8')
+    if not raw:
+        return 0
+    count""", '{"id": 1042, "user": "ada", "ok": true, "tags": ["rust", "python', '"], "score": 0.125, "note": "preflight only", "items": [1, 2, 3, 4, 5]}', "هذا نص عربي قصير لاختبار الحروف التي لا تدخل في", " الدلاء المعروفة. العد يكون بالبايت وليس بالحرف.", "를 곱한다. 한글 음절은 보통 한 토큰에 가깝다. 안녕하세요, 만나서 반갑습니다.", "토큰 수 추정기는 토크나이저를 실행하지 않는다. 문자 종류를 세고 학습된 가중치", "标记数量估计器不运行分词器。它统计几类字符，再乘以从真实标记总数学到的权重。中", "トークン数の推定器はトークナイザを実行しない。文字の種類を数えて、学習した重み", "文里每个汉字通常接近一个标记，标点和空格则便宜得多。这段话用来拟合汉字的单价。", "を掛ける。漢字は高く、ひらがなとカタカナは別の扱いになる。今日は良い天気です。", "Оценщик числа токенов не запускает токенизатор. Он считает неско", """
+(sum(c * w for c, w in zip(counts, WEIGHTS[model])) + 0.5)
+class Parser:
+    def __init__(self, src: str) -> None:
+        self.pos = 0
+        self.src = src
+""", "ает их на веса. Кириллица стоит иначе, чем латиница. Привет, как дела? Это проверка оценки.", "l word becomes one token or two. Short words such as the, of, and to are often a single token, while an unusual compound like tokenizer-free is split. A paragraph of ordinary writing is the case this model should get right.", "  async e", "nya'daki ş", "حسب الناسوت لأج", "给看守伊凡六世的守卫们留下密诏，一旦有人试图释放伊凡六世，哪怕此人拿出女皇的谕旨，就立刻将伊凡六世杀", """
+
+ 元世祖忽必烈派遣使者到日本九州的大宰府，要求日本斷絕與南宋的貿易，但被第八代執權北條時宗拒絕。
+ 元世祖忽必烈命令劉整、阿朮兵困襄陽和樊城，襄樊之戰開始。
+ 元世祖忽必烈立禦史台，以禦史台為最高""", '''
+-time password from your authenticator.'])
+        detail.push(['', [
+          'You can provide a one-time password by passing --otp=<code> to the command you ran.',
+          'If you already provided a one-time password then it is likely that you either typoed',
+          'it, or it timed out. Please try again.',
+        ].join('\n')])
+      } else {
+        // npm ERR! code E401
+        // npm ERR! Unable to authenticate, need: Basic
+        const auth = !er.headers || !er.headers['www-authenticate']
+          ? []
+          : er.headers['www-authenticate'].map(au => au.spl''']
+
+[probes.counts]
+albert = [1, 1, 0, 1, 2, 2, 2, 2, 2, 2, 2, 1, 3, 2, 2, 7, 4, 8, 2, 3, 2, 2, 2, 4, 2, 2, 7, 12, 11, 11, 13, 27, 17, 10, 12, 20, 15, 15, 28, 19, 42, 44, 20, 16, 26, 23, 4, 2, 4, 2, 19, 68, 36, 53, 5, 7, 6, 8, 14, 192]
+arctic = [1, 2, 1, 3, 1, 2, 4, 2, 1, 5, 5, 1, 4, 3, 5, 3, 8, 6, 9, 4, 6, 5, 2, 4, 6, 8, 7, 10, 10, 11, 40, 43, 32, 12, 51, 16, 15, 15, 25, 23, 28, 39, 44, 41, 68, 71, 54, 48, 48, 44, 25, 65, 36, 51, 3, 7, 14, 83, 170, 163]
+baichuan2 = [1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 4, 1, 5, 1, 2, 3, 7, 6, 2, 4, 5, 2, 2, 4, 5, 5, 7, 10, 8, 12, 17, 43, 31, 14, 18, 17, 15, 13, 29, 22, 28, 38, 42, 37, 44, 44, 27, 36, 25, 37, 30, 68, 49, 50, 3, 7, 13, 38, 85, 178]
+bert-cased = [1, 1, 0, 1, 2, 1, 1, 1, 2, 1, 2, 1, 3, 2, 1, 5, 5, 7, 1, 3, 5, 4, 6, 4, 5, 1, 7, 13, 12, 10, 8, 30, 18, 21, 7, 17, 14, 13, 27, 20, 37, 38, 38, 41, 15, 12, 39, 32, 39, 29, 55, 69, 75, 50, 3, 6, 13, 50, 93, 177]
+bert-multilingual-cased = [1, 1, 0, 1, 2, 1, 1, 1, 1, 1, 2, 1, 3, 2, 2, 5, 4, 7, 1, 3, 3, 4, 2, 4, 5, 5, 7, 13, 8, 9, 8, 28, 17, 9, 7, 18, 13, 15, 24, 19, 37, 38, 18, 18, 32, 30, 39, 33, 39, 36, 19, 65, 29, 54, 4, 4, 6, 50, 93, 186]
+bert-uncased = [1, 1, 0, 1, 2, 1, 1, 3, 2, 1, 2, 1, 3, 2, 6, 5, 4, 7, 1, 3, 5, 4, 6, 4, 5, 12, 7, 13, 10, 9, 8, 28, 18, 21, 7, 17, 14, 13, 25, 19, 33, 37, 38, 41, 78, 67, 39, 39, 39, 39, 54, 63, 74, 50, 4, 6, 13, 50, 93, 174]
+bge-m3 = [1, 1, 1, 1, 2, 1, 2, 1, 1, 2, 2, 1, 3, 2, 2, 4, 3, 7, 3, 3, 3, 3, 2, 4, 2, 1, 7, 13, 9, 11, 18, 23, 15, 8, 17, 19, 15, 16, 25, 18, 32, 37, 13, 15, 27, 26, 33, 27, 32, 29, 18, 62, 26, 55, 4, 5, 5, 43, 84, 177]
+bloom = [1, 1, 1, 1, 1, 1, 1, 2, 1, 3, 2, 1, 3, 1, 4, 4, 4, 4, 5, 2, 1, 2, 3, 4, 5, 7, 7, 6, 8, 9, 26, 19, 13, 15, 28, 15, 14, 13, 20, 16, 25, 30, 11, 13, 52, 58, 27, 35, 28, 36, 31, 55, 45, 49, 3, 4, 5, 32, 73, 142]
+cl100k_base = [1, 1, 1, 1, 1, 1, 3, 2, 1, 3, 2, 1, 4, 2, 4, 3, 4, 6, 6, 4, 5, 5, 3, 4, 1, 5, 7, 7, 7, 8, 26, 23, 20, 11, 31, 14, 13, 13, 21, 19, 26, 35, 31, 33, 40, 41, 42, 43, 43, 44, 30, 53, 46, 48, 3, 4, 11, 76, 152, 136]
+command-a-plus = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 4, 1, 2, 3, 4, 6, 2, 4, 3, 2, 2, 4, 1, 1, 7, 7, 7, 8, 15, 23, 20, 8, 16, 14, 12, 13, 21, 19, 26, 35, 13, 14, 23, 24, 25, 22, 27, 24, 18, 53, 27, 48, 3, 4, 5, 43, 85, 136]
+deberta-v3 = [1, 1, 0, 1, 2, 2, 2, 1, 1, 2, 1, 1, 3, 3, 2, 4, 4, 7, 2, 3, 4, 5, 2, 4, 6, 5, 7, 12, 7, 9, 16, 23, 15, 14, 17, 15, 13, 14, 24, 19, 33, 37, 25, 24, 38, 36, 40, 38, 39, 38, 29, 59, 43, 50, 3, 5, 8, 55, 112, 167]
+deepseek-coder = [1, 1, 1, 2, 1, 1, 1, 3, 1, 3, 4, 1, 3, 2, 6, 3, 7, 6, 6, 4, 7, 3, 2, 4, 10, 15, 7, 10, 8, 11, 32, 43, 31, 14, 35, 16, 14, 15, 26, 22, 28, 37, 60, 58, 105, 109, 32, 63, 33, 66, 27, 63, 43, 50, 3, 7, 20, 48, 122, 170]
+deepseek-v2 = [1, 1, 1, 2, 1, 1, 1, 2, 1, 3, 4, 1, 4, 1, 5, 3, 7, 6, 5, 4, 5, 2, 2, 4, 7, 10, 7, 10, 7, 10, 26, 43, 31, 11, 31, 15, 13, 13, 25, 22, 28, 37, 43, 37, 69, 77, 29, 46, 26, 50, 25, 61, 38, 50, 3, 7, 14, 43, 108, 156]
+deepseek-v3 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 4, 1, 3, 3, 4, 6, 3, 4, 3, 2, 2, 4, 5, 5, 7, 7, 7, 8, 19, 23, 20, 7, 23, 15, 14, 13, 21, 19, 26, 35, 17, 18, 36, 29, 26, 27, 23, 33, 22, 55, 31, 49, 3, 4, 6, 38, 84, 140]
+ergo = [1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 4, 1, 4, 1, 2, 3, 7, 6, 2, 4, 2, 2, 2, 4, 4, 3, 7, 10, 7, 10, 13, 43, 31, 6, 21, 14, 12, 13, 25, 22, 28, 37, 14, 13, 28, 25, 28, 22, 24, 27, 18, 61, 29, 49, 3, 4, 6, 41, 84, 153]
+"ernie-4.5" = [1, 1, 1, 2, 1, 1, 1, 1, 1, 4, 4, 1, 4, 1, 4, 3, 7, 6, 8, 4, 3, 2, 3, 4, 5, 7, 7, 10, 7, 10, 31, 43, 31, 13, 24, 15, 13, 15, 25, 22, 28, 37, 20, 20, 47, 41, 27, 33, 25, 39, 26, 62, 39, 50, 3, 4, 7, 41, 98, 156]
+"ernie-5.5" = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 4, 1, 2, 3, 4, 6, 3, 4, 3, 2, 2, 4, 2, 3, 7, 7, 7, 8, 17, 23, 20, 9, 27, 14, 12, 13, 21, 19, 26, 35, 16, 15, 32, 27, 26, 25, 23, 28, 22, 55, 32, 48, 3, 3, 6, 37, 87, 136]
+falcon = [1, 1, 1, 1, 1, 3, 2, 3, 2, 2, 2, 1, 5, 5, 6, 4, 4, 6, 5, 4, 6, 6, 6, 4, 8, 15, 7, 10, 7, 10, 22, 25, 20, 32, 26, 16, 14, 13, 26, 19, 32, 40, 47, 44, 98, 99, 45, 50, 47, 52, 63, 66, 78, 50, 3, 6, 17, 67, 140, 157]
+falcon-h1 = [1, 1, 1, 2, 1, 1, 1, 1, 1, 3, 4, 1, 5, 2, 2, 4, 7, 6, 5, 4, 3, 3, 3, 4, 5, 3, 7, 10, 7, 11, 25, 43, 31, 10, 28, 16, 14, 13, 29, 22, 34, 42, 13, 13, 30, 26, 29, 25, 26, 30, 18, 68, 28, 50, 3, 5, 5, 43, 96, 167]
+falcon3 = [1, 1, 1, 2, 1, 3, 2, 2, 2, 2, 4, 1, 5, 5, 4, 4, 7, 6, 2, 4, 5, 6, 4, 4, 6, 8, 7, 10, 7, 11, 17, 43, 31, 30, 22, 14, 12, 13, 29, 22, 34, 42, 34, 34, 63, 74, 43, 50, 48, 50, 52, 67, 67, 49, 3, 6, 13, 73, 148, 164]
+flan-t5 = [2, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 4, 2, 2, 5, 3, 8, 2, 4, 2, 2, 5, 4, 2, 2, 9, 13, 11, 11, 13, 28, 16, 21, 12, 19, 17, 15, 27, 21, 38, 34, 20, 16, 26, 23, 4, 2, 4, 2, 44, 76, 66, 52, 6, 9, 6, 8, 14, 190]
+flint = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 4, 1, 3, 3, 4, 6, 3, 4, 3, 2, 2, 4, 5, 4, 7, 7, 7, 8, 17, 23, 20, 8, 26, 14, 12, 13, 21, 19, 26, 35, 22, 20, 36, 29, 28, 27, 29, 30, 22, 53, 34, 48, 3, 4, 7, 46, 99, 135]
+gemma2-sp = [1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 4, 1, 4, 1, 2, 3, 7, 6, 2, 4, 2, 2, 1, 4, 1, 3, 7, 10, 7, 10, 13, 43, 31, 8, 16, 14, 13, 13, 25, 22, 28, 37, 15, 15, 31, 31, 29, 23, 29, 23, 19, 61, 29, 49, 3, 4, 5, 40, 85, 154]
+gemma3-sp = [1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 4, 1, 4, 1, 2, 3, 7, 6, 2, 4, 2, 2, 1, 4, 1, 1, 7, 10, 7, 10, 14, 43, 31, 7, 17, 14, 12, 13, 25, 22, 28, 37, 14, 15, 24, 26, 27, 22, 28, 24, 18, 61, 28, 49, 3, 4, 6, 42, 85, 153]
+gemma4-json = [1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 4, 1, 4, 1, 2, 3, 7, 6, 2, 4, 2, 2, 1, 4, 1, 1, 7, 10, 7, 10, 14, 43, 31, 7, 17, 14, 12, 13, 25, 22, 28, 37, 14, 15, 24, 26, 27, 22, 28, 24, 18, 61, 28, 49, 3, 4, 6, 42, 85, 154]
+glm-4 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 2, 1, 4, 1, 3, 3, 4, 6, 6, 4, 3, 2, 2, 4, 1, 4, 7, 7, 7, 8, 26, 30, 22, 8, 31, 14, 13, 13, 21, 19, 26, 35, 19, 19, 38, 37, 28, 33, 25, 33, 20, 53, 28, 48, 3, 4, 6, 39, 96, 137]
+glm-5 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 4, 1, 3, 3, 4, 6, 4, 4, 3, 2, 2, 4, 1, 4, 7, 7, 7, 8, 24, 30, 22, 8, 29, 14, 13, 13, 21, 19, 26, 35, 19, 19, 38, 37, 28, 33, 25, 33, 20, 53, 28, 48, 3, 4, 6, 39, 96, 137]
+gpt-neox = [1, 1, 1, 1, 1, 1, 3, 2, 1, 3, 2, 1, 3, 2, 5, 3, 4, 5, 6, 3, 5, 4, 4, 4, 5, 9, 7, 10, 8, 10, 31, 25, 16, 15, 34, 15, 14, 14, 23, 21, 25, 30, 32, 34, 61, 71, 53, 43, 50, 43, 33, 62, 51, 50, 3, 4, 11, 77, 155, 160]
+granite3 = [1, 1, 1, 2, 1, 1, 2, 1, 1, 3, 4, 1, 4, 2, 3, 3, 7, 6, 5, 4, 5, 3, 3, 4, 5, 5, 7, 10, 7, 9, 21, 43, 31, 13, 28, 14, 14, 14, 24, 19, 28, 37, 36, 35, 41, 35, 33, 32, 35, 41, 31, 59, 48, 50, 3, 4, 12, 62, 124, 143]
+"granite4.2" = [1, 1, 1, 1, 1, 1, 3, 2, 1, 3, 2, 1, 4, 2, 4, 3, 4, 6, 6, 4, 5, 5, 3, 4, 1, 5, 7, 10, 7, 10, 26, 26, 20, 11, 31, 14, 13, 13, 23, 22, 26, 35, 31, 33, 40, 41, 42, 43, 43, 44, 30, 61, 46, 49, 3, 4, 11, 76, 154, 153]
+hunyuan = [1, 1, 1, 2, 1, 1, 1, 1, 1, 3, 4, 1, 4, 1, 3, 3, 7, 6, 6, 4, 5, 2, 3, 4, 1, 4, 7, 7, 7, 8, 25, 41, 31, 11, 30, 14, 13, 13, 23, 19, 28, 37, 31, 33, 40, 41, 28, 37, 25, 39, 30, 53, 46, 48, 3, 4, 11, 39, 89, 138]
+hy-mt2 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 2, 1, 4, 1, 3, 3, 4, 6, 5, 4, 4, 2, 3, 4, 5, 5, 7, 7, 7, 8, 25, 23, 20, 13, 32, 14, 13, 13, 21, 19, 26, 35, 23, 22, 36, 32, 26, 32, 23, 36, 28, 55, 41, 48, 3, 4, 7, 38, 94, 138]
+hy4 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 4, 1, 3, 3, 4, 6, 3, 4, 3, 2, 2, 4, 5, 4, 7, 7, 7, 8, 18, 23, 20, 9, 23, 14, 13, 13, 21, 19, 26, 35, 19, 19, 35, 30, 26, 28, 23, 33, 22, 55, 30, 48, 3, 4, 6, 38, 87, 141]
+inkling2 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 4, 2, 1, 4, 4, 8, 2, 4, 1, 3, 2, 4, 3, 1, 7, 11, 8, 11, 17, 25, 20, 8, 18, 14, 13, 14, 24, 25, 34, 42, 14, 17, 38, 37, 33, 30, 36, 34, 21, 67, 30, 49, 3, 5, 6, 49, 94, 189]
+"internlm2.5" = [1, 1, 1, 1, 1, 1, 1, 1, 2, 4, 2, 1, 4, 1, 4, 3, 4, 6, 8, 4, 5, 2, 6, 4, 5, 9, 7, 7, 7, 8, 35, 24, 20, 27, 51, 15, 14, 13, 21, 19, 26, 35, 48, 49, 71, 78, 28, 38, 25, 40, 64, 55, 92, 48, 3, 5, 15, 39, 83, 138]
+lfm2 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 2, 1, 4, 2, 3, 3, 4, 6, 6, 4, 4, 3, 2, 4, 4, 5, 7, 7, 7, 10, 29, 23, 20, 9, 34, 15, 14, 14, 21, 20, 26, 36, 22, 21, 36, 32, 35, 28, 36, 32, 26, 61, 36, 49, 3, 6, 7, 51, 111, 155]
+lfm3 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 4, 2, 2, 3, 4, 6, 4, 4, 3, 3, 2, 4, 1, 2, 7, 7, 7, 9, 20, 23, 20, 8, 28, 15, 12, 13, 21, 19, 26, 35, 13, 15, 30, 28, 29, 28, 33, 31, 26, 55, 33, 49, 3, 4, 5, 48, 97, 146]
+ling3 = [1, 1, 1, 2, 1, 1, 1, 1, 1, 2, 4, 1, 4, 1, 3, 3, 7, 6, 4, 4, 3, 2, 4, 4, 5, 4, 7, 7, 7, 9, 24, 41, 31, 8, 26, 14, 13, 13, 24, 21, 28, 37, 18, 19, 33, 31, 24, 28, 24, 32, 21, 57, 35, 48, 3, 4, 6, 34, 95, 151]
+llama-sp = [1, 2, 1, 3, 1, 2, 4, 2, 1, 5, 5, 1, 4, 3, 5, 3, 8, 6, 9, 4, 6, 5, 2, 4, 6, 8, 7, 10, 10, 11, 40, 43, 32, 12, 51, 16, 15, 15, 25, 23, 28, 39, 44, 41, 68, 71, 54, 48, 48, 44, 25, 65, 36, 51, 3, 7, 14, 81, 170, 163]
+llama3 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 2, 1, 4, 2, 2, 3, 4, 6, 6, 4, 3, 3, 3, 4, 1, 2, 7, 7, 7, 8, 26, 23, 20, 8, 31, 14, 13, 13, 21, 19, 26, 35, 17, 19, 32, 33, 32, 34, 36, 33, 23, 53, 34, 48, 3, 4, 6, 49, 96, 136]
+minimax-m2 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 4, 1, 2, 3, 4, 6, 2, 4, 3, 2, 2, 4, 1, 2, 7, 7, 7, 8, 16, 23, 20, 11, 22, 14, 14, 13, 21, 19, 26, 35, 14, 14, 28, 25, 25, 21, 24, 21, 24, 54, 34, 48, 3, 4, 5, 35, 80, 137]
+mistral-7b = [1, 2, 1, 3, 1, 2, 2, 2, 1, 2, 5, 1, 4, 3, 5, 3, 8, 6, 3, 4, 5, 5, 2, 4, 6, 8, 7, 10, 8, 11, 23, 43, 32, 13, 36, 16, 14, 15, 25, 22, 28, 38, 44, 40, 54, 45, 42, 42, 39, 46, 25, 64, 38, 50, 3, 7, 14, 67, 138, 168]
+mistral-large-2411 = [1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 4, 1, 4, 2, 4, 3, 7, 6, 2, 4, 5, 4, 3, 4, 5, 7, 7, 10, 8, 11, 23, 43, 31, 12, 36, 16, 14, 15, 25, 22, 28, 37, 43, 40, 53, 44, 41, 41, 38, 45, 25, 64, 38, 50, 3, 7, 13, 66, 137, 168]
+mistral-large-4 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 4, 1, 2, 3, 4, 6, 5, 4, 3, 2, 3, 4, 1, 3, 7, 7, 7, 8, 20, 23, 20, 8, 28, 14, 14, 13, 21, 19, 26, 35, 14, 13, 31, 26, 32, 34, 36, 37, 19, 55, 28, 48, 3, 4, 5, 50, 104, 137]
+mistral-nemo = [1, 1, 1, 2, 1, 1, 2, 1, 1, 4, 4, 1, 4, 1, 2, 3, 7, 6, 8, 4, 3, 2, 2, 4, 1, 4, 7, 7, 8, 8, 31, 41, 31, 9, 41, 14, 14, 13, 23, 19, 28, 37, 14, 13, 31, 27, 40, 32, 39, 36, 21, 55, 32, 48, 3, 3, 5, 52, 110, 140]
+mistral-small-2501 = [1, 1, 1, 2, 1, 1, 2, 1, 1, 4, 4, 1, 4, 1, 2, 3, 7, 6, 8, 4, 3, 2, 2, 4, 1, 4, 7, 7, 8, 8, 31, 41, 31, 9, 41, 14, 14, 13, 23, 19, 28, 37, 14, 13, 31, 27, 40, 32, 39, 36, 21, 55, 32, 48, 3, 4, 5, 52, 110, 140]
+motif3 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 4, 1, 1, 3, 4, 6, 3, 4, 3, 2, 2, 4, 1, 1, 6, 7, 6, 10, 18, 23, 20, 8, 23, 11, 11, 12, 22, 21, 26, 35, 18, 20, 19, 18, 26, 27, 30, 30, 19, 57, 30, 40, 3, 4, 7, 46, 95, 138]
+mt5 = [2, 1, 0, 1, 2, 2, 2, 1, 1, 2, 2, 1, 5, 3, 2, 4, 2, 5, 3, 2, 2, 4, 2, 4, 1, 3, 7, 10, 10, 13, 16, 20, 13, 11, 18, 23, 17, 18, 28, 15, 25, 26, 18, 16, 35, 29, 33, 24, 34, 23, 21, 58, 34, 63, 4, 6, 7, 45, 85, 175]
+muse-glimmer = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 4, 2, 2, 3, 4, 6, 4, 4, 3, 3, 2, 4, 5, 2, 7, 7, 7, 8, 19, 23, 20, 7, 24, 14, 12, 13, 21, 19, 26, 35, 16, 18, 28, 24, 25, 27, 27, 31, 17, 55, 28, 48, 3, 4, 6, 43, 87, 136]
+nemotron-omni = [1, 1, 1, 2, 1, 1, 2, 1, 1, 4, 4, 1, 4, 1, 2, 3, 7, 6, 8, 4, 3, 2, 2, 4, 1, 4, 7, 7, 8, 8, 31, 41, 31, 9, 41, 14, 14, 13, 23, 19, 28, 37, 14, 13, 31, 27, 40, 32, 39, 36, 21, 55, 32, 48, 3, 3, 5, 52, 110, 140]
+o200k_base = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 4, 1, 2, 3, 4, 6, 3, 4, 2, 2, 2, 4, 1, 2, 7, 7, 7, 8, 17, 23, 20, 8, 21, 14, 13, 13, 21, 19, 26, 35, 14, 14, 30, 27, 32, 32, 36, 34, 19, 54, 27, 48, 3, 4, 5, 47, 100, 137]
+p50k_base = [1, 1, 1, 1, 2, 2, 3, 3, 2, 3, 2, 1, 3, 4, 6, 3, 4, 5, 6, 3, 6, 8, 7, 4, 6, 14, 7, 10, 8, 10, 26, 26, 16, 27, 32, 16, 14, 13, 23, 22, 25, 30, 49, 43, 93, 99, 83, 56, 86, 54, 71, 63, 97, 50, 3, 6, 16, 101, 213, 165]
+phi-2 = [1, 1, 1, 1, 2, 2, 3, 3, 2, 3, 2, 1, 3, 4, 6, 3, 4, 5, 6, 3, 6, 8, 7, 4, 6, 14, 7, 10, 8, 10, 26, 26, 16, 27, 32, 16, 14, 13, 23, 22, 25, 30, 49, 43, 93, 99, 83, 56, 86, 54, 71, 63, 97, 50, 4, 6, 16, 101, 213, 165]
+qwen3 = [1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 4, 1, 4, 1, 2, 3, 7, 6, 2, 4, 3, 2, 3, 4, 1, 3, 7, 7, 7, 8, 20, 41, 31, 11, 21, 14, 13, 13, 23, 19, 28, 37, 16, 16, 34, 34, 29, 31, 27, 31, 25, 53, 37, 48, 3, 4, 5, 41, 88, 138]
+"qwen3.5" = [1, 1, 1, 2, 1, 1, 1, 1, 1, 3, 4, 1, 4, 1, 2, 3, 7, 6, 6, 4, 3, 2, 3, 4, 1, 3, 7, 7, 7, 9, 24, 41, 31, 9, 31, 14, 13, 13, 24, 21, 28, 37, 14, 14, 29, 31, 27, 24, 23, 25, 17, 56, 27, 48, 3, 4, 7, 38, 86, 148]
+qwen4-compat = [1, 1, 1, 2, 1, 1, 1, 1, 1, 3, 4, 1, 4, 1, 2, 3, 7, 6, 6, 4, 3, 2, 3, 4, 1, 3, 7, 7, 7, 9, 24, 41, 31, 9, 31, 14, 13, 13, 24, 21, 28, 37, 14, 14, 29, 31, 27, 24, 23, 25, 17, 56, 27, 48, 3, 4, 5, 38, 86, 148]
+r50k_base = [1, 1, 1, 1, 2, 2, 3, 3, 2, 3, 2, 1, 3, 4, 6, 3, 4, 5, 6, 3, 6, 8, 7, 4, 6, 14, 7, 10, 8, 12, 26, 26, 16, 27, 32, 16, 14, 13, 25, 32, 25, 30, 49, 43, 93, 99, 83, 56, 86, 54, 71, 77, 97, 50, 3, 6, 16, 101, 213, 239]
+smollm = [1, 1, 1, 2, 1, 2, 3, 3, 2, 3, 4, 1, 4, 4, 6, 3, 7, 6, 6, 4, 5, 9, 5, 4, 9, 14, 7, 10, 7, 9, 30, 43, 31, 21, 34, 15, 13, 13, 24, 19, 28, 37, 47, 38, 90, 96, 64, 63, 64, 69, 47, 60, 66, 49, 3, 6, 15, 92, 199, 154]
+smollm3 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 2, 1, 4, 2, 2, 3, 4, 6, 6, 4, 3, 3, 3, 4, 1, 2, 7, 7, 7, 8, 26, 23, 20, 8, 31, 14, 13, 13, 21, 19, 26, 35, 17, 19, 32, 33, 32, 34, 36, 33, 23, 53, 34, 48, 3, 4, 6, 49, 96, 135]
+solar = [1, 2, 1, 3, 1, 2, 2, 2, 1, 2, 5, 1, 4, 3, 5, 3, 8, 6, 3, 4, 5, 5, 2, 4, 6, 8, 7, 10, 9, 11, 23, 43, 32, 13, 36, 16, 14, 15, 25, 23, 28, 38, 44, 41, 54, 45, 42, 42, 39, 46, 25, 64, 38, 50, 3, 7, 14, 67, 138, 168]
+starcoder2 = [1, 1, 1, 2, 1, 1, 2, 1, 1, 3, 4, 1, 4, 2, 3, 3, 7, 6, 5, 4, 5, 3, 3, 4, 5, 5, 7, 10, 7, 9, 21, 43, 31, 13, 28, 14, 14, 14, 24, 19, 28, 37, 36, 35, 41, 35, 33, 33, 35, 41, 31, 59, 48, 50, 3, 4, 12, 62, 124, 143]
+t5 = [2, 2, 0, 1, 2, 2, 2, 2, 2, 2, 2, 1, 4, 2, 2, 5, 3, 8, 2, 4, 2, 2, 5, 4, 2, 2, 9, 13, 11, 11, 13, 28, 16, 21, 12, 19, 16, 15, 27, 21, 38, 34, 20, 16, 26, 23, 4, 2, 4, 2, 44, 75, 66, 52, 6, 9, 6, 8, 14, 190]
+voyage-finance-2 = [1, 2, 1, 3, 1, 2, 2, 2, 1, 2, 5, 1, 4, 3, 5, 3, 8, 6, 3, 4, 5, 5, 2, 4, 6, 8, 7, 10, 9, 11, 23, 43, 32, 13, 36, 16, 14, 15, 25, 23, 28, 38, 44, 41, 54, 45, 42, 42, 39, 46, 25, 64, 38, 50, 3, 7, 14, 67, 140, 168]
+xlm-roberta = [1, 1, 0, 1, 2, 1, 2, 1, 1, 2, 2, 1, 3, 2, 2, 4, 3, 7, 3, 3, 3, 3, 2, 4, 2, 1, 7, 13, 9, 11, 18, 23, 15, 8, 17, 19, 14, 16, 25, 18, 32, 37, 13, 15, 27, 26, 33, 27, 32, 29, 18, 61, 26, 55, 4, 5, 5, 43, 84, 177]
+"yi-1.5" = [1, 1, 1, 2, 1, 1, 1, 3, 1, 4, 4, 1, 4, 1, 6, 4, 7, 6, 8, 4, 6, 2, 3, 4, 9, 13, 7, 10, 8, 10, 41, 43, 31, 13, 51, 16, 13, 13, 25, 22, 31, 40, 53, 48, 80, 82, 28, 48, 26, 54, 28, 63, 45, 50, 3, 7, 16, 43, 90, 171]

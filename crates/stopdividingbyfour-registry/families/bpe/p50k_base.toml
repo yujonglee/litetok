@@ -2,7 +2,8 @@ evidence = "measured"
 label_source = "p50k_base"
 text_counts_sha256 = "fa38890c71bdc87a2b5394735948c382b9a89dfce20e2fdf7fc566ab14221bb1"
 
-[[variant]]
+[[source]]
+kind = "tiktoken"
 encoding = "p50k_base"
 controls_sha256 = "0178ce68c86fc46bed1f354111b52d340697db02e0b2ed829138a55e113b115d"
 reference = "https://github.com/openai/tiktoken/blob/main/tiktoken/model.py"
@@ -17,7 +18,8 @@ models = [
     "text-davinci-003",
 ]
 
-[[variant]]
+[[source]]
+kind = "tiktoken"
 encoding = "p50k_edit"
 controls_sha256 = "0178ce68c86fc46bed1f354111b52d340697db02e0b2ed829138a55e113b115d"
 reference = "https://github.com/openai/tiktoken/blob/main/tiktoken/model.py"

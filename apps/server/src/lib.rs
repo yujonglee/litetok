@@ -19,7 +19,7 @@ pub use config::{Config, UpstreamConfig};
 pub use engines::hf::HfCache;
 
 pub struct App {
-    pub catalog: ModelCatalog,
+    pub catalog: Arc<ModelCatalog>,
     pub hf_cache: HfCache,
     pub requests: Arc<Semaphore>,
     pub body_timeout: Duration,
@@ -41,7 +41,7 @@ impl App {
         anthropic_upstream: Option<UpstreamConfig>,
     ) -> Self {
         Self {
-            catalog,
+            catalog: Arc::new(catalog),
             hf_cache,
             requests: Arc::new(Semaphore::new(max_concurrent_requests.max(1))),
             body_timeout,

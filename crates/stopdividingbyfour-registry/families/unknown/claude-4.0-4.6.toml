@@ -1,6 +1,7 @@
 evidence = "documented"
 
-[[mapping]]
+[[source]]
+kind = "provider"
 reference = "https://platform.claude.com/docs/en/about-claude/pricing"
 models = [
     "claude-haiku-4-5-20251001",

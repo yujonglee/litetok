@@ -5,9 +5,10 @@ pub mod tiktoken;
 
 use axum::body::Bytes;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use stopdividingbyfour::{
     providers::{Error as ProviderError, ProviderRequest},
-    ContentPart, Countable, Flattened, Item, Model, Request, TextTokenizer,
+    ContentPart, Countable, Flattened, Item, Model, Request,
 };
 use stopdividingbyfour_registry::{CountProvider, LabelSource, ModelCatalog, ModelId};
 use strum::{EnumString, IntoStaticStr};
@@ -114,34 +115,49 @@ enum ExactSource<'a> {
 }
 
 pub async fn resolve_counter(
-    catalog: &ModelCatalog,
+    catalog: &Arc<ModelCatalog>,
     hf_cache: &HfCache,
     selector: Selector<'_>,
     mode: Mode,
 ) -> Result<(String, Counter), ApiError> {
-    let (name, model, variant_sources) = match selector {
+    let resolved;
+    let (name, model, sources, policy) = match selector {
         Selector::Model(model) => {
-            let (id, sources) = ModelId::new(model)
-                .and_then(|id| catalog.resolve_target(id))
-                .ok_or(ApiError::Unknown)?;
-            (id.to_string(), Some(model), sources)
+            resolved = hf_cache.resolve(catalog, model).await?;
+            if mode != Mode::Estimate {
+                if let Some(tokenizer) = &resolved.loaded {
+                    return Ok((
+                        resolved.tokenizer.clone(),
+                        Counter::HuggingFace(HfCounter(tokenizer.clone())),
+                    ));
+                }
+            }
+            (
+                resolved.tokenizer.clone(),
+                Some(model),
+                resolved.sources.as_slice(),
+                resolved.estimator.as_ref(),
+            )
         }
-        Selector::Tokenizer(name) => (name.to_owned(), None, &[][..]),
+        Selector::Tokenizer(name) => {
+            let entry = catalog.get(name).ok_or(ApiError::Unknown)?;
+            (
+                name.to_owned(),
+                None,
+                entry.default_sources.as_ref(),
+                entry.estimator.as_ref(),
+            )
+        }
     };
-
-    let compiled = TextTokenizer::from_name(&name).ok();
-    let entry = catalog.get(&name);
-    if compiled.is_none() && entry.is_none() {
-        return Err(ApiError::Unknown);
-    }
+    let estimate = || EstimateCounter::resolve(policy?, model);
 
     if mode == Mode::Estimate {
-        return EstimateCounter::resolve(compiled, model)
+        return estimate()
             .map(|counter| (name, Counter::Estimate(counter)))
             .ok_or(ApiError::Unsupported);
     }
 
-    if let Some(source) = select_exact_source(catalog, &name, entry, variant_sources) {
+    if let Some(source) = select_exact_source(&name, sources) {
         let counter = match source {
             ExactSource::Tiktoken(counter) => Counter::Tiktoken(counter),
             ExactSource::HuggingFace(pin) => hf_cache
@@ -157,7 +173,7 @@ pub async fn resolve_counter(
     }
 
     if mode == Mode::Auto {
-        return EstimateCounter::resolve(compiled, model)
+        return estimate()
             .map(|counter| (name, Counter::Estimate(counter)))
             .ok_or(ApiError::Unsupported);
     }
@@ -167,40 +183,25 @@ pub async fn resolve_counter(
 
 /// Whether [`resolve_counter`] has a tokenizer or estimator for a model.
 fn has_local_counter(catalog: &ModelCatalog, model: &str) -> bool {
-    let Some((id, sources)) = ModelId::new(model).and_then(|id| catalog.resolve_target(id)) else {
+    let Some(resolved) = ModelId::new(model).and_then(|id| catalog.resolve_text(id)) else {
         return false;
     };
-    let name = id.as_str();
-    select_exact_source(catalog, name, catalog.get(name), sources).is_some()
-        || EstimateCounter::resolve(TextTokenizer::from_name(name).ok(), Some(model)).is_some()
+    select_exact_source(resolved.tokenizer.id().as_str(), resolved.sources).is_some()
+        || resolved
+            .tokenizer
+            .estimator
+            .as_ref()
+            .and_then(|policy| EstimateCounter::resolve(policy, Some(model)))
+            .is_some()
 }
 
-fn select_exact_source<'a>(
-    catalog: &'a ModelCatalog,
-    name: &str,
-    entry: Option<&'a stopdividingbyfour_registry::CatalogEntry>,
-    variant_sources: &'a [LabelSource],
-) -> Option<ExactSource<'a>> {
-    if let Some(source) = exact_from_sources(variant_sources) {
-        return Some(source);
-    }
-    if let Some(counter) = TiktokenCounter::from_name(name) {
-        return Some(ExactSource::Tiktoken(counter));
-    }
-    match entry?.label_source.as_ref()? {
-        LabelSource::Tiktoken { encoding } => {
-            TiktokenCounter::from_name(encoding).map(ExactSource::Tiktoken)
-        }
-        LabelSource::HuggingFace { repo, .. } => exact_from_sources(catalog.checkpoints(repo)),
-        LabelSource::SentencePiece { .. } => None,
-    }
-}
-
-fn exact_from_sources(sources: &[LabelSource]) -> Option<ExactSource<'_>> {
+fn select_exact_source<'a>(name: &str, sources: &'a [LabelSource]) -> Option<ExactSource<'a>> {
     if let Some(counter) = TiktokenCounter::from_sources(sources) {
         return Some(ExactSource::Tiktoken(counter));
     }
-    HfPin::from_sources(sources).map(ExactSource::HuggingFace)
+    HfPin::from_sources(sources)
+        .map(ExactSource::HuggingFace)
+        .or_else(|| TiktokenCounter::from_name(name).map(ExactSource::Tiktoken))
 }
 
 /// Counts a provider body, including its images, with the model it names.

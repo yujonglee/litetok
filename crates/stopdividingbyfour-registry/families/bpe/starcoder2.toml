@@ -1,12 +1,3 @@
 evidence = "measured"
 label_source = "bigcode/starcoder2-15b"
 text_counts_sha256 = "b83f164213049a6e38686a7a74b41c7e87f06257b7a8ec4111493e0fee7c3e5d"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "6190a6649d90a7fe35bfed8bff990c3e7aafc3cfa5beea185045f03f0890402b"
-controls_sha256 = "0b8336e33dff0b410042b0a113126929317af5893b526a26cee1374f3658c9be"
-
-[variant.checkpoints]
-"bigcode/starcoder2-15b" = "46d44742909c03ac8cee08eb03fdebce02e193ec"
-"bigcode/starcoder2-3b" = "733247c55e3f73af49ce8e9c7949bf14af205928"

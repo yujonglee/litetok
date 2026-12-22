@@ -30,15 +30,17 @@ async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempD
         evidence = "measured"
         label_source = "org/example"
         text_counts_sha256 = "{digest}"
-        [[variant]]
+        [[source]]
+        kind = 'huggingface'
         file = "tokenizer.json"
         sha256 = "{digest}"
-        [variant.checkpoints]
+        [source.checkpoints]
         "org/example" = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        [[variant]]
+        [[source]]
+        kind = 'huggingface'
         file = "tokenizer.json"
         sha256 = "{variant_digest}"
-        [variant.checkpoints]
+        [source.checkpoints]
         "org/variant" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         "org/mirror" = "cccccccccccccccccccccccccccccccccccccccc"
     "#

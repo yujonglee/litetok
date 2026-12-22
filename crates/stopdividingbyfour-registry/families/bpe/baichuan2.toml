@@ -2,10 +2,11 @@ evidence = "measured"
 label_source = "baichuan-inc/Baichuan2-7B-Chat"
 text_counts_sha256 = "e6ebe168a21af63931af3c204acf38a5ca2c8aba2a6a364c1872f3ef3ab193ac"
 
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "tokenizer.model"
 sha256 = "79452955be6b419a65984273a9f08af86042e1c2a75ee3ba989cbf620a133cc2"
 controls_sha256 = "11bfa5457a0149752dd1955912c071116b7f8462f6a51d15ffdd56a23074a9a1"
 
-[variant.checkpoints]
+[source.checkpoints]
 "baichuan-inc/Baichuan2-7B-Chat" = "ea66ced17780ca3db39bc9f8aa601d8463db3da5"

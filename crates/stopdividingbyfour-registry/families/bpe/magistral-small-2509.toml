@@ -1,8 +1,9 @@
 evidence = "file"
 
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "tekken.json"
 sha256 = "05e051a32ae9d6333459da0083d36507116334fc85378321cfb32dfff7187531"
 
-[variant.checkpoints]
+[source.checkpoints]
 "mistralai/Magistral-Small-2509" = "a31cc96ab10cf19bc42c628fedf1e359e0853c49"

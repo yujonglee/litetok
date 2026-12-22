@@ -1,8 +1,9 @@
 evidence = "file"
 
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "tokenizer.json"
 git_blob = "a6ab891acc76620ae63d7acf9cc85a5e319463c4"
 
-[variant.checkpoints]
+[source.checkpoints]
 "bigcode/starcoder" = "827cd7721231872c152e3faef5cae1b22964ed58"

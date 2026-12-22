@@ -1,5 +1,6 @@
 evidence = "documented"
 
-[[mapping]]
+[[source]]
+kind = "provider"
 reference = "https://github.com/xai-org/grok-1"
 models = ["grok-1"]

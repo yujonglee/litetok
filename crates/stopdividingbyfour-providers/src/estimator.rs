@@ -1,5 +1,7 @@
 use serde::de::DeserializeOwned;
-use stopdividingbyfour_runtime::{binding, CustomModel, CustomModelError, Model, RequestEstimate};
+use stopdividingbyfour_runtime::{
+    binding, BundledCatalog, CustomModel, CustomModelError, Model, ModelRegistry, RequestEstimate,
+};
 
 use crate::definition::{self, FieldCase};
 use crate::{
@@ -25,6 +27,23 @@ use crate::{
 pub struct Estimator {
     models: Vec<CustomModel>,
     registry: Option<Registry>,
+}
+
+impl ModelRegistry<Model, stopdividingbyfour_runtime::Error> for Registry {
+    fn lookup(&self, id: &str) -> stopdividingbyfour_runtime::Result<Option<Model>> {
+        self.models()
+            .iter()
+            .find(|model| model.id() == id)
+            .map(Model::from_custom)
+            .transpose()
+    }
+}
+
+impl ModelRegistry<Model, stopdividingbyfour_runtime::Error> for Estimator {
+    fn lookup(&self, id: &str) -> stopdividingbyfour_runtime::Result<Option<Model>> {
+        let overrides = |id: &str| self.custom(id).map(Model::from_custom).transpose();
+        overrides.or(BundledCatalog).lookup(id)
+    }
 }
 
 /// Collects the custom models of an [`Estimator`].
@@ -137,9 +156,6 @@ impl Estimator {
     where
         T: DeserializeOwned + TryInto<ProviderRequest, Error = Error>,
     {
-        parse::<T>(json)?.estimate_with(|id| match self.custom(id) {
-            Some(custom) => Model::from_custom(custom),
-            None => Model::from_id(id),
-        })
+        parse::<T>(json)?.estimate_with(|id| Model::from_registry(id, self))
     }
 }
