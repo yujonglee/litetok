@@ -394,8 +394,8 @@ fn format_image_formula(formula: ImageFormula) -> String {
         ImageFormula::CohereTile { auto_threshold, max_dim, short_side, tile_size, tile_tokens } => format!(
             "crate::ImageFormula::CohereTile {{ auto_threshold: core::num::NonZeroU32::new({auto_threshold}).unwrap(), max_dim: core::num::NonZeroU32::new({max_dim}).unwrap(), short_side: core::num::NonZeroU32::new({short_side}).unwrap(), tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), tile_tokens: core::num::NonZeroU32::new({tile_tokens}).unwrap() }}"
         ),
-        ImageFormula::BestFitTile { tile_size, max_tiles, tile_tokens } => format!(
-            "crate::ImageFormula::BestFitTile {{ tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), max_tiles: core::num::NonZeroU8::new({max_tiles}).unwrap(), tile_tokens: core::num::NonZeroU32::new({tile_tokens}).unwrap() }}"
+        ImageFormula::BestFitTile { tile_size, max_tiles, tile_tokens, boundary_tokens } => format!(
+            "crate::ImageFormula::BestFitTile {{ tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), max_tiles: core::num::NonZeroU8::new({max_tiles}).unwrap(), tile_tokens: core::num::NonZeroU32::new({tile_tokens}).unwrap(), boundary_tokens: {boundary_tokens} }}"
         ),
         ImageFormula::PixelArea { min_pixels, max_pixels, pixels_per_token } => format!(
             "crate::ImageFormula::PixelArea {{ min_pixels: core::num::NonZeroU32::new({min_pixels}).unwrap(), max_pixels: core::num::NonZeroU32::new({max_pixels}).unwrap(), pixels_per_token: core::num::NonZeroU32::new({pixels_per_token}).unwrap() }}"

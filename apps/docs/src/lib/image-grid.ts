@@ -70,7 +70,7 @@ export type ImageFormula =
       tile_size: number;
       tile_tokens: number;
     }
-  | { type: 'best_fit_tile'; tile_size: number; max_tiles: number; tile_tokens: number }
+  | { type: 'best_fit_tile'; tile_size: number; max_tiles: number; tile_tokens: number; boundary_tokens?: number }
   | { type: 'pixel_area'; min_pixels: number; max_pixels: number; pixels_per_token: number }
   | { type: 'fixed'; tokens: number; low_tokens: number };
 
@@ -326,7 +326,9 @@ function layout(formula: ImageFormula, size: Size, detail: Detail): Layout {
         cell: square(formula.tile_size),
         unit: 'tiles',
         rate: formula.tile_tokens,
-        base: columns * rows > 1 ? formula.tile_tokens : 0,
+        base:
+          (columns * rows > 1 ? formula.tile_tokens : 0) +
+          (formula.type === 'best_fit_tile' ? (formula.boundary_tokens ?? 0) : 0),
       };
     }
     case 'budget_grid':

@@ -175,6 +175,20 @@ mod tests {
     #[case("command-a-vision-07-2025", 768, 768, ImageDetail::Auto, 256)]
     #[case("command-a-vision-07-2025", 769, 768, ImageDetail::Auto, 1280)]
     #[case("command-a-vision-07-2025", 10000, 20000, ImageDetail::High, 2304)]
+    #[case(
+        "CohereLabs/command-a-plus-05-2026-bf16",
+        512,
+        512,
+        ImageDetail::Auto,
+        259
+    )]
+    #[case(
+        "CohereLabs/command-a-plus-05-2026-bf16",
+        1024,
+        512,
+        ImageDetail::Auto,
+        773
+    )]
     #[case("thinkingmachines/Inkling", 400, 400, ImageDetail::Auto, 110)]
     #[case("thinkingmachines/Inkling-2-Mini", 400, 400, ImageDetail::Auto, 100)]
     #[case("voyage-multimodal-3", 200, 200, ImageDetail::Auto, 89)]

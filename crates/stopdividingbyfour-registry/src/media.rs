@@ -140,6 +140,8 @@ pub enum ImageFormula {
         tile_size: NonZeroU32,
         max_tiles: NonZeroU8,
         tile_tokens: NonZeroU32,
+        #[cfg_attr(feature = "catalog", serde(default))]
+        boundary_tokens: u32,
     },
     /// Count full groups of pixels after applying the provider's area bounds.
     PixelArea {

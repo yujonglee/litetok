@@ -1,5 +1,5 @@
 reference = "https://huggingface.co/CohereLabs/command-a-plus-05-2026-bf16/resolve/main/preprocessor_config.json"
-note = "Command A+ checkpoint defaults, including the global view for multi-tile images."
+note = "Command A+ checkpoints use 256 patches and a line break per tile, including the global view for multi-tile images. Start and end tokens frame the full image."
 models = [
     "CohereLabs/command-a-plus-05-2026-bf16",
     "CohereLabs/command-a-plus-05-2026-fp8",
@@ -12,4 +12,5 @@ models = [
 type = "best_fit_tile"
 tile_size = 512
 max_tiles = 12
-tile_tokens = 256
+tile_tokens = 257
+boundary_tokens = 2

@@ -692,9 +692,11 @@ pub fn count_image_formula(formula: ImageFormula, input: ImageInput) -> usize {
             tile_size,
             max_tiles,
             tile_tokens,
+            boundary_tokens,
         } => {
             let tiles = size.best_fit_tiles(tile_size, max_tiles.get());
             u128::from(tiles + u64::from(tiles > 1)) * u128::from(tile_tokens.get())
+                + u128::from(boundary_tokens)
         }
         ImageFormula::PixelArea {
             min_pixels,
