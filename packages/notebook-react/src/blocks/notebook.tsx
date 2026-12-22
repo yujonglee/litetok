@@ -1,9 +1,8 @@
-import * as ScrollNav from '@stopdividingbyfour/ui/components/scroll-nav';
-import { iconSvg } from '@stopdividingbyfour/ui/lib/styles';
-import { cn, mergeRefs } from '@stopdividingbyfour/ui/lib/utils';
-import { useRef, type ComponentProps } from 'react';
+import { focusRing, iconSvg } from '@stopdividingbyfour/ui/lib/styles';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
+import type { ComponentProps } from 'react';
 
-const frameRadius = 'rounded-2xl sm:rounded-3xl';
+export const frameRadius = 'rounded-2xl sm:rounded-3xl';
 
 export type NotebookSection = { id: string; label: string };
 
@@ -22,7 +21,8 @@ export function Header({ className, ...props }: ComponentProps<'header'>) {
     <header
       data-slot="notebook-header"
       className={cn(
-        'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 p-2 sm:gap-x-3 sm:px-3 sm:pt-4',
+        'relative z-10 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 p-2 sm:gap-x-3 sm:px-3 sm:pt-4',
+        'md:has-[[data-slot=notebook-menu-dock]]:gap-y-0',
         className,
       )}
       {...props}
@@ -64,35 +64,49 @@ export function Menu({ className, ...props }: ComponentProps<'nav'>) {
   );
 }
 
-export type SectionMenuProps = Omit<ScrollNav.RootProps, 'value' | 'defaultValue' | 'onValueChange' | 'children'> & {
-  sections: readonly NotebookSection[];
+export type ContentsSection = NotebookSection & { items?: readonly NotebookSection[] };
+
+export type ContentsProps = Omit<ComponentProps<'nav'>, 'children'> & {
+  sections: readonly ContentsSection[];
 };
 
-export function SectionMenu({ sections, className, ref, ...props }: SectionMenuProps) {
-  const menuRef = useRef<HTMLElement>(null);
-  const spy = ScrollNav.useScrollSpy({
-    ids: sections.map(({ id }) => id),
-    getContainer: () =>
-      menuRef.current?.closest('[data-slot="notebook"]')?.querySelector<HTMLElement>('[data-slot="notebook-canvas"]') ??
-      null,
-    getContent: (container) => container.querySelector('[data-slot="notebook-content"]'),
-  });
-
+/** Nested table of contents. `SectionMenu` docks its section links into the header on scroll. */
+export function Contents({ sections, className, ...props }: ContentsProps) {
   return (
-    <ScrollNav.Root
-      ref={mergeRefs(menuRef, ref)}
-      data-slot="notebook-menu"
-      aria-label="Notebook sections"
-      className={cn(frameRadius, 'col-span-full row-start-2 text-[13px]/4 sm:text-sm', className)}
-      {...spy}
+    <nav
+      data-slot="notebook-contents"
+      aria-label="Table of contents"
+      className={cn('hidden md:block', className)}
       {...props}
     >
-      {sections.map(({ id, label }) => (
-        <ScrollNav.Link key={id} value={id} className="px-2.5 py-1 sm:px-3 sm:py-1.5">
-          {label}
-        </ScrollNav.Link>
-      ))}
-    </ScrollNav.Root>
+      <ol className="flex flex-col gap-2 text-sm/5">
+        {sections.map(({ id, label, items = [] }) => (
+          <li key={id} data-toc-group={id} className="flex min-w-0 flex-col items-start gap-1">
+            <a
+              href={`#${encodeURIComponent(id)}`}
+              data-toc-section={id}
+              className={cn('rounded-sm font-medium whitespace-nowrap hover:text-primary', focusRing)}
+            >
+              {label}
+            </a>
+            {items.length > 0 && (
+              <ol className="ml-1.5 flex flex-col gap-1 border-l border-border pl-4 text-muted-foreground">
+                {items.map((item) => (
+                  <li key={item.id}>
+                    <a
+                      href={`#${encodeURIComponent(item.id)}`}
+                      className={cn('rounded-sm hover:text-foreground', focusRing)}
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }
 
