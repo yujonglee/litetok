@@ -55,6 +55,11 @@ export function socialFonts(url: URL, draft: boolean) {
   const requested = new Set<string>();
   let incomplete = false;
   async function loadAdditionalAsset(_language: string, segment: string) {
+    // A joined emoji such as 🧑‍🚀 may span subsets that only contain its individual parts.
+    if (segment.includes('\u200d')) {
+      if (!draft) return undefined;
+      incomplete = true;
+    }
     subsets ??= indexSubsets();
     const paths = new Set<string>();
     for (const character of segment) {
