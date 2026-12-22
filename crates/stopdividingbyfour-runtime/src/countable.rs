@@ -6,6 +6,7 @@ use alloc::{string::String, vec::Vec};
 use core::convert::Infallible;
 
 use stopdividingbyfour_core::{AudioInput, ImageInput};
+use stopdividingbyfour_registry::Framing;
 
 /// Something that counts tokens in any [`Countable`] input, abstracting over estimated counts,
 /// exact tokenization, or caller-supplied test doubles.
@@ -232,32 +233,6 @@ impl<T: Countable> Countable for Vec<T> {
     }
 }
 
-/// Fixed tokens a provider adds around chat messages. The caller picks the values for its model.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Framing {
-    /// Added for every message.
-    pub per_message: usize,
-    /// Added for every message that has a name.
-    pub per_name: usize,
-    /// Added once, for the start of the reply.
-    pub reply: usize,
-}
-
-impl Framing {
-    /// No framing: only the texts are counted.
-    pub const NONE: Self = Self {
-        per_message: 0,
-        per_name: 0,
-        reply: 0,
-    };
-    /// OpenAI chat completions: 3 per message, 1 per name and 3 for the reply.
-    pub const OPENAI: Self = Self {
-        per_message: 3,
-        per_name: 1,
-        reply: 3,
-    };
-}
-
 /// One chat message. Its role, content and name are each counted as text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Message<'a> {
@@ -319,6 +294,95 @@ pub enum Item<'a> {
     Part(ContentPart<'a>),
     /// A tool definition, as JSON.
     Tool(&'a str),
+    /// A limit on how the model may use the tools.
+    ToolChoice(ToolChoice),
+    /// Starts a tool call in the message that started last. Its name and input follow as text
+    /// parts.
+    ToolCall {
+        /// How many top-level inputs the call has.
+        inputs: usize,
+    },
+}
+
+/// A tool choice that changes the framing. Free choice with parallel calls is the default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ToolChoice {
+    /// The model may call at most one tool at a time.
+    Serial,
+    /// The model must call some tool.
+    Any,
+    /// The model must call one named tool.
+    Tool,
+}
+
+/// What a request contains that [`Framing`] adds tokens for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct FramedItems {
+    pub(crate) messages: usize,
+    names: usize,
+    system: bool,
+    tools: bool,
+    choice: Option<ToolChoice>,
+    /// Tool calls in the message that started last.
+    calls: usize,
+    single_calls: usize,
+    parallel_turns: usize,
+    parallel_calls: usize,
+    inputs: usize,
+}
+
+impl FramedItems {
+    /// Records the next item of the request.
+    pub fn see(&mut self, item: Item<'_>) {
+        match item {
+            Item::System => self.system = true,
+            Item::Message { name, .. } => {
+                self.messages += 1;
+                self.names += usize::from(name.is_some());
+                self.calls = 0;
+            }
+            Item::Tool(_) => self.tools = true,
+            Item::ToolChoice(choice) => self.choice = Some(choice),
+            Item::ToolCall { inputs } => {
+                self.inputs += inputs;
+                self.calls += 1;
+                match self.calls {
+                    1 => self.single_calls += 1,
+                    2 => {
+                        self.single_calls -= 1;
+                        self.parallel_turns += 1;
+                        self.parallel_calls += 2;
+                    }
+                    _ => self.parallel_calls += 1,
+                }
+            }
+            Item::Part(_) => {}
+        }
+    }
+
+    /// The tokens `framing` adds around the items seen.
+    pub fn overhead(&self, framing: &Framing) -> usize {
+        let tools = &framing.tools;
+        let mut tokens = framing.per_message * self.messages
+            + framing.per_name * self.names
+            + framing.reply
+            + tools.single_call * self.single_calls
+            + tools.parallel_turn * self.parallel_turns
+            + tools.parallel_call * self.parallel_calls
+            + tools.per_input * self.inputs;
+        if self.system {
+            tokens += framing.system;
+        }
+        if self.tools {
+            tokens += match self.choice {
+                None => tools.present,
+                Some(ToolChoice::Serial) => tools.present_serial,
+                Some(ToolChoice::Any) => tools.present + tools.choice_any,
+                Some(ToolChoice::Tool) => tools.present + tools.choice_tool,
+            };
+        }
+        tokens
+    }
 }
 
 /// A whole provider request: system prompt, messages and tools, with their boundaries kept.
@@ -326,8 +390,7 @@ pub enum Item<'a> {
 /// Unlike [`Countable`], a counter can tell framing from content, so a model whose estimate
 /// already includes framing does not charge it again for every text.
 pub trait Request {
-    /// The fixed tokens this request format adds around messages, for models whose counter
-    /// covers only the text.
+    /// The fixed tokens this request format adds, for models without a framing of their own.
     fn framing(&self) -> Framing;
 
     /// Calls `each` with every item, in order.
@@ -378,7 +441,7 @@ impl<R: Request> Countable for Flattened<R> {
                 }
             }
             Item::Part(ContentPart::Text(text)) | Item::Tool(text) => each(text),
-            Item::System | Item::Part(_) => {}
+            Item::System | Item::Part(_) | Item::ToolChoice(_) | Item::ToolCall { .. } => {}
         });
     }
 
@@ -399,14 +462,8 @@ impl<R: Request> Countable for Flattened<R> {
     }
 
     fn overhead(&self) -> usize {
-        let framing = self.0.framing();
-        let (mut messages, mut names) = (0, 0);
-        self.0.visit(&mut |item| {
-            if let Item::Message { name, .. } = item {
-                messages += 1;
-                names += usize::from(name.is_some());
-            }
-        });
-        framing.per_message * messages + framing.per_name * names + framing.reply
+        let mut items = FramedItems::default();
+        self.0.visit(&mut |item| items.see(item));
+        items.overhead(&self.0.framing())
     }
 }

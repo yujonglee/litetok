@@ -92,6 +92,9 @@ function encodeShortUtf8(text, dst) {
   return pos
 }
 
+// Items a model's framing adds tokens for, by their code in the module's `joint_item`.
+const FRAMED = ['system', 'message', 'tool', 'call', 'serial', 'any', 'named']
+
 // Module-private slot storing an inactive `PrefixEstimate`'s serialized checkpoint bytes.
 const STATE = Symbol('state')
 
@@ -255,15 +258,18 @@ class Arena {
     return this.checked(this.#wasm.estimate_single_user(modelIndex, this.#textPtr, len))
   }
 
-  // Scores the texts of one request together: a model with an estimator for whole requests charges
-  // its framing once.
-  estimateJoint(modelIndex, texts) {
+  // Scores the texts of one request together and adds the model's framing of its items.
+  estimateJoint(modelIndex, items, texts) {
     this.#wasm.joint_new(modelIndex)
     for (const text of texts) {
       const len = this.writeText(text)
       this.checked(this.#wasm.joint_add(this.#textPtr, len))
     }
-    return { total: this.#wasm.joint_total(), framing: this.#wasm.joint_framing() }
+    for (const { kind, name, inputs = Number(name !== undefined) } of items) {
+      const code = FRAMED.indexOf(kind)
+      if (code >= 0) this.#wasm.joint_item(code, inputs)
+    }
+    return { text: this.#wasm.joint_text(), overhead: this.#wasm.joint_overhead() }
   }
 
   resolveModel(fn, model) {
@@ -553,13 +559,10 @@ export function create(instance) {
     const texts = items.flatMap(({ kind, text, name }) => (kind === 'message' ? (name ?? []) : (text ?? [])))
     const index = modelIndex.get(model.id)
     if (index !== undefined) {
-      const joint = arena.estimateJoint(index, texts)
-      const base = Math.min(joint.framing, joint.total)
       const [message] = sent
       const rest = items.filter((item) => item.kind !== 'message' && item.text !== '')
       return {
-        text: joint.total - base,
-        overhead: base + framing.perMessage * Math.max(sent.length - 1, 0),
+        ...arena.estimateJoint(index, items, texts),
         // The one model and request shape the estimator was trained on.
         calibrated:
           modelRows[index][1] === model.id &&

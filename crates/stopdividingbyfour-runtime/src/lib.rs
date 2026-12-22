@@ -19,8 +19,9 @@ pub use stopdividingbyfour_core::{
 #[cfg(feature = "estimate")]
 pub use stopdividingbyfour_core::{EstimateError, JointEstimate, SingleUserEstimator};
 pub use stopdividingbyfour_registry::{
-    Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Image, ImageFormula,
-    ImageSpecId, Modality, ModelId, ModelResolver, PatchLimits, Text, TokenizerFamily, TokenizerId,
+    Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Framing, Image,
+    ImageFormula, ImageSpecId, Modality, ModelId, ModelResolver, PatchLimits, Text,
+    TokenizerFamily, TokenizerId, ToolFraming,
 };
 
 // Compatibility for callers of the original low-level estimator API.
@@ -48,7 +49,8 @@ pub use catalog::BundledCatalog;
 #[cfg(feature = "exact")]
 pub use countable::Exact;
 pub use countable::{
-    ContentPart, Countable, Flattened, Framing, Item, Message, Messages, Request, TokenCounter,
+    ContentPart, Countable, Flattened, FramedItems, Item, Message, Messages, Request, TokenCounter,
+    ToolChoice,
 };
 pub use error::{Error, Result};
 pub use media::{AudioCounter, ImageCounter};

@@ -10,10 +10,10 @@ use stopdividingbyfour_core::SingleUserEstimator;
 use stopdividingbyfour_core::{AudioInput, ImageInput};
 use stopdividingbyfour_registry::{Modality, ModelId, ModelResolver, Text};
 
-#[cfg(feature = "estimate")]
-use crate::request_estimator;
 #[cfg(any(feature = "estimate", feature = "exact"))]
 use crate::Countable;
+#[cfg(feature = "estimate")]
+use crate::{request_model, RequestModel};
 use crate::{AudioCounter, BundledCatalog, Error, ImageCounter, Result, TextTokenizer};
 
 /// Per-modality token counts produced by [`Model::count_estimate`] or [`Model::count_exact`].
@@ -46,7 +46,7 @@ pub struct Model {
     image: Option<ImageCounter>,
     audio: Option<AudioCounter>,
     #[cfg(feature = "estimate")]
-    single_user: Option<&'static SingleUserEstimator<'static>>,
+    request: Option<&'static RequestModel>,
 }
 
 impl Model {
@@ -65,13 +65,13 @@ impl Model {
         let image = ImageCounter::from_model(model).ok();
         let audio = AudioCounter::from_model(model).ok();
         #[cfg(feature = "estimate")]
-        let single_user = request_estimator(model);
+        let request = request_model(model);
         #[cfg(not(feature = "estimate"))]
-        let single_user_known = false;
+        let request_known = false;
         #[cfg(feature = "estimate")]
-        let single_user_known = single_user.is_some();
+        let request_known = request.is_some();
 
-        if !text_known && image.is_none() && audio.is_none() && !single_user_known {
+        if !text_known && image.is_none() && audio.is_none() && !request_known {
             return Err(Error::UnknownModel {
                 name: model.to_string(),
             });
@@ -83,7 +83,7 @@ impl Model {
             image,
             audio,
             #[cfg(feature = "estimate")]
-            single_user,
+            request,
         })
     }
 
@@ -116,7 +116,14 @@ impl Model {
     #[cfg(feature = "estimate")]
     #[inline]
     pub fn single_user(&self) -> Option<&'static SingleUserEstimator<'static>> {
-        self.single_user
+        self.request.map(|model| model.estimator)
+    }
+
+    /// The request estimator and framing for this model, if any.
+    #[cfg(feature = "estimate")]
+    #[inline]
+    pub fn request_model(&self) -> Option<&'static RequestModel> {
+        self.request
     }
 
     /// Whether this model has a counter available for `modality`.

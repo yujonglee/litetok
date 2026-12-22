@@ -56,6 +56,8 @@ Look for its tokenizer file hash first. If it matches a variant, add the full Hu
 
 A variant identifies a tiktoken `encoding`, a direct `url`, or a repository `file`. `sha256` hashes the file bytes. `git_blob` is the Git object ID when only metadata was used. Models under `[[mapping]]` rely on the linked documentation independently of any measured variants. A variant's `models` and `prefixes` record the SDK's local selection rules. For tiktoken, match exact IDs first, then the most specific listed prefix. These rules say nothing about whether a model is available.
 
+A `[[mapping]]` can have a `[mapping.framing]` table with the fixed tokens its models add around a request. Give models with different framing separate mappings. The runtime uses it for models with a request estimator.
+
 ## Reproducing a measurement
 
 [probes.toml](probes.toml) pins the inputs and library versions. Read [the corpus](../../stopdividingbyfour-train/data/corpus) at `corpus_revision`, in filename order, then line order, then sample order. Use the second element of every sample pair. Keep duplicate strings. Take the 596 validation samples first, then all other samples in their original order, then `edge_cases`. Do not include fixtures. For the 68 control inputs, use all `controls` in order, then each again with `x` prepended and ` y` appended.

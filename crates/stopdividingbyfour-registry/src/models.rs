@@ -7,7 +7,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, ModelId, ModelResolver, Result, TokenizerId};
+use crate::{Error, Framing, ModelId, ModelResolver, Result, TokenizerId};
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
@@ -45,6 +45,7 @@ pub struct ModelCatalog {
     entries: BTreeMap<String, CatalogEntry>,
     models: BTreeMap<String, ModelTarget>,
     prefixes: BTreeMap<String, ModelTarget>,
+    framings: BTreeMap<String, Framing>,
 }
 
 #[derive(Debug)]
@@ -67,6 +68,7 @@ struct Manifest {
 #[derive(Deserialize)]
 struct Mapping {
     models: Vec<String>,
+    framing: Option<Framing>,
 }
 
 #[derive(Default, Deserialize)]
@@ -242,6 +244,9 @@ impl ModelCatalog {
         };
         for mapping in manifest.mapping {
             for model in mapping.models {
+                if let Some(framing) = mapping.framing {
+                    self.framings.insert(model.clone(), framing);
+                }
                 add(&mut self.models, model, Arc::default())?;
             }
         }
@@ -302,6 +307,11 @@ impl ModelCatalog {
         ModelId::new(model)
             .and_then(|id| self.resolve_target(id))
             .map_or(&[], |(_, sources)| sources)
+    }
+
+    /// The framing measured for an exact model ID, if any.
+    pub fn framing(&self, model: &str) -> Option<Framing> {
+        self.framings.get(model).copied()
     }
 
     pub fn models(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {

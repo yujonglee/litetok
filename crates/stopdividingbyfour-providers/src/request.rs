@@ -6,7 +6,7 @@ use base64::{
 use serde_json::Value;
 use stopdividingbyfour_runtime::{
     image_dimensions, ContentPart, Framing, ImageDetail, ImageInput, Item, Model, Request,
-    RequestEstimate,
+    RequestEstimate, ToolChoice,
 };
 
 use crate::{json, Error, Result};
@@ -27,6 +27,8 @@ enum Entry {
     Text(String),
     Image(ImageInput),
     Tool(String),
+    ToolChoice(ToolChoice),
+    ToolCall { inputs: usize },
 }
 
 impl ProviderRequest {
@@ -95,6 +97,15 @@ impl ProviderRequest {
         Ok(())
     }
 
+    pub(crate) fn tool_choice(&mut self, choice: ToolChoice) {
+        self.items.push(Entry::ToolChoice(choice));
+    }
+
+    /// Starts a tool call. The caller adds its name and input as texts.
+    pub(crate) fn tool_call(&mut self, inputs: usize) {
+        self.items.push(Entry::ToolCall { inputs });
+    }
+
     pub(crate) fn image_base64(
         &mut self,
         data: &str,
@@ -156,6 +167,8 @@ impl Request for ProviderRequest {
                 Entry::Text(text) => Item::Part(ContentPart::Text(text)),
                 Entry::Image(image) => Item::Part(ContentPart::Image(*image)),
                 Entry::Tool(tool) => Item::Tool(tool),
+                Entry::ToolChoice(choice) => Item::ToolChoice(*choice),
+                Entry::ToolCall { inputs } => Item::ToolCall { inputs: *inputs },
             });
         }
     }

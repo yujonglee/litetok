@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use serde_json::Value;
-use stopdividingbyfour_runtime::{Framing, ImageDetail};
+use stopdividingbyfour_runtime::{Framing, ImageDetail, ToolChoice};
 
 use crate::{
     json::{Object, Tagged},
@@ -11,8 +11,7 @@ use crate::{
 /// An approximation, used when the model has no estimator for whole requests.
 const FRAMING: Framing = Framing {
     per_message: 3,
-    per_name: 0,
-    reply: 0,
+    ..Framing::NONE
 };
 
 /// An Anthropic Messages body (`POST /v1/messages` or `/v1/messages/count_tokens`).
@@ -22,6 +21,7 @@ pub struct Messages {
     system: Option<Content>,
     messages: Vec<Object<Message>>,
     tools: Option<Vec<Value>>,
+    tool_choice: Option<Value>,
     thinking: Option<Value>,
     output_config: Option<Value>,
 }
@@ -85,6 +85,16 @@ impl TryFrom<Messages> for ProviderRequest {
             push(&mut request, system, None, "system")?;
         }
         request.tools(body.tools, "tools")?;
+        if let Some(choice) = body.tool_choice {
+            match choice["type"].as_str() {
+                Some("any") => request.tool_choice(ToolChoice::Any),
+                Some("tool") => request.tool_choice(ToolChoice::Tool),
+                Some("auto") if choice["disable_parallel_tool_use"] == true => {
+                    request.tool_choice(ToolChoice::Serial);
+                }
+                _ => {}
+            }
+        }
         for (i, Object(message)) in body.messages.into_iter().enumerate() {
             let path = Path::new(None, "messages", i);
             request.message(message.role, None);
@@ -112,6 +122,8 @@ fn push(
         match block {
             Block::Text { text } | Block::Thinking { thinking: text } => request.text(text),
             Block::ToolUse { name, input } => {
+                let inputs = input.as_ref().and_then(Value::as_object);
+                request.tool_call(inputs.map_or(0, |inputs| inputs.len()));
                 request.text(name);
                 if let Some(input) = input {
                     request.json(&input);
