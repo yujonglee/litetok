@@ -104,12 +104,12 @@ fn mp3(mut bytes: &[u8]) -> Option<(u64, u32)> {
     let mut samples = 0u64;
     let mut trim = 0;
     while !bytes.is_empty() {
-        if bytes.len() == 128 && bytes.starts_with(b"TAG") {
-            break; // ID3v1
-        }
         let &[sync, version_layer, bitrate_rate, mode] = bytes.first_chunk::<4>()?;
         // Eleven sync bits and Layer III. MPEG-2 and 2.5 have half as many samples per frame.
         if sync != 0xff || version_layer & 0xe6 != 0xe2 {
+            if mp3_trailer(bytes) {
+                break;
+            }
             return None;
         }
         let version = (version_layer >> 3) & 3;
@@ -154,6 +154,27 @@ fn mp3(mut bytes: &[u8]) -> Option<(u64, u32)> {
         samples += u64::from(frame_samples);
     }
     Some((samples.checked_sub(trim)?, rate))
+}
+
+// APEv2 can precede an ID3v1 tag. Its size includes the footer but excludes
+// the optional header. Require it to account for all bytes after the last frame.
+fn mp3_trailer(mut bytes: &[u8]) -> bool {
+    if let Some((rest, id3)) = bytes.split_last_chunk::<128>() {
+        if id3.starts_with(b"TAG") {
+            bytes = rest;
+        }
+    }
+    let Some(footer) = bytes.last_chunk::<32>() else {
+        return bytes.is_empty();
+    };
+    if !footer.starts_with(b"APETAGEX\xd0\x07\0\0") {
+        return false;
+    }
+    let size = u32::from_le_bytes([footer[12], footer[13], footer[14], footer[15]]) as usize;
+    if footer[23] & 0x80 != 0 {
+        return bytes[..20] == footer[..20] && size >= 32 && bytes.len() - 32 == size;
+    }
+    size == bytes.len()
 }
 
 // A Xing/Info frame can include a LAME extension with two 12-bit sample counts
@@ -225,6 +246,26 @@ mod tests {
             clip[13] = byte;
             assert_eq!(Mp3.duration_ms(&clip), None);
         }
+    }
+
+    #[test]
+    fn mp3_accepts_bounded_ape_metadata_before_id3v1() {
+        let mut clip = vec![0; 96];
+        clip[..4].copy_from_slice(&[0xff, 0xfb, 0x14, 0xc0]);
+        let mut tag = [0; 32];
+        tag[..12].copy_from_slice(b"APETAGEX\xd0\x07\0\0");
+        tag[12] = 32;
+        clip.extend(tag);
+        assert_eq!(Mp3.duration_ms(&clip), Some(24));
+        clip[96 + 23] = 0xa0;
+        tag[23] = 0x80;
+        clip.extend(tag);
+        let mut id3 = [0; 128];
+        id3[..3].copy_from_slice(b"TAG");
+        clip.extend(id3);
+        assert_eq!(Mp3.duration_ms(&clip), Some(24));
+        clip[128 + 12] = 33;
+        assert_eq!(Mp3.duration_ms(&clip), None);
     }
 
     #[test]
