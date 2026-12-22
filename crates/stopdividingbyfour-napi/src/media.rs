@@ -150,6 +150,124 @@ impl AudioCounter {
     }
 }
 
+/// Input metadata for video models with spatial or frame-count rules.
+#[napi(object)]
+#[derive(Default)]
+pub struct VideoMetadata {
+    /// Frame width in pixels, paired with height.
+    pub width: Option<f64>,
+    /// Frame height in pixels, paired with width.
+    pub height: Option<f64>,
+    /// Number of frames in the clipped source before sampling.
+    pub source_frames: Option<f64>,
+    /// Actual frame count after sampling. Omit FPS and sourceFrames when supplied.
+    pub sampled_frames: Option<f64>,
+}
+
+fn video_field(value: Option<f64>) -> napi::Result<Option<u32>> {
+    value
+        .map(|v| {
+            let n = v as u32;
+            if n == 0 || f64::from(n) != v {
+                return Err(napi::Error::new(
+                    napi::Status::InvalidArg,
+                    "expected a positive video dimension or frame count",
+                ));
+            }
+            Ok(n)
+        })
+        .transpose()
+}
+
+fn video_input(
+    duration_ms: f64,
+    resolution: Option<String>,
+    fps: Option<f64>,
+    include_audio: Option<bool>,
+    metadata: Option<VideoMetadata>,
+) -> napi::Result<stopdividingbyfour_runtime::VideoInput> {
+    let input = js(binding::video_input(
+        js(binding::duration_from_f64(duration_ms))?,
+        resolution.as_deref().unwrap_or("default"),
+        fps,
+        include_audio.unwrap_or(true),
+    ))?;
+    let metadata = metadata.unwrap_or_default();
+    js(binding::video_metadata(
+        input,
+        video_field(metadata.width)?,
+        video_field(metadata.height)?,
+        video_field(metadata.source_frames)?,
+        video_field(metadata.sampled_frames)?,
+    ))
+}
+
+/// A supported video token counter, looked up by spec name or model ID.
+#[napi]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct VideoCounter {
+    inner: stopdividingbyfour_runtime::VideoCounter,
+}
+
+impl VideoCounter {
+    pub fn inner(&self) -> stopdividingbyfour_runtime::VideoCounter {
+        self.inner
+    }
+}
+
+impl From<stopdividingbyfour_runtime::VideoCounter> for VideoCounter {
+    fn from(inner: stopdividingbyfour_runtime::VideoCounter) -> Self {
+        Self { inner }
+    }
+}
+
+#[napi]
+impl VideoCounter {
+    /// Looks up a video counter by its spec name.
+    #[napi(constructor)]
+    pub fn new(env: Env, name: JsString<'_>) -> napi::Result<Self> {
+        with_js_str(env, name, |name| {
+            js(stopdividingbyfour_runtime::VideoCounter::from_name(name)).map(Self::from)
+        })
+    }
+
+    /// Looks up a video counter by its spec name. Same as new VideoCounter(name).
+    #[napi(factory)]
+    pub fn from_name(env: Env, name: JsString<'_>) -> napi::Result<Self> {
+        Self::new(env, name)
+    }
+
+    /// Looks up a video counter by provider model ID.
+    #[napi(factory)]
+    pub fn from_model(env: Env, model: JsString<'_>) -> napi::Result<Self> {
+        with_js_str(env, model, |model| {
+            js(stopdividingbyfour_runtime::VideoCounter::from_model(model)).map(Self::from)
+        })
+    }
+
+    /// The spec name.
+    #[napi(getter)]
+    pub fn name(&self) -> &'static str {
+        self.inner.name()
+    }
+
+    /// Video estimate using model defaults and optional frame metadata.
+    #[napi(
+        ts_args_type = "durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean, metadata?: VideoMetadata"
+    )]
+    pub fn count(
+        &self,
+        duration_ms: f64,
+        resolution: Option<String>,
+        fps: Option<f64>,
+        include_audio: Option<bool>,
+        metadata: Option<VideoMetadata>,
+    ) -> napi::Result<u32> {
+        let input = video_input(duration_ms, resolution, fps, include_audio, metadata)?;
+        js(self.inner.count(input)).map(count)
+    }
+}
+
 /// A resolved multimodal model handle.
 #[napi]
 pub struct Model {
@@ -202,6 +320,12 @@ impl Model {
         self.inner.audio().map(AudioCounter::from)
     }
 
+    /// The video counter, or `null` when the model has none.
+    #[napi(getter)]
+    pub fn video(&self) -> Option<VideoCounter> {
+        self.inner.video().map(VideoCounter::from)
+    }
+
     /// Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high", and "auto" when left out.
     #[napi]
     pub fn count_image(
@@ -213,6 +337,22 @@ impl Model {
         let detail = parse_detail(detail)?;
         let input = js(binding::image_input_from_f64(width, height, detail))?;
         js(self.inner.count_image(input)).map(count)
+    }
+
+    /// Video estimate using model defaults and optional frame metadata.
+    #[napi(
+        ts_args_type = "durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean, metadata?: VideoMetadata"
+    )]
+    pub fn count_video(
+        &self,
+        duration_ms: f64,
+        resolution: Option<String>,
+        fps: Option<f64>,
+        include_audio: Option<bool>,
+        metadata: Option<VideoMetadata>,
+    ) -> napi::Result<u32> {
+        let input = video_input(duration_ms, resolution, fps, include_audio, metadata)?;
+        js(self.inner.count_video(input)).map(count)
     }
 
     /// Tokens for `durationMs` milliseconds of audio.

@@ -2,3 +2,4 @@
 # runtime alias because its origin is Literal, not Union. test_estimates.py checks these aliases.
 stopdividingbyfour\.ImageDetail
 stopdividingbyfour\.ImageFormat
+stopdividingbyfour\.VideoResolution

@@ -56,6 +56,12 @@ pub fn audio_specs() -> Vec<&'static str> {
     binding::audio_specs()
 }
 
+/// Names of every compiled-in video spec, sorted.
+#[pyfunction]
+pub fn video_specs() -> Vec<&'static str> {
+    binding::video_specs()
+}
+
 /// Sniffs dimensions and format from PNG, JPEG, WebP, or GIF header bytes.
 #[cfg(feature = "sniff")]
 #[pyfunction]

@@ -18,6 +18,8 @@ __all__ = [
     "TextTokenizer",
     "TokenBreakdown",
     "ToolFraming",
+    "VideoCounter",
+    "VideoResolution",
     "audio_specs",
     "estimate_chat_completions",
     "estimate_messages",
@@ -27,8 +29,10 @@ __all__ = [
     "image_specs",
     "request_models",
     "tokenizers",
+    "video_specs",
 ]
 
+VideoResolution = Literal["default", "low", "medium", "high"]
 ImageDetail = Literal["auto", "low", "high"]
 ImageFormat = Literal["png", "jpeg", "webp", "gif"]
 
@@ -72,6 +76,8 @@ class TokenBreakdown:
     def image(self) -> int: ...
     @property
     def audio(self) -> int: ...
+    @property
+    def video(self) -> int: ...
     @property
     def overhead(self) -> int: ...
     @property
@@ -189,6 +195,28 @@ class AudioCounter:
     def count(self, duration_ms: int) -> int: ...
 
 @final
+class VideoCounter:
+    def __new__(cls, name: str) -> VideoCounter: ...
+    @staticmethod
+    def from_name(name: str) -> VideoCounter: ...
+    @staticmethod
+    def from_model(model: str) -> VideoCounter: ...
+    @property
+    def name(self) -> str: ...
+    def count(
+        self,
+        duration_ms: int,
+        resolution: VideoResolution = "default",
+        fps: float | None = None,
+        include_audio: bool = True,
+        *,
+        width: int | None = None,
+        height: int | None = None,
+        source_frames: int | None = None,
+        sampled_frames: int | None = None,
+    ) -> int: ...
+
+@final
 class Model:
     def __new__(cls, id: str) -> Model: ...
     @staticmethod
@@ -201,9 +229,23 @@ class Model:
     def image(self) -> ImageCounter | None: ...
     @property
     def audio(self) -> AudioCounter | None: ...
+    @property
+    def video(self) -> VideoCounter | None: ...
     def count_image(self, width: int, height: int, detail: ImageDetail = "auto") -> int: ...
     def count_image_bytes(self, data: bytes, detail: ImageDetail = "auto") -> int: ...
     def count_audio(self, duration_ms: int) -> int: ...
+    def count_video(
+        self,
+        duration_ms: int,
+        resolution: VideoResolution = "default",
+        fps: float | None = None,
+        include_audio: bool = True,
+        *,
+        width: int | None = None,
+        height: int | None = None,
+        source_frames: int | None = None,
+        sampled_frames: int | None = None,
+    ) -> int: ...
 
 @final
 class PrefixEstimate:
@@ -214,6 +256,7 @@ class PrefixEstimate:
 def tokenizers() -> list[str]: ...
 def image_specs() -> list[str]: ...
 def audio_specs() -> list[str]: ...
+def video_specs() -> list[str]: ...
 def image_dimensions(data: bytes) -> ImageDimensions: ...
 
 def estimate_messages(body: Mapping[str, Any]) -> RequestEstimate: ...

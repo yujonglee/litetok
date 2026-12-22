@@ -1,0 +1,12 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/hy_v4_vl/processing_hy_v4_vl.py"
+note = "Local visual positions using actual processed dimensions and sample count. Excludes separate audio, pruning, chat and timestamp text."
+models = [
+    "tencent/Hy4",
+    "tencent/Hy4-flash",
+]
+
+[formula]
+type = "grid"
+side = 32
+row_separator = true
+temporal = 1

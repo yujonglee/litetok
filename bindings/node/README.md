@@ -38,6 +38,49 @@ In Chat Completions, send `{ type: 'input_audio', input_audio: { format: 'wav', 
 
 Use `requestModels()` to list provider models. For a single Claude message, pass one user entry in `messages`. The result includes message overhead in `.total`.
 
+### Static Gemini video
+
+```js
+import { Model, VideoCounter } from 'stopdividingbyfour'
+
+const model = Model.fromId('gemini-3.5-flash')
+model.countVideo(60_000) // 6,000 tokens
+const video = VideoCounter.fromModel(model.id)
+video.count(60_000, 'high', 0.5, false) // 8,550 tokens for 30 frames
+```
+
+Pass the duration in milliseconds after clipping. Static sampling defaults to one frame per
+second and includes the soundtrack once. For silent video or separately counted audio, set
+`includeAudio` to `false`. The sampling rate accepts 0.001 to 24 FPS in steps of 0.001.
+
+Pass the effective FPS after capping it at the source frame rate. If the provider redirects
+a retired model ID, use the model that processes the clip. These estimates use the model's
+per-frame budget and about five tokens per timestamp.
+Long clips and subsecond timestamps can cost more. Auto routing, agentic sampling and
+transcripts require information beyond the clip duration.
+[Google's video processing guide](https://ai.google.dev/gemini-api/docs/video-understanding)
+
+### Video sampling by model
+
+```js
+import { VideoCounter } from 'stopdividingbyfour'
+
+VideoCounter.fromModel('amazon.nova-pro-v1:0').count(60_000) // 17,280
+const qwen = VideoCounter.fromModel('qwen3-vl-plus')
+qwen.count(10_600, 'default', 2, false, { width: 1280, height: 720, sourceFrames: 318 }) // 6,536
+const read = VideoCounter.fromModel('gpt-6.3-astra')
+read.count(2000, 'default', undefined, true, { width: 768, height: 432, sampledFrames: 4 }) // 1,656
+```
+
+`Model.countVideo` takes the same arguments. Omit FPS for the model default. Supply
+`sourceFrames` before sampling or `sampledFrames` for actual frames with FPS omitted.
+MiMo needs source dimensions. Qwen files and BytePlus Seed also need the source frame
+count. Count each OpenAI read separately at the returned dimensions before compression.
+Local checkpoints count visual positions from selected frames. For grid processors, use
+the aligned dimensions after resizing. Unsupported models and missing inputs raise errors.
+See the [model guide](https://github.com/yujonglee/stopdividingbyfour/tree/main/crates/stopdividingbyfour#video-sampling-by-model)
+for sampling limits and embedding models.
+
 ### Custom models
 
 To use a model that is not built in, or to correct one that is, make an estimator with your own values. The numbers here are made up:

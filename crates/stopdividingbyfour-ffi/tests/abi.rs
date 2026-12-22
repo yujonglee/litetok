@@ -35,6 +35,8 @@ fn status_messages_are_nonempty(
         StopDividingByFourStatus::BufferTooSmall,
         StopDividingByFourStatus::UnknownImageSpec,
         StopDividingByFourStatus::UnknownAudioSpec,
+        StopDividingByFourStatus::UnknownVideoSpec,
+        StopDividingByFourStatus::InvalidVideo,
         StopDividingByFourStatus::UnsupportedModality,
         StopDividingByFourStatus::InvalidDimensions,
         StopDividingByFourStatus::InvalidImage,
@@ -491,4 +493,77 @@ fn image_header_status(#[case] file: &[u8], #[case] expected: StopDividingByFour
         stopdividingbyfour_image_dimensions(file.as_ptr(), file.len(), &mut width, &mut height)
     };
     assert_eq!(status, expected);
+}
+
+#[test]
+fn video_ffi_counts_static_and_preserves_output_on_error() {
+    let id = b"gemini-3.5-flash";
+    let mut index = usize::MAX;
+    let mut tokens = 0;
+    unsafe {
+        assert_eq!(
+            stopdividingbyfour_video_spec_find_for_model(id.as_ptr(), id.len(), &mut index),
+            StopDividingByFourStatus::Ok
+        );
+        assert!(index < stopdividingbyfour_video_spec_count());
+        let mut name = std::ptr::null();
+        let mut len = 0;
+        assert_eq!(
+            stopdividingbyfour_video_spec_name(index, &mut name, &mut len),
+            StopDividingByFourStatus::Ok
+        );
+        assert_eq!(std::slice::from_raw_parts(name, len), b"gemini-video-3-4");
+        let mut roundtrip = usize::MAX;
+        assert_eq!(
+            stopdividingbyfour_video_spec_find(name, len, &mut roundtrip),
+            StopDividingByFourStatus::Ok
+        );
+        assert_eq!(roundtrip, index);
+        assert_eq!(
+            stopdividingbyfour_video_count(index, 2000, 3, 0.5, false, &mut tokens),
+            StopDividingByFourStatus::Ok
+        );
+        assert_eq!(tokens, 285);
+        for (resolution, fps) in [(4, 1.0), (0, 0.0)] {
+            assert_eq!(
+                stopdividingbyfour_video_count(index, 2000, resolution, fps, true, &mut tokens),
+                StopDividingByFourStatus::InvalidVideo
+            );
+            assert_eq!(tokens, 285);
+        }
+    }
+}
+
+#[test]
+fn video_metadata_ffi_uses_provider_sampling_and_preserves_output_on_error() {
+    let mut spec = usize::MAX;
+    let mut tokens = 0;
+    let id = b"qwen3-vl-plus";
+    unsafe {
+        assert_eq!(
+            stopdividingbyfour_video_spec_find_for_model(id.as_ptr(), id.len(), &mut spec),
+            StopDividingByFourStatus::Ok
+        );
+        for (source_frames, status) in [
+            (318, StopDividingByFourStatus::Ok),
+            (0, StopDividingByFourStatus::InvalidVideo),
+        ] {
+            assert_eq!(
+                stopdividingbyfour_video_count_with_metadata(
+                    spec,
+                    10600,
+                    0,
+                    0.0,
+                    false,
+                    1280,
+                    720,
+                    source_frames,
+                    0,
+                    &mut tokens,
+                ),
+                status
+            );
+            assert_eq!(tokens, 6536);
+        }
+    }
 }

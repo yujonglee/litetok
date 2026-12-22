@@ -1,11 +1,11 @@
-//! Deterministic analytical token counters for non-text modalities (images and audio).
+//! Deterministic analytical token counters for non-text modalities (images, audio and video).
 
 use core::fmt;
 use core::num::NonZeroU32;
 use core::str::FromStr;
 
 use stopdividingbyfour_registry::{
-    AudioFormula, AudioSpecId, ImageFormula, ImageSpecId, SmallSide,
+    AudioFormula, AudioSpecId, ImageFormula, ImageSpecId, SmallSide, VideoFormula, VideoSpecId,
 };
 use strum::VariantArray;
 
@@ -141,9 +141,122 @@ impl AudioInput {
     }
 }
 
+/// Per-frame budget for a statically sampled video.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[repr(u8)]
+pub enum VideoResolution {
+    #[default]
+    Default = 0,
+    Low = 1,
+    Medium = 2,
+    High = 3,
+}
+
+impl VideoResolution {
+    /// Resolution code shared by C and WebAssembly.
+    pub const fn from_u8(code: u8) -> Option<Self> {
+        match code {
+            0 => Some(Self::Default),
+            1 => Some(Self::Low),
+            2 => Some(Self::Medium),
+            3 => Some(Self::High),
+            _ => None,
+        }
+    }
+}
+
+/// One clipped video, selected frame sequence or observed tool read.
+/// Dynamic sampling and transcript extraction require more than a duration.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct VideoInput {
+    /// Duration after clipping, in milliseconds.
+    pub duration_ms: u64,
+    pub resolution: VideoResolution,
+    /// Include the soundtrack once in the video subtotal.
+    pub include_audio: bool,
+    milli_fps: Option<u16>,
+    /// Source size, or processed frame size for already sampled inputs.
+    pub dimensions: Option<(u32, u32)>,
+    /// Frames in the clipped source, before provider sampling.
+    pub source_frames: Option<u32>,
+    /// Actual frames after sampling, for a processor or a single tool read.
+    pub sampled_frames: Option<u32>,
+}
+
+impl VideoInput {
+    /// Model defaults for resolution and sampling, with audio when processed.
+    pub const fn from_ms(duration_ms: u64) -> Self {
+        Self {
+            duration_ms,
+            resolution: VideoResolution::Default,
+            include_audio: true,
+            milli_fps: None,
+            dimensions: None,
+            source_frames: None,
+            sampled_frames: None,
+        }
+    }
+
+    pub const fn from_secs(seconds: u64) -> Self {
+        Self::from_ms(seconds.saturating_mul(1000))
+    }
+
+    /// Fixed sample rate in frames per second, from 0.001 through 24
+    /// in steps of 0.001 (for example, 0.5 samples every two seconds).
+    pub fn with_fps(mut self, fps: f64) -> Option<Self> {
+        if !(0.001..=24.0).contains(&fps) {
+            return None;
+        }
+        let milli_fps = (fps * 1000.0 + 0.5) as u16;
+        // Multiplication by 0.001 can round one floating-point step away from division.
+        let canonical = f64::from(milli_fps) / 1000.0;
+        if (canonical - fps).abs() > canonical * f64::EPSILON {
+            return None;
+        }
+        self.milli_fps = Some(milli_fps);
+        Some(self)
+    }
+
+    /// Use source dimensions for files, or the processed size for a grid or tool read.
+    #[must_use]
+    pub const fn with_dimensions(mut self, width: u32, height: u32) -> Self {
+        self.dimensions = Some((width, height));
+        self
+    }
+
+    /// Set the frame count before sampling for the clipped duration.
+    #[must_use]
+    pub const fn with_source_frames(mut self, frames: u32) -> Self {
+        self.source_frames = Some(frames);
+        self
+    }
+
+    /// Set the actual frame count. Omit the sampling rate and source count.
+    #[must_use]
+    pub const fn with_sampled_frames(mut self, frames: u32) -> Self {
+        self.sampled_frames = Some(frames);
+        self
+    }
+
+    #[must_use]
+    pub const fn with_resolution(mut self, resolution: VideoResolution) -> Self {
+        self.resolution = resolution;
+        self
+    }
+
+    /// Set to false for silent video, frames-only processing, or separately counted audio.
+    #[must_use]
+    pub const fn with_audio(mut self, include_audio: bool) -> Self {
+        self.include_audio = include_audio;
+        self
+    }
+}
+
 /// Why a media input is not countable.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MediaError {
+    /// The selected rule requires different input metadata or processing options.
+    InvalidVideo(&'static str),
     /// Width or height was zero.
     InvalidDimensions { width: u32, height: u32 },
 }
@@ -151,6 +264,7 @@ pub enum MediaError {
 impl fmt::Display for MediaError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
+            Self::InvalidVideo(reason) => f.write_str(reason),
             Self::InvalidDimensions { width, height } => {
                 write!(f, "image dimensions must be positive, got {width}x{height}")
             }
@@ -191,6 +305,23 @@ impl AudioSpec<'_> {
     #[inline]
     pub fn count(&self, input: AudioInput) -> usize {
         count_audio_formula(self.formula, input)
+    }
+}
+
+/// A named video token-counting specification.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct VideoSpec<'a> {
+    /// Specification ID, such as `"gemini-video-2"`.
+    pub id: VideoSpecId<'a>,
+    /// Analytical formula.
+    pub formula: VideoFormula,
+}
+
+impl VideoSpec<'_> {
+    /// Computes the token count for `input`.
+    #[inline]
+    pub fn count(&self, input: VideoInput) -> Result<usize, MediaError> {
+        count_video_formula(self.formula, input)
     }
 }
 
@@ -742,6 +873,9 @@ pub fn count_audio_formula(formula: AudioFormula, input: AudioInput) -> usize {
     let tokens = if duration_ms == 0 { 0 } else { tokens };
     saturate(tokens + u128::from(overhead))
 }
+
+mod video;
+pub use video::count_video_formula;
 
 #[cfg(test)]
 mod tests {

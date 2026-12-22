@@ -18,7 +18,8 @@ use serde::Deserialize;
 use stopdividingbyfour_core::FEATURE_NAMES;
 use stopdividingbyfour_registry::{
     AudioCatalog, AudioFormula, EstimatorAssignment, Framing, ImageCatalog, ImageFormula,
-    LabelSource, ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, Source,
+    LabelSource, ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, Source, VideoCatalog,
+    VideoFormula,
 };
 use toml::{Table, Value};
 
@@ -475,6 +476,51 @@ fn generate(target: &Path, options: &Options) {
     )
     .unwrap();
 
+    // Video specs & model rules
+    let video_dir = VideoCatalog::bundled_dir();
+    emit_dir_reruns(video_dir);
+    let video_catalog =
+        VideoCatalog::read(video_dir).unwrap_or_else(|e| panic!("{}: {e}", video_dir.display()));
+    let video_specs: Vec<String> = video_catalog
+        .entries()
+        .map(|entry| {
+            format!(
+                "crate::VideoSpec {{ id: crate::VideoSpecId::new({:?}).unwrap(), formula: {} }}",
+                entry.id().as_str(),
+                format_video_formula(entry.formula)
+            )
+        })
+        .collect();
+    let video_models: Vec<String> = video_catalog
+        .models()
+        .map(|(model, id)| format!("({model:?}, {:?})", id.as_str()))
+        .collect();
+    let video_prefixes: Vec<String> = video_catalog
+        .prefixes()
+        .map(|(prefix, id)| format!("({prefix:?}, {:?})", id.as_str()))
+        .collect();
+    writeln!(
+        out,
+        "pub static VIDEO_SPECS: [crate::VideoSpec<'static>; {}] = [{}];",
+        video_specs.len(),
+        video_specs.join(", ")
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "pub static VIDEO_MODELS: [(&str, &str); {}] = [{}];",
+        video_models.len(),
+        video_models.join(", ")
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "pub static VIDEO_PREFIXES: [(&str, &str); {}] = [{}];",
+        video_prefixes.len(),
+        video_prefixes.join(", ")
+    )
+    .unwrap();
+
     if options.estimate && std::env::var_os("CARGO_FEATURE_ALL_TOKENIZERS").is_some() {
         let json = stopdividingbyfour_registry::snapshot::Snapshot::bundled(
             &catalog,
@@ -617,6 +663,19 @@ fn format_patch_limits(limits: PatchLimits) -> String {
         format_limit(limits.max_dim),
         format_limit(limits.max_patches)
     )
+}
+
+fn format_video_formula(formula: VideoFormula) -> String {
+    if let VideoFormula::Grid {
+        side,
+        temporal,
+        row_separator,
+    } = formula
+    {
+        return format!("crate::VideoFormula::Grid {{ side: core::num::NonZeroU32::new({side}).unwrap(), temporal: core::num::NonZeroU32::new({temporal}).unwrap(), row_separator: {row_separator} }}");
+    }
+    // Remaining variants contain only numeric and boolean literals.
+    format!("crate::VideoFormula::{formula:?}")
 }
 
 fn format_audio_formula(formula: AudioFormula) -> String {

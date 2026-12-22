@@ -1,0 +1,9 @@
+reference = "https://github.com/voyage-ai/voyageai-python/blob/main/voyageai/video_utils.py"
+note = "Submitted size and frame count after client optimization. See voyage-multimodal-3.5 client_config.json."
+models = [
+    "MongoDB/voyage-multimodal-3.5",
+    "voyage-multimodal-3.5",
+]
+
+[formula]
+type = "voyage"

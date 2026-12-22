@@ -1,6 +1,6 @@
 use stopdividingbyfour_registry::{
     Audio, AudioSpecId, EstimatorAssignment, EstimatorId, Image, ImageSpecId, ModelResolver, Text,
-    TokenizerId,
+    TokenizerId, Video, VideoSpecId,
 };
 
 use crate::TextTokenizer;
@@ -22,6 +22,7 @@ impl BundledCatalog {
         let tokenizer = ModelResolver::<Text>::resolve(&Self, model);
         let image = ModelResolver::<Image>::resolve(&Self, model);
         let audio = ModelResolver::<Audio>::resolve(&Self, model);
+        let video = ModelResolver::<Video>::resolve(&Self, model);
         #[cfg(feature = "estimate")]
         let request = crate::request_model(id).is_some();
         #[cfg(not(feature = "estimate"))]
@@ -50,7 +51,7 @@ impl BundledCatalog {
             } else {
                 spec.checkpoint()
             }
-        } else if image.is_some() || audio.is_some() {
+        } else if image.is_some() || audio.is_some() || video.is_some() {
             crate::ModelSpec::default()
         } else {
             return None;
@@ -60,6 +61,9 @@ impl BundledCatalog {
         }
         if let Some(audio) = audio {
             spec = spec.with_audio(audio);
+        }
+        if let Some(video) = video {
+            spec = spec.with_video(video);
         }
         Some(spec)
     }
@@ -127,6 +131,21 @@ impl ModelResolver<Audio> for BundledCatalog {
     }
 }
 
+impl ModelResolver<Video> for BundledCatalog {
+    fn exact(&self, model: &str) -> Option<VideoSpecId<'_>> {
+        crate::model::VIDEO_MODELS
+            .binary_search_by_key(&model, |&(name, _)| name)
+            .ok()
+            .and_then(|i| VideoSpecId::new(crate::model::VIDEO_MODELS[i].1))
+    }
+
+    fn prefixes(&self) -> impl Iterator<Item = (&str, VideoSpecId<'_>)> {
+        crate::model::VIDEO_PREFIXES
+            .iter()
+            .map(|&(prefix, id)| (prefix, VideoSpecId::new(id).unwrap()))
+    }
+}
+
 impl EstimatorAssignment for BundledCatalog {
     fn estimator(&self, tokenizer: TokenizerId<'_>) -> Option<EstimatorId<'_>> {
         let index = TextTokenizer::index_of(tokenizer.as_str())?;
@@ -144,7 +163,7 @@ impl EstimatorAssignment for BundledCatalog {
 #[cfg(test)]
 mod tests {
     use rstest::{fixture, rstest};
-    use stopdividingbyfour_registry::{AudioCatalog, ImageCatalog, ModelCatalog};
+    use stopdividingbyfour_registry::{AudioCatalog, ImageCatalog, ModelCatalog, VideoCatalog};
 
     use super::*;
     use crate::{
@@ -212,6 +231,15 @@ mod tests {
                 ModelResolver::<Audio>::resolve(&BundledCatalog, id),
                 Some(expected),
                 "audio model {model}"
+            );
+        }
+        let video = VideoCatalog::read(VideoCatalog::bundled_dir()).unwrap();
+        for (model, expected) in video.models() {
+            let id = ModelId::new(model).unwrap();
+            assert_eq!(
+                ModelResolver::<Video>::resolve(&BundledCatalog, id),
+                Some(expected),
+                "video model {model}"
             );
         }
     }

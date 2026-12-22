@@ -1,0 +1,11 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/muse_spark/processing_muse_spark.py"
+note = "Supply actual sampled frames and aligned processed dimensions. Visual positions only, before pruning, excluding text and audio."
+models = [
+    "meta-models/Muse-Spark-Open-816B-A42B",
+]
+
+[formula]
+type = "grid"
+side = 28
+temporal = 2
+row_separator = false

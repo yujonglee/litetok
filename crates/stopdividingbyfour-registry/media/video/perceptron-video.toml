@@ -1,0 +1,8 @@
+reference = "https://docs.perceptron.inc/perceptron-mk1/guides/tokenization"
+note = "Mk1 billed visual tokens. Approximate downscaling under a 16K budget."
+models = [
+    "perceptron-mk1",
+]
+
+[formula]
+type = "perceptron"

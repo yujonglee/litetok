@@ -1,4 +1,4 @@
-//! First-class resolved model handle spanning text, image, audio, and request estimators.
+//! First-class resolved model handle spanning text, image, audio, video, and request estimators.
 
 use alloc::string::{String, ToString};
 use core::fmt;
@@ -7,14 +7,16 @@ use core::fmt;
 use stopdividingbyfour_core::ImageDetail;
 #[cfg(feature = "estimate")]
 use stopdividingbyfour_core::SingleUserEstimator;
-use stopdividingbyfour_core::{AudioInput, ImageInput};
+use stopdividingbyfour_core::{AudioInput, ImageInput, VideoInput};
 use stopdividingbyfour_registry::{Modality, ModelId, ModelSpec};
 
 #[cfg(any(feature = "estimate", feature = "exact"))]
 use crate::Countable;
 #[cfg(feature = "estimate")]
 use crate::{request_model, CustomModel, Framing, RequestModel};
-use crate::{AudioCounter, BundledCatalog, Error, ImageCounter, Result, TextTokenizer};
+use crate::{
+    AudioCounter, BundledCatalog, Error, ImageCounter, Result, TextTokenizer, VideoCounter,
+};
 
 /// Per-modality token counts produced by [`Model::count_estimate`] or [`Model::count_exact`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -25,6 +27,8 @@ pub struct TokenBreakdown {
     pub image: usize,
     /// Tokens from audio parts.
     pub audio: usize,
+    /// Video frames, any modeled timestamps and the selected soundtrack.
+    pub video: usize,
     /// Fixed framing or message overhead.
     pub overhead: usize,
 }
@@ -36,11 +40,12 @@ impl TokenBreakdown {
         self.text
             .saturating_add(self.image)
             .saturating_add(self.audio)
+            .saturating_add(self.video)
             .saturating_add(self.overhead)
     }
 }
 
-/// A resolved model bundling its per-modality counters (`text`, `image`, `audio`) and optional
+/// A resolved model bundling its per-modality counters (`text`, `image`, `audio`, `video`) and optional
 /// single-user request estimator.
 #[derive(Clone, Debug)]
 pub struct Model {
@@ -50,6 +55,7 @@ pub struct Model {
     exact_only: Option<crate::exact::Encoding>,
     image: Option<ImageCounter>,
     audio: Option<AudioCounter>,
+    video: Option<VideoCounter>,
     #[cfg(feature = "estimate")]
     request: Option<&'static RequestModel<'static>>,
     #[cfg(feature = "snapshot")]
@@ -97,6 +103,8 @@ impl Model {
             custom_framing: None,
             image: None,
             audio: None,
+            // A v1 snapshot cannot assign video. Keep this handle generation-local.
+            video: None,
             #[cfg(feature = "exact")]
             exact_only,
         }
@@ -197,6 +205,7 @@ impl Model {
             && spec.base().is_none()
             && spec.image().is_none()
             && spec.audio().is_none()
+            && spec.video().is_none()
         {
             return Err(unknown());
         }
@@ -207,6 +216,7 @@ impl Model {
             exact_only,
             image: spec.image().map(ImageCounter::from_name).transpose()?,
             audio: spec.audio().map(AudioCounter::from_name).transpose()?,
+            video: spec.video().map(VideoCounter::from_name).transpose()?,
             #[cfg(feature = "estimate")]
             request,
             #[cfg(feature = "estimate")]
@@ -261,6 +271,12 @@ impl Model {
     #[inline]
     pub fn audio(&self) -> Option<AudioCounter> {
         self.audio
+    }
+
+    /// Compiled-in video counter. Available for bundled and explicitly assigned specs.
+    #[inline]
+    pub fn video(&self) -> Option<VideoCounter> {
+        self.video
     }
 
     /// The single-user-message request estimator for this model, if any. Its
@@ -329,6 +345,11 @@ impl Model {
         self.audio.map(AudioCounter::formula)
     }
 
+    /// Video processing rule, if assigned.
+    pub fn video_formula(&self) -> Option<crate::VideoFormula> {
+        self.video.map(VideoCounter::formula)
+    }
+
     /// Whether this model has a counter available for `modality`.
     #[inline]
     pub fn supports(&self, modality: Modality) -> bool {
@@ -346,6 +367,7 @@ impl Model {
             }
             Modality::Image => self.image_formula().is_some(),
             Modality::Audio => self.audio_formula().is_some(),
+            Modality::Video => self.video_formula().is_some(),
         }
     }
 
@@ -396,6 +418,19 @@ impl Model {
                 modality: Modality::Audio,
             })?;
         Ok(crate::count_audio_formula(counter, input))
+    }
+
+    /// Estimates tokens for one video input, or returns [`Error::UnsupportedModality`] if this model
+    /// has no video counter.
+    #[inline]
+    pub fn count_video(&self, input: VideoInput) -> Result<usize> {
+        let counter = self
+            .video_formula()
+            .ok_or_else(|| Error::UnsupportedModality {
+                model: self.id.clone(),
+                modality: Modality::Video,
+            })?;
+        crate::count_video_formula(counter, input).map_err(Into::into)
     }
 
     /// Estimates tokens across all modalities present in `input`.
@@ -467,7 +502,7 @@ impl Model {
         Ok(breakdown)
     }
 
-    /// Adds the image and audio tokens of `input`.
+    /// Adds the image, audio and video tokens of `input`.
     #[cfg(any(feature = "estimate", feature = "exact"))]
     pub(crate) fn add_media(
         &self,
@@ -513,6 +548,17 @@ impl Model {
                         model: self.id.clone(),
                         modality: Modality::Audio,
                     });
+                }
+            }
+        });
+        if let Some(e) = err {
+            return Err(e);
+        }
+        input.video(&mut |video| {
+            if err.is_none() {
+                match self.count_video(video) {
+                    Ok(count) => tokens.video = tokens.video.saturating_add(count),
+                    Err(e) => err = Some(e),
                 }
             }
         });

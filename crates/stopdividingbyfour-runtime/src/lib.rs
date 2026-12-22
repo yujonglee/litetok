@@ -1,4 +1,4 @@
-//! Model and per-modality token counting (text, image, audio), exact encoding, and embedded
+//! Model and per-modality token counting (text, image, audio, video), exact encoding, and embedded
 //! registry data.
 //!
 //! This crate is an implementation detail. For the public Rust API, add
@@ -9,8 +9,9 @@
 extern crate alloc;
 
 pub use stopdividingbyfour_core::{
-    count_audio_formula, count_image_formula, AudioInput, AudioSpec, ImageDetail, ImageInput,
-    ImageSpec, MediaError, ParseImageDetailError,
+    count_audio_formula, count_image_formula, count_video_formula, AudioInput, AudioSpec,
+    ImageDetail, ImageInput, ImageSpec, MediaError, ParseImageDetailError, VideoInput,
+    VideoResolution, VideoSpec,
 };
 #[cfg(feature = "sniff")]
 pub use stopdividingbyfour_core::{
@@ -23,7 +24,7 @@ pub use stopdividingbyfour_registry::{
     Assignment, Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Framing, Image,
     ImageFormula, ImageSpecId, Modality, ModelId, ModelRegistry, ModelResolver, ModelSpec,
     PatchLimits, SmallSide, TargetFrame, Text, TokenizerFamily, TokenizerId, ToolFraming,
-    TrainedFrame,
+    TrainedFrame, Video, VideoFormula, VideoSpecId,
 };
 
 // Compatibility for callers of the original low-level estimator API.
@@ -65,7 +66,7 @@ pub use custom::{CustomModel, CustomModelError};
 pub use error::{Error, Result};
 #[cfg(feature = "estimate")]
 pub use estimate::{estimate_text, fallback_text_estimator, TextEstimate, TextFallback};
-pub use media::{AudioCounter, ImageCounter};
+pub use media::{AudioCounter, ImageCounter, VideoCounter};
 pub use model_handle::{Model, ResolveError, TokenBreakdown};
 #[cfg(feature = "estimate")]
 pub use request::{
