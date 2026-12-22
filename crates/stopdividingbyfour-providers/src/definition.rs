@@ -72,14 +72,8 @@ pub(crate) fn parse_model(
     } else {
         id
     };
-    let model = match known {
-        Some(registry) => registry
-            .model(base)
-            .ok_or_else(|| CustomModelError::UnknownBase {
-                id: id.clone(),
-                base: base.clone(),
-            })
-            .and_then(|model| CustomModel::from_base(id, model)),
+    let model = match known.and_then(|registry| registry.model(base)) {
+        Some(model) => CustomModel::from_base(id, model),
         None => CustomModel::new(id, base),
     };
     let mut model = model.map_err(|error| match error {

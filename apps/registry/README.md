@@ -25,7 +25,8 @@ in order in f32 and widens before rounding half up. Empty raw input counts as ze
 Nonempty counts are clamped to 1 through 2,147,483,647, with the same upper limit in input bytes.
 
 Text, image and audio resolve independently, first by exact ID and then by longest eligible
-prefix. A disabled assignment masks a broader rule. Models can have media, exact or provider
+prefix. Estimators resolve custom models first, then fetched models and finally bundled models
+on a lookup miss. A disabled assignment masks a broader rule and stops fallback. Models can have media, exact or provider
 metadata alone. The host chooses network destinations and supplies any external checkpoint
 bytes for digest verification. Exact counting requires an available local encoder.
 

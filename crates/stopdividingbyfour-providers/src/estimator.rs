@@ -123,30 +123,28 @@ impl Estimator {
             .estimate_single_user(text.as_ref())
     }
 
-    /// Local overrides take precedence. A fetched generation is a complete
-    /// replacement, so a removed or disabled assignment cannot reappear.
+    /// Local overrides take precedence. Only a lookup miss delegates to the
+    /// bundled catalog. A known model retains all of its capability restrictions.
     pub fn model(&self, id: &str) -> stopdividingbyfour_runtime::Result<Model> {
         if let Some(custom) = self.models.iter().find(|model| model.id() == id) {
             return Model::from_custom(custom);
         }
-        match &self.registry {
-            Some(registry) => registry
-                .model(id)
-                .ok_or_else(|| stopdividingbyfour_runtime::Error::UnknownModel { name: id.into() }),
-            None => Model::from_id(id),
+        if let Some(model) = self
+            .registry
+            .as_ref()
+            .and_then(|registry| registry.model(id))
+        {
+            return Ok(model);
         }
+        Model::from_id(id)
     }
 
     /// Estimate raw UTF-8 text with the selected generation.
     pub fn count_estimate(&self, id: &str, text: impl AsRef<[u8]>) -> binding::Result<usize> {
-        let model = self.model(id)?;
-        let spec = model.raw_spec().ok_or_else(|| {
-            stopdividingbyfour_runtime::Error::UnsupportedModality {
-                model: id.into(),
-                modality: stopdividingbyfour_runtime::Modality::Text,
-            }
-        })?;
-        Ok(spec.try_estimate_bytes(text.as_ref())?)
+        Ok(self
+            .model(id)?
+            .require_raw_spec()?
+            .try_estimate_bytes(text.as_ref())?)
     }
 
     fn estimate<T>(&self, json: &str) -> Result<RequestEstimate>

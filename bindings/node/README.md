@@ -67,7 +67,7 @@ estimator.registryVersion // null if the download failed
 estimator.countEstimate('gpt-4o', 'Hello world')
 ```
 
-- A successful fetch selects a complete v1 catalog, including tokenizer mappings, weights, framing and media parameters. Custom models override it and can use a fetched `base`. Existing estimators keep their original data.
+- A successful fetch selects a complete v1 catalog, including tokenizer mappings, weights, framing and media parameters. Custom models override it and can use a fetched `base`. Only a missing ID falls back to the bundled catalog. Existing estimators keep their original data.
 - `registryVersion` is the version of the data. Pass it as `version` to keep the counts the same. That file never changes, and the promise rejects if it cannot be downloaded.
 - Without a `version`, a failed download leaves the built-in data in use, and `registryError` says why.
 - The SDK validates the entire snapshot before use. A model may support only some operations.

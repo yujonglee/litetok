@@ -20,3 +20,5 @@ doctest = false
 [dependencies]
 serde_json.workspace = true
 stopdividingbyfour-providers.workspace = true
+# Resolve genuine misses against the same bundled set as the offline module.
+stopdividingbyfour-runtime = { workspace = true, features = ["all-tokenizers"] }

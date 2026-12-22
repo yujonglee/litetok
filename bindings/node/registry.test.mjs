@@ -40,6 +40,7 @@ for (const [target, { Estimator, Registry, estimateSingleUser }] of Object.entri
     assert.equal(requested.at(-1), '/v1/latest.json')
     assert.equal(fetched.registryVersion, 7)
     assert.equal(fetched.registryError, null)
+    assert.equal(fetched.countEstimate('gpt-4', 'Hi'), new Estimator().countEstimate('gpt-4', 'Hi'))
     assert.equal(fetched.estimateSingleUser(mythos, 'Hi'), expected + 100)
     assert.equal(fetched.estimateSingleUser('claude-next', 'Hi'), expected + 200)
     for (const id of ['new-base', 'new-field', 'camel-case', 'too-large']) {

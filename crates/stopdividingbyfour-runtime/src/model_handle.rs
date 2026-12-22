@@ -237,9 +237,13 @@ impl Model {
     /// Estimate one message using this handle's effective request framing.
     #[cfg(feature = "estimate")]
     pub fn estimate_single_user(&self, text: &[u8]) -> crate::binding::Result<usize> {
-        let request = self
-            .request_model()
-            .ok_or_else(|| crate::binding::Error::UnknownModel(self.id.clone()))?;
+        let request = self.request_model().ok_or_else(|| {
+            #[cfg(feature = "snapshot")]
+            if self.binding.is_some() {
+                return crate::binding::Error::Runtime(self.missing_estimator());
+            }
+            crate::binding::Error::UnknownModel(self.id.clone())
+        })?;
         let tokens = request.estimator.try_estimate_bytes(text)?;
         Ok(request.reframe_as(
             self.custom_framing().unwrap_or(request.framing),
@@ -305,6 +309,26 @@ impl Model {
             return binding.raw();
         }
         self.text.map(|t| *t.model)
+    }
+
+    /// Return the raw fit or explain why it cannot be used.
+    #[cfg(feature = "estimate")]
+    pub fn require_raw_spec(&self) -> Result<crate::Spec<'_>> {
+        self.raw_spec().ok_or_else(|| self.missing_estimator())
+    }
+
+    #[cfg(feature = "estimate")]
+    fn missing_estimator(&self) -> Error {
+        #[cfg(feature = "snapshot")]
+        if self.estimation_disabled() {
+            return Error::EstimationDisabled {
+                model: self.id.clone(),
+            };
+        }
+        Error::UnsupportedModality {
+            model: self.id.clone(),
+            modality: Modality::Text,
+        }
     }
 
     pub fn image_formula(&self) -> Option<crate::ImageFormula> {
@@ -405,14 +429,13 @@ impl Model {
             if err.is_some() {
                 return;
             }
-            match self.raw_spec() {
-                Some(tok) => breakdown.text += tok.estimate_bytes(text.as_bytes()),
-                None => {
-                    err = Some(Error::UnsupportedModality {
-                        model: self.id.clone(),
-                        modality: Modality::Text,
-                    });
+            match self.require_raw_spec() {
+                Ok(tok) => {
+                    breakdown.text = breakdown
+                        .text
+                        .saturating_add(tok.estimate_bytes(text.as_bytes()))
                 }
+                Err(error) => err = Some(error),
             }
         });
         if let Some(e) = err {

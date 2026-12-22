@@ -310,6 +310,7 @@ def test_registry_from_json():
     estimator = stopdividingbyfour.Estimator(registry=registry, models=[{"id": "mine", "base": "claude-next"}])
     expected = stopdividingbyfour.estimate_single_user("claude-sonnet-5-5", "Hi")
     assert estimator.registry_version == 7
+    assert estimator.count_estimate("gpt-4", "Hi") == stopdividingbyfour.Estimator().count_estimate("gpt-4", "Hi")
     assert estimator.estimate_single_user("mine", "Hi") == expected + 200
     with pytest.raises(ValueError, match="^invalid registry: "):
         stopdividingbyfour.Registry.from_json("<html>")

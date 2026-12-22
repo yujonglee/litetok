@@ -252,6 +252,7 @@ fn independent_capabilities_and_exclusions() {
         ("gpt-", true, "o200k_base"),
         ("gpt-future", true, "future"),
         ("gpt-future-off", false, "off"),
+        ("gpt-4", false, "off"),
     ] {
         models.push(json!({"id":id,"prefix":prefix,"tokenizer":tokenizer,"reason":"explicit","exact":"unsupported"}));
     }
@@ -263,6 +264,15 @@ fn independent_capabilities_and_exclusions() {
     let unknown_engine = estimator.model("gpt-future-x").unwrap();
     assert!(!unknown_engine.estimation_disabled());
     assert!(unknown_engine.raw_spec().is_none());
+    assert!(Estimator::default()
+        .count_estimate("gpt-4", "hello")
+        .is_ok());
+    assert!(matches!(
+        estimator.count_estimate("gpt-4", "hello"),
+        Err(stopdividingbyfour_runtime::binding::Error::Runtime(
+            stopdividingbyfour_runtime::Error::EstimationDisabled { .. }
+        ))
+    ));
     let disabled = estimator.model("gpt-future-off").unwrap();
     assert!(disabled.estimation_disabled());
     assert!(disabled.count_estimate("Hello").is_err());
@@ -311,5 +321,15 @@ fn audio_only_catalog_needs_no_weights_or_tokenizers() {
     let model = estimator.model("audio-only").unwrap();
     assert_eq!(model.count_audio(AudioInput::from_secs(2)).unwrap(), 34);
     assert!(estimator.count_estimate("audio-only", "Hi").is_err());
-    assert!(estimator.model("gpt-4o").is_err());
+    assert_eq!(estimator.model("gpt-4o").unwrap().registry_version(), None);
+    let custom = Estimator::from_json(
+        r#"[{"id":"mine","base":"claude-sonnet-5-5"}]"#,
+        FieldCase::Snake,
+        Some(Registry::from_json(&file.to_string()).unwrap()),
+    )
+    .unwrap();
+    assert_eq!(
+        custom.estimate_single_user("mine", "Hello world").unwrap(),
+        12
+    );
 }
