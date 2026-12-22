@@ -1,7 +1,7 @@
 use stopdividingbyfour_runtime::{
-    binding, image_dimensions as sniff_image_dimensions, request_estimators, Audio, AudioCounter,
-    BundledCatalog, EstimateError, Image, ImageCounter, ImageDetail, ImageFormat, ModelId,
-    ModelResolver, PrefixEstimate, SniffError, Text, TextTokenizer,
+    binding, request_estimators, sniff_step, Audio, AudioCounter, BundledCatalog, EstimateError,
+    Image, ImageCounter, ImageDetail, ImageFormat, ModelId, ModelResolver, PrefixEstimate,
+    SniffError, SniffStep, Text, TextTokenizer, SNIFF_WINDOW,
 };
 
 /// A text longer than `i32::MAX` bytes.
@@ -22,6 +22,8 @@ const TRUNCATED: i32 = -7;
 const TEXT_UNCOMPILED: i32 = -8;
 /// Audio duration was not a nonnegative safe integer.
 const INVALID_DURATION: i32 = -9;
+/// Not an error: the image sniffer needs the window at another offset.
+const SEEK: i32 = -10;
 
 // The host keeps a checkpoint as its bytes, at the start of memory it grew, and copies them back
 // in before each call.
@@ -216,30 +218,43 @@ pub extern "C" fn count_audio(spec: usize, duration_ms: f64) -> i32 {
     }
 }
 
-/// Sniffs `(width, height)` from PNG/JPEG/WebP/GIF header bytes.
-/// Writes width to `out_w` and height to `out_h`.
-/// Returns format code (`0 = png`, `1 = jpeg`, `2 = webp`, `3 = gif`), or [`INVALID_IMAGE`].
+/// The most bytes of an image to pass to [`sniff_image`] at once.
+#[no_mangle]
+pub extern "C" fn sniff_window() -> usize {
+    SNIFF_WINDOW
+}
+
+/// Sniffs the window of an image at `offset`, its next [`sniff_window`] bytes or all that remain.
+/// Returns a format code (`0 = png`, `1 = jpeg`, `2 = webp`, `3 = gif`) with the width in `out_a`
+/// and the height in `out_b`, [`SEEK`] with the next window's offset in `out_a`, or
+/// [`INVALID_IMAGE`] / [`TRUNCATED`].
 ///
 /// # Safety
 ///
-/// `ptr` and `len` describe bytes in linear memory; `out_w` and `out_h` are writable pointers.
+/// `ptr` and `len` describe bytes in linear memory; `out_a` and `out_b` are writable pointers.
 #[no_mangle]
-pub unsafe extern "C" fn image_dimensions(
+pub unsafe extern "C" fn sniff_image(
+    offset: usize,
     ptr: *const u8,
     len: usize,
-    out_w: *mut u32,
-    out_h: *mut u32,
+    out_a: *mut u32,
+    out_b: *mut u32,
 ) -> i32 {
-    match sniff_image_dimensions(bytes(ptr, len)) {
-        Ok(dims) => {
-            *out_w = dims.width.get();
-            *out_h = dims.height.get();
+    match sniff_step(offset, bytes(ptr, len)) {
+        Ok(SniffStep::Done(dims)) => {
+            *out_a = dims.width.get();
+            *out_b = dims.height.get();
             match dims.format {
                 ImageFormat::Png => 0,
                 ImageFormat::Jpeg => 1,
                 ImageFormat::Webp => 2,
                 ImageFormat::Gif => 3,
             }
+        }
+        Ok(SniffStep::Seek(next)) => {
+            // `usize` is 32 bits here.
+            *out_a = next as u32;
+            SEEK
         }
         Err(SniffError::Truncated) => TRUNCATED,
         Err(SniffError::UnknownFormat | SniffError::InvalidHeader) => INVALID_IMAGE,

@@ -23,7 +23,7 @@ const INVALID_IMAGE = -6
 const TRUNCATED = -7
 const TEXT_UNCOMPILED = -8
 const INVALID_DURATION = -9
-const JPEG_PREFIX_INITIAL = 65536
+const SEEK = -10
 const FORMATS = ['png', 'jpeg', 'webp', 'gif']
 
 function invalid(message) {
@@ -106,6 +106,7 @@ class Arena {
   #wasm
   #encoder
   #stateSize
+  #sniffWindow
   #head
   #slot = 0
   #size = 0
@@ -120,6 +121,7 @@ class Arena {
     this.#wasm = wasm
     this.#encoder = encoder
     this.#stateSize = wasm.prefix_size()
+    this.#sniffWindow = wasm.sniff_window()
     // Reserve 16 extra bytes before textPtr for 2×u32 out-params (e.g. imageDimensions).
     this.#head = ((this.#stateSize + 15) & ~15) + 16
   }
@@ -249,24 +251,17 @@ class Arena {
   imageDimensions(bytes) {
     if (!(bytes instanceof Uint8Array)) throw new TypeError('expected a Uint8Array')
     this.#ensureSlot()
+    let offset = 0
     let code
-    if (bytes.length > 0 && bytes[0] === 0xff) {
-      let cap = Math.min(JPEG_PREFIX_INITIAL, bytes.length)
-      while (true) {
-        const len = this.writeText(cap < bytes.length ? bytes.subarray(0, cap) : bytes)
-        const outPtr = this.#textPtr - 16
-        code = this.#wasm.image_dimensions(this.#textPtr, len, outPtr, outPtr + 4)
-        if (code !== TRUNCATED || cap >= bytes.length) break
-        cap = Math.min(cap * 2, bytes.length)
-      }
-    } else {
-      const slice = bytes.length > 30 ? bytes.subarray(0, 30) : bytes
-      const len = this.writeText(slice)
+    let outWord
+    do {
+      const len = this.writeText(bytes.subarray(offset, offset + this.#sniffWindow))
       const outPtr = this.#textPtr - 16
-      code = this.#wasm.image_dimensions(this.#textPtr, len, outPtr, outPtr + 4)
-    }
+      outWord = outPtr >>> 2
+      code = this.#wasm.sniff_image(offset, this.#textPtr, len, outPtr, outPtr + 4)
+      offset = this.#u32View[outWord]
+    } while (code === SEEK)
     const formatIndex = checked(code)
-    const outWord = (this.#textPtr - 16) >>> 2
     return {
       width: this.#u32View[outWord],
       height: this.#u32View[outWord + 1],

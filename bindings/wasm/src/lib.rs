@@ -16,6 +16,7 @@ mod runtime;
 
 pub use abi::{
     audio_spec_for_model, audio_specs, count_audio, count_estimate, count_image,
-    estimate_single_user, image_dimensions, image_spec_for_model, image_specs, prefix_append,
-    prefix_estimate, prefix_new, prefix_size, request_models, text_tokenizer_for_model, tokenizers,
+    estimate_single_user, image_spec_for_model, image_specs, prefix_append, prefix_estimate,
+    prefix_new, prefix_size, request_models, sniff_image, sniff_window, text_tokenizer_for_model,
+    tokenizers,
 };

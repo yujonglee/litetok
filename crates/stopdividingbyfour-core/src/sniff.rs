@@ -1,4 +1,8 @@
 //! Zero-dependency, `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
+//!
+//! The sniffer never needs a whole file. [`sniff_step`] takes one window of at most
+//! [`SNIFF_WINDOW`] bytes and either finishes or names the offset of the next window, so a host
+//! that copies bytes, such as the WebAssembly glue, needs no knowledge of any format.
 
 use core::fmt;
 use core::num::NonZeroU32;
@@ -93,122 +97,319 @@ impl fmt::Display for SniffError {
 
 impl core::error::Error for SniffError {}
 
+/// The most bytes [`sniff_step`] reads at once. It covers every fixed header, and usually all of a
+/// JPEG's short segments, in one step.
+pub const SNIFF_WINDOW: usize = 512;
+
+const _: () = {
+    assert!(SNIFF_WINDOW >= JPEG_FRAME_LEN);
+    let mut i = 0;
+    while i < FIXED_HEADERS.len() {
+        assert!(SNIFF_WINDOW >= FIXED_HEADERS[i].len());
+        i += 1;
+    }
+};
+
+/// What [`sniff_step`] learned from one window.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SniffStep {
+    /// The header held the dimensions.
+    Done(ImageDimensions),
+    /// Call again with the window at this offset, which is past the previous one.
+    Seek(usize),
+}
+
 /// Reads `(width, height)` and format from PNG, JPEG, WebP, or GIF header bytes without decoding
 /// pixel data.
 pub fn image_dimensions(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
-    match *bytes.first().ok_or(SniffError::UnknownFormat)? {
-        0x89 if bytes.get(..8) == Some(b"\x89PNG\r\n\x1a\n") => parse_png(bytes),
-        0xFF if bytes.get(1) == Some(&0xD8) => parse_jpeg(bytes),
-        b'R' if bytes.get(..4) == Some(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") => {
-            parse_webp(bytes)
+    let mut offset = 0;
+    loop {
+        let rest = bytes.get(offset..).unwrap_or_default();
+        let window = &rest[..rest.len().min(SNIFF_WINDOW)];
+        match sniff_step(offset, window)? {
+            SniffStep::Done(dims) => return Ok(dims),
+            SniffStep::Seek(next) => offset = next,
         }
-        b'G' if matches!(bytes.get(..6), Some(b"GIF87a" | b"GIF89a")) => parse_gif(bytes),
-        _ => Err(SniffError::UnknownFormat),
     }
 }
 
-fn parse_png(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
-    let hdr = bytes.first_chunk::<24>().ok_or(SniffError::Truncated)?;
-    if &hdr[12..16] != b"IHDR" {
-        return Err(SniffError::InvalidHeader);
+/// Sniffs the window of a file at `offset`: its next [`SNIFF_WINDOW`] bytes, or all that remain.
+/// Start at offset 0 and follow [`SniffStep::Seek`].
+pub fn sniff_step(offset: usize, window: &[u8]) -> Result<SniffStep, SniffError> {
+    // Only a JPEG seeks, and always to a marker.
+    if offset > 0 {
+        return scan_jpeg(offset, window, 0);
     }
-    let width = u32::from_be_bytes([hdr[16], hdr[17], hdr[18], hdr[19]]);
-    let height = u32::from_be_bytes([hdr[20], hdr[21], hdr[22], hdr[23]]);
-    ImageDimensions::new(width, height, ImageFormat::Png)
+    match JPEG_START.test(window) {
+        Match::Full => return scan_jpeg(0, window, JPEG_START.end()),
+        Match::Partial if !window.is_empty() => return Err(SniffError::Truncated),
+        Match::Partial | Match::No => {}
+    }
+    sniff_fixed(window).map(SniffStep::Done)
 }
 
-fn parse_gif(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
-    let hdr = bytes.first_chunk::<10>().ok_or(SniffError::Truncated)?;
-    let width = u32::from(u16::from_le_bytes([hdr[6], hdr[7]]));
-    let height = u32::from(u16::from_le_bytes([hdr[8], hdr[9]]));
-    ImageDimensions::new(width, height, ImageFormat::Gif)
+/// Bytes expected at a fixed position.
+struct Magic {
+    at: usize,
+    bytes: &'static [u8],
 }
 
-fn parse_webp(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
-    let chunk = bytes.first_chunk::<16>().ok_or(SniffError::Truncated)?;
-    match &chunk[12..16] {
-        b"VP8 " => {
-            let hdr = bytes.first_chunk::<30>().ok_or(SniffError::Truncated)?;
-            if hdr[23] != 0x9D || hdr[24] != 0x01 || hdr[25] != 0x2A {
-                return Err(SniffError::InvalidHeader);
+enum Match {
+    Full,
+    /// The input ends inside or before the magic and agrees with it so far.
+    Partial,
+    No,
+}
+
+impl Magic {
+    const fn new(at: usize, bytes: &'static [u8]) -> Self {
+        Self { at, bytes }
+    }
+
+    const fn end(&self) -> usize {
+        self.at + self.bytes.len()
+    }
+
+    fn test(&self, input: &[u8]) -> Match {
+        let found = input.get(self.at..).unwrap_or_default();
+        let found = &found[..found.len().min(self.bytes.len())];
+        if !self.bytes.starts_with(found) {
+            Match::No
+        } else if found.len() == self.bytes.len() {
+            Match::Full
+        } else {
+            Match::Partial
+        }
+    }
+}
+
+fn test_all(magics: &[Magic], input: &[u8]) -> Match {
+    let mut result = Match::Full;
+    for magic in magics {
+        match magic.test(input) {
+            Match::Full => {}
+            Match::Partial => result = Match::Partial,
+            Match::No => return Match::No,
+        }
+    }
+    result
+}
+
+#[derive(Clone, Copy)]
+enum Endian {
+    Big,
+    Little,
+}
+
+/// An unsigned integer of `len` bytes at `at`, of which `bits` bits above `shift` hold a side's
+/// length minus `bias`.
+struct Field {
+    at: usize,
+    len: usize,
+    endian: Endian,
+    shift: u32,
+    bits: u32,
+    bias: u32,
+}
+
+impl Field {
+    const fn new(at: usize, len: usize, endian: Endian) -> Self {
+        Self {
+            at,
+            len,
+            endian,
+            shift: 0,
+            bits: 8 * len as u32,
+            bias: 0,
+        }
+    }
+
+    const fn bits(self, shift: u32, bits: u32) -> Self {
+        Self {
+            shift,
+            bits,
+            ..self
+        }
+    }
+
+    const fn minus_one(self) -> Self {
+        Self { bias: 1, ..self }
+    }
+
+    fn read(&self, input: &[u8]) -> u32 {
+        let push = |value: u32, &byte: &u8| (value << 8) | u32::from(byte);
+        let bytes = &input[self.at..self.at + self.len];
+        let raw = match self.endian {
+            Endian::Big => bytes.iter().fold(0, push),
+            Endian::Little => bytes.iter().rev().fold(0, push),
+        };
+        ((raw >> self.shift) & (u32::MAX >> (32 - self.bits))) + self.bias
+    }
+}
+
+/// A header whose dimensions sit at fixed positions.
+struct FixedHeader {
+    format: ImageFormat,
+    /// Identifies the container. A file that has it is this format, valid or not.
+    signature: &'static [Magic],
+    /// What else must hold for `width` and `height` to be where they are.
+    layout: &'static [Magic],
+    width: Field,
+    height: Field,
+}
+
+const WEBP: &[Magic] = &[Magic::new(0, b"RIFF"), Magic::new(8, b"WEBP")];
+
+const FIXED_HEADERS: &[FixedHeader] = &[
+    FixedHeader {
+        format: ImageFormat::Png,
+        signature: &[Magic::new(0, b"\x89PNG\r\n\x1a\n")],
+        layout: &[Magic::new(12, b"IHDR")],
+        width: Field::new(16, 4, Endian::Big),
+        height: Field::new(20, 4, Endian::Big),
+    },
+    FixedHeader {
+        format: ImageFormat::Gif,
+        signature: &[Magic::new(0, b"GIF87a")],
+        layout: &[],
+        width: Field::new(6, 2, Endian::Little),
+        height: Field::new(8, 2, Endian::Little),
+    },
+    FixedHeader {
+        format: ImageFormat::Gif,
+        signature: &[Magic::new(0, b"GIF89a")],
+        layout: &[],
+        width: Field::new(6, 2, Endian::Little),
+        height: Field::new(8, 2, Endian::Little),
+    },
+    // Lossy.
+    FixedHeader {
+        format: ImageFormat::Webp,
+        signature: WEBP,
+        layout: &[Magic::new(12, b"VP8 "), Magic::new(23, b"\x9d\x01\x2a")],
+        width: Field::new(26, 2, Endian::Little).bits(0, 14),
+        height: Field::new(28, 2, Endian::Little).bits(0, 14),
+    },
+    // Lossless.
+    FixedHeader {
+        format: ImageFormat::Webp,
+        signature: WEBP,
+        layout: &[Magic::new(12, b"VP8L"), Magic::new(20, b"\x2f")],
+        width: Field::new(21, 4, Endian::Little).bits(0, 14).minus_one(),
+        height: Field::new(21, 4, Endian::Little).bits(14, 14).minus_one(),
+    },
+    // Extended.
+    FixedHeader {
+        format: ImageFormat::Webp,
+        signature: WEBP,
+        layout: &[Magic::new(12, b"VP8X")],
+        width: Field::new(24, 3, Endian::Little).minus_one(),
+        height: Field::new(27, 3, Endian::Little).minus_one(),
+    },
+];
+
+impl FixedHeader {
+    /// How many bytes the dimensions need. Every magic ends before the fields do.
+    const fn len(&self) -> usize {
+        let width = self.width.at + self.width.len;
+        let height = self.height.at + self.height.len;
+        if width > height {
+            width
+        } else {
+            height
+        }
+    }
+}
+
+fn sniff_fixed(input: &[u8]) -> Result<ImageDimensions, SniffError> {
+    if input.is_empty() {
+        return Err(SniffError::UnknownFormat);
+    }
+    let mut error = SniffError::UnknownFormat;
+    for header in FIXED_HEADERS {
+        match test_all(header.signature, input) {
+            Match::Full => {}
+            Match::Partial => return Err(SniffError::Truncated),
+            Match::No => continue,
+        }
+        match test_all(header.layout, input) {
+            Match::Full if input.len() >= header.len() => {
+                let (width, height) = (header.width.read(input), header.height.read(input));
+                return ImageDimensions::new(width, height, header.format);
             }
-            let width = u32::from(u16::from_le_bytes([hdr[26], hdr[27]]) & 0x3FFF);
-            let height = u32::from(u16::from_le_bytes([hdr[28], hdr[29]]) & 0x3FFF);
-            ImageDimensions::new(width, height, ImageFormat::Webp)
+            Match::Full | Match::Partial => return Err(SniffError::Truncated),
+            Match::No => error = SniffError::InvalidHeader,
         }
-        b"VP8L" => {
-            let hdr = bytes.first_chunk::<25>().ok_or(SniffError::Truncated)?;
-            if hdr[20] != 0x2F {
-                return Err(SniffError::InvalidHeader);
-            }
-            let bits = u32::from_le_bytes([hdr[21], hdr[22], hdr[23], hdr[24]]);
-            let width = (bits & 0x3FFF) + 1;
-            let height = ((bits >> 14) & 0x3FFF) + 1;
-            ImageDimensions::new(width, height, ImageFormat::Webp)
-        }
-        b"VP8X" => {
-            let hdr = bytes.first_chunk::<30>().ok_or(SniffError::Truncated)?;
-            let width = u32::from_le_bytes([hdr[24], hdr[25], hdr[26], 0]) + 1;
-            let height = u32::from_le_bytes([hdr[27], hdr[28], hdr[29], 0]) + 1;
-            ImageDimensions::new(width, height, ImageFormat::Webp)
-        }
-        _ => Err(SniffError::InvalidHeader),
     }
+    Err(error)
 }
 
-fn parse_jpeg(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
-    let mut i = 2;
-    while i < bytes.len() {
-        // Skip fill bytes until 0xFF marker prefix.
-        if bytes[i] != 0xFF {
+const JPEG_START: Magic = Magic::new(0, b"\xff\xd8");
+/// Marker prefix and code, segment length, precision, height and width of a start of frame.
+const JPEG_FRAME_LEN: usize = 9;
+
+/// Walks JPEG segments from the marker at `i` in the window at `offset`.
+fn scan_jpeg(offset: usize, window: &[u8], mut i: usize) -> Result<SniffStep, SniffError> {
+    let seek = |i: usize| {
+        let next = offset.checked_add(i).ok_or(SniffError::InvalidHeader)?;
+        Ok(SniffStep::Seek(next))
+    };
+    // A marker the window cuts off is read again from the start of a window. If it was already
+    // there, the file ends.
+    let incomplete = |marker: usize| match marker {
+        0 => Err(SniffError::Truncated),
+        _ => seek(marker),
+    };
+
+    if window.is_empty() {
+        return Err(SniffError::Truncated);
+    }
+    while i < window.len() {
+        if window[i] != 0xFF {
             return Err(SniffError::InvalidHeader);
         }
-        i += 1;
-        while i < bytes.len() && bytes[i] == 0xFF {
+        // Any number of 0xFF fill bytes may precede the marker code.
+        while window.get(i + 1) == Some(&0xFF) {
             i += 1;
         }
-        if i >= bytes.len() {
-            return Err(SniffError::Truncated);
-        }
-        let marker = bytes[i];
-        i += 1;
-
-        // Standalone markers without length.
-        if marker == 0x01 || (0xD0..=0xD8).contains(&marker) {
-            continue;
-        }
-        // EOI or Start of Scan without encountering SOF.
-        if marker == 0xD9 || marker == 0xDA {
-            return Err(SniffError::InvalidHeader);
-        }
-
-        if i + 2 > bytes.len() {
-            return Err(SniffError::Truncated);
-        }
-        let seg_len = usize::from(u16::from_be_bytes([bytes[i], bytes[i + 1]]));
-        if seg_len < 2 {
-            return Err(SniffError::InvalidHeader);
+        let segment = &window[i..];
+        let Some(&marker) = segment.get(1) else {
+            return incomplete(i);
+        };
+        match marker {
+            // Standalone markers have no length.
+            0x01 | 0xD0..=0xD8 => {
+                i += 2;
+                continue;
+            }
+            // The image or its scan data ends the headers.
+            0xD9 | 0xDA => return Err(SniffError::InvalidHeader),
+            _ => {}
         }
 
-        let is_sof = matches!(
+        let Some(&[_, _, len_hi, len_lo]) = segment.first_chunk() else {
+            return incomplete(i);
+        };
+        let len = usize::from(u16::from_be_bytes([len_hi, len_lo]));
+        let is_frame = matches!(
             marker,
             0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF
         );
-        if is_sof {
-            if seg_len < 7 {
-                return Err(SniffError::InvalidHeader);
-            }
-            if i + 7 > bytes.len() {
-                return Err(SniffError::Truncated);
-            }
-            let height = u32::from(u16::from_be_bytes([bytes[i + 3], bytes[i + 4]]));
-            let width = u32::from(u16::from_be_bytes([bytes[i + 5], bytes[i + 6]]));
-            return ImageDimensions::new(width, height, ImageFormat::Jpeg);
+        if len < if is_frame { JPEG_FRAME_LEN - 2 } else { 2 } {
+            return Err(SniffError::InvalidHeader);
         }
-
-        i = i.checked_add(seg_len).ok_or(SniffError::InvalidHeader)?;
+        if is_frame {
+            let Some(&[.., h_hi, h_lo, w_hi, w_lo]) = segment.first_chunk::<JPEG_FRAME_LEN>()
+            else {
+                return incomplete(i);
+            };
+            let width = u32::from(u16::from_be_bytes([w_hi, w_lo]));
+            let height = u32::from(u16::from_be_bytes([h_hi, h_lo]));
+            return ImageDimensions::new(width, height, ImageFormat::Jpeg).map(SniffStep::Done);
+        }
+        i += 2 + len;
     }
-    Err(SniffError::Truncated)
+    seek(i)
 }
 
 #[cfg(test)]
@@ -309,9 +510,81 @@ mod tests {
             Err(SniffError::UnknownFormat)
         );
         assert_eq!(
-            image_dimensions(b"\x89PNG\r\n\x1a\nshort"),
+            image_dimensions(b"\x89PNG\r\n\x1a\n\0\0"),
             Err(SniffError::Truncated)
         );
         assert_eq!(image_dimensions(&[0xFF, 0xD8]), Err(SniffError::Truncated));
+    }
+
+    fn png() -> Vec<u8> {
+        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+        png.extend([0, 0, 0, 3, 0, 0, 0, 2]);
+        png
+    }
+
+    fn webp(chunk: &[u8]) -> Vec<u8> {
+        [b"RIFF\0\0\0\0WEBP", chunk].concat()
+    }
+
+    /// A JPEG whose start of frame follows `before`.
+    fn jpeg(before: &[u8]) -> Vec<u8> {
+        let frame = b"\xff\xc0\0\x0b\x08\0\x02\0\x03";
+        [b"\xff\xd8", before, frame].concat()
+    }
+
+    fn segment(len: u16) -> Vec<u8> {
+        let mut segment = vec![0xFF, 0xE1];
+        segment.extend(len.to_be_bytes());
+        segment.resize(2 + usize::from(len), 0);
+        segment
+    }
+
+    #[rstest]
+    #[case::png(png())]
+    #[case::gif87(b"GIF87a\x03\0\x02\0".to_vec())]
+    #[case::gif89(b"GIF89a\x03\0\x02\0".to_vec())]
+    #[case::vp8(webp(b"VP8 \0\0\0\0\0\0\0\x9d\x01\x2a\x03\0\x02\0"))]
+    #[case::vp8l(webp(b"VP8L\0\0\0\0\x2f\x02\x40\0\0"))]
+    #[case::vp8x(webp(b"VP8X\0\0\0\0\0\0\0\0\x02\0\0\x01\0\0"))]
+    #[case::jpeg(jpeg(&[]))]
+    #[case::jpeg_segments(jpeg(&[segment(2), segment(700), segment(40)].concat()))]
+    #[case::jpeg_fill(jpeg(&[0xFF; 1200]))]
+    fn every_shorter_prefix_is_truncated(#[case] file: Vec<u8>) {
+        let dims = image_dimensions(&file).unwrap();
+        assert_eq!((dims.width.get(), dims.height.get()), (3, 2));
+        for len in 1..file.len() {
+            assert_eq!(
+                image_dimensions(&file[..len]),
+                Err(SniffError::Truncated),
+                "{len} bytes"
+            );
+        }
+    }
+
+    #[rstest]
+    fn a_window_edge_anywhere_in_a_segment_is_seamless() {
+        for len in 480..530 {
+            let dims = image_dimensions(&jpeg(&segment(len))).unwrap();
+            assert_eq!((dims.width.get(), dims.height.get()), (3, 2), "{len}");
+        }
+    }
+
+    #[rstest]
+    fn large_segments_are_skipped_unread() {
+        let file = jpeg(&[segment(u16::MAX), segment(u16::MAX)].concat());
+        let first = sniff_step(0, &file[..SNIFF_WINDOW]);
+        assert_eq!(first, Ok(SniffStep::Seek(2 + 65_537)));
+        let second = sniff_step(65_539, &file[65_539..][..SNIFF_WINDOW]);
+        assert_eq!(second, Ok(SniffStep::Seek(2 + 2 * 65_537)));
+    }
+
+    #[rstest]
+    #[case::empty(b"", SniffError::UnknownFormat)]
+    #[case::webp_codec(b"RIFF\0\0\0\0WEBPnope", SniffError::InvalidHeader)]
+    #[case::scan_before_frame(b"\xff\xd8\xff\xda", SniffError::InvalidHeader)]
+    #[case::short_frame(b"\xff\xd8\xff\xc0\0\x06", SniffError::InvalidHeader)]
+    #[case::zero_width(b"GIF89a\0\0\x02\0", SniffError::InvalidHeader)]
+    fn malformed_headers_are_not_truncated(#[case] file: &[u8], #[case] error: SniffError) {
+        assert_eq!(image_dimensions(file), Err(error));
     }
 }

@@ -24,5 +24,7 @@ pub use media::{
 pub use prefix::PrefixEstimate;
 pub use single_user::SingleUserEstimator;
 #[cfg(feature = "sniff")]
-pub use sniff::{image_dimensions, ImageDimensions, ImageFormat, SniffError};
+pub use sniff::{
+    image_dimensions, sniff_step, ImageDimensions, ImageFormat, SniffError, SniffStep, SNIFF_WINDOW,
+};
 pub use spec::Spec;
