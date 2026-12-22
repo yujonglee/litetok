@@ -8,6 +8,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@stopdividingbyfour/ui/components/dialog';
+import { Input } from '@stopdividingbyfour/ui/components/input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
@@ -172,7 +173,9 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
       >
         <div className="flex items-start justify-between gap-3">
           <DialogHeader className="min-w-0 gap-1">
-            <DialogTitle className="text-xl leading-snug font-semibold tracking-tight">Share token estimate</DialogTitle>
+            <DialogTitle className="text-xl leading-snug font-semibold tracking-tight">
+              Share token estimate
+            </DialogTitle>
             <DialogDescription className="text-pretty">
               {tokens !== undefined && (
                 <>
@@ -232,19 +235,22 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
         )}
 
         {copyState === 'failed' && shareUrl && (
-          <p role="alert" className="text-sm text-muted-foreground">
-            Your browser blocked copying. Copy it here:{' '}
-            <span className="font-mono text-xs break-all text-foreground select-all">{shareUrl}</span>
-          </p>
+          <div className="flex flex-col gap-1.5">
+            <p role="alert" className="text-sm text-muted-foreground">
+              Your browser blocked copying. Copy the link here:
+            </p>
+            <Input
+              readOnly
+              aria-label="Share link"
+              value={shareUrl}
+              onFocus={(event) => event.currentTarget.select()}
+              className="font-mono"
+            />
+          </div>
         )}
 
         <div className="grid grid-cols-2 gap-2.5 sm:flex sm:justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleEdit}
-            className="h-11 gap-2 rounded-full px-5 sm:h-10"
-          >
+          <Button type="button" variant="outline" onClick={handleEdit} className="h-11 gap-2 rounded-full px-5 sm:h-10">
             <Pencil aria-hidden="true" />
             Edit
           </Button>
