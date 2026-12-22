@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="stopdividingbyfour">
   <style>
-    svg { color: #0f62fe }
+    svg { color: #205ea6 }
     @media (prefers-color-scheme: dark) {
-      svg { color: #78a9ff }
+      svg { color: #66a0c8 }
     }
   </style>
   <g fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="round">

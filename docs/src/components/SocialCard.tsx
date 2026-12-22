@@ -7,10 +7,11 @@ export interface SocialCardShare {
   exact: number;
 }
 
-const BLUE = '#0f62fe';
-const INK = '#161616';
-const MUTED = '#525252';
-const RED = '#da1e28';
+const colors = __SOCIAL_CARD_COLORS__;
+const PRIMARY = colors.primary;
+const FOREGROUND = colors.foreground;
+const MUTED = colors.mutedForeground;
+const DESTRUCTIVE = colors.destructive;
 const LABEL = { width: 200, fontSize: 32, color: MUTED };
 
 function formatPercent(count: number, reference: number) {
@@ -25,12 +26,12 @@ function Bar({ value, max, width, color }: { value: number; max: number; width: 
 
 function Logo({ size }: { size: number }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: size / 3, color: BLUE, fontSize: size }}>
-      <svg width={size} height={size} viewBox="0 0 32 32" fill={BLUE}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: size / 3, color: PRIMARY, fontSize: size }}>
+      <svg width={size} height={size} viewBox="0 0 32 32" fill={PRIMARY}>
         <path
           d="M4 9C9 2 14.5 16 19.5 9M12.5 23C17.5 16 23 30 28 23"
           fill="none"
-          stroke={BLUE}
+          stroke={PRIMARY}
           strokeWidth="6.5"
           strokeLinecap="round"
         />
@@ -45,8 +46,8 @@ function Logo({ size }: { size: number }) {
 /** Bars show how far each count is from the exact one. */
 function ErrorBars({ naive, estimate, exact }: { naive: number; estimate: number; exact: number }) {
   const rows = [
-    { label: 'length ÷ 4', count: naive, prefix: '', color: naive === exact ? MUTED : RED },
-    { label: 'our estimate', count: estimate, prefix: '~', color: BLUE },
+    { label: 'length ÷ 4', count: naive, prefix: '', color: naive === exact ? MUTED : DESTRUCTIVE },
+    { label: 'our estimate', count: estimate, prefix: '~', color: PRIMARY },
   ];
   const max = Math.max(...rows.map(({ count }) => Math.abs(count - exact)));
 
@@ -63,7 +64,7 @@ function ErrorBars({ naive, estimate, exact }: { naive: number; estimate: number
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto', fontSize: 40 }}>
             <div>{`${prefix}${count.toLocaleString('en-US')}`}</div>
             <div style={{ fontSize: 26, color: MUTED }}>vs</div>
-            <div style={{ color: INK }}>{exact.toLocaleString('en-US')}</div>
+            <div style={{ color: FOREGROUND }}>{exact.toLocaleString('en-US')}</div>
           </div>
         </div>
       ))}
@@ -112,8 +113,8 @@ export function SocialCard({ share }: { share?: SocialCardShare }) {
         width: 1200,
         height: 630,
         padding: share ? '56px 72px' : '68px 80px',
-        background: '#edf5ff',
-        color: INK,
+        background: colors.card,
+        color: FOREGROUND,
         fontFamily: 'Bricolage Grotesque',
         fontWeight: 800,
         letterSpacing: share ? '-0.03em' : '-0.045em',
@@ -126,7 +127,7 @@ export function SocialCard({ share }: { share?: SocialCardShare }) {
           <Logo size={60} />
           <div style={{ display: 'flex', flexDirection: 'column', fontSize: 94, lineHeight: 1.04, marginTop: 88 }}>
             <div>Stop counting tokens.</div>
-            <div style={{ color: BLUE }}>Estimate instead.</div>
+            <div style={{ color: PRIMARY }}>Estimate instead.</div>
           </div>
           <div style={{ fontSize: 38, color: MUTED, marginTop: 62 }}>One UTF-8 scan · 104 bytes per tokenizer</div>
         </>

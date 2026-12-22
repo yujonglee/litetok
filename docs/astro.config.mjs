@@ -12,6 +12,7 @@ import { estimatorModels } from './plugins/estimator-models.mjs';
 import { notebookFences } from './plugins/notebook-fences.mjs';
 import { notebookSections } from './plugins/notebook-sections.mjs';
 import { packageName, repository, site } from './project.mjs';
+import { socialCardColors } from './theme-colors.mjs';
 
 const installed = fontProviders.npm({ remote: false });
 const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
@@ -65,8 +66,11 @@ export default defineConfig({
     },
   ],
   vite: {
-    // Read the package manifest at build time, outside the Workers runtime.
-    define: { __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site }) },
+    // Read the package manifest and theme at build time, outside the Workers runtime.
+    define: {
+      __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site }),
+      __SOCIAL_CARD_COLORS__: JSON.stringify(socialCardColors),
+    },
     plugins: [tailwindcss(), notebookFences(), estimatorModels(), corpusSamples()],
     ssr: {
       noExternal: [/^@base-ui\//],
