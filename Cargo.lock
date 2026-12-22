@@ -2737,6 +2737,7 @@ dependencies = [
  "fs2",
  "ndarray",
  "pico-args",
+ "rayon",
  "rstest",
  "sentencepiece",
  "serde",
