@@ -27,6 +27,7 @@ pub struct App {
     pub body_timeout: Duration,
     pub body_limit_bytes: usize,
     pub openai_upstream: Option<UpstreamConfig>,
+    pub grok_upstream: Option<UpstreamConfig>,
     pub anthropic_upstream: Option<UpstreamConfig>,
     pub gemini_upstream: Option<UpstreamConfig>,
     /// Send requests that nothing local can count to the model's provider.
@@ -53,6 +54,7 @@ impl App {
             body_timeout,
             body_limit_bytes,
             openai_upstream,
+            grok_upstream: None,
             anthropic_upstream,
             gemini_upstream: None,
             count_api_fallback: false,
@@ -71,6 +73,11 @@ impl App {
 
     pub fn with_gemini_upstream(mut self, upstream: Option<UpstreamConfig>) -> Self {
         self.gemini_upstream = upstream;
+        self
+    }
+
+    pub fn with_grok_upstream(mut self, upstream: Option<UpstreamConfig>) -> Self {
+        self.grok_upstream = upstream;
         self
     }
 
@@ -96,6 +103,12 @@ pub fn router(state: Arc<App>) -> Router {
         app = app.route(
             "/v1/passthrough/responses/input_tokens",
             post(api::passthrough::openai_handler),
+        );
+    }
+    if state.grok_upstream.is_some() {
+        app = app.route(
+            "/v1/passthrough/tokenize-text",
+            post(api::passthrough::grok_handler),
         );
     }
     if state.anthropic_upstream.is_some() {

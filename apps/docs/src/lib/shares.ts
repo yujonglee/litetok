@@ -15,9 +15,9 @@ export type NewShare = TextShareInput & {
 export type Share = NewShare & { id: string; createdAt: string };
 
 export interface ShareStore {
-  create(input: NewShare): Promise<string>;
+  create(input: NewShare): Promise<Pick<Share, 'id' | 'exactTokens'>>;
   get(id: string): Promise<Share | null>;
-  setExactTokens(id: string, exactTokens: number): Promise<void>;
+  setExactTokens(id: string, exactTokens: number, input?: TextShareInput): Promise<void>;
 }
 
 export type BoundedJsonResult = { status: 'ok'; value: unknown } | { status: 'too_large' } | { status: 'invalid' };

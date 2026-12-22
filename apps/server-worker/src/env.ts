@@ -8,6 +8,7 @@ export const env = createEnv({
     OPENAI_API_KEY: z.string().trim().default(''),
     ANTHROPIC_API_KEY: z.string().trim().default(''),
     GEMINI_API_KEY: z.string().trim().default(''),
+    GROK_API_KEY: z.string().trim().default(''),
     HF_TOKEN: z.string().trim().default(''),
   },
   runtimeEnvStrict: {
@@ -18,6 +19,8 @@ export const env = createEnv({
       'GEMINI_API_KEY' in workerEnv && typeof workerEnv.GEMINI_API_KEY === 'string'
         ? workerEnv.GEMINI_API_KEY
         : undefined,
+    GROK_API_KEY:
+      'GROK_API_KEY' in workerEnv && typeof workerEnv.GROK_API_KEY === 'string' ? workerEnv.GROK_API_KEY : undefined,
     HF_TOKEN: 'HF_TOKEN' in workerEnv && typeof workerEnv.HF_TOKEN === 'string' ? workerEnv.HF_TOKEN : undefined,
   },
   emptyStringAsUndefined: true,

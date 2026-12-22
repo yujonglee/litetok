@@ -10,7 +10,7 @@ use axum_extra::TypedHeader;
 
 use crate::{
     api::extract::{
-        AnthropicBeta, AnthropicFormat, AnthropicVersion, GeminiFormat, OpenAiFormat,
+        AnthropicBeta, AnthropicFormat, AnthropicVersion, GeminiFormat, NativeFormat, OpenAiFormat,
         RequestPermit, TimedBytes,
     },
     error::{ApiError, ErrorFormat, FormattedError},
@@ -33,6 +33,21 @@ pub async fn openai_handler(
     let reply = upstream::openai(upstream, body, Arc::new(permit))
         .await
         .map_err(|err| err.format(ErrorFormat::OpenAi))?;
+    Ok(passthrough_response(reply))
+}
+
+pub async fn grok_handler(
+    State(app): State<Arc<App>>,
+    RequestPermit(permit, _): RequestPermit<NativeFormat>,
+    TimedBytes(body, _): TimedBytes<NativeFormat>,
+) -> Result<Response, FormattedError> {
+    let upstream = app
+        .grok_upstream
+        .as_ref()
+        .ok_or_else(|| ApiError::Unavailable.format(ErrorFormat::Native))?;
+    let reply = upstream::grok(upstream, body, Arc::new(permit))
+        .await
+        .map_err(|err| err.format(ErrorFormat::Native))?;
     Ok(passthrough_response(reply))
 }
 
