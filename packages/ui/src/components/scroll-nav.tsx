@@ -104,13 +104,18 @@ export function Indicator({ className, transition, ...props }: IndicatorProps) {
 }
 
 function revealActiveLink(link: HTMLAnchorElement | null) {
-  const nav = link?.parentElement
-  if (nav && nav.scrollWidth > nav.clientWidth) {
+  const nav = link?.closest("nav")
+  if (link && nav && nav.scrollWidth > nav.clientWidth) {
     link.scrollIntoView({ block: "nearest", inline: "nearest" })
   }
 }
 
-function isPlainClick(event: MouseEvent<HTMLAnchorElement>) {
+type ClickInit = Pick<
+  globalThis.MouseEvent,
+  "defaultPrevented" | "button" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey"
+>
+
+export function isPlainClick(event: ClickInit) {
   return (
     !event.defaultPrevented &&
     event.button === 0 &&
@@ -222,10 +227,10 @@ export function useScrollSpy({
   }, [])
 
   const scrollTo = useCallback(
-    (id: string) => {
+    (id: string, activeId = id) => {
       const container = containerRef.current ?? getContainerRef.current()
       const target = document.getElementById(id)
-      setValue(id)
+      setValue(activeId)
       if (!container || !target) return
 
       const reduced = window.matchMedia(
@@ -304,7 +309,7 @@ export function useScrollSpy({
       if (!matched) return
       clearLock()
       matched.scrollIntoView({ behavior: "auto", block: "start" })
-      setValue(matched.id)
+      setValue(target ? target.id : resolveActive())
     }
 
     const onPageShow = () => syncFromHash(true)
@@ -315,8 +320,12 @@ export function useScrollSpy({
       }
       // The router restores window scroll, but our sections scroll inside
       // their own container. Handle Back from a section to the page root.
-      const previous = new URL(event.oldURL).hash
-      if (currentIds.some((id) => `#${encodeURIComponent(id)}` === previous)) {
+      const previous = new URL(event.oldURL).hash.slice(1)
+      if (
+        container.contains(
+          document.getElementById(decodeURIComponent(previous))
+        )
+      ) {
         clearLock()
         container.scrollTo({ top: 0, behavior: "instant" })
         setValue(currentIds[0])
