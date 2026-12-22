@@ -179,7 +179,7 @@ fn update(
 ) -> Result<()> {
     let mut lock = SourceLock::read(root)?;
     lock.probes = probes()?;
-    let catalog = ModelCatalog::read(root)?;
+    let catalog = ModelCatalog::from_lock(root, lock.clone())?;
     for pin in pins {
         let (repo, choice) = pin
             .split_once('=')
@@ -299,6 +299,36 @@ mod tests {
             select("org/model", "sha", &ids[..1], None).unwrap(),
             ("one".into(), MatchReason::MatchingRawCounts)
         );
+    }
+
+    #[test]
+    fn new_rules_validate_against_regenerated_probes() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("bpe")).unwrap();
+        fs::write(
+            root.join("bpe/llama3.toml"),
+            r#"evidence = "documented"
+[[source]]
+kind = "provider"
+reference = "https://example.com"
+models = ["test"]
+"#,
+        )
+        .unwrap();
+        fs::write(
+            root.join("sources.toml"),
+            r#"[[source]]
+kind = "huggingface"
+model_type = "llama"
+vocab_size = 128256
+tokenizer = "llama3"
+"#,
+        )
+        .unwrap();
+        fs::write(root.join(LOCK), "artifact = []").unwrap();
+        update(root, &[], |_| panic!("unexpected fetch")).unwrap();
+        assert!(!ModelCatalog::read(root).unwrap().probe_texts().is_empty());
     }
 
     #[test]

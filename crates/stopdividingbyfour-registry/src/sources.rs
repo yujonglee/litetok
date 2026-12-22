@@ -47,7 +47,7 @@ pub(crate) enum Rule {
     },
 }
 
-#[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Probes {
     pub texts: Vec<String>,
@@ -88,7 +88,7 @@ pub struct Artifact {
     pub checkpoints: BTreeMap<String, String>,
 }
 
-#[derive(Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SourceLock {
     pub artifact: Vec<Artifact>,
