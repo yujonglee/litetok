@@ -90,7 +90,7 @@ const worker = base;
 </head>
 <body>
   <Notebook.Root>
-    <SiteHeader title={notebookTitle} home={base} logoHref={shareMode ? base : '#top'}>
+    <SiteHeader title={notebookTitle} home={base} logoHref={shareMode ? base : '#top'} sectionMenu={sections.length > 0}>
       {shareMode && (
         <span slot="badge" class="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground lg:inline-flex">
           <Share2 aria-hidden="true" className="size-3" />
