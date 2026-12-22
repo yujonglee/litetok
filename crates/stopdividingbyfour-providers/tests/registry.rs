@@ -13,11 +13,10 @@ fn estimator(models: &str) -> Estimator {
 }
 
 #[test]
-fn models_this_release_cannot_estimate_are_left_out() {
+fn explicit_ids_include_aliases() {
     let registry = Registry::from_json(FILE).unwrap();
     assert_eq!(registry.version(), 7);
-    let ids: Vec<_> = registry.models().iter().map(|model| model.id()).collect();
-    assert_eq!(ids, ["claude-mythos-5", "claude-next"]);
+    assert!(registry.ids().any(|id| id == "claude-next"));
 }
 
 #[test]
@@ -66,13 +65,27 @@ fn a_file_of_another_shape_is_an_error() {
 fn the_published_registry_matches_the_built_in_models() {
     let json = include_str!("../../../apps/registry/public/v1/latest.json");
     let registry = Registry::from_json(json).unwrap();
+    use stopdividingbyfour_runtime::snapshot::{Exact, MatchReason};
+    let measured = registry.model("gpt-6.3-astra").unwrap();
+    assert_eq!(
+        measured.match_reason(),
+        Some(MatchReason::MatchingRawCounts)
+    );
+    assert!(measured.raw_spec().is_some());
+    assert_eq!(
+        measured.provider().unwrap().single_message_overhead,
+        Some(6)
+    );
+    assert_eq!(measured.exact_selection(), Some(&Exact::Unsupported));
     for model in stopdividingbyfour_runtime::request_models() {
         let id = model.id.as_str();
-        let expected = *model.framing;
-        match registry.models().iter().find(|model| model.id() == id) {
-            Some(published) => assert_eq!(published.framing, expected, "{id}"),
-            None => assert_eq!(id, BASE),
-        }
+        let expected = model.framing.0;
+        let published = registry.model(id).unwrap();
+        assert_eq!(
+            published.request_model().unwrap().framing.0,
+            expected,
+            "{id}"
+        );
     }
 }
 
@@ -151,4 +164,202 @@ fn variables_change_the_url_and_stop_downloads() {
             }
         }
     }
+}
+
+fn generation(file: &serde_json::Value) -> Estimator {
+    let registry = Registry::from_json(&file.to_string()).unwrap();
+    Estimator::builder().registry(registry).build().unwrap()
+}
+
+#[test]
+fn target_updates_do_not_move_training_or_change_old_handles() {
+    let body =
+        r#"{"model":"claude-sonnet-5-5","messages":[{"role":"user","content":"Hello world"}]}"#;
+    let mut file: serde_json::Value = serde_json::from_str(FILE).unwrap();
+    let original = generation(&file);
+    let before = original.estimate_messages(body).unwrap();
+    assert_eq!((before.total(), before.calibrated), (12, true));
+    let handle = original.model(BASE).unwrap();
+
+    file["models"][0]["framing"]["reply"] = 16.into();
+    let changed = generation(&file).estimate_messages(body).unwrap();
+    assert_eq!((changed.total(), changed.calibrated), (22, false));
+    let messages: stopdividingbyfour_providers::Messages = serde_json::from_str(body).unwrap();
+    let request = stopdividingbyfour_providers::ProviderRequest::try_from(messages).unwrap();
+    assert_eq!(handle.estimate_request(&request).unwrap(), before);
+    assert_eq!(original.estimate_messages(body).unwrap(), before);
+
+    file["fits"][0]["training"]["single_user_request"]["trained"]["reply"] = 16.into();
+    assert_eq!(
+        generation(&file).estimate_messages(body).unwrap().total(),
+        12
+    );
+}
+
+#[test]
+fn reassigning_a_training_id_preserves_the_fit_for_other_models() {
+    let mut file: serde_json::Value = serde_json::from_str(FILE).unwrap();
+    let body = r#"{"model":"claude-next","messages":[{"role":"user","content":"Hello world"}]}"#;
+    let before = generation(&file).estimate_messages(body).unwrap();
+    let model = &mut file["models"][0];
+    model["tokenizer"] = "o200k_base".into();
+    model.as_object_mut().unwrap().remove("framing");
+    let updated = generation(&file);
+    assert!(updated.count_estimate(BASE, "Hello world").is_ok());
+    assert_eq!(updated.estimate_messages(body).unwrap(), before);
+    assert_eq!(
+        updated
+            .model("claude-next")
+            .unwrap()
+            .single_user()
+            .unwrap()
+            .id
+            .as_str(),
+        BASE
+    );
+}
+
+#[test]
+fn a_new_verified_bias_changes_only_the_new_generation() {
+    let mut file: serde_json::Value = serde_json::from_str(FILE).unwrap();
+    let old = generation(&file);
+    let handle = old.model("gpt-4o").unwrap();
+    let before = old.count_estimate("gpt-4o", "Hello world").unwrap();
+    file["version"] = 8.into();
+    file["fits"][1]["bits"][0] = 1120477417.into();
+    assert!(Registry::from_json(&file.to_string()).is_err());
+    file["fits"][1]["coefficients_sha256"] =
+        "197c90a2f743e0ed02b738788e23a739de3cbf8b1e09eb8f9192d5e22e4fdaa6".into();
+    let new = generation(&file);
+    assert_eq!(
+        new.count_estimate("gpt-4o", "Hello world").unwrap(),
+        before + 100
+    );
+    assert_eq!(handle.count_estimate("Hello world").unwrap().text, before);
+    assert_eq!(handle.registry_version(), Some(7));
+    assert_eq!(new.registry_version(), Some(8));
+}
+
+#[test]
+fn malformed_or_incompatible_generations_fail_atomically() {
+    use serde_json::json;
+    for (path, value) in [
+        ("/schema_major", json!(2)),
+        ("/request_rule", json!("future")),
+        ("/version", json!(0)),
+        ("/fits/0/contract", json!("linear-v2")),
+        ("/fits/0/bits", json!(vec![0; 22])),
+        ("/fits/0/source_sha256", json!("missing")),
+        ("/fits/1/id", json!("claude-4.7-5.x")),
+        ("/models/0/framing/reply", json!(65536)),
+        ("/models/0/tokenizer", json!("o200k_base")),
+        ("/models/1/tokenizer", json!("missing")),
+        ("/models/1/id", json!(BASE)),
+        (
+            "/tokenizers/0/assignment/single_user_request/fit",
+            json!("o200k_base"),
+        ),
+        (
+            "/tokenizers/1/assignment/raw_text/fit",
+            json!("claude-4.7-5.x"),
+        ),
+        ("/images/0/formula/tile_size", json!(0)),
+    ] {
+        let mut file: serde_json::Value = serde_json::from_str(FILE).unwrap();
+        *file.pointer_mut(path).unwrap() = value;
+        assert!(Registry::from_json(&file.to_string()).is_err(), "{path}");
+    }
+}
+
+#[test]
+fn independent_capabilities_and_exclusions() {
+    use serde_json::json;
+    use stopdividingbyfour_runtime::ImageInput;
+    let mut file: serde_json::Value = serde_json::from_str(FILE).unwrap();
+    let tokenizers = file["tokenizers"].as_array_mut().unwrap();
+    tokenizers.push(json!({"id":"off","family":"unknown","assignment":"disabled"}));
+    tokenizers.push(json!({"id":"future","family":"unknown","assignment":"unsupported"}));
+    let models = file["models"].as_array_mut().unwrap();
+    for (id, prefix, tokenizer) in [
+        ("gpt-", true, "o200k_base"),
+        ("gpt-future", true, "future"),
+        ("gpt-future-off", false, "off"),
+        ("gpt-4", false, "off"),
+    ] {
+        models.push(json!({"id":id,"prefix":prefix,"tokenizer":tokenizer,"reason":"explicit","exact":"unsupported"}));
+    }
+    file["images"][0]["models"] = json!(["only-image", "gpt-future-off"]);
+    file["images"][0]["formula"] = json!({"type":"fixed","tokens":321,"low_tokens":15});
+    let estimator = generation(&file);
+    assert!(estimator.model("gpt-mine").unwrap().raw_spec().is_some());
+    assert!(estimator.model("gpt-mine/sub").is_err());
+    let unknown_engine = estimator.model("gpt-future-x").unwrap();
+    assert!(!unknown_engine.estimation_disabled());
+    assert!(unknown_engine.raw_spec().is_none());
+    assert!(Estimator::default()
+        .count_estimate("gpt-4", "hello")
+        .is_ok());
+    assert!(matches!(
+        estimator.count_estimate("gpt-4", "hello"),
+        Err(stopdividingbyfour_runtime::binding::Error::Runtime(
+            stopdividingbyfour_runtime::Error::EstimationDisabled { .. }
+        ))
+    ));
+    let disabled = estimator.model("gpt-future-off").unwrap();
+    assert!(disabled.estimation_disabled());
+    assert!(disabled.count_estimate("Hello").is_err());
+    for id in ["only-image", "gpt-future-off"] {
+        let model = estimator.model(id).unwrap();
+        assert_eq!(
+            model
+                .count_image(ImageInput::new(300, 300).unwrap())
+                .unwrap(),
+            321
+        );
+    }
+}
+
+#[test]
+fn raw_reuse_needs_matching_evidence_and_cannot_authorize_request_reuse() {
+    use serde_json::json;
+    let mut file: serde_json::Value = serde_json::from_str(FILE).unwrap();
+    let digest = "a".repeat(64);
+    file["fits"][1]["training"]["raw_text"]["counts_sha256"] = json!(digest);
+    let mut alias = file["tokenizers"][1].clone();
+    alias["id"] = json!("another");
+    file["tokenizers"].as_array_mut().unwrap().push(alias);
+    assert!(Registry::from_json(&file.to_string()).is_err());
+    file["tokenizers"][2]["assignment"]["raw_text"]["matching_raw_counts"] = json!("b".repeat(64));
+    assert!(Registry::from_json(&file.to_string()).is_err());
+    file["tokenizers"][2]["assignment"]["raw_text"]["matching_raw_counts"] = json!(digest);
+    Registry::from_json(&file.to_string()).unwrap();
+    file["tokenizers"][2]["assignment"] = file["tokenizers"][0]["assignment"].clone();
+    assert!(Registry::from_json(&file.to_string()).is_err());
+}
+
+#[test]
+fn audio_only_catalog_needs_no_weights_or_tokenizers() {
+    use serde_json::json;
+    use stopdividingbyfour_runtime::AudioInput;
+    let mut file: serde_json::Value = serde_json::from_str(FILE).unwrap();
+    for key in ["fits", "tokenizers", "models", "images"] {
+        file[key] = json!([]);
+    }
+    file["audio"] = json!([{
+        "id":"local-audio","models":["audio-only"],"prefixes":[],
+        "formula":{"type":"linear_rate","tokens_num":17,"tokens_den_ms":1000}
+    }]);
+    let estimator = generation(&file);
+    let model = estimator.model("audio-only").unwrap();
+    assert_eq!(model.count_audio(AudioInput::from_secs(2)).unwrap(), 34);
+    assert!(estimator.count_estimate("audio-only", "Hi").is_err());
+    assert_eq!(estimator.model("gpt-4o").unwrap().registry_version(), None);
+    let custom = Estimator::from_json(
+        r#"[{"id":"mine","base":"claude-sonnet-5-5"}]"#,
+        FieldCase::Snake,
+        Some(Registry::from_json(&file.to_string()).unwrap()),
+    )
+    .unwrap();
+    let body = r#"{"model":"mine","messages":[{"role":"user","content":"Hello world"}]}"#;
+    assert_eq!(custom.estimate_messages(body).unwrap().total(), 12);
 }

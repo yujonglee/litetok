@@ -1,7 +1,7 @@
 // The stopdividingbyfour API over an instance of the WebAssembly module built from `bindings/wasm`.
 
-import { FRAMING_FIELDS, modelsJson, parseModels, registryModels } from './models.js'
-import { fetchEstimator } from './registry.js'
+import { modelsJson, parseModels } from './models.js'
+import { fetchEstimator, registryClass } from './registry.js'
 import { chatCompletions, invalid, messages, responses, toJson } from './requests.js'
 
 const PAGE = 1 << 16
@@ -268,12 +268,6 @@ class Arena {
     return { text: this.#wasm.joint_text(), overhead: this.#wasm.joint_overhead() }
   }
 
-  framing(modelIndex) {
-    this.#wasm.joint_new(modelIndex)
-    const fields = this.#wasm.joint_framing() >>> 2
-    return this.#u32View.slice(fields, fields + FRAMING_FIELDS)
-  }
-
   resolveModel(fn, model) {
     const len = this.writeText(string(model))
     return fn(this.#textPtr, len)
@@ -316,7 +310,7 @@ class Arena {
   }
 }
 
-export function create(instance) {
+export function create(instance, loadRegistry) {
   const wasm = instance.exports
   const arena = new Arena(wasm, FastBuffer !== null ? null : new TextEncoder())
   const decoder = new TextDecoder()
@@ -568,7 +562,7 @@ export function create(instance) {
         // The one model and request shape the estimator was trained on.
         calibrated:
           custom === undefined &&
-          modelRows[index][1] === model.id &&
+          Boolean(wasm.matches_training(index)) &&
           defaultSettings &&
           sent.length === 1 &&
           message.role === 'user' &&
@@ -621,7 +615,35 @@ export function create(instance) {
     return { count: arena.countEstimate(index, text), estimator: rows[index][2], fallback: fallbackReasons[result & 3] }
   }
 
+  // Keep the allocator and serde separate from the no_std counting ABI. Compile
+  // once on first fetch, and let GC reclaim the entire generation with its owner.
+  let registryModule
+  function bind(json, models) {
+    registryModule ??= loadRegistry()
+    const sdk = new WebAssembly.Instance(registryModule).exports
+    const encoder = new TextEncoder()
+    const decoder = new TextDecoder()
+    function write(index, value) {
+      const bytes = value instanceof Uint8Array ? value : encoder.encode(string(value))
+      if (bytes.length > 0x7fffffff) throw invalid('input too long')
+      const ptr = sdk.input(index, bytes.length)
+      new Uint8Array(sdk.memory.buffer, ptr, bytes.length).set(bytes)
+    }
+    function run(operation, first, second) {
+      write(0, first)
+      write(1, operation >= 3 ? '' : second)
+      const length = sdk.run(operation)
+      const result = JSON.parse(decoder.decode(new Uint8Array(sdk.memory.buffer, sdk.output(), length)))
+      if (result.error) throw invalid(result.error)
+      return result
+    }
+    return { version: run(0, json, models), run }
+  }
+
+  const Registry = registryClass((json) => bind(json, '[]').version)
+
   class Estimator {
+    #bound
     #models
     #registryVersion
     #registryError
@@ -629,14 +651,14 @@ export function create(instance) {
     constructor(options, fetchError = null) {
       const json = modelsJson(options)
       const registry = options?.registry
-      const known = registry && registryModels(registry, modelIndex, debug, (index) => arena.framing(index))
-      this.#models = new Map([...(known ?? []), ...parseModels(json, modelIndex, debug, known)])
+      if (registry) this.#bound = bind(registry.json, json)
+      else this.#models = parseModels(json, modelIndex, debug)
       this.#registryVersion = registry?.version ?? null
       this.#registryError = fetchError
     }
 
     static fetch(options) {
-      return fetchEstimator(Estimator, options)
+      return fetchEstimator(Estimator, Registry, options)
     }
 
     get registryVersion() {
@@ -647,15 +669,23 @@ export function create(instance) {
       return this.#registryError
     }
 
+    countEstimate(model, text) {
+      if (this.#bound) return this.#bound.run(1, string(model), text)
+      return TextTokenizer.fromModel(model).countEstimate(text)
+    }
+
     estimateMessages(body) {
+      if (this.#bound) return this.#bound.run(3, toJson(body))
       return estimateWith(messages, this.#models)(body)
     }
 
     estimateChatCompletions(body) {
+      if (this.#bound) return this.#bound.run(4, toJson(body))
       return estimateWith(chatCompletions, this.#models)(body)
     }
 
     estimateResponses(body) {
+      if (this.#bound) return this.#bound.run(5, toJson(body))
       return estimateWith(responses, this.#models)(body)
     }
   }
@@ -663,6 +693,7 @@ export function create(instance) {
   return {
     AudioCounter,
     Estimator,
+    Registry,
     ImageCounter,
     Model,
     PrefixEstimate,

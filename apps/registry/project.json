@@ -3,7 +3,7 @@
   "name": "@stopdividingbyfour/registry-worker",
   "projectType": "application",
   "tags": ["scope:registry", "type:app", "lang:ts", "runtime:node", "release:private"],
-  "implicitDependencies": ["stopdividingbyfour-registry"],
+  "implicitDependencies": ["stopdividingbyfour-runtime"],
   "targets": {
     "build": {
       "command": "cf build",

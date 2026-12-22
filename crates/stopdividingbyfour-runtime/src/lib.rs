@@ -19,15 +19,15 @@ pub use stopdividingbyfour_core::{
 #[cfg(feature = "estimate")]
 pub use stopdividingbyfour_core::{EstimateError, JointEstimate, SingleUserEstimator};
 pub use stopdividingbyfour_registry::{
-    Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Framing, Image,
+    Assignment, Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Framing, Image,
     ImageFormula, ImageSpecId, Modality, ModelId, ModelRegistry, ModelResolver, ModelSpec,
-    PatchLimits, Text, TokenizerFamily, TokenizerId, ToolFraming,
+    PatchLimits, TargetFrame, Text, TokenizerFamily, TokenizerId, ToolFraming, TrainedFrame,
 };
 
 // Compatibility for callers of the original low-level estimator API.
 #[cfg(feature = "estimate")]
 #[doc(hidden)]
-pub use stopdividingbyfour_core::{features, Spec, FEATURE_COUNT};
+pub use stopdividingbyfour_core::{features, LinearV1Weights, Spec, FEATURE_COUNT};
 
 pub mod binding;
 mod catalog;
@@ -43,6 +43,8 @@ mod media;
 mod model_handle;
 #[cfg(feature = "estimate")]
 mod request;
+#[cfg(feature = "snapshot")]
+pub mod snapshot;
 mod tokenizer;
 
 mod model {

@@ -23,7 +23,8 @@ pub use error::{Error, Result};
 pub use estimator::{Estimator, EstimatorBuilder};
 pub use messages::Messages;
 pub use registry::{
-    HttpClient, Registry, RegistryRequest, OFFLINE_VARIABLE, REGISTRY_URL, URL_VARIABLE,
+    HttpClient, Registry, RegistryRequest, MAX_REGISTRY_BYTES, OFFLINE_VARIABLE, REGISTRY_URL,
+    URL_VARIABLE,
 };
 pub use request::ProviderRequest;
 pub use responses::Responses;

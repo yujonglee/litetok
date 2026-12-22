@@ -32,7 +32,7 @@ export function verify(file: string, name: PackageName, version: Version) {
   if (pkg.name === packageName) {
     assert.deepEqual(pkg.optionalDependencies, Object.fromEntries(nativeNames.map((n) => [n, version])))
     const addon = pkg.exports['./node'].default.slice(2)
-    for (const entry of [wasmFile, 'wasm-bytes.js', 'native.js', addon, 'wasm.js', 'index.d.ts']) {
+    for (const entry of [wasmFile, 'registry.wasm', 'wasm-bytes.js', 'native.js', addon, 'wasm.js', 'index.d.ts']) {
       assert(files.includes('package/' + entry), entry)
     }
     assert(!files.some((f) => f.endsWith('.node')))

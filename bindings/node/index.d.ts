@@ -25,6 +25,8 @@ export declare class Estimator {
   static fetch(options?: RegistryRequest & { models?: ReadonlyArray<CustomModel> }): Promise<Estimator>
   /** Why `fetch` fell back to the built-in data, or `null`. */
   get registryError(): string | null
+  /** Estimate raw text using this generation's model mapping. */
+  countEstimate(model: string, text: string | Uint8Array): number
   /** The version of the registry, or `null` when only the built-in data is in use. */
   get registryVersion(): number | null
   /** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */

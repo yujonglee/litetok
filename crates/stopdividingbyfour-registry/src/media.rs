@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[cfg(feature = "catalog")]
+#[cfg(feature = "wire")]
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "catalog")]
@@ -16,9 +16,9 @@ use crate::{Audio, AudioSpecId, Error, Image, ImageSpecId, ModelId, ModelResolve
 
 /// Deterministic analytical formula for image token counts.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-#[cfg_attr(feature = "catalog", derive(Deserialize, Serialize))]
+#[cfg_attr(feature = "wire", derive(Deserialize, Serialize))]
 #[cfg_attr(
-    feature = "catalog",
+    feature = "wire",
     serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)
 )]
 pub enum ImageFormula {
@@ -69,8 +69,8 @@ pub enum ImageFormula {
 
 /// Resizing limits of one detail level in [`ImageFormula::Patch`]. An absent limit does not apply.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-#[cfg_attr(feature = "catalog", derive(Deserialize, Serialize))]
-#[cfg_attr(feature = "catalog", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "wire", derive(Deserialize, Serialize))]
+#[cfg_attr(feature = "wire", serde(deny_unknown_fields))]
 pub struct PatchLimits {
     /// Longest side in pixels.
     pub max_dim: Option<NonZeroU32>,
@@ -80,9 +80,9 @@ pub struct PatchLimits {
 
 /// Deterministic analytical formula for audio token counts.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-#[cfg_attr(feature = "catalog", derive(Deserialize, Serialize))]
+#[cfg_attr(feature = "wire", derive(Deserialize, Serialize))]
 #[cfg_attr(
-    feature = "catalog",
+    feature = "wire",
     serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)
 )]
 pub enum AudioFormula {
@@ -91,16 +91,16 @@ pub enum AudioFormula {
     LinearRate {
         tokens_num: u64,
         tokens_den_ms: NonZeroU64,
-        #[cfg_attr(feature = "catalog", serde(default))]
+        #[cfg_attr(feature = "wire", serde(default))]
         min_tokens: u32,
-        #[cfg_attr(feature = "catalog", serde(default))]
+        #[cfg_attr(feature = "wire", serde(default))]
         overhead: u32,
     },
     /// Fixed-window chunking: `ceil(duration_ms / chunk_ms) * tokens_per_chunk + overhead`.
     Chunked {
         chunk_ms: NonZeroU64,
         tokens_per_chunk: u32,
-        #[cfg_attr(feature = "catalog", serde(default))]
+        #[cfg_attr(feature = "wire", serde(default))]
         overhead: u32,
     },
 }

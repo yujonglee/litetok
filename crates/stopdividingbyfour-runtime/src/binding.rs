@@ -111,6 +111,8 @@ impl Error {
                 crate::Error::UnknownImageSpec { .. } => ErrorKind::UnknownImageSpec,
                 crate::Error::UnknownAudioSpec { .. } => ErrorKind::UnknownAudioSpec,
                 crate::Error::UnknownModel { .. } => ErrorKind::UnknownModel,
+                #[cfg(feature = "snapshot")]
+                crate::Error::EstimationDisabled { .. } => ErrorKind::UnsupportedModality,
                 crate::Error::UnsupportedModality { .. } => ErrorKind::UnsupportedModality,
                 crate::Error::InvalidDimensions { .. } => ErrorKind::InvalidDimensions,
                 #[cfg(feature = "exact")]

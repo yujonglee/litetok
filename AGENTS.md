@@ -30,3 +30,10 @@
 - Application projects (`@stopdividingbyfour/docs`, `stopdividingbyfour-bench`, `stopdividingbyfour-train`) must set `"projectType": "application"` and cannot be depended on by any project.
 - Never publish directly via `nx release publish`; all releases go through `.github/workflows/publish.yaml`.
 - Before finishing changes, verify `mise exec -- pnpm nx conformance:check`, `mise exec -- pnpm nx sync:check`, and `mise exec -- pnpm nx run @stopdividingbyfour/workspace:tooling`.
+
+# Registry invariants
+
+- Keep feature order and meaning, the pair table, arithmetic and rounding in the SDK. Validate each fit’s weights against its inference contract, including coefficient count, finiteness and digest.
+- Keep raw-text and single-user request fits distinct. Pin the request fit’s training model, source digest and `TrainedFrame` independently of the editable `TargetFrame`.
+- Validate the entire snapshot before runtime binding. Resolve estimator, exact, media and provider capabilities independently. Keep existing handles bound to their original immutable generation.
+- Bump `version` for compatible data edits. Changed semantics require a new contract ID and SDK support. Breaking wire changes require a new `schema_major` and URL namespace. See the [registry guide](apps/registry/README.md).

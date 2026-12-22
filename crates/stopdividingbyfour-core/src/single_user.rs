@@ -6,14 +6,17 @@ use crate::{EstimateError, FEATURE_COUNT, FEATURE_NAMES};
 
 /// A model of total input tokens for a single nonempty user text message. The intercept
 /// includes the provider's message framing.
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct SingleUserEstimator<'a> {
     /// The provider model whose counts trained the weights.
     pub id: ModelId<'a>,
     /// The segmentation algorithm its registry entry declares.
     pub family: stopdividingbyfour_registry::TokenizerFamily,
     /// One weight per feature, in [`crate::FEATURE_NAMES`] order.
-    pub weights: [f32; FEATURE_COUNT],
+    pub weights: crate::LinearV1Weights,
+    /// Immutable provenance of the request totals used for this fit.
+    pub source_sha256: &'a str,
+    pub trained: stopdividingbyfour_registry::TrainedFrame,
 }
 
 impl SingleUserEstimator<'_> {

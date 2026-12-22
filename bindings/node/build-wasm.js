@@ -63,4 +63,17 @@ const optimized = Buffer.from(module.emitBinary())
 module.dispose()
 
 writeFileSync(here('stopdividingbyfour.wasm'), optimized)
-writeFileSync(here('wasm-bytes.js'), `export default '${optimized.toString('base64')}'\n`)
+// Separate Cargo invocations keep std and its allocator out of the original ABI.
+execFileSync(
+  'cargo',
+  ['build', '--locked', '-p', 'stopdividingbyfour-registry-wasm', '--profile', 'wasm', '--target', target],
+  { cwd: here('../..'), stdio: 'inherit' },
+)
+const registry = readFileSync(`${targetDir}/${target}/wasm/stopdividingbyfour_registry_wasm.wasm`)
+writeFileSync(here('registry.wasm'), registry)
+// A function lets engines defer materializing the much larger registry string
+// until a fetched or saved snapshot is used.
+writeFileSync(
+  here('wasm-bytes.js'),
+  `export default '${optimized.toString('base64')}'\nexport function registryBytes() { return '${registry.toString('base64')}' }\n`,
+)

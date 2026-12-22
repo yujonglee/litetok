@@ -34,13 +34,46 @@ pub(crate) fn round(e: f64) -> usize {
     }
 }
 
+/// The complete linear-v1 contract includes extraction, pair scores, f32
+/// accumulation, input boundaries and rounding. Change its ID when semantics change.
+#[derive(Debug, Clone, Copy)]
+pub struct LinearV1Weights([f32; 23]);
+
+impl LinearV1Weights {
+    pub const CONTRACT: &'static str = "linear-v1";
+
+    pub const fn new(values: [f32; 23]) -> Option<Self> {
+        let mut i = 0;
+        while i < values.len() {
+            if !values[i].is_finite() {
+                return None;
+            }
+            i += 1;
+        }
+        Some(Self(values))
+    }
+
+    pub fn bits(&self) -> [u32; 23] {
+        self.0.map(f32::to_bits)
+    }
+}
+
+impl core::ops::Deref for LinearV1Weights {
+    type Target = [f32; FEATURE_COUNT];
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 /// One estimator's model: a weight per feature. The `stopdividingbyfour-runtime` build script generates
 /// the embedded ones; training builds them in memory, so it evaluates exactly the code that ships.
+#[derive(Clone, Copy)]
 pub struct Spec<'a> {
     /// The estimator the weights belong to.
     pub id: EstimatorId<'a>,
     /// One weight per feature, in [`crate::FEATURE_NAMES`] order.
-    pub weights: [f32; FEATURE_COUNT],
+    pub weights: LinearV1Weights,
 }
 
 impl<'a> Spec<'a> {

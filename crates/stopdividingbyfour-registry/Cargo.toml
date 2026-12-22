@@ -27,9 +27,11 @@ runtime = "runtime:nostd"
 default = ["std"]
 # Off for `no_std` targets, which still need `alloc`.
 std = ["thiserror/std"]
-catalog = ["std", "dep:sha2", "dep:serde", "dep:strum", "dep:toml"]
+wire = ["std", "dep:sha2", "dep:serde", "dep:serde_json"]
+catalog = ["wire", "dep:strum", "dep:toml"]
 
 [dependencies]
+serde_json = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 strum = { workspace = true, optional = true }

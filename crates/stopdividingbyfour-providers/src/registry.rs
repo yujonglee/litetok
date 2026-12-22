@@ -1,8 +1,10 @@
-use serde_json::Value;
-use stopdividingbyfour_runtime::CustomModel;
+use std::sync::Arc;
+use stopdividingbyfour_runtime::{snapshot::BoundSnapshot, Model};
 
-use crate::definition::{parse_model, FieldCase};
 use crate::{Error, Result};
+
+/// Upper bound for a decoded registry response in bytes.
+pub const MAX_REGISTRY_BYTES: usize = stopdividingbyfour_runtime::snapshot::MAX_BYTES;
 
 /// A result of an [`HttpClient`].
 type HttpResult = std::result::Result<String, Box<dyn std::error::Error + Send + Sync>>;
@@ -15,52 +17,32 @@ pub const OFFLINE_VARIABLE: &str = "STOPDIVIDINGBYFOUR_OFFLINE";
 /// Where `apps/registry` serves the model data of this repository's main branch.
 pub const REGISTRY_URL: &str = "https://registry.stopdividingbyfour.com/v1";
 
-/// Model data newer than the data compiled in, for an [`Estimator`](crate::Estimator).
-///
-/// ```
-/// use stopdividingbyfour_providers::{Estimator, Registry};
-///
-/// # let json = r#"{"version": 1, "models": []}"#;
-/// let registry = Registry::from_json(json)?;
-/// let estimator = Estimator::builder().registry(registry).build()?;
-/// assert_eq!(estimator.registry_version(), Some(1));
-/// # Ok::<(), Box<dyn std::error::Error>>(())
-/// ```
+/// A complete, immutable catalog generation. Use `model` for individual
+/// counters or pass a clone to [`crate::EstimatorBuilder::registry`].
 #[derive(Clone, Debug)]
 pub struct Registry {
-    pub(crate) version: u32,
-    pub(crate) models: Vec<CustomModel>,
-    json: String,
+    snapshot: Arc<BoundSnapshot>,
+    json: Arc<str>,
 }
 
 impl Registry {
-    /// Reads a file served under [`REGISTRY_URL`]. Models this release cannot estimate are left
-    /// out, such as one whose base it does not have.
+    /// Decode, validate all references and bind to locally available engines.
     pub fn from_json(json: &str) -> Result<Self> {
-        let file: Value =
-            serde_json::from_str(json).map_err(|error| Error::Registry(error.to_string()))?;
-        let version = file["version"].as_u64().and_then(|v| u32::try_from(v).ok());
-        let (Some(version @ 1..), Some(given)) = (version, file["models"].as_array()) else {
-            let reason = "expected a version and a list of models";
-            return Err(Error::Registry(reason.to_string()));
-        };
-        let mut models: Vec<CustomModel> = Vec::new();
-        for model in given {
-            let Ok(model) = parse_model(model, "model", FieldCase::Snake, &[]) else {
-                continue;
-            };
-            // The built-in model is the same, and may be calibrated.
-            let base = model.base();
-            let unchanged = base.id.as_str() == model.id() && *base.framing == model.framing;
-            if !unchanged && models.iter().all(|other| other.id() != model.id()) {
-                models.push(model);
-            }
-        }
+        let snapshot = BoundSnapshot::from_json(json).map_err(Error::Registry)?;
         Ok(Self {
-            version,
-            models,
-            json: json.to_string(),
+            snapshot: Arc::new(snapshot),
+            json: json.into(),
         })
+    }
+
+    /// Lookup is local and never downloads a tokenizer.
+    pub fn model(&self, id: &str) -> Option<Model> {
+        self.snapshot.model(id)
+    }
+
+    /// Explicit IDs. Prefix rules can resolve additional names.
+    pub fn ids(&self) -> impl Iterator<Item = &str> {
+        self.snapshot.ids()
     }
 
     /// Starts a download, to choose where it comes from, which version, and the HTTP client.
@@ -82,12 +64,7 @@ impl Registry {
 
     /// The version of the data. It goes up with every change.
     pub fn version(&self) -> u32 {
-        self.version
-    }
-
-    /// The models it adds, or uses in place of built-in ones.
-    pub fn models(&self) -> &[CustomModel] {
-        &self.models
+        self.snapshot.version()
     }
 }
 
@@ -112,7 +89,11 @@ where
 impl HttpClient for ureq::Agent {
     fn get(&self, url: &str) -> HttpResult {
         let mut response = ureq::Agent::get(self, url).call()?;
-        Ok(response.body_mut().read_to_string()?)
+        Ok(response
+            .body_mut()
+            .with_config()
+            .limit(MAX_REGISTRY_BYTES as u64)
+            .read_to_string()?)
     }
 }
 
@@ -121,13 +102,8 @@ impl HttpClient for ureq::Agent {
 /// ```
 /// use stopdividingbyfour_providers::Registry;
 ///
-/// # fn my_get(_: &str) -> Result<String, std::io::Error> {
-/// #     Ok(r#"{"version": 3, "models": []}"#.to_string())
-/// # }
 /// let request = Registry::request().url("https://models.internal/v1").version(3);
 /// assert_eq!(request.target()?, "https://models.internal/v1/3.json");
-/// let registry = request.fetch_with(&my_get)?;
-/// assert_eq!(registry.version(), 3);
 /// # Ok::<(), stopdividingbyfour_providers::Error>(())
 /// ```
 #[derive(Clone, Debug, Default)]
@@ -176,9 +152,9 @@ impl RegistryRequest {
     pub fn read(&self, json: &str) -> Result<Registry> {
         let registry = Registry::from_json(json)?;
         match self.version {
-            Some(version) if version != registry.version => Err(Error::Registry(format!(
+            Some(version) if version != registry.version() => Err(Error::Registry(format!(
                 "expected version {version}, not {}",
-                registry.version
+                registry.version()
             ))),
             _ => Ok(registry),
         }

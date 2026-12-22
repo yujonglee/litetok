@@ -1,21 +1,44 @@
 # Registry
 
-Serves the request models of `crates/stopdividingbyfour-registry` to `Estimator.fetch` in released SDKs, at `https://registry.stopdividingbyfour.com`.
+The SDK fetches a complete catalog from `https://registry.stopdividingbyfour.com/v1/latest.json`.
+Pin the data revision with `/v1/<version>.json`. Each estimator keeps its own generation, so a
+second fetch can update counts while existing handles finish with the original data.
 
-| File                 | Contents                         |
-| -------------------- | -------------------------------- |
-| `/v1/latest.json`    | the newest version               |
-| `/v1/<version>.json` | one version, which never changes |
+## What to version
 
-After changing a model ID or `[source.framing]`, write a new version and commit it. The tests fail until you do.
+- **Data revision** (`version`). Increment for compatible edits to model IDs, prefixes, tokenizer assignments, exact checkpoint pins, weights, target framing, provider metadata or media parameters. Each numbered file is immutable.
+- **Wire schema** (`schema_major`). The only current schema is **1** at `/v1`. A breaking format needs a new major, a separate URL namespace and readers for that major. Keep previous pins available. Readers reject unknown fields, incompatible required rules and invalid references atomically.
+- **SDK behavior**. The SDK implements `linear-v1`, `provider-events-v1` and `media-v1`. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support. Publish data only to readers that understand the required contracts.
+
+## How the data binds
+
+The Rust build validates the training artifacts and generates both the bundled tables and
+the wire snapshot. Each learned assignment references one fit. A raw fit can be reused
+across tokenizers with matching corpus count digests. A single-user fit fixes its training
+model, source digest and original frame for one nonempty user message at default settings.
+Edit the target frame separately. The runtime subtracts the original message and reply
+overhead before applying the target, and checks both frames when reporting calibration.
+
+`bits` holds the 23 finite binary32 coefficients as unsigned integers in SDK feature order.
+`coefficients_sha256` covers their 92 little-endian bytes. The SDK multiplies and accumulates
+in order in f32 and widens before rounding half up. Empty raw input counts as zero.
+Nonempty counts are clamped to 1 through 2,147,483,647, with the same upper limit in input bytes.
+
+Text, image and audio resolve independently, first by exact ID and then by longest eligible
+prefix. Estimators resolve custom models first, then fetched models and finally bundled models
+on a lookup miss. A disabled assignment masks a broader rule and stops fallback. Models can have media, exact or provider
+metadata alone. The host chooses network destinations and supplies any external checkpoint
+bytes for digest verification. Exact counting requires an available local encoder.
+
+## Publish a revision
+
+Regenerate after changing the catalog and commit the new pin and latest file together.
+The task reuses the last pin when the data matches. CI compares the files with the Rust
+projection. A push to main deploys the Worker.
 
 ```sh
 mise exec -- pnpm nx run @stopdividingbyfour/registry-worker:snapshot
 ```
-
-A push to main deploys it.
-
-Released SDKs read these files, so `v1` can only change in ways they accept: new versions, new models, and new framing fields. They skip a model with a field they do not know. Serve anything else as `v2` and keep `v1` up.
 
 ## Rate limiting
 

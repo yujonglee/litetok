@@ -90,7 +90,10 @@ pub fn evaluate(
             .request_model()
             .expect("SingleUserCounts entry has a request model"),
         family: entry.family,
-        weights,
+        source_sha256: entry.source.sha256(),
+        trained: entry.trained_frame().unwrap(),
+        weights: stopdividingbyfour_core::LinearV1Weights::new(weights)
+            .expect("finite coefficients"),
     };
     Ok(score(&spec, &label(entry, pin, corpus)?["test"]))
 }
@@ -113,7 +116,12 @@ pub fn train<'a>(entry: &'a Entry, pin: &str, corpus: &'a Corpus) -> Result<Targ
     let spec = SingleUserEstimator {
         id: model,
         family: entry.family,
-        weights: std::array::from_fn(|i| coeffs[i] as f32),
+        source_sha256: entry.source.sha256(),
+        trained: entry.trained_frame().unwrap(),
+        weights: stopdividingbyfour_core::LinearV1Weights::new(std::array::from_fn(|i| {
+            coeffs[i] as f32
+        }))
+        .expect("finite coefficients"),
     };
     let evaluate = |split: &str| score(&spec, &splits[split]);
     let test = evaluate("test");
@@ -141,9 +149,9 @@ pub fn train<'a>(entry: &'a Entry, pin: &str, corpus: &'a Corpus) -> Result<Targ
             passed: true,
         },
     });
-    Ok(TargetOutcome::Passed(ArtifactBundle {
+    Ok(TargetOutcome::Passed(Box::new(ArtifactBundle {
         id,
         source: &entry.source,
         artifact: TrainedArtifact::Request { spec, report },
-    }))
+    })))
 }

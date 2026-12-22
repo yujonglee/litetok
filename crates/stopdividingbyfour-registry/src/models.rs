@@ -44,7 +44,7 @@ pub struct CatalogEntry {
     pub kind: String,
     pub estimator: Option<EstimatorPolicy>,
     /// The whole tokenizer is pinned, not only its ranks or vocabulary.
-    complete: bool,
+    pub(crate) complete: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -177,7 +177,6 @@ pub struct ModelCatalog {
     config_rules: BTreeMap<(String, usize), String>,
     probes: Probes,
     raw_counts: BTreeMap<String, String>,
-    training_framings: BTreeMap<String, Framing>,
     fingerprints: BTreeMap<String, Fingerprint>,
     models: BTreeMap<String, ModelTarget>,
     prefixes: BTreeMap<String, ModelTarget>,
@@ -470,7 +469,6 @@ impl ModelCatalog {
         }
         catalog.raw_counts = lock.raw_counts;
         catalog.probes = lock.probes;
-        catalog.training_framings.clone_from(&catalog.framings);
         let declarations = root.join("sources.toml");
         if declarations.try_exists().map_err(|source| Error::Io {
             path: declarations.clone(),
@@ -825,11 +823,6 @@ impl ModelCatalog {
         Ok(())
     }
 
-    /// The baseline included in the training labels, before deployment overrides.
-    pub fn training_framing(&self, model: &str) -> Option<Framing> {
-        self.training_framings.get(model).copied()
-    }
-
     fn validate_reuse(&self) -> Result<()> {
         for entry in self.entries() {
             let Some(policy) = entry
@@ -1026,6 +1019,27 @@ impl ModelCatalog {
         })
     }
 
+    pub(crate) fn raw_counts_digest(&self, id: &str) -> Option<String> {
+        let key = match self.get(id)?.label_source.as_ref()? {
+            LabelSource::Tiktoken { encoding } => encoding,
+            LabelSource::HuggingFace { sha256, .. } => sha256,
+            _ => return None,
+        };
+        self.raw_counts.get(key).cloned()
+    }
+
+    pub(crate) fn prefix_reason(&self, prefix: &str) -> MatchReason {
+        self.prefixes[prefix].reason
+    }
+
+    pub(crate) fn prefix_sources(&self, prefix: &str) -> &[LabelSource] {
+        let target = &self.prefixes[prefix];
+        target
+            .checkpoints
+            .as_deref()
+            .unwrap_or(&self.entries[&target.tokenizer].default_sources)
+    }
+
     /// A prefix can select a different encoding from an exact ID of the same name.
     pub fn prefix_allows_exact(&self, prefix: &str) -> bool {
         self.prefixes.get(prefix).is_some_and(|target| {
@@ -1116,7 +1130,8 @@ sha256 = "{}"
     fn shadowing_training_ids_preserves_pins_and_framing() {
         let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
         let model = "claude-sonnet-5-5";
-        let baseline = catalog.framing(model).unwrap();
+        let registry = crate::Registry::read(crate::Registry::bundled_dir()).unwrap();
+        let baseline = registry.get(model).unwrap().trained_frame().unwrap();
         let file = tempfile::NamedTempFile::new().unwrap();
         fs::write(
             file.path(),
@@ -1129,10 +1144,8 @@ tokenizer="cl100k_base"
         .unwrap();
         let catalog = catalog.with_sources(file.path()).unwrap();
         assert_eq!(catalog.framing(model), None);
-        assert_eq!(catalog.training_framing(model), Some(baseline));
-        catalog
-            .validate_estimators(&crate::Registry::read(crate::Registry::bundled_dir()).unwrap())
-            .unwrap();
+        assert_eq!((baseline.0.per_message, baseline.0.reply), (2, 6));
+        catalog.validate_estimators(&registry).unwrap();
     }
 
     #[test]

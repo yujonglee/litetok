@@ -2686,11 +2686,21 @@ version = "0.0.1"
 dependencies = [
  "rstest",
  "serde",
+ "serde_json",
  "sha2",
  "strum",
  "tempfile",
  "thiserror",
  "toml",
+]
+
+[[package]]
+name = "stopdividingbyfour-registry-wasm"
+version = "0.0.1"
+dependencies = [
+ "serde_json",
+ "stopdividingbyfour-providers",
+ "stopdividingbyfour-runtime",
 ]
 
 [[package]]

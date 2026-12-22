@@ -9,7 +9,7 @@ use crate::{
     dataset::Corpus,
     error::{Error, Result},
     eval::{Evaluation, GateReport, Metrics, MAX_TEST_MAPE},
-    files, fit,
+    fit,
     requests::RequestReport,
     workspace::Workspace,
 };
@@ -58,7 +58,7 @@ pub struct ArtifactBundle<'a> {
 }
 
 pub enum TargetOutcome<'a> {
-    Passed(ArtifactBundle<'a>),
+    Passed(Box<ArtifactBundle<'a>>),
     FailedGate,
     Ineligible,
 }
@@ -112,7 +112,10 @@ impl<'a> Trainer<'a> {
         let coeffs = fit::fit_weighted(&xs, &ys, &importance);
         let spec = Spec {
             id: EstimatorId::new(id.as_str()).unwrap(),
-            weights: std::array::from_fn(|j| coeffs[j] as f32),
+            weights: stopdividingbyfour_core::LinearV1Weights::new(std::array::from_fn(|j| {
+                coeffs[j] as f32
+            }))
+            .expect("finite coefficients"),
         };
         let scores = Evaluation::measure(&spec, &labels);
         scores.print(id.as_str());
@@ -142,11 +145,11 @@ impl<'a> Trainer<'a> {
             legacy_short: scores.legacy_short,
             legacy_long: scores.legacy_long,
         });
-        Ok(TargetOutcome::Passed(ArtifactBundle {
+        Ok(TargetOutcome::Passed(Box::new(ArtifactBundle {
             id,
             source: &entry.source,
             artifact: TrainedArtifact::Tokenizer { spec, report },
-        }))
+        })))
     }
 }
 
@@ -163,7 +166,15 @@ fn importance(domain: &str) -> f64 {
 /// Scores the installed weights on the test split without changing them.
 pub fn evaluate(entry: &Entry, workspace: &Workspace, corpus: &Corpus) -> Result<()> {
     let id = entry.id();
-    let weights = files::read_weights(&entry.model_path())?;
+    let weights = entry
+        .read_weights(
+            stopdividingbyfour_core::LinearV1Weights::CONTRACT,
+            &stopdividingbyfour_core::FEATURE_NAMES,
+        )
+        .map_err(|message| Error::ModelFile {
+            path: entry.model_path(),
+            message,
+        })?;
     if let Source::SingleUserCounts { sha256, .. } = &entry.source {
         let test = crate::requests::evaluate(entry, sha256, corpus, weights)?;
         eprintln!(
@@ -175,7 +186,8 @@ pub fn evaluate(entry: &Entry, workspace: &Workspace, corpus: &Corpus) -> Result
     }
     let spec = Spec {
         id: EstimatorId::new(id.as_str()).unwrap(),
-        weights,
+        weights: stopdividingbyfour_core::LinearV1Weights::new(weights)
+            .expect("finite coefficients"),
     };
     Evaluation::measure(&spec, &workspace.label(entry, corpus)?).print(id.as_str());
     Ok(())

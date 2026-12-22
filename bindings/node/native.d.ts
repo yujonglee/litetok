@@ -27,6 +27,8 @@ export declare class AudioCounter {
 export declare class Estimator {
   /** A custom model takes precedence over a built-in one with the same ID. */
   constructor(options?: { models?: ReadonlyArray<CustomModel> })
+  /** Estimate raw text using this generation's model mapping. */
+  countEstimate(model: string, text: Utf8Text): number
   /** The version of the registry, or `null` when only the built-in data is in use. */
   get registryVersion(): number | null
   /** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
