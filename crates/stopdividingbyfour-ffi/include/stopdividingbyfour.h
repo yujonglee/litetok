@@ -68,13 +68,17 @@ enum StopDividingByFourStatus
    */
   STOP_DIVIDING_BY_FOUR_STATUS_INVALID_DIMENSIONS = -12,
   /**
-   * Image header bytes were unrecognized, truncated, or malformed.
+   * Image header bytes were unrecognized or malformed.
    */
   STOP_DIVIDING_BY_FOUR_STATUS_INVALID_IMAGE = -13,
   /**
    * Image detail value was not recognized.
    */
   STOP_DIVIDING_BY_FOUR_STATUS_INVALID_DETAIL = -14,
+  /**
+   * Image header bytes ended before the dimensions.
+   */
+  STOP_DIVIDING_BY_FOUR_STATUS_TRUNCATED_IMAGE = -15,
 };
 #ifndef __cplusplus
 #if __STDC_VERSION__ >= 202311L

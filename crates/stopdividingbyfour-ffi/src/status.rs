@@ -1,6 +1,6 @@
 use core::ffi::c_char;
 
-use stopdividingbyfour_runtime::binding;
+use stopdividingbyfour_runtime::binding::{self, ErrorKind};
 
 /// Status code returned by fallible `stopdividingbyfour_*` C ABI functions.
 #[repr(i32)]
@@ -32,50 +32,39 @@ pub enum StopDividingByFourStatus {
     UnsupportedModality = -11,
     /// Image width or height was zero.
     InvalidDimensions = -12,
-    /// Image header bytes were unrecognized, truncated, or malformed.
+    /// Image header bytes were unrecognized or malformed.
     InvalidImage = -13,
     /// Image detail value was not recognized.
     InvalidDetail = -14,
+    /// Image header bytes ended before the dimensions.
+    TruncatedImage = -15,
 }
 
 #[inline]
 pub(crate) fn map_error(err: binding::Error) -> StopDividingByFourStatus {
-    match err {
-        binding::Error::Runtime(stopdividingbyfour_runtime::Error::UnknownTokenizer { .. }) => {
+    status_for(err.kind())
+}
+
+fn status_for(kind: ErrorKind) -> StopDividingByFourStatus {
+    match kind {
+        ErrorKind::UnknownTokenizer | ErrorKind::UnsupportedTokenizer => {
             StopDividingByFourStatus::UnknownTokenizer
         }
-        binding::Error::Runtime(stopdividingbyfour_runtime::Error::UnknownModel { .. }) => {
-            StopDividingByFourStatus::UnknownModel
-        }
-        binding::Error::Runtime(stopdividingbyfour_runtime::Error::UnknownImageSpec { .. }) => {
-            StopDividingByFourStatus::UnknownImageSpec
-        }
-        binding::Error::Runtime(stopdividingbyfour_runtime::Error::UnknownAudioSpec { .. }) => {
-            StopDividingByFourStatus::UnknownAudioSpec
-        }
-        binding::Error::Runtime(stopdividingbyfour_runtime::Error::UnsupportedModality {
-            ..
-        }) => StopDividingByFourStatus::UnsupportedModality,
-        binding::Error::Runtime(stopdividingbyfour_runtime::Error::InvalidDimensions {
-            ..
-        }) => StopDividingByFourStatus::InvalidDimensions,
-        #[cfg(feature = "sniff")]
-        binding::Error::Runtime(stopdividingbyfour_runtime::Error::Sniff(_)) => {
-            StopDividingByFourStatus::InvalidImage
-        }
-        // `stopdividingbyfour-runtime`'s `exact` feature can be unified on by another workspace crate even
-        // when `stopdividingbyfour-ffi`'s `exact` feature is off.
-        #[allow(unreachable_patterns)]
-        binding::Error::Runtime(_) => StopDividingByFourStatus::ExactUnavailable,
-        binding::Error::TextTooLong => StopDividingByFourStatus::TextTooLong,
-        binding::Error::UnknownModel(_) => StopDividingByFourStatus::UnknownModel,
-        binding::Error::EmptyMessage => StopDividingByFourStatus::EmptyMessage,
-        binding::Error::InvalidUtf8 => StopDividingByFourStatus::InvalidUtf8,
-        binding::Error::InvalidImageDetail(_) => StopDividingByFourStatus::InvalidDetail,
-        // Only the `f64` conversions, which this ABI does not use, report these.
-        binding::Error::InvalidImageSide | binding::Error::InvalidDuration => {
+        ErrorKind::UnknownImageSpec => StopDividingByFourStatus::UnknownImageSpec,
+        ErrorKind::UnknownAudioSpec => StopDividingByFourStatus::UnknownAudioSpec,
+        ErrorKind::UnknownModel => StopDividingByFourStatus::UnknownModel,
+        ErrorKind::UnsupportedModality => StopDividingByFourStatus::UnsupportedModality,
+        // This ABI takes durations as `uint64_t`, so none is invalid.
+        ErrorKind::InvalidDimensions | ErrorKind::InvalidDuration => {
             StopDividingByFourStatus::InvalidDimensions
         }
+        ErrorKind::InvalidDetail => StopDividingByFourStatus::InvalidDetail,
+        ErrorKind::ExactUnavailable => StopDividingByFourStatus::ExactUnavailable,
+        ErrorKind::InvalidImage => StopDividingByFourStatus::InvalidImage,
+        ErrorKind::TruncatedImage => StopDividingByFourStatus::TruncatedImage,
+        ErrorKind::TextTooLong => StopDividingByFourStatus::TextTooLong,
+        ErrorKind::EmptyMessage => StopDividingByFourStatus::EmptyMessage,
+        ErrorKind::InvalidUtf8 => StopDividingByFourStatus::InvalidUtf8,
     }
 }
 
@@ -116,6 +105,7 @@ pub extern "C" fn stopdividingbyfour_status_message(
         StopDividingByFourStatus::InvalidDimensions => c"image dimensions must be positive",
         StopDividingByFourStatus::InvalidImage => c"invalid or unsupported image header",
         StopDividingByFourStatus::InvalidDetail => c"invalid image detail",
+        StopDividingByFourStatus::TruncatedImage => c"image header is truncated",
     };
     msg.as_ptr()
 }

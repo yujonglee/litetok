@@ -14,17 +14,6 @@ const FastBuffer =
   typeof globalThis.Buffer.prototype?.utf8Write === 'function'
     ? globalThis.Buffer
     : null
-// What the module returns in place of a count.
-const TOO_LONG = -1
-const EMPTY = -2
-const INVALID_DIMENSIONS = -4
-const INVALID_DETAIL = -5
-const INVALID_IMAGE = -6
-const TRUNCATED = -7
-const TEXT_UNCOMPILED = -8
-const INVALID_DURATION = -9
-const SEEK = -10
-const FORMATS = ['png', 'jpeg', 'webp', 'gif']
 
 function invalid(message) {
   return Object.assign(new Error(message), { code: 'InvalidArg' })
@@ -41,16 +30,6 @@ function number(value) {
   return value
 }
 
-function parseDetailCode(detail) {
-  if (detail === undefined || detail === null) return 0
-  if (typeof detail !== 'string')
-    throw invalid(`invalid image detail ${debug(String(detail))}; expected "auto", "low", or "high"`)
-  if (detail === 'auto') return 0
-  if (detail === 'low') return 1
-  if (detail === 'high') return 2
-  throw invalid(`invalid image detail ${debug(detail)}; expected "auto", "low", or "high"`)
-}
-
 // A name as Rust's `{:?}` prints it, so messages match the addon's. Rust also escapes
 // characters Unicode has not assigned or does not print; those are left as they are here.
 function debug(name) {
@@ -64,15 +43,29 @@ function debug(name) {
   return `"${out}"`
 }
 
-function checked(n) {
-  if (n >= 0) return n
-  if (n === TOO_LONG) throw invalid('text is longer than the estimator accepts')
-  if (n === EMPTY) throw invalid('expected a nonempty user message')
-  if (n === INVALID_DIMENSIONS) throw invalid('image dimensions must be integers between 1 and 4294967295')
-  if (n === INVALID_DURATION) throw invalid('durationMs must be an integer between 0 and 9007199254740991')
-  if (n === INVALID_DETAIL) throw invalid('invalid image detail; expected "auto", "low", or "high"')
-  if (n === INVALID_IMAGE || n === TRUNCATED) throw invalid('invalid or unsupported image header')
-  return n
+// What the module returns in place of a count, as the module itself lists it.
+class Statuses {
+  #codes = new Map()
+  #messages = new Map()
+
+  constructor(lines) {
+    for (const line of lines) {
+      const [, code, name, message] = /^(\S+) (\S+) (.*)$/.exec(line)
+      this.#codes.set(name, Number(code))
+      this.#messages.set(Number(code), message)
+    }
+  }
+
+  code(name) {
+    const code = this.#codes.get(name)
+    if (code === undefined) throw new Error(`the module has no status ${name}`)
+    return code
+  }
+
+  checked(n) {
+    if (n >= 0) return n
+    throw invalid(this.#messages.get(n) || `unexpected status ${n}`)
+  }
 }
 
 // Encodes a short BMP string directly into `dst` as UTF-8, returning the byte count, or `-1`
@@ -106,7 +99,11 @@ class Arena {
   #wasm
   #encoder
   #stateSize
+  #statuses
+  #seek
+  #formats
   #sniffWindow
+  #sniffResult
   #head
   #slot = 0
   #size = 0
@@ -122,8 +119,21 @@ class Arena {
     this.#encoder = encoder
     this.#stateSize = wasm.prefix_size()
     this.#sniffWindow = wasm.sniff_window()
-    // Reserve 16 extra bytes before textPtr for 2×u32 out-params (e.g. imageDimensions).
-    this.#head = ((this.#stateSize + 15) & ~15) + 16
+    // Where `#u32View` holds the module's `SniffResult`: width, height, next offset.
+    this.#sniffResult = wasm.sniff_result() >>> 2
+    this.#head = (this.#stateSize + 15) & ~15
+    const decoder = new TextDecoder()
+    this.#statuses = new Statuses(this.readLines(wasm.statuses, decoder))
+    this.#seek = this.#statuses.code('Seek')
+    this.#formats = this.readLines(wasm.image_formats, decoder)
+  }
+
+  status(name) {
+    return this.#statuses.code(name)
+  }
+
+  checked(n) {
+    return this.#statuses.checked(n)
   }
 
   #refreshViews() {
@@ -235,12 +245,12 @@ class Arena {
 
   countEstimate(tokenizerIndex, text) {
     const len = this.writeText(text)
-    return checked(this.#wasm.count_estimate(tokenizerIndex, this.#textPtr, len))
+    return this.checked(this.#wasm.count_estimate(tokenizerIndex, this.#textPtr, len))
   }
 
   estimateSingleUser(modelIndex, text) {
     const len = this.writeText(text)
-    return checked(this.#wasm.estimate_single_user(modelIndex, this.#textPtr, len))
+    return this.checked(this.#wasm.estimate_single_user(modelIndex, this.#textPtr, len))
   }
 
   resolveModel(fn, model) {
@@ -251,28 +261,22 @@ class Arena {
   imageDimensions(bytes) {
     if (!(bytes instanceof Uint8Array)) throw new TypeError('expected a Uint8Array')
     this.#ensureSlot()
-    let offset = 0
+    let next = 0
     let code
-    let outWord
     do {
+      const offset = next
       const len = this.writeText(bytes.subarray(offset, offset + this.#sniffWindow))
-      const outPtr = this.#textPtr - 16
-      outWord = outPtr >>> 2
-      code = this.#wasm.sniff_image(offset, this.#textPtr, len, outPtr, outPtr + 4)
-      offset = this.#u32View[outWord]
-    } while (code === SEEK)
-    const formatIndex = checked(code)
-    return {
-      width: this.#u32View[outWord],
-      height: this.#u32View[outWord + 1],
-      format: FORMATS[formatIndex],
-    }
+      code = this.#wasm.sniff_image(offset, this.#textPtr, len)
+      next = this.#u32View[this.#sniffResult + 2]
+    } while (code === this.#seek)
+    const format = this.#formats[this.checked(code)]
+    return { width: this.#u32View[this.#sniffResult], height: this.#u32View[this.#sniffResult + 1], format }
   }
 
   appendPrefix(prefix, suffix) {
     const len = this.writeText(suffix)
     this.activate(prefix)
-    checked(this.#wasm.prefix_append(this.#slot, this.#textPtr, len))
+    this.checked(this.#wasm.prefix_append(this.#slot, this.#textPtr, len))
   }
 
   estimatePrefix(prefix) {
@@ -306,6 +310,17 @@ export function create(instance) {
   const imgSpecIndex = new Map(imgSpecs.map((name, i) => [name, i]))
   const audSpecs = arena.readLines(wasm.audio_specs, decoder)
   const audSpecIndex = new Map(audSpecs.map((name, i) => [name, i]))
+
+  const detailIndex = new Map(arena.readLines(wasm.image_details, decoder).map((name, i) => [name, i]))
+  const textUncompiled = arena.status('TextUncompiled')
+
+  function detailCode(detail) {
+    const code = detailIndex.get(detail ?? 'auto')
+    if (code === undefined) {
+      throw invalid(`invalid image detail ${debug(String(detail))}; expected "auto", "low", or "high"`)
+    }
+    return code
+  }
 
   class PrefixEstimate {
     constructor(given, state) {
@@ -410,8 +425,8 @@ export function create(instance) {
     }
 
     count(width, height, detail) {
-      const code = parseDetailCode(detail)
-      return checked(wasm.count_image(this.#index, number(width), number(height), code))
+      const code = detailCode(detail)
+      return arena.checked(wasm.count_image(this.#index, number(width), number(height), code))
     }
 
     countBytes(bytes, detail) {
@@ -453,7 +468,7 @@ export function create(instance) {
     }
 
     count(durationMs) {
-      return checked(wasm.count_audio(this.#index, number(durationMs)))
+      return arena.checked(wasm.count_audio(this.#index, number(durationMs)))
     }
   }
 
@@ -468,7 +483,7 @@ export function create(instance) {
       const textIdx = arena.resolveModel(wasm.text_tokenizer_for_model, modelId)
       const imageIdx = arena.resolveModel(wasm.image_spec_for_model, modelId)
       const audioIdx = arena.resolveModel(wasm.audio_spec_for_model, modelId)
-      if (textIdx < 0 && textIdx !== TEXT_UNCOMPILED && imageIdx < 0 && audioIdx < 0) {
+      if (textIdx < 0 && textIdx !== textUncompiled && imageIdx < 0 && audioIdx < 0) {
         throw invalid(`unknown model ${debug(modelId)}`)
       }
       this.#id = modelId

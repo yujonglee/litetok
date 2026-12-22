@@ -38,7 +38,8 @@ fn status_messages_are_nonempty(
         StopDividingByFourStatus::UnsupportedModality,
         StopDividingByFourStatus::InvalidDimensions,
         StopDividingByFourStatus::InvalidImage,
-        StopDividingByFourStatus::InvalidDetail
+        StopDividingByFourStatus::InvalidDetail,
+        StopDividingByFourStatus::TruncatedImage
     )]
     status: StopDividingByFourStatus,
 ) {
@@ -396,4 +397,18 @@ fn image_audio_and_sniff_ffi() {
         );
         assert_eq!((w, h), (640, 480));
     }
+}
+
+#[cfg(feature = "sniff")]
+#[rstest]
+#[case::complete(b"GIF89a\x03\0\x02\0", StopDividingByFourStatus::Ok)]
+#[case::truncated(b"GIF89a\x03\0", StopDividingByFourStatus::TruncatedImage)]
+#[case::unknown(b"nope", StopDividingByFourStatus::InvalidImage)]
+#[case::zero_width(b"GIF89a\0\0\x02\0", StopDividingByFourStatus::InvalidImage)]
+fn image_header_status(#[case] file: &[u8], #[case] expected: StopDividingByFourStatus) {
+    let (mut width, mut height) = (0, 0);
+    let status = unsafe {
+        stopdividingbyfour_image_dimensions(file.as_ptr(), file.len(), &mut width, &mut height)
+    };
+    assert_eq!(status, expected);
 }
