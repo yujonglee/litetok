@@ -181,10 +181,7 @@ fn measure_reuse(lock: &mut SourceLock, catalog: &ModelCatalog, cache: &Path) ->
     let weights = Registry::read(Registry::bundled_dir())?;
     let references = references(&corpus)?;
     let mut measured = BTreeMap::new();
-    for artifact in &lock.artifact {
-        let Some(entry) = catalog.get(&artifact.tokenizer) else {
-            continue;
-        };
+    for (sha, entry, pins) in catalog.tokenizer_files() {
         let Some(id) = catalog.estimator(entry.id()) else {
             continue;
         };
@@ -207,30 +204,35 @@ fn measure_reuse(lock: &mut SourceLock, catalog: &ModelCatalog, cache: &Path) ->
             _ => source.sha256(),
         };
         measured.insert(key.to_owned(), digest.clone());
-        if artifact.sha256 != key && lock.raw_counts.get(&artifact.sha256) != Some(&digest) {
-            let urls = artifact
-                .checkpoints
+        if sha != key && lock.raw_counts.get(sha) != Some(&digest) {
+            let urls = pins
                 .iter()
-                .map(|(repo, rev)| {
-                    format!("https://huggingface.co/{repo}/resolve/{rev}/tokenizer.json")
+                .filter_map(|pin| match pin {
+                    LabelSource::HuggingFace {
+                        repo,
+                        revision,
+                        file,
+                        ..
+                    } => Some(format!(
+                        "https://huggingface.co/{repo}/resolve/{revision}/{file}"
+                    )),
+                    _ => None,
                 })
                 .collect::<Vec<_>>();
-            let bytes =
-                stopdividingbyfour_tokenizers::fetch_from_mirrors(cache, &urls, &artifact.sha256)?;
-            let tokenizer = labels::raw_tokenizer(&artifact.tokenizer, &bytes)?;
+            let bytes = stopdividingbyfour_tokenizers::fetch_from_mirrors(cache, &urls, sha)?;
+            let tokenizer = labels::raw_tokenizer(entry.id().as_str(), &bytes)?;
             let counts = raw_counts(&corpus, &HuggingFace(tokenizer))?;
             if counts
                 .iter()
                 .any(|(split, counts)| reference.counts.get(*split) != Some(counts))
             {
                 return Err(Error::Discovery(format!(
-                    "{}: counts disagree with {id}",
-                    artifact.sha256
+                    "{sha}: counts disagree with {id}"
                 )));
             }
-            println!("verified {} against {id}", artifact.sha256);
+            println!("verified {sha} against {id}");
         }
-        measured.insert(artifact.sha256.clone(), digest);
+        measured.insert(sha.to_owned(), digest);
     }
     lock.raw_counts = measured;
     Ok(())
@@ -320,7 +322,9 @@ fn update(
         artifact.checkpoints.insert(repo.to_owned(), revision);
     }
     lock.artifact.sort_by(|a, b| a.sha256.cmp(&b.sha256));
-    measure_reuse(&mut lock, &catalog, &cache)?;
+    // Resolve new pins together with inline sources before comparing their bytes.
+    let merged = ModelCatalog::for_measurement(root, lock.clone())?;
+    measure_reuse(&mut lock, &merged, &cache)?;
     let content = toml::to_string(&lock)?;
     ModelCatalog::from_lock(root, lock)?.validate_estimators(
         &stopdividingbyfour_registry::Registry::read(
@@ -434,6 +438,42 @@ models = ["google/byt5-small"]
         .unwrap_err();
         assert!(err.to_string().contains("without a tokenizer.json pin"));
         assert!(!root.join(LOCK).exists());
+    }
+
+    #[test]
+    fn inline_pins_keep_their_full_corpus_evidence() {
+        let bundled = ModelCatalog::bundled_dir();
+        let mut lock = SourceLock::read(bundled).unwrap();
+        let file = lock
+            .artifact
+            .iter()
+            .find(|a| a.tokenizer == "cl100k_base")
+            .unwrap();
+        let sha = file.sha256.clone();
+        let expected = lock.raw_counts[&sha].clone();
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("bpe")).unwrap();
+        let family = "bpe/cl100k_base.toml";
+        let mut manifest = fs::read_to_string(bundled.join(family)).unwrap();
+        manifest.push_str(&format!(
+            r#"
+[[source]]
+kind = "huggingface"
+file = "custom/v2.json"
+sha256 = "{sha}"
+[source.checkpoints]
+"org/inline" = "{}"
+"#,
+            "a".repeat(40)
+        ));
+        fs::write(root.join(family), manifest).unwrap();
+        lock.artifact.clear();
+        fs::write(root.join(LOCK), toml::to_string(&lock).unwrap()).unwrap();
+        update(root, &[], |_| panic!("unexpected download")).unwrap();
+        let updated = SourceLock::read(root).unwrap();
+        assert_eq!(updated.raw_counts[&sha], expected);
+        assert!(updated.artifact.is_empty());
     }
 
     #[test]

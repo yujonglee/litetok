@@ -165,6 +165,12 @@ pub struct CountSupport {
     pub api: Option<CountApi>,
 }
 
+#[derive(Debug)]
+struct Fingerprint {
+    tokenizer: String,
+    pins: Vec<LabelSource>,
+}
+
 #[derive(Debug, Default)]
 pub struct ModelCatalog {
     entries: BTreeMap<String, CatalogEntry>,
@@ -172,7 +178,7 @@ pub struct ModelCatalog {
     probes: Probes,
     raw_counts: BTreeMap<String, String>,
     training_framings: BTreeMap<String, Framing>,
-    fingerprints: BTreeMap<String, String>,
+    fingerprints: BTreeMap<String, Fingerprint>,
     models: BTreeMap<String, ModelTarget>,
     prefixes: BTreeMap<String, ModelTarget>,
     framings: BTreeMap<String, Framing>,
@@ -703,23 +709,6 @@ impl ModelCatalog {
                     self.framings.insert(model.clone(), framing);
                 }
             }
-            if source
-                .file
-                .as_ref()
-                .is_some_and(|file| crate::sources::tokenizer_json(file))
-            {
-                if let Some(hash) = &source.sha256 {
-                    // A mirror can serve identical bytes at a different path.
-                    // Keep the per-repository paths but require one tokenizer ID.
-                    if self
-                        .fingerprints
-                        .insert(hash.clone(), entry.name.clone())
-                        .is_some_and(|known| known != entry.name)
-                    {
-                        return Err(invalid("duplicate tokenizer fingerprint"));
-                    }
-                }
-            }
             // All checkpoints in one source pin the same bytes.
             let mut pins = Vec::new();
             for (repo, revision) in &source.checkpoints {
@@ -736,6 +725,25 @@ impl ModelCatalog {
                 });
             }
             pins.sort_by_key(|pin| Some(pin) != entry.label_source.as_ref());
+            if source
+                .file
+                .as_deref()
+                .is_some_and(crate::sources::tokenizer_json)
+            {
+                if let Some(hash) = source.sha256 {
+                    let fingerprint =
+                        self.fingerprints
+                            .entry(hash)
+                            .or_insert_with(|| Fingerprint {
+                                tokenizer: entry.name.clone(),
+                                pins: Vec::new(),
+                            });
+                    if fingerprint.tokenizer != entry.name {
+                        return Err(invalid("duplicate tokenizer fingerprint"));
+                    }
+                    fingerprint.pins.extend_from_slice(&pins);
+                }
+            }
             let pins: Arc<[LabelSource]> = pins.into();
             if single_file
                 || entry
@@ -834,8 +842,8 @@ impl ModelCatalog {
                 return Err(invalid());
             }
             let mut matched = entry.name == policy.id;
-            for (sha, tokenizer) in &self.fingerprints {
-                if *tokenizer != entry.name {
+            for (sha, file) in &self.fingerprints {
+                if file.tokenizer != entry.name {
                     continue;
                 }
                 if sha != reference
@@ -924,7 +932,18 @@ impl ModelCatalog {
     }
 
     pub fn by_fingerprint(&self, digest: &str) -> Option<&CatalogEntry> {
-        self.get(self.fingerprints.get(digest)?)
+        self.get(&self.fingerprints.get(digest)?.tokenizer)
+    }
+
+    /// Every distinct JSON tokenizer, including inline pins and mirrors hidden by aliases.
+    pub fn tokenizer_files(&self) -> impl Iterator<Item = (&str, &CatalogEntry, &[LabelSource])> {
+        self.fingerprints.iter().map(|(sha, file)| {
+            (
+                sha.as_str(),
+                &self.entries[&file.tokenizer],
+                file.pins.as_slice(),
+            )
+        })
     }
 
     pub fn resolve_text(&self, model: ModelId<'_>) -> Option<ResolvedText<'_>> {
