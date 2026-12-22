@@ -1,11 +1,15 @@
 """Run against both maturin develop and the installed release wheel."""
 
+import json
+import pathlib
 import random
 import struct
 import unittest
 from types import MappingProxyType
 
 import stopdividingbyfour
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def make_png_header(width: int, height: int) -> bytes:
@@ -136,24 +140,38 @@ class EstimateTests(unittest.TestCase):
         proxy = MappingProxyType({**chat, "messages": [MappingProxyType(chat["messages"][0])]})
         self.assertEqual(stopdividingbyfour.estimate_chat_completions(proxy), estimate)
 
-        content.append({"type": "image", "source": {"type": "url", "url": "https://example.com/a.png"}})
-        with self.assertRaisesRegex(ValueError, r"^messages\[0\]\.content\[1\]: "):
-            stopdividingbyfour.estimate_messages(messages)
-        with self.assertRaisesRegex(ValueError, "^invalid request body: "):
-            stopdividingbyfour.estimate_messages({"model": claude})
+    def test_shared_request_cases(self):
+        path = REPO_ROOT / "crates" / "stopdividingbyfour-providers" / "tests" / "requests.json"
+        cases = json.loads(path.read_text(encoding="utf-8"))
+        self.assertTrue(cases)
+        for case in cases:
+            estimate = getattr(stopdividingbyfour, "estimate_" + case["api"])
+            with self.subTest(api=case["api"], case=case["name"]):
+                if "estimate" in case:
+                    actual = estimate(case["body"])
+                    expected = case["estimate"]
+                    self.assertEqual({key: getattr(actual, key) for key in expected}, expected)
+                    self.assertEqual(
+                        actual.total, actual.text + actual.image + actual.audio + actual.overhead
+                    )
+                    continue
+                with self.assertRaises(ValueError) as raised:
+                    estimate(case["body"])
+                if "error" in case:
+                    self.assertEqual(str(raised.exception), case["error"])
+                else:
+                    self.assertRegex(str(raised.exception), "^invalid request body: ")
 
     def test_golden_parity(self):
-        import pathlib
         import tomllib
 
-        repo_root = pathlib.Path(__file__).resolve().parents[2]
-        texts_path = repo_root / "crates" / "stopdividingbyfour-runtime" / "tests" / "golden.toml"
+        texts_path = REPO_ROOT / "crates" / "stopdividingbyfour-runtime" / "tests" / "golden.toml"
         if not texts_path.is_file():
             self.skipTest("golden.toml not present in wheel-only environment")
 
         texts = tomllib.loads(texts_path.read_text(encoding="utf-8"))["texts"]
         for name in stopdividingbyfour.tokenizers():
-            golden_path = repo_root / "crates" / "stopdividingbyfour-registry" / "tokenizers" / name / "generated" / "golden.toml"
+            golden_path = REPO_ROOT / "crates" / "stopdividingbyfour-registry" / "tokenizers" / name / "generated" / "golden.toml"
             if not golden_path.is_file():
                 continue
             expected = tomllib.loads(golden_path.read_text(encoding="utf-8"))["estimates"]

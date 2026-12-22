@@ -41,7 +41,9 @@
         "^production",
         "jsRuntime",
         { "dependentTasksOutputFiles": "**/*" },
-        { "env": "NAPI_RS_NATIVE_LIBRARY_PATH" }
+        "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/requests.json",
+        { "env": "NAPI_RS_NATIVE_LIBRARY_PATH" },
+        { "env": "REQUEST_CASES" }
       ]
     },
     "bench": { "dependsOn": ["build"] },

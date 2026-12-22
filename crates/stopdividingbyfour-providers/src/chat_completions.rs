@@ -2,13 +2,17 @@ use serde::Deserialize;
 use serde_json::Value;
 use stopdividingbyfour_runtime::Framing;
 
-use crate::{request::Path, Error, ProviderRequest, Result};
+use crate::{
+    json::{Object, Tagged},
+    request::Path,
+    Error, ProviderRequest, Result,
+};
 
 /// An OpenAI Chat Completions body (`POST /v1/chat/completions`).
 #[derive(Clone, Debug, Deserialize)]
 pub struct ChatCompletions {
     model: String,
-    messages: Vec<Message>,
+    messages: Vec<Object<Message>>,
     tools: Option<Vec<Value>>,
     functions: Option<Vec<Value>>,
 }
@@ -19,8 +23,8 @@ struct Message {
     name: Option<String>,
     content: Option<Content>,
     refusal: Option<String>,
-    tool_calls: Option<Vec<ToolCall>>,
-    function_call: Option<Function>,
+    tool_calls: Option<Vec<Tagged<ToolCall>>>,
+    function_call: Option<Object<Function>>,
     audio: Option<Value>,
 }
 
@@ -28,7 +32,7 @@ struct Message {
 #[serde(untagged)]
 enum Content {
     Text(String),
-    Parts(Vec<Part>),
+    Parts(Vec<Tagged<Part>>),
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -41,7 +45,7 @@ enum Part {
         refusal: String,
     },
     ImageUrl {
-        image_url: ImageUrl,
+        image_url: Object<ImageUrl>,
     },
     InputAudio {},
     #[serde(other)]
@@ -58,10 +62,10 @@ struct ImageUrl {
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ToolCall {
     Function {
-        function: Function,
+        function: Object<Function>,
     },
     Custom {
-        custom: Custom,
+        custom: Object<Custom>,
     },
     #[serde(other)]
     Unsupported,
@@ -86,7 +90,7 @@ impl TryFrom<ChatCompletions> for ProviderRequest {
         let mut request = Self::new(body.model, Framing::OPENAI);
         request.tools(body.tools, "tools")?;
         request.tools(body.functions, "functions")?;
-        for (i, message) in body.messages.into_iter().enumerate() {
+        for (i, Object(message)) in body.messages.into_iter().enumerate() {
             push(&mut request, message, &Path::new(None, "messages", i))?;
         }
         Ok(request)
@@ -102,11 +106,13 @@ fn push(request: &mut ProviderRequest, message: Message, path: &Path<'_>) -> Res
         None => {}
         Some(Content::Text(text)) => request.text(text),
         Some(Content::Parts(parts)) => {
-            for (i, part) in parts.into_iter().enumerate() {
+            for (i, Tagged(part)) in parts.into_iter().enumerate() {
                 let path = Path::new(Some(path), "content", i);
                 match part {
                     Part::Text { text } | Part::Refusal { refusal: text } => request.text(text),
-                    Part::ImageUrl { image_url } => {
+                    Part::ImageUrl {
+                        image_url: Object(image_url),
+                    } => {
                         request.image_url(
                             Some(&image_url.url),
                             image_url.detail.as_deref(),
@@ -126,14 +132,18 @@ fn push(request: &mut ProviderRequest, message: Message, path: &Path<'_>) -> Res
     if let Some(refusal) = message.refusal {
         request.text(refusal);
     }
-    if let Some(call) = message.function_call {
+    if let Some(Object(call)) = message.function_call {
         request.text(call.name);
         request.text(call.arguments);
     }
-    for (i, call) in message.tool_calls.into_iter().flatten().enumerate() {
+    for (i, Tagged(call)) in message.tool_calls.into_iter().flatten().enumerate() {
         let (name, input) = match call {
-            ToolCall::Function { function } => (function.name, function.arguments),
-            ToolCall::Custom { custom } => (custom.name, custom.input),
+            ToolCall::Function {
+                function: Object(function),
+            } => (function.name, function.arguments),
+            ToolCall::Custom {
+                custom: Object(custom),
+            } => (custom.name, custom.input),
             ToolCall::Unsupported => {
                 return Err(Path::new(Some(path), "tool_calls", i)
                     .unsupported("this tool call type cannot be counted"))

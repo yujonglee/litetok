@@ -597,6 +597,7 @@ export function create(instance) {
         throw invalid(`${item.path}: ${error.message}`)
       }
     }
+    if (request.error !== undefined) throw request.error
     const model = new Model(request.model)
     const { text, overhead, calibrated } = estimateTexts(model, request)
     const image = images.reduce((sum, [{ width, height }, detail]) => sum + model.countImage(width, height, detail), 0)

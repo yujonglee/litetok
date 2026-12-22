@@ -1,8 +1,12 @@
-use serde::Deserialize;
-use serde_json::Value;
+use serde::{Deserialize, Deserializer};
+use serde_json::{Map, Value};
 use stopdividingbyfour_runtime::Framing;
 
-use crate::{request::Path, Error, ProviderRequest, Result};
+use crate::{
+    json::{tagged, Tagged},
+    request::Path,
+    Error, ProviderRequest, Result,
+};
 
 /// An OpenAI Responses body (`POST /v1/responses` or `/v1/responses/input_tokens`).
 #[derive(Clone, Debug, Deserialize)]
@@ -23,11 +27,17 @@ enum Input {
     Items(Vec<InputItem>),
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(untagged)]
-enum InputItem {
-    Typed(TypedItem),
-    EasyMessage(Message),
+#[derive(Clone, Debug)]
+struct InputItem(TypedItem);
+
+impl<'de> Deserialize<'de> for InputItem {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut item = Map::deserialize(deserializer)?;
+        if item.get("type").is_none_or(Value::is_null) {
+            item.insert("type".to_owned(), "message".into());
+        }
+        tagged(item).map(Self)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -62,7 +72,7 @@ struct Message {
 #[serde(untagged)]
 enum Content {
     Text(String),
-    Parts(Vec<Part>),
+    Parts(Vec<Tagged<Part>>),
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -113,7 +123,7 @@ impl TryFrom<Responses> for ProviderRequest {
                 request.text(text);
             }
             Some(Input::Items(items)) => {
-                for (i, item) in items.into_iter().enumerate() {
+                for (i, InputItem(item)) in items.into_iter().enumerate() {
                     push(&mut request, item, &Path::new(None, "input", i))?;
                 }
             }
@@ -122,32 +132,28 @@ impl TryFrom<Responses> for ProviderRequest {
     }
 }
 
-fn push(request: &mut ProviderRequest, item: InputItem, path: &Path<'_>) -> Result<()> {
+fn push(request: &mut ProviderRequest, item: TypedItem, path: &Path<'_>) -> Result<()> {
     match item {
-        InputItem::EasyMessage(message) | InputItem::Typed(TypedItem::Message(message)) => {
+        TypedItem::Message(message) => {
             request.message(message.role, None);
             if let Some(content) = message.content {
                 push_content(request, content, "content", path)?;
             }
         }
-        InputItem::Typed(
-            TypedItem::FunctionCall {
-                name,
-                arguments: input,
-            }
-            | TypedItem::CustomToolCall { name, input },
-        ) => {
+        TypedItem::FunctionCall {
+            name,
+            arguments: input,
+        }
+        | TypedItem::CustomToolCall { name, input } => {
             request.message("assistant", None);
             request.text(name);
             request.text(input);
         }
-        InputItem::Typed(
-            TypedItem::FunctionCallOutput { output } | TypedItem::CustomToolCallOutput { output },
-        ) => {
+        TypedItem::FunctionCallOutput { output } | TypedItem::CustomToolCallOutput { output } => {
             request.message("tool", None);
             push_content(request, output, "output", path)?;
         }
-        InputItem::Typed(TypedItem::Unsupported) => {
+        TypedItem::Unsupported => {
             return Err(path.unsupported("this input item type cannot be counted"))
         }
     }
@@ -167,7 +173,7 @@ fn push_content(
         }
         Content::Parts(parts) => parts,
     };
-    for (i, part) in parts.into_iter().enumerate() {
+    for (i, Tagged(part)) in parts.into_iter().enumerate() {
         let path = Path::new(Some(path), field, i);
         match part {
             Part::InputText { text } | Part::Refusal { refusal: text } => request.text(text),

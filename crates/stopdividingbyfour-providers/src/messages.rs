@@ -3,6 +3,7 @@ use serde_json::Value;
 use stopdividingbyfour_runtime::{Framing, ImageDetail};
 
 use crate::{
+    json::{Object, Tagged},
     request::{Path, IMAGE_NOT_INLINE},
     Error, ProviderRequest, Result,
 };
@@ -19,7 +20,7 @@ const FRAMING: Framing = Framing {
 pub struct Messages {
     model: String,
     system: Option<Content>,
-    messages: Vec<Message>,
+    messages: Vec<Object<Message>>,
     tools: Option<Vec<Value>>,
     thinking: Option<Value>,
     output_config: Option<Value>,
@@ -35,7 +36,7 @@ struct Message {
 #[serde(untagged)]
 enum Content {
     Text(String),
-    Blocks(Vec<Block>),
+    Blocks(Vec<Tagged<Block>>),
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -55,7 +56,7 @@ enum Block {
         content: Option<Content>,
     },
     Image {
-        source: ImageSource,
+        source: Tagged<ImageSource>,
     },
     #[serde(other)]
     Unsupported,
@@ -84,7 +85,7 @@ impl TryFrom<Messages> for ProviderRequest {
             push(&mut request, system, None, "system")?;
         }
         request.tools(body.tools, "tools")?;
-        for (i, message) in body.messages.into_iter().enumerate() {
+        for (i, Object(message)) in body.messages.into_iter().enumerate() {
             let path = Path::new(None, "messages", i);
             request.message(message.role, None);
             push(&mut request, message.content, Some(&path), "content")?;
@@ -106,7 +107,7 @@ fn push(
         }
         Content::Blocks(blocks) => blocks,
     };
-    for (i, block) in blocks.into_iter().enumerate() {
+    for (i, Tagged(block)) in blocks.into_iter().enumerate() {
         let path = Path::new(parent, field, i);
         match block {
             Block::Text { text } | Block::Thinking { thinking: text } => request.text(text),
@@ -122,10 +123,10 @@ fn push(
                 }
             }
             Block::Image {
-                source: ImageSource::Base64 { data },
+                source: Tagged(ImageSource::Base64 { data }),
             } => request.image_base64(&data, ImageDetail::Auto, &path)?,
             Block::Image {
-                source: ImageSource::Remote,
+                source: Tagged(ImageSource::Remote),
             } => return Err(path.unsupported(IMAGE_NOT_INLINE)),
             Block::Unsupported => {
                 return Err(path.unsupported("this content block type cannot be counted"))
