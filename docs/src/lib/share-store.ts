@@ -7,9 +7,9 @@ import type { ShareStore } from './shares';
 const db = () => drizzle(env.SHARES);
 
 export const shares: ShareStore = {
-  async create({ text, tokenizer, locale }) {
+  async create({ text, model, tokenizer, locale }) {
     const id = crypto.randomUUID();
-    await db().insert(sharesTable).values({ id, text, tokenizer, locale });
+    await db().insert(sharesTable).values({ id, text, model, tokenizer, locale });
     return id;
   },
   async get(id) {

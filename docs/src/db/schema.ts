@@ -5,6 +5,7 @@ export const sharesTable = sqliteTable('shares', {
   id: text('id').primaryKey().notNull(),
   text: text('text').notNull(),
   tokenizer: text('tokenizer').notNull(),
+  model: text('model'),
   locale: text('locale').notNull(),
   createdAt: text('created_at')
     .notNull()

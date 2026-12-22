@@ -1,0 +1,38 @@
+export const DEFAULT_MODEL = 'gpt-5';
+
+export type Estimator = { kind: 'text' } | { kind: 'single-user'; model: string };
+
+export interface EstimatorCatalog {
+  estimators: Record<string, Estimator>;
+  models: Record<string, string>;
+  prefixes: Record<string, string>;
+}
+
+export interface ModelGroup {
+  label: string;
+  models: string[];
+}
+
+/** Mirrors the runtime resolver: exact model ID first, then the longest matching prefix. */
+export function resolveTokenizer(catalog: EstimatorCatalog, model: string): string | undefined {
+  if (!/^[\w.:/-]{1,128}$/.test(model)) return undefined;
+  if (Object.hasOwn(catalog.models, model)) return catalog.models[model];
+  const prefix = Object.keys(catalog.prefixes)
+    .filter((candidate) => model.startsWith(candidate))
+    .toSorted((a, b) => b.length - a.length)[0];
+  return prefix === undefined ? undefined : catalog.prefixes[prefix];
+}
+
+export function groupModels(catalog: EstimatorCatalog): ModelGroup[] {
+  const groups: ModelGroup[] = [
+    { label: 'OpenAI', models: [] },
+    { label: 'Anthropic', models: [] },
+    { label: 'Open models', models: [] },
+  ];
+  for (const model of Object.keys(catalog.models)) {
+    const index = model.includes('/') ? 2 : model.startsWith('claude-') ? 1 : 0;
+    groups[index]!.models.push(model);
+  }
+  for (const group of groups) group.models.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  return groups.filter((group) => group.models.length > 0);
+}

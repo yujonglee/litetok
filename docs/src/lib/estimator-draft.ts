@@ -1,4 +1,5 @@
-import { DEFAULT_TOKENIZER, MAX_TEXT_BYTES } from './shares.ts';
+import { DEFAULT_MODEL } from './model-catalog.ts';
+import { MAX_TEXT_BYTES } from './shares.ts';
 
 export interface EstimatorPreset {
   readonly id: string;
@@ -22,7 +23,7 @@ export const ESTIMATOR_PRESETS: readonly EstimatorPreset[] = [
   {
     id: 'json',
     label: 'JSON',
-    text: '{"tool":"count_tokens","model":"o200k_base","usage":{"prompt":128,"cached":64,"cost_usd":0.00042}}',
+    text: '{"tool":"count_tokens","model":"gpt-5","usage":{"prompt":128,"cached":64,"cost_usd":0.00042}}',
   },
 ];
 
@@ -30,14 +31,14 @@ export const DEFAULT_SAMPLE_TEXT = ESTIMATOR_PRESETS[0]!.text;
 
 export interface EstimatorDraft {
   readonly text: string;
-  readonly tokenizer: string;
+  readonly model: string;
   readonly touched: boolean;
   readonly shareDialogOpen: boolean;
 }
 
 const INITIAL_DRAFT: EstimatorDraft = {
   text: DEFAULT_SAMPLE_TEXT,
-  tokenizer: DEFAULT_TOKENIZER,
+  model: DEFAULT_MODEL,
   touched: false,
   shareDialogOpen: false,
 };
@@ -71,9 +72,9 @@ export function setEstimatorText(text: string, markTouched = true): void {
   notify();
 }
 
-export function setEstimatorTokenizer(tokenizer: string): void {
-  if (draft.tokenizer === tokenizer) return;
-  draft = { ...draft, tokenizer };
+export function setEstimatorModel(model: string): void {
+  if (draft.model === model) return;
+  draft = { ...draft, model };
   notify();
 }
 
@@ -103,12 +104,12 @@ export function validateShareText(text: string): string | undefined {
   return undefined;
 }
 
-export async function createShareLink(worker: string, text: string, tokenizer: string): Promise<string> {
+export async function createShareLink(worker: string, text: string, model: string): Promise<string> {
   const base = new URL(worker, window.location.href);
   const response = await fetch(new URL('api/shares', base), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, tokenizer, locale: navigator.language }),
+    body: JSON.stringify({ text, model, locale: navigator.language }),
   });
   if (response.status === 413) throw new Error('Keep shared text under 32 KiB.');
   if (response.status === 429) throw new Error('Too many shares. Try again in a minute.');
@@ -120,14 +121,14 @@ export async function createShareLink(worker: string, text: string, tokenizer: s
 export async function fetchShareOgBlob(
   worker: string,
   text: string,
-  tokenizer: string,
+  model: string,
   signal?: AbortSignal,
 ): Promise<Blob> {
   const base = new URL(worker, window.location.href);
   const response = await fetch(new URL('api/shares/og.png', base), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, tokenizer, locale: navigator.language }),
+    body: JSON.stringify({ text, model, locale: navigator.language }),
     signal,
   });
   if (!response.ok) throw new Error('Could not render preview image.');
