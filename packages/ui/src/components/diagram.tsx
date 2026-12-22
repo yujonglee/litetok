@@ -72,7 +72,7 @@ const DEFAULT_TIMING: DiagramTiming = {
 type EdgeTone = "default" | "accent" | "muted"
 
 const EDGE_MARKER_FILLS: Record<EdgeTone, string> = {
-  default: "fill-border-strong",
+  default: "fill-muted-foreground",
   accent: "fill-primary",
   muted: "fill-border",
 }
@@ -342,7 +342,7 @@ export const nodeFrameVariants = cva("transition-colors", {
     tone: {
       default: "fill-card stroke-border",
       accent: "fill-card stroke-primary",
-      muted: "fill-surface stroke-border",
+      muted: "fill-muted stroke-border",
       dashed: "fill-card stroke-border [stroke-dasharray:4_3]",
     },
   },
@@ -673,7 +673,7 @@ export function TextStack({
 export const edgeVariants = cva("fill-none", {
   variants: {
     tone: {
-      default: "stroke-border-strong",
+      default: "stroke-muted-foreground",
       accent: "stroke-primary",
       muted: "stroke-border",
     },

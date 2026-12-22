@@ -126,10 +126,7 @@ function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void 
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent
-        data-slot="notebook-shortcuts-modal"
-        className="gap-0 overflow-hidden rounded-2xl border border-border-strong p-0 shadow-xl ring-0 sm:max-w-lg"
-      >
+      <DialogContent data-slot="notebook-shortcuts-modal" className="gap-0 p-0 sm:max-w-lg">
         <div className="border-b border-border px-5 py-3.5 pr-12">
           <DialogTitle className="text-sm font-semibold tracking-tight">Keyboard shortcuts</DialogTitle>
           <DialogDescription className="sr-only">
@@ -149,7 +146,7 @@ function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void 
                       {item.keys.map((key, index) => (
                         <span key={index} className="flex items-center gap-1.5">
                           {index > 0 && <span className="text-xs text-muted-foreground">or</span>}
-                          <Kbd className="h-auto rounded-md border border-border-strong px-2 py-0.5 font-mono text-foreground">
+                          <Kbd className="h-auto rounded-md border border-border px-2 py-0.5 font-mono text-foreground">
                             {formatForDisplay(key)}
                           </Kbd>
                         </span>

@@ -169,11 +169,7 @@ export function NotebookShare({
         </Tooltip>
       </TooltipProvider>
 
-      <DialogContent
-        data-slot="notebook-share-modal"
-        showCloseButton={false}
-        className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto rounded-2xl border border-border-strong bg-card p-6 shadow-xl ring-0 sm:max-w-lg"
-      >
+      <DialogContent data-slot="notebook-share-modal" showCloseButton={false} className="gap-5 p-6 sm:max-w-lg">
         <div className="flex items-center justify-between gap-3">
           <DialogTitle className="truncate font-heading text-xl leading-snug font-medium text-foreground">
             Share &ldquo;{notebookName}&rdquo;
@@ -200,7 +196,7 @@ export function NotebookShare({
                   <div className="group/invite relative">
                     <label
                       htmlFor={inviteInputId}
-                      className="pointer-events-none absolute -top-2 left-3 bg-card px-1 text-xs font-medium text-muted-foreground transition-colors group-focus-within/invite:text-primary"
+                      className="pointer-events-none absolute -top-2 left-3 bg-popover px-1 text-xs font-medium text-muted-foreground transition-colors group-focus-within/invite:text-primary"
                     >
                       Add people, groups, spaces, and calendar events
                     </label>
@@ -325,7 +321,7 @@ export function NotebookShare({
                     type="submit"
                     variant="outline"
                     disabled={!canPublish || isSubmitting}
-                    className="h-10 gap-2 rounded-full border-border-strong px-4 text-primary hover:bg-primary/10 hover:text-primary"
+                    className="h-10 gap-2 rounded-full border-input px-4 text-primary hover:bg-primary/10 hover:text-primary"
                   >
                     {copied ? (
                       <Check aria-hidden="true" className="size-4" />

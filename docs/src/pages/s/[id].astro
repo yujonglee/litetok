@@ -54,7 +54,7 @@ const description = summary
 >
   <div
     slot="toolbar"
-    class="col-span-full row-start-2 flex min-h-8 items-center justify-between gap-2 rounded-2xl bg-toolbar px-3 py-1 text-xs text-muted-foreground sm:min-h-10 sm:rounded-3xl sm:px-4 sm:text-sm"
+    class="col-span-full row-start-2 flex min-h-8 items-center justify-between gap-2 rounded-2xl bg-muted px-3 py-1 text-xs text-muted-foreground sm:min-h-10 sm:rounded-3xl sm:px-4 sm:text-sm"
   >
     {share && summary ? (
       <>
@@ -123,7 +123,7 @@ const description = summary
       </section>
 
       <section aria-label="Shared text" class="overflow-hidden rounded-xl border border-border bg-card">
-        <div class="flex items-center justify-between gap-3 border-b border-divider bg-toolbar/55 px-4 py-2.5 dark:bg-toolbar/85">
+        <div class="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-4 py-2.5">
           <div class="flex items-center gap-2 text-xs font-medium text-foreground">
             <span>Shared text</span>
             <span class="font-mono text-muted-foreground">{formatBytes(summary.bytes)}</span>
@@ -131,7 +131,7 @@ const description = summary
           <button
             type="button"
             data-copy-text
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <Copy aria-hidden="true" className="size-3.5" />
             <span data-copy-label>Copy text</span>
@@ -145,20 +145,20 @@ const description = summary
 
       <div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <section aria-label="All tokenizers" class="overflow-hidden rounded-xl border border-border bg-card lg:col-span-2">
-          <div class="border-b border-divider bg-toolbar/40 px-4 py-2.5">
+          <div class="border-b border-border bg-muted/50 px-4 py-2.5">
             <h2 class="text-xs font-semibold tracking-tight text-foreground">Across tokenizers</h2>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full border-collapse text-left text-xs sm:text-sm">
               <thead>
-                <tr class="border-b border-divider text-xs text-muted-foreground">
+                <tr class="border-b border-border text-xs text-muted-foreground">
                   <th scope="col" class="px-4 py-2 font-medium">Tokenizer</th>
                   <th scope="col" class="px-3 py-2 font-medium">Family</th>
                   <th scope="col" class="px-3 py-2 text-right font-medium">Tokens</th>
                   <th scope="col" class="px-4 py-2 text-right font-medium">Chars / tok</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-divider">
+              <tbody class="divide-y divide-border">
                 {summary.tokenizers.map((row) => {
                   const selected = row.name === summary.primary.name;
                   return (
@@ -190,10 +190,10 @@ const description = summary
         </section>
 
         <section aria-label="Single-message request estimates" class="overflow-hidden rounded-xl border border-border bg-card">
-          <div class="border-b border-divider bg-toolbar/40 px-4 py-2.5">
+          <div class="border-b border-border bg-muted/50 px-4 py-2.5">
             <h2 class="text-xs font-semibold tracking-tight text-foreground">Request estimates</h2>
           </div>
-          <ul class="divide-y divide-divider text-xs sm:text-sm">
+          <ul class="divide-y divide-border text-xs sm:text-sm">
             {summary.models.map((item) => (
               <li class="flex items-center justify-between gap-3 px-4 py-2.5">
                 <span class="truncate font-mono text-xs text-foreground">{item.model}</span>
@@ -203,7 +203,7 @@ const description = summary
               </li>
             ))}
           </ul>
-          <p class="border-t border-divider px-4 py-2.5 text-[11px] text-muted-foreground">
+          <p class="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
             Estimated input tokens for a single user message including provider framing.
           </p>
         </section>

@@ -47,13 +47,13 @@ export const cellBodyVariants = cva(
           'border border-border',
           'before:pointer-events-none before:absolute before:inset-y-px before:left-0 before:z-1 before:w-[3px] before:rounded-l-[calc(var(--radius)-1px)] before:bg-primary/45 before:transition-colors',
           'group-hover/cell:border-primary/60 group-hover/cell:before:bg-primary/80',
-          'group-focus-within/cell:border-primary! group-focus-within/cell:ring-1 group-focus-within/cell:ring-primary/25 group-focus-within/cell:before:bg-primary',
-          'has-[[data-slot=code-editor]:focus-within]:ring-2 has-[[data-slot=code-editor]:focus-within]:ring-primary/35',
+          'group-focus-within/cell:border-ring! group-focus-within/cell:ring-1 group-focus-within/cell:ring-ring/25 group-focus-within/cell:before:bg-primary',
+          'has-[[data-slot=code-editor]:focus-within]:ring-2 has-[[data-slot=code-editor]:focus-within]:ring-ring/35',
         ],
         frame:
-          'border border-border group-focus-within/cell:border-border-strong! group-hover/cell:border-border-strong',
+          'border border-border group-focus-within/cell:border-muted-foreground/50! group-hover/cell:border-muted-foreground/50',
         plain:
-          'border border-transparent group-focus-within/cell:border-border-strong! group-hover/cell:border-divider',
+          'border border-transparent group-focus-within/cell:border-muted-foreground/50! group-hover/cell:border-border',
         bare: '',
       },
     },
@@ -91,7 +91,7 @@ export function Source({ className, ...props }: CellSourceProps) {
     <div
       data-slot="cell-source"
       className={cn(
-        'relative flex items-start gap-2 rounded-t-[calc(var(--radius)-1px)] bg-toolbar/55 py-2.5 pr-2.5 pl-3.5 transition-colors last:rounded-b-[calc(var(--radius)-1px)] focus-within:bg-toolbar/80 dark:bg-toolbar/85 dark:focus-within:bg-toolbar sm:gap-3',
+        'relative flex items-start gap-2 rounded-t-[calc(var(--radius)-1px)] bg-muted/50 py-2.5 pr-2.5 pl-3.5 transition-colors last:rounded-b-[calc(var(--radius)-1px)] focus-within:bg-muted sm:gap-3',
         className,
       )}
       {...props}
@@ -128,7 +128,7 @@ export function Output({ className, ...props }: CellOutputProps) {
   return (
     <div
       data-slot="cell-output"
-      className={cn('border-t border-divider px-2.5 py-2 sm:pl-12.5', className)}
+      className={cn('border-t border-border px-2.5 py-2 sm:pl-12.5', className)}
       {...props}
     />
   );

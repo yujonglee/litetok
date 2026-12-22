@@ -3,7 +3,7 @@
 @custom-variant static-export ([data-export=static] &);
 
 @layer components {
-  [data-slot="code-fence"] + [data-slot="code-fence"] { border-top: 1px solid var(--divider); }
+  [data-slot="code-fence"] + [data-slot="code-fence"] { border-top: 1px solid var(--border); }
   [data-slot="notebook-content"] { counter-reset: cell; }
   [data-slot="cell-gutter"]:empty::before { counter-increment: cell; content: "[" counter(cell) "]"; }
   [data-slot="cell-prose"] { @apply text-[15px] leading-relaxed sm:text-base/relaxed; }

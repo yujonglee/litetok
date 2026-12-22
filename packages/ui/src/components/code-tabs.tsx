@@ -118,7 +118,7 @@ export function Content({ className, ...props }: ContentProps) {
       data-slot="code-tabs-content"
       keepMounted
       className={cn(
-        "overflow-hidden rounded-lg border border-border transition-colors focus-within:border-primary hover:not-focus-within:border-border-strong",
+        "overflow-hidden rounded-lg border border-border transition-colors focus-within:border-ring hover:not-focus-within:border-muted-foreground/50",
         className
       )}
       {...props}
