@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readEstimatorCatalog } from '../../plugins/estimator-models.mjs';
-import { DEFAULT_MODEL, groupModels, resolveTokenizer } from './model-catalog.ts';
+import { DEFAULT_MODEL, groupModels, resolveModel } from './model-catalog.ts';
 
 const { catalog } = await readEstimatorCatalog();
 
@@ -16,14 +16,14 @@ test('models resolve to the tokenizer family with a shipped estimator', () => {
     'claude-opus-5': 'claude-4.7-5.x',
   };
   for (const [model, tokenizer] of Object.entries(expected)) {
-    assert.equal(resolveTokenizer(catalog, model), tokenizer, model);
+    assert.equal(resolveModel(catalog, model), tokenizer, model);
   }
   assert.deepEqual(catalog.estimators['claude-4.7-5.x'], { kind: 'single-user', model: 'claude-sonnet-5-5' });
 });
 
 test('models without a shipped estimator do not resolve', () => {
   for (const model of ['', 'unknown', 'gpt-6', 'claude-sonnet-4-6', 'Qwen/Qwen3-8B', 'gpt-5 mini', 'constructor']) {
-    assert.equal(resolveTokenizer(catalog, model), undefined, model);
+    assert.equal(resolveModel(catalog, model), undefined, model);
   }
 });
 

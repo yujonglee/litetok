@@ -1,32 +1,44 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ImageCounter } from 'stopdividingbyfour/wasm';
-import { DETAILS, IMAGE_MODELS, imageGrid } from './image-grid.ts';
+import { readImageRules } from '../../plugins/image-rules.mjs';
+import { DETAILS, gridSum, imageFormula, imageGrid } from './image-grid.ts';
 
-const sides = [1, 27, 28, 29, 384, 512, 513, 768, 819, 1000, 1080, 1520, 1920, 2048, 2160, 2577, 3840, 6001, 20_000];
+const { rules } = await readImageRules();
+const sides = [1, 28, 29, 384, 385, 513, 768, 819, 1080, 1520, 1920, 2047, 2048, 2577, 3840, 6001, 20_000];
+const screen = { width: 1920, height: 1080 };
 
-test('the drawn grids add up to the counts the package returns', () => {
-  for (const model of IMAGE_MODELS) {
+test('every registry rule draws a grid that adds up to the package count', () => {
+  const models = [...Object.keys(rules.models), ...Object.keys(rules.prefixes).map((prefix) => prefix + 'x')];
+  for (const model of models) {
     const counter = ImageCounter.fromModel(model);
+    const formula = imageFormula(rules, model);
     for (const width of sides) {
       for (const height of sides) {
         for (const detail of DETAILS) {
-          const grid = imageGrid(model, { width, height }, detail);
-          assert.equal(
-            grid.tokens,
-            counter.count(width, height, detail),
-            `${model} ${width}x${height} ${detail}: ${grid.formula}`,
-          );
+          const grid = imageGrid(formula, { width, height }, detail);
+          const expected = counter.count(width, height, detail);
+          assert.equal(grid.tokens, expected, `${model} ${width}x${height} ${detail}: ${gridSum(grid)}`);
         }
       }
     }
   }
 });
 
-test('grids show the provider downscale', () => {
-  assert.deepEqual(imageGrid('claude-haiku-4-5', { width: 1920, height: 1080 }, 'auto').size, {
-    width: 1456,
-    height: 819,
-  });
-  assert.equal(imageGrid('gpt-5.1', { width: 1920, height: 1080 }, 'high').formula, '70 + 3 × 2 tiles × 140 = 910');
+test('every kind of rule writes its sum the same way', () => {
+  const sums = {
+    'gpt-5.1': '70 + 3 × 2 tiles × 140 = 910',
+    'gpt-5.4': '60 × 34 patches × 1.2 = 2,448',
+    'claude-haiku-4-5': '52 × 30 patches = 1,560',
+    'gemini-2.5-flash': '3 × 2 tiles × 258 = 1,548',
+    'gemini-3.8-flash': '1 × 1 image × 1,120 = 1,120',
+  };
+  for (const [model, sum] of Object.entries(sums)) {
+    assert.equal(gridSum(imageGrid(imageFormula(rules, model), screen, 'high')), sum);
+  }
+});
+
+test('grids cover the image after the provider downscale', () => {
+  const { size } = imageGrid(imageFormula(rules, 'claude-haiku-4-5'), screen, 'auto');
+  assert.deepEqual(size, { width: 1456, height: 819 });
 });

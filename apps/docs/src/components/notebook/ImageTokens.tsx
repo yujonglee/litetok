@@ -4,11 +4,23 @@ import { Input } from '@stopdividingbyfour/ui/components/input';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { ImageUp } from 'lucide-react';
 import { type DragEvent, useEffect, useId, useRef, useState } from 'react';
-import { ImageCounter, imageDimensions } from 'stopdividingbyfour/wasm';
-import { type Detail, DETAILS, IMAGE_MODELS, type ImageGrid, imageGrid, type Size } from '../../lib/image-grid';
+import { imageDimensions } from 'stopdividingbyfour/wasm';
+import {
+  type Detail,
+  DETAILS,
+  gridSum,
+  type ImageGrid,
+  imageFormula,
+  imageGrid,
+  type Size,
+} from '../../lib/image-grid';
+import rules from '../../lib/image-grid.ts?rules';
 
 const MAX_SIDE = 20_000;
-const COUNTERS = IMAGE_MODELS.map((model) => ({ model, counter: ImageCounter.fromModel(model) }));
+const OPENAI_MAX_PATCHES = 30_000;
+const MODELS = ['gpt-6-astra', 'gpt-5.4', 'gpt-5.1', 'claude-opus-5-5', 'claude-haiku-4-5', 'gemini-3.8-flash'].map(
+  (model) => ({ model, formula: imageFormula(rules, model) }),
+);
 
 function validSide(side: string): number | undefined {
   const value = Number(side);
@@ -21,7 +33,8 @@ export function ImageTokens() {
   const [width, setWidth] = useState('1920');
   const [height, setHeight] = useState('1080');
   const [detail, setDetail] = useState<Detail>('high');
-  const [model, setModel] = useState(IMAGE_MODELS[0]!);
+  const [model, setModel] = useState(MODELS[0]!.model);
+  const [hovered, setHovered] = useState<string>();
   const [preview, setPreview] = useState<string>();
   const [error, setError] = useState<string>();
   const [lastSize, setLastSize] = useState<Size>({ width: 1920, height: 1080 });
@@ -57,12 +70,10 @@ export function ImageTokens() {
     }
   }
 
-  const grid = imageGrid(model, lastSize, detail);
-  const counts = COUNTERS.map(({ model, counter }) => ({
-    model,
-    tokens: counter.count(lastSize.width, lastSize.height, detail),
-  }));
-  const largest = Math.max(...counts.map(({ tokens }) => tokens));
+  const shown = hovered ?? model;
+  const grids = MODELS.map(({ model, formula }) => ({ model, grid: imageGrid(formula, lastSize, detail) }));
+  const { grid } = grids.find(({ model }) => model === shown)!;
+  const largest = Math.max(...grids.map(({ grid }) => grid.tokens));
   const resized = grid.size.width !== lastSize.width || grid.size.height !== lastSize.height;
 
   return (
@@ -144,10 +155,10 @@ export function ImageTokens() {
           <GridPreview grid={grid} preview={preview} />
           <div aria-live="polite" className="text-xs tabular-nums">
             <p data-slot="image-tokens-formula" className="font-mono text-foreground">
-              {grid.formula}
+              {gridSum(grid)}
             </p>
             <p className="mt-1 text-muted-foreground">
-              {grid.rejected
+              {grid.columns * grid.rows > OPENAI_MAX_PATCHES
                 ? 'The API rejects images above 30,000 patches.'
                 : resized
                   ? `Resized to ${grid.size.width} × ${grid.size.height} first`
@@ -156,18 +167,22 @@ export function ImageTokens() {
           </div>
         </div>
 
-        <fieldset className="flex min-w-0 flex-col gap-0.5">
+        <fieldset className="flex min-w-0 flex-col gap-0.5" onPointerLeave={() => setHovered(undefined)}>
           <legend className="sr-only">Model</legend>
-          {counts.map(({ model: name, tokens }) => (
+          {grids.map(({ model: name, grid: { tokens } }) => (
             <label
               key={name}
-              className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs has-checked:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring"
+              onPointerEnter={(event) => event.pointerType === 'mouse' && setHovered(name)}
+              className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs hover:bg-muted/60 has-checked:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring"
             >
               <input
                 type="radio"
                 name={`${id}-model`}
                 checked={model === name}
-                onChange={() => setModel(name)}
+                onChange={() => {
+                  setModel(name);
+                  setHovered(undefined);
+                }}
                 className="sr-only"
               />
               <span className="flex justify-between gap-3 font-mono">
@@ -176,7 +191,7 @@ export function ImageTokens() {
               </span>
               <span aria-hidden="true" className="mt-1.5 block h-1.5 rounded-full bg-border">
                 <span
-                  className={cn('block h-full rounded-full', model === name ? 'bg-primary' : 'bg-muted-foreground/50')}
+                  className={cn('block h-full rounded-full', shown === name ? 'bg-primary' : 'bg-muted-foreground/50')}
                   style={{ width: `${(100 * tokens) / largest}%` }}
                 />
               </span>
@@ -199,28 +214,22 @@ function GridPreview({ grid, preview }: { grid: ImageGrid; preview: string | und
     <div className="flex h-56 items-center justify-center rounded-md bg-muted/50 p-2">
       <svg
         role="img"
-        aria-label={
-          grid.cell ? `Image divided into ${grid.columns} by ${grid.rows} cells` : 'Image counted at a flat cost'
-        }
+        aria-label={`Image divided into ${grid.columns} × ${grid.rows} ${grid.unit}`}
         viewBox={`0 0 ${width} ${height}`}
         className="size-full"
       >
         <rect width={width} height={height} className="fill-primary/10" />
         {preview && <image href={preview} width={width} height={height} preserveAspectRatio="none" />}
-        {grid.cell && (
-          <>
-            <defs>
-              <pattern id={pattern} width={grid.cell} height={grid.cell} patternUnits="userSpaceOnUse">
-                <path
-                  d={`M ${grid.cell} 0 H 0 V ${grid.cell}`}
-                  className="fill-none stroke-primary/70"
-                  strokeWidth={Math.max(width, height) / 500}
-                />
-              </pattern>
-            </defs>
-            <rect width={width} height={height} fill={`url(#${pattern})`} />
-          </>
-        )}
+        <defs>
+          <pattern id={pattern} width={grid.cell.width} height={grid.cell.height} patternUnits="userSpaceOnUse">
+            <path
+              d={`M ${grid.cell.width} 0 H 0 V ${grid.cell.height}`}
+              className="fill-none stroke-primary/70"
+              strokeWidth={Math.max(width, height) / 500}
+            />
+          </pattern>
+        </defs>
+        <rect width={width} height={height} fill={`url(#${pattern})`} />
         <rect
           width={width}
           height={height}

@@ -1,3 +1,5 @@
+import { type ModelMap, resolveModel } from './model-catalog.ts';
+
 export type Detail = 'low' | 'high' | 'auto';
 export const DETAILS: readonly Detail[] = ['low', 'high', 'auto'];
 
@@ -6,65 +8,56 @@ export interface Size {
   readonly height: number;
 }
 
-/** How a provider divides an image, and the sum that gives its token count. */
-export interface ImageGrid {
-  /** The image the grid covers, after the provider's downscale. */
+interface PatchLimits {
+  max_dim?: number;
+  max_patches?: number;
+}
+
+/** `ImageFormula` as the registry writes it in `media/image/*.toml`. */
+export type ImageFormula =
+  | {
+      type: 'open_ai_tile';
+      low_tokens: number;
+      base_tokens: number;
+      tile_tokens: number;
+      max_dim: number;
+      short_side: number;
+      tile_size: number;
+    }
+  | ({ type: 'patch'; patch_size: number; multiplier_num: number; multiplier_den: number } & Record<
+      Detail,
+      PatchLimits
+    >)
+  | { type: 'anthropic_patch'; patch_size: number; max_edge: number; max_patches: number }
+  | { type: 'gemini_tile'; small_threshold: number; small_tokens: number; tile_size: number; tile_tokens: number }
+  | { type: 'fixed'; tokens: number; low_tokens: number };
+
+export interface ImageRules extends ModelMap {
+  formulas: Record<string, ImageFormula>;
+}
+
+/** What a formula decides: the resized image, the cell that divides it, and the price of a cell. */
+interface Layout {
   readonly size: Size;
-  /** Side of one square cell in pixels. Absent when the cost is flat. */
-  readonly cell?: number;
+  readonly cell: Size;
+  readonly unit: 'image' | 'tiles' | 'patches';
+  readonly rate: number;
+  readonly base?: number;
+}
+
+export interface ImageGrid extends Required<Layout> {
   readonly columns: number;
   readonly rows: number;
-  readonly formula: string;
   readonly tokens: number;
-  readonly rejected?: boolean;
 }
-
-interface PatchLimits {
-  maxSide?: number;
-  maxPatches?: number;
-}
-
-type Rule =
-  | { kind: 'tile'; base: number; tile: number }
-  | { kind: 'patch'; low: PatchLimits; high: PatchLimits; auto: PatchLimits }
-  | { kind: 'anthropic'; maxSide: number; maxPatches: number }
-  | { kind: 'fixed'; tokens: number; low: number };
-
-const TILE = 512;
-const OPENAI_PATCH = 32;
-const OPENAI_MULTIPLIER = { num: 12, den: 10 };
-const OPENAI_REJECTED_ABOVE = 30_000;
-const ANTHROPIC_PATCH = 28;
-
-/** The counts come from the package. These rules only draw its grids, and a test holds them equal. */
-const RULES = {
-  'gpt-6-astra': {
-    kind: 'patch',
-    low: { maxSide: 512 },
-    high: { maxSide: 65_535, maxPatches: 2500 },
-    auto: { maxSide: 65_535 },
-  },
-  'gpt-5.4': {
-    kind: 'patch',
-    low: { maxSide: 2048, maxPatches: 6144 },
-    high: { maxSide: 2048, maxPatches: 2500 },
-    auto: { maxSide: 2048, maxPatches: 2500 },
-  },
-  'gpt-5.1': { kind: 'tile', base: 70, tile: 140 },
-  'claude-opus-5-5': { kind: 'anthropic', maxSide: 2576, maxPatches: 4784 },
-  'claude-haiku-4-5': { kind: 'anthropic', maxSide: 1568, maxPatches: 1568 },
-  'gemini-3.8-flash': { kind: 'fixed', tokens: 1120, low: 280 },
-} as const satisfies Record<string, Rule>;
-
-export type ImageModel = keyof typeof RULES;
-export const IMAGE_MODELS = Object.keys(RULES) as ImageModel[];
-
-const count = (value: number) => value.toLocaleString('en-US');
 
 function scale({ width, height }: Size, num: number, den: number, round = Math.floor): Size {
   const side = (value: number) => Math.max(1, round((value * num) / den));
   return { width: side(width), height: side(height) };
 }
+
+const long = ({ width, height }: Size) => Math.max(width, height);
+const short = ({ width, height }: Size) => Math.min(width, height);
 
 function fitSide(size: Size, side: number, max: number, round?: (value: number) => number): Size {
   return side > max ? scale(size, max, side, round) : size;
@@ -91,16 +84,15 @@ function roundHalfToEven(value: number): number {
   return floor % 2 === 0 ? floor : floor + 1;
 }
 
-function fitAnthropic(size: Size, maxSide: number, maxPatches: number): Size {
+function fitPatchedSides(size: Size, patch: number, maxSide: number, maxPatches: number): Size {
   const fits = (candidate: Size) => {
-    const { columns, rows } = cover(candidate, ANTHROPIC_PATCH);
-    return Math.max(columns, rows) * ANTHROPIC_PATCH <= maxSide && columns * rows <= maxPatches;
+    const { columns, rows } = cover(candidate, patch);
+    return Math.max(columns, rows) * patch <= maxSide && columns * rows <= maxPatches;
   };
   if (fits(size)) return size;
-  const long = Math.max(size.width, size.height);
-  const at = (side: number) => scale(size, side, long, roundHalfToEven);
+  const at = (side: number) => scale(size, side, long(size), roundHalfToEven);
   let fitting = 1;
-  let tooLarge = long;
+  let tooLarge = long(size);
   while (tooLarge - fitting > 1) {
     const mid = Math.floor((fitting + tooLarge) / 2);
     if (fits(at(mid))) fitting = mid;
@@ -109,65 +101,72 @@ function fitAnthropic(size: Size, maxSide: number, maxPatches: number): Size {
   return at(fitting);
 }
 
-export function imageGrid(model: ImageModel, original: Size, detail: Detail): ImageGrid {
-  const rule: Rule = RULES[model];
-  const flat = (tokens: number, formula: string): ImageGrid => ({
-    size: original,
-    columns: 1,
-    rows: 1,
-    tokens,
-    formula,
-  });
+const square = (side: number): Size => ({ width: side, height: side });
 
-  switch (rule.kind) {
+/** A flat cost is one cell the size of the image. */
+const whole = (size: Size, rate: number): Layout => ({ size, cell: size, unit: 'image', rate });
+
+function layout(formula: ImageFormula, size: Size, detail: Detail): Layout {
+  switch (formula.type) {
     case 'fixed':
-      return flat(detail === 'low' ? rule.low : rule.tokens, 'Flat cost at any image size');
-    case 'tile': {
-      if (detail === 'low') return flat(rule.base, 'Flat cost at low detail');
-      let size = fitSide(original, Math.max(original.width, original.height), 2048);
-      size = fitSide(size, Math.min(size.width, size.height), 768);
-      const { columns, rows } = cover(size, TILE);
-      const tokens = rule.base + columns * rows * rule.tile;
+      return whole(size, detail === 'low' ? formula.low_tokens : formula.tokens);
+    case 'open_ai_tile': {
+      if (detail === 'low') return whole(size, formula.low_tokens);
+      const fitted = fitSide(size, long(size), formula.max_dim);
       return {
-        size,
-        cell: TILE,
-        columns,
-        rows,
-        tokens,
-        formula: `${rule.base} + ${columns} × ${rows} tiles × ${rule.tile} = ${count(tokens)}`,
+        size: fitSide(fitted, short(fitted), formula.short_side),
+        cell: square(formula.tile_size),
+        unit: 'tiles',
+        rate: formula.tile_tokens,
+        base: formula.base_tokens,
       };
     }
+    case 'gemini_tile':
+      if (long(size) <= formula.small_threshold) return whole(size, formula.small_tokens);
+      return { size, cell: square(formula.tile_size), unit: 'tiles', rate: formula.tile_tokens };
     case 'patch': {
-      const { maxSide = Infinity, maxPatches = Infinity } = rule[detail];
-      const size = fitPatches(
-        fitSide(original, Math.max(original.width, original.height), maxSide, Math.round),
-        OPENAI_PATCH,
-        maxPatches,
-      );
-      const { columns, rows } = cover(size, OPENAI_PATCH);
-      const tokens = Math.ceil((columns * rows * OPENAI_MULTIPLIER.num) / OPENAI_MULTIPLIER.den);
+      const { max_dim = Infinity, max_patches = Infinity } = formula[detail];
       return {
-        size,
-        cell: OPENAI_PATCH,
-        columns,
-        rows,
-        tokens,
-        rejected: columns * rows > OPENAI_REJECTED_ABOVE,
-        formula: `${columns} × ${rows} patches × ${OPENAI_MULTIPLIER.num / OPENAI_MULTIPLIER.den} = ${count(tokens)}`,
+        size: fitPatches(fitSide(size, long(size), max_dim, Math.round), formula.patch_size, max_patches),
+        cell: square(formula.patch_size),
+        unit: 'patches',
+        rate: formula.multiplier_num / formula.multiplier_den,
       };
     }
-    case 'anthropic': {
-      const size = fitAnthropic(original, rule.maxSide, rule.maxPatches);
-      const { columns, rows } = cover(size, ANTHROPIC_PATCH);
-      const tokens = columns * rows;
+    case 'anthropic_patch':
       return {
-        size,
-        cell: ANTHROPIC_PATCH,
-        columns,
-        rows,
-        tokens,
-        formula: `${columns} × ${rows} patches = ${count(tokens)}`,
+        size: fitPatchedSides(size, formula.patch_size, formula.max_edge, formula.max_patches),
+        cell: square(formula.patch_size),
+        unit: 'patches',
+        rate: 1,
       };
-    }
   }
+}
+
+export function imageGrid(formula: ImageFormula, original: Size, detail: Detail): ImageGrid {
+  const { base = 0, ...rest } = layout(formula, original, detail);
+  const columns = Math.ceil(rest.size.width / rest.cell.width);
+  const rows = Math.ceil(rest.size.height / rest.cell.height);
+  // Rates have at most two decimals. Whole hundredths keep the ceiling exact.
+  const tokens = base + Math.ceil((columns * rows * Math.round(rest.rate * 100)) / 100);
+  return { ...rest, base, columns, rows, tokens };
+}
+
+/** The sum behind a grid, such as `70 + 3 × 2 tiles × 140 = 910`. */
+export function gridSum({ base, columns, rows, unit, rate, tokens }: ImageGrid): string {
+  const count = (value: number) => value.toLocaleString('en-US');
+  return [
+    base > 0 && `${count(base)} +`,
+    `${columns} × ${rows} ${unit}`,
+    rate !== 1 && `× ${count(rate)}`,
+    `= ${count(tokens)}`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+export function imageFormula(rules: ImageRules, model: string): ImageFormula {
+  const spec = resolveModel(rules, model);
+  if (spec === undefined) throw new Error(`No image rule for ${model}`);
+  return rules.formulas[spec]!;
 }
