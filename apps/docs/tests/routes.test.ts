@@ -42,6 +42,8 @@ describe('docs Worker routes', () => {
     expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
 
     const html = await res.text();
+    expect(html).toContain('aria-controls="header-sections" aria-expanded="true"');
+    expect(html).toContain('aria-controls="header-sdk" aria-expanded="false"');
     expect(html).toContain('data-slot="notebook-canvas"');
     expect(html).toContain('data-slot="try-estimator"');
     expect(html).toContain(`property="og:image" content="${site}/og.png"`);
@@ -102,9 +104,11 @@ describe('docs Worker routes', () => {
       return res.text();
     };
     const python = await page('/api/python');
+    expect(python).toContain('aria-controls="header-sections" aria-expanded="true"');
     expect(python).toContain('href="#TextTokenizer.count_estimate"');
     expect(python).not.toMatch(/href="\/api\/typescript\/?#/);
     const typescript = await page('/api/typescript');
+    expect(typescript).toContain('aria-controls="header-sections" aria-expanded="true"');
     expect(typescript).toContain('href="#TextTokenizer.countEstimate"');
     expect(typescript).not.toMatch(/href="\/api\/python\/?#/);
     expect(typescript).toContain('twoslash-popup-container');
@@ -160,6 +164,8 @@ describe('docs Worker routes', () => {
     expect(shareRes.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
 
     const shareHtml = await shareRes.text();
+    expect(shareHtml).not.toContain('aria-controls="header-sections"');
+    expect(shareHtml).toContain('aria-controls="header-sdk" aria-expanded="true"');
     expect(shareHtml).toContain('&lt;script&gt;example&lt;/script&gt;');
     expect(shareHtml).toContain('o200k_base');
     expect(shareHtml).not.toContain('Saved ');

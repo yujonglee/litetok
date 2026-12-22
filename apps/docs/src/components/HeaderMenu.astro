@@ -1,0 +1,39 @@
+---
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
+import type { HTMLAttributes } from 'astro/types';
+
+export type Props = HTMLAttributes<'div'> & {
+  id: string;
+  label: string;
+  defaultOpen?: boolean;
+};
+
+const { id, label, defaultOpen = false, class: className, ...props } = Astro.props;
+---
+<div
+  data-slot="header-menu"
+  class={cn(
+    'contents max-sm:relative max-sm:flex max-sm:min-w-0 max-sm:shrink-0 max-sm:overflow-clip max-sm:rounded-2xl max-sm:bg-muted max-sm:only:[--menu-width:100%]',
+    'max-sm:has-[>button[aria-expanded=true]]:grow motion-safe:max-sm:transition-[flex-grow] motion-safe:max-sm:[transition-duration:inherit] motion-safe:max-sm:[transition-timing-function:inherit]',
+    className,
+  )}
+  {...props}
+>
+  <button
+    type="button"
+    data-slot="header-menu-trigger"
+    aria-label={label}
+    aria-controls={id}
+    aria-expanded={defaultOpen ? 'true' : 'false'}
+    class="peer absolute inset-0 z-10 flex cursor-pointer items-center justify-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-expanded:invisible aria-expanded:opacity-0 motion-safe:transition-opacity motion-safe:duration-200 motion-safe:aria-expanded:transition-[opacity,visibility] sm:hidden"
+  >
+    <slot name="trigger" />
+  </button>
+  <div
+    id={id}
+    data-slot="header-menu-content"
+    class="contents max-sm:block max-sm:w-(--menu-width) max-sm:shrink-0 max-sm:peer-aria-[expanded=false]:invisible max-sm:peer-aria-[expanded=false]:opacity-0 motion-safe:max-sm:transition-opacity motion-safe:max-sm:duration-200 motion-safe:max-sm:peer-aria-[expanded=false]:transition-[opacity,visibility]"
+  >
+    <slot />
+  </div>
+</div>

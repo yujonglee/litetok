@@ -44,8 +44,8 @@ const pageTitle = `${title} | ${packageName}`;
 </head>
 <body>
   <Notebook.Root>
-    <SiteHeader title={packageName} home="/" sectionMenu>
-      <Notebook.Menu slot="toolbar" aria-label="Notebook sections" className="sm:hidden">
+    <SiteHeader title={packageName} home="/">
+      <Notebook.Menu slot="sections" aria-label="Notebook sections" className="sm:hidden">
         {sections.map(({ id, label }) => <a href={`/#${encodeURIComponent(id)}`}>{label}</a>)}
       </Notebook.Menu>
       <OpenNotebook slot="cta" href="/" />
