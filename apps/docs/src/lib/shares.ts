@@ -2,8 +2,7 @@ export const MAX_TEXT_BYTES = 32768;
 
 export type TextShareInput = {
   text: string;
-  /** Null for shares created before model selection. */
-  model: string | null;
+  model: string;
   tokenizer: string;
   locale: string;
 };

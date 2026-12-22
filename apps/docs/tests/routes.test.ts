@@ -125,16 +125,20 @@ describe('docs Worker routes', () => {
     expectPng1200x630(Buffer.from(await res.arrayBuffer()));
   });
 
-  it('creates and serves a share page and its Open Graph PNG', async () => {
-    const createRes = await fetch(`${preview}/api/shares`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: '<script>example</script>', model: 'gpt-5', locale: 'en' }),
-    });
-    expect(createRes.status).toBe(201);
-    const { id } = (await createRes.json()) as { id: string };
-    expect(typeof id).toBe('string');
-    expect(id.length).toBeGreaterThan(0);
+  it('deduplicates concurrent shares and serves the shared page and Open Graph PNG', async () => {
+    const text = `<script>example</script> ${crypto.randomUUID()}`;
+    const create = (locale?: string) =>
+      fetch(`${preview}/api/shares`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, model: 'gpt-5', locale }),
+      });
+    const [first, second] = await Promise.all([create(), create('en')]);
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(first.status);
+    const { id } = (await first.json()) as { id: string };
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(await second.json()).toEqual({ id });
 
     const shareRes = await fetch(`${preview}/s/${id}`);
     expect(shareRes.status).toBe(200);
@@ -144,6 +148,7 @@ describe('docs Worker routes', () => {
     const shareHtml = await shareRes.text();
     expect(shareHtml).toContain('&lt;script&gt;example&lt;/script&gt;');
     expect(shareHtml).toContain('o200k_base');
+    expect(shareHtml).not.toContain('Saved ');
     expect(shareHtml).not.toContain('data-slot="cell-run-button"');
     expect(shareHtml).toContain(`property="og:image" content="${site}/s/${id}/og.png"`);
 
