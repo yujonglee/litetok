@@ -1,5 +1,6 @@
 //! Analytical media token-counting formulas and (with `catalog`) their TOML manifests.
 
+use core::num::{NonZeroU32, NonZeroU64};
 #[cfg(feature = "catalog")]
 use std::{
     collections::BTreeMap,
@@ -30,9 +31,9 @@ pub enum ImageFormula {
         low_tokens: u32,
         base_tokens: u32,
         tile_tokens: u32,
-        max_dim: u32,
-        short_side: u32,
-        tile_size: u32,
+        max_dim: NonZeroU32,
+        short_side: NonZeroU32,
+        tile_size: NonZeroU32,
     },
     /// Patch-based pricing (e.g. GPT-5.4 32×32 × 1.2, GPT-4.1-mini/nano).
     ///
@@ -40,10 +41,10 @@ pub enum ImageFormula {
     /// `max_patches`, then multiplies by the exact rational `multiplier_num / multiplier_den`
     /// (ceiling) and adds `overhead`.
     Patch {
-        patch_size: u32,
-        max_patches: u32,
+        patch_size: NonZeroU32,
+        max_patches: NonZeroU32,
         multiplier_num: u32,
-        multiplier_den: u32,
+        multiplier_den: NonZeroU32,
         #[cfg_attr(feature = "catalog", serde(default))]
         overhead: u32,
         #[cfg_attr(feature = "catalog", serde(default))]
@@ -51,16 +52,16 @@ pub enum ImageFormula {
     },
     /// Anthropic pricing: scale to fit `max_long_edge` and `max_pixels`, then `ceil(w * h / divisor)`.
     Anthropic {
-        max_long_edge: u32,
-        max_pixels: u64,
-        divisor: u32,
+        max_long_edge: NonZeroU32,
+        max_pixels: NonZeroU64,
+        divisor: NonZeroU32,
     },
     /// Gemini tile-based pricing: `small_tokens` if both edges `<= small_threshold`, otherwise
     /// `ceil(w / tile_size) * ceil(h / tile_size) * tile_tokens`.
     GeminiTile {
         small_threshold: u32,
         small_tokens: u32,
-        tile_size: u32,
+        tile_size: NonZeroU32,
         tile_tokens: u32,
     },
     /// Constant token cost regardless of dimensions.
@@ -79,7 +80,7 @@ pub enum AudioFormula {
     /// (0 when `duration_ms == 0` unless `overhead > 0`).
     LinearRate {
         tokens_num: u64,
-        tokens_den_ms: u64,
+        tokens_den_ms: NonZeroU64,
         #[cfg_attr(feature = "catalog", serde(default))]
         min_tokens: u32,
         #[cfg_attr(feature = "catalog", serde(default))]
@@ -87,7 +88,7 @@ pub enum AudioFormula {
     },
     /// Fixed-window chunking: `ceil(duration_ms / chunk_ms) * tokens_per_chunk + overhead`.
     Chunked {
-        chunk_ms: u64,
+        chunk_ms: NonZeroU64,
         tokens_per_chunk: u32,
         #[cfg_attr(feature = "catalog", serde(default))]
         overhead: u32,
@@ -183,7 +184,6 @@ impl ImageCatalog {
             path: path.to_owned(),
             reason,
         };
-        validate_image_formula(&manifest.formula).map_err(invalid)?;
         for model in manifest.models {
             if ModelId::new(&model).is_none() {
                 return Err(invalid("invalid model ID"));
@@ -307,7 +307,6 @@ impl AudioCatalog {
             path: path.to_owned(),
             reason,
         };
-        validate_audio_formula(&manifest.formula).map_err(invalid)?;
         for model in manifest.models {
             if ModelId::new(&model).is_none() {
                 return Err(invalid("invalid model ID"));
@@ -389,65 +388,6 @@ fn toml_files(dir: &Path) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-#[cfg(feature = "catalog")]
-fn validate_image_formula(formula: &ImageFormula) -> std::result::Result<(), &'static str> {
-    match *formula {
-        ImageFormula::OpenAiTile {
-            max_dim,
-            short_side,
-            tile_size,
-            ..
-        } => {
-            if max_dim == 0 || short_side == 0 || tile_size == 0 {
-                return Err("tile formula dimensions must be nonzero");
-            }
-        }
-        ImageFormula::Patch {
-            patch_size,
-            max_patches,
-            multiplier_den,
-            ..
-        } => {
-            if patch_size == 0 || max_patches == 0 || multiplier_den == 0 {
-                return Err("patch formula parameters must be nonzero");
-            }
-        }
-        ImageFormula::Anthropic {
-            max_long_edge,
-            max_pixels,
-            divisor,
-        } => {
-            if max_long_edge == 0 || max_pixels == 0 || divisor == 0 {
-                return Err("anthropic formula parameters must be nonzero");
-            }
-        }
-        ImageFormula::GeminiTile { tile_size, .. } => {
-            if tile_size == 0 {
-                return Err("gemini tile_size must be nonzero");
-            }
-        }
-        ImageFormula::Fixed { .. } => {}
-    }
-    Ok(())
-}
-
-#[cfg(feature = "catalog")]
-fn validate_audio_formula(formula: &AudioFormula) -> std::result::Result<(), &'static str> {
-    match *formula {
-        AudioFormula::LinearRate { tokens_den_ms, .. } => {
-            if tokens_den_ms == 0 {
-                return Err("linear_rate tokens_den_ms must be nonzero");
-            }
-        }
-        AudioFormula::Chunked { chunk_ms, .. } => {
-            if chunk_ms == 0 {
-                return Err("chunked chunk_ms must be nonzero");
-            }
-        }
-    }
-    Ok(())
-}
-
 #[cfg(all(test, feature = "catalog"))]
 mod tests {
     use rstest::rstest;
@@ -501,5 +441,12 @@ mod tests {
                 .map(|id| id.as_str()),
             Some("gemini-audio-32tps")
         );
+    }
+    #[rstest]
+    #[case("type = \"gemini_tile\"\nsmall_threshold = 384\nsmall_tokens = 258\ntile_size = 0\ntile_tokens = 258")]
+    #[case("type = \"anthropic\"\nmax_long_edge = 1568\nmax_pixels = 0\ndivisor = 750")]
+    fn zero_limits_and_divisors_do_not_parse(#[case] manifest: &str) {
+        let error = toml::from_str::<ImageFormula>(manifest).unwrap_err();
+        assert!(error.to_string().contains("nonzero"), "{error}");
     }
 }

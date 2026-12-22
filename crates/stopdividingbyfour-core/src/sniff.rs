@@ -1,8 +1,9 @@
 //! Zero-dependency, `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
 
 use core::fmt;
+use core::num::NonZeroU32;
 
-use crate::ImageInput;
+use crate::{ImageDetail, ImageInput};
 
 /// Recognized image container format.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -39,18 +40,33 @@ impl fmt::Display for ImageFormat {
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ImageDimensions {
     /// Width in pixels.
-    pub width: u32,
+    pub width: NonZeroU32,
     /// Height in pixels.
-    pub height: u32,
+    pub height: NonZeroU32,
     /// Detected image format.
     pub format: ImageFormat,
 }
 
 impl ImageDimensions {
+    fn new(width: u32, height: u32, format: ImageFormat) -> Result<Self, SniffError> {
+        match (NonZeroU32::new(width), NonZeroU32::new(height)) {
+            (Some(width), Some(height)) => Ok(Self {
+                width,
+                height,
+                format,
+            }),
+            _ => Err(SniffError::InvalidHeader),
+        }
+    }
+
     /// Converts to an [`ImageInput`] with [`crate::ImageDetail::Auto`].
     #[inline]
     pub const fn into_input(self) -> ImageInput {
-        ImageInput::new(self.width, self.height)
+        ImageInput {
+            width: self.width,
+            height: self.height,
+            detail: ImageDetail::Auto,
+        }
     }
 }
 
@@ -98,28 +114,14 @@ fn parse_png(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
     }
     let width = u32::from_be_bytes([hdr[16], hdr[17], hdr[18], hdr[19]]);
     let height = u32::from_be_bytes([hdr[20], hdr[21], hdr[22], hdr[23]]);
-    if width == 0 || height == 0 {
-        return Err(SniffError::InvalidHeader);
-    }
-    Ok(ImageDimensions {
-        width,
-        height,
-        format: ImageFormat::Png,
-    })
+    ImageDimensions::new(width, height, ImageFormat::Png)
 }
 
 fn parse_gif(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
     let hdr = bytes.first_chunk::<10>().ok_or(SniffError::Truncated)?;
     let width = u32::from(u16::from_le_bytes([hdr[6], hdr[7]]));
     let height = u32::from(u16::from_le_bytes([hdr[8], hdr[9]]));
-    if width == 0 || height == 0 {
-        return Err(SniffError::InvalidHeader);
-    }
-    Ok(ImageDimensions {
-        width,
-        height,
-        format: ImageFormat::Gif,
-    })
+    ImageDimensions::new(width, height, ImageFormat::Gif)
 }
 
 fn parse_webp(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
@@ -132,14 +134,7 @@ fn parse_webp(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
             }
             let width = u32::from(u16::from_le_bytes([hdr[26], hdr[27]]) & 0x3FFF);
             let height = u32::from(u16::from_le_bytes([hdr[28], hdr[29]]) & 0x3FFF);
-            if width == 0 || height == 0 {
-                return Err(SniffError::InvalidHeader);
-            }
-            Ok(ImageDimensions {
-                width,
-                height,
-                format: ImageFormat::Webp,
-            })
+            ImageDimensions::new(width, height, ImageFormat::Webp)
         }
         b"VP8L" => {
             let hdr = bytes.first_chunk::<25>().ok_or(SniffError::Truncated)?;
@@ -149,21 +144,13 @@ fn parse_webp(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
             let bits = u32::from_le_bytes([hdr[21], hdr[22], hdr[23], hdr[24]]);
             let width = (bits & 0x3FFF) + 1;
             let height = ((bits >> 14) & 0x3FFF) + 1;
-            Ok(ImageDimensions {
-                width,
-                height,
-                format: ImageFormat::Webp,
-            })
+            ImageDimensions::new(width, height, ImageFormat::Webp)
         }
         b"VP8X" => {
             let hdr = bytes.first_chunk::<30>().ok_or(SniffError::Truncated)?;
             let width = u32::from_le_bytes([hdr[24], hdr[25], hdr[26], 0]) + 1;
             let height = u32::from_le_bytes([hdr[27], hdr[28], hdr[29], 0]) + 1;
-            Ok(ImageDimensions {
-                width,
-                height,
-                format: ImageFormat::Webp,
-            })
+            ImageDimensions::new(width, height, ImageFormat::Webp)
         }
         _ => Err(SniffError::InvalidHeader),
     }
@@ -216,14 +203,7 @@ fn parse_jpeg(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
             }
             let height = u32::from(u16::from_be_bytes([bytes[i + 3], bytes[i + 4]]));
             let width = u32::from(u16::from_be_bytes([bytes[i + 5], bytes[i + 6]]));
-            if width == 0 || height == 0 {
-                return Err(SniffError::InvalidHeader);
-            }
-            return Ok(ImageDimensions {
-                width,
-                height,
-                format: ImageFormat::Jpeg,
-            });
+            return ImageDimensions::new(width, height, ImageFormat::Jpeg);
         }
 
         i = i.checked_add(seg_len).ok_or(SniffError::InvalidHeader)?;
@@ -246,11 +226,7 @@ mod tests {
         buf[20..24].copy_from_slice(&1080u32.to_be_bytes());
         assert_eq!(
             image_dimensions(&buf),
-            Ok(ImageDimensions {
-                width: 1920,
-                height: 1080,
-                format: ImageFormat::Png,
-            })
+            ImageDimensions::new(1920, 1080, ImageFormat::Png)
         );
     }
 
@@ -262,11 +238,7 @@ mod tests {
         buf[8..10].copy_from_slice(&480u16.to_le_bytes());
         assert_eq!(
             image_dimensions(&buf),
-            Ok(ImageDimensions {
-                width: 640,
-                height: 480,
-                format: ImageFormat::Gif,
-            })
+            ImageDimensions::new(640, 480, ImageFormat::Gif)
         );
     }
 
@@ -281,11 +253,7 @@ mod tests {
         vp8[28..30].copy_from_slice(&600u16.to_le_bytes());
         assert_eq!(
             image_dimensions(&vp8),
-            Ok(ImageDimensions {
-                width: 800,
-                height: 600,
-                format: ImageFormat::Webp,
-            })
+            ImageDimensions::new(800, 600, ImageFormat::Webp)
         );
 
         // VP8L lossless
@@ -297,11 +265,7 @@ mod tests {
         vp8l[21..25].copy_from_slice(&bits.to_le_bytes());
         assert_eq!(
             image_dimensions(&vp8l),
-            Ok(ImageDimensions {
-                width: 512,
-                height: 256,
-                format: ImageFormat::Webp,
-            })
+            ImageDimensions::new(512, 256, ImageFormat::Webp)
         );
 
         // VP8X extended
@@ -314,11 +278,7 @@ mod tests {
         vp8x[27..30].copy_from_slice(&h[..3]);
         assert_eq!(
             image_dimensions(&vp8x),
-            Ok(ImageDimensions {
-                width: 1024,
-                height: 768,
-                format: ImageFormat::Webp,
-            })
+            ImageDimensions::new(1024, 768, ImageFormat::Webp)
         );
     }
 
@@ -338,11 +298,7 @@ mod tests {
         buf[15..17].copy_from_slice(&1280u16.to_be_bytes()); // width
         assert_eq!(
             image_dimensions(&buf),
-            Ok(ImageDimensions {
-                width: 1280,
-                height: 720,
-                format: ImageFormat::Jpeg,
-            })
+            ImageDimensions::new(1280, 720, ImageFormat::Jpeg)
         );
     }
 

@@ -97,18 +97,14 @@ impl ImageCounter {
 
     /// Counts tokens for an [`ImageInput`].
     #[inline]
-    pub fn count(self, input: ImageInput) -> Result<usize> {
-        Ok(self.spec.count(input)?)
+    pub fn count(self, input: ImageInput) -> usize {
+        self.spec.count(input)
     }
 
     /// Counts tokens for `(width, height, detail)`.
     #[inline]
     pub fn count_dims(self, width: u32, height: u32, detail: ImageDetail) -> Result<usize> {
-        self.count(ImageInput {
-            width,
-            height,
-            detail,
-        })
+        Ok(self.count(ImageInput::new(width, height)?.with_detail(detail)))
     }
 
     /// Sniffs dimensions from PNG/JPEG/WebP/GIF header bytes and counts tokens.
@@ -116,7 +112,7 @@ impl ImageCounter {
     #[inline]
     pub fn count_bytes(self, bytes: &[u8], detail: ImageDetail) -> Result<usize> {
         let dims = image_dimensions(bytes)?;
-        self.count(dims.into_input().with_detail(detail))
+        Ok(self.count(dims.into_input().with_detail(detail)))
     }
 }
 

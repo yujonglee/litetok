@@ -44,8 +44,8 @@ pub fn audio_specs() -> Vec<&'static str> {
 pub fn image_dimensions(data: &[u8]) -> Result<ImageDimensions> {
     let dims = binding::image_dimensions(data)?;
     Ok(ImageDimensions {
-        width: dims.width,
-        height: dims.height,
+        width: dims.width.get(),
+        height: dims.height.get(),
         format: dims.format.as_str(),
     })
 }

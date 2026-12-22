@@ -155,7 +155,9 @@ mod tests {
         assert_eq!(gpt51.image().unwrap().name(), "openai-tile-70-140");
         assert_eq!(gpt54.image().unwrap().name(), "openai-patch-32-x12");
 
-        let img = ImageInput::new(1024, 1024).with_detail(ImageDetail::High);
+        let img = ImageInput::new(1024, 1024)
+            .unwrap()
+            .with_detail(ImageDetail::High);
         assert_eq!(gpt4o.count_image(img).unwrap(), 765);
         assert_eq!(gpt51.count_image(img).unwrap(), 630);
         assert_eq!(gpt54.count_image(img).unwrap(), 1229);
@@ -170,7 +172,11 @@ mod tests {
         let model = Model::from_id("gpt-4o-audio-preview").unwrap();
         let parts = [
             ContentPart::Text("Hello, world!"),
-            ContentPart::Image(ImageInput::new(1024, 1024).with_detail(ImageDetail::High)),
+            ContentPart::Image(
+                ImageInput::new(1024, 1024)
+                    .unwrap()
+                    .with_detail(ImageDetail::High),
+            ),
             ContentPart::Audio(crate::AudioInput::from_secs(10)),
         ];
         let breakdown = model.count_estimate(parts).unwrap();

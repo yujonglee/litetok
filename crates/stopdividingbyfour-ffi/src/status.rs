@@ -72,6 +72,10 @@ pub(crate) fn map_error(err: binding::Error) -> StopDividingByFourStatus {
         binding::Error::EmptyMessage => StopDividingByFourStatus::EmptyMessage,
         binding::Error::InvalidUtf8 => StopDividingByFourStatus::InvalidUtf8,
         binding::Error::InvalidImageDetail(_) => StopDividingByFourStatus::InvalidDetail,
+        // Only the `f64` conversions, which this ABI does not use, report these.
+        binding::Error::InvalidImageSide | binding::Error::InvalidDuration => {
+            StopDividingByFourStatus::InvalidDimensions
+        }
     }
 }
 

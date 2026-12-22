@@ -1,7 +1,7 @@
 use stopdividingbyfour_runtime::{
     binding, image_dimensions as sniff_image_dimensions, request_estimators, Audio, AudioCounter,
-    AudioInput, BundledCatalog, EstimateError, Image, ImageCounter, ImageDetail, ImageFormat,
-    ImageInput, ModelId, ModelResolver, PrefixEstimate, SniffError, Text, TextTokenizer,
+    BundledCatalog, EstimateError, Image, ImageCounter, ImageDetail, ImageFormat, ModelId,
+    ModelResolver, PrefixEstimate, SniffError, Text, TextTokenizer,
 };
 
 /// A text longer than `i32::MAX` bytes.
@@ -10,7 +10,7 @@ const TOO_LONG: i32 = -1;
 const EMPTY: i32 = -2;
 /// Model does not support the requested modality or is unknown.
 const UNSUPPORTED: i32 = -3;
-/// Image width or height was zero.
+/// Image width or height was not an integer from 1 to `u32::MAX`.
 const INVALID_DIMENSIONS: i32 = -4;
 /// Image detail code was not recognized.
 const INVALID_DETAIL: i32 = -5;
@@ -20,6 +20,8 @@ const INVALID_IMAGE: i32 = -6;
 const TRUNCATED: i32 = -7;
 /// Model is recognized for text, but its tokenizer is not compiled into this build.
 const TEXT_UNCOMPILED: i32 = -8;
+/// Audio duration was not a nonnegative safe integer.
+const INVALID_DURATION: i32 = -9;
 
 // The host keeps a checkpoint as its bytes, at the start of memory it grew, and copies them back
 // in before each call.
@@ -191,31 +193,27 @@ pub unsafe extern "C" fn audio_spec_for_model(ptr: *const u8, len: usize) -> i32
 /// `detail_code`: `0 = Auto`, `1 = Low`, `2 = High`.
 /// Returns token count, or [`INVALID_DIMENSIONS`] / [`INVALID_DETAIL`].
 #[no_mangle]
-pub extern "C" fn count_image(spec: usize, width: u32, height: u32, detail_code: u32) -> i32 {
+pub extern "C" fn count_image(spec: usize, width: f64, height: f64, detail_code: u32) -> i32 {
     let detail = match detail_code {
         0 => ImageDetail::Auto,
         1 => ImageDetail::Low,
         2 => ImageDetail::High,
         _ => return INVALID_DETAIL,
     };
-    let counter = ImageCounter::by_index(spec).unwrap();
-    match counter.count(ImageInput {
-        width,
-        height,
-        detail,
-    }) {
-        Ok(tokens) => tokens.min(i32::MAX as usize) as i32,
+    match binding::image_input_from_f64(width, height, detail) {
+        Ok(input) => binding::js_count(ImageCounter::by_index(spec).unwrap().count(input)),
         Err(_) => INVALID_DIMENSIONS,
     }
 }
 
-/// Counts tokens for audio of `duration_ms` milliseconds using the audio spec at `spec`.
+/// Counts tokens for audio of `duration_ms` milliseconds using the audio spec at `spec`, or
+/// returns [`INVALID_DURATION`].
 #[no_mangle]
-pub extern "C" fn count_audio(spec: usize, duration_ms: u64) -> i32 {
-    let counter = AudioCounter::by_index(spec).unwrap();
-    counter
-        .count(AudioInput::from_ms(duration_ms))
-        .min(i32::MAX as usize) as i32
+pub extern "C" fn count_audio(spec: usize, duration_ms: f64) -> i32 {
+    match binding::audio_input_from_f64(duration_ms) {
+        Ok(input) => binding::js_count(AudioCounter::by_index(spec).unwrap().count(input)),
+        Err(_) => INVALID_DURATION,
+    }
 }
 
 /// Sniffs `(width, height)` from PNG/JPEG/WebP/GIF header bytes.
@@ -234,8 +232,8 @@ pub unsafe extern "C" fn image_dimensions(
 ) -> i32 {
     match sniff_image_dimensions(bytes(ptr, len)) {
         Ok(dims) => {
-            *out_w = dims.width;
-            *out_h = dims.height;
+            *out_w = dims.width.get();
+            *out_h = dims.height.get();
             match dims.format {
                 ImageFormat::Png => 0,
                 ImageFormat::Jpeg => 1,

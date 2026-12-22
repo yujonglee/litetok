@@ -22,6 +22,7 @@ const INVALID_DETAIL = -5
 const INVALID_IMAGE = -6
 const TRUNCATED = -7
 const TEXT_UNCOMPILED = -8
+const INVALID_DURATION = -9
 const JPEG_PREFIX_INITIAL = 65536
 const FORMATS = ['png', 'jpeg', 'webp', 'gif']
 
@@ -31,6 +32,12 @@ function invalid(message) {
 
 function string(value) {
   if (typeof value !== 'string') throw new TypeError('expected a string or a Uint8Array')
+  return value
+}
+
+// WebAssembly coerces its arguments, so a string or `undefined` would otherwise count.
+function number(value) {
+  if (typeof value !== 'number') throw invalid('expected a number')
   return value
 }
 
@@ -61,7 +68,8 @@ function checked(n) {
   if (n >= 0) return n
   if (n === TOO_LONG) throw invalid('text is longer than the estimator accepts')
   if (n === EMPTY) throw invalid('expected a nonempty user message')
-  if (n === INVALID_DIMENSIONS) throw invalid('image dimensions must be positive')
+  if (n === INVALID_DIMENSIONS) throw invalid('image dimensions must be integers between 1 and 4294967295')
+  if (n === INVALID_DURATION) throw invalid('durationMs must be an integer between 0 and 9007199254740991')
   if (n === INVALID_DETAIL) throw invalid('invalid image detail; expected "auto", "low", or "high"')
   if (n === INVALID_IMAGE || n === TRUNCATED) throw invalid('invalid or unsupported image header')
   return n
@@ -408,7 +416,7 @@ export function create(instance) {
 
     count(width, height, detail) {
       const code = parseDetailCode(detail)
-      return checked(wasm.count_image(this.#index, width >>> 0, height >>> 0, code))
+      return checked(wasm.count_image(this.#index, number(width), number(height), code))
     }
 
     countBytes(bytes, detail) {
@@ -450,10 +458,7 @@ export function create(instance) {
     }
 
     count(durationMs) {
-      if (!Number.isFinite(durationMs) || durationMs < 0) {
-        throw invalid('durationMs must be a non-negative finite integer')
-      }
-      return wasm.count_audio(this.#index, BigInt(Math.trunc(durationMs)))
+      return checked(wasm.count_audio(this.#index, number(durationMs)))
     }
   }
 

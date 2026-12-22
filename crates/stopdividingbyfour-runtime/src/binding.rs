@@ -6,6 +6,7 @@
 //! Text is UTF-8, as a string or as bytes. In bytes, invalid sequences are counted byte by byte.
 
 use alloc::{format, string::String, vec::Vec};
+use core::num::NonZeroU32;
 
 #[cfg(feature = "sniff")]
 use stopdividingbyfour_core::{image_dimensions as sniff_image_dimensions, ImageDimensions};
@@ -41,6 +42,12 @@ pub enum Error {
     /// Invalid image detail string or code.
     #[error("invalid image detail {0:?}; expected \"auto\", \"low\", or \"high\"")]
     InvalidImageDetail(String),
+    /// A JavaScript image side that is not an integer from 1 to `u32::MAX`.
+    #[error("image dimensions must be integers between 1 and {}", u32::MAX)]
+    InvalidImageSide,
+    /// A JavaScript audio duration that is not a nonnegative safe integer.
+    #[error("durationMs must be an integer between 0 and 9007199254740991")]
+    InvalidDuration,
 }
 
 #[cfg(feature = "estimate")]
@@ -106,11 +113,40 @@ pub fn count_image(
     height: u32,
     detail: ImageDetail,
 ) -> Result<usize> {
-    Ok(counter.count(ImageInput {
-        width,
-        height,
+    Ok(counter.count_dims(width, height, detail)?)
+}
+
+/// An image input from JavaScript numbers. Each side is an integer from 1 to `u32::MAX`.
+pub fn image_input_from_f64(width: f64, height: f64, detail: ImageDetail) -> Result<ImageInput> {
+    let side = |value: f64| {
+        let side = value as u32;
+        // The cast truncates, saturates and maps NaN to zero, so only an exact value survives.
+        NonZeroU32::new(side)
+            .filter(|_| f64::from(side) == value)
+            .ok_or(Error::InvalidImageSide)
+    };
+    Ok(ImageInput {
+        width: side(width)?,
+        height: side(height)?,
         detail,
-    })?)
+    })
+}
+
+/// An audio input from a JavaScript number of milliseconds, a nonnegative safe integer.
+pub fn audio_input_from_f64(duration_ms: f64) -> Result<AudioInput> {
+    const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
+    let ms = duration_ms as u64;
+    if ms <= MAX_SAFE_INTEGER && ms as f64 == duration_ms {
+        Ok(AudioInput::from_ms(ms))
+    } else {
+        Err(Error::InvalidDuration)
+    }
+}
+
+/// A count as every JavaScript build reports it, capped at `i32::MAX` as estimates are.
+#[inline]
+pub fn js_count(tokens: usize) -> i32 {
+    i32::try_from(tokens).unwrap_or(i32::MAX)
 }
 
 /// Counts tokens for an audio clip given duration in milliseconds.
@@ -175,4 +211,40 @@ pub fn request_models() -> Vec<&'static str> {
         .iter()
         .map(|model| model.id.as_str())
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use rstest::rstest;
+
+    use super::*;
+
+    #[rstest]
+    #[case(1.0, true)]
+    #[case(4_294_967_295.0, true)]
+    #[case(0.0, false)]
+    #[case(-1.0, false)]
+    #[case(1.5, false)]
+    #[case(4_294_967_296.0, false)]
+    #[case(f64::NAN, false)]
+    #[case(f64::INFINITY, false)]
+    fn image_sides_are_exact_integers(#[case] side: f64, #[case] ok: bool) {
+        for (width, height) in [(side, 1.0), (1.0, side)] {
+            let input = image_input_from_f64(width, height, ImageDetail::Auto);
+            assert_eq!(input.is_ok(), ok, "{width}x{height}");
+        }
+    }
+
+    #[rstest]
+    #[case(0.0, Some(0))]
+    #[case(9_007_199_254_740_991.0, Some(9_007_199_254_740_991))]
+    #[case(9_007_199_254_740_992.0, None)]
+    #[case(1e20, None)]
+    #[case(-1.0, None)]
+    #[case(1.5, None)]
+    #[case(f64::NAN, None)]
+    fn durations_are_safe_integers(#[case] ms: f64, #[case] expected: Option<u64>) {
+        let input = audio_input_from_f64(ms).ok();
+        assert_eq!(input.map(|input| input.duration_ms), expected);
+    }
 }

@@ -27,10 +27,9 @@ pub(crate) fn js<T, E: Into<Error>>(result: Result<T, E>) -> napi::Result<T> {
     result.map_err(|error| error.into().into())
 }
 
-/// A count as a JavaScript number. Counts never exceed the text's byte length, which fits `i32`
-/// for estimates; exact counts of longer texts saturate.
+/// A count as a JavaScript number, capped as [`binding::js_count`] describes.
 pub(crate) fn count(n: usize) -> u32 {
-    u32::try_from(n).unwrap_or(u32::MAX)
+    binding::js_count(n) as u32
 }
 
 /// Slices `bytes` to `..len` when a prefix length is given, returning `InvalidArg` if out of bounds.

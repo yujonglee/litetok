@@ -235,11 +235,10 @@ impl Model {
     #[pyo3(signature = (width, height, detail = "auto"))]
     fn count_image(&self, width: u32, height: u32, detail: &str) -> Result<usize> {
         let detail = parse_detail(detail)?;
-        Ok(self.inner.count_image(ImageInput {
-            width,
-            height,
-            detail,
-        })?)
+        let input = ImageInput::new(width, height)
+            .map_err(stopdividingbyfour_runtime::Error::from)?
+            .with_detail(detail);
+        Ok(self.inner.count_image(input)?)
     }
 
     #[cfg(feature = "sniff")]
