@@ -136,7 +136,7 @@ impl Model {
             model: self.id.clone(),
             modality: Modality::Image,
         })?;
-        counter.count(input)
+        Ok(counter.count(input))
     }
 
     /// Sniffs dimensions from image header bytes and counts tokens.
@@ -193,10 +193,9 @@ impl Model {
                 return;
             }
             match self.image {
-                Some(counter) => match counter.count(img) {
-                    Ok(tokens) => breakdown.image += tokens,
-                    Err(e) => err = Some(e),
-                },
+                Some(counter) => {
+                    breakdown.image = breakdown.image.saturating_add(counter.count(img));
+                }
                 None => {
                     err = Some(Error::UnsupportedModality {
                         model: self.id.clone(),
@@ -214,7 +213,9 @@ impl Model {
                 return;
             }
             match self.audio {
-                Some(counter) => breakdown.audio += counter.count(aud),
+                Some(counter) => {
+                    breakdown.audio = breakdown.audio.saturating_add(counter.count(aud));
+                }
                 None => {
                     err = Some(Error::UnsupportedModality {
                         model: self.id.clone(),
@@ -265,10 +266,9 @@ impl Model {
                 return;
             }
             match self.image {
-                Some(counter) => match counter.count(img) {
-                    Ok(tokens) => breakdown.image += tokens,
-                    Err(e) => err = Some(e),
-                },
+                Some(counter) => {
+                    breakdown.image = breakdown.image.saturating_add(counter.count(img));
+                }
                 None => {
                     err = Some(Error::UnsupportedModality {
                         model: self.id.clone(),
@@ -286,7 +286,9 @@ impl Model {
                 return;
             }
             match self.audio {
-                Some(counter) => breakdown.audio += counter.count(aud),
+                Some(counter) => {
+                    breakdown.audio = breakdown.audio.saturating_add(counter.count(aud));
+                }
                 None => {
                     err = Some(Error::UnsupportedModality {
                         model: self.id.clone(),

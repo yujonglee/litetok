@@ -67,9 +67,10 @@ impl ImageCounter {
     }
 
     #[napi]
-    pub fn count(&self, width: u32, height: u32, detail: Option<String>) -> napi::Result<u32> {
+    pub fn count(&self, width: f64, height: f64, detail: Option<String>) -> napi::Result<u32> {
         let detail = parse_detail(detail)?;
-        js(binding::count_image(self.inner, width, height, detail)).map(count)
+        let input = js(binding::image_input_from_f64(width, height, detail))?;
+        Ok(count(self.inner.count(input)))
     }
 }
 
@@ -130,13 +131,8 @@ impl AudioCounter {
 
     #[napi]
     pub fn count(&self, duration_ms: f64) -> napi::Result<u32> {
-        if !duration_ms.is_finite() || duration_ms < 0.0 || duration_ms > u64::MAX as f64 {
-            return Err(napi::Error::new(
-                napi::Status::InvalidArg,
-                "durationMs must be a non-negative finite integer",
-            ));
-        }
-        Ok(count(binding::count_audio(self.inner, duration_ms as u64)))
+        let input = js(binding::audio_input_from_f64(duration_ms))?;
+        Ok(count(self.inner.count(input)))
     }
 }
 
@@ -189,35 +185,19 @@ impl Model {
     #[napi]
     pub fn count_image(
         &self,
-        width: u32,
-        height: u32,
+        width: f64,
+        height: f64,
         detail: Option<String>,
     ) -> napi::Result<u32> {
         let detail = parse_detail(detail)?;
-        js(self
-            .inner
-            .count_image(stopdividingbyfour_runtime::ImageInput {
-                width,
-                height,
-                detail,
-            }))
-        .map(count)
+        let input = js(binding::image_input_from_f64(width, height, detail))?;
+        js(self.inner.count_image(input)).map(count)
     }
 
     #[napi]
     pub fn count_audio(&self, duration_ms: f64) -> napi::Result<u32> {
-        if !duration_ms.is_finite() || duration_ms < 0.0 || duration_ms > u64::MAX as f64 {
-            return Err(napi::Error::new(
-                napi::Status::InvalidArg,
-                "durationMs must be a non-negative finite integer",
-            ));
-        }
-        js(self
-            .inner
-            .count_audio(stopdividingbyfour_runtime::AudioInput::from_ms(
-                duration_ms as u64,
-            )))
-        .map(count)
+        let input = js(binding::audio_input_from_f64(duration_ms))?;
+        js(self.inner.count_audio(input)).map(count)
     }
 }
 

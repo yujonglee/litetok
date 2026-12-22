@@ -298,8 +298,8 @@ pub unsafe extern "C" fn stopdividingbyfour_image_dimensions(
     };
     match binding::image_dimensions(slice) {
         Ok(dims) => {
-            *out_width = dims.width;
-            *out_height = dims.height;
+            *out_width = dims.width.get();
+            *out_height = dims.height.get();
             StopDividingByFourStatus::Ok
         }
         Err(err) => map_error(err),

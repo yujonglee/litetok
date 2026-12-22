@@ -315,7 +315,7 @@ fn format_image_formula(formula: ImageFormula) -> String {
             short_side,
             tile_size,
         } => format!(
-            "crate::ImageFormula::OpenAiTile {{ low_tokens: {low_tokens}, base_tokens: {base_tokens}, tile_tokens: {tile_tokens}, max_dim: {max_dim}, short_side: {short_side}, tile_size: {tile_size} }}"
+            "crate::ImageFormula::OpenAiTile {{ low_tokens: {low_tokens}, base_tokens: {base_tokens}, tile_tokens: {tile_tokens}, max_dim: core::num::NonZeroU32::new({max_dim}).unwrap(), short_side: core::num::NonZeroU32::new({short_side}).unwrap(), tile_size: core::num::NonZeroU32::new({tile_size}).unwrap() }}"
         ),
         ImageFormula::Patch {
             patch_size,
@@ -325,14 +325,14 @@ fn format_image_formula(formula: ImageFormula) -> String {
             overhead,
             low_tokens,
         } => format!(
-            "crate::ImageFormula::Patch {{ patch_size: {patch_size}, max_patches: {max_patches}, multiplier_num: {multiplier_num}, multiplier_den: {multiplier_den}, overhead: {overhead}, low_tokens: {low_tokens:?} }}"
+            "crate::ImageFormula::Patch {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap(), multiplier_num: {multiplier_num}, multiplier_den: core::num::NonZeroU32::new({multiplier_den}).unwrap(), overhead: {overhead}, low_tokens: {low_tokens:?} }}"
         ),
         ImageFormula::Anthropic {
             max_long_edge,
             max_pixels,
             divisor,
         } => format!(
-            "crate::ImageFormula::Anthropic {{ max_long_edge: {max_long_edge}, max_pixels: {max_pixels}, divisor: {divisor} }}"
+            "crate::ImageFormula::Anthropic {{ max_long_edge: core::num::NonZeroU32::new({max_long_edge}).unwrap(), max_pixels: core::num::NonZeroU64::new({max_pixels}).unwrap(), divisor: core::num::NonZeroU32::new({divisor}).unwrap() }}"
         ),
         ImageFormula::GeminiTile {
             small_threshold,
@@ -340,7 +340,7 @@ fn format_image_formula(formula: ImageFormula) -> String {
             tile_size,
             tile_tokens,
         } => format!(
-            "crate::ImageFormula::GeminiTile {{ small_threshold: {small_threshold}, small_tokens: {small_tokens}, tile_size: {tile_size}, tile_tokens: {tile_tokens} }}"
+            "crate::ImageFormula::GeminiTile {{ small_threshold: {small_threshold}, small_tokens: {small_tokens}, tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), tile_tokens: {tile_tokens} }}"
         ),
         ImageFormula::Fixed { tokens } => format!("crate::ImageFormula::Fixed {{ tokens: {tokens} }}"),
     }
@@ -354,14 +354,14 @@ fn format_audio_formula(formula: AudioFormula) -> String {
             min_tokens,
             overhead,
         } => format!(
-            "crate::AudioFormula::LinearRate {{ tokens_num: {tokens_num}, tokens_den_ms: {tokens_den_ms}, min_tokens: {min_tokens}, overhead: {overhead} }}"
+            "crate::AudioFormula::LinearRate {{ tokens_num: {tokens_num}, tokens_den_ms: core::num::NonZeroU64::new({tokens_den_ms}).unwrap(), min_tokens: {min_tokens}, overhead: {overhead} }}"
         ),
         AudioFormula::Chunked {
             chunk_ms,
             tokens_per_chunk,
             overhead,
         } => format!(
-            "crate::AudioFormula::Chunked {{ chunk_ms: {chunk_ms}, tokens_per_chunk: {tokens_per_chunk}, overhead: {overhead} }}"
+            "crate::AudioFormula::Chunked {{ chunk_ms: core::num::NonZeroU64::new({chunk_ms}).unwrap(), tokens_per_chunk: {tokens_per_chunk}, overhead: {overhead} }}"
         ),
     }
 }

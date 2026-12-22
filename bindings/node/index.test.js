@@ -271,6 +271,25 @@ test('wasm and node agree', () => {
       message(() => node.estimateSingleUser(name, 'x')),
     )
   }
+  for (const spec of node.imageSpecs()) {
+    const [a, b] = [new wasm.ImageCounter(spec), new node.ImageCounter(spec)]
+    for (const side of [1, 65_537, 2 ** 32 - 1]) assert.equal(a.count(side, side), b.count(side, side))
+    for (const side of [0, -1, 1.5, NaN, Infinity, 2 ** 32]) {
+      const [wasmMessage, nodeMessage] = [a, b].map((counter) => message(() => counter.count(side, 100)))
+      assert.match(wasmMessage, /must be integers between/)
+      assert.equal(wasmMessage, nodeMessage)
+    }
+    for (const counter of [a, b]) assert.throws(() => counter.count('100', 100))
+  }
+  for (const spec of node.audioSpecs()) {
+    const [a, b] = [new wasm.AudioCounter(spec), new node.AudioCounter(spec)]
+    for (const ms of [0, 1, Number.MAX_SAFE_INTEGER]) assert.equal(a.count(ms), b.count(ms))
+    for (const ms of [-1, 1.5, NaN, Infinity, 1e20]) {
+      const [wasmMessage, nodeMessage] = [a, b].map((counter) => message(() => counter.count(ms)))
+      assert.match(wasmMessage, /must be an integer between/)
+      assert.equal(wasmMessage, nodeMessage)
+    }
+  }
   const [model] = node.requestModels()
   assert.equal(
     message(() => wasm.estimateSingleUser(model, '')),

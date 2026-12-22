@@ -6,10 +6,8 @@
 //! # #[cfg(feature = "estimate")]
 //! if let Ok(model) = Model::from_id("gpt-4o") {
 //!     assert_eq!(model.text().unwrap(), TextTokenizer::from_name("o200k_base").unwrap());
-//!     assert_eq!(
-//!         model.count_image(ImageInput::new(1024, 1024).with_detail(ImageDetail::High)).unwrap(),
-//!         765
-//!     );
+//!     let image = ImageInput::new(1024, 1024).unwrap().with_detail(ImageDetail::High);
+//!     assert_eq!(model.count_image(image).unwrap(), 765);
 //! }
 //! ```
 //!

@@ -1,6 +1,7 @@
 //! Deterministic analytical token counters for non-text modalities (images and audio).
 
 use core::fmt;
+use core::num::NonZeroU32;
 use core::str::FromStr;
 
 use stopdividingbyfour_registry::{AudioFormula, AudioSpecId, ImageFormula, ImageSpecId};
@@ -81,22 +82,25 @@ impl FromStr for ImageDetail {
 /// Scalar dimensions and detail level of an image to count.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ImageInput {
-    /// Width in pixels (must be > 0).
-    pub width: u32,
-    /// Height in pixels (must be > 0).
-    pub height: u32,
+    /// Width in pixels.
+    pub width: NonZeroU32,
+    /// Height in pixels.
+    pub height: NonZeroU32,
     /// Detail level.
     pub detail: ImageDetail,
 }
 
 impl ImageInput {
-    /// Creates an image input with [`ImageDetail::Auto`].
+    /// Creates an image input with [`ImageDetail::Auto`], or fails if a side is zero.
     #[inline]
-    pub const fn new(width: u32, height: u32) -> Self {
-        Self {
-            width,
-            height,
-            detail: ImageDetail::Auto,
+    pub const fn new(width: u32, height: u32) -> Result<Self, MediaError> {
+        match (NonZeroU32::new(width), NonZeroU32::new(height)) {
+            (Some(width), Some(height)) => Ok(Self {
+                width,
+                height,
+                detail: ImageDetail::Auto,
+            }),
+            _ => Err(MediaError::InvalidDimensions { width, height }),
         }
     }
 
@@ -131,7 +135,7 @@ impl AudioInput {
     }
 }
 
-/// Why a media token count failed.
+/// Why a media input is not countable.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MediaError {
     /// Width or height was zero.
@@ -162,7 +166,7 @@ pub struct ImageSpec<'a> {
 impl ImageSpec<'_> {
     /// Computes the token count for `input`.
     #[inline]
-    pub fn count(&self, input: ImageInput) -> Result<usize, MediaError> {
+    pub fn count(&self, input: ImageInput) -> usize {
         count_image_formula(self.formula, input)
     }
 }
@@ -184,225 +188,230 @@ impl AudioSpec<'_> {
     }
 }
 
-/// Evaluates an [`ImageFormula`] on `input` using deterministic `no_std` integer arithmetic.
-pub fn count_image_formula(formula: ImageFormula, input: ImageInput) -> Result<usize, MediaError> {
-    if input.width == 0 || input.height == 0 {
-        return Err(MediaError::InvalidDimensions {
-            width: input.width,
-            height: input.height,
-        });
+/// Image sides in pixels. Each is at most `u32::MAX`, so a product of two never overflows `u64`.
+#[derive(Clone, Copy)]
+struct Size {
+    w: u64,
+    h: u64,
+}
+
+impl Size {
+    fn long(self) -> u64 {
+        self.w.max(self.h)
     }
 
-    let tokens: u64 = match formula {
+    fn short(self) -> u64 {
+        self.w.min(self.h)
+    }
+
+    fn area(self) -> u64 {
+        self.w * self.h
+    }
+
+    /// How many `side`-by-`side` cells cover the image.
+    fn cells(self, side: NonZeroU32) -> u64 {
+        let side = u64::from(side.get());
+        self.w.div_ceil(side) * self.h.div_ceil(side)
+    }
+
+    /// Scales by `num / den`, which must be at most 1, keeping each side at least one pixel.
+    fn scaled(self, num: u64, den: u64) -> Self {
+        Self {
+            w: (self.w * num / den).max(1),
+            h: (self.h * num / den).max(1),
+        }
+    }
+
+    /// Scales down so that `side`, one of this image's sides, is at most `max`.
+    fn shrink_side_to(self, side: u64, max: NonZeroU32) -> Self {
+        let max = u64::from(max.get());
+        if side <= max {
+            self
+        } else {
+            self.scaled(max, side)
+        }
+    }
+
+    /// The largest proportional downscale that satisfies `fits`, which must hold for a single
+    /// pixel and for every size smaller than one it holds for.
+    fn shrink_until(self, fits: impl Fn(Self) -> bool) -> Self {
+        if fits(self) {
+            return self;
+        }
+        // At least one step per pixel of the long side, so the smallest step is a single pixel.
+        let den = self.long().next_power_of_two().max(1 << 16);
+        let (mut fitting, mut too_large) = (1, den);
+        while too_large - fitting > 1 {
+            let mid = fitting + (too_large - fitting) / 2;
+            if fits(self.scaled(mid, den)) {
+                fitting = mid;
+            } else {
+                too_large = mid;
+            }
+        }
+        self.scaled(fitting, den)
+    }
+}
+
+/// The only narrowing of a media count: formulas evaluate in `u128`, which holds every result of
+/// their `u32` and `u64` parameters.
+fn saturate(tokens: u128) -> usize {
+    usize::try_from(tokens).unwrap_or(usize::MAX)
+}
+
+/// Evaluates an [`ImageFormula`] on `input` using deterministic `no_std` integer arithmetic.
+/// A count above `usize::MAX` saturates.
+pub fn count_image_formula(formula: ImageFormula, input: ImageInput) -> usize {
+    let size = Size {
+        w: u64::from(input.width.get()),
+        h: u64::from(input.height.get()),
+    };
+    let low = input.detail == ImageDetail::Low;
+
+    saturate(match formula {
+        ImageFormula::OpenAiTile { low_tokens, .. } if low => u128::from(low_tokens),
         ImageFormula::OpenAiTile {
-            low_tokens,
             base_tokens,
             tile_tokens,
             max_dim,
             short_side,
             tile_size,
+            ..
         } => {
-            if input.detail == ImageDetail::Low {
-                u64::from(low_tokens)
-            } else {
-                let (mut w, mut h) = (u64::from(input.width), u64::from(input.height));
-                let max_dim = u64::from(max_dim);
-                let short_side = u64::from(short_side);
-                let tile_size = u64::from(tile_size);
-
-                let long = w.max(h);
-                if long > max_dim {
-                    w = (w * max_dim / long).max(1);
-                    h = (h * max_dim / long).max(1);
-                }
-                let short = w.min(h);
-                if short > short_side {
-                    w = (w * short_side / short).max(1);
-                    h = (h * short_side / short).max(1);
-                }
-                let tiles = w.div_ceil(tile_size) * h.div_ceil(tile_size);
-                u64::from(base_tokens) + tiles * u64::from(tile_tokens)
-            }
+            let size = size.shrink_side_to(size.long(), max_dim);
+            let size = size.shrink_side_to(size.short(), short_side);
+            u128::from(base_tokens) + u128::from(size.cells(tile_size)) * u128::from(tile_tokens)
         }
+        ImageFormula::Patch {
+            low_tokens: Some(low_tokens),
+            ..
+        } if low => u128::from(low_tokens),
         ImageFormula::Patch {
             patch_size,
             max_patches,
             multiplier_num,
             multiplier_den,
             overhead,
-            low_tokens,
+            ..
         } => {
-            if input.detail == ImageDetail::Low {
-                if let Some(low) = low_tokens {
-                    return Ok(low as usize);
-                }
-            }
-            let w = u64::from(input.width);
-            let h = u64::from(input.height);
-            let ps = u64::from(patch_size);
-            let max_p = u64::from(max_patches);
-
-            let raw_patches = w.div_ceil(ps).saturating_mul(h.div_ceil(ps));
-            let patches = if raw_patches <= max_p {
-                raw_patches
-            } else {
-                // Binary search the largest fixed-point scale `s / 65536` whose patch grid fits in
-                // `max_patches`.
-                const SCALE: u64 = 65_536;
-                let mut lo: u64 = 1;
-                let mut hi: u64 = SCALE;
-                let mut best: u64 = 1;
-                while lo <= hi {
-                    let mid = lo + (hi - lo) / 2;
-                    let sw = ((w * mid) / SCALE).max(1);
-                    let sh = ((h * mid) / SCALE).max(1);
-                    let p = sw.div_ceil(ps).saturating_mul(sh.div_ceil(ps));
-                    if p <= max_p {
-                        best = p;
-                        lo = mid + 1;
-                    } else {
-                        hi = mid - 1;
-                    }
-                }
-                best
-            };
-
-            let scaled = (u128::from(patches) * u128::from(multiplier_num))
-                .div_ceil(u128::from(multiplier_den));
-            scaled as u64 + u64::from(overhead)
+            let max_patches = u64::from(max_patches.get());
+            let patches = size
+                .shrink_until(|size| size.cells(patch_size) <= max_patches)
+                .cells(patch_size);
+            (u128::from(patches) * u128::from(multiplier_num))
+                .div_ceil(u128::from(multiplier_den.get()))
+                + u128::from(overhead)
         }
         ImageFormula::Anthropic {
             max_long_edge,
             max_pixels,
             divisor,
         } => {
-            let (mut w, mut h) = (u64::from(input.width), u64::from(input.height));
-            let max_edge = u64::from(max_long_edge);
-            let long = w.max(h);
-            if long > max_edge {
-                w = (w * max_edge / long).max(1);
-                h = (h * max_edge / long).max(1);
-            }
-            if w.saturating_mul(h) > max_pixels {
-                const SCALE: u64 = 65_536;
-                let mut lo: u64 = 1;
-                let mut hi: u64 = SCALE;
-                let mut best_w = 1u64;
-                let mut best_h = 1u64;
-                while lo <= hi {
-                    let mid = lo + (hi - lo) / 2;
-                    let sw = ((w * mid) / SCALE).max(1);
-                    let sh = ((h * mid) / SCALE).max(1);
-                    if sw.saturating_mul(sh) <= max_pixels {
-                        best_w = sw;
-                        best_h = sh;
-                        lo = mid + 1;
-                    } else {
-                        hi = mid - 1;
-                    }
-                }
-                w = best_w;
-                h = best_h;
-            }
-            w.saturating_mul(h).div_ceil(u64::from(divisor)).max(1)
+            let area = size
+                .shrink_side_to(size.long(), max_long_edge)
+                .shrink_until(|size| size.area() <= max_pixels.get())
+                .area();
+            u128::from(area.div_ceil(u64::from(divisor.get())))
         }
         ImageFormula::GeminiTile {
             small_threshold,
             small_tokens,
+            ..
+        } if size.long() <= u64::from(small_threshold) => u128::from(small_tokens),
+        ImageFormula::GeminiTile {
             tile_size,
             tile_tokens,
-        } => {
-            if input.width <= small_threshold && input.height <= small_threshold {
-                u64::from(small_tokens)
-            } else {
-                let w = u64::from(input.width);
-                let h = u64::from(input.height);
-                let ts = u64::from(tile_size);
-                w.div_ceil(ts) * h.div_ceil(ts) * u64::from(tile_tokens)
-            }
-        }
-        ImageFormula::Fixed { tokens } => u64::from(tokens),
-    };
-
-    Ok(tokens as usize)
+            ..
+        } => u128::from(size.cells(tile_size)) * u128::from(tile_tokens),
+        ImageFormula::Fixed { tokens } => u128::from(tokens),
+    })
 }
 
 /// Evaluates an [`AudioFormula`] on `input` using deterministic `no_std` integer arithmetic.
+/// A count above `usize::MAX` saturates.
 pub fn count_audio_formula(formula: AudioFormula, input: AudioInput) -> usize {
-    let tokens: u64 = match formula {
+    let duration_ms = u128::from(input.duration_ms);
+    let (tokens, overhead) = match formula {
         AudioFormula::LinearRate {
             tokens_num,
             tokens_den_ms,
             min_tokens,
             overhead,
         } => {
-            if input.duration_ms == 0 {
-                u64::from(overhead)
-            } else {
-                let raw = (u128::from(input.duration_ms) * u128::from(tokens_num))
-                    .div_ceil(u128::from(tokens_den_ms)) as u64;
-                raw.max(u64::from(min_tokens)) + u64::from(overhead)
-            }
+            let tokens =
+                (duration_ms * u128::from(tokens_num)).div_ceil(tokens_den_ms.get().into());
+            (tokens.max(min_tokens.into()), overhead)
         }
         AudioFormula::Chunked {
             chunk_ms,
             tokens_per_chunk,
             overhead,
-        } => {
-            if input.duration_ms == 0 {
-                u64::from(overhead)
-            } else {
-                input.duration_ms.div_ceil(chunk_ms) * u64::from(tokens_per_chunk)
-                    + u64::from(overhead)
-            }
-        }
+        } => (
+            duration_ms.div_ceil(chunk_ms.get().into()) * u128::from(tokens_per_chunk),
+            overhead,
+        ),
     };
-    tokens as usize
+    let tokens = if duration_ms == 0 { 0 } else { tokens };
+    saturate(tokens + u128::from(overhead))
 }
 
 #[cfg(test)]
 mod tests {
     use rstest::rstest;
 
+    use core::num::NonZeroU64;
+
     use super::*;
+
+    const fn nz32(n: u32) -> NonZeroU32 {
+        NonZeroU32::new(n).unwrap()
+    }
+
+    const fn nz64(n: u64) -> NonZeroU64 {
+        NonZeroU64::new(n).unwrap()
+    }
+
+    fn image(width: u32, height: u32) -> ImageInput {
+        ImageInput::new(width, height).unwrap()
+    }
 
     const OPENAI_85_170: ImageFormula = ImageFormula::OpenAiTile {
         low_tokens: 85,
         base_tokens: 85,
         tile_tokens: 170,
-        max_dim: 2048,
-        short_side: 768,
-        tile_size: 512,
+        max_dim: nz32(2048),
+        short_side: nz32(768),
+        tile_size: nz32(512),
     };
 
     const OPENAI_70_140: ImageFormula = ImageFormula::OpenAiTile {
         low_tokens: 70,
         base_tokens: 70,
         tile_tokens: 140,
-        max_dim: 2048,
-        short_side: 768,
-        tile_size: 512,
+        max_dim: nz32(2048),
+        short_side: nz32(768),
+        tile_size: nz32(512),
     };
 
     const OPENAI_PATCH_12: ImageFormula = ImageFormula::Patch {
-        patch_size: 32,
-        max_patches: 1536,
+        patch_size: nz32(32),
+        max_patches: nz32(1536),
         multiplier_num: 6,
-        multiplier_den: 5,
+        multiplier_den: nz32(5),
         overhead: 0,
         low_tokens: None,
     };
 
     const ANTHROPIC: ImageFormula = ImageFormula::Anthropic {
-        max_long_edge: 1568,
-        max_pixels: 1_150_000,
-        divisor: 750,
+        max_long_edge: nz32(1568),
+        max_pixels: nz64(1_150_000),
+        divisor: nz32(750),
     };
 
     const GEMINI: ImageFormula = ImageFormula::GeminiTile {
         small_threshold: 384,
         small_tokens: 258,
-        tile_size: 768,
+        tile_size: nz32(768),
         tile_tokens: 258,
     };
 
@@ -417,11 +426,7 @@ mod tests {
         #[case] detail: ImageDetail,
         #[case] expected: usize,
     ) {
-        let got = count_image_formula(
-            OPENAI_85_170,
-            ImageInput::new(width, height).with_detail(detail),
-        )
-        .unwrap();
+        let got = count_image_formula(OPENAI_85_170, image(width, height).with_detail(detail));
         assert_eq!(got, expected);
     }
 
@@ -434,11 +439,7 @@ mod tests {
         #[case] detail: ImageDetail,
         #[case] expected: usize,
     ) {
-        let got = count_image_formula(
-            OPENAI_70_140,
-            ImageInput::new(width, height).with_detail(detail),
-        )
-        .unwrap();
+        let got = count_image_formula(OPENAI_70_140, image(width, height).with_detail(detail));
         assert_eq!(got, expected);
     }
 
@@ -447,7 +448,7 @@ mod tests {
     #[case(1024, 1024, 1229)]
     #[case(4096, 4096, 1826)]
     fn openai_patch_32_x12(#[case] width: u32, #[case] height: u32, #[case] expected: usize) {
-        let got = count_image_formula(OPENAI_PATCH_12, ImageInput::new(width, height)).unwrap();
+        let got = count_image_formula(OPENAI_PATCH_12, image(width, height));
         assert_eq!(got, expected);
     }
 
@@ -456,7 +457,7 @@ mod tests {
     #[case(200, 200, 54)]
     #[case(3000, 3000, 1533)]
     fn anthropic_image(#[case] width: u32, #[case] height: u32, #[case] expected: usize) {
-        let got = count_image_formula(ANTHROPIC, ImageInput::new(width, height)).unwrap();
+        let got = count_image_formula(ANTHROPIC, image(width, height));
         assert_eq!(got, expected);
     }
 
@@ -465,21 +466,21 @@ mod tests {
     #[case(385, 384, 258)]
     #[case(1024, 1024, 1032)]
     fn gemini_tile(#[case] width: u32, #[case] height: u32, #[case] expected: usize) {
-        let got = count_image_formula(GEMINI, ImageInput::new(width, height)).unwrap();
+        let got = count_image_formula(GEMINI, image(width, height));
         assert_eq!(got, expected);
     }
 
     #[rstest]
     fn rejects_zero_dimensions() {
         assert_eq!(
-            count_image_formula(OPENAI_85_170, ImageInput::new(0, 100)),
+            ImageInput::new(0, 100),
             Err(MediaError::InvalidDimensions {
                 width: 0,
                 height: 100
             })
         );
         assert_eq!(
-            count_image_formula(OPENAI_85_170, ImageInput::new(100, 0)),
+            ImageInput::new(100, 0),
             Err(MediaError::InvalidDimensions {
                 width: 100,
                 height: 0
@@ -495,7 +496,7 @@ mod tests {
     fn openai_audio_10tps(#[case] duration_ms: u64, #[case] expected: usize) {
         let formula = AudioFormula::LinearRate {
             tokens_num: 1,
-            tokens_den_ms: 100,
+            tokens_den_ms: nz64(100),
             min_tokens: 1,
             overhead: 0,
         };
@@ -512,13 +513,62 @@ mod tests {
     fn gemini_audio_32tps(#[case] duration_ms: u64, #[case] expected: usize) {
         let formula = AudioFormula::LinearRate {
             tokens_num: 32,
-            tokens_den_ms: 1000,
+            tokens_den_ms: nz64(1000),
             min_tokens: 1,
             overhead: 0,
         };
         assert_eq!(
             count_audio_formula(formula, AudioInput::from_ms(duration_ms)),
             expected
+        );
+    }
+
+    // The patch and pixel limits bind at every size a header can claim.
+    #[rstest]
+    #[case(65_535, 65_535)]
+    #[case(65_537, 65_537)]
+    #[case(1 << 24, 1 << 24)]
+    #[case(u32::MAX, u32::MAX)]
+    fn huge_squares_shrink_to_the_limit(#[case] width: u32, #[case] height: u32) {
+        // 39 * 39 patches * 1.2 and 1072 * 1072 pixels / 750.
+        let patches = count_image_formula(OPENAI_PATCH_12, image(width, height));
+        assert_eq!(patches, 1826);
+        let pixels = count_image_formula(ANTHROPIC, image(width, height));
+        assert!((1530..=1534).contains(&pixels), "{pixels}");
+    }
+
+    #[rstest]
+    #[case(u32::MAX, 1)]
+    #[case(1, u32::MAX)]
+    #[case(u32::MAX, u32::MAX)]
+    fn extreme_sizes_stay_in_range(#[case] width: u32, #[case] height: u32) {
+        let input = image(width, height);
+        assert!((1..=1844).contains(&count_image_formula(OPENAI_PATCH_12, input)));
+        assert!((1..=1534).contains(&count_image_formula(ANTHROPIC, input)));
+        assert!(count_image_formula(OPENAI_85_170, input) >= 255);
+    }
+
+    #[rstest]
+    fn counts_saturate_instead_of_wrapping() {
+        let one_pixel_tiles = ImageFormula::GeminiTile {
+            small_threshold: 0,
+            small_tokens: 0,
+            tile_size: nz32(1),
+            tile_tokens: u32::MAX,
+        };
+        assert_eq!(
+            count_image_formula(one_pixel_tiles, image(u32::MAX, u32::MAX)),
+            usize::MAX
+        );
+        let audio = AudioFormula::LinearRate {
+            tokens_num: u64::MAX,
+            tokens_den_ms: nz64(1),
+            min_tokens: 0,
+            overhead: u32::MAX,
+        };
+        assert_eq!(
+            count_audio_formula(audio, AudioInput::from_ms(u64::MAX)),
+            usize::MAX
         );
     }
 }

@@ -55,8 +55,8 @@ pub fn audio_specs() -> Vec<&'static str> {
 #[napi]
 pub fn image_dimensions(bytes: &[u8]) -> napi::Result<ImageDimensions> {
     js(binding::image_dimensions(bytes)).map(|dims| ImageDimensions {
-        width: dims.width,
-        height: dims.height,
+        width: dims.width.get(),
+        height: dims.height.get(),
         format: dims.format.as_str().to_string(),
     })
 }
