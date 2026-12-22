@@ -4,10 +4,10 @@ import { MotionProvider, snappySpring } from '@stopdividingbyfour/ui/lib/motion'
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { Play } from 'lucide-react';
 import * as m from 'motion/react-m';
-import { useState, useTransition, type ComponentProps } from 'react';
+import { useRef, useState, useTransition, type ComponentProps } from 'react';
 import { useIsClient } from 'usehooks-ts';
 import { CodeEditor } from '../components/code-editor.tsx';
-import { Outputs } from '../components/outputs.tsx';
+import { freshOutputs, Outputs, reconcileOutputs } from '../components/outputs.tsx';
 import type { AnyDisplayRegistry } from '../components/registry.tsx';
 
 export type RunnableProps = {
@@ -25,8 +25,12 @@ export type RunnableProps = {
 export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'code' | 'output' | 'loadKernel'>) {
   const ready = useIsClient();
   const [source, setSource] = useState(code);
-  const [outputs, setOutputs] = useState(output);
-  const [revision, setRevision] = useState(0);
+  const [{ outputs, revision, epoch }, setResult] = useState(() => ({
+    outputs: freshOutputs(output, 0),
+    revision: 0,
+    epoch: 0,
+  }));
+  const currentEpoch = useRef(0);
   const [running, startRun] = useTransition();
 
   const warm = () => {
@@ -34,22 +38,27 @@ export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'c
   };
 
   const run = () => {
+    const startedIn = currentEpoch.current;
     startRun(async () => {
       const next = await loadKernel().then(
         (kernel) => kernel(source),
         (error: unknown): readonly Output[] => [{ kind: 'error', text: `the kernel could not load: ${error}` }],
       );
+      // A reset while this ran has already replaced its result.
+      if (currentEpoch.current !== startedIn) return;
       startRun(() => {
-        setOutputs(next);
-        setRevision((count) => count + 1);
+        setResult((current) => {
+          const revision = current.revision + 1;
+          return { ...current, revision, outputs: reconcileOutputs(current.outputs, next, revision) };
+        });
       });
     });
   };
 
   const reset = () => {
     setSource(code);
-    setOutputs(output);
-    setRevision((count) => count + 1);
+    const epoch = ++currentEpoch.current;
+    setResult(({ revision }) => ({ epoch, revision: revision + 1, outputs: freshOutputs(output, revision + 1) }));
   };
 
   return {
@@ -57,6 +66,8 @@ export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'c
     setSource,
     outputs,
     revision,
+    /** Changes on reset. Key uncontrolled children by it to discard their local state. */
+    epoch,
     reset,
     control: { onClick: run, onPointerEnter: warm, onFocus: warm, disabled: !ready || running },
     running,

@@ -1,6 +1,15 @@
 # stopdividingbyfour
 
-Fast token count estimates selected by tokenizer name, such as `cl100k_base`, `o200k_base` or `llama3`.
+Estimate raw text locally by model ID, including models without dedicated weights.
+
+```js
+import { estimateText } from 'stopdividingbyfour'
+
+estimateText('gemini-3.8-flash', 'Hello, world!')
+// { count: 5, estimator: 'o200k_base', fallback: 'unknown_model' }
+```
+
+`fallback` is `null` for assigned weights, `'no_estimator'` for a known model without raw-text weights, and `'unknown_model'` for an unrecognized ID. The default substitute is `o200k_base`. Models mapped to `qwen3` use `llama3`. Use `TextTokenizer.fromModel(id)` for strict lookup or choose a tokenizer by name.
 
 ```js
 import { TextTokenizer, tokenizers } from 'stopdividingbyfour'
@@ -64,12 +73,13 @@ A release has the model data of its day. `Estimator.fetch` downloads the newest 
 ```js
 const estimator = await Estimator.fetch({ models: [] })
 estimator.registryVersion // null if the download failed
+estimator.countEstimate('gpt-4o', 'Hello world')
 ```
 
-- Your own models take precedence over fetched ones, and fetched ones over built-in ones. A `base` can also be a fetched model.
+- A successful fetch selects a complete v1 catalog, including tokenizer mappings, weights, framing and media parameters. Custom models override it and can use a fetched `base`. Only a missing ID falls back to the bundled catalog. Existing estimators keep their original data.
 - `registryVersion` is the version of the data. Pass it as `version` to keep the counts the same. That file never changes, and the promise rejects if it cannot be downloaded.
 - Without a `version`, a failed download leaves the built-in data in use, and `registryError` says why.
-- Models that need a later release are left out.
+- The SDK validates the entire snapshot before use. A model may support only some operations.
 - Pass `url` to use a copy you serve yourself. The files are `<url>/latest.json` and `<url>/<version>.json`.
 - Pass `fetch` to control the request: headers, a proxy, a retry or an `AbortSignal`. It is called with the URL only. Without it, the global `fetch` is used with a timeout of 3 seconds.
 

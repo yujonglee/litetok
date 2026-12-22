@@ -30,7 +30,7 @@ pub enum Error {
     /// A registry file could not be downloaded.
     #[error("cannot fetch the registry: {0}")]
     Fetch(#[source] Box<dyn std::error::Error + Send + Sync>),
-    /// `STOPDIVIDINGBYFOUR_OFFLINE` is set.
+    /// [`crate::OFFLINE_VARIABLE`] blocks downloads.
     #[error("cannot fetch the registry: STOPDIVIDINGBYFOUR_OFFLINE is set")]
     Offline,
     /// The model is unknown, or does not count this kind of content.

@@ -25,6 +25,27 @@ CUSTOM_MODEL_CASES = json.loads(
 )
 
 
+@pytest.mark.parametrize(
+    "model, estimator, fallback",
+    [
+        ("gpt-6-astra", "o200k_base", None),
+        ("gemini-3.5-flash", "o200k_base", "no_estimator"),
+        ("Qwen/Qwen3-8B", "llama3", "no_estimator"),
+        ("qwen3.7-plus", "o200k_base", "unknown_model"),
+    ],
+)
+def test_estimate_text(model, estimator, fallback):
+    text = "Hello, 세계!"
+    result = stopdividingbyfour.estimate_text(model, text)
+    assert isinstance(result, stopdividingbyfour.TextEstimate)
+    assert result.count == stopdividingbyfour.TextTokenizer(estimator).count_estimate(text)
+    assert result.estimator == estimator
+    assert result.fallback == fallback
+    if fallback:
+        with pytest.raises(ValueError):
+            stopdividingbyfour.TextTokenizer.from_model(model)
+
+
 def make_png_header(width: int, height: int) -> bytes:
     return (
         b"\x89PNG\r\n\x1a\n"
@@ -279,6 +300,30 @@ def test_fetch(registry_url):
     assert stopdividingbyfour.Estimator().registry_version is None
 
 
+def test_registry_generations():
+    file = json.loads((REPO_ROOT / "crates/stopdividingbyfour-providers/tests/registry.json").read_text())
+
+    def load():
+        registry = stopdividingbyfour.Registry.from_json(json.dumps(file))
+        return stopdividingbyfour.Estimator(registry=registry)
+
+    old = load()
+    text = "Hello world"
+    body = {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": text}]}
+    before = old.count_estimate("gpt-4o", text)
+    file["models"][0]["framing"]["reply"] = 16
+    file["fits"][1]["bits"][0] = 1120477417  # Increase the bias by 100.
+    with pytest.raises(ValueError, match="invalid registry"):
+        load()
+    file["fits"][1]["coefficients_sha256"] = "197c90a2f743e0ed02b738788e23a739de3cbf8b1e09eb8f9192d5e22e4fdaa6"
+    updated = load()
+    assert updated.count_estimate("gpt-4o", text) == before + 100
+    assert old.count_estimate("gpt-4o", text) == before
+    for estimator, total, calibrated in [(old, 12, True), (updated, 22, False)]:
+        estimate = estimator.estimate_messages(body)
+        assert (estimate.total, estimate.calibrated) == (total, calibrated)
+
+
 def test_registry_from_json():
     json = (REPO_ROOT / "crates/stopdividingbyfour-providers/tests/registry.json").read_text()
     registry = stopdividingbyfour.Registry.from_json(json)
@@ -286,6 +331,7 @@ def test_registry_from_json():
     estimator = stopdividingbyfour.Estimator(registry=registry, models=[{"id": "mine", "base": "claude-next"}])
     expected = stopdividingbyfour.estimate_single_user("claude-sonnet-5-5", "Hi")
     assert estimator.registry_version == 7
+    assert estimator.count_estimate("gpt-4", "Hi") == stopdividingbyfour.Estimator().count_estimate("gpt-4", "Hi")
     assert estimator.estimate_single_user("mine", "Hi") == expected + 200
     with pytest.raises(ValueError, match="^invalid registry: "):
         stopdividingbyfour.Registry.from_json("<html>")
@@ -339,15 +385,19 @@ def test_fetch_with_http_client():
 def test_fetch_variables(registry_url, monkeypatch):
     Registry, Estimator = stopdividingbyfour.Registry, stopdividingbyfour.Estimator
     monkeypatch.setenv("STOPDIVIDINGBYFOUR_REGISTRY_URL", registry_url + "/v1")
-    monkeypatch.setenv("STOPDIVIDINGBYFOUR_OFFLINE", "0")
+    monkeypatch.delenv("STOPDIVIDINGBYFOUR_OFFLINE", raising=False)
     assert Registry.fetch().version == 7
+    for value in ("", "0"):
+        monkeypatch.setenv("STOPDIVIDINGBYFOUR_OFFLINE", value)
+        assert Registry.fetch().version == 7
     with pytest.raises(RuntimeError, match="500"):
         Registry.fetch(url=registry_url + "/error")
 
-    monkeypatch.setenv("STOPDIVIDINGBYFOUR_OFFLINE", "1")
     client = FakeClient(FakeResponse(b""))
-    with pytest.raises(RuntimeError, match="STOPDIVIDINGBYFOUR_OFFLINE is set"):
-        Registry.fetch(http_client=client)
+    for value in ("false", "1"):
+        monkeypatch.setenv("STOPDIVIDINGBYFOUR_OFFLINE", value)
+        with pytest.raises(RuntimeError, match="STOPDIVIDINGBYFOUR_OFFLINE is set"):
+            Registry.fetch(http_client=client)
     assert "STOPDIVIDINGBYFOUR_OFFLINE is set" in (Estimator.fetch(http_client=client).registry_error or "")
     assert client.urls == []
 

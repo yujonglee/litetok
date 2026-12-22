@@ -19,7 +19,7 @@ pub struct ModelSpec {
 /// Unbound aliases defer to the receiving registry. A resolved assignment
 /// constrains binding and can never authorize weights absent from the engine.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-enum Assignment {
+pub enum Assignment {
     #[default]
     Inherit,
     Disabled,
@@ -35,6 +35,11 @@ impl ModelSpec {
             None => Assignment::Disabled,
         };
         self
+    }
+
+    /// Preserve the distinction between a missing selection and an explicit exclusion.
+    pub fn assignment(&self) -> &Assignment {
+        &self.assignment
     }
 
     /// The explicit estimator ID, if the registry has bound one.

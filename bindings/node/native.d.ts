@@ -27,6 +27,8 @@ export declare class AudioCounter {
 export declare class Estimator {
   /** A custom model takes precedence over a built-in one with the same ID. */
   constructor(options?: { models?: ReadonlyArray<CustomModel> })
+  /** Estimate raw text using this generation's model mapping. */
+  countEstimate(model: string, text: Utf8Text): number
   /** The version of the registry, or `null` when only the built-in data is in use. */
   get registryVersion(): number | null
   /** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
@@ -135,6 +137,9 @@ export declare function estimateResponses(body: { model?: string; input?: string
 /** Estimated input tokens of one nonempty user message for a provider model in `requestModels()`. */
 export declare function estimateSingleUser(model: string, text: Utf8Text): number
 
+/** Estimate raw text using the model's assigned weights or a local substitute. */
+export declare function estimateText(model: string, text: Utf8Text): TextEstimate
+
 /**
  * Fixed tokens a model adds around a request. A missing value is the base model's. Each is an
  * integer from 0 to 65535.
@@ -186,6 +191,16 @@ export interface RequestEstimate {
 
 /** Provider model IDs with single-user-message estimates. */
 export declare function requestModels(): Array<string>
+
+/** Estimated raw-text count, estimator ID and optional fallback reason. */
+export interface TextEstimate {
+  /** Estimated raw-text tokens, excluding message framing. */
+  count: number
+  /** ID of the estimator that produced the count. */
+  estimator: string
+  /** Why substitute weights were used, or null for assigned weights. */
+  fallback: 'no_estimator' | 'unknown_model' | null
+}
 
 /** Names of every compiled-in text tokenizer, sorted. */
 export declare function tokenizers(): Array<string>

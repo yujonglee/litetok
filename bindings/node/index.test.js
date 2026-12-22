@@ -59,6 +59,23 @@ function makeJpegWithLargeExif(width, height) {
 }
 
 for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
+  test(`${entry}: best-effort estimation reports the actual weights and reason`, () => {
+    for (const [model, estimator, fallback] of [
+      ['gpt-6-astra', 'o200k_base', null],
+      ['gemini-3.5-flash', 'o200k_base', 'no_estimator'],
+      ['Qwen/Qwen3-8B', 'llama3', 'no_estimator'],
+      ['qwen3.7-plus', 'o200k_base', 'unknown_model'],
+    ]) {
+      const tokenizer = new stopdividingbyfour.TextTokenizer(estimator)
+      for (const text of ['', 'Hello, 세계!', new Uint8Array([104, 105])]) {
+        const count = tokenizer.countEstimate(text)
+        assert.deepEqual(stopdividingbyfour.estimateText(model, text), { count, estimator, fallback })
+      }
+      if (fallback) assert.throws(() => stopdividingbyfour.TextTokenizer.fromModel(model), invalid)
+    }
+    assert.throws(() => stopdividingbyfour.estimateText('', 'hi'), invalid)
+  })
+
   test(`${entry}: text tokenizer`, () => {
     const tokenizer = new stopdividingbyfour.TextTokenizer('o200k_base')
     assert.equal(tokenizer.name, 'o200k_base')

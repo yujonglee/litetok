@@ -123,6 +123,17 @@ impl Estimator {
         .map(Self)
     }
 
+    /// Estimate raw text using this generation's model mapping.
+    #[napi(ts_args_type = "model: string, text: Utf8Text")]
+    pub fn count_estimate(
+        &self,
+        model: String,
+        text: &[u8],
+        len: Option<u32>,
+    ) -> napi::Result<u32> {
+        js(self.0.count_estimate(&model, slice_bytes(text, len)?)).map(count)
+    }
+
     /// The version of the registry, or `null` when only the built-in data is in use.
     #[napi(getter)]
     pub fn registry_version(&self) -> Option<u32> {

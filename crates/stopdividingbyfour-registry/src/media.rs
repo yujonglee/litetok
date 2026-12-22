@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[cfg(feature = "catalog")]
+#[cfg(feature = "wire")]
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "catalog")]
@@ -16,9 +16,9 @@ use crate::{Audio, AudioSpecId, Error, Image, ImageSpecId, ModelId, ModelResolve
 
 /// Deterministic analytical formula for image token counts.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-#[cfg_attr(feature = "catalog", derive(Deserialize, Serialize))]
+#[cfg_attr(feature = "wire", derive(Deserialize, Serialize))]
 #[cfg_attr(
-    feature = "catalog",
+    feature = "wire",
     serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)
 )]
 pub enum ImageFormula {
@@ -62,9 +62,9 @@ pub enum ImageFormula {
         max_patches: NonZeroU32,
         small_side: SmallSide,
         /// Learned visual embeddings at the end of each row and around the entire image.
-        #[cfg_attr(feature = "catalog", serde(default))]
+        #[cfg_attr(feature = "wire", serde(default))]
         row_tokens: u32,
-        #[cfg_attr(feature = "catalog", serde(default))]
+        #[cfg_attr(feature = "wire", serde(default))]
         boundary_tokens: u32,
     },
     /// Inkling always adds a column after the last complete patch, even on an exact multiple.
@@ -140,7 +140,7 @@ pub enum ImageFormula {
         tile_size: NonZeroU32,
         max_tiles: NonZeroU8,
         tile_tokens: NonZeroU32,
-        #[cfg_attr(feature = "catalog", serde(default))]
+        #[cfg_attr(feature = "wire", serde(default))]
         boundary_tokens: u32,
     },
     /// Count full groups of pixels after applying the provider's area bounds.
@@ -156,7 +156,7 @@ pub enum ImageFormula {
 /// How [`ImageFormula::SmartResize`] handles dimensions smaller than a merged patch.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[cfg_attr(
-    feature = "catalog",
+    feature = "wire",
     derive(Deserialize, Serialize),
     serde(rename_all = "snake_case")
 )]
@@ -171,8 +171,8 @@ pub enum SmallSide {
 
 /// Resizing limits of one detail level in [`ImageFormula::Patch`]. An absent limit does not apply.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-#[cfg_attr(feature = "catalog", derive(Deserialize, Serialize))]
-#[cfg_attr(feature = "catalog", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "wire", derive(Deserialize, Serialize))]
+#[cfg_attr(feature = "wire", serde(deny_unknown_fields))]
 pub struct PatchLimits {
     /// Longest side in pixels.
     pub max_dim: Option<NonZeroU32>,
@@ -182,9 +182,9 @@ pub struct PatchLimits {
 
 /// Deterministic analytical formula for audio token counts.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-#[cfg_attr(feature = "catalog", derive(Deserialize, Serialize))]
+#[cfg_attr(feature = "wire", derive(Deserialize, Serialize))]
 #[cfg_attr(
-    feature = "catalog",
+    feature = "wire",
     serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)
 )]
 pub enum AudioFormula {
@@ -193,16 +193,16 @@ pub enum AudioFormula {
     LinearRate {
         tokens_num: u64,
         tokens_den_ms: NonZeroU64,
-        #[cfg_attr(feature = "catalog", serde(default))]
+        #[cfg_attr(feature = "wire", serde(default))]
         min_tokens: u32,
-        #[cfg_attr(feature = "catalog", serde(default))]
+        #[cfg_attr(feature = "wire", serde(default))]
         overhead: u32,
     },
     /// Fixed-window chunking: `ceil(duration_ms / chunk_ms) * tokens_per_chunk + overhead`.
     Chunked {
         chunk_ms: NonZeroU64,
         tokens_per_chunk: u32,
-        #[cfg_attr(feature = "catalog", serde(default))]
+        #[cfg_attr(feature = "wire", serde(default))]
         overhead: u32,
     },
 }

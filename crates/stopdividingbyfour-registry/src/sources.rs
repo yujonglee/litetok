@@ -71,17 +71,7 @@ pub(crate) fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<T> {
     })
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MatchReason {
-    Imported,
-    Fingerprint,
-    BaseModel,
-    ModelConfig,
-    MatchingRawCounts,
-    ExactOnly,
-    Explicit,
-}
+pub use crate::snapshot::MatchReason;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

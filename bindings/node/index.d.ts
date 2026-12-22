@@ -25,6 +25,8 @@ export declare class Estimator {
   static fetch(options?: RegistryRequest & { models?: ReadonlyArray<CustomModel> }): Promise<Estimator>
   /** Why `fetch` fell back to the built-in data, or `null`. */
   get registryError(): string | null
+  /** Estimate raw text using this generation's model mapping. */
+  countEstimate(model: string, text: string | Uint8Array): number
   /** The version of the registry, or `null` when only the built-in data is in use. */
   get registryVersion(): number | null
   /** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
@@ -133,6 +135,9 @@ export declare function estimateResponses(body: { model?: string; input?: string
 /** Estimated input tokens of one nonempty user message for a provider model in `requestModels()`. */
 export declare function estimateSingleUser(model: string, text: string | Uint8Array): number
 
+/** Estimate raw text using the model's assigned weights or a local substitute. */
+export declare function estimateText(model: string, text: string | Uint8Array): TextEstimate
+
 /**
  * Fixed tokens a model adds around a request. A missing value is the base model's. Each is an
  * integer from 0 to 65535.
@@ -185,6 +190,16 @@ export interface RequestEstimate {
 /** Provider model IDs with single-user-message estimates. */
 export declare function requestModels(): Array<string>
 
+/** Estimated raw-text count, estimator ID and optional fallback reason. */
+export interface TextEstimate {
+  /** Estimated raw-text tokens, excluding message framing. */
+  count: number
+  /** ID of the estimator that produced the count. */
+  estimator: string
+  /** Why substitute weights were used, or null for assigned weights. */
+  fallback: 'no_estimator' | 'unknown_model' | null
+}
+
 /** Names of every compiled-in text tokenizer, sorted. */
 export declare function tokenizers(): Array<string>
 
@@ -213,7 +228,10 @@ export declare class Registry {
   private constructor()
   /** Reads a registry file, without using the network. */
   static fromJson(json: string): Registry
-  /** Downloads a registry. Always rejects when `STOPDIVIDINGBYFOUR_OFFLINE` is set. */
+  /**
+   * Downloads the requested registry version or the latest by default.
+   * A nonempty `STOPDIVIDINGBYFOUR_OFFLINE` value other than `0` blocks downloads.
+   */
   static fetch(options?: RegistryRequest): Promise<Registry>
   /** The version of the data. It goes up with every change. */
   get version(): number

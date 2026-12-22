@@ -129,21 +129,23 @@ async fn native_requests_fall_back_to_the_provider(
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body,
-        json!({"tokenizer": "api-only", "mode": "estimate", "engine": "api", "count": count})
+        json!({"tokenizer": "api-only", "mode": "estimate", "engine": "api", "count": count, "fallback": null})
     );
     assert_eq!(server.bodies().len(), requests);
 }
 
 #[rstest]
 #[case::local_tokenizer(json!({"model": "gpt-4o", "text": "hi"}), StatusCode::OK)]
+#[case::count_match(json!({"model": "gpt-6.3-astra", "text": "hi"}), StatusCode::OK)]
+#[case::count_match_exact(json!({"model": "gpt-6.3-astra", "mode": "exact", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::local_estimator(json!({"model": "claude-sonnet-5-5", "text": "hi"}), StatusCode::OK)]
 #[case::exact_mode(json!({"model": "gpt-api", "mode": "exact", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
-#[case::estimate_mode(json!({"model": "gpt-api", "mode": "estimate", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::estimate_mode(json!({"model": "gpt-api", "mode": "estimate", "text": "hi"}), StatusCode::OK)]
 #[case::no_framing(json!({"model": "uncalibrated", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::too_many_texts(json!({"model": "gpt-api", "texts": vec!["hi"; 33]}), StatusCode::BAD_REQUEST)]
 #[case::named_message(json!({"model": "gpt-api", "messages": [{"role": "user", "name": "a", "content": "hi"}]}), StatusCode::UNPROCESSABLE_ENTITY)]
-#[case::known_but_unsupported(json!({"model": "unsupported", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
-#[case::unknown(json!({"model": "no-such-model", "text": "hi"}), StatusCode::NOT_FOUND)]
+#[case::known_but_unsupported(json!({"model": "unsupported", "text": "hi"}), StatusCode::OK)]
+#[case::unknown(json!({"model": "no-such-model", "text": "hi"}), StatusCode::OK)]
 #[tokio::test]
 async fn other_requests_never_reach_the_provider(
     #[future(awt)] server: Server,
@@ -158,8 +160,9 @@ async fn other_requests_never_reach_the_provider(
 #[tokio::test]
 async fn nothing_is_sent_unless_the_fallback_is_enabled() {
     let server = start(false, StatusCode::OK, json!({"input_tokens": 20})).await;
-    let (status, _) = request(&server.app, json!({"model": "gpt-api", "text": "hi"})).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, reply) = request(&server.app, json!({"model": "gpt-api", "text": "hi"})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(reply["fallback"], "no_estimator");
     let body = json!({"model": "gpt-api", "input": "hi"});
     let (status, _, _) = post_json(&server.app, "/v1/responses/input_tokens", body, &[]).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);

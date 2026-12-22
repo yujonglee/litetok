@@ -46,6 +46,10 @@ pub enum Error {
         /// The tokenizer ID the model resolved to.
         tokenizer: String,
     },
+    /// The registry explicitly excludes estimation for this model.
+    #[cfg(feature = "snapshot")]
+    #[error("estimation is disabled for model {model:?}")]
+    EstimationDisabled { model: String },
     /// Returned when a model does not support the requested input modality.
     #[error("model {model:?} does not support {modality} token counting")]
     UnsupportedModality {
@@ -101,6 +105,8 @@ impl Error {
             Self::UnsupportedTokenizer { model, .. } | Self::UnsupportedModality { model, .. } => {
                 model
             }
+            #[cfg(feature = "snapshot")]
+            Self::EstimationDisabled { model } => model,
             Self::InvalidDimensions { .. } => "",
             #[cfg(feature = "exact")]
             Self::ExactUnavailable { name } => name,

@@ -19,15 +19,16 @@ pub use stopdividingbyfour_core::{
 #[cfg(feature = "estimate")]
 pub use stopdividingbyfour_core::{EstimateError, JointEstimate, SingleUserEstimator};
 pub use stopdividingbyfour_registry::{
-    Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Framing, Image,
+    Assignment, Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Framing, Image,
     ImageFormula, ImageSpecId, Modality, ModelId, ModelRegistry, ModelResolver, ModelSpec,
-    PatchLimits, SmallSide, Text, TokenizerFamily, TokenizerId, ToolFraming,
+    PatchLimits, SmallSide, TargetFrame, Text, TokenizerFamily, TokenizerId, ToolFraming,
+    TrainedFrame,
 };
 
 // Compatibility for callers of the original low-level estimator API.
 #[cfg(feature = "estimate")]
 #[doc(hidden)]
-pub use stopdividingbyfour_core::{features, Spec, FEATURE_COUNT};
+pub use stopdividingbyfour_core::{features, LinearV1Weights, Spec, FEATURE_COUNT};
 
 pub mod binding;
 mod catalog;
@@ -35,12 +36,16 @@ mod countable;
 #[cfg(feature = "estimate")]
 mod custom;
 mod error;
+#[cfg(feature = "estimate")]
+mod estimate;
 #[cfg(feature = "exact")]
 mod exact;
 mod media;
 mod model_handle;
 #[cfg(feature = "estimate")]
 mod request;
+#[cfg(feature = "snapshot")]
+pub mod snapshot;
 mod tokenizer;
 
 mod model {
@@ -57,6 +62,8 @@ pub use countable::{
 #[cfg(feature = "estimate")]
 pub use custom::{CustomModel, CustomModelError};
 pub use error::{Error, Result};
+#[cfg(feature = "estimate")]
+pub use estimate::{estimate_text, fallback_text_estimator, TextEstimate, TextFallback};
 pub use media::{AudioCounter, ImageCounter};
 pub use model_handle::{Model, ResolveError, TokenBreakdown};
 #[cfg(feature = "estimate")]

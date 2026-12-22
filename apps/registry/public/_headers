@@ -1,2 +1,4 @@
 /v1/*
   Access-Control-Allow-Origin: *
+/v1/latest.json
+  Cache-Control: no-cache

@@ -32,6 +32,55 @@ mod estimate {
 
     use super::*;
 
+    #[cfg(feature = "all-tokenizers")]
+    #[rstest]
+    #[case("gpt-6-astra", "o200k_base", None)]
+    #[case("gemini-2.5-pro", "o200k_base", Some("no_estimator"))]
+    #[case("Qwen/Qwen3-8B", "llama3", Some("no_estimator"))]
+    #[case("Qwen/Qwen3.5-9B", "o200k_base", Some("no_estimator"))]
+    #[case("gemini-3.8-flash", "o200k_base", Some("unknown_model"))]
+    fn best_effort_text(
+        #[case] model: &str,
+        #[case] estimator: &str,
+        #[case] fallback: Option<&str>,
+    ) {
+        let text = "Hello, 세계!";
+        let result = stopdividingbyfour_runtime::estimate_text(model, text).unwrap();
+        assert_eq!(result.estimator, estimator);
+        assert_eq!(result.fallback.map(|reason| reason.as_str()), fallback);
+        assert_eq!(
+            result.count,
+            TextTokenizer::from_name(estimator)
+                .unwrap()
+                .count_estimate(text)
+        );
+        if fallback.is_some() {
+            assert!(TextTokenizer::from_model(model).is_err());
+        }
+    }
+
+    #[test]
+    fn best_effort_requires_a_valid_id_and_raw_weights() {
+        use stopdividingbyfour_runtime::estimate_text;
+        assert!(estimate_text("invalid id", "hi").is_err());
+        let result = estimate_text("unknown-model", "");
+        if TextTokenizer::all().len() == 0 {
+            assert!(result.is_err());
+        } else {
+            assert_eq!(result.unwrap().count, 0);
+        }
+    }
+
+    #[cfg(any(feature = "all-tokenizers", feature = "o200k_base"))]
+    #[rstest]
+    fn measured_provider_ids_share_only_the_estimate() {
+        let reference = TextTokenizer::from_name("o200k_base").unwrap();
+        let astra = TextTokenizer::from_model("gpt-6-astra").unwrap();
+        assert_eq!(astra.estimator(), reference.estimator());
+        assert!(!astra.supports_exact());
+        assert!(TextTokenizer::from_model("gpt-6-astra-unmeasured").is_err());
+    }
+
     #[rstest]
     fn lookup(all_tokenizers: Vec<TextTokenizer>) {
         let names: Vec<_> = all_tokenizers.iter().map(|t| t.name()).collect();

@@ -22,7 +22,7 @@ import { AnimatePresence, type HTMLMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useRef, useState } from 'react';
 import { useCopyToClipboard, useTimeout } from 'usehooks-ts';
-import { MotionProvider, quickFade, snappySpring } from '@stopdividingbyfour/ui/lib/motion';
+import { MotionProvider, quickFade } from '@stopdividingbyfour/ui/lib/motion';
 
 export type CellToolbarProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
   copyText?: string;
@@ -40,7 +40,6 @@ const action = cn(
 );
 
 const badgeMotion = {
-  layout: true,
   initial: { opacity: 0, scale: 0.9 },
   animate: { opacity: 1, scale: 1 },
   exit: { opacity: 0, scale: 0.9 },
@@ -95,8 +94,6 @@ export function Toolbar({
       <TooltipProvider delay={200}>
         <m.div
           ref={mergeRefs(toolbarRef, ref)}
-          layout
-          transition={snappySpring}
           role="toolbar"
           aria-label="Cell actions"
           data-slot="cell-toolbar"
@@ -110,7 +107,8 @@ export function Toolbar({
           )}
           {...props}
         >
-          <AnimatePresence mode="popLayout">
+          {/* Keep the actions anchored on the right when a press blurs the editor. */}
+          <AnimatePresence mode="wait">
             {status ? (
               <m.span key={status} role="status" {...badgeMotion} className="px-1 font-mono text-xs text-foreground">
                 {status}

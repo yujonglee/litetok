@@ -30,7 +30,7 @@ export function CodeCell({
   const [editing, setEditing] = useState(false);
   const [pendingFocus, setPendingFocus] = useState(false);
 
-  const { source, setSource, outputs, revision, reset, control } = useRunnable({ code, output, loadKernel });
+  const { source, setSource, outputs, revision, epoch, reset, control } = useRunnable({ code, output, loadKernel });
   const modified = source !== code;
 
   const handleReset = () => {
@@ -131,6 +131,7 @@ export function CodeCell({
               onBlur={handleEditorBlur}
             >
               <CodeEditor
+                key={epoch}
                 value={source}
                 onChange={setSource}
                 lang={lang}

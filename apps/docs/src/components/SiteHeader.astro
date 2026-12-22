@@ -33,10 +33,10 @@ const links = [
 ];
 const isCurrent = (href: string) => (href === path ? 'page' : undefined);
 const panel =
-  'contents max-sm:relative max-sm:flex max-sm:min-w-0 max-sm:shrink-0 max-sm:grow-0 max-sm:overflow-clip max-sm:rounded-2xl max-sm:bg-muted max-sm:transition-[flex-grow] max-sm:[transition-duration:inherit] max-sm:[transition-timing-function:inherit] motion-reduce:transition-none';
+  'contents max-sm:relative max-sm:flex max-sm:min-w-0 max-sm:shrink-0 max-sm:grow-0 max-sm:overflow-clip max-sm:rounded-2xl max-sm:bg-muted motion-safe:max-sm:transition-[flex-grow] motion-safe:max-sm:[transition-duration:inherit] motion-safe:max-sm:[transition-timing-function:inherit]';
 // The contents keep their open width, so the pill uncovers them instead of squeezing them.
 const contents =
-  'contents max-sm:block max-sm:shrink-0 max-sm:transition-opacity max-sm:duration-200 motion-reduce:transition-none';
+  'contents max-sm:block max-sm:shrink-0 motion-safe:max-sm:transition-opacity motion-safe:max-sm:duration-200';
 const toggle =
   'absolute inset-0 z-10 flex cursor-pointer items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-opacity duration-200 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:hidden';
 // Fades out before it hides. Showing is immediate, so the focus can move in.

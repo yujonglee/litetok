@@ -127,10 +127,13 @@ impl HttpClient<'_, '_> {
                 .call((url,), Some(&[("headers", headers)].into_py_dict(py)?))?;
             let options = [("timeout", 3.0)].into_py_dict(py)?;
             let response = urllib.call_method("urlopen", (request,), Some(&options))?;
-            let body = response.call_method0("read");
+            let body = response.call_method1("read", (providers::MAX_REGISTRY_BYTES + 1,));
             response.call_method0("close")?;
             body?
         };
+        if body.len()? > providers::MAX_REGISTRY_BYTES {
+            return Err(PyValueError::new_err("registry snapshot too large"));
+        }
         body.call_method1("decode", ("utf-8",))?.extract()
     }
 }
@@ -198,7 +201,8 @@ impl Registry {
         Ok(Self(providers::Registry::from_json(json)?))
     }
 
-    /// Downloads a registry. Always raises when `STOPDIVIDINGBYFOUR_OFFLINE` is set.
+    /// Downloads the requested registry version or the latest by default.
+    /// A nonempty `STOPDIVIDINGBYFOUR_OFFLINE` value other than `0` blocks downloads.
     #[staticmethod]
     #[pyo3(signature = (*, url=None, version=None, http_client=None))]
     fn fetch(
@@ -285,6 +289,11 @@ impl Estimator {
     /// Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`).
     fn estimate_responses(&self, body: &Bound<'_, PyAny>) -> PyResult<RequestEstimate> {
         estimate(body, |json| self.estimator.estimate_responses(json))
+    }
+
+    /// Estimate raw text using this generation's model mapping.
+    fn count_estimate(&self, model: &str, text: &str) -> Result<usize> {
+        Ok(self.estimator.count_estimate(model, text)?)
     }
 
     /// Estimated input tokens of one nonempty user message.

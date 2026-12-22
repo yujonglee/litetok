@@ -43,7 +43,8 @@ export function CodeEditor({ fallback, lang, className, ...editor }: CodeEditorP
       tabIndex={0}
       aria-label={editor.label}
       html={fallback}
-      className={cn('min-w-0 cursor-text', focusRing, className)}
+      className={cn('min-w-0 cursor-text [content-visibility:auto]', focusRing, className)}
+      style={{ containIntrinsicBlockSize: `auto ${editor.value.split('\n').length}lh` }}
       onPointerEnter={() => startTransition(() => setIntent((current) => (current === 'none' ? 'pointer' : current)))}
       onFocus={() => startTransition(() => setIntent('focus'))}
       onBlur={() => startTransition(() => setIntent('pointer'))}

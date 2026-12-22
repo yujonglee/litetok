@@ -18,13 +18,14 @@ Run commands from the repository root. The [model catalog guide](../../../crates
   | None of these | Add a `[[source]]` with `kind = "provider"` under `families/unknown/` with a `note` saying why. It is then known but unsupported. |
 
 - **Match against the local tokenizers**
+  - Use [compare-provider-counts](../compare-provider-counts/SKILL.md) to compare several models, check drift by domain, or verify a match on the full test split.
   - This sends public corpus samples to the provider, subtracts the overhead, and ranks every tokenizer in `data/labels` by how many counts agree.
 
     ```sh
     mise exec -- python crates/stopdividingbyfour-train/scripts/match_tokenizer.py openai <model-id>
     ```
   - Treat anything short of a full match as a different tokenizer. Unrelated tokenizers still agree on many short texts.
-  - A full match is evidence, not documentation. Report the sample count and get the maintainer's approval before mapping the model to that tokenizer. If approved, record the measurement in a comment above the `[[source]]`.
+  - Report a full match with the sample count and get the maintainer's approval before mapping the model. For count evidence alone, use `kind = "count_match"` with explicit tested IDs in a family that allows `matching_raw_counts` reuse. Record the measurement above the `[[source]]`. This enables estimates only.
   - A model can be mapped in only one file. Move its `[[count_api]]` entry and `single_message_overhead` along with its `[[source]]`.
 - **Measure `single_message_overhead`**
   - Add the `[[source]]` and `[[count_api]]` tables without it. Then run this, which fills in every model that has none.

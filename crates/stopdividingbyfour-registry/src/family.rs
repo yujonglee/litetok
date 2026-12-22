@@ -6,7 +6,7 @@ use crate::{Error, Result};
 /// Segmentation algorithm used by a tokenizer, independent of its file format.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[cfg_attr(
-    feature = "catalog",
+    feature = "wire",
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "lowercase")
 )]

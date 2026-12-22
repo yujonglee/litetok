@@ -32,11 +32,11 @@ impl FieldCase {
     }
 }
 
-/// A base is looked up in `known` before the built-in models.
+/// A base is resolved in the selected generation.
 pub(crate) fn parse(
     json: &str,
     case: FieldCase,
-    known: &[CustomModel],
+    known: Option<&crate::Registry>,
 ) -> Result<Vec<CustomModel>> {
     let models: Value =
         serde_json::from_str(json).map_err(|error| Error::Definition(error.to_string()))?;
@@ -54,7 +54,7 @@ pub(crate) fn parse_model(
     value: &Value,
     path: &str,
     case: FieldCase,
-    known: &[CustomModel],
+    known: Option<&crate::Registry>,
 ) -> Result<CustomModel> {
     let fields = object(value, path)?;
     for field in fields.keys() {
@@ -72,8 +72,8 @@ pub(crate) fn parse_model(
     } else {
         id
     };
-    let model = match known.iter().find(|model| model.id() == base) {
-        Some(model) => model.renamed(id),
+    let model = match known.and_then(|registry| registry.model(base)) {
+        Some(model) => CustomModel::from_base(id, model),
         None => CustomModel::new(id, base),
     };
     let mut model = model.map_err(|error| match error {

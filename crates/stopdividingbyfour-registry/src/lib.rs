@@ -16,8 +16,10 @@ mod family;
 mod framing;
 mod id;
 mod media;
+#[cfg(feature = "wire")]
+pub mod snapshot;
 mod spec;
-pub use spec::ModelSpec;
+pub use spec::{Assignment, ModelSpec};
 #[cfg(feature = "catalog")]
 mod models;
 #[cfg(feature = "catalog")]
@@ -30,7 +32,7 @@ pub use boundary::{
 pub use catalog::{Entry, GeneratedFile, Registry, Source, GENERATED_DIR, MANIFEST};
 pub use error::{Error, Result};
 pub use family::TokenizerFamily;
-pub use framing::{Framing, ToolFraming};
+pub use framing::{Framing, TargetFrame, ToolFraming, TrainedFrame};
 pub use id::{AudioSpecId, EstimatorId, ImageSpecId, Modality, ModelId, TokenizerId};
 #[cfg(feature = "catalog")]
 pub use media::{AudioCatalog, AudioCatalogEntry, ImageCatalog, ImageCatalogEntry};

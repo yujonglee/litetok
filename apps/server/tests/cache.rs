@@ -75,7 +75,7 @@ async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempD
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body,
-        json!({"tokenizer": "words", "mode": "exact", "engine": "huggingface", "count": 2})
+        json!({"tokenizer": "words", "mode": "exact", "engine": "huggingface", "count": 2, "fallback": null})
     );
     fs::remove_file(dir.path().join(digest)).unwrap();
     let (status, body) = request(
@@ -93,7 +93,7 @@ async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempD
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body,
-        json!({"tokenizer": "words", "mode": "exact", "engine": "huggingface", "count": 2})
+        json!({"tokenizer": "words", "mode": "exact", "engine": "huggingface", "count": 2, "fallback": null})
     );
 }
 

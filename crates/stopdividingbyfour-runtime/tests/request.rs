@@ -25,6 +25,33 @@ impl Request for Items<'_> {
     }
 }
 
+#[test]
+fn an_alias_of_a_custom_handle_inherits_its_effective_frame() {
+    use stopdividingbyfour_runtime::CustomModel;
+    let mut custom = CustomModel::new("private", CLAUDE).unwrap();
+    custom.framing.reply = 16;
+    let base = Model::from_custom(&custom).unwrap();
+    let alias = CustomModel::from_base("alias", base).unwrap();
+    assert_eq!(alias.try_estimate_bytes(b"Hello world").unwrap(), 22);
+    let bound = Model::from_spec(alias.id(), &alias.spec().unwrap()).unwrap();
+    assert_eq!(bound.estimate_single_user(b"Hello world").unwrap(), 22);
+}
+
+#[test]
+fn custom_spec_preserves_explicit_media_independently_of_the_request_fit() {
+    use stopdividingbyfour_runtime::{CustomModel, ModelSpec};
+    let text_only = ModelSpec::request(CLAUDE).unwrap();
+    let other = Model::from_id("gpt-4o").unwrap().image().unwrap();
+    let with_image = text_only.clone().with_image(other.id());
+    for spec in [text_only, with_image] {
+        let base = Model::from_spec("local", &spec).unwrap();
+        let custom = CustomModel::from_base("alias", base).unwrap();
+        let rebound = Model::from_spec(custom.id(), &custom.spec().unwrap()).unwrap();
+        assert_eq!(rebound.image().map(|image| image.name()), spec.image());
+        assert!(rebound.audio().is_none());
+    }
+}
+
 fn text(text: &str) -> Item<'_> {
     Item::Part(ContentPart::Text(text))
 }
@@ -122,13 +149,13 @@ fn tool_calls_in_one_message_share_a_turn(#[case] calls: &[usize], #[case] expec
 #[rstest]
 fn every_request_model_has_measured_or_assumed_framing() {
     for model in request_models() {
-        assert_ne!(*model.framing, Framing::NONE, "{}", model.id.as_str());
+        assert_ne!(model.framing.0, Framing::NONE, "{}", model.id.as_str());
     }
 }
 
 #[rstest]
 #[case::untrained("claude-sonnet-4-6")]
-#[case::unconfirmed("gpt-6-astra")]
+#[case::raw_text_only("gpt-6-astra")]
 #[case::unknown("claude-opus-5-5-unknown")]
 fn models_outside_the_family_have_no_estimator(#[case] model: &str) {
     assert!(request_model(model).is_none());

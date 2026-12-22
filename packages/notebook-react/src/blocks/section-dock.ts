@@ -1,7 +1,7 @@
 import { clamp } from 'motion/react';
 
 /** Scroll distance over which the menu row opens, ending as the first link docks. */
-const DOCK_DISTANCE = 112;
+const DOCK_DISTANCE = 64;
 /** Links finish moving sideways this far below the menu, then rise straight into place. */
 const SETTLE_DISTANCE = 8;
 
@@ -10,7 +10,6 @@ export type Dock = {
   /** Scroll position where the menu row starts to open. */
   start: number;
   length: number;
-  rowHeight: number;
   /** Per section: offsets from the menu slot to its contents link at scroll 0, menu closed. */
   flights: Map<string, Flight>;
 };
@@ -23,9 +22,8 @@ export const openness = (dock: Dock, scroll: number) => clamp(0, 1, (scroll - do
 export function flightAt(dock: Dock | null, id: string, scroll: number) {
   const flight = dock?.flights.get(id);
   if (!dock || !flight) return { dx: 0, y: 0, scale: 1, away: 0 };
-  const y = Math.max(0, flight.distance + openness(dock, scroll) * dock.rowHeight - scroll);
-  const reach = dock.length - dock.rowHeight;
-  const away = smooth(clamp(0, 1, (y - SETTLE_DISTANCE) / (reach - SETTLE_DISTANCE)));
+  const y = Math.max(0, flight.distance - scroll);
+  const away = smooth(clamp(0, 1, (y - SETTLE_DISTANCE) / (dock.length - SETTLE_DISTANCE)));
   return { dx: flight.dx, y, scale: flight.scale, away };
 }
 
@@ -36,8 +34,8 @@ export function measureDock(menu: HTMLElement, canvas: HTMLElement, contents: HT
   const row = menu.querySelector<HTMLElement>('[data-slot="notebook-menu-row"]');
   if (!row || !contents?.offsetParent) return null;
 
-  const rowHeight = row.offsetHeight;
-  const closedOffset = canvas.scrollTop - menu.offsetHeight;
+  // The dock overlays the canvas, so scrolling never changes the canvas origin.
+  const scroll = canvas.scrollTop;
   const flights = new Map<string, Flight>();
   for (const slot of row.querySelectorAll<HTMLElement>('[data-section-slot]')) {
     const id = slot.dataset.sectionSlot!;
@@ -48,13 +46,13 @@ export function measureDock(menu: HTMLElement, canvas: HTMLElement, contents: HT
     const to = slot.getBoundingClientRect();
     flights.set(id, {
       dx: from.left - to.left - parseFloat(getComputedStyle(label).paddingLeft),
-      distance: from.top + from.height / 2 + closedOffset - (to.top + to.height / 2),
+      distance: from.top + from.height / 2 + scroll - (to.top + to.height / 2),
       scale: parseFloat(getComputedStyle(link).fontSize) / parseFloat(getComputedStyle(label).fontSize),
     });
   }
   if (!flights.size) return null;
 
-  const firstDock = Math.min(...[...flights.values()].map(({ distance }) => distance)) + rowHeight;
+  const firstDock = Math.min(...[...flights.values()].map(({ distance }) => distance));
   const length = Math.min(DOCK_DISTANCE, firstDock);
-  return { start: firstDock - length, length, rowHeight, flights };
+  return { start: firstDock - length, length, flights };
 }

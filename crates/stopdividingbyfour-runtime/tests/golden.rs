@@ -49,6 +49,58 @@ fn golden_fixture() -> GoldenFixture {
     }
 }
 
+#[cfg(all(feature = "snapshot", feature = "all-tokenizers"))]
+#[rstest]
+fn portable_fits_preserve_scores_and_counts(golden_fixture: GoldenFixture) {
+    use stopdividingbyfour_runtime::snapshot::BoundSnapshot;
+    let snapshot =
+        BoundSnapshot::from_json(include_str!(concat!(env!("OUT_DIR"), "/snapshot.json"))).unwrap();
+    let mut checked = std::collections::BTreeSet::new();
+    for id in snapshot.ids() {
+        let model = snapshot.model(id).unwrap();
+        let bundled = stopdividingbyfour_runtime::Model::from_id(id);
+        if let Some(raw) = model.raw_spec() {
+            let reference = bundled.unwrap();
+            let expected = reference.raw_spec().unwrap();
+            assert_eq!(raw.id, expected.id, "{id}");
+            if checked.insert(raw.id.to_string()) {
+                for text in &golden_fixture.texts {
+                    let bytes = text.as_bytes();
+                    assert_eq!(
+                        raw.raw(bytes).to_bits(),
+                        expected.raw(bytes).to_bits(),
+                        "{id}"
+                    );
+                    assert_eq!(
+                        raw.estimate_bytes(bytes),
+                        expected.estimate_bytes(bytes),
+                        "{id}"
+                    );
+                }
+            }
+        } else if let Some(request) = model.request_model() {
+            let expected = request_estimator(request.estimator.id.as_str()).unwrap();
+            if checked.insert(request.estimator.id.to_string()) {
+                for text in golden_fixture.texts.iter().filter(|s| !s.is_empty()) {
+                    assert_eq!(
+                        request.estimator.raw(text).to_bits(),
+                        expected.raw(text).to_bits()
+                    );
+                    assert_eq!(request.estimator.estimate(text), expected.estimate(text));
+                }
+            }
+        }
+    }
+    assert_eq!(
+        checked.len(),
+        request_estimators().len()
+            + TextTokenizer::all()
+                .map(|t| t.estimator())
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+    );
+}
+
 #[rstest]
 fn golden_request_estimators(golden_fixture: GoldenFixture) {
     if let Some(entry) = golden_fixture.registry.get("claude-4.7-5.x") {
@@ -137,4 +189,25 @@ fn golden_tokenizers(golden_fixture: GoldenFixture) {
         let raw: Vec<u64> = raw.iter().map(|r| r.to_bits()).collect();
         assert_eq!(actual_raw, raw, "{message}");
     }
+}
+
+#[cfg(all(feature = "snapshot", feature = "all-tokenizers", feature = "exact"))]
+#[test]
+fn checkpoint_selection_cannot_inherit_the_estimators_encoder() {
+    use stopdividingbyfour_runtime::snapshot::{BoundSnapshot, Exact};
+    let snapshot =
+        BoundSnapshot::from_json(include_str!(concat!(env!("OUT_DIR"), "/snapshot.json"))).unwrap();
+    let builtin = snapshot.model("gpt-4o").unwrap();
+    let checkpoint = snapshot.model("openai/gpt-oss-20b").unwrap();
+    assert_eq!(
+        builtin.raw_spec().unwrap().id,
+        checkpoint.raw_spec().unwrap().id
+    );
+    assert!(matches!(
+        checkpoint.exact_selection(),
+        Some(Exact::Checkpoint { .. })
+    ));
+    assert!(checkpoint.count_estimate("Hello").is_ok());
+    assert!(checkpoint.count_exact("Hello").is_err());
+    assert_eq!(builtin.count_exact("Hello").unwrap().text, 1);
 }

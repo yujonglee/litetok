@@ -14,7 +14,8 @@ fn sample_weights() -> [f32; FEATURE_COUNT] {
 fn sample_spec(sample_weights: [f32; FEATURE_COUNT]) -> Spec<'static> {
     Spec {
         id: EstimatorId::new("test").unwrap(),
-        weights: sample_weights,
+        weights: stopdividingbyfour_core::LinearV1Weights::new(sample_weights)
+            .expect("finite coefficients"),
     }
 }
 
@@ -23,7 +24,12 @@ fn sample_request(sample_weights: [f32; FEATURE_COUNT]) -> SingleUserEstimator<'
     SingleUserEstimator {
         id: ModelId::new("test-model").unwrap(),
         family: TokenizerFamily::Bpe,
-        weights: sample_weights,
+        source_sha256: "test",
+        trained: stopdividingbyfour_registry::TrainedFrame(
+            stopdividingbyfour_registry::Framing::NONE,
+        ),
+        weights: stopdividingbyfour_core::LinearV1Weights::new(sample_weights)
+            .expect("finite coefficients"),
     }
 }
 

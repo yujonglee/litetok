@@ -13,13 +13,14 @@ import {
   estimateMessages as messages,
   estimateResponses as responses,
   estimateSingleUser as single,
+  estimateText as estimate,
   imageDimensions,
   imageSpecs,
   requestModels,
   tokenizers,
 } from './native.js'
 import { modelsJson } from './models.js'
-import { Registry, fetchEstimator } from './registry.js'
+import { registryClass, fetchEstimator } from './registry.js'
 import { toJson } from './requests.js'
 
 // Maximum UTF-8 byte capacity (4 MiB) kept in the reusable scratch buffer; longer strings encode
@@ -78,12 +79,22 @@ PrefixEstimate.prototype.append = function (suffix) {
   return append.call(this, buffer, len)
 }
 
-export function estimateSingleUser(model, text) {
-  if (typeof text !== 'string') return single(model, text)
-  if (text.length * 3 > ENCODE_INTO_MAX) return single(model, Buffer.from(text, 'utf8'))
+function withText(fn, model, text) {
+  if (typeof text !== 'string') return fn(model, text)
+  if (text.length * 3 > ENCODE_INTO_MAX) return fn(model, Buffer.from(text, 'utf8'))
   const len = encodeUtf8(text)
-  return single(model, buffer, len)
+  return fn(model, buffer, len)
 }
+
+export function estimateSingleUser(model, text) {
+  return withText(single, model, text)
+}
+
+export function estimateText(model, text) {
+  return withText(estimate, model, text)
+}
+
+const Registry = registryClass((json) => new NativeEstimator('[]', json).registryVersion)
 
 export class Estimator extends NativeEstimator {
   #fetchError
@@ -94,7 +105,7 @@ export class Estimator extends NativeEstimator {
   }
 
   static fetch(options) {
-    return fetchEstimator(Estimator, options)
+    return fetchEstimator(Estimator, Registry, options)
   }
 
   get registryVersion() {
@@ -103,6 +114,13 @@ export class Estimator extends NativeEstimator {
 
   get registryError() {
     return this.#fetchError
+  }
+
+  countEstimate(model, text) {
+    if (typeof text !== 'string') return super.countEstimate(model, text)
+    if (text.length * 3 > ENCODE_INTO_MAX) return super.countEstimate(model, Buffer.from(text, 'utf8'))
+    const len = encodeUtf8(text)
+    return super.countEstimate(model, buffer, len)
   }
 
   estimateMessages(body) {

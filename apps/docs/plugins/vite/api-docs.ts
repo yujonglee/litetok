@@ -7,7 +7,7 @@ import { type Language, type Reference, referenceSchema } from '@stopdividingbyf
 import { markdownToHtml } from 'satteri';
 import type { Plugin } from 'vite';
 import type { ApiDocs, ApiExample, ApiSymbol } from '../../src/data/api.ts';
-import { counterpart, groupNames, languageNames, linkCode, referenceSections } from '../../src/lib/api/reference.ts';
+import { groupNames, languageNames, linkCode, referenceSections } from '../../src/lib/api/reference.ts';
 
 const suffix = '?api';
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -44,22 +44,18 @@ function renderMarkdown(reference: Reference, examples: Record<string, SourceExa
   return blocks.join('\n\n') + '\n';
 }
 
-async function renderReference(reference: Reference, other: Reference): Promise<ApiSymbol[]> {
+async function renderReference(reference: Reference): Promise<ApiSymbol[]> {
   const lang = reference.language === 'python' ? 'python' : 'ts';
   const renderDoc = (doc: string, page: string) => linkCode(markdownToHtml(doc).html, reference, page);
-  const render = async (signature: string, name: string) => ({
-    signature: await highlight(signature, lang),
-    counterpart: counterpart(other, name),
-  });
   return Promise.all(
     reference.symbols.map(async (symbol) => ({
       ...symbol,
-      ...(await render(symbol.signature, symbol.name)),
+      signature: await highlight(symbol.signature, lang),
       doc: renderDoc(symbol.doc, symbol.name),
       members: await Promise.all(
         symbol.members.map(async (member) => ({
           ...member,
-          ...(await render(member.signature, `${symbol.name}.${member.name}`)),
+          signature: await highlight(member.signature, lang),
           doc: member.doc && renderDoc(member.doc, symbol.name),
         })),
       ),
@@ -114,8 +110,8 @@ export function apiDocs(): Plugin {
           typescript: renderMarkdown(typescript, sources),
         },
         references: {
-          python: await renderReference(python, typescript),
-          typescript: await renderReference(typescript, python),
+          python: await renderReference(python),
+          typescript: await renderReference(typescript),
         },
         examples,
       };

@@ -70,7 +70,7 @@ fn run(command: Command) -> Result<()> {
 
     for entry in entries {
         match trainer.train(entry, &workspace)? {
-            TargetOutcome::Passed(bundle) => passed.push(bundle),
+            TargetOutcome::Passed(bundle) => passed.push(*bundle),
             TargetOutcome::FailedGate | TargetOutcome::Ineligible => {
                 failed.push(entry.id().as_str().to_owned());
             }

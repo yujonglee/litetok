@@ -156,7 +156,7 @@
               "sourceTag": "scope:server",
               "onlyDependOnProjectsWithTags": ["scope:server", "type:facade", "type:data"]
             },
-            { "sourceTag": "scope:registry", "onlyDependOnProjectsWithTags": ["scope:registry", "type:data"] },
+            { "sourceTag": "scope:registry", "onlyDependOnProjectsWithTags": ["scope:registry", "type:data", "type:core"] },
             { "sourceTag": "scope:bindings", "onlyDependOnProjectsWithTags": ["scope:bindings", "scope:core"] },
             { "sourceTag": "scope:ui", "onlyDependOnProjectsWithTags": ["scope:ui"] },
             { "sourceTag": "scope:notebook", "onlyDependOnProjectsWithTags": ["scope:notebook", "scope:ui"] },
