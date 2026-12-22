@@ -19,8 +19,9 @@ export interface ModelGroup {
 
 /** Mirrors the runtime resolver: exact model ID first, then the longest matching prefix. */
 export function resolveModel(catalog: ModelMap, model: string): string | undefined {
+  // ModelId accepts any nonempty ID without Unicode whitespace or control characters.
+  if (!model || /[\p{White_Space}\p{Cc}]/u.test(model)) return undefined;
   if (Object.hasOwn(catalog.models, model)) return catalog.models[model];
-  if (!/^[\w.:/-]{1,128}$/.test(model)) return undefined;
   const prefix = Object.keys(catalog.prefixes)
     .filter((candidate) => model.startsWith(candidate))
     .toSorted((a, b) => b.length - a.length)[0];

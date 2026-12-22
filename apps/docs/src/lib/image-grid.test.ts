@@ -15,6 +15,16 @@ test('every model and prefix resolves to the same rule in the notebook and packa
   }
 });
 
+test('prefix lookup accepts the same model ID suffixes as WASM', () => {
+  for (const model of ['claude-sonnet-4-5@20250929', 'ft:gpt-4o:組織', 'ft:gpt-4o:' + 'a'.repeat(129)]) {
+    assert.equal(imageFormula(rules, model), rules.formulas[ImageCounter.fromModel(model).name], model);
+  }
+  for (const model of ['claude-a b', 'claude-a\u00a0b', 'claude-a\u007fb']) {
+    assert.throws(() => ImageCounter.fromModel(model));
+    assert.throws(() => imageFormula(rules, model));
+  }
+});
+
 test('every registry rule draws a grid that adds up to the package count', () => {
   for (const [spec, formula] of Object.entries(rules.formulas)) {
     const counter = ImageCounter.fromName(spec);
