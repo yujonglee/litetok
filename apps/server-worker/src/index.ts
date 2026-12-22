@@ -1,6 +1,6 @@
 import { ManagedContainer, type ContainerSpec } from '@stopdividingbyfour/managed-container';
 import type { ExactCountRequest, ExactCountResult, TokenizerService } from '@stopdividingbyfour/tokenizer-contract';
-import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
+import { DurableObject, WorkerEntrypoint, env } from 'cloudflare:workers';
 import { countExact } from './exact-count.ts';
 
 const tokenizerServer: ContainerSpec = {
@@ -12,7 +12,11 @@ const tokenizerServer: ContainerSpec = {
     // Tokenizers missing from the image are downloaded from Hugging Face.
     enableInternet: true,
     // Parsing several large tokenizers at once can exhaust the 1 GiB of a `basic` instance.
-    env: { MAX_CONCURRENT_LOADS: '1' },
+    env: {
+      MAX_CONCURRENT_LOADS: '1',
+      OPENAI_API_KEY: env.OPENAI_API_KEY,
+      ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
+    },
   }),
   timeouts: {
     idleMs: 10 * 60_000,
