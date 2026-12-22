@@ -2,10 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'smol-toml';
 import { z } from 'zod';
+import { snapshotPath } from '../config.ts';
 
 const root = join(import.meta.dirname, '../../..');
 const data = join(root, 'crates/stopdividingbyfour-registry');
-export const published = join(import.meta.dirname, '../public/v1');
+export const published = join(import.meta.dirname, '../public', snapshotPath);
 
 const count = z.int().min(0).max(65_535);
 const framing = z.strictObject({
