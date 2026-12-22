@@ -415,6 +415,9 @@ importers:
       '@stopdividingbyfour/tokenizer-contract':
         specifier: workspace:*
         version: link:../../packages/tokenizer-contract
+      '@t3-oss/env-core':
+        specifier: ^0.13.11
+        version: 0.13.11(typescript@6.0.3)(zod@4.6.7)
       zod:
         specifier: 4.6.7
         version: 4.6.7
