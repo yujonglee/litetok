@@ -28,7 +28,7 @@ exact = ["stopdividingbyfour-runtime/exact", "stopdividingbyfour-pyo3?/exact", "
 # Zero-dep, `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
 sniff = ["stopdividingbyfour-runtime/sniff", "stopdividingbyfour-pyo3?/sniff", "stopdividingbyfour-napi?/sniff"]
 # `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies.
-providers = ["std", "estimate", "sniff", "dep:stopdividingbyfour-providers"]
+providers = ["std", "estimate", "sniff", "dep:stopdividingbyfour-providers", "stopdividingbyfour-pyo3?/providers"]
 # `stopdividingbyfour::pyo3`: Python classes and functions to register in a PyO3 extension module.
 pyo3 = ["std", "dep:stopdividingbyfour-pyo3"]
 # `stopdividingbyfour::napi`: JavaScript classes and functions to export from a napi-rs Node addon.

@@ -3,6 +3,7 @@
 import random
 import struct
 import unittest
+from types import MappingProxyType
 
 import stopdividingbyfour
 
@@ -111,6 +112,35 @@ class EstimateTests(unittest.TestCase):
             tokenizer = stopdividingbyfour.TextTokenizer.from_name(name)
             self.assertEqual(tokenizer.name, name)
             self.assertIn(tokenizer.family, {"bpe", "wordpiece", "unigram", "wordlevel"})
+
+    def test_provider_bodies(self):
+        claude = "claude-sonnet-5-5"
+        content = [{"type": "text", "text": "Hello, Claude"}]
+        messages = {"model": claude, "max_tokens": 1024, "messages": [{"role": "user", "content": content}]}
+        estimate = stopdividingbyfour.estimate_messages(messages)
+        self.assertEqual(estimate.total, stopdividingbyfour.estimate_single_user(claude, "Hello, Claude"))
+        self.assertTrue(estimate.calibrated)
+        self.assertTrue(repr(estimate).endswith(f", total={estimate.total}, calibrated=True)"))
+
+        chat = {"model": "gpt-4o", "messages": [{"role": "user", "content": "안녕 🐾"}]}
+        responses = {"model": "gpt-4o", "input": "안녕 🐾"}
+        estimate = stopdividingbyfour.estimate_chat_completions(chat)
+        self.assertEqual(estimate, stopdividingbyfour.estimate_responses(responses))
+        tokenizer = stopdividingbyfour.TextTokenizer("o200k_base")
+        self.assertEqual(
+            estimate.text, tokenizer.count_estimate("user") + tokenizer.count_estimate("안녕 🐾")
+        )
+        self.assertEqual(estimate.overhead, 6)
+        self.assertFalse(estimate.calibrated)
+
+        proxy = MappingProxyType({**chat, "messages": [MappingProxyType(chat["messages"][0])]})
+        self.assertEqual(stopdividingbyfour.estimate_chat_completions(proxy), estimate)
+
+        content.append({"type": "image", "source": {"type": "url", "url": "https://example.com/a.png"}})
+        with self.assertRaisesRegex(ValueError, r"^messages\[0\]\.content\[1\]: "):
+            stopdividingbyfour.estimate_messages(messages)
+        with self.assertRaisesRegex(ValueError, "^invalid request body: "):
+            stopdividingbyfour.estimate_messages({"model": claude})
 
     def test_golden_parity(self):
         import pathlib
