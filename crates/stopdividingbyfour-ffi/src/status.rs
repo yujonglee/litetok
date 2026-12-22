@@ -40,6 +40,10 @@ pub enum StopDividingByFourStatus {
     TruncatedImage = -15,
     /// The request body is malformed or contains unsupported content.
     InvalidRequest = -16,
+    /// Video spec name or index was not found.
+    UnknownVideoSpec = -17,
+    /// Unsupported video resolution or frame rate.
+    InvalidVideo = -18,
 }
 
 #[inline]
@@ -53,6 +57,8 @@ fn status_for(kind: ErrorKind) -> StopDividingByFourStatus {
             StopDividingByFourStatus::UnknownTokenizer
         }
         ErrorKind::UnknownImageSpec => StopDividingByFourStatus::UnknownImageSpec,
+        ErrorKind::UnknownVideoSpec => StopDividingByFourStatus::UnknownVideoSpec,
+        ErrorKind::InvalidVideo => StopDividingByFourStatus::InvalidVideo,
         ErrorKind::UnknownAudioSpec => StopDividingByFourStatus::UnknownAudioSpec,
         ErrorKind::UnknownModel => StopDividingByFourStatus::UnknownModel,
         ErrorKind::UnsupportedModality => StopDividingByFourStatus::UnsupportedModality,
@@ -100,6 +106,8 @@ pub extern "C" fn stopdividingbyfour_status_message(
         StopDividingByFourStatus::ExactUnavailable => c"tokenizer has no exact encoder",
         StopDividingByFourStatus::BufferTooSmall => c"buffer is smaller than required",
         StopDividingByFourStatus::UnknownImageSpec => c"unknown image spec",
+        StopDividingByFourStatus::UnknownVideoSpec => c"unknown video spec",
+        StopDividingByFourStatus::InvalidVideo => c"invalid video resolution or frame rate",
         StopDividingByFourStatus::UnknownAudioSpec => c"unknown audio spec",
         StopDividingByFourStatus::UnsupportedModality => {
             c"model does not support the requested modality"

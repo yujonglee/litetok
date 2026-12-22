@@ -1,4 +1,4 @@
-use crate::{AudioSpecId, EstimatorId, ImageSpecId, ModelId, TokenizerId};
+use crate::{AudioSpecId, EstimatorId, ImageSpecId, ModelId, TokenizerId, VideoSpecId};
 
 /// A lookup layer. A miss delegates to the next registry, an error stops resolution.
 /// Closures can supply a single override or wrap a user-provided store.
@@ -81,6 +81,14 @@ impl ModalityTarget for Audio {
     type Id<'a> = AudioSpecId<'a>;
 }
 
+/// Marker type for video modality resolution in [`ModelResolver`].
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Video;
+
+impl ModalityTarget for Video {
+    type Id<'a> = VideoSpecId<'a>;
+}
+
 // A provider prefix cannot capture a different repository owner. A user
 // registry can still declare an explicit prefix within its own namespace.
 pub(crate) fn prefix_matches(model: &str, prefix: &str) -> bool {
@@ -90,7 +98,7 @@ pub(crate) fn prefix_matches(model: &str, prefix: &str) -> bool {
 /// Maps a provider or checkpoint model ID to a modality-specific target using exact-first,
 /// longest-prefix-second matching.
 ///
-/// The type parameter `M` selects the modality ([`Text`], [`Image`], or [`Audio`]) so a single
+/// The type parameter `M` selects the modality ([`Text`], [`Image`], [`Audio`], or [`Video`]) so a single
 /// catalog can implement resolution for multiple modalities independently.
 pub trait ModelResolver<M: ModalityTarget = Text> {
     /// Looks up an exact, case-sensitive model ID.

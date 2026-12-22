@@ -3,7 +3,7 @@ use stopdividingbyfour_runtime::{
     request_models as models, sniff_step, Audio, AudioCounter, AudioFormat, BundledCatalog,
     FramedItems, Framing, Image, ImageCounter, ImageDetail, ImageFormat, Item, JointEstimate,
     ModelId, ModelResolver, PrefixEstimate, RequestModel, SniffError, SniffStep, Text,
-    TextTokenizer, ToolChoice, SNIFF_WINDOW,
+    TextTokenizer, ToolChoice, Video, VideoCounter, VideoInput, VideoResolution, SNIFF_WINDOW,
 };
 
 macro_rules! statuses {
@@ -43,6 +43,9 @@ statuses! {
     /// Not an error: the image sniffer needs the window at another offset.
     Seek = -10 => "",
     InvalidAudio = -11 => "invalid or unsupported audio data",
+    InvalidVideoFps = -12 => messages::INVALID_VIDEO_FPS,
+    InvalidVideoResolution = -13 => messages::INVALID_VIDEO_RESOLUTION,
+    InvalidVideo = -14 => "missing or invalid video metadata or unsupported sampling options",
 }
 
 impl From<SniffError> for Status {
@@ -227,6 +230,16 @@ pub unsafe extern "C" fn audio_specs(ptr: *mut u8, cap: usize) -> usize {
     push_lines(ptr, cap, AudioCounter::all().map(|spec| spec.name()))
 }
 
+/// Writes one video spec name per line, in index order.
+///
+/// # Safety
+///
+/// The host owns `cap` bytes at `ptr`.
+#[no_mangle]
+pub unsafe extern "C" fn video_specs(ptr: *mut u8, cap: usize) -> usize {
+    push_lines(ptr, cap, VideoCounter::all().map(|spec| spec.name()))
+}
+
 /// Returns the tokenizer index with two low bits reserved for the fallback reason.
 ///
 /// # Safety
@@ -316,6 +329,28 @@ pub unsafe extern "C" fn audio_spec_for_model(ptr: *const u8, len: usize) -> i32
     }
 }
 
+/// Resolves a model ID to a compiled-in video spec index, or [`Status::Unsupported`].
+///
+/// # Safety
+///
+/// See [`bytes`].
+#[no_mangle]
+pub unsafe extern "C" fn video_spec_for_model(ptr: *const u8, len: usize) -> i32 {
+    let Ok(model) = core::str::from_utf8(bytes(ptr, len)) else {
+        return Status::Unsupported as i32;
+    };
+    let Some(id) = ModelId::new(model) else {
+        return Status::Unsupported as i32;
+    };
+    let Some(spec_id) = ModelResolver::<Video>::resolve(&BundledCatalog, id) else {
+        return Status::Unsupported as i32;
+    };
+    match VideoCounter::index_of(spec_id.as_str()) {
+        Some(idx) => idx as i32,
+        None => Status::Unsupported as i32,
+    }
+}
+
 /// Counts tokens for an image using the image spec at `spec` and the detail at `detail` in
 /// [`image_details`], or returns [`Status::InvalidDimensions`].
 #[no_mangle]
@@ -352,6 +387,53 @@ pub unsafe extern "C" fn sniff_audio(mp3: bool, ptr: *const u8, len: usize) -> f
     match format.duration_ms(bytes(ptr, len)) {
         Some(ms) => ms as f64,
         None => Status::InvalidAudio as i32 as f64,
+    }
+}
+
+/// Estimates a static clip, using the same resolution codes as the C ABI.
+#[no_mangle]
+pub extern "C" fn count_video(
+    spec: usize,
+    duration_ms: f64,
+    resolution: u8,
+    fps: f64,
+    include_audio: bool,
+    width: u32,
+    height: u32,
+    source_frames: u32,
+    sampled_frames: u32,
+) -> i32 {
+    let Some(counter) = VideoCounter::by_index(spec) else {
+        return Status::Unsupported as i32;
+    };
+    let Ok(ms) = binding::duration_from_f64(duration_ms) else {
+        return Status::InvalidDuration as i32;
+    };
+    let Some(resolution) = VideoResolution::from_u8(resolution) else {
+        return Status::InvalidVideoResolution as i32;
+    };
+    let mut input = VideoInput::from_ms(ms)
+        .with_resolution(resolution)
+        .with_audio(include_audio);
+    if fps != 0.0 {
+        let Some(updated) = input.with_fps(fps) else {
+            return Status::InvalidVideoFps as i32;
+        };
+        input = updated;
+    }
+    let field = |n| (n != 0).then_some(n);
+    let Ok(input) = binding::video_metadata(
+        input,
+        field(width),
+        field(height),
+        field(source_frames),
+        field(sampled_frames),
+    ) else {
+        return Status::InvalidVideo as i32;
+    };
+    match counter.count(input) {
+        Ok(tokens) => binding::js_count(tokens),
+        Err(_) => Status::InvalidVideo as i32,
     }
 }
 

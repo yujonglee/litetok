@@ -5,6 +5,7 @@ const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
 
 export const {
   AudioCounter,
+  VideoCounter,
   Estimator,
   Registry,
   ImageCounter,
@@ -12,6 +13,7 @@ export const {
   PrefixEstimate,
   TextTokenizer,
   audioSpecs,
+  videoSpecs,
   estimateChatCompletions,
   estimateMessages,
   estimateResponses,

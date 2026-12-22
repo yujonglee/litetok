@@ -1,0 +1,8 @@
+reference = "https://www.twelvelabs.io/pricing-calculator"
+note = "Marengo 3.5 embedding calculator approximation. Eight million video and four million optional soundtrack tokens per hour."
+models = [
+    "marengo3.5",
+]
+
+[formula]
+type = "marengo"

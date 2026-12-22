@@ -1,5 +1,5 @@
 //! Multimodal token counts selected by model ID or modality spec: fast text estimates, exact
-//! text encoding, deterministic image/audio formulas, and zero-dep image header sniffing.
+//! text encoding, image, audio and video estimates, and zero-dep image header sniffing.
 //!
 //! ```
 //! use stopdividingbyfour::{ImageDetail, ImageInput, Model, TextTokenizer};

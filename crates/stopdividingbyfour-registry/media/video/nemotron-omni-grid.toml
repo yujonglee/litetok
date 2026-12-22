@@ -1,0 +1,11 @@
+reference = "https://huggingface.co/nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16/blob/main/processing.py"
+note = "Local visual positions using actual processed dimensions and sample count. Excludes separate audio, pruning, chat and timestamp text."
+models = [
+    "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16",
+]
+
+[formula]
+type = "grid"
+side = 32
+row_separator = false
+temporal = 2

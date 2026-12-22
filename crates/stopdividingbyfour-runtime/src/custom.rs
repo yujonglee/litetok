@@ -123,6 +123,9 @@ impl CustomModel {
         if let Some(counter) = self.base.audio() {
             spec = spec.with_audio(counter.id());
         }
+        if let Some(counter) = self.base.video() {
+            spec = spec.with_video(counter.id());
+        }
         Ok(spec)
     }
 

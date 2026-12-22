@@ -1,0 +1,12 @@
+reference = "https://github.com/QwenLM/Qwen3-VL/blob/main/qwen-vl-utils/src/qwen_vl_utils/vision_process.py"
+note = "Local visual positions using actual processed dimensions and sample count. Excludes separate audio, pruning, chat and timestamp text."
+models = [
+    "Qwen/Qwen2.5-VL-7B-Instruct",
+    "nvidia/Cosmos-Reason1-7B",
+]
+
+[formula]
+type = "grid"
+side = 28
+row_separator = false
+temporal = 2
