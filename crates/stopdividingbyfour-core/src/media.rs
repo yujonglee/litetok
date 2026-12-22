@@ -195,8 +195,13 @@ impl VideoInput {
     /// Fixed sample rate in frames per second, from 0.001 through 24
     /// in steps of 0.001 (for example, 0.5 samples every two seconds).
     pub fn with_fps(mut self, fps: f64) -> Option<Self> {
+        if !(0.001..=24.0).contains(&fps) {
+            return None;
+        }
         let milli_fps = (fps * 1000.0 + 0.5) as u16;
-        if !(1..=24_000).contains(&milli_fps) || f64::from(milli_fps) / 1000.0 != fps {
+        // Multiplication by 0.001 can round one floating-point step away from division.
+        let canonical = f64::from(milli_fps) / 1000.0;
+        if (canonical - fps).abs() > canonical * f64::EPSILON {
             return None;
         }
         self.milli_fps = milli_fps;

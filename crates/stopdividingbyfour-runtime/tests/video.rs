@@ -33,8 +33,13 @@ fn static_frame_budgets_include_one_timestamp_and_optional_audio() {
 fn sample_boundaries_and_saturation() {
     let counter = VideoCounter::from_model("gemini-3.5-flash").unwrap();
     let clip = VideoInput::from_ms(1);
-    for fps in [0.0, -1.0, 0.0001, 24.001, f64::NAN, f64::INFINITY] {
+    for fps in [0.0, -1.0, 0.0001, 0.0091, 24.001, f64::NAN, f64::INFINITY] {
         assert!(clip.with_fps(fps).is_none());
+    }
+    for milli_fps in 1..=24_000 {
+        let rate = f64::from(milli_fps);
+        let expected = clip.with_fps(rate / 1000.0).unwrap();
+        assert_eq!(clip.with_fps(rate * 0.001), Some(expected));
     }
     assert_eq!(counter.count(clip.with_fps(0.001).unwrap()), 76);
     let large = VideoInput::from_secs(u64::MAX).with_fps(24.0).unwrap();
