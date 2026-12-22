@@ -1,0 +1,128 @@
+use alloc::string::{String, ToString};
+
+use crate::{AudioSpecId, EstimatorId, Framing, ImageSpecId, ModelId, TokenizerId};
+
+/// A portable selection of approved counters. The registry key supplies the requested ID.
+/// Engines bind names to their own validated assignments. A caller cannot attach arbitrary
+/// weights, authorize a provider endpoint or claim a checkpoint uses a built-in encoder.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ModelSpec {
+    tokenizer: Option<String>,
+    request: Option<String>,
+    assignment: Assignment,
+    framing: Option<Framing>,
+    image: Option<String>,
+    audio: Option<String>,
+    checkpoint: bool,
+}
+
+/// Unbound aliases defer to the receiving registry. A resolved assignment
+/// constrains binding and can never authorize weights absent from the engine.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+enum Assignment {
+    #[default]
+    Inherit,
+    Disabled,
+    Named(String),
+}
+
+impl ModelSpec {
+    /// Restrict the selection to a particular approved estimator, or disable it.
+    #[must_use]
+    pub fn with_assignment(mut self, estimator: Option<EstimatorId<'_>>) -> Self {
+        self.assignment = match estimator {
+            Some(id) => Assignment::Named(id.to_string()),
+            None => Assignment::Disabled,
+        };
+        self
+    }
+
+    /// The explicit estimator ID, if the registry has bound one.
+    pub fn estimator(&self) -> Option<&str> {
+        match &self.assignment {
+            Assignment::Named(id) => Some(id),
+            _ => None,
+        }
+    }
+
+    /// Check the receiving engine's own assignment before exposing weights.
+    pub fn accepts_estimator(&self, id: &str) -> bool {
+        match &self.assignment {
+            Assignment::Inherit => true,
+            Assignment::Disabled => false,
+            Assignment::Named(name) => name == id,
+        }
+    }
+
+    /// Count with a named raw tokenizer and its approved capabilities.
+    pub fn text(tokenizer: &str) -> Option<Self> {
+        Some(Self {
+            tokenizer: Some(TokenizerId::new(tokenizer)?.to_string()),
+            ..Self::default()
+        })
+    }
+
+    /// Select a request estimator by its base model. Media is opt-in.
+    pub fn request(base: &str) -> Option<Self> {
+        Some(Self {
+            request: Some(ModelId::new(base)?.to_string()),
+            ..Self::default()
+        })
+    }
+
+    /// A checkpoint must use its own tokenizer file for exact counting.
+    #[must_use]
+    pub fn checkpoint(mut self) -> Self {
+        self.checkpoint = true;
+        self
+    }
+
+    /// Use custom request framing. Overridden requests are uncalibrated.
+    pub fn with_framing(mut self, framing: Framing) -> Option<Self> {
+        self.request.as_ref()?;
+        if !framing.is_valid() {
+            return None;
+        }
+        self.framing = Some(framing);
+        Some(self)
+    }
+
+    /// Assign an image formula independently of text.
+    #[must_use]
+    pub fn with_image(mut self, image: ImageSpecId<'_>) -> Self {
+        self.image = Some(image.as_str().into());
+        self
+    }
+
+    /// Assign an audio formula independently of text.
+    #[must_use]
+    pub fn with_audio(mut self, audio: AudioSpecId<'_>) -> Self {
+        self.audio = Some(audio.as_str().into());
+        self
+    }
+
+    /// Selected raw tokenizer, independent of its estimator.
+    pub fn tokenizer(&self) -> Option<&str> {
+        self.tokenizer.as_deref()
+    }
+    /// Provider model supplying the request estimator.
+    pub fn base(&self) -> Option<&str> {
+        self.request.as_deref()
+    }
+    /// Optional replacement for the base model's framing.
+    pub fn framing(&self) -> Option<Framing> {
+        self.framing
+    }
+    /// Selected image formula.
+    pub fn image(&self) -> Option<&str> {
+        self.image.as_deref()
+    }
+    /// Selected audio formula.
+    pub fn audio(&self) -> Option<&str> {
+        self.audio.as_deref()
+    }
+    /// Whether the named tokenizer's built-in encoder is eligible.
+    pub fn allows_exact(&self) -> bool {
+        !self.checkpoint
+    }
+}

@@ -78,7 +78,50 @@ pub struct ResolvedText<'a> {
     pub api: Option<CountApi>,
 }
 
+fn uses_named_encoder(sources: &[LabelSource], name: &str) -> bool {
+    sources
+        .iter()
+        .any(|source| matches!(source, LabelSource::Tiktoken { encoding } if encoding == name))
+}
+
+impl ResolvedText<'_> {
+    pub fn allows_exact(&self) -> bool {
+        uses_named_encoder(self.sources, self.tokenizer.id().as_str())
+    }
+
+    /// Compact description for offline and online engine binding.
+    pub fn spec(&self, model: &str) -> crate::ModelSpec {
+        if self
+            .tokenizer
+            .estimator
+            .as_ref()
+            .is_some_and(|policy| policy.scope == Scope::SingleUserRequest)
+        {
+            let spec = crate::ModelSpec::request(model)
+                .expect("validated model")
+                .with_assignment(self.tokenizer.estimator_id());
+            return spec
+                .with_framing(self.framing.unwrap_or(Framing::NONE))
+                .expect("validated framing");
+        }
+        let spec = crate::ModelSpec::text(self.tokenizer.id().as_str())
+            .expect("validated tokenizer")
+            .with_assignment(self.tokenizer.estimator_id());
+        if self.allows_exact() {
+            spec
+        } else {
+            spec.checkpoint()
+        }
+    }
+}
+
 impl CatalogEntry {
+    pub fn estimator_id(&self) -> Option<EstimatorId<'_>> {
+        self.estimator
+            .as_ref()
+            .map(|policy| EstimatorId(&policy.id))
+    }
+
     pub fn family(&self) -> TokenizerFamily {
         self.kind.parse().unwrap_or(TokenizerFamily::Unknown)
     }
@@ -127,6 +170,8 @@ pub struct ModelCatalog {
     entries: BTreeMap<String, CatalogEntry>,
     config_rules: BTreeMap<(String, usize), String>,
     probes: Probes,
+    raw_counts: BTreeMap<String, String>,
+    training_framings: BTreeMap<String, Framing>,
     fingerprints: BTreeMap<String, String>,
     models: BTreeMap<String, ModelTarget>,
     prefixes: BTreeMap<String, ModelTarget>,
@@ -137,7 +182,7 @@ pub struct ModelCatalog {
 #[derive(Debug)]
 struct ModelTarget {
     tokenizer: String,
-    checkpoints: Arc<[LabelSource]>,
+    checkpoints: Option<Arc<[LabelSource]>>,
     reason: MatchReason,
 }
 
@@ -360,6 +405,14 @@ impl ModelCatalog {
     }
 
     pub fn from_lock(root: &Path, lock: SourceLock) -> Result<Self> {
+        let catalog = Self::for_measurement(root, lock)?;
+        catalog.validate_reuse()?;
+        Ok(catalog)
+    }
+
+    /// Staging view for the generator before it has measured new assignments.
+    /// Always pass the resulting lock through `from_lock` before publication.
+    pub fn for_measurement(root: &Path, lock: SourceLock) -> Result<Self> {
         lock.validate(root)?;
         let mut locked: BTreeMap<String, Vec<Artifact>> = BTreeMap::new();
         for artifact in lock.artifact {
@@ -406,7 +459,9 @@ impl ModelCatalog {
             };
             catalog.insert(&path, manifest, artifacts)?;
         }
+        catalog.raw_counts = lock.raw_counts;
         catalog.probes = lock.probes;
+        catalog.training_framings.clone_from(&catalog.framings);
         let declarations = root.join("sources.toml");
         if declarations.try_exists().map_err(|source| Error::Io {
             path: declarations.clone(),
@@ -450,7 +505,7 @@ impl ModelCatalog {
                             model,
                             ModelTarget {
                                 tokenizer: tokenizer.clone(),
-                                checkpoints: Arc::default(),
+                                checkpoints: None,
                                 reason: MatchReason::Explicit,
                             },
                         );
@@ -492,7 +547,12 @@ impl ModelCatalog {
             .iter()
             .filter(|repo| repository(repo))
             .filter_map(|repo| self.models.get(repo))
-            .filter(|target| !target.checkpoints.is_empty())
+            .filter(|target| {
+                target
+                    .checkpoints
+                    .as_ref()
+                    .is_some_and(|pins| !pins.is_empty())
+            })
             .map(|target| (target.tokenizer.as_str(), MatchReason::BaseModel))
             .chain(
                 config
@@ -576,14 +636,24 @@ impl ModelCatalog {
                     }
                     // A family training its own weights declares the source once.
                     if policy.id == id.as_str() {
-                        if manifest.label_source.is_some() {
-                            return Err(invalid("use estimator.train_on for the label source"));
+                        if manifest
+                            .label_source
+                            .as_ref()
+                            .is_some_and(|label| label != &policy.train_on)
+                        {
+                            return Err(invalid(
+                                "estimator.train_on disagrees with the label source",
+                            ));
                         }
                         manifest.label_source = Some(policy.train_on.clone());
                     }
                 }
                 Scope::SingleUserRequest => {
                     if policy.reuse.is_some()
+                        || manifest
+                            .source
+                            .iter()
+                            .any(|s| s.kind != SourceKind::Provider)
                         || !manifest.source.iter().any(|s| {
                             s.kind == SourceKind::Provider && s.models.contains(&policy.train_on)
                         })
@@ -626,6 +696,9 @@ impl ModelCatalog {
         for source in manifest.source {
             let reason = source.reason.unwrap_or(MatchReason::Explicit);
             if let Some(framing) = source.framing {
+                if !framing.is_valid() {
+                    return Err(invalid("framing exceeds the supported limits"));
+                }
                 for model in &source.models {
                     self.framings.insert(model.clone(), framing);
                 }
@@ -672,6 +745,8 @@ impl ModelCatalog {
             {
                 default_sources.extend_from_slice(&pins);
             }
+            // An unverified checkpoint must never inherit a family's training file.
+            let pins = (source.kind != SourceKind::Provider).then_some(pins);
             for model in source.checkpoints.into_keys().chain(source.models) {
                 add(&mut self.models, model, pins.clone(), reason)?;
             }
@@ -722,8 +797,68 @@ impl ModelCatalog {
         Ok(())
     }
 
+    /// The baseline included in the training labels, before deployment overrides.
+    pub fn training_framing(&self, model: &str) -> Option<Framing> {
+        self.training_framings.get(model).copied()
+    }
+
+    fn validate_reuse(&self) -> Result<()> {
+        for entry in self.entries() {
+            let Some(policy) = entry
+                .estimator
+                .as_ref()
+                .filter(|p| p.scope == Scope::RawText)
+            else {
+                continue;
+            };
+            let invalid = || Error::InvalidReuse {
+                tokenizer: entry.name.clone(),
+                estimator: policy.id.clone(),
+            };
+            let training = self
+                .get(&policy.id)
+                .and_then(|e| e.label_source.as_ref())
+                .ok_or_else(invalid)?;
+            let reference = match training {
+                LabelSource::HuggingFace { sha256, .. } => sha256,
+                LabelSource::Tiktoken { encoding } => encoding,
+                _ => return Err(invalid()),
+            };
+            if entry.name != policy.id
+                && self
+                    .probes
+                    .counts
+                    .get(&entry.name)
+                    .is_some_and(|counts| self.probes.counts.get(&policy.id) != Some(counts))
+            {
+                return Err(invalid());
+            }
+            let mut matched = entry.name == policy.id;
+            for (sha, tokenizer) in &self.fingerprints {
+                if *tokenizer != entry.name {
+                    continue;
+                }
+                if sha != reference
+                    && (!entry.matches_raw_counts()
+                        || self
+                            .raw_counts
+                            .get(reference)
+                            .is_none_or(|counts| self.raw_counts.get(sha) != Some(counts)))
+                {
+                    return Err(invalid());
+                }
+                matched = true;
+            }
+            if !matched {
+                return Err(invalid());
+            }
+        }
+        Ok(())
+    }
+
     /// Check each declared assignment against the independently pinned training data.
     pub fn validate_estimators(&self, registry: &crate::Registry) -> Result<()> {
+        self.validate_reuse()?;
         for entry in self.entries() {
             let Some(policy) = &entry.estimator else {
                 continue;
@@ -742,6 +877,10 @@ impl ModelCatalog {
                     .is_some_and(|id| id.as_str() == policy.train_on),
                 (crate::Source::Tiktoken { encoding, .. }, Scope::RawText) => {
                     encoding == &policy.train_on
+                        && self.get(&policy.id).and_then(|e| e.label_source.as_ref())
+                            == Some(&LabelSource::Tiktoken {
+                                encoding: encoding.clone(),
+                            })
                 }
                 (
                     crate::Source::HuggingFace {
@@ -758,7 +897,9 @@ impl ModelCatalog {
                         file: file.clone(),
                         sha256: sha256.clone(),
                     };
-                    repo == &policy.train_on && self.checkpoints(repo).contains(&training_pin)
+                    repo == &policy.train_on
+                        && self.get(&policy.id).and_then(|e| e.label_source.as_ref())
+                            == Some(&training_pin)
                 }
                 _ => false,
             };
@@ -798,11 +939,10 @@ impl ModelCatalog {
         let tokenizer = self.get(&target.tokenizer)?;
         Some(ResolvedText {
             tokenizer,
-            sources: if target.checkpoints.is_empty() {
-                &tokenizer.default_sources
-            } else {
-                &target.checkpoints
-            },
+            sources: target
+                .checkpoints
+                .as_deref()
+                .unwrap_or(&tokenizer.default_sources),
             reason: target.reason,
             framing: self.framing(model),
             api: self.count_api(model),
@@ -836,12 +976,24 @@ impl ModelCatalog {
         let resolved = self.resolve_text(model)?;
         let entry = resolved.tokenizer;
         Some(CountSupport {
-            exact: entry.complete && (!resolved.sources.is_empty() || entry.label_source.is_some()),
+            exact: entry.complete
+                && (!resolved.sources.is_empty()
+                    || matches!(entry.label_source, Some(LabelSource::SentencePiece { .. }))),
             estimate: entry
                 .estimator
                 .as_ref()
                 .is_some_and(|policy| estimators.get(&policy.id).is_some()),
             api: resolved.api,
+        })
+    }
+
+    /// A prefix can select a different encoding from an exact ID of the same name.
+    pub fn prefix_allows_exact(&self, prefix: &str) -> bool {
+        self.prefixes.get(prefix).is_some_and(|target| {
+            uses_named_encoder(
+                target.checkpoints.as_deref().unwrap_or_default(),
+                &target.tokenizer,
+            )
         })
     }
 
@@ -864,6 +1016,11 @@ impl EstimatorAssignment for ModelCatalog {
 }
 
 impl ModelResolver<crate::Text> for ModelCatalog {
+    fn allows_exact(&self, model: ModelId<'_>) -> bool {
+        self.resolve_text(model)
+            .is_some_and(|binding| binding.allows_exact())
+    }
+
     fn exact(&self, model: &str) -> Option<TokenizerId<'_>> {
         self.models
             .get(model)
@@ -882,6 +1039,37 @@ mod tests {
     use rstest::{fixture, rstest};
 
     use super::*;
+
+    #[test]
+    fn reuse_requires_evidence_for_the_receiving_files() {
+        let mut catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        let policy = catalog.get("llama3.3").unwrap().estimator.clone();
+        catalog.entries.get_mut("qwen3").unwrap().estimator = policy;
+        assert!(catalog.validate_reuse().is_err());
+    }
+
+    #[test]
+    fn shadowing_training_ids_preserves_pins_and_framing() {
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        let model = "claude-sonnet-5-5";
+        let baseline = catalog.framing(model).unwrap();
+        let file = tempfile::NamedTempFile::new().unwrap();
+        fs::write(
+            file.path(),
+            r#"[[source]]
+kind="alias"
+models=["claude-sonnet-5-5","NousResearch/Meta-Llama-3.1-8B"]
+tokenizer="cl100k_base"
+"#,
+        )
+        .unwrap();
+        let catalog = catalog.with_sources(file.path()).unwrap();
+        assert_eq!(catalog.framing(model), None);
+        assert_eq!(catalog.training_framing(model), Some(baseline));
+        catalog
+            .validate_estimators(&crate::Registry::read(crate::Registry::bundled_dir()).unwrap())
+            .unwrap();
+    }
 
     #[test]
     fn checkpoint_rules_require_consistent_metadata_and_raw_counts() {

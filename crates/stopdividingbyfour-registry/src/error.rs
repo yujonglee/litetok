@@ -38,6 +38,13 @@ pub enum Error {
         /// The parse error.
         source: toml::de::Error,
     },
+    /// Tokenizer files lack matching reference counts for this assignment.
+    #[cfg(feature = "catalog")]
+    #[error("cannot assign {estimator} to {tokenizer}: every tokenizer file must match the pinned training counts")]
+    InvalidReuse {
+        tokenizer: String,
+        estimator: String,
+    },
     /// A manifest that parses but breaks a registry rule.
     #[cfg(feature = "catalog")]
     #[error("{}: {reason}", path.display())]

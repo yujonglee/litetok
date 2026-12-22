@@ -5,7 +5,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use stopdividingbyfour_registry::{
     sources::{repository, MatchReason},
-    LabelSource, ModelCatalog, ModelRegistry,
+    LabelSource, ModelCatalog, ModelRegistry, ModelSpec,
 };
 
 use crate::{hf, resolver::ResolvedModel, Error};
@@ -87,17 +87,38 @@ impl ModelRegistry<ResolvedModel, Error> for HuggingFace<'_> {
             result => result?,
         };
         self.resolve(repo, checkpoint, |revision| {
-            // The config is optional. Missing metadata still permits exact counting.
             let url = format!("https://huggingface.co/{repo}/resolve/{revision}/config.json");
-            let config: Value =
-                serde_json::from_slice(&download(&url, METADATA_LIMIT).ok()?).ok()?;
-            let text = config.get("text_config").unwrap_or(&config);
-            Some((
-                text["model_type"].as_str()?.into(),
-                text["vocab_size"].as_u64()?.try_into().ok()?,
-            ))
+            parse_config(download(&url, METADATA_LIMIT))
         })
         .map(Some)
+    }
+}
+
+type Config = Option<(String, usize)>;
+
+fn parse_config(response: Result<Vec<u8>, Error>) -> Result<Config, Error> {
+    let bytes = match response {
+        Err(Error::Fetch {
+            source: ureq::Error::StatusCode(404),
+            ..
+        }) => return Ok(None),
+        result => result?,
+    };
+    let config: Value = serde_json::from_slice(&bytes)?;
+    let text = config.get("text_config").unwrap_or(&config);
+    let object = text.as_object().ok_or(Error::InvalidCheckpoint)?;
+    match (object.get("model_type"), object.get("vocab_size")) {
+        (Some(kind), Some(size)) => Ok(Some((
+            kind.as_str()
+                .filter(|s| !s.is_empty())
+                .ok_or(Error::InvalidCheckpoint)?
+                .into(),
+            size.as_u64()
+                .and_then(|v| usize::try_from(v).ok())
+                .filter(|n| *n > 0)
+                .ok_or(Error::InvalidCheckpoint)?,
+        ))),
+        _ => Ok(None),
     }
 }
 
@@ -106,7 +127,7 @@ impl HuggingFace<'_> {
         &self,
         repo: &str,
         checkpoint: Checkpoint,
-        config: impl FnOnce(&str) -> Option<(String, usize)>,
+        config: impl FnOnce(&str) -> Result<Config, Error>,
     ) -> Result<ResolvedModel, Error> {
         let Checkpoint {
             bytes,
@@ -116,10 +137,12 @@ impl HuggingFace<'_> {
         let tokenizer = hf::from_bytes(&bytes)?;
         let family = hf::family(&tokenizer);
         let hash = format!("{:x}", Sha256::digest(&bytes));
+        let mut verification_pending = false;
         let matched = if let Some(entry) = self.0.by_fingerprint(&hash) {
             Some((entry, MatchReason::Fingerprint))
         } else {
             let config = config(&revision);
+            verification_pending = config.is_err();
             let counts = self
                 .0
                 .probe_texts()
@@ -128,6 +151,7 @@ impl HuggingFace<'_> {
                 .collect::<hf::Result<Vec<_>>>();
             // A tokenizer can reject individual probes and still encode the requested input.
             counts.ok().and_then(|counts| {
+                let config = config.ok()?;
                 self.0.match_checkpoint(
                     &bases,
                     config.as_ref().map(|(kind, size)| (kind.as_str(), *size)),
@@ -141,6 +165,15 @@ impl HuggingFace<'_> {
             None => (format!("hf-{hash}"), None, MatchReason::ExactOnly),
         };
         Ok(ResolvedModel {
+            spec: ModelSpec::text(&id)
+                .ok_or(Error::InvalidCheckpoint)?
+                .with_assignment(
+                    estimator
+                        .as_ref()
+                        .and_then(|p| stopdividingbyfour_registry::EstimatorId::new(&p.id)),
+                )
+                .checkpoint(),
+            verification_pending,
             tokenizer: id,
             family,
             estimator,
@@ -204,9 +237,37 @@ mod tests {
             .resolve(
                 "org/new",
                 checkpoint([bytes.as_slice(), b" "].concat()),
-                |_| None,
+                |_| Ok(None),
             )
             .unwrap();
+        assert!(!changed.verification_pending);
+        let transient = hub
+            .resolve(
+                "org/new",
+                checkpoint([bytes.as_slice(), b" "].concat()),
+                |_| {
+                    parse_config(Err(Error::Fetch {
+                        url: "config.json".into(),
+                        source: ureq::Error::StatusCode(503),
+                    }))
+                },
+            )
+            .unwrap();
+        assert!(transient.verification_pending);
+        assert!(transient.estimator.is_none());
+        assert_eq!(
+            hf::count_raw(transient.loaded.as_ref().unwrap(), "hello").unwrap(),
+            1
+        );
+        assert!(parse_config(Ok(b"broken".to_vec())).is_err());
+        assert_eq!(
+            parse_config(Err(Error::Fetch {
+                url: "config.json".into(),
+                source: ureq::Error::StatusCode(404)
+            }))
+            .unwrap(),
+            None
+        );
         assert_eq!(changed.reason, MatchReason::ExactOnly);
         assert_ne!(changed.tokenizer, tokenizer);
         assert!(changed.estimator.is_none());

@@ -55,15 +55,18 @@ async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempD
         |pin| matches!(pin, LabelSource::HuggingFace { sha256, .. } if *sha256 == variant_digest)
     ));
     let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
-    let app = router(Arc::new(App::new(
-        catalog,
-        cache,
-        32,
-        2 * 1024 * 1024,
-        Duration::from_secs(30),
-        None,
-        None,
-    )));
+    let app = router(Arc::new(
+        App::new(
+            catalog,
+            cache,
+            32,
+            2 * 1024 * 1024,
+            Duration::from_secs(30),
+            None,
+            None,
+        )
+        .unwrap(),
+    ));
     let (status, body) = request(
         &app,
         json!({"model": "org/example", "mode": "exact", "text": "hello there"}),
@@ -119,4 +122,37 @@ async fn idle_eviction_keeps_in_flight_handles_alive(vocabulary: (TempDir, Strin
     let second = cache.get(&digest, ["invalid-url".into()]).await.unwrap();
     assert!(!ptr::eq(first.get_model(), second.get_model()));
     assert_eq!(count_raw(&first, "hello").unwrap(), 1);
+}
+
+#[rstest]
+#[tokio::test]
+async fn private_registry_precedes_local_and_hub_fallback(
+    #[from(common::state)] state: (Arc<App>, TempDir),
+) {
+    use stopdividingbyfour::ModelSpec;
+    let custom = |id: &str| -> std::io::Result<Option<ModelSpec>> {
+        match id {
+            "private/chat" | "gpt-4o" => Ok(ModelSpec::text("cl100k_base")),
+            "private/broken" => Err(std::io::ErrorKind::TimedOut.into()),
+            _ => Ok(None),
+        }
+    };
+    let app = router(Arc::new(
+        Arc::into_inner(state.0).unwrap().with_registry(custom),
+    ));
+    for (model, tokenizer) in [
+        ("private/chat", "cl100k_base"),
+        ("gpt-4o", "cl100k_base"),
+        ("gpt-4.1", "o200k_base"),
+    ] {
+        let (status, body) = request(
+            &app,
+            json!({"model":model,"mode":"estimate","text":"hello"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["tokenizer"], tokenizer);
+    }
+    let (status, _) = request(&app, json!({"model":"private/broken","text":"hello"})).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
 }

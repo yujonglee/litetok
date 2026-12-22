@@ -42,6 +42,45 @@ pub struct ToolFraming {
 }
 
 impl Framing {
+    /// Maximum supported custom overhead for one field.
+    pub const MAX_FIELD: usize = 65_535;
+
+    /// Whether every value fits the custom framing limits.
+    pub fn is_valid(&self) -> bool {
+        let Framing {
+            per_message,
+            per_name,
+            reply,
+            system,
+            tools,
+        } = *self;
+        let crate::ToolFraming {
+            present,
+            present_serial,
+            choice_any,
+            choice_tool,
+            single_call,
+            parallel_turn,
+            parallel_call,
+            per_input,
+        } = tools;
+        let values = [
+            per_message,
+            per_name,
+            reply,
+            system,
+            present,
+            present_serial,
+            choice_any,
+            choice_tool,
+            single_call,
+            parallel_turn,
+            parallel_call,
+            per_input,
+        ];
+        values.into_iter().all(|value| value <= Self::MAX_FIELD)
+    }
+
     /// No framing: only the texts are counted.
     pub const NONE: Self = Self {
         per_message: 0,

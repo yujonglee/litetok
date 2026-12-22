@@ -94,6 +94,9 @@ pub struct SourceLock {
     pub artifact: Vec<Artifact>,
     #[serde(default)]
     pub probes: Probes,
+    /// Full-corpus count digests by tokenizer file SHA-256 or training encoding.
+    #[serde(default)]
+    pub raw_counts: BTreeMap<String, String>,
 }
 
 impl SourceLock {
@@ -132,6 +135,13 @@ impl SourceLock {
                     return Err(invalid("invalid or duplicate checkpoint in lock"));
                 }
             }
+        }
+        if self
+            .raw_counts
+            .iter()
+            .any(|(id, value)| TokenizerId::new(id).is_none() || !hex(value, 64))
+        {
+            return Err(invalid("invalid raw count evidence"));
         }
         if self.probes.counts.iter().any(|(id, counts)| {
             TokenizerId::new(id).is_none()

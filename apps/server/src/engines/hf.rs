@@ -8,7 +8,7 @@ use stopdividingbyfour_tokenizers::{
     fetch_from_mirrors,
     hf::{self, Error, Tokenizer},
     hub::HuggingFace,
-    resolver::{Local, ResolvedModel},
+    resolver::ResolvedModel,
 };
 use tokio::{sync::Semaphore, task::spawn_blocking};
 
@@ -88,6 +88,23 @@ impl Loaded {
     }
 }
 
+struct DiscoveryExpiry;
+
+impl moka::Expiry<String, Loaded> for DiscoveryExpiry {
+    fn expire_after_create(
+        &self,
+        _: &String,
+        value: &Loaded,
+        _: std::time::Instant,
+    ) -> Option<Duration> {
+        match value {
+            Loaded::Pinned { .. } => None,
+            Loaded::Discovered(model) if model.verification_pending => Some(Duration::from_secs(5)),
+            Loaded::Discovered(_) => Some(Duration::from_secs(3600)),
+        }
+    }
+}
+
 /// Pinned digests and discovered repositories share the same capacity and load limit.
 pub struct HfCache {
     directory: PathBuf,
@@ -102,6 +119,7 @@ impl HfCache {
             .max_capacity(capacity)
             .weigher(|_: &String, value: &Loaded| value.weight())
             .time_to_idle(idle)
+            .expire_after(DiscoveryExpiry)
             .build();
         Self {
             directory,
@@ -143,16 +161,12 @@ impl HfCache {
             })
     }
 
-    /// Local aliases, provider rules and pinned checkpoints take precedence. Only
-    /// public Hub lookups consume a download permit and run on a blocking thread.
+    /// Only a local miss consumes a discovery permit.
     pub(super) async fn resolve(
         &self,
         catalog: &Arc<ModelCatalog>,
         id: &str,
     ) -> Result<Arc<ResolvedModel>, ApiError> {
-        if let Some(model) = Local(catalog).lookup(id).map_err(|_| ApiError::Internal)? {
-            return Ok(Arc::new(model));
-        }
         if !repository(id) {
             return Err(ApiError::Unknown);
         }

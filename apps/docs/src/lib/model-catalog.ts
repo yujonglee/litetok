@@ -1,6 +1,6 @@
 export const DEFAULT_MODEL = 'gpt-5';
 
-export type Estimator = { kind: 'text' } | { kind: 'single-user'; model: string };
+export type Estimator = { id: string; kind: 'text' } | { id: string; kind: 'single-user'; model: string };
 
 /** Names what applies to each model ID, or to every ID with a prefix. */
 export interface ModelMap {
@@ -10,6 +10,8 @@ export interface ModelMap {
 
 export interface EstimatorCatalog extends ModelMap {
   estimators: Record<string, Estimator>;
+  withoutEncoder: string[];
+  withoutEncoderPrefixes: string[];
 }
 
 export interface ModelGroup {
@@ -19,12 +21,28 @@ export interface ModelGroup {
 
 /** Mirrors the runtime resolver: exact model ID first, then the longest matching prefix. */
 export function resolveModel(catalog: ModelMap, model: string): string | undefined {
-  if (!/^[\w.:/-]{1,128}$/.test(model)) return undefined;
-  if (Object.hasOwn(catalog.models, model)) return catalog.models[model];
+  const match = lookup(catalog, model);
+  if (!match) return;
+  const id = match.tokenizer;
+  if ('estimators' in catalog && !Object.hasOwn((catalog as EstimatorCatalog).estimators, id)) return;
+  return id;
+}
+
+export function allowsEncoder(catalog: EstimatorCatalog, model: string, tokenizer: string): boolean {
+  const match = lookup(catalog, model);
+  if (!match || match.tokenizer !== tokenizer) return false;
+  return match.prefix
+    ? !catalog.withoutEncoderPrefixes.includes(match.prefix)
+    : !catalog.withoutEncoder.includes(model);
+}
+
+function lookup(catalog: ModelMap, model: string) {
+  if (!/^[\w.:/-]{1,193}$/.test(model)) return;
+  if (Object.hasOwn(catalog.models, model)) return { tokenizer: catalog.models[model]! };
   const prefix = Object.keys(catalog.prefixes)
     .filter((candidate) => model.startsWith(candidate) && (!model.includes('/') || candidate.includes('/')))
     .toSorted((a, b) => b.length - a.length)[0];
-  return prefix === undefined ? undefined : catalog.prefixes[prefix];
+  if (prefix) return { tokenizer: catalog.prefixes[prefix]!, prefix };
 }
 
 export function groupModels(catalog: EstimatorCatalog): ModelGroup[] {
@@ -34,6 +52,7 @@ export function groupModels(catalog: EstimatorCatalog): ModelGroup[] {
     { label: 'Open models', models: [] },
   ];
   for (const model of Object.keys(catalog.models)) {
+    if (!resolveModel(catalog, model)) continue;
     const index = model.includes('/') ? 2 : model.startsWith('claude-') ? 1 : 0;
     groups[index]!.models.push(model);
   }

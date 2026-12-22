@@ -12,13 +12,15 @@ use axum::{
     Json, Router,
 };
 use serde::Serialize;
-use stopdividingbyfour_registry::ModelCatalog;
+use stopdividingbyfour::{BundledCatalog, ModelRegistry, ModelSpec};
+use stopdividingbyfour_registry::{ModelCatalog, Registry};
 use tokio::sync::Semaphore;
 
 pub use config::{Config, UpstreamConfig};
 pub use engines::hf::HfCache;
 
 pub struct App {
+    registry: Box<dyn ModelRegistry<ModelSpec, ()> + Send + Sync>,
     pub catalog: Arc<ModelCatalog>,
     pub hf_cache: HfCache,
     pub requests: Arc<Semaphore>,
@@ -39,8 +41,11 @@ impl App {
         body_timeout: Duration,
         openai_upstream: Option<UpstreamConfig>,
         anthropic_upstream: Option<UpstreamConfig>,
-    ) -> Self {
-        Self {
+    ) -> stopdividingbyfour_registry::Result<Self> {
+        let weights = Registry::from_manifests(BundledCatalog::training_manifests())?;
+        catalog.validate_estimators(&weights)?;
+        Ok(Self {
+            registry: Box::new(|_: &str| Ok(None)),
             catalog: Arc::new(catalog),
             hf_cache,
             requests: Arc::new(Semaphore::new(max_concurrent_requests.max(1))),
@@ -49,7 +54,17 @@ impl App {
             openai_upstream,
             anthropic_upstream,
             count_api_fallback: false,
-        }
+        })
+    }
+
+    /// Install a fast, local lookup before provider rules and public discovery.
+    /// Store failures become service errors and never disclose a private ID to the Hub.
+    pub fn with_registry<E: 'static>(
+        mut self,
+        registry: impl ModelRegistry<ModelSpec, E> + Send + Sync + 'static,
+    ) -> Self {
+        self.registry = Box::new(registry.map_err(|_| ()));
+        self
     }
 
     pub fn with_count_api_fallback(mut self, enabled: bool) -> Self {

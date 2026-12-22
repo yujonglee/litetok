@@ -8,9 +8,10 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use stopdividingbyfour::{
     providers::{Error as ProviderError, ProviderRequest},
-    ContentPart, Countable, Flattened, Item, Model, Request,
+    ContentPart, Countable, Flattened, ImageCounter, Item, ModelRegistry, Request,
 };
-use stopdividingbyfour_registry::{CountProvider, LabelSource, ModelCatalog, ModelId};
+use stopdividingbyfour_registry::{CountProvider, LabelSource, ModelId};
+use stopdividingbyfour_tokenizers::resolver::{Local, ResolvedModel};
 use strum::{EnumString, IntoStaticStr};
 use tokio::{sync::OwnedSemaphorePermit, task::spawn_blocking};
 
@@ -55,6 +56,7 @@ pub enum EngineKind {
     Api,
 }
 
+#[derive(Clone, Copy)]
 pub enum Selector<'a> {
     Model(&'a str),
     Tokenizer(&'a str),
@@ -114,42 +116,72 @@ enum ExactSource<'a> {
     HuggingFace(HfPin<'a>),
 }
 
+impl App {
+    /// Resolve the selection once for every counting mode, including API fallback.
+    pub(crate) async fn resolve(
+        &self,
+        selector: Selector<'_>,
+    ) -> Result<Arc<ResolvedModel>, ApiError> {
+        let local = Local(&self.catalog);
+        let id = match selector {
+            Selector::Tokenizer(name) => {
+                let spec = stopdividingbyfour::ModelSpec::text(name).ok_or(ApiError::Unknown)?;
+                if self.catalog.get(name).is_none() {
+                    return Err(ApiError::Unknown);
+                }
+                return local.bind(spec).map(Arc::new).ok_or(ApiError::Unsupported);
+            }
+            Selector::Model(id) => id,
+        };
+        ModelId::new(id).ok_or(ApiError::Unknown)?;
+        if let Some(spec) = self
+            .registry
+            .lookup(id)
+            .map_err(|_| ApiError::Unavailable)?
+        {
+            return local.bind(spec).map(Arc::new).ok_or(ApiError::Unsupported);
+        }
+        if let Some(mut resolved) = local.lookup(id).map_err(|_| ApiError::Internal)? {
+            if let Ok(image) = ImageCounter::from_model(id) {
+                resolved.spec = resolved.spec.with_image(image.id());
+            }
+            return Ok(Arc::new(resolved));
+        }
+        self.hf_cache.resolve(&self.catalog, id).await
+    }
+}
+
+fn estimator(resolved: &ResolvedModel, id: Option<&str>) -> Option<EstimateCounter> {
+    EstimateCounter::resolve(
+        resolved.estimator.as_ref()?,
+        id.map(|id| (id, &resolved.spec)),
+    )
+}
+
 pub async fn resolve_counter(
-    catalog: &Arc<ModelCatalog>,
+    resolved: &ResolvedModel,
     hf_cache: &HfCache,
     selector: Selector<'_>,
     mode: Mode,
 ) -> Result<(String, Counter), ApiError> {
-    let resolved;
-    let (name, model, sources, policy) = match selector {
-        Selector::Model(model) => {
-            resolved = hf_cache.resolve(catalog, model).await?;
-            if mode != Mode::Estimate {
-                if let Some(tokenizer) = &resolved.loaded {
-                    return Ok((
-                        resolved.tokenizer.clone(),
-                        Counter::HuggingFace(HfCounter(tokenizer.clone())),
-                    ));
-                }
-            }
-            (
-                resolved.tokenizer.clone(),
-                Some(model),
-                resolved.sources.as_slice(),
-                resolved.estimator.as_ref(),
-            )
+    let name = resolved.tokenizer.clone();
+    if mode != Mode::Estimate {
+        if let Some(tokenizer) = &resolved.loaded {
+            return Ok((name, Counter::HuggingFace(HfCounter(tokenizer.clone()))));
         }
-        Selector::Tokenizer(name) => {
-            let entry = catalog.get(name).ok_or(ApiError::Unknown)?;
-            (
-                name.to_owned(),
-                None,
-                entry.default_sources.as_ref(),
-                entry.estimator.as_ref(),
-            )
-        }
+    } else if resolved.verification_pending {
+        return Err(ApiError::Unavailable);
+    }
+    let sources = resolved.sources.as_slice();
+    let estimate = || {
+        estimator(
+            resolved,
+            match selector {
+                Selector::Model(id) => Some(id),
+                Selector::Tokenizer(_) => None,
+            },
+        )
     };
-    let estimate = || EstimateCounter::resolve(policy?, model);
 
     if mode == Mode::Estimate {
         return estimate()
@@ -157,7 +189,7 @@ pub async fn resolve_counter(
             .ok_or(ApiError::Unsupported);
     }
 
-    if let Some(source) = select_exact_source(&name, sources) {
+    if let Some(source) = select_exact_source(sources) {
         let counter = match source {
             ExactSource::Tiktoken(counter) => Counter::Tiktoken(counter),
             ExactSource::HuggingFace(pin) => hf_cache
@@ -182,26 +214,15 @@ pub async fn resolve_counter(
 }
 
 /// Whether [`resolve_counter`] has a tokenizer or estimator for a model.
-fn has_local_counter(catalog: &ModelCatalog, model: &str) -> bool {
-    let Some(resolved) = ModelId::new(model).and_then(|id| catalog.resolve_text(id)) else {
-        return false;
-    };
-    select_exact_source(resolved.tokenizer.id().as_str(), resolved.sources).is_some()
-        || resolved
-            .tokenizer
-            .estimator
-            .as_ref()
-            .and_then(|policy| EstimateCounter::resolve(policy, Some(model)))
-            .is_some()
+fn has_local_counter(resolved: &ResolvedModel, model: &str) -> bool {
+    select_exact_source(&resolved.sources).is_some() || estimator(resolved, Some(model)).is_some()
 }
 
-fn select_exact_source<'a>(name: &str, sources: &'a [LabelSource]) -> Option<ExactSource<'a>> {
+fn select_exact_source(sources: &[LabelSource]) -> Option<ExactSource<'_>> {
     if let Some(counter) = TiktokenCounter::from_sources(sources) {
         return Some(ExactSource::Tiktoken(counter));
     }
-    HfPin::from_sources(sources)
-        .map(ExactSource::HuggingFace)
-        .or_else(|| TiktokenCounter::from_name(name).map(ExactSource::Tiktoken))
+    HfPin::from_sources(sources).map(ExactSource::HuggingFace)
 }
 
 /// Counts a provider body, including its images, with the model it names.
@@ -221,32 +242,27 @@ where
     }
 
     // The provider can count content that a local counter must reject, so it comes first.
-    if app.count_api_fallback {
-        let Named { model } = serde_json::from_slice(&raw).map_err(|_| ApiError::Internal)?;
-        if app
-            .catalog
-            .count_api(&model)
-            .is_some_and(|api| api.provider == provider)
-        {
-            permit = match ApiCounter::resolve(app, &model, mode, permit) {
-                Ok(counter) => return counter.count_body(&raw, headers).await,
-                Err(permit) => permit,
-            };
-        }
+    let Named { model } = serde_json::from_slice(&raw).map_err(|_| ApiError::Internal)?;
+    let resolved = app.resolve(Selector::Model(&model)).await?;
+    if resolved.api.is_some_and(|api| api.provider == provider) {
+        permit = match ApiCounter::resolve(app, &resolved, &model, mode, permit) {
+            Ok(counter) => return counter.count_body(&raw, headers).await,
+            Err(permit) => permit,
+        };
     }
     let request = body.try_into().map_err(|err| match err {
         ProviderError::Unsupported { .. } => ApiError::UnsupportedContent(err.to_string().into()),
         _ => ApiError::Internal,
     })?;
     let selector = Selector::Model(request.model());
-    let (tokenizer, counter) = resolve_counter(&app.catalog, &app.hf_cache, selector, mode).await?;
-    let images = image_tokens(&request)?;
+    let (tokenizer, counter) = resolve_counter(&resolved, &app.hf_cache, selector, mode).await?;
+    let images = image_tokens(&request, resolved.spec.image())?;
     let mut result = run_count(tokenizer, counter, request, permit).await?;
     result.count += images;
     Ok(result)
 }
 
-fn image_tokens(request: &ProviderRequest) -> Result<usize, ApiError> {
+fn image_tokens(request: &ProviderRequest, image: Option<&str>) -> Result<usize, ApiError> {
     let mut images = Vec::new();
     request.visit(&mut |item| {
         if let Item::Part(ContentPart::Image(image)) = item {
@@ -256,14 +272,12 @@ fn image_tokens(request: &ProviderRequest) -> Result<usize, ApiError> {
     if images.is_empty() {
         return Ok(0);
     }
-    Model::from_id(request.model())
-        .and_then(|model| {
-            images
-                .into_iter()
-                .map(|image| model.count_image(image))
-                .sum()
-        })
-        .map_err(|_| ApiError::UnsupportedContent("images cannot be counted for this model".into()))
+    let counter = image
+        .and_then(|name| ImageCounter::from_name(name).ok())
+        .ok_or_else(|| {
+            ApiError::UnsupportedContent("images cannot be counted for this model".into())
+        })?;
+    Ok(images.into_iter().map(|image| counter.count(image)).sum())
 }
 
 pub async fn run_count<I>(

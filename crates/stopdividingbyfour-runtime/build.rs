@@ -18,7 +18,7 @@ use serde::Deserialize;
 use stopdividingbyfour_core::FEATURE_NAMES;
 use stopdividingbyfour_registry::{
     AudioCatalog, AudioFormula, EstimatorAssignment, Framing, ImageCatalog, ImageFormula,
-    ModelCatalog, ModelResolver, PatchLimits, Registry, Source,
+    ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, Source,
 };
 use toml::{Table, Value};
 
@@ -88,6 +88,8 @@ fn generate(target: &Path, options: &Options) {
     catalog.validate_estimators(&tokenizers).unwrap();
 
     let mut out = String::new();
+    let mut manifests = Vec::new();
+    let mut encoders = Vec::new();
     let mut requests = Vec::new();
     let mut specs = BTreeMap::new();
     let mut runnable = BTreeSet::new();
@@ -99,6 +101,13 @@ fn generate(target: &Path, options: &Options) {
         let name = entry.id().as_str();
         if !(options.include)(name) {
             continue;
+        }
+        manifests.push(format!(
+            "({name:?}, include_str!({:?}))",
+            entry.manifest_path()
+        ));
+        if let Some(encoding) = exact_encoding(&entry.source) {
+            encoders.push(format!("({name:?}, crate::exact::Encoding::{encoding})"));
         }
         let request = entry.request_model();
         let exact = match exact_encoding(&entry.source) {
@@ -120,7 +129,15 @@ fn generate(target: &Path, options: &Options) {
             }
             continue;
         }
-        runnable.insert(name);
+        let assigned = catalog.get(name).is_some_and(|family| {
+            family
+                .estimator
+                .as_ref()
+                .is_some_and(|policy| policy.id == name)
+        });
+        if assigned {
+            runnable.insert(name);
+        }
         let path = entry.model_path();
         assert!(
             path.is_file(),
@@ -152,11 +169,23 @@ fn generate(target: &Path, options: &Options) {
             .map(|v| format!("f32::from_bits({:#x})", v.to_bits()))
             .collect();
         if let Some(model) = request {
+            if !assigned {
+                continue;
+            }
             let model = model.as_str();
             requests.push((name, model, format!(
                 "crate::SingleUserEstimator {{ id: crate::ModelId::new({model:?}).unwrap(), family: crate::TokenizerFamily::{:?}, weights: [{}] }}",
                 entry.family, bits.join(", ")
             )));
+            continue;
+        }
+        if !assigned
+            && !catalog.entries().any(|family| {
+                catalog
+                    .estimator(family.id())
+                    .is_some_and(|id| id.as_str() == name)
+            })
+        {
             continue;
         }
         writeln!(
@@ -166,10 +195,26 @@ fn generate(target: &Path, options: &Options) {
             bits.join(", ")
         )
         .unwrap();
-        specs.insert(
-            name,
-            format!("crate::TextTokenizer {{ {identity}, model: &SPEC{i}{exact} }}"),
-        );
+        if assigned {
+            specs.insert(
+                name,
+                format!("crate::TextTokenizer {{ {identity}, model: &SPEC{i}{exact} }}"),
+            );
+        }
+    }
+    writeln!(
+        out,
+        "pub static TRAINING_MANIFESTS: &[(&str,&str)] = &[{}];",
+        manifests.join(", ")
+    )
+    .unwrap();
+    if options.exact {
+        writeln!(
+            out,
+            "pub static ENCODERS: &[(&str, crate::exact::Encoding)] = &[{}];",
+            encoders.join(", ")
+        )
+        .unwrap();
     }
     // A shared estimator never supplies the other tokenizer's exact encoder.
     if options.estimate {
@@ -218,23 +263,23 @@ fn generate(target: &Path, options: &Options) {
     .unwrap();
 
     if options.estimate {
-        // The measured model, then the rest of its tokenizer's family.
+        // Only active provider assignments can expose the immutable training weights.
         let mut models = BTreeMap::new();
-        for (i, &(tokenizer, measured, _)) in requests.iter().enumerate() {
+        for (i, &(tokenizer, _, _)) in requests.iter().enumerate() {
             let family = catalog.models().filter(|(_, id)| {
                 catalog
                     .get(id.as_str())
                     .and_then(|e| e.estimator.as_ref())
                     .is_some_and(|policy| policy.id == tokenizer)
             });
-            for model in family.map(|(model, _)| model).chain([measured]) {
+            for model in family.map(|(model, _)| model) {
                 models.insert(model, i);
             }
         }
         // Models share one static per distinct framing.
         let mut framings: Vec<Framing> = Vec::new();
-        let mut framing = |model: &str| {
-            let framing = catalog.framing(model).unwrap_or(Framing::NONE);
+        let mut framing = |value: Option<Framing>| {
+            let framing = value.unwrap_or(Framing::NONE);
             let i = framings.iter().position(|f| *f == framing);
             i.unwrap_or_else(|| {
                 framings.push(framing);
@@ -246,8 +291,8 @@ fn generate(target: &Path, options: &Options) {
             .map(|(model, i)| {
                 format!(
                     "crate::RequestModel {{ id: crate::ModelId::new({model:?}).unwrap(), estimator: &REQUESTS[{i}], framing: &FRAMINGS[{}], trained_framing: &FRAMINGS[{}] }}",
-                    framing(model),
-                    framing(requests[*i].1),
+                    framing(catalog.framing(model)),
+                    framing(catalog.training_framing(requests[*i].1)),
                 )
             })
             .collect();
@@ -267,12 +312,50 @@ fn generate(target: &Path, options: &Options) {
         )
         .unwrap();
     }
+    if options.exact {
+        // Exact counting remains available even when raw estimation was disabled.
+        for entry in tokenizers.entries() {
+            if (options.include)(entry.id().as_str()) && exact_encoding(&entry.source).is_some() {
+                runnable.insert(entry.id().as_str());
+            }
+        }
+    }
+    let excluded: Vec<_> = catalog
+        .models()
+        .filter(|(name, id)| {
+            runnable.contains(id.as_str()) && !catalog.allows_exact(ModelId::new(name).unwrap())
+        })
+        .map(|(name, _)| name)
+        .collect();
+    let excluded_prefixes: Vec<_> = catalog
+        .prefixes()
+        .filter(|(prefix, id)| {
+            runnable.contains(id.as_str()) && !catalog.prefix_allows_exact(prefix)
+        })
+        .map(|(prefix, _)| prefix)
+        .collect();
+    writeln!(out, "pub static WITHOUT_ENCODER: &[&str] = &{excluded:?};").unwrap();
+    writeln!(
+        out,
+        "pub static WITHOUT_ENCODER_PREFIXES: &[&str] = &{excluded_prefixes:?};"
+    )
+    .unwrap();
     // An ID this build cannot run is kept only where dropping it would let a runnable prefix claim it.
     let covered = |name: &str| {
         catalog.prefixes().any(|(prefix, id)| {
             prefix != name && name.starts_with(prefix) && runnable.contains(id.as_str())
         })
     };
+    if options.estimate {
+        write_estimator_catalog(
+            target,
+            &catalog,
+            &runnable,
+            covered,
+            &excluded,
+            &excluded_prefixes,
+        );
+    }
     let models: Vec<String> = catalog
         .models()
         .filter(|(model, id)| runnable.contains(id.as_str()) || covered(model))
@@ -521,6 +604,60 @@ fn read_toml(path: &Path) -> Table {
     let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     text.parse()
         .unwrap_or_else(|e: toml::de::Error| panic!("{}: {e}", path.display()))
+}
+
+// The WASM build ships this projection to the docs picker. Keep exact exclusions
+// so a broader SDK prefix cannot accidentally enable an unassigned model.
+fn write_estimator_catalog(
+    target: &Path,
+    catalog: &ModelCatalog,
+    runnable: &BTreeSet<&str>,
+    covered: impl Fn(&str) -> bool,
+    excluded: &[&str],
+    excluded_prefixes: &[&str],
+) {
+    let mut estimators = Table::new();
+    for entry in catalog.entries() {
+        let id = entry.id().as_str();
+        let Some(policy) = entry.estimator.as_ref().filter(|_| runnable.contains(id)) else {
+            continue;
+        };
+        let mut spec = Table::new();
+        spec.insert("id".into(), Value::String(policy.id.clone()));
+        let kind = match policy.scope {
+            stopdividingbyfour_registry::Scope::RawText => "text",
+            stopdividingbyfour_registry::Scope::SingleUserRequest => {
+                spec.insert("model".into(), Value::String(policy.train_on.clone()));
+                "single-user"
+            }
+        };
+        spec.insert("kind".into(), Value::String(kind.into()));
+        estimators.insert(id.into(), Value::Table(spec));
+    }
+    let mut data = Table::new();
+    for (key, entries) in [
+        ("models", catalog.models().collect::<Vec<_>>()),
+        ("prefixes", catalog.prefixes().collect::<Vec<_>>()),
+    ] {
+        let mut mappings = Table::new();
+        for (name, id) in entries {
+            if estimators.contains_key(id.as_str()) || covered(name) {
+                mappings.insert(name.into(), Value::String(id.to_string()));
+            }
+        }
+        data.insert(key.into(), Value::Table(mappings));
+    }
+    data.insert("withoutEncoder".into(), Value::try_from(excluded).unwrap());
+    data.insert(
+        "withoutEncoderPrefixes".into(),
+        Value::try_from(excluded_prefixes).unwrap(),
+    );
+    data.insert("estimators".into(), Value::Table(estimators));
+    fs::write(
+        target.with_file_name("estimator-catalog.toml"),
+        toml::to_string(&data).unwrap(),
+    )
+    .unwrap();
 }
 
 fn main() {

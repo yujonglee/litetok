@@ -5,12 +5,51 @@ use stopdividingbyfour_registry::{
 
 use crate::TextTokenizer;
 
-impl crate::ModelRegistry<crate::Model, crate::Error> for BundledCatalog {
-    fn lookup(&self, id: &str) -> crate::Result<Option<crate::Model>> {
-        match crate::Model::from_id(id) {
-            Err(crate::Error::UnknownModel { .. }) => Ok(None),
-            result => result.map(Some),
+impl crate::ModelRegistry<crate::ModelSpec, core::convert::Infallible> for BundledCatalog {
+    fn lookup(&self, id: &str) -> Result<Option<crate::ModelSpec>, core::convert::Infallible> {
+        Ok(Self::spec(id))
+    }
+}
+
+impl BundledCatalog {
+    /// Immutable source manifests embedded with this build's trained weights.
+    pub fn training_manifests() -> &'static [(&'static str, &'static str)] {
+        crate::model::TRAINING_MANIFESTS
+    }
+
+    pub(crate) fn spec(id: &str) -> Option<crate::ModelSpec> {
+        let model = crate::ModelId::new(id)?;
+        let tokenizer = ModelResolver::<Text>::resolve(&Self, model);
+        let image = ModelResolver::<Image>::resolve(&Self, model);
+        let audio = ModelResolver::<Audio>::resolve(&Self, model);
+        #[cfg(feature = "estimate")]
+        let request = crate::request_model(id).is_some();
+        #[cfg(not(feature = "estimate"))]
+        let request = false;
+        let mut spec = if request {
+            crate::ModelSpec::request(id)?
+                .with_assignment(crate::EstimatorId::new(tokenizer?.as_str()))
+        } else if let Some(tokenizer) = tokenizer {
+            let spec = crate::ModelSpec::text(tokenizer.as_str())?;
+            #[cfg(feature = "estimate")]
+            let spec = spec.with_assignment(Self.estimator(tokenizer));
+            if ModelResolver::<Text>::allows_exact(&Self, model) {
+                spec
+            } else {
+                spec.checkpoint()
+            }
+        } else if image.is_some() || audio.is_some() {
+            crate::ModelSpec::default()
+        } else {
+            return None;
+        };
+        if let Some(image) = image {
+            spec = spec.with_image(image);
         }
+        if let Some(audio) = audio {
+            spec = spec.with_audio(audio);
+        }
+        Some(spec)
     }
 }
 
@@ -19,6 +58,19 @@ impl crate::ModelRegistry<crate::Model, crate::Error> for BundledCatalog {
 pub struct BundledCatalog;
 
 impl ModelResolver<Text> for BundledCatalog {
+    fn allows_exact(&self, model: crate::ModelId<'_>) -> bool {
+        if ModelResolver::<Text>::exact(self, model.as_str()).is_some() {
+            return crate::model::WITHOUT_ENCODER
+                .binary_search(&model.as_str())
+                .is_err();
+        }
+        ModelResolver::<Text>::matching_prefix(self, model).is_some_and(|(prefix, _)| {
+            crate::model::WITHOUT_ENCODER_PREFIXES
+                .binary_search(&prefix)
+                .is_err()
+        })
+    }
+
     fn exact(&self, model: &str) -> Option<TokenizerId<'_>> {
         crate::model::MODELS
             .binary_search_by_key(&model, |&(name, _)| name)
@@ -200,6 +252,24 @@ mod tests {
             breakdown.total(),
             breakdown.text + breakdown.image + breakdown.audio + breakdown.overhead
         );
+    }
+
+    #[cfg(all(feature = "exact", feature = "all-tokenizers"))]
+    #[test]
+    fn offline_exact_requires_the_requested_encoder() {
+        assert!(TextTokenizer::from_model("gpt-4").unwrap().supports_exact());
+        assert!(!TextTokenizer::from_model("gpt-oss-custom")
+            .unwrap()
+            .supports_exact());
+        assert!(TextTokenizer::from_model("gpt-4o-mini")
+            .unwrap()
+            .supports_exact());
+        let phi = TextTokenizer::from_model("microsoft/phi-4").unwrap();
+        assert!(!phi.supports_exact());
+        assert!(matches!(
+            phi.encode("hello"),
+            Err(Error::ExactUnavailable { .. })
+        ));
     }
 
     #[rstest]

@@ -1,6 +1,7 @@
 //! Extend the reviewed source lock. Network access is confined to new pins.
 use std::{collections::BTreeMap, fs, io::Write, path::Path};
 
+use fs2::FileExt;
 use serde::Deserialize;
 use stopdividingbyfour_registry::{
     sources::{repository, Artifact, MatchReason, Probes, SourceLock, LOCK},
@@ -172,14 +173,85 @@ fn classify(root: &Path, name: &str, bytes: &[u8], choice: Option<&str>) -> Resu
     })
 }
 
+// Only newly assigned files require downloads. A changed corpus, reference or
+// counting convention invalidates the previous comparison.
+fn measure_reuse(lock: &mut SourceLock, catalog: &ModelCatalog, cache: &Path) -> Result<()> {
+    use stopdividingbyfour_registry::{EstimatorAssignment, Registry};
+    let corpus = corpus()?;
+    let weights = Registry::read(Registry::bundled_dir())?;
+    let references = references(&corpus)?;
+    let mut measured = BTreeMap::new();
+    for artifact in &lock.artifact {
+        let Some(entry) = catalog.get(&artifact.tokenizer) else {
+            continue;
+        };
+        let Some(id) = catalog.estimator(entry.id()) else {
+            continue;
+        };
+        let id = id.as_str();
+        let missing = || Error::Discovery(format!("missing reference for {id}"));
+        let source = &weights.get(id).ok_or_else(missing)?.source;
+        let reference = references
+            .iter()
+            .find(|r| r.tokenizer_id == id)
+            .ok_or_else(missing)?;
+        let digest = sha256_hex(&serde_json::to_vec(&(
+            "raw-v1",
+            source.sha256(),
+            &reference.corpus_sha256,
+            &reference.fixtures_sha256,
+            &reference.counts,
+        ))?);
+        let key = match source {
+            stopdividingbyfour_registry::Source::Tiktoken { encoding, .. } => encoding,
+            _ => source.sha256(),
+        };
+        measured.insert(key.to_owned(), digest.clone());
+        if artifact.sha256 != key && lock.raw_counts.get(&artifact.sha256) != Some(&digest) {
+            let urls = artifact
+                .checkpoints
+                .iter()
+                .map(|(repo, rev)| {
+                    format!("https://huggingface.co/{repo}/resolve/{rev}/tokenizer.json")
+                })
+                .collect::<Vec<_>>();
+            let bytes =
+                stopdividingbyfour_tokenizers::fetch_from_mirrors(cache, &urls, &artifact.sha256)?;
+            let tokenizer = labels::raw_tokenizer(&artifact.tokenizer, &bytes)?;
+            let counts = raw_counts(&corpus, &HuggingFace(tokenizer))?;
+            if counts
+                .iter()
+                .any(|(split, counts)| reference.counts.get(*split) != Some(counts))
+            {
+                return Err(Error::Discovery(format!(
+                    "{}: counts disagree with {id}",
+                    artifact.sha256
+                )));
+            }
+            println!("verified {} against {id}", artifact.sha256);
+        }
+        measured.insert(artifact.sha256.clone(), digest);
+    }
+    lock.raw_counts = measured;
+    Ok(())
+}
+
 fn update(
     root: &Path,
     pins: &[String],
     fetch: impl Fn(&str) -> Result<(String, Vec<u8>)>,
 ) -> Result<()> {
+    let cache = Path::new(env!("CARGO_MANIFEST_DIR")).join("cache");
+    fs::create_dir_all(&cache)?;
+    let guard = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(cache.join("sources.lock"))?;
+    guard.lock_exclusive()?;
     let mut lock = SourceLock::read(root)?;
     lock.probes = probes()?;
-    let catalog = ModelCatalog::from_lock(root, lock.clone())?;
+    let catalog = ModelCatalog::for_measurement(root, lock.clone())?;
     for pin in pins {
         let (repo, choice) = pin
             .split_once('=')
@@ -216,6 +288,11 @@ fn update(
         }
         let (revision, bytes) = fetch(repo)?;
         let hash = sha256_hex(&bytes);
+        if catalog.by_fingerprint(&hash).is_none()
+            && !lock.artifact.iter().any(|a| a.sha256 == hash)
+        {
+            fs::write(cache.join(&hash), &bytes)?;
+        }
         let artifact = match lock.artifact.iter_mut().find(|a| a.sha256 == hash) {
             Some(known) => known,
             None => {
@@ -243,8 +320,13 @@ fn update(
         artifact.checkpoints.insert(repo.to_owned(), revision);
     }
     lock.artifact.sort_by(|a, b| a.sha256.cmp(&b.sha256));
+    measure_reuse(&mut lock, &catalog, &cache)?;
     let content = toml::to_string(&lock)?;
-    ModelCatalog::from_lock(root, lock)?;
+    ModelCatalog::from_lock(root, lock)?.validate_estimators(
+        &stopdividingbyfour_registry::Registry::read(
+            stopdividingbyfour_registry::Registry::bundled_dir(),
+        )?,
+    )?;
     let mut tmp = tempfile::NamedTempFile::new_in(root)?;
     tmp.write_all(content.as_bytes())?;
     tmp.persist(root.join(LOCK)).map_err(|e| e.error)?;
@@ -412,7 +494,16 @@ sha256 = "{}"
         let root = dir.path();
         let pins = ["org/a".into(), "org/b".into()];
         let bytes = br#"{"version":"1.0","pre_tokenizer":{"type":"WhitespaceSplit"},"model":{"type":"WordLevel","vocab":{"[UNK]":0,"hello":1},"unk_token":"[UNK]"}}"#;
-        update(root, &pins, |_| Ok(("a".repeat(40), bytes.to_vec()))).unwrap();
+        std::thread::scope(|scope| {
+            for pin in &pins {
+                scope.spawn(move || {
+                    update(root, std::slice::from_ref(pin), |_| {
+                        Ok(("a".repeat(40), bytes.to_vec()))
+                    })
+                    .unwrap();
+                });
+            }
+        });
         let catalog = ModelCatalog::read(root).unwrap();
         let entry = catalog.identify(bytes).unwrap();
         assert_eq!(entry.kind, "wordlevel");

@@ -72,8 +72,8 @@ export async function readCorpusSamples() {
   }
 
   const counts: Record<string, number[]> = {};
-  for (const [tokenizer, { kind }] of Object.entries(catalog.estimators)) {
-    if (kind !== 'text') continue;
+  for (const { id: tokenizer, kind } of Object.values(catalog.estimators)) {
+    if (kind !== 'text' || Object.hasOwn(counts, tokenizer)) continue;
     const path = join(data, 'labels', `${tokenizer}.json`);
     files.push(path);
     const label: CorpusLabels = JSON.parse(await readFile(path, 'utf8'));
