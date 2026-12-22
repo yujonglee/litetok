@@ -17,7 +17,7 @@ pub enum ErrorFormat {
 pub enum ApiError {
     Json(StatusCode),
     InvalidRequest(Cow<'static, str>),
-    UnsupportedContent(&'static str),
+    UnsupportedContent(Cow<'static, str>),
     Unknown,
     Unsupported,
     Unavailable,
@@ -49,7 +49,7 @@ impl ApiError {
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "invalid_request_error",
                 "unsupported_content",
-                Cow::Borrowed(msg),
+                msg.clone(),
             ),
             Self::Unknown => (
                 StatusCode::NOT_FOUND,

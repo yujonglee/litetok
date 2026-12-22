@@ -10,7 +10,7 @@ description: Prepare and verify a stopdividingbyfour release PR, rebuild artifac
   - Check `Cargo.toml`, `Cargo.lock`, `bindings/node/package.json`, and `bindings/node/native.js`. Python inherits the Cargo version. For a rebuild of the current version, skip the bump.
   - Run `mise exec -- npx nx run @stopdividingbyfour/workspace:check` and commit the intended changes. Open the release PR against `main` before tagging anything.
 - **Verify the artifacts**
-  - Run `mise exec -- npx nx run @stopdividingbyfour/workspace:package-crates --output-style=static` from the clean commit. Review the six dry-run archives in `target/package/tmp-crate/`, including source and generated model data.
+  - Run `mise exec -- npx nx run @stopdividingbyfour/workspace:package-crates --output-style=static` from the clean commit. Review the seven dry-run archives in `target/package/tmp-crate/`, including source and generated model data.
   - Check the PR head and the Check workflow in `.github/workflows/check.yaml`. Verify five wheel installation tests and five npm installation tests covering both WASM and native bindings.
   - Download `npm-tarballs` and the five `wheel-*` artifacts from that run. Confirm the wheel versions and use `verifiedTarballs` in `.github/scripts/packages.mts` to verify all six npm packages against the release catalog.
   - For a PR or build-only request, stop here. Report the commit, checks, and artifact locations. Do not merge, stage packages, dispatch Publish, push a tag, or create a GitHub Release.

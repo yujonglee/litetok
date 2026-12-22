@@ -15,6 +15,7 @@ export const crates = [
   `${packageName}-registry`,
   `${packageName}-core`,
   `${packageName}-runtime`,
+  `${packageName}-providers`,
   `${packageName}-napi`,
   `${packageName}-pyo3`,
   packageName,

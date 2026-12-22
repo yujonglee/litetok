@@ -2,7 +2,7 @@
 members = ["crates/*", "bindings/python", "bindings/node", "bindings/wasm", "apps/server"]
 resolver = "2"
 # Plain `cargo build` / `cargo test` skip the trainer and its tokenizer dependencies.
-default-members = ["crates/stopdividingbyfour", "crates/stopdividingbyfour-runtime", "crates/stopdividingbyfour-ffi", "crates/stopdividingbyfour-pyo3", "crates/stopdividingbyfour-napi", "bindings/python", "bindings/node", "bindings/wasm"]
+default-members = ["crates/stopdividingbyfour", "crates/stopdividingbyfour-runtime", "crates/stopdividingbyfour-providers", "crates/stopdividingbyfour-ffi", "crates/stopdividingbyfour-pyo3", "crates/stopdividingbyfour-napi", "bindings/python", "bindings/node", "bindings/wasm"]
 
 [workspace.package]
 version = "0.0.1"
@@ -15,6 +15,7 @@ repository = "https://github.com/yujonglee/stopdividingbyfour"
 stopdividingbyfour = { path = "crates/stopdividingbyfour", version = "=0.0.1" }
 stopdividingbyfour-pyo3 = { path = "crates/stopdividingbyfour-pyo3", version = "=0.0.1", default-features = false }
 stopdividingbyfour-napi = { path = "crates/stopdividingbyfour-napi", version = "=0.0.1", default-features = false }
+stopdividingbyfour-providers = { path = "crates/stopdividingbyfour-providers", version = "=0.0.1", default-features = false }
 stopdividingbyfour-runtime = { path = "crates/stopdividingbyfour-runtime", version = "=0.0.1", default-features = false }
 stopdividingbyfour-core = { path = "crates/stopdividingbyfour-core", version = "=0.0.1", default-features = false }
 stopdividingbyfour-dataset = { path = "crates/stopdividingbyfour-dataset" }
