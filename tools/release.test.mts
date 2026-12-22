@@ -201,7 +201,7 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
         : { main }
     const files =
       name === packageName
-        ? [packageName + '.wasm', 'wasm-bytes.js', 'native.js', 'addon.js', 'wasm.js', 'index.d.ts']
+        ? [packageName + '.wasm', 'registry.wasm', 'wasm-bytes.js', 'native.js', 'addon.js', 'wasm.js', 'index.d.ts']
         : [main]
     for (const file of files) writeFileSync(join(root, file), name)
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name, version, ...fields }))

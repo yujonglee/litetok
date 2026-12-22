@@ -61,9 +61,24 @@ impl GoldenTexts {
 fn write_model(
     dir: &Path,
     source: &stopdividingbyfour_registry::Source,
+    request: Option<&stopdividingbyfour_core::SingleUserEstimator<'_>>,
     weights: &[f32; stopdividingbyfour_core::FEATURE_COUNT],
 ) -> Result<()> {
     std::fs::create_dir_all(dir)?;
+    #[derive(Serialize)]
+    struct Training<'a> {
+        training_model: &'a str,
+        trained: stopdividingbyfour_registry::TrainedFrame,
+    }
+    let target = request
+        .map(|spec| {
+            toml::to_string(&Training {
+                training_model: spec.id.as_str(),
+                trained: spec.trained,
+            })
+        })
+        .transpose()?
+        .unwrap_or_default();
     let rows: String = stopdividingbyfour_core::FEATURE_NAMES
         .iter()
         .zip(weights)
@@ -73,32 +88,12 @@ fn write_model(
         dir.join(GeneratedFile::Model.into_str()),
         format!(
             "{HEADER} Weights are f32 values, as the runtime multiplies in f32.\n\
-             source_sha256 = {}\n\n[weights]\n{rows}",
-            string(source.sha256())?
+             source_sha256 = {}\ncontract = {}\n{target}\n[weights]\n{rows}",
+            string(source.sha256())?,
+            string(stopdividingbyfour_core::LinearV1Weights::CONTRACT)?
         ),
     )?;
     Ok(())
-}
-
-/// Reads the weights that [`write_model`] wrote, in [`stopdividingbyfour_core::FEATURE_NAMES`] order.
-pub fn read_weights(path: &Path) -> Result<[f32; stopdividingbyfour_core::FEATURE_COUNT]> {
-    let invalid = |message: String| Error::ModelFile {
-        path: path.to_owned(),
-        message,
-    };
-    let text = std::fs::read_to_string(path).map_err(|e| invalid(e.to_string()))?;
-    let table: toml::Table = text.parse().map_err(|e| invalid(format!("{e}")))?;
-    let mut weights = [0.0; stopdividingbyfour_core::FEATURE_COUNT];
-    for (weight, name) in weights
-        .iter_mut()
-        .zip(stopdividingbyfour_core::FEATURE_NAMES)
-    {
-        *weight = table
-            .get("weights")
-            .and_then(|named| named.get(name)?.as_float())
-            .ok_or_else(|| invalid(format!("missing weight {name}")))? as f32;
-    }
-    Ok(weights)
 }
 
 /// FNV-1a, 64-bit; the crate's golden test hashes tests/golden.toml the same way.
@@ -140,7 +135,7 @@ pub fn write_tokenizer<R: Serialize>(
     spec: &stopdividingbyfour_core::Spec<'_>,
     report: &R,
 ) -> Result<()> {
-    write_model(dir, source, &spec.weights)?;
+    write_model(dir, source, None, &spec.weights)?;
     let estimates: Vec<_> = golden
         .texts
         .iter()
@@ -162,7 +157,7 @@ pub fn write_request<R: Serialize>(
     spec: &stopdividingbyfour_core::SingleUserEstimator<'_>,
     report: &R,
 ) -> Result<()> {
-    write_model(dir, source, &spec.weights)?;
+    write_model(dir, source, Some(spec), &spec.weights)?;
     let valid: Vec<_> = golden.texts.iter().filter(|t| !t.is_empty()).collect();
     let estimates: Vec<_> = valid
         .iter()

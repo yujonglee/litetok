@@ -1,7 +1,7 @@
 // Custom models. `parseModels` mirrors `definition.rs` in `crates/stopdividingbyfour-providers`, which the
 // native addon uses. Both must pass that crate's `tests/custom-models.json`.
 
-import { Registry } from './registry.js'
+import { isRegistry } from './registry.js'
 import { invalid, isObject, toJson } from './requests.js'
 
 /** Checks the `options` of `new Estimator(options)`, and returns the `models` as JSON. */
@@ -11,7 +11,7 @@ export function modelsJson(options = {}) {
     if (key !== 'models' && key !== 'registry')
       throw invalid(`invalid custom models: options.${key} is not a known field`)
   }
-  if (options.registry !== undefined && !(options.registry instanceof Registry)) {
+  if (options.registry !== undefined && !isRegistry(options.registry)) {
     throw invalid('registry must be a Registry')
   }
   return options.models === undefined ? '[]' : toJson(options.models)
@@ -49,9 +49,8 @@ function unknown(path, field) {
 /**
  * Custom models by ID: the index of the base, and `[field, value]` for each framing value given,
  * where `field` counts through `FRAMING` and `TOOLS`.
- * A base is looked up in `known`, models from here, before the built-in ones.
  */
-export function parseModels(json, modelIndex, debug, known = new Map()) {
+export function parseModels(json, modelIndex, debug) {
   const given = JSON.parse(json)
   if (!Array.isArray(given)) throw mustBe('models', 'an array')
   const ids = []
@@ -64,7 +63,7 @@ export function parseModels(json, modelIndex, debug, known = new Map()) {
     if (typeof id !== 'string') throw mustBe(`${path}.id`, 'a string')
     if (typeof base !== 'string') throw mustBe(`${path}.base`, 'a string')
     if (!MODEL_ID.test(id)) throw invalid(`invalid custom model ID ${debug(id)}`)
-    const index = known.get(base)?.index ?? modelIndex.get(base)
+    const index = modelIndex.get(base)
     if (index === undefined) {
       if (model.base === undefined) {
         throw invalid(
@@ -73,7 +72,7 @@ export function parseModels(json, modelIndex, debug, known = new Map()) {
       }
       throw invalid(`${debug(base)} is not a built-in model that custom model ${debug(id)} can use as its base`)
     }
-    const values = [...(known.get(base)?.values ?? [])]
+    const values = []
     const read = (object, at, fields, offset) => {
       for (const [field, value] of entries(object, at)) {
         if (offset === 0 && field === 'tools') {
@@ -96,36 +95,3 @@ export function parseModels(json, modelIndex, debug, known = new Map()) {
   if (twice !== undefined) throw invalid(`custom model ${debug(twice)} is defined twice`)
   return new Map(models)
 }
-
-// Registry files spell fields in snake case. A name that is not stays unknown.
-function camelCase(value) {
-  if (!isObject(value)) return value
-  const camel = (key) => (/[A-Z]/.test(key) ? `${key}?` : key.replace(/_[a-z]/g, ([, letter]) => letter.toUpperCase()))
-  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [camel(key), camelCase(entry)]))
-}
-
-/**
- * The models of a registry, as `Registry::from_json` reads them. `framing` takes the index of a
- * built-in model and returns its values, in the order of the fields.
- */
-export function registryModels(registry, modelIndex, debug, framing) {
-  const models = new Map()
-  for (const model of JSON.parse(registry.json).models) {
-    let parsed
-    try {
-      parsed = parseModels(JSON.stringify([camelCase(model)]), modelIndex, debug)
-    } catch {
-      // This release cannot estimate the model.
-      continue
-    }
-    for (const [id, custom] of parsed) {
-      // The built-in model is the same, and may be calibrated.
-      const built = modelIndex.get(id) === custom.index ? framing(custom.index) : undefined
-      const unchanged = built !== undefined && custom.values.every(([field, value]) => built[field] === value)
-      if (!unchanged && !models.has(id)) models.set(id, custom)
-    }
-  }
-  return models
-}
-
-export const FRAMING_FIELDS = FRAMING.length + TOOLS.length

@@ -19,6 +19,7 @@ pub enum Source {
         /// Provider model that produced the labels. Older manifests used the folder name.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         model: Option<String>,
+        trained: crate::TrainedFrame,
         /// SHA-256 of the label file, in lowercase hex.
         #[serde(deserialize_with = "sha256")]
         sha256: String,
@@ -124,6 +125,13 @@ impl Entry {
         }
     }
 
+    pub fn trained_frame(&self) -> Option<crate::TrainedFrame> {
+        match self.source {
+            Source::SingleUserCounts { trained, .. } => Some(trained),
+            _ => None,
+        }
+    }
+
     /// The hand-written manifest for this tokenizer.
     pub fn manifest_path(&self) -> PathBuf {
         self.dir.join(MANIFEST)
@@ -137,6 +145,51 @@ impl Entry {
     /// The generated linear-model weights file.
     pub fn model_path(&self) -> PathBuf {
         self.generated_dir().join(GeneratedFile::Model.into_str())
+    }
+
+    /// Verify a generated fit against the pinned training source and the
+    /// caller's feature contract, then return coefficients in scoring order.
+    pub fn read_weights<const N: usize>(
+        &self,
+        contract: &str,
+        names: &[&str; N],
+    ) -> std::result::Result<[f32; N], String> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct ModelFile {
+            contract: String,
+            source_sha256: String,
+            training_model: Option<String>,
+            trained: Option<crate::TrainedFrame>,
+            weights: toml::Table,
+        }
+
+        let text = std::fs::read_to_string(self.model_path()).map_err(|e| e.to_string())?;
+        let file: ModelFile = toml::from_str(&text).map_err(|e| e.to_string())?;
+        if file.contract != contract
+            || file.source_sha256 != self.source.sha256()
+            || file.training_model.as_deref() != self.request_model().map(|model| model.as_str())
+            || file.trained != self.trained_frame()
+            || file.trained.is_some_and(|frame| !frame.0.is_valid())
+        {
+            return Err("contract or training source changed, retrain the estimator".into());
+        }
+        if file.weights.len() != N {
+            return Err(format!("expected {N} weights"));
+        }
+        let mut weights = [0.0; N];
+        for (weight, name) in weights.iter_mut().zip(names) {
+            let value = file
+                .weights
+                .get(*name)
+                .and_then(toml::Value::as_float)
+                .ok_or_else(|| format!("missing float weight {name}"))?;
+            if !value.is_finite() || (value as f32) as f64 != value {
+                return Err(format!("weight {name} must be a finite f32-exact float"));
+            }
+            *weight = value as f32;
+        }
+        Ok(weights)
     }
 
     /// The generated golden-output regression file.

@@ -99,7 +99,7 @@ fn the_builder_checks_its_models() {
     let model = || CustomModel::new("m", "claude-sonnet-5-5").unwrap();
     assert_eq!(
         model().framing,
-        *request_model("claude-sonnet-5-5").unwrap().framing
+        request_model("claude-sonnet-5-5").unwrap().framing.0
     );
 
     let mut large = model();

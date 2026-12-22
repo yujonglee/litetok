@@ -2,11 +2,12 @@
 import { create } from './glue.js'
 import module from './stopdividingbyfour.wasm'
 
-export { Registry } from './registry.js'
+import registry from './registry.wasm'
 
 export const {
   AudioCounter,
   Estimator,
+  Registry,
   ImageCounter,
   Model,
   PrefixEstimate,
@@ -21,4 +22,4 @@ export const {
   imageSpecs,
   requestModels,
   tokenizers,
-} = create(new WebAssembly.Instance(module))
+} = create(new WebAssembly.Instance(module), () => registry)

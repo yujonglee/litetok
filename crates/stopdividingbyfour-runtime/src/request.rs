@@ -6,24 +6,27 @@ use crate::{
 };
 
 /// A provider model and the single-user-message estimator that covers it.
-#[derive(Debug)]
-pub struct RequestModel {
+#[derive(Clone, Copy, Debug)]
+pub struct RequestModel<'a> {
     /// The provider model ID.
-    pub id: ModelId<'static>,
+    pub id: ModelId<'a>,
     /// Trained on the counts of [`SingleUserEstimator::id`], which may be another model that uses
     /// the same tokenizer.
-    pub estimator: &'static SingleUserEstimator<'static>,
+    pub estimator: SingleUserEstimator<'a>,
     /// The fixed tokens this model adds around a request.
-    pub framing: &'static Framing,
-    /// The framing of the model the estimator was trained on. The estimator's totals include it.
-    pub trained_framing: &'static Framing,
+    pub framing: &'a crate::TargetFrame,
 }
 
-impl RequestModel {
+impl RequestModel<'_> {
     /// Whether the estimator was trained on this model's own counts.
     #[inline]
     pub fn is_measured(&self) -> bool {
         self.id == self.estimator.id
+    }
+
+    /// Whether both the target ID and target framing match the label source.
+    pub fn matches_training(&self) -> bool {
+        self.is_measured() && self.framing.0 == self.estimator.trained.0
     }
 
     /// Estimated input tokens of one nonempty user message, as UTF-8 bytes. Invalid sequences are
@@ -44,7 +47,8 @@ impl RequestModel {
     pub fn reframe_as(&self, framing: &Framing, tokens: usize, items: &FramedItems) -> usize {
         let mut items = *items;
         items.messages = items.messages.max(1);
-        let trained = self.trained_framing.per_message + self.trained_framing.reply;
+        let baseline = self.estimator.trained.0;
+        let trained = baseline.per_message + baseline.reply;
         tokens
             .saturating_add(items.overhead(framing))
             .saturating_sub(trained)
@@ -54,13 +58,13 @@ impl RequestModel {
 
 /// Every provider model with a single-user-message estimator, sorted by ID.
 #[inline]
-pub fn request_models() -> &'static [RequestModel] {
+pub fn request_models() -> &'static [RequestModel<'static>] {
     &model::REQUEST_MODELS
 }
 
 /// Looks up a provider model with a single-user-message estimator by its exact ID.
 #[inline]
-pub fn request_model(model: &str) -> Option<&'static RequestModel> {
+pub fn request_model(model: &str) -> Option<&'static RequestModel<'static>> {
     let models = request_models();
     models
         .binary_search_by(|m| m.id.as_str().cmp(model))
@@ -78,7 +82,7 @@ pub fn request_estimators() -> &'static [SingleUserEstimator<'static>] {
 /// tokenizer share an estimator.
 #[inline]
 pub fn request_estimator(model: &str) -> Option<&'static SingleUserEstimator<'static>> {
-    request_model(model).map(|model| model.estimator)
+    request_model(model).map(|model| &model.estimator)
 }
 
 /// Estimated input tokens of a whole [`Request`], from [`Model::estimate_request`].
@@ -111,7 +115,7 @@ impl Model {
     /// If the texts are longer than `i32::MAX` bytes.
     pub fn estimate_request(&self, request: impl Request) -> Result<RequestEstimate> {
         match self.request_model() {
-            Some(model) => self.estimate_joint(model, request),
+            Some(model) => self.estimate_joint(&model, request),
             None => Ok(RequestEstimate {
                 tokens: self.count_estimate(Flattened(request))?,
                 calibrated: false,
@@ -155,8 +159,7 @@ impl Model {
             tokens,
             calibrated: self.custom_framing().is_none()
                 && self.id() == model.estimator.id.as_str()
-                && model.framing == model.trained_framing
-                && model.is_measured()
+                && model.matches_training()
                 && shape.is_single_user_text(),
         })
     }

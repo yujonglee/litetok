@@ -147,6 +147,14 @@ pub unsafe extern "C" fn request_models(ptr: *mut u8, cap: usize) -> usize {
     out.len
 }
 
+/// Whether a bundled request target still uses its measured framing.
+#[no_mangle]
+pub extern "C" fn matches_training(index: usize) -> bool {
+    models()
+        .get(index)
+        .is_some_and(RequestModel::matches_training)
+}
+
 fn push_lines(ptr: *mut u8, cap: usize, lines: impl Iterator<Item = &'static str>) -> usize {
     let mut out = Out { ptr, cap, len: 0 };
     for line in lines {
@@ -399,7 +407,7 @@ pub unsafe extern "C" fn estimate_single_user(model: usize, ptr: *const u8, len:
 }
 
 struct Joint {
-    model: &'static RequestModel,
+    model: &'static RequestModel<'static>,
     framing: Framing,
     texts: JointEstimate<'static>,
     items: FramedItems,
@@ -423,7 +431,7 @@ pub extern "C" fn joint_new(model: usize) {
     unsafe {
         *joint = Some(Joint {
             model,
-            framing: *model.framing,
+            framing: model.framing.0,
             texts: model.estimator.joint(),
             items: FramedItems::default(),
         });

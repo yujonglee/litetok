@@ -316,7 +316,8 @@ mod tests {
     fn dummy_bundle<'a>(entry: &'a Entry) -> ArtifactBundle<'a> {
         let spec = Spec {
             id: EstimatorId::new(entry.id().as_str()).unwrap(),
-            weights: [0.25; FEATURE_COUNT],
+            weights: stopdividingbyfour_core::LinearV1Weights::new([0.25; FEATURE_COUNT])
+                .expect("finite coefficients"),
         };
         let empty = || metrics(std::iter::empty());
         let report = Box::new(TokenizerReport {

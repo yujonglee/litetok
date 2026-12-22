@@ -1,15 +1,12 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
-import { currentModels, published, publishedVersions, readSnapshot, snapshotSchema } from './registry.ts';
+import { currentSnapshot, published, publishedVersions, readSnapshot } from './registry.ts';
 
-const models = currentModels();
+mkdirSync(published, { recursive: true });
+const snapshot = currentSnapshot();
 const last = publishedVersions().at(-1) ?? 0;
-if (last > 0 && isDeepStrictEqual(readSnapshot(`${last}.json`).models, models)) {
-  console.log(`version ${last} is up to date`);
-} else {
-  const version = last + 1;
-  const json = `${JSON.stringify(snapshotSchema.parse({ version, models }), null, 2)}\n`;
-  for (const name of [version, 'latest']) writeFileSync(join(published, `${name}.json`), json);
-  console.log(`wrote version ${version}`);
-}
+const version = last && readSnapshot(`${last}.json`) === snapshot(last) ? last : last + 1;
+const json = snapshot(version);
+if (version !== last) writeFileSync(join(published, `${version}.json`), json, { flag: 'wx' });
+writeFileSync(join(published, 'latest.json'), json);
+console.log(`latest is version ${version}`);

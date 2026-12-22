@@ -24,7 +24,7 @@ serde.workspace = true
 # preserve_order: tools and tool inputs count as the text the caller sends.
 # float_roundtrip: their numbers are read exactly as JavaScript reads them.
 serde_json = { workspace = true, features = ["float_roundtrip", "preserve_order"] }
-stopdividingbyfour-runtime = { workspace = true, features = ["std", "estimate", "sniff"] }
+stopdividingbyfour-runtime = { workspace = true, features = ["std", "estimate", "sniff", "snapshot"] }
 thiserror = { workspace = true, features = ["std"] }
 ureq = { workspace = true, optional = true }
 

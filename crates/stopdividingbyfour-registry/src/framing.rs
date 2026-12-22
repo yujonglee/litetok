@@ -1,7 +1,7 @@
 /// Fixed tokens a provider adds around chat messages. The caller picks the values for its model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "catalog", derive(serde::Deserialize))]
-#[cfg_attr(feature = "catalog", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "wire", serde(deny_unknown_fields))]
 #[repr(C)]
 pub struct Framing {
     /// Added for every message.
@@ -18,8 +18,8 @@ pub struct Framing {
 
 /// Fixed tokens a provider adds for tools. The texts of the tools and calls are not included.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "catalog", derive(serde::Deserialize))]
-#[cfg_attr(feature = "catalog", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "wire", serde(deny_unknown_fields))]
 #[repr(C)]
 pub struct ToolFraming {
     /// Added once when the request has any tool.
@@ -111,4 +111,21 @@ impl ToolFraming {
         parallel_call: 0,
         per_input: 0,
     };
+}
+
+/// Baseline already included in the training labels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize, serde::Serialize))]
+pub struct TrainedFrame(pub Framing);
+
+/// Serving parameters applied to a request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize, serde::Serialize))]
+pub struct TargetFrame(pub Framing);
+
+impl core::ops::Deref for TargetFrame {
+    type Target = Framing;
+    fn deref(&self) -> &Framing {
+        &self.0
+    }
 }

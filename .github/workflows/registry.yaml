@@ -37,6 +37,14 @@ jobs:
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Protect immutable snapshot pins
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git grep -q '"schema_major"' "$BASE" -- apps/registry/public/v1/1.json; then
+            git diff --exit-code --no-renames --diff-filter=MDT "$BASE"...HEAD -- 'apps/registry/public/v1/[0-9]*.json'
+          fi
       - name: Lint, typecheck, test, and verify the Worker
         if: steps.affected.outputs.run == 'true'
         run: mise exec -- pnpm nx run-many -t lint typecheck test verify-worker -p tag:scope:registry --output-style=static

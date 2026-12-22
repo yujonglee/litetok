@@ -111,7 +111,10 @@ match Registry::fetch() {
 let estimator = builder.build()?;
 ```
 
-Models added with `model` take precedence over it. `Registry::fetch` uses `ureq` and blocks for up to
+A successful fetch selects one complete v1 catalog. `estimator.count_estimate("gpt-4o", "Hello world")`
+uses that revision's tokenizer mapping and weights. `estimator.model(id)` returns an owned handle
+with the same framing, exact selection and media formulas, even after a later fetch.
+Models added with `model` take precedence. Only a missing ID falls back to the bundled catalog. `Registry::fetch` uses `ureq` and blocks for up to
 3 seconds. `Registry::request` chooses the base URL, the version and the HTTP client:
 
 ```rust

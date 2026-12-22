@@ -33,7 +33,10 @@ impl TokenBreakdown {
     /// Sum of all modalities plus overhead.
     #[inline]
     pub const fn total(self) -> usize {
-        self.text + self.image + self.audio + self.overhead
+        self.text
+            .saturating_add(self.image)
+            .saturating_add(self.audio)
+            .saturating_add(self.overhead)
     }
 }
 
@@ -48,7 +51,9 @@ pub struct Model {
     image: Option<ImageCounter>,
     audio: Option<AudioCounter>,
     #[cfg(feature = "estimate")]
-    request: Option<&'static RequestModel>,
+    request: Option<&'static RequestModel<'static>>,
+    #[cfg(feature = "snapshot")]
+    pub(crate) binding: Option<alloc::boxed::Box<crate::snapshot::Binding>>,
     #[cfg(feature = "estimate")]
     custom_framing: Option<Framing>,
 }
@@ -74,6 +79,29 @@ impl From<ResolveError<core::convert::Infallible>> for Error {
 }
 
 impl Model {
+    #[cfg(feature = "snapshot")]
+    pub(crate) fn from_binding(id: &str, binding: crate::snapshot::Binding) -> Self {
+        #[cfg(feature = "exact")]
+        let exact_only = match &binding.exact {
+            crate::snapshot::Exact::BuiltIn { encoding } => crate::model::ENCODERS
+                .iter()
+                .find(|(name, _)| *name == encoding)
+                .map(|(_, encoder)| *encoder),
+            _ => None,
+        };
+        Self {
+            id: id.to_string(),
+            binding: Some(alloc::boxed::Box::new(binding)),
+            text: None,
+            request: None,
+            custom_framing: None,
+            image: None,
+            audio: None,
+            #[cfg(feature = "exact")]
+            exact_only,
+        }
+    }
+
     /// Resolve across all modalities in the offline catalog.
     pub fn from_id(model: &str) -> Result<Self> {
         Ok(Self::from_registry(model, &BundledCatalog)?)
@@ -183,21 +211,39 @@ impl Model {
             request,
             #[cfg(feature = "estimate")]
             custom_framing: spec.framing(),
+            #[cfg(feature = "snapshot")]
+            binding: None,
         })
     }
 
     /// A handle for a custom model. It inherits the base's explicitly assigned media.
     #[cfg(feature = "estimate")]
     pub fn from_custom(model: &CustomModel) -> Result<Self> {
-        Self::from_spec(model.id(), &model.spec()?)
+        if !model.framing.is_valid() {
+            return Err(Error::UnknownModel {
+                name: model.id().into(),
+            });
+        }
+        let mut resolved = model.base.clone();
+        resolved.id = model.id().into();
+        resolved.custom_framing = Some(model.framing);
+        #[cfg(feature = "snapshot")]
+        if let Some(binding) = &mut resolved.binding {
+            binding.provider = None;
+        }
+        Ok(resolved)
     }
 
     /// Estimate one message using this handle's effective request framing.
     #[cfg(feature = "estimate")]
     pub fn estimate_single_user(&self, text: &[u8]) -> crate::binding::Result<usize> {
-        let request = self
-            .request
-            .ok_or_else(|| crate::binding::Error::UnknownModel(self.id.clone()))?;
+        let request = self.request_model().ok_or_else(|| {
+            #[cfg(feature = "snapshot")]
+            if self.binding.is_some() {
+                return crate::binding::Error::Runtime(self.missing_estimator());
+            }
+            crate::binding::Error::UnknownModel(self.id.clone())
+        })?;
         let tokens = request.estimator.try_estimate_bytes(text)?;
         Ok(request.reframe_as(
             self.custom_framing().unwrap_or(request.framing),
@@ -223,13 +269,13 @@ impl Model {
         self.text
     }
 
-    /// The image token counter for this model, if it supports image inputs.
+    /// Compiled-in image counter. Use `image_formula` for either catalog.
     #[inline]
     pub fn image(&self) -> Option<ImageCounter> {
         self.image
     }
 
-    /// The audio token counter for this model, if it supports audio inputs.
+    /// Compiled-in audio counter. Use `audio_formula` for either catalog.
     #[inline]
     pub fn audio(&self) -> Option<AudioCounter> {
         self.audio
@@ -239,16 +285,66 @@ impl Model {
     /// [`id`](SingleUserEstimator::id) is the model it was trained on.
     #[cfg(feature = "estimate")]
     #[inline]
-    pub fn single_user(&self) -> Option<&'static SingleUserEstimator<'static>> {
-        self.request.map(|model| model.estimator)
+    pub fn single_user(&self) -> Option<SingleUserEstimator<'_>> {
+        self.request_model().map(|model| model.estimator)
     }
 
     /// The request estimator and framing for this model, if any. For a custom model, those of its
     /// base.
     #[cfg(feature = "estimate")]
     #[inline]
-    pub fn request_model(&self) -> Option<&'static RequestModel> {
-        self.request
+    pub fn request_model(&self) -> Option<RequestModel<'_>> {
+        #[cfg(feature = "snapshot")]
+        if let Some(binding) = &self.binding {
+            return binding.request(&self.id);
+        }
+        self.request.copied()
+    }
+
+    /// The raw estimator bound to this handle, including downloaded weights.
+    #[cfg(feature = "estimate")]
+    pub fn raw_spec(&self) -> Option<crate::Spec<'_>> {
+        #[cfg(feature = "snapshot")]
+        if let Some(binding) = &self.binding {
+            return binding.raw();
+        }
+        self.text.map(|t| *t.model)
+    }
+
+    /// Return the raw fit or explain why it cannot be used.
+    #[cfg(feature = "estimate")]
+    pub fn require_raw_spec(&self) -> Result<crate::Spec<'_>> {
+        self.raw_spec().ok_or_else(|| self.missing_estimator())
+    }
+
+    #[cfg(feature = "estimate")]
+    fn missing_estimator(&self) -> Error {
+        #[cfg(feature = "snapshot")]
+        if self.estimation_disabled() {
+            return Error::EstimationDisabled {
+                model: self.id.clone(),
+            };
+        }
+        Error::UnsupportedModality {
+            model: self.id.clone(),
+            modality: Modality::Text,
+        }
+    }
+
+    pub fn image_formula(&self) -> Option<crate::ImageFormula> {
+        #[cfg(feature = "snapshot")]
+        if let Some(binding) = &self.binding {
+            return binding.image;
+        }
+        self.image.map(ImageCounter::formula)
+    }
+
+    pub fn audio_formula(&self) -> Option<crate::AudioFormula> {
+        #[cfg(feature = "snapshot")]
+        if let Some(binding) = &self.binding {
+            return binding.audio;
+        }
+        self.audio.map(AudioCounter::formula)
     }
 
     /// Whether this model has a counter available for `modality`.
@@ -260,10 +356,14 @@ impl Model {
                 if self.exact_only.is_some() {
                     return true;
                 }
+                #[cfg(feature = "snapshot")]
+                if self.raw_spec().is_some() {
+                    return true;
+                }
                 self.text.is_some()
             }
-            Modality::Image => self.image.is_some(),
-            Modality::Audio => self.audio.is_some(),
+            Modality::Image => self.image_formula().is_some(),
+            Modality::Audio => self.audio_formula().is_some(),
         }
     }
 
@@ -271,33 +371,49 @@ impl Model {
     /// has no image counter.
     #[inline]
     pub fn count_image(&self, input: ImageInput) -> Result<usize> {
-        let counter = self.image.ok_or_else(|| Error::UnsupportedModality {
-            model: self.id.clone(),
-            modality: Modality::Image,
-        })?;
-        Ok(counter.count(input))
+        let counter = self
+            .image_formula()
+            .ok_or_else(|| Error::UnsupportedModality {
+                model: self.id.clone(),
+                modality: Modality::Image,
+            })?;
+        Ok(crate::count_image_formula(counter, input))
     }
 
     /// Sniffs dimensions from image header bytes and counts tokens.
     #[cfg(feature = "sniff")]
     #[inline]
     pub fn count_image_bytes(&self, bytes: &[u8], detail: ImageDetail) -> Result<usize> {
-        let counter = self.image.ok_or_else(|| Error::UnsupportedModality {
-            model: self.id.clone(),
-            modality: Modality::Image,
-        })?;
-        counter.count_bytes(bytes, detail)
+        let counter = self
+            .image_formula()
+            .ok_or_else(|| Error::UnsupportedModality {
+                model: self.id.clone(),
+                modality: Modality::Image,
+            })?;
+        {
+            let dimensions = crate::image_dimensions(bytes)?;
+            Ok(crate::count_image_formula(
+                counter,
+                ImageInput {
+                    width: dimensions.width,
+                    height: dimensions.height,
+                    detail,
+                },
+            ))
+        }
     }
 
     /// Counts tokens for one audio input, or returns [`Error::UnsupportedModality`] if this model
     /// has no audio counter.
     #[inline]
     pub fn count_audio(&self, input: AudioInput) -> Result<usize> {
-        let counter = self.audio.ok_or_else(|| Error::UnsupportedModality {
-            model: self.id.clone(),
-            modality: Modality::Audio,
-        })?;
-        Ok(counter.count(input))
+        let counter = self
+            .audio_formula()
+            .ok_or_else(|| Error::UnsupportedModality {
+                model: self.id.clone(),
+                modality: Modality::Audio,
+            })?;
+        Ok(crate::count_audio_formula(counter, input))
     }
 
     /// Estimates tokens across all modalities present in `input`.
@@ -313,14 +429,13 @@ impl Model {
             if err.is_some() {
                 return;
             }
-            match self.text {
-                Some(tok) => breakdown.text += tok.count_estimate_bytes(text.as_bytes()),
-                None => {
-                    err = Some(Error::UnsupportedModality {
-                        model: self.id.clone(),
-                        modality: Modality::Text,
-                    });
+            match self.require_raw_spec() {
+                Ok(tok) => {
+                    breakdown.text = breakdown
+                        .text
+                        .saturating_add(tok.estimate_bytes(text.as_bytes()))
                 }
+                Err(error) => err = Some(error),
             }
         });
         if let Some(e) = err {
@@ -383,9 +498,11 @@ impl Model {
             if err.is_some() {
                 return;
             }
-            match self.image {
+            match self.image_formula() {
                 Some(counter) => {
-                    tokens.image = tokens.image.saturating_add(counter.count(img));
+                    tokens.image = tokens
+                        .image
+                        .saturating_add(crate::count_image_formula(counter, img));
                 }
                 None => {
                     err = Some(Error::UnsupportedModality {
@@ -403,9 +520,11 @@ impl Model {
             if err.is_some() {
                 return;
             }
-            match self.audio {
+            match self.audio_formula() {
                 Some(counter) => {
-                    tokens.audio = tokens.audio.saturating_add(counter.count(aud));
+                    tokens.audio = tokens
+                        .audio
+                        .saturating_add(crate::count_audio_formula(counter, aud));
                 }
                 None => {
                     err = Some(Error::UnsupportedModality {

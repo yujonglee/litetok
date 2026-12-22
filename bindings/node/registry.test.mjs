@@ -40,6 +40,7 @@ for (const [target, { Estimator, Registry, estimateSingleUser }] of Object.entri
     assert.equal(requested.at(-1), '/v1/latest.json')
     assert.equal(fetched.registryVersion, 7)
     assert.equal(fetched.registryError, null)
+    assert.equal(fetched.countEstimate('gpt-4', 'Hi'), new Estimator().countEstimate('gpt-4', 'Hi'))
     assert.equal(fetched.estimateSingleUser(mythos, 'Hi'), expected + 100)
     assert.equal(fetched.estimateSingleUser('claude-next', 'Hi'), expected + 200)
     for (const id of ['new-base', 'new-field', 'camel-case', 'too-large']) {
@@ -56,6 +57,33 @@ for (const [target, { Estimator, Registry, estimateSingleUser }] of Object.entri
     assert.equal(requested.at(-1), '/v1/7.json')
     assert.equal(custom.estimateSingleUser(mythos, 'Hi'), expected + 1)
     assert.equal(custom.estimateSingleUser('mine', 'Hi'), expected + 201)
+  })
+
+  test(`${target}: immutable generations, trained framing and replacement coefficients`, async () => {
+    const file = JSON.parse(json)
+    const fetch = async () => new Response(JSON.stringify(file))
+    const old = await Estimator.fetch({ fetch })
+    const body = { model: base, messages: [{ role: 'user', content: 'Hello world' }] }
+    const result = (estimator) => {
+      const { total, calibrated } = estimator.estimateMessages(body)
+      return [total, calibrated]
+    }
+    assert.deepEqual(result(old), [12, true])
+    file.models[0].framing.reply = 16
+    file.version++
+    const text = 'Hello world'
+    const before = old.countEstimate('gpt-4o', text)
+    file.fits[1].bits[0] = 1120477417 // Increase the bias by 100.
+    await assert.rejects(Estimator.fetch({ fetch, version: 8 }), /invalid registry/)
+    assert.equal((await Estimator.fetch({ fetch })).registryVersion, null)
+    file.fits[1].coefficients_sha256 = '197c90a2f743e0ed02b738788e23a739de3cbf8b1e09eb8f9192d5e22e4fdaa6'
+    const updated = await Estimator.fetch({ fetch, version: 8 })
+    assert.deepEqual(result(updated), [22, false])
+    assert.equal(updated.countEstimate('gpt-4o', text), before + 100)
+    assert.equal(old.countEstimate('gpt-4o', text), before)
+    assert.deepEqual(result(old), [12, true])
+    file.fits[0].contract = 'linear-v2'
+    assert.throws(() => Registry.fromJson(JSON.stringify(file)), /unsupported inference contract/)
   })
 
   test(`${target}: a failed download leaves the built-in data in use`, async () => {

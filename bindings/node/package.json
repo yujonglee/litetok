@@ -17,6 +17,7 @@
     "registry.js",
     "requests.js",
     "index.d.ts",
+    "registry.wasm",
     "stopdividingbyfour.wasm",
     "native.js",
     "addon.js",
