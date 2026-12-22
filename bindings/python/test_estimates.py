@@ -31,6 +31,8 @@ CUSTOM_MODEL_CASES = json.loads(
         ("gpt-6-astra", "o200k_base", None),
         ("gemini-2.5-pro", "o200k_base", "no_estimator"),
         ("gemini-3.5-flash", "gemma4-json", None),
+        ("grok-4.3-latest", "grok-4.20", None),
+        ("grok-build-latest", "grok-4.7", None),
         ("Qwen/Qwen3-8B", "qwen3", None),
         ("meta-models/Muse-Spark-Open-816B-A42B", "muse-spark", None),
         ("qwen3.7-plus", "o200k_base", "unknown_model"),
@@ -165,7 +167,10 @@ def test_error_paths():
 def test_tokenizer_surface(name):
     tokenizer = stopdividingbyfour.TextTokenizer.from_name(name)
     assert tokenizer.name == name
-    assert tokenizer.family in {"bpe", "wordpiece", "unigram", "wordlevel"}
+    if name in {"grok-4.20", "grok-4.7"}:
+        assert tokenizer.family == "unknown"
+    else:
+        assert tokenizer.family in {"bpe", "wordpiece", "unigram", "wordlevel"}
 
 
 def test_provider_bodies():

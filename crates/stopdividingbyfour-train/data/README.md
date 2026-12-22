@@ -6,7 +6,7 @@
 | `fixtures.jsonl` | The original handwritten samples, added to the corpus after it is read. |
 | `labels/<tokenizer_id>.json` | Exact raw-text counts for one measured tokenizer ID across all splits. |
 
-Provider-reported counts for tokenizers that cannot be run locally live with their registry entry, in `crates/stopdividingbyfour-registry/tokenizers/<name>/counts.json`.
+Provider-reported single-user request counts live with their registry entry in `crates/stopdividingbyfour-registry/tokenizers/<name>/counts.json`. Hosted raw-text counts use the same split order and label directory as local encodings.
 
 The trainer reads every `*.jsonl` file in `corpus/`. Ordinary Cargo builds and tests use the packaged weights and never read it. The docs build shows one `test` sample per file with its exact counts, and fails if a label file does not match the corpus.
 
@@ -32,6 +32,14 @@ A group is one file in `corpus/` with one `domain`, such as a language or a kind
 Models fitted from provider request counts only use samples listed in their `counts.json`, so a new group has no effect on them until its samples are counted.
 
 ## Rebuild the raw-text labels
+
+The offline `labels` command verifies and copies pinned hosted counts. To refresh either Grok label file, supply `GROK_API_KEY` in the environment and run the collector with `grok-4.20` or `grok-4.7`. It sends each frozen sample to xAI's `/v1/tokenize-text` and verifies that the returned bytes reproduce the input.
+
+```sh
+mise exec -- python crates/stopdividingbyfour-train/scripts/collect_grok.py grok-4.7 --out target/labels
+```
+
+Review the counts, copy the new file to `data/labels/`, pin the printed SHA-256 in the corresponding `tokenizer.toml` and retrain the estimator.
 
 The trainer needs CMake and a C++ compiler for SentencePiece. Run from the repository root with `STOPDIVIDINGBYFOUR_CORPUS` and `STOPDIVIDINGBYFOUR_CORPUS_SHA256` unset to reproduce the checked-in files.
 

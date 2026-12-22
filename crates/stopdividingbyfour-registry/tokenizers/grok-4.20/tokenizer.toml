@@ -1,0 +1,6 @@
+family = "unknown"
+
+[source]
+type = "raw_text_counts"
+model = "grok-4.20-0309-non-reasoning"
+sha256 = "dd2739f7848f762237507986de49f775a4fe4d79a7194befaf4ae2889bec4d34"

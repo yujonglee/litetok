@@ -26,6 +26,8 @@ test('exact counts belong to the sample they are shown with', () => {
     assert.deepEqual(Object.keys(exact).toSorted(), [
       'cl100k_base',
       'gemma4-json',
+      'grok-4.20',
+      'grok-4.7',
       'llama3',
       'llama3.3',
       'muse-spark',

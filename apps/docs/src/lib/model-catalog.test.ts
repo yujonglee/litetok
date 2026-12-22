@@ -19,6 +19,9 @@ test('models resolve to the tokenizer family with a shipped estimator', () => {
     'meta-llama/Llama-3.3-70B-Instruct': 'llama3.3',
     'claude-opus-5': 'claude-4.7-5.x',
     'gemini-3.5-flash': 'gemma4-json',
+    'grok-4.20': 'grok-4.20',
+    'grok-4.3-latest': 'grok-4.20',
+    'grok-build-latest': 'grok-4.7',
     'meta-models/Muse-Spark-Open-816B-A42B': 'muse-spark',
     'Qwen/Qwen3-8B': 'qwen3',
     'Qwen/Qwen3.5-9B': 'qwen3.5',
@@ -44,9 +47,10 @@ test('groups list every model once', () => {
   const groups = groupModels(catalog);
   assert.deepEqual(
     groups.map((group) => group.label),
-    ['OpenAI', 'Anthropic', 'Google', 'Open models'],
+    ['OpenAI', 'Anthropic', 'Google', 'xAI', 'Open models'],
   );
   assert(groups.find((group) => group.label === 'Google')?.models.includes('gemini-3.5-flash'));
+  assert(groups.find((group) => group.label === 'xAI')?.models.includes('grok-4.7'));
   assert.deepEqual(groups.flatMap((group) => group.models).toSorted(), Object.keys(catalog.models).toSorted());
 });
 

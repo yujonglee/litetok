@@ -21,7 +21,7 @@ const TokenizerBands = Bands.extend({
 
 export const TokenizerReport = z.object({
   tokenizer: z.string(),
-  family: z.enum(['bpe', 'wordpiece', 'unigram', 'wordlevel']),
+  family: z.enum(['bpe', 'wordpiece', 'unigram', 'wordlevel', 'unknown']),
   test: TokenizerBands,
   test_chars_per_4: TokenizerBands,
 });

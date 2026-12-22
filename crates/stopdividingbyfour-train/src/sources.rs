@@ -21,11 +21,12 @@ fn checkpoint(repo: &str) -> Result<(String, Vec<u8>)> {
 }
 
 #[derive(Deserialize)]
-struct Reference {
+pub(crate) struct Reference {
     tokenizer_id: String,
+    source: LabelSource,
     corpus_sha256: String,
     fixtures_sha256: String,
-    counts: BTreeMap<String, Vec<usize>>,
+    pub(crate) counts: BTreeMap<String, Vec<usize>>,
 }
 
 fn corpus() -> Result<dataset::Corpus> {
@@ -34,21 +35,14 @@ fn corpus() -> Result<dataset::Corpus> {
     dataset::load(source.as_ref(), None)
 }
 
-fn references(corpus: &dataset::Corpus) -> Result<Vec<Reference>> {
-    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
-    let fixtures = sha256_hex(include_bytes!("../data/fixtures.jsonl"));
-    let mut references = Vec::new();
-    for entry in fs::read_dir(data.join("labels"))? {
-        let path = entry?.path();
-        if path.extension().is_none_or(|ext| ext != "json") {
-            continue;
-        }
-        let reference: Reference = serde_json::from_slice(&fs::read(&path)?)?;
+impl Reference {
+    fn parse(path: &Path, bytes: &[u8], corpus: &dataset::Corpus) -> Result<Self> {
+        let reference: Reference = serde_json::from_slice(bytes)?;
         if path
             .file_stem()
             .is_none_or(|stem| stem != reference.tokenizer_id.as_str())
             || reference.corpus_sha256 != corpus.sha256
-            || reference.fixtures_sha256 != fixtures
+            || reference.fixtures_sha256 != sha256_hex(include_bytes!("../data/fixtures.jsonl"))
             || reference.counts.len() != corpus.splits().count()
             || corpus.splits().any(|(split, rows)| {
                 reference
@@ -62,7 +56,44 @@ fn references(corpus: &dataset::Corpus) -> Result<Vec<Reference>> {
                 path.display()
             )));
         }
-        references.push(reference);
+        Ok(reference)
+    }
+
+    pub(crate) fn hosted(
+        entry: &stopdividingbyfour_registry::Entry,
+        corpus: &dataset::Corpus,
+    ) -> Result<(Self, Vec<u8>)> {
+        let id = entry.id();
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("data/labels/{id}.json"));
+        let bytes = fs::read(&path)?;
+        let labels = Self::parse(&path, &bytes, corpus)?;
+        if sha256_hex(&bytes) != entry.source.sha256()
+            || !matches!((&entry.source, &labels.source),
+                (stopdividingbyfour_registry::Source::RawTextCounts { model, .. },
+                 LabelSource::RawTextCounts { model: measured }) if model == measured)
+            || corpus.splits().any(|(split, rows)| {
+                rows.iter()
+                    .zip(&labels.counts[split])
+                    .any(|(row, &n)| n > row.raw().len() || (n == 0 && !row.text.is_empty()))
+            })
+        {
+            return Err(Error::Discovery(format!(
+                "invalid pinned raw counts for {id}"
+            )));
+        }
+        Ok((labels, bytes))
+    }
+}
+
+fn references(corpus: &dataset::Corpus) -> Result<Vec<Reference>> {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
+    let mut references = Vec::new();
+    for entry in fs::read_dir(data.join("labels"))? {
+        let path = entry?.path();
+        if path.extension().is_none_or(|ext| ext != "json") {
+            continue;
+        }
+        references.push(Reference::parse(&path, &fs::read(&path)?, corpus)?);
     }
     Ok(references)
 }

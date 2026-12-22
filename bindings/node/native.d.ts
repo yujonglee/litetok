@@ -98,7 +98,7 @@ export declare class TextTokenizer {
   /** The registry name. */
   get name(): string
   /** The tokenizer's segmentation algorithm. */
-  get family(): 'bpe' | 'wordpiece' | 'unigram' | 'wordlevel'
+  get family(): 'bpe' | 'wordpiece' | 'unigram' | 'wordlevel' | 'unknown'
   /** `TextTokenizer("o200k_base")`, for `String(tokenizer)` and template literals. */
   toString(): string
   /** Estimated token count for text, without special tokens. */

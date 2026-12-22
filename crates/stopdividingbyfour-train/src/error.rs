@@ -8,7 +8,7 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 /// Tokenizer-eligibility rejections: non-fatal for the rest of a multi-tokenizer batch.
 #[derive(Debug, thiserror::Error)]
 pub enum EligibilityError {
-    #[error("{name}: request totals have no token boundaries")]
+    #[error("{name}: stored counts have no token boundaries")]
     NoTokenBoundaries { name: String },
     #[error("{name}: no split pattern for tiktoken encoding {encoding}")]
     NoSplitPattern { name: String, encoding: String },

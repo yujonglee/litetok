@@ -16,9 +16,13 @@ use crate::{
 };
 use sha2::{Digest, Sha256};
 
-#[derive(Debug, Clone, Eq, PartialEq, Serialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
+#[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
 pub enum LabelSource {
+    #[serde(rename = "raw_text_counts")]
+    RawTextCounts {
+        model: String,
+    },
     Tiktoken {
         encoding: String,
     },
@@ -347,10 +351,29 @@ impl Manifest {
             &self.text_counts_sha256,
         ) {
             ("measured", Some(pin), Some(digest)) if hex(digest, 64) => pin,
+            ("provider_counts", Some(model), None) => {
+                if !self.estimator.as_ref().is_some_and(|policy| {
+                    policy.scope == Scope::RawText
+                        && policy.reuse.is_none()
+                        && policy.train_on == *model
+                }) || self
+                    .source
+                    .iter()
+                    .any(|s| s.kind != SourceKind::Provider || s.framing.is_some())
+                    || !self.source.iter().any(|s| s.models.contains(model))
+                {
+                    return Err(invalid(
+                        "raw provider counts require an explicit, unframed training model",
+                    ));
+                }
+                return Ok(Some(LabelSource::RawTextCounts {
+                    model: model.clone(),
+                }));
+            }
             ("documented" | "file" | "ranks" | "vocabulary", None, None) => return Ok(None),
             _ => {
                 return Err(invalid(
-                    "only measured groups require a label source and text count SHA-256",
+                    "invalid label source or text count SHA-256 for this evidence",
                 ))
             }
         };
@@ -841,6 +864,7 @@ impl ModelCatalog {
                 .and_then(|e| e.label_source.as_ref())
                 .ok_or_else(invalid)?;
             let reference = match training {
+                LabelSource::RawTextCounts { .. } if entry.name == policy.id => continue,
                 LabelSource::HuggingFace { sha256, .. } => sha256,
                 LabelSource::Tiktoken { encoding } => encoding,
                 _ => return Err(invalid()),
@@ -893,6 +917,13 @@ impl ModelCatalog {
                 });
             };
             let matches = match (&weights.source, policy.scope) {
+                (crate::Source::RawTextCounts { model, .. }, Scope::RawText) => {
+                    model == &policy.train_on
+                        && entry.label_source.as_ref()
+                            == Some(&LabelSource::RawTextCounts {
+                                model: model.clone(),
+                            })
+                }
                 (crate::Source::SingleUserCounts { .. }, Scope::SingleUserRequest) => weights
                     .request_model()
                     .is_some_and(|id| id.as_str() == policy.train_on),
@@ -1416,6 +1447,8 @@ reference = 'https://example.com'
 
     #[rstest]
     #[case::tokenizer_and_estimator("gpt-5", true, true, None)]
+    #[case::hosted_raw_counts("grok-4.20-non-reasoning", false, true, None)]
+    #[case::hosted_raw_alias("grok-build-latest", false, true, None)]
     #[case::checkpoint_and_estimator("Qwen/Qwen3-8B", true, true, None)]
     #[case::tokenizer("gemini-2.5-pro", true, false, None)]
     #[case::ranks_only("moonshotai/Kimi-K2-Instruct", false, false, None)]

@@ -6,7 +6,7 @@ use rayon::prelude::*;
 use sentencepiece::SentencePieceProcessor;
 use serde::Serialize;
 use stopdividingbyfour_registry::{
-    CatalogEntry, LabelSource, ModelCatalog, ModelId, ModelRegistry, TokenizerId,
+    CatalogEntry, LabelSource, ModelCatalog, ModelId, ModelRegistry, Registry, TokenizerId,
 };
 use stopdividingbyfour_tokenizers::{count_raw, fetch, tiktoken};
 
@@ -99,6 +99,7 @@ impl RawCounter for SentencePiece {
 
 fn counter(source: &LabelSource, cache: &Path) -> Result<Box<dyn RawCounter>> {
     let data = match source {
+        LabelSource::RawTextCounts { model } => return Err(Error::NoLabelSource(model.clone())),
         LabelSource::Tiktoken { encoding } => {
             let bpe = tiktoken(encoding).ok_or_else(|| Error::TiktokenReferenceLoad {
                 encoding: encoding.clone(),
@@ -167,9 +168,14 @@ fn write_labels(
         fixtures_sha256: sha256_hex(include_bytes!("../data/fixtures.jsonl")),
         counts,
     };
+    let mut bytes = serde_json::to_vec(&labels)?;
+    bytes.push(b'\n');
+    save_labels(id, &bytes, out)
+}
+
+fn save_labels(id: TokenizerId<'_>, bytes: &[u8], out: &Path) -> Result<()> {
     let mut file = tempfile::NamedTempFile::new_in(out)?;
-    file.write_all(&serde_json::to_vec(&labels)?)?;
-    file.write_all(b"\n")?;
+    file.write_all(bytes)?;
     let path = out.join(format!("{id}.json"));
     file.persist(&path).map_err(|e| e.error)?;
     println!("{}", path.display());
@@ -184,6 +190,15 @@ pub fn generate(targets: Targets, out: &Path) -> Result<()> {
     let cache = training.join("cache");
     std::fs::create_dir_all(out)?;
     selected.into_par_iter().try_for_each(|(id, source)| {
+        if let LabelSource::RawTextCounts { .. } = source {
+            let registry = Registry::read(Registry::bundled_dir())?;
+            catalog.validate_estimators(&registry)?;
+            let entry = registry
+                .get(id.as_str())
+                .ok_or_else(|| Error::Unregistered(id.to_string()))?;
+            let (_, bytes) = crate::sources::Reference::hosted(entry, &corpus)?;
+            return save_labels(id, &bytes, out);
+        }
         let counter = counter(source, &cache)?;
         write_labels(&corpus, id, source, counter.as_ref(), out)
     })
@@ -327,6 +342,7 @@ prefixes = ["first-"]
         let fixtures = sha256_hex(include_bytes!("../data/fixtures.jsonl"));
         let catalog = catalog().unwrap();
         let mut pending = select(&catalog, Targets::AllMeasured).unwrap();
+        let registry = Registry::read(Registry::bundled_dir()).unwrap();
         for entry in fs::read_dir(root.join("labels")).unwrap() {
             let path = entry.unwrap().path();
             if path.extension().is_none_or(|ext| ext != "json") {
@@ -341,6 +357,10 @@ prefixes = ["first-"]
                 .unwrap_or_else(|| panic!("unexpected labels for {id}"));
             assert_eq!(data["tokenizer_id"], stem);
             assert_eq!(data["source"], serde_json::json!(source), "{id}");
+            if matches!(source, LabelSource::RawTextCounts { .. }) {
+                let entry = registry.get(stem).unwrap();
+                crate::sources::Reference::hosted(entry, &corpus).unwrap();
+            }
             assert_eq!(data["corpus_sha256"], corpus.sha256, "{id}");
             assert_eq!(data["fixtures_sha256"], fixtures, "{id}");
             for (split, rows) in corpus.splits() {
