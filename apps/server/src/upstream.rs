@@ -66,9 +66,21 @@ pub async fn anthropic(
     send(upstream, "/v1/messages/count_tokens", headers, body, permit).await
 }
 
+pub async fn gemini(
+    upstream: &UpstreamConfig,
+    version: &str,
+    model: &str,
+    body: Bytes,
+    permit: Arc<OwnedSemaphorePermit>,
+) -> Result<UpstreamReply, ApiError> {
+    let path = format!("/{version}/models/{model}:countTokens");
+    let headers = vec![("x-goog-api-key", upstream.api_key.clone())];
+    send(upstream, &path, headers, body, permit).await
+}
+
 async fn send(
     upstream: &UpstreamConfig,
-    path: &'static str,
+    path: &str,
     headers: Vec<(&'static str, String)>,
     body: Bytes,
     permit: Arc<OwnedSemaphorePermit>,

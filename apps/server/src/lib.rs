@@ -30,6 +30,7 @@ pub struct App {
     pub mistral_upstream: Option<UpstreamConfig>,
     pub grok_upstream: Option<UpstreamConfig>,
     pub anthropic_upstream: Option<UpstreamConfig>,
+    pub gemini_upstream: Option<UpstreamConfig>,
     /// Send requests that nothing local can count to the model's provider.
     pub count_api_fallback: bool,
 }
@@ -57,6 +58,7 @@ impl App {
             mistral_upstream: None,
             grok_upstream: None,
             anthropic_upstream,
+            gemini_upstream: None,
             count_api_fallback: false,
         })
     }
@@ -68,6 +70,11 @@ impl App {
         registry: impl ModelRegistry<ModelSpec, E> + Send + Sync + 'static,
     ) -> Self {
         self.registry = Box::new(registry.map_err(|_| ()));
+        self
+    }
+
+    pub fn with_gemini_upstream(mut self, upstream: Option<UpstreamConfig>) -> Self {
+        self.gemini_upstream = upstream;
         self
     }
 
@@ -128,6 +135,15 @@ pub fn router(state: Arc<App>) -> Router {
             "/v1/passthrough/messages/count_tokens",
             post(api::passthrough::anthropic_handler),
         );
+    }
+
+    if state.gemini_upstream.is_some() {
+        for version in ["v1", "v1beta"] {
+            app = app.route(
+                &format!("/{version}/passthrough/models/{{operation}}"),
+                post(api::passthrough::gemini_handler).layer(Extension(version)),
+            );
+        }
     }
 
     app.layer(DefaultBodyLimit::max(body_limit))
