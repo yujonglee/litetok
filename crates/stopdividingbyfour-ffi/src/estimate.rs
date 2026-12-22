@@ -1,4 +1,4 @@
-use stopdividingbyfour_runtime::{binding, request_estimators};
+use stopdividingbyfour_runtime::{binding, request_models};
 
 use crate::status::{map_error, slice_from_raw, StopDividingByFourStatus};
 use crate::tokenizer::tokenizer_at;
@@ -6,7 +6,7 @@ use crate::tokenizer::tokenizer_at;
 /// Number of compiled-in single-user-message request models.
 #[no_mangle]
 pub extern "C" fn stopdividingbyfour_request_model_count() -> usize {
-    request_estimators().len()
+    request_models().len()
 }
 
 /// Looks up a single-user-message request model by provider model ID and writes its index to
@@ -32,8 +32,7 @@ pub unsafe extern "C" fn stopdividingbyfour_request_model_find(
     let Ok(model_str) = core::str::from_utf8(bytes) else {
         return StopDividingByFourStatus::UnknownModel;
     };
-    let requests = request_estimators();
-    match requests.binary_search_by(|r| r.id.as_str().cmp(model_str)) {
+    match request_models().binary_search_by(|r| r.id.as_str().cmp(model_str)) {
         Ok(index) => {
             *out_index = index;
             StopDividingByFourStatus::Ok
@@ -58,7 +57,7 @@ pub unsafe extern "C" fn stopdividingbyfour_request_model_name(
     if out_ptr.is_null() || out_len.is_null() {
         return StopDividingByFourStatus::NullPointer;
     }
-    let Some(model) = request_estimators().get(index) else {
+    let Some(model) = request_models().get(index) else {
         return StopDividingByFourStatus::UnknownModel;
     };
     let id = model.id.as_str();
@@ -116,14 +115,14 @@ pub unsafe extern "C" fn stopdividingbyfour_estimate_single_user(
     if out_tokens.is_null() {
         return StopDividingByFourStatus::NullPointer;
     }
-    let Some(estimator) = request_estimators().get(model) else {
+    let Some(model) = request_models().get(model) else {
         return StopDividingByFourStatus::UnknownModel;
     };
     let bytes = match slice_from_raw(text, text_len) {
         Ok(b) => b,
         Err(status) => return status,
     };
-    match binding::estimate_single_user_with(estimator, bytes) {
+    match binding::estimate_single_user_with(model.estimator, bytes) {
         Ok(tokens) => {
             *out_tokens = tokens;
             StopDividingByFourStatus::Ok

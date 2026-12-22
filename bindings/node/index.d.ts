@@ -74,7 +74,7 @@ export declare function estimateMessages(body: { model: string; messages: Readon
 /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
 export declare function estimateResponses(body: { model?: string; input?: string | ReadonlyArray<object> | null }): RequestEstimate
 
-/** Estimated input tokens of one nonempty user message for a calibrated provider model. */
+/** Estimated input tokens of one nonempty user message for a provider model in `requestModels()`. */
 export declare function estimateSingleUser(model: string, text: string | Uint8Array): number
 
 /** Sniffs dimensions and format from PNG, JPEG, WebP, or GIF header bytes. */

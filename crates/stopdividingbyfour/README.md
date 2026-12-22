@@ -63,7 +63,7 @@ providers::estimate_chat_completions(&body)?;     // POST /v1/chat/completions
 providers::estimate_responses(&body)?;            // POST /v1/responses
 
 count.total();    // count.tokens has text, image, audio and overhead
-count.calibrated; // false when the estimator was not measured on this shape of request
+count.calibrated; // false when the estimator was not measured on this model and shape of request
 ```
 
 The model comes from the body. Images sent as base64 are counted. Content whose tokens cannot be

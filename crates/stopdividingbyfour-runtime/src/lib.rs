@@ -54,7 +54,10 @@ pub use error::{Error, Result};
 pub use media::{AudioCounter, ImageCounter};
 pub use model_handle::{Model, TokenBreakdown};
 #[cfg(feature = "estimate")]
-pub use request::{request_estimator, request_estimators, RequestEstimate};
+pub use request::{
+    request_estimator, request_estimators, request_model, request_models, RequestEstimate,
+    RequestModel,
+};
 #[cfg(feature = "estimate")]
 pub use tokenizer::PrefixEstimate;
 pub use tokenizer::TextTokenizer;

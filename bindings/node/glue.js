@@ -317,7 +317,8 @@ export function create(instance) {
   const rows = arena.readLines(wasm.tokenizers, decoder).map((line) => line.split(' '))
   const names = rows.map(([name]) => name)
   const nameIndex = new Map(names.map((name, i) => [name, i]))
-  const models = arena.readLines(wasm.request_models, decoder)
+  const modelRows = arena.readLines(wasm.request_models, decoder).map((line) => line.split(' '))
+  const models = modelRows.map(([model]) => model)
   const modelIndex = new Map(models.map((model, i) => [model, i]))
   const imgSpecs = arena.readLines(wasm.image_specs, decoder)
   const imgSpecIndex = new Map(imgSpecs.map((name, i) => [name, i]))
@@ -559,8 +560,9 @@ export function create(instance) {
       return {
         text: joint.total - base,
         overhead: base + framing.perMessage * Math.max(sent.length - 1, 0),
-        // The one request shape the estimator was trained on.
+        // The one model and request shape the estimator was trained on.
         calibrated:
+          modelRows[index][1] === model.id &&
           defaultSettings &&
           sent.length === 1 &&
           message.role === 'user' &&

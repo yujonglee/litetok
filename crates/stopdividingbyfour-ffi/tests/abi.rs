@@ -6,7 +6,7 @@ use rstest::fixture;
 use rstest::rstest;
 use stopdividingbyfour_ffi::*;
 #[cfg(feature = "estimate")]
-use stopdividingbyfour_runtime::request_estimators;
+use stopdividingbyfour_runtime::request_models;
 use stopdividingbyfour_runtime::TextTokenizer;
 
 #[cfg(any(feature = "estimate", feature = "exact"))]
@@ -216,7 +216,7 @@ fn estimate_and_prefix_match_runtime(o200k_index: usize) {
 #[rstest]
 fn request_models_and_single_user() {
     let count = stopdividingbyfour_request_model_count();
-    assert_eq!(count, request_estimators().len());
+    assert_eq!(count, request_models().len());
     if count == 0 {
         return;
     }

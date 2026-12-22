@@ -126,6 +126,12 @@ class EstimateTests(unittest.TestCase):
         self.assertTrue(estimate.calibrated)
         self.assertTrue(repr(estimate).endswith(f", total={estimate.total}, calibrated=True)"))
 
+        self.assertIn("claude-opus-5-5", stopdividingbyfour.request_models())
+        for model in stopdividingbyfour.request_models():
+            sibling = stopdividingbyfour.estimate_messages({**messages, "model": model})
+            self.assertEqual(sibling.total, estimate.total)
+            self.assertEqual(sibling.calibrated, model == claude)
+
         chat = {"model": "gpt-4o", "messages": [{"role": "user", "content": "안녕 🐾"}]}
         responses = {"model": "gpt-4o", "input": "안녕 🐾"}
         estimate = stopdividingbyfour.estimate_chat_completions(chat)

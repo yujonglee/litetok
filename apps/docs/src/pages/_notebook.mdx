@@ -94,10 +94,9 @@ table({
 
 ```ts cell id=provider-endpoints-table
 import { postJson, table } from 'notebook';
-import { requestModels } from 'stopdividingbyfour';
 
 const text = 'Summarize this paragraph.';
-const [claudeModel] = requestModels();
+const claudeModel = 'claude-sonnet-5-5';
 
 const claude = await postJson('https://api.anthropic.com/v1/messages/count_tokens', {
   model: claudeModel,
