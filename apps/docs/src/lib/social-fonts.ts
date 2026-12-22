@@ -7,7 +7,7 @@ import chinese from '@fontsource/noto-sans-sc/unicode.json';
 
 // Only load the WOFF subsets needed by the card. Satori cannot decode WOFF2.
 const assets = import.meta.glob<string>(
-  '../../node_modules/@fontsource/noto-*/files/noto-*-{[0-9]*,arabic,cyrillic,latin-ext,vietnamese,symbols}-700-normal.woff',
+  '../../node_modules/@fontsource/noto-*/files/noto-*-{[0-9]*,arabic,cyrillic,latin-ext,vietnamese}-700-normal.woff',
   { eager: true, query: '?url&no-inline', import: 'default' },
 );
 
