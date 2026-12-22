@@ -20,6 +20,7 @@ default = ["std", "estimate", "sniff", "all-tokenizers"]
 std = ["stopdividingbyfour-core/std", "stopdividingbyfour-registry/std", "thiserror/std"]
 # `TextTokenizer::count_estimate`: the learned estimator and its weights.
 estimate = []
+snapshot = ["std", "estimate", "stopdividingbyfour-registry/wire"]
 # `TextTokenizer::encode` and `TextTokenizer::count_exact`: the tokenizer's real vocabulary.
 exact = ["std", "dep:tiktoken-rs"]
 # Zero-dep, `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
@@ -49,3 +50,7 @@ toml.workspace = true
 stopdividingbyfour-registry = { workspace = true, features = ["catalog"] }
 rstest.workspace = true
 toml.workspace = true
+
+[[example]]
+name = "snapshot"
+required-features = ["estimate", "all-tokenizers"]

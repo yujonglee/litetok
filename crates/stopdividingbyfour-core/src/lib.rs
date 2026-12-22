@@ -27,4 +27,4 @@ pub use single_user::{JointEstimate, SingleUserEstimator};
 pub use sniff::{
     image_dimensions, sniff_step, ImageDimensions, ImageFormat, SniffError, SniffStep, SNIFF_WINDOW,
 };
-pub use spec::Spec;
+pub use spec::{LinearV1Weights, Spec};

@@ -91,6 +91,7 @@ fn generate(target: &Path, options: &Options) {
     let mut manifests = Vec::new();
     let mut encoders = Vec::new();
     let mut requests = Vec::new();
+    let mut fits = Vec::new();
     let mut specs = BTreeMap::new();
     let mut runnable = BTreeSet::new();
     for (i, entry) in tokenizers.entries().iter().enumerate() {
@@ -154,34 +155,32 @@ fn generate(target: &Path, options: &Options) {
             "tokenizer {name} is registered but has no trained data at {}; run `cargo run -p stopdividingbyfour-train -- tokenizer {name}`",
             path.display()
         );
-        let table = read_toml(&path);
-        let check = Checker(&path);
-        check.keys(&table, &["source_sha256", "weights"]);
-        if check.string(&table, "source_sha256") != entry.source.sha256() {
-            check.fail(&format!(
-                "trained against another pinned source; retrain with `cargo run -p stopdividingbyfour-train -- tokenizer {name}`"
-            ));
-        }
-        let Value::Table(named) = &table["weights"] else {
-            check.fail("weights is a table of feature names; retrain or rename by hand")
-        };
-        check.keys(named, &FEATURE_NAMES);
-        let weights: Vec<f32> = FEATURE_NAMES
-            .iter()
-            .map(|name| match &named[*name] {
-                // Training writes f32 values; anything else would round silently.
-                Value::Float(f) if (*f as f32) as f64 == *f => *f as f32,
-                _ => check.fail(&format!("weight {name} is an f32-exact float")),
-            })
-            .collect();
+        println!("cargo::rerun-if-changed={}", path.display());
+        let values = entry
+            .read_weights(
+                stopdividingbyfour_core::LinearV1Weights::CONTRACT,
+                &FEATURE_NAMES,
+            )
+            .unwrap_or_else(|message| panic!("{}: {message}", path.display()));
+        let weights = stopdividingbyfour_core::LinearV1Weights::new(values)
+            .expect("validated finite weights");
+        fits.push(stopdividingbyfour_registry::snapshot::Fit::from_entry(
+            &catalog,
+            entry,
+            stopdividingbyfour_core::LinearV1Weights::CONTRACT,
+            weights.bits(),
+        ));
         let bits: Vec<String> = weights
             .iter()
             .map(|v| format!("f32::from_bits({:#x})", v.to_bits()))
             .collect();
         if let Some(model) = request {
             let model = model.as_str();
+            let trained = entry.trained_frame().unwrap().0;
+            let source = entry.source.sha256();
+            let baseline = format_framing(trained);
             requests.push((name, model, format!(
-                "crate::SingleUserEstimator {{ id: crate::ModelId::new({model:?}).unwrap(), family: crate::TokenizerFamily::{:?}, weights: [{}] }}",
+                "crate::SingleUserEstimator {{ id: crate::ModelId::new({model:?}).unwrap(), family: crate::TokenizerFamily::{:?}, source_sha256: {source:?}, trained: crate::TrainedFrame({baseline}), weights: crate::LinearV1Weights::new([{}]).unwrap() }}",
                 entry.family, bits.join(", ")
             )));
             continue;
@@ -189,7 +188,7 @@ fn generate(target: &Path, options: &Options) {
         writeln!(
             out,
             "static SPEC{i}: crate::Spec = crate::Spec {{ id: crate::EstimatorId::new({name:?}).unwrap(), \
-             weights: [{}] }};",
+             weights: crate::LinearV1Weights::new([{}]).unwrap() }};",
             bits.join(", ")
         )
         .unwrap();
@@ -288,16 +287,18 @@ fn generate(target: &Path, options: &Options) {
             .iter()
             .map(|(model, i)| {
                 format!(
-                    "crate::RequestModel {{ id: crate::ModelId::new({model:?}).unwrap(), estimator: &REQUESTS[{i}], framing: &FRAMINGS[{}], trained_framing: &FRAMINGS[{}] }}",
+                    "crate::RequestModel {{ id: crate::ModelId::new({model:?}).unwrap(), estimator: REQUESTS[{i}], framing: &FRAMINGS[{}] }}",
                     framing(catalog.framing(model)),
-                    framing(catalog.training_framing(requests[*i].1)),
                 )
             })
             .collect();
-        let framings: Vec<String> = framings.into_iter().map(format_framing).collect();
+        let framings: Vec<String> = framings
+            .into_iter()
+            .map(|f| format!("crate::TargetFrame({})", format_framing(f)))
+            .collect();
         writeln!(
             out,
-            "static FRAMINGS: [crate::Framing; {}] = [{}];",
+            "#[allow(dead_code)] static FRAMINGS: [crate::TargetFrame; {}] = [{}];",
             framings.len(),
             framings.join(", ")
         )
@@ -469,6 +470,15 @@ fn generate(target: &Path, options: &Options) {
     )
     .unwrap();
 
+    if options.estimate && std::env::var_os("CARGO_FEATURE_ALL_TOKENIZERS").is_some() {
+        let json = stopdividingbyfour_registry::snapshot::Snapshot::bundled(
+            &catalog,
+            fits,
+            &image_catalog,
+            &audio_catalog,
+        );
+        fs::write(target.with_file_name("snapshot.json"), json).unwrap();
+    }
     fs::write(target, out).unwrap();
 }
 
@@ -565,43 +575,6 @@ fn format_audio_formula(formula: AudioFormula) -> String {
             "crate::AudioFormula::Chunked {{ chunk_ms: core::num::NonZeroU64::new({chunk_ms}).unwrap(), tokens_per_chunk: {tokens_per_chunk}, overhead: {overhead} }}"
         ),
     }
-}
-
-/// Typed access to a TOML table, with errors that name the file.
-struct Checker<'a>(&'a Path);
-
-impl Checker<'_> {
-    fn fail(&self, message: &str) -> ! {
-        panic!("{}: {message}", self.0.display())
-    }
-
-    /// The table has exactly these keys.
-    fn keys(&self, table: &Table, expected: &[&str]) {
-        for key in table.keys() {
-            if !expected.contains(&key.as_str()) {
-                self.fail(&format!("unknown key {key}"));
-            }
-        }
-        for key in expected {
-            if !table.contains_key(*key) {
-                self.fail(&format!("needs {key}"));
-            }
-        }
-    }
-
-    fn string<'t>(&self, table: &'t Table, key: &str) -> &'t str {
-        match table.get(key) {
-            Some(Value::String(s)) if !s.is_empty() => s,
-            _ => self.fail(&format!("{key} is a non-empty string")),
-        }
-    }
-}
-
-fn read_toml(path: &Path) -> Table {
-    println!("cargo::rerun-if-changed={}", path.display());
-    let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    text.parse()
-        .unwrap_or_else(|e: toml::de::Error| panic!("{}: {e}", path.display()))
 }
 
 // The WASM build ships this projection to the docs picker. Keep exact exclusions

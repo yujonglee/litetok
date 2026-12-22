@@ -1,15 +1,225 @@
 {
+  "schema_major": 1,
   "version": 7,
-  "note": "A field from a later release.",
+  "request_rule": "provider-events-v1",
+  "media_rule": "media-v1",
+  "fits": [
+    {
+      "id": "claude-4.7-5.x",
+      "contract": "linear-v1",
+      "source_sha256": "d0d2aed461e12c4b2fe78b77a0d1171c3f7f4a87b8918249dc5c63b49615b885",
+      "training": {
+        "single_user_request": {
+          "model": "claude-sonnet-5-5",
+          "trained": {
+            "per_message": 2,
+            "per_name": 0,
+            "reply": 6,
+            "system": 1,
+            "tools": {
+              "present": 286,
+              "present_serial": 286,
+              "choice_any": 120,
+              "choice_tool": 122,
+              "single_call": 24,
+              "parallel_turn": 7,
+              "parallel_call": 42,
+              "per_input": 15
+            }
+          }
+        }
+      },
+      "bits": [
+        1091227172,
+        1023076728,
+        1065373864,
+        1052428339,
+        1051649603,
+        1067805198,
+        1064603883,
+        1031829252,
+        1065587192,
+        1066870713,
+        1059704245,
+        1066825424,
+        1067433872,
+        1052628350,
+        1060829432,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1056072997
+      ],
+      "coefficients_sha256": "e4425bc04660a9d763f2a6da02468752c35b0cc55f98f6835019cb34dcb0600d"
+    },
+    {
+      "id": "o200k_base",
+      "contract": "linear-v1",
+      "source_sha256": "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d",
+      "training": {
+        "raw_text": {
+          "source": "o200k_base"
+        }
+      },
+      "bits": [
+        1058043052,
+        3187852739,
+        1059596484,
+        3204850480,
+        1050458886,
+        1063939854,
+        1061233056,
+        1032839493,
+        3196921147,
+        1062848627,
+        1060997671,
+        1059350071,
+        1061702198,
+        1050984900,
+        1050947552,
+        1068808065,
+        3195333410,
+        3196294786,
+        3199147816,
+        3198502271,
+        3198905207,
+        3197888998,
+        1055438282
+      ],
+      "coefficients_sha256": "92c234f6af633d3954b30c11836c8328fc9a2e10f99e66d7c3ef362907d91245"
+    }
+  ],
+  "tokenizers": [
+    {
+      "id": "claude-4.7-5.x",
+      "family": "unknown",
+      "assignment": {
+        "single_user_request": {
+          "fit": "claude-4.7-5.x"
+        }
+      }
+    },
+    {
+      "id": "o200k_base",
+      "family": "bpe",
+      "assignment": {
+        "raw_text": {
+          "fit": "o200k_base"
+        }
+      }
+    }
+  ],
   "models": [
-    { "id": "claude-sonnet-5-5", "base": "claude-sonnet-5-5", "framing": {} },
-    { "id": "claude-mythos-5", "base": "claude-sonnet-5-5", "framing": { "reply": 106, "tools": { "present": 300 } } },
-    { "id": "claude-next", "base": "claude-sonnet-5-5", "framing": { "reply": 206, "system": 9 } },
-    { "id": "claude-next", "base": "claude-sonnet-5-5", "framing": { "reply": 1 } },
-    { "id": "new-base", "base": "claude-from-a-later-release", "framing": { "reply": 1 } },
-    { "id": "new-field", "base": "claude-sonnet-5-5", "framing": { "video": 1 } },
-    { "id": "camel-case", "base": "claude-sonnet-5-5", "framing": { "perName": 1 } },
-    { "id": "too-large", "base": "claude-sonnet-5-5", "framing": { "reply": 65536 } },
-    null
-  ]
+    {
+      "id": "claude-sonnet-5-5",
+      "reason": "explicit",
+      "tokenizer": "claude-4.7-5.x",
+      "exact": "unsupported",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 6,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      },
+      "provider": {
+        "provider": "anthropic",
+        "single_message_overhead": 8
+      }
+    },
+    {
+      "id": "gpt-4o",
+      "reason": "explicit",
+      "tokenizer": "o200k_base",
+      "exact": {
+        "built_in": {
+          "encoding": "o200k_base"
+        }
+      }
+    },
+    {
+      "id": "claude-mythos-5",
+      "reason": "explicit",
+      "tokenizer": "claude-4.7-5.x",
+      "exact": "unsupported",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 106,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      },
+      "provider": {
+        "provider": "anthropic",
+        "single_message_overhead": 8
+      }
+    },
+    {
+      "id": "claude-next",
+      "reason": "explicit",
+      "tokenizer": "claude-4.7-5.x",
+      "exact": "unsupported",
+      "framing": {
+        "per_message": 2,
+        "per_name": 0,
+        "reply": 206,
+        "system": 1,
+        "tools": {
+          "present": 286,
+          "present_serial": 286,
+          "choice_any": 120,
+          "choice_tool": 122,
+          "single_call": 24,
+          "parallel_turn": 7,
+          "parallel_call": 42,
+          "per_input": 15
+        }
+      },
+      "provider": {
+        "provider": "anthropic",
+        "single_message_overhead": 8
+      }
+    }
+  ],
+  "images": [
+    {
+      "id": "openai-tile-85-170",
+      "formula": {
+        "type": "open_ai_tile",
+        "low_tokens": 85,
+        "base_tokens": 85,
+        "tile_tokens": 170,
+        "max_dim": 2048,
+        "short_side": 768,
+        "tile_size": 512
+      },
+      "models": [
+        "gpt-4o"
+      ],
+      "prefixes": []
+    }
+  ],
+  "audio": []
 }

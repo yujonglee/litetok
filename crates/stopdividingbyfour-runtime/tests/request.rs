@@ -122,7 +122,7 @@ fn tool_calls_in_one_message_share_a_turn(#[case] calls: &[usize], #[case] expec
 #[rstest]
 fn every_request_model_has_measured_or_assumed_framing() {
     for model in request_models() {
-        assert_ne!(*model.framing, Framing::NONE, "{}", model.id.as_str());
+        assert_ne!(model.framing.0, Framing::NONE, "{}", model.id.as_str());
     }
 }
 

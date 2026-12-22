@@ -279,6 +279,30 @@ def test_fetch(registry_url):
     assert stopdividingbyfour.Estimator().registry_version is None
 
 
+def test_registry_generations():
+    file = json.loads((REPO_ROOT / "crates/stopdividingbyfour-providers/tests/registry.json").read_text())
+
+    def load():
+        registry = stopdividingbyfour.Registry.from_json(json.dumps(file))
+        return stopdividingbyfour.Estimator(registry=registry)
+
+    old = load()
+    text = "Hello world"
+    body = {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": text}]}
+    before = old.count_estimate("gpt-4o", text)
+    file["models"][0]["framing"]["reply"] = 16
+    file["fits"][1]["bits"][0] = 1120477417  # Increase the bias by 100.
+    with pytest.raises(ValueError, match="invalid registry"):
+        load()
+    file["fits"][1]["coefficients_sha256"] = "197c90a2f743e0ed02b738788e23a739de3cbf8b1e09eb8f9192d5e22e4fdaa6"
+    updated = load()
+    assert updated.count_estimate("gpt-4o", text) == before + 100
+    assert old.count_estimate("gpt-4o", text) == before
+    for estimator, total, calibrated in [(old, 12, True), (updated, 22, False)]:
+        estimate = estimator.estimate_messages(body)
+        assert (estimate.total, estimate.calibrated) == (total, calibrated)
+
+
 def test_registry_from_json():
     json = (REPO_ROOT / "crates/stopdividingbyfour-providers/tests/registry.json").read_text()
     registry = stopdividingbyfour.Registry.from_json(json)

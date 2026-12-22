@@ -1,0 +1,22 @@
+[package]
+name = "stopdividingbyfour-registry-wasm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[package.metadata.nx]
+scope = "scope:bindings"
+type = "type:bridge"
+runtime = "runtime:std"
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+serde_json.workspace = true
+stopdividingbyfour-providers.workspace = true

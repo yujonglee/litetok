@@ -1,8 +1,5 @@
 use serde::de::DeserializeOwned;
-use stopdividingbyfour_runtime::{
-    binding, BundledCatalog, CustomModel, CustomModelError, Model, ModelRegistry, ModelSpec,
-    RequestEstimate,
-};
+use stopdividingbyfour_runtime::{binding, CustomModel, CustomModelError, Model, RequestEstimate};
 
 use crate::definition::{self, FieldCase};
 use crate::{
@@ -28,25 +25,6 @@ use crate::{
 pub struct Estimator {
     models: Vec<CustomModel>,
     registry: Option<Registry>,
-}
-
-impl ModelRegistry<ModelSpec, stopdividingbyfour_runtime::Error> for Registry {
-    fn lookup(&self, id: &str) -> stopdividingbyfour_runtime::Result<Option<ModelSpec>> {
-        self.models()
-            .iter()
-            .find(|model| model.id() == id)
-            .map(CustomModel::spec)
-            .transpose()
-    }
-}
-
-impl ModelRegistry<ModelSpec, stopdividingbyfour_runtime::Error> for Estimator {
-    fn lookup(&self, id: &str) -> stopdividingbyfour_runtime::Result<Option<ModelSpec>> {
-        let overrides = |id: &str| self.custom(id).map(CustomModel::spec).transpose();
-        overrides
-            .or(BundledCatalog.map_err(|never| match never {}))
-            .lookup(id)
-    }
 }
 
 /// Collects the custom models of an [`Estimator`].
@@ -100,10 +78,9 @@ impl Estimator {
 
     /// Reads the custom models from a JSON array of `{ id, base, framing }`, as the language
     /// bindings take them. A missing `base` is the model `id`, and a missing framing value is the
-    /// base's. A base is looked up in `registry` before the built-in models.
+    /// base's. A base is resolved in the selected generation.
     pub fn from_json(models: &str, case: FieldCase, registry: Option<Registry>) -> Result<Self> {
-        let known = registry.as_ref().map_or(&[][..], Registry::models);
-        let models = definition::parse(models, case, known)?;
+        let models = definition::parse(models, case, registry.as_ref())?;
         let mut builder = EstimatorBuilder {
             registry,
             ..Self::builder()
@@ -141,30 +118,41 @@ impl Estimator {
         model: &str,
         text: impl AsRef<[u8]>,
     ) -> binding::Result<usize> {
-        self.resolve(model)
+        self.model(model)
             .map_err(|_| binding::Error::UnknownModel(model.into()))?
             .estimate_single_user(text.as_ref())
     }
 
-    fn resolve(&self, id: &str) -> stopdividingbyfour_runtime::Result<Model> {
-        use stopdividingbyfour_runtime::ResolveError;
-        Model::from_registry(id, self).map_err(|err| match err {
-            ResolveError::Lookup(err) | ResolveError::Bind(err) => err,
-        })
+    /// Local overrides take precedence. A fetched generation is a complete
+    /// replacement, so a removed or disabled assignment cannot reappear.
+    pub fn model(&self, id: &str) -> stopdividingbyfour_runtime::Result<Model> {
+        if let Some(custom) = self.models.iter().find(|model| model.id() == id) {
+            return Model::from_custom(custom);
+        }
+        match &self.registry {
+            Some(registry) => registry
+                .model(id)
+                .ok_or_else(|| stopdividingbyfour_runtime::Error::UnknownModel { name: id.into() }),
+            None => Model::from_id(id),
+        }
     }
 
-    fn custom(&self, id: &str) -> Option<&CustomModel> {
-        let registry = self.registry.iter().flat_map(Registry::models);
-        self.models
-            .iter()
-            .chain(registry)
-            .find(|model| model.id() == id)
+    /// Estimate raw UTF-8 text with the selected generation.
+    pub fn count_estimate(&self, id: &str, text: impl AsRef<[u8]>) -> binding::Result<usize> {
+        let model = self.model(id)?;
+        let spec = model.raw_spec().ok_or_else(|| {
+            stopdividingbyfour_runtime::Error::UnsupportedModality {
+                model: id.into(),
+                modality: stopdividingbyfour_runtime::Modality::Text,
+            }
+        })?;
+        Ok(spec.try_estimate_bytes(text.as_ref())?)
     }
 
     fn estimate<T>(&self, json: &str) -> Result<RequestEstimate>
     where
         T: DeserializeOwned + TryInto<ProviderRequest, Error = Error>,
     {
-        parse::<T>(json)?.estimate_with(|id| self.resolve(id))
+        parse::<T>(json)?.estimate_with(|id| self.model(id))
     }
 }

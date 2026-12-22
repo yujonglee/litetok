@@ -3,20 +3,20 @@
   "name": "stopdividingbyfour-node",
   "projectType": "library",
   "tags": ["scope:bindings", "type:binding", "lang:ts", "runtime:isomorphic", "release:npm"],
-  "implicitDependencies": ["stopdividingbyfour-wasm"],
+  "implicitDependencies": ["stopdividingbyfour-wasm", "stopdividingbyfour-registry-wasm"],
   "targets": {
     "build:wasm": {
       "cache": true,
       "inputs": [
         "rust",
         "jsRuntime",
-        { "input": "production", "projects": ["stopdividingbyfour-wasm"] },
-        { "input": "production", "projects": ["stopdividingbyfour-wasm"], "dependencies": true },
+        { "input": "production", "projects": ["stopdividingbyfour-wasm", "stopdividingbyfour-registry-wasm"] },
+        { "input": "production", "projects": ["stopdividingbyfour-wasm", "stopdividingbyfour-registry-wasm"], "dependencies": true },
         { "externalDependencies": ["binaryen"] },
         "{projectRoot}/build-wasm.js",
         "{projectRoot}/package.json"
       ],
-      "outputs": ["{projectRoot}/stopdividingbyfour.wasm", "{projectRoot}/wasm-bytes.js", "{projectRoot}/estimator-catalog.toml"]
+      "outputs": ["{projectRoot}/stopdividingbyfour.wasm", "{projectRoot}/registry.wasm", "{projectRoot}/wasm-bytes.js", "{projectRoot}/estimator-catalog.toml"]
     },
     "build:node": {
       "cache": false,

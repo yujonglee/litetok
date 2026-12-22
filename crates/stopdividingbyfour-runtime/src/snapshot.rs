@@ -1,0 +1,216 @@
+//! Bind a validated catalog once. Handles clone only the selected immutable
+//! fit and parameters, never a global registry or an index into a later one.
+use crate::{
+    AudioFormula, EstimatorId, ImageFormula, LinearV1Weights, Model, ModelId, RequestModel,
+    SingleUserEstimator, Spec, TargetFrame, TokenizerFamily, TrainedFrame,
+};
+use std::{collections::BTreeMap, sync::Arc};
+use stopdividingbyfour_registry::snapshot::{Assignment, Catalog, Rules, Snapshot, Training};
+pub use stopdividingbyfour_registry::snapshot::{
+    CountProvider, Exact, MatchReason, Provider, MAX_BYTES,
+};
+
+#[derive(Debug)]
+struct RawFit {
+    id: String,
+    weights: LinearV1Weights,
+}
+
+#[derive(Debug)]
+struct RequestFit {
+    model: String,
+    source_sha256: String,
+    trained: TrainedFrame,
+    weights: LinearV1Weights,
+}
+
+#[derive(Debug)]
+pub struct BoundSnapshot {
+    version: u32,
+    text: Rules<Binding>,
+    images: Rules<ImageFormula>,
+    audio: Rules<AudioFormula>,
+}
+
+#[derive(Clone, Debug)]
+enum Estimate {
+    Unsupported,
+    Disabled,
+    Raw(Arc<RawFit>),
+    Request(Arc<RequestFit>, TargetFrame, TokenizerFamily),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Binding {
+    pub version: u32,
+    tokenizer: Option<String>,
+    estimate: Estimate,
+    reason: Option<MatchReason>,
+    pub exact: Exact,
+    pub provider: Option<Provider>,
+    pub image: Option<ImageFormula>,
+    pub audio: Option<AudioFormula>,
+}
+
+impl BoundSnapshot {
+    pub fn from_json(json: &str) -> Result<Self, String> {
+        let wire = Snapshot::decode(json)?;
+        Self::bind(wire.validate()?)
+    }
+
+    fn bind(catalog: Catalog) -> Result<Self, String> {
+        let mut raw = BTreeMap::new();
+        let mut requests = BTreeMap::new();
+        for (id, fit) in catalog.fits {
+            if fit.contract != LinearV1Weights::CONTRACT {
+                return Err(format!("unsupported inference contract {:?}", fit.contract));
+            }
+            let weights = LinearV1Weights::new(fit.bits.map(f32::from_bits))
+                .ok_or_else(|| format!("nonfinite coefficients for {id:?}"))?;
+            match fit.training {
+                Training::RawText { .. } => {
+                    raw.insert(id.clone(), Arc::new(RawFit { id, weights }));
+                }
+                Training::SingleUserRequest { model, trained } => {
+                    requests.insert(
+                        id,
+                        Arc::new(RequestFit {
+                            model,
+                            source_sha256: fit.source_sha256,
+                            trained,
+                            weights,
+                        }),
+                    );
+                }
+            }
+        }
+        let text = catalog.text.map(|selection| {
+            let estimate = match &selection.tokenizer.assignment {
+                Assignment::RawText { fit, .. } => Estimate::Raw(raw[fit].clone()),
+                Assignment::SingleUserRequest { fit } => Estimate::Request(
+                    requests[fit].clone(),
+                    selection.rule.framing.expect("validated request target"),
+                    selection.tokenizer.family,
+                ),
+                Assignment::Disabled => Estimate::Disabled,
+                Assignment::Unsupported => Estimate::Unsupported,
+            };
+            Binding {
+                version: catalog.version,
+                estimate,
+                tokenizer: Some(selection.tokenizer.id.clone()),
+                reason: Some(selection.rule.reason),
+                exact: selection.rule.exact,
+                provider: selection.rule.provider,
+                image: None,
+                audio: None,
+            }
+        });
+        Ok(Self {
+            version: catalog.version,
+            text,
+            images: catalog.images,
+            audio: catalog.audio,
+        })
+    }
+
+    pub fn version(&self) -> u32 {
+        self.version
+    }
+
+    pub fn ids(&self) -> impl Iterator<Item = &str> {
+        self.text
+            .ids()
+            .chain(self.images.ids())
+            .chain(self.audio.ids())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+    }
+
+    pub fn model(&self, id: &str) -> Option<Model> {
+        ModelId::new(id)?;
+        let text = self.text.lookup(id);
+        let image = self.images.lookup(id).copied();
+        let audio = self.audio.lookup(id).copied();
+        if text.is_none() && image.is_none() && audio.is_none() {
+            return None;
+        }
+        let mut binding = text.cloned().unwrap_or(Binding {
+            version: self.version,
+            estimate: Estimate::Unsupported,
+            tokenizer: None,
+            reason: None,
+            exact: Exact::Unsupported,
+            provider: None,
+            image: None,
+            audio: None,
+        });
+        binding.image = image;
+        binding.audio = audio;
+        Some(Model::from_binding(id, binding))
+    }
+}
+
+impl Binding {
+    pub fn request<'a>(&'a self, id: &'a str) -> Option<RequestModel<'a>> {
+        let Estimate::Request(fit, frame, family) = &self.estimate else {
+            return None;
+        };
+        Some(RequestModel {
+            id: ModelId::new(id)?,
+            framing: frame,
+            estimator: SingleUserEstimator {
+                id: ModelId::new(&fit.model)?,
+                family: *family,
+                weights: fit.weights,
+                trained: fit.trained,
+                source_sha256: &fit.source_sha256,
+            },
+        })
+    }
+
+    pub fn raw(&self) -> Option<Spec<'_>> {
+        let Estimate::Raw(fit) = &self.estimate else {
+            return None;
+        };
+        Some(Spec {
+            id: EstimatorId::new(&fit.id)?,
+            weights: fit.weights,
+        })
+    }
+}
+
+impl Model {
+    /// Data revision for a downloaded model, or None for the SDK tables.
+    pub fn registry_version(&self) -> Option<u32> {
+        self.binding.as_ref().map(|b| b.version)
+    }
+
+    pub fn tokenizer_id(&self) -> Option<&str> {
+        self.binding
+            .as_ref()
+            .and_then(|b| b.tokenizer.as_deref())
+            .or_else(|| self.text().map(|t| t.name()))
+    }
+
+    /// A deliberate exclusion is distinct from an absent implementation.
+    pub fn estimation_disabled(&self) -> bool {
+        self.binding
+            .as_ref()
+            .is_some_and(|b| matches!(b.estimate, Estimate::Disabled))
+    }
+
+    /// Descriptive only. No endpoint, credential or download policy is inferred.
+    pub fn provider(&self) -> Option<Provider> {
+        self.binding.as_ref()?.provider
+    }
+
+    /// Evidence for the selected tokenizer, independent of exact availability.
+    pub fn match_reason(&self) -> Option<MatchReason> {
+        self.binding.as_ref()?.reason
+    }
+
+    pub fn exact_selection(&self) -> Option<&Exact> {
+        Some(&self.binding.as_ref()?.exact)
+    }
+}

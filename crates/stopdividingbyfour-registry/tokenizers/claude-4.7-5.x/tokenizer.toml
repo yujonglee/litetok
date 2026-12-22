@@ -6,3 +6,19 @@ family = "unknown"
 type = "single_user_counts"
 model = "claude-sonnet-5-5"
 sha256 = "d0d2aed461e12c4b2fe78b77a0d1171c3f7f4a87b8918249dc5c63b49615b885"
+
+[source.trained]
+per_message = 2
+per_name = 0
+reply = 6
+system = 1
+
+[source.trained.tools]
+present = 286
+present_serial = 286
+choice_any = 120
+choice_tool = 122
+single_call = 24
+parallel_turn = 7
+parallel_call = 42
+per_input = 15

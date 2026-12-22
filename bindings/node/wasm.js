@@ -1,13 +1,12 @@
 import { create } from './glue.js'
-import base64 from './wasm-bytes.js'
+import base64, { registryBytes } from './wasm-bytes.js'
 
 const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
-
-export { Registry } from './registry.js'
 
 export const {
   AudioCounter,
   Estimator,
+  Registry,
   ImageCounter,
   Model,
   PrefixEstimate,
@@ -21,4 +20,7 @@ export const {
   imageSpecs,
   requestModels,
   tokenizers,
-} = create(new WebAssembly.Instance(new WebAssembly.Module(bytes)))
+} = create(
+  new WebAssembly.Instance(new WebAssembly.Module(bytes)),
+  () => new WebAssembly.Module(Uint8Array.from(atob(registryBytes), (c) => c.charCodeAt(0))),
+)

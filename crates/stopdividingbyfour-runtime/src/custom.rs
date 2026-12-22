@@ -1,6 +1,6 @@
 use alloc::string::{String, ToString};
 
-use crate::{request_model, EstimateError, FramedItems, Framing, ModelId, RequestModel};
+use crate::{EstimateError, FramedItems, Framing, Model, ModelId, RequestModel};
 
 /// A model that is not built in, or a correction to one that is.
 ///
@@ -13,7 +13,7 @@ use crate::{request_model, EstimateError, FramedItems, Framing, ModelId, Request
 #[derive(Clone, Debug)]
 pub struct CustomModel {
     id: String,
-    base: &'static RequestModel,
+    pub(crate) base: Model,
     /// The fixed tokens the model adds around a request. Starts as the base model's.
     pub framing: Framing,
 }
@@ -62,14 +62,29 @@ impl CustomModel {
         if ModelId::new(id).is_none() {
             return Err(CustomModelError::InvalidId { id: id.to_string() });
         }
-        let base = request_model(base).ok_or_else(|| CustomModelError::UnknownBase {
+        let base = Model::from_id(base).map_err(|_| CustomModelError::UnknownBase {
             id: id.to_string(),
             base: base.to_string(),
         })?;
+        Self::from_base(id, base)
+    }
+
+    pub fn from_base(id: &str, base: Model) -> Result<Self, CustomModelError> {
+        if ModelId::new(id).is_none() {
+            return Err(CustomModelError::InvalidId { id: id.into() });
+        }
+        let framing = base
+            .request_model()
+            .ok_or_else(|| CustomModelError::UnknownBase {
+                id: id.into(),
+                base: base.id().into(),
+            })?
+            .framing
+            .0;
         Ok(Self {
-            id: id.to_string(),
+            id: id.into(),
             base,
-            framing: *base.framing,
+            framing,
         })
     }
 
@@ -84,9 +99,16 @@ impl CustomModel {
         })
     }
 
-    /// Resolve the base once and keep this definition's framing override.
+    /// Describe a bundled base. A dynamic base requires `Model::from_custom`
+    /// to retain the fit and media parameters of its generation.
     pub fn spec(&self) -> crate::Result<crate::ModelSpec> {
-        crate::BundledCatalog::spec(self.base.id.as_str())
+        #[cfg(feature = "snapshot")]
+        if self.base.registry_version().is_some() {
+            return Err(crate::Error::UnknownModel {
+                name: self.id.clone(),
+            });
+        }
+        crate::BundledCatalog::spec(self.base.id())
             .and_then(|spec| spec.with_framing(self.framing))
             .ok_or_else(|| crate::Error::UnknownModel {
                 name: self.id.clone(),
@@ -99,8 +121,8 @@ impl CustomModel {
     }
 
     /// The built-in model that supplies the text and image counts.
-    pub fn base(&self) -> &'static RequestModel {
-        self.base
+    pub fn base(&self) -> RequestModel<'_> {
+        self.base.request_model().expect("validated request base")
     }
 
     /// Checks that no framing value is above [`MAX_FRAMING`](Self::MAX_FRAMING).
@@ -116,8 +138,8 @@ impl CustomModel {
     /// Estimated input tokens of one nonempty user message, as UTF-8 bytes. Invalid sequences are
     /// counted byte by byte.
     pub fn try_estimate_bytes(&self, text: &[u8]) -> Result<usize, EstimateError> {
-        let tokens = self.base.estimator.try_estimate_bytes(text)?;
+        let tokens = self.base().estimator.try_estimate_bytes(text)?;
         let message = FramedItems::default();
-        Ok(self.base.reframe_as(&self.framing, tokens, &message))
+        Ok(self.base().reframe_as(&self.framing, tokens, &message))
     }
 }
