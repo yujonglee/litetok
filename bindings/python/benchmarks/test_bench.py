@@ -32,7 +32,7 @@ def _repeated(sample: str, chars: int) -> str:
     return (sample * repeats)[:chars]
 
 
-_TOKENIZER = stopdividingbyfour.Tokenizer("o200k_base")
+_TOKENIZER = stopdividingbyfour.TextTokenizer("o200k_base")
 _TEXTS = {
     (shape, size): _repeated(sample, size)
     for shape, sample in SHAPES.items()
