@@ -38,11 +38,20 @@ fn corpus() -> Result<dataset::Corpus> {
 impl Reference {
     fn parse(path: &Path, bytes: &[u8], corpus: &dataset::Corpus) -> Result<Self> {
         let reference: Reference = serde_json::from_slice(bytes)?;
+        if reference.corpus_sha256 != corpus.sha256
+            || reference.fixtures_sha256 != sha256_hex(include_bytes!("../data/fixtures.jsonl"))
+        {
+            if matches!(reference.source, LabelSource::RawTextCounts { .. }) {
+                return Err(Error::UnmeasuredCorpus(reference.tokenizer_id));
+            }
+            return Err(Error::Discovery(format!(
+                "stale labels in {}",
+                path.display()
+            )));
+        }
         if path
             .file_stem()
             .is_none_or(|stem| stem != reference.tokenizer_id.as_str())
-            || reference.corpus_sha256 != corpus.sha256
-            || reference.fixtures_sha256 != sha256_hex(include_bytes!("../data/fixtures.jsonl"))
             || reference.counts.len() != corpus.splits().count()
             || corpus.splits().any(|(split, rows)| {
                 reference
@@ -66,9 +75,13 @@ impl Reference {
         let id = entry.id();
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("data/labels/{id}.json"));
         let bytes = fs::read(&path)?;
+        if sha256_hex(&bytes) != entry.source.sha256() {
+            return Err(Error::Discovery(format!(
+                "raw counts digest mismatch for {id}"
+            )));
+        }
         let labels = Self::parse(&path, &bytes, corpus)?;
-        if sha256_hex(&bytes) != entry.source.sha256()
-            || !matches!((&entry.source, &labels.source),
+        if !matches!((&entry.source, &labels.source),
                 (stopdividingbyfour_registry::Source::RawTextCounts { model, .. },
                  LabelSource::RawTextCounts { model: measured }) if model == measured)
             || corpus.splits().any(|(split, rows)| {
@@ -402,6 +415,25 @@ pub fn identify(path: &Path) -> Result<()> {
 mod tests {
     use super::*;
     use stopdividingbyfour_registry::ModelId;
+
+    #[test]
+    fn changed_corpus_skips_pinned_counts_only_in_all_batches() {
+        let mut corpus = corpus().unwrap();
+        corpus.sha256 = "0".repeat(64);
+        let registry = stopdividingbyfour_registry::Registry::read(
+            stopdividingbyfour_registry::Registry::bundled_dir(),
+        )
+        .unwrap();
+        let entry = registry.get("grok-4.7").unwrap();
+        let labels = || Reference::hosted(entry, &corpus);
+        assert!(crate::skip_unmeasured(labels(), true).unwrap().is_none());
+        assert!(matches!(
+            crate::skip_unmeasured(labels(), false),
+            Err(Error::UnmeasuredCorpus(_))
+        ));
+        let corrupt = Err::<(), _>(Error::Discovery("invalid digest".into()));
+        assert!(crate::skip_unmeasured(corrupt, true).is_err());
+    }
 
     #[test]
     fn ambiguous_counts_require_a_matching_choice() {

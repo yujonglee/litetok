@@ -76,7 +76,7 @@ Use non-blank strings for `source`, `domain`, and both parts of each `[kind, tex
 
 File names only organize the documents: the `domain` field is what reports group by. The trainer orders documents by the SHA-256 of their `source` and digests their lines in that order, so moving documents between files changes neither the fit nor the digest. Adding, removing or editing a document changes both.
 
-Nothing pins a trained tokenizer to a corpus. After changing the corpus, run `tokenizer --all` to retrain every registered tokenizer, or `tokenizer NAME` to retrain only some.
+After a corpus or fixture change, `evaluate --all`, `tokenizer --all` and `labels --all` skip hosted raw counts collected for a different snapshot and print the affected IDs. Explicit selections require matching counts. Refresh and pin both Grok label files before rebuilding the docs, then retrain those estimators.
 
 ## Training on another corpus
 

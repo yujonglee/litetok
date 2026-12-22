@@ -184,6 +184,7 @@ fn save_labels(id: TokenizerId<'_>, bytes: &[u8], out: &Path) -> Result<()> {
 
 pub fn generate(targets: Targets, out: &Path) -> Result<()> {
     let catalog = catalog()?;
+    let all = matches!(targets, Targets::AllMeasured);
     let selected = select(&catalog, targets)?;
     let training = Path::new(env!("CARGO_MANIFEST_DIR"));
     let corpus = workspace::load_corpus(training)?;
@@ -196,7 +197,10 @@ pub fn generate(targets: Targets, out: &Path) -> Result<()> {
             let entry = registry
                 .get(id.as_str())
                 .ok_or_else(|| Error::Unregistered(id.to_string()))?;
-            let (_, bytes) = crate::sources::Reference::hosted(entry, &corpus)?;
+            let labels = crate::sources::Reference::hosted(entry, &corpus);
+            let Some((_, bytes)) = crate::skip_unmeasured(labels, all)? else {
+                return Ok(());
+            };
             return save_labels(id, &bytes, out);
         }
         let counter = counter(source, &cache)?;

@@ -65,6 +65,8 @@ pub enum Error {
 
     #[error("source discovery: {0}")]
     Discovery(String),
+    #[error("{0}: hosted raw counts need refreshing for this corpus or fixture set")]
+    UnmeasuredCorpus(String),
     #[error(transparent)]
     Lock(#[from] toml::ser::Error),
 
