@@ -7,6 +7,7 @@ import react from '@astrojs/react';
 import { codeFences } from '@stopdividingbyfour/notebook-markdown/code-fences';
 import { math } from '@stopdividingbyfour/notebook-markdown/math';
 import tailwindcss from '@tailwindcss/vite';
+import { clientParsed } from './plugins/client-parsed.mjs';
 import { corpusSamples } from './plugins/corpus-samples.mjs';
 import { estimatorModels } from './plugins/estimator-models.mjs';
 import { imageRules } from './plugins/image-rules.mjs';
@@ -32,6 +33,7 @@ export default defineConfig({
   },
   session: false,
   integrations: [
+    clientParsed(),
     react(),
     mdx({
       processor: satteri({
@@ -63,6 +65,9 @@ export default defineConfig({
       name: 'Bricolage Grotesque Variable',
       cssVariable: '--font-bricolage-grotesque',
       weights: ['200 800'],
+      // Astro matches regular Arial, but headings are semibold. See `Heading Fallback` in notebook.css.
+      fallbacks: ['Heading Fallback', 'sans-serif'],
+      optimizedFallbacks: false,
       options: { package: '@fontsource-variable/bricolage-grotesque', file: 'opsz.css' },
     },
   ],

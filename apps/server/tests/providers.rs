@@ -37,12 +37,13 @@ async fn openai_responses_shape_counts_text_conversations_instructions_and_tools
     assert_eq!(headers["x-tokenizer"], "o200k_base");
     assert_eq!(headers["x-token-count-mode"], "exact");
     assert_eq!(headers["x-token-count-engine"], "tiktoken");
+    let encoding = tiktoken("o200k_base").unwrap();
+    let text = encoding.encode_ordinary("Tell me a joke.").len();
+    let role = encoding.encode_ordinary("user").len();
+    let framing = 3 + 3;
     assert_eq!(
         body,
-        json!({
-            "object": "response.input_tokens",
-            "input_tokens": tiktoken("o200k_base").unwrap().encode_ordinary("Tell me a joke.").len()
-        })
+        json!({"object": "response.input_tokens", "input_tokens": text + role + framing})
     );
 
     let (status, headers, body) = post_json(
@@ -162,6 +163,83 @@ async fn anthropic_messages_shape_counts_blocks_and_returns_anthropic_errors(
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(body["type"], "error");
     assert_eq!(body["error"]["type"], "invalid_request_error");
+}
+
+#[rstest]
+#[tokio::test]
+async fn one_claude_message_counts_the_same_in_every_shape(server: (Router, TempDir)) {
+    let (app, _dir) = server;
+    let model = "claude-sonnet-5-5";
+    let expected = stopdividingbyfour::request_estimator(model)
+        .unwrap()
+        .estimate("Hello, Claude")
+        .unwrap();
+
+    for content in [
+        json!("Hello, Claude"),
+        json!([{"type": "text", "text": "Hello, Claude"}]),
+    ] {
+        let body = json!({"model": model, "messages": [{"role": "user", "content": content}]});
+        let (_, _, body) = post_json(&app, "/v1/messages/count_tokens", body, &[]).await;
+        assert_eq!(body["input_tokens"], expected);
+    }
+
+    let native = [
+        json!({"model": model, "text": "Hello, Claude"}),
+        json!({"model": model, "messages": [{"role": "user", "content": "Hello, Claude"}]}),
+    ];
+    for body in native {
+        let (_, _, body) = post_json(&app, "/count", body, &[]).await;
+        assert_eq!(body["count"], expected);
+    }
+
+    for (texts, count) in [
+        (json!([]), 0),
+        (json!(["Hello, Claude", "", "Hello, Claude"]), 2 * expected),
+    ] {
+        let (_, _, body) =
+            post_json(&app, "/count", json!({"model": model, "texts": texts}), &[]).await;
+        assert_eq!(body["count"], count);
+    }
+}
+
+#[rstest]
+#[case::exact("exact", "tiktoken")]
+#[case::estimate("estimate", "estimate")]
+#[tokio::test]
+async fn inline_images_are_counted_with_every_engine(
+    server: (Router, TempDir),
+    #[case] mode: &str,
+    #[case] engine: &str,
+) {
+    use stopdividingbyfour::{ImageInput, Model};
+
+    let (app, _dir) = server;
+    let model = "gpt-4o";
+    let text = json!({"type": "input_text", "text": "What is this?"});
+    // The first bytes of a 1x1 PNG, through its dimensions.
+    let image = json!({
+        "type": "input_image",
+        "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ",
+    });
+    let mut counts = Vec::new();
+    for content in [json!([text]), json!([text, image])] {
+        let (status, headers, body) = post_json(
+            &app,
+            "/v1/responses/input_tokens",
+            json!({"model": model, "input": [{"role": "user", "content": content}]}),
+            &[("x-token-count-mode", mode)],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers["x-token-count-engine"], engine);
+        counts.push(body["input_tokens"].as_u64().unwrap() as usize);
+    }
+    let expected = Model::from_id(model)
+        .unwrap()
+        .count_image(ImageInput::new(1, 1).unwrap())
+        .unwrap();
+    assert_eq!(counts[1] - counts[0], expected);
 }
 
 #[rstest]

@@ -2,12 +2,12 @@ use std::{borrow::Cow, sync::Arc};
 
 use axum::{extract::State, response::Response};
 use serde::{Deserialize, Serialize};
-use stopdividingbyfour::Framing;
+use stopdividingbyfour::{ContentPart, Framing, Item, Request};
 
 use crate::{
     api::{
         extract::{NativeFormat, RequestPermit, TimedJson},
-        json_with_metadata, TextBatch,
+        json_with_metadata,
     },
     engines::{resolve_counter, run_count, EngineKind, Mode, ResolvedMode, Selector},
     error::{ApiError, ErrorFormat, FormattedError},
@@ -34,6 +34,39 @@ struct ChatMessage {
     name: Option<String>,
 }
 
+enum Input {
+    Texts(Vec<String>),
+    Messages(Vec<ChatMessage>),
+}
+
+impl Request for Input {
+    fn framing(&self) -> Framing {
+        match self {
+            Self::Texts(_) => Framing::NONE,
+            Self::Messages(_) => Framing::OPENAI,
+        }
+    }
+
+    fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
+        match self {
+            Self::Texts(texts) => {
+                for text in texts {
+                    each(Item::Part(ContentPart::Text(text)));
+                }
+            }
+            Self::Messages(messages) => {
+                for message in messages {
+                    each(Item::Message {
+                        role: &message.role,
+                        name: message.name.as_deref(),
+                    });
+                    each(Item::Part(ContentPart::Text(&message.content)));
+                }
+            }
+        }
+    }
+}
+
 #[derive(Serialize)]
 struct CountResponse {
     tokenizer: String,
@@ -58,28 +91,10 @@ pub async fn handler(
         }
     };
 
-    let batch = match (body.text, body.texts, body.messages) {
-        (Some(text), None, None) => {
-            let mut batch = TextBatch::new();
-            batch.push(text);
-            batch
-        }
-        (None, Some(texts), None) => TextBatch { texts, overhead: 0 },
-        (None, None, Some(messages)) => {
-            let mut batch = TextBatch::new();
-            let mut named = 0;
-            let count = messages.len();
-            for message in messages {
-                batch.push(message.role);
-                batch.push(message.content);
-                if let Some(name) = message.name {
-                    named += 1;
-                    batch.push(name);
-                }
-            }
-            batch.add_chat_framing(Framing::OPENAI, count, named);
-            batch
-        }
+    let input = match (body.text, body.texts, body.messages) {
+        (Some(text), None, None) => Input::Texts(vec![text]),
+        (None, Some(texts), None) => Input::Texts(texts),
+        (None, None, Some(messages)) => Input::Messages(messages),
         _ => {
             return Err(ApiError::InvalidRequest(Cow::Borrowed(
                 "provide exactly one of text, texts, or messages",
@@ -91,7 +106,7 @@ pub async fn handler(
     let (tokenizer, counter) = resolve_counter(&app.catalog, &app.hf_cache, selector, body.mode)
         .await
         .map_err(|err| err.format(ErrorFormat::Native))?;
-    let result = run_count(tokenizer, counter, batch, permit)
+    let result = run_count(tokenizer, counter, input, permit)
         .await
         .map_err(|err| err.format(ErrorFormat::Native))?;
 

@@ -90,11 +90,12 @@ mod tests {
         let mut model_count = 0;
         for (model, expected) in bundled_model_catalog.models() {
             let id = ModelId::new(model).unwrap();
-            assert_eq!(
-                ModelResolver::<Text>::resolve(&BundledCatalog, id),
-                Some(expected),
-                "model {model}"
-            );
+            let bundled = ModelResolver::<Text>::resolve(&BundledCatalog, id);
+            if TextTokenizer::from_id(expected).is_ok() {
+                assert_eq!(bundled, Some(expected), "model {model}");
+            } else {
+                assert!(bundled.is_none_or(|id| id == expected), "model {model}");
+            }
             assert_eq!(
                 bundled_model_catalog.resolve(id),
                 Some(expected),
@@ -108,11 +109,13 @@ mod tests {
         for (prefix, _) in bundled_model_catalog.prefixes() {
             let probe = format!("{prefix}stopdividingbyfour-probe-suffix");
             let id = ModelId::new(&probe).unwrap();
-            assert_eq!(
-                ModelResolver::<Text>::resolve(&BundledCatalog, id),
-                bundled_model_catalog.resolve(id),
-                "prefix {prefix}"
-            );
+            let expected = bundled_model_catalog.resolve(id).unwrap();
+            let bundled = ModelResolver::<Text>::resolve(&BundledCatalog, id);
+            if TextTokenizer::from_id(expected).is_ok() {
+                assert_eq!(bundled, Some(expected), "prefix {prefix}");
+            } else {
+                assert!(bundled.is_none_or(|id| id == expected), "prefix {prefix}");
+            }
             prefix_count += 1;
         }
         assert!(prefix_count > 0);
@@ -278,9 +281,8 @@ mod tests {
             let err = TextTokenizer::from_model("gpt-4o").unwrap_err();
             assert_eq!(
                 err,
-                Error::UnsupportedTokenizer {
-                    model: "gpt-4o".into(),
-                    tokenizer: "o200k_base".into(),
+                Error::UnknownModel {
+                    name: "gpt-4o".into(),
                 }
             );
         }
@@ -289,15 +291,20 @@ mod tests {
     #[rstest]
     #[case::unknown("no-such-model-xyz")]
     #[case::invalid("bad model")]
+    #[case::without_a_compiled_tokenizer("Qwen/Qwen3-8B")]
     fn from_model_reports_unknown(#[case] model: &str) {
         let err = TextTokenizer::from_model(model).unwrap_err();
         assert_eq!(err, Error::UnknownModel { name: model.into() });
         assert_eq!(err.name(), model);
     }
 
+    #[cfg(all(
+        feature = "estimate",
+        any(feature = "all-tokenizers", feature = "claude-4.7-5.x")
+    ))]
     #[rstest]
     #[case::claude("claude-sonnet-5-5", "claude-4.7-5.x")]
-    #[case::qwen("Qwen/Qwen3-8B", "qwen3")]
+    #[case::unmeasured_claude("claude-opus-5-5", "claude-4.7-5.x")]
     fn from_model_reports_unsupported(#[case] model: &str, #[case] tokenizer: &str) {
         let err = TextTokenizer::from_model(model).unwrap_err();
         assert_eq!(

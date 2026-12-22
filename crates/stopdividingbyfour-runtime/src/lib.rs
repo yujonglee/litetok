@@ -17,11 +17,11 @@ pub use stopdividingbyfour_core::{
     image_dimensions, sniff_step, ImageDimensions, ImageFormat, SniffError, SniffStep, SNIFF_WINDOW,
 };
 #[cfg(feature = "estimate")]
-pub use stopdividingbyfour_core::{EstimateError, SingleUserEstimator};
+pub use stopdividingbyfour_core::{EstimateError, JointEstimate, SingleUserEstimator};
 pub use stopdividingbyfour_registry::{
-    Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Image, ImageFormula,
-    ImageSpecId, Modality, ModelId, ModelResolver, PatchLimits, SmallSide, Text, TokenizerFamily,
-    TokenizerId,
+    Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Framing, Image,
+    ImageFormula, ImageSpecId, Modality, ModelId, ModelResolver, PatchLimits, SmallSide, Text,
+    TokenizerFamily, TokenizerId, ToolFraming,
 };
 
 // Compatibility for callers of the original low-level estimator API.
@@ -32,6 +32,8 @@ pub use stopdividingbyfour_core::{features, Spec, FEATURE_COUNT};
 pub mod binding;
 mod catalog;
 mod countable;
+#[cfg(feature = "estimate")]
+mod custom;
 mod error;
 #[cfg(feature = "exact")]
 mod exact;
@@ -48,12 +50,20 @@ mod model {
 pub use catalog::BundledCatalog;
 #[cfg(feature = "exact")]
 pub use countable::Exact;
-pub use countable::{ContentPart, Countable, Framing, Message, Messages, TokenCounter};
+pub use countable::{
+    ContentPart, Countable, Flattened, FramedItems, Item, Message, Messages, Request, TokenCounter,
+    ToolChoice,
+};
+#[cfg(feature = "estimate")]
+pub use custom::{CustomModel, CustomModelError};
 pub use error::{Error, Result};
 pub use media::{AudioCounter, ImageCounter};
 pub use model_handle::{Model, TokenBreakdown};
 #[cfg(feature = "estimate")]
-pub use request::{request_estimator, request_estimators};
+pub use request::{
+    request_estimator, request_estimators, request_model, request_models, RequestEstimate,
+    RequestModel,
+};
 #[cfg(feature = "estimate")]
 pub use tokenizer::PrefixEstimate;
 pub use tokenizer::TextTokenizer;

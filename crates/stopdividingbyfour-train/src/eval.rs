@@ -159,6 +159,20 @@ impl Metrics {
     pub fn mape(&self) -> f64 {
         self.all.mape
     }
+
+    /// Prints the error of each group, worst first.
+    pub fn print_groups(&self) {
+        let mut groups: Vec<_> = self.domains.iter().collect();
+        groups.sort_by(|(_, a), (_, b)| b.mape.total_cmp(&a.mape));
+        for (name, group) in groups {
+            eprintln!(
+                "  {name:<16} MAPE {:>6.2}%  bias {:>+7.2} tokens  n {}",
+                100.0 * group.mape,
+                group.bias_tokens,
+                group.n
+            );
+        }
+    }
 }
 
 impl Evaluation {
@@ -197,6 +211,7 @@ impl Evaluation {
             100.0 * self.baseline.all.mape,
             if self.passed() { "pass" } else { "FAIL" }
         );
+        self.test.print_groups();
     }
 }
 

@@ -4,11 +4,15 @@ import module from './stopdividingbyfour.wasm'
 
 export const {
   AudioCounter,
+  Estimator,
   ImageCounter,
   Model,
   PrefixEstimate,
   TextTokenizer,
   audioSpecs,
+  estimateChatCompletions,
+  estimateMessages,
+  estimateResponses,
   estimateSingleUser,
   imageDimensions,
   imageSpecs,

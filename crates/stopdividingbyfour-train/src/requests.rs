@@ -7,7 +7,7 @@ use stopdividingbyfour_core::{features, SingleUserEstimator, FEATURE_COUNT};
 use stopdividingbyfour_registry::{Entry, Source, TokenizerFamily};
 
 use crate::{
-    dataset::{sha256_hex, Corpus},
+    dataset::{sha256_hex, Corpus, Row},
     error::{Error, Result},
     eval::{metrics, passes_mape_gate, GateReport, Metrics, MAX_TEST_MAPE},
     fit,
@@ -27,7 +27,10 @@ pub struct RequestReport<'a> {
     pub gate: GateReport,
 }
 
-pub fn train<'a>(entry: &'a Entry, pin: &str, corpus: &'a Corpus) -> Result<TargetOutcome<'a>> {
+type Labeled<'a> = BTreeMap<&'static str, Vec<(&'a Row, usize)>>;
+
+/// The corpus rows that have a recorded request count. The others are skipped.
+fn label<'a>(entry: &Entry, pin: &str, corpus: &'a Corpus) -> Result<Labeled<'a>> {
     let id = entry.id();
     let path = entry.counts_path();
     let bytes = match std::fs::read(&path) {
@@ -65,6 +68,36 @@ pub fn train<'a>(entry: &'a Entry, pin: &str, corpus: &'a Corpus) -> Result<Targ
     {
         return Err(Error::RequestCoverage { id: id.to_string() });
     }
+    Ok(splits)
+}
+
+fn score(spec: &SingleUserEstimator<'_>, rows: &[(&Row, usize)]) -> Metrics {
+    metrics(
+        rows.iter()
+            .map(|&(row, n)| (row, n, spec.estimate(&row.text).unwrap())),
+    )
+}
+
+/// Scores installed weights on the labeled test rows.
+pub fn evaluate(
+    entry: &Entry,
+    pin: &str,
+    corpus: &Corpus,
+    weights: [f32; FEATURE_COUNT],
+) -> Result<Metrics> {
+    let spec = SingleUserEstimator {
+        id: entry
+            .request_model()
+            .expect("SingleUserCounts entry has a request model"),
+        family: entry.family,
+        weights,
+    };
+    Ok(score(&spec, &label(entry, pin, corpus)?["test"]))
+}
+
+pub fn train<'a>(entry: &'a Entry, pin: &str, corpus: &'a Corpus) -> Result<TargetOutcome<'a>> {
+    let id = entry.id();
+    let splits = label(entry, pin, corpus)?;
     let train = &splits["train"];
     let mut xs = Array2::zeros((train.len(), FEATURE_COUNT));
     for (mut x, (row, _)) in xs.rows_mut().into_iter().zip(train) {
@@ -82,13 +115,7 @@ pub fn train<'a>(entry: &'a Entry, pin: &str, corpus: &'a Corpus) -> Result<Targ
         family: entry.family,
         weights: std::array::from_fn(|i| coeffs[i] as f32),
     };
-    let evaluate = |split: &str| {
-        metrics(
-            splits[split]
-                .iter()
-                .map(|&(row, n)| (row, n, spec.estimate(&row.text).unwrap())),
-        )
-    };
+    let evaluate = |split: &str| score(&spec, &splits[split]);
     let test = evaluate("test");
     let passed = passes_mape_gate(test.mape());
     eprintln!(
@@ -96,6 +123,7 @@ pub fn train<'a>(entry: &'a Entry, pin: &str, corpus: &'a Corpus) -> Result<Targ
         test.mape() * 100.0,
         if passed { "pass" } else { "FAIL" }
     );
+    test.print_groups();
     if !passed {
         return Ok(TargetOutcome::FailedGate);
     }

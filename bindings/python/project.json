@@ -13,7 +13,13 @@
       "cache": false,
       "dependsOn": ["build"],
       "inputs": ["default", "^production", "rust", "pythonRuntime"],
-      "command": "python -I -X faulthandler bindings/python/test_estimates.py"
+      "command": "python -m pip install --quiet --disable-pip-version-check --group bindings/python/pyproject.toml:test && python -I -m pytest bindings/python/test_estimates.py"
+    },
+    "typecheck": {
+      "cache": false,
+      "dependsOn": ["build"],
+      "inputs": ["default", "^production", "rust", "pythonRuntime"],
+      "command": "python -m pip install --quiet --disable-pip-version-check --group bindings/python/pyproject.toml:typecheck && python -m mypy.stubtest stopdividingbyfour --allowlist bindings/python/stubtest-allowlist.txt"
     },
     "bench": {
       "cache": false,

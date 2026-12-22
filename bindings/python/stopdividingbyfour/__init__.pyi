@@ -1,4 +1,31 @@
-from typing import Literal, final
+from collections.abc import Mapping, Sequence
+from typing import Any, Literal, TypedDict, final
+
+__all__ = [
+    "AudioCounter",
+    "CustomModel",
+    "Estimator",
+    "Framing",
+    "ImageCounter",
+    "ImageDetail",
+    "ImageDimensions",
+    "ImageFormat",
+    "Model",
+    "PrefixEstimate",
+    "RequestEstimate",
+    "TextTokenizer",
+    "TokenBreakdown",
+    "ToolFraming",
+    "audio_specs",
+    "estimate_chat_completions",
+    "estimate_messages",
+    "estimate_responses",
+    "estimate_single_user",
+    "image_dimensions",
+    "image_specs",
+    "request_models",
+    "tokenizers",
+]
 
 ImageDetail = Literal["auto", "low", "high"]
 ImageFormat = Literal["png", "jpeg", "webp", "gif"]
@@ -38,6 +65,65 @@ class TokenBreakdown:
     def overhead(self) -> int: ...
     @property
     def total(self) -> int: ...
+
+@final
+class RequestEstimate:
+    @property
+    def text(self) -> int: ...
+    @property
+    def image(self) -> int: ...
+    @property
+    def audio(self) -> int: ...
+    @property
+    def overhead(self) -> int: ...
+    @property
+    def total(self) -> int: ...
+    @property
+    def calibrated(self) -> bool: ...
+
+class ToolFraming(TypedDict, total=False):
+    present: int
+    present_serial: int
+    choice_any: int
+    choice_tool: int
+    single_call: int
+    parallel_turn: int
+    parallel_call: int
+    per_input: int
+
+class Framing(TypedDict, total=False):
+    per_message: int
+    per_name: int
+    reply: int
+    system: int
+    tools: ToolFraming
+
+class _CustomModelId(TypedDict):
+    id: str
+
+class CustomModel(_CustomModelId, total=False):
+    base: str
+    framing: Framing
+
+@final
+class Estimator:
+    def __new__(cls, *, models: Sequence[CustomModel] | None = None) -> Estimator: ...
+    @staticmethod
+    def fetch(
+        *,
+        models: Sequence[CustomModel] | None = None,
+        version: int | None = None,
+        url: str = "https://registry.stopdividingbyfour.com/v1",
+        timeout: float = 3.0,
+    ) -> Estimator: ...
+    @property
+    def registry_version(self) -> int | None: ...
+    @property
+    def registry_error(self) -> str | None: ...
+    def estimate_messages(self, body: Mapping[str, Any]) -> RequestEstimate: ...
+    def estimate_chat_completions(self, body: Mapping[str, Any]) -> RequestEstimate: ...
+    def estimate_responses(self, body: Mapping[str, Any]) -> RequestEstimate: ...
+    def estimate_single_user(self, model: str, text: str) -> int: ...
 
 @final
 class ImageCounter:
@@ -90,5 +176,8 @@ def image_specs() -> list[str]: ...
 def audio_specs() -> list[str]: ...
 def image_dimensions(data: bytes) -> ImageDimensions: ...
 
+def estimate_messages(body: Mapping[str, Any]) -> RequestEstimate: ...
+def estimate_chat_completions(body: Mapping[str, Any]) -> RequestEstimate: ...
+def estimate_responses(body: Mapping[str, Any]) -> RequestEstimate: ...
 def estimate_single_user(model: str, text: str) -> int: ...
 def request_models() -> list[str]: ...

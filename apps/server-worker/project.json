@@ -21,7 +21,7 @@
       "outputs": ["{projectRoot}/.cloudflare/output"]
     },
     "typecheck": {
-      "dependsOn": ["cf-types"],
+      "dependsOn": ["^typecheck", "cf-types"],
       "inputs": ["default", "^production", "jsRuntime", { "externalDependencies": ["typescript"] }, { "dependentTasksOutputFiles": "**/*" }]
     },
     "dev": {

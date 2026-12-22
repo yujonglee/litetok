@@ -3,9 +3,11 @@ pub mod hf;
 pub mod tiktoken;
 
 use serde::{Deserialize, Serialize};
-use stopdividingbyfour::{Countable, TextTokenizer};
+use stopdividingbyfour::{
+    providers::{Error as ProviderError, ProviderRequest},
+    ContentPart, Countable, Flattened, Item, Model, Request, TextTokenizer,
+};
 use stopdividingbyfour_registry::{LabelSource, ModelCatalog, ModelId};
-use stopdividingbyfour_tokenizers::hf::Error as HfError;
 use strum::{EnumString, IntoStaticStr};
 use tokio::{sync::OwnedSemaphorePermit, task::spawn_blocking};
 
@@ -14,7 +16,7 @@ use self::{
     hf::{HfCache, HfCounter, HfPin},
     tiktoken::TiktokenCounter,
 };
-use crate::error::ApiError;
+use crate::{error::ApiError, App};
 
 const INLINE_ESTIMATE_BYTES: usize = 64 * 1024;
 
@@ -75,11 +77,14 @@ impl Counter {
         }
     }
 
-    pub fn count(&self, input: &(impl Countable + ?Sized)) -> Result<usize, HfError> {
+    /// Text and framing tokens.
+    pub fn count(&self, input: &impl Request) -> Result<usize, ApiError> {
         match self {
-            Self::Estimate(counter) => Ok(counter.count(input)),
-            Self::Tiktoken(counter) => Ok(counter.count(input)),
-            Self::HuggingFace(counter) => counter.count(input),
+            Self::Estimate(counter) => counter.count(input),
+            Self::Tiktoken(counter) => Ok(counter.count(&Flattened(input))),
+            Self::HuggingFace(counter) => counter
+                .count(&Flattened(input))
+                .map_err(|_| ApiError::Internal),
         }
     }
 }
@@ -176,6 +181,48 @@ fn exact_from_sources(sources: &[LabelSource]) -> Option<ExactSource<'_>> {
     HfPin::from_sources(sources).map(ExactSource::HuggingFace)
 }
 
+/// Counts a provider body, including its images, with the model it names.
+pub async fn count_provider_request<B>(
+    app: &App,
+    body: B,
+    mode: Mode,
+    permit: OwnedSemaphorePermit,
+) -> Result<CountResult, ApiError>
+where
+    B: TryInto<ProviderRequest, Error = ProviderError>,
+{
+    let request = body.try_into().map_err(|err| match err {
+        ProviderError::Unsupported { .. } => ApiError::UnsupportedContent(err.to_string().into()),
+        _ => ApiError::Internal,
+    })?;
+    let selector = Selector::Model(request.model());
+    let (tokenizer, counter) = resolve_counter(&app.catalog, &app.hf_cache, selector, mode).await?;
+    let images = image_tokens(&request)?;
+    let mut result = run_count(tokenizer, counter, request, permit).await?;
+    result.count += images;
+    Ok(result)
+}
+
+fn image_tokens(request: &ProviderRequest) -> Result<usize, ApiError> {
+    let mut images = Vec::new();
+    request.visit(&mut |item| {
+        if let Item::Part(ContentPart::Image(image)) = item {
+            images.push(image);
+        }
+    });
+    if images.is_empty() {
+        return Ok(0);
+    }
+    Model::from_id(request.model())
+        .and_then(|model| {
+            images
+                .into_iter()
+                .map(|image| model.count_image(image))
+                .sum()
+        })
+        .map_err(|_| ApiError::UnsupportedContent("images cannot be counted for this model".into()))
+}
+
 pub async fn run_count<I>(
     tokenizer: String,
     counter: Counter,
@@ -183,13 +230,13 @@ pub async fn run_count<I>(
     permit: OwnedSemaphorePermit,
 ) -> Result<CountResult, ApiError>
 where
-    I: Countable + Send + 'static,
+    I: Request + Send + 'static,
 {
     let mode = counter.resolved_mode();
     let engine = counter.engine();
 
     if matches!(counter, Counter::Estimate(_)) && text_bytes(&input) <= INLINE_ESTIMATE_BYTES {
-        let count = counter.count(&input).map_err(|_| ApiError::Internal)?;
+        let count = counter.count(&input)?;
         drop(permit);
         return Ok(CountResult {
             tokenizer,
@@ -201,7 +248,7 @@ where
 
     let count = spawn_blocking(move || {
         let _permit = permit;
-        counter.count(&input).map_err(|_| ApiError::Internal)
+        counter.count(&input)
     })
     .await
     .map_err(|_| ApiError::Internal)??;
@@ -214,8 +261,8 @@ where
     })
 }
 
-fn text_bytes(input: &impl Countable) -> usize {
+fn text_bytes(input: &impl Request) -> usize {
     let mut bytes = 0;
-    input.texts(&mut |text| bytes += text.len());
+    Flattened(input).texts(&mut |text| bytes += text.len());
     bytes
 }

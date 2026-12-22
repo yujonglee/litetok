@@ -1,0 +1,34 @@
+[package]
+name = "stopdividingbyfour-providers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Internal provider request bodies. Depend on `stopdividingbyfour` with the `providers` feature instead."
+keywords = ["tokenizer", "tokens", "llm", "openai", "anthropic"]
+categories = ["text-processing"]
+
+[package.metadata.nx]
+scope = "scope:core"
+type = "type:core"
+runtime = "runtime:std"
+
+[features]
+# `Registry::fetch`: downloads the current registry.
+fetch = ["dep:ureq"]
+
+[dependencies]
+base64.workspace = true
+serde.workspace = true
+# preserve_order: tools and tool inputs count as the text the caller sends.
+# float_roundtrip: their numbers are read exactly as JavaScript reads them.
+serde_json = { workspace = true, features = ["float_roundtrip", "preserve_order"] }
+stopdividingbyfour-runtime = { workspace = true, features = ["std", "estimate", "sniff"] }
+thiserror = { workspace = true, features = ["std"] }
+ureq = { workspace = true, optional = true }
+
+[dev-dependencies]
+rstest.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+stopdividingbyfour-runtime = { workspace = true, features = ["all-tokenizers"] }

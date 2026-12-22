@@ -20,7 +20,7 @@ curl -H 'Content-Type: application/json' \
 
 ### `POST /v1/responses/input_tokens` (OpenAI Responses shape)
 
-Accepts `model`, `input` (string or message/function-call items), `instructions`, and `tools`. Returns `{"object":"response.input_tokens","input_tokens":N}` with `X-Tokenizer`, `X-Token-Count-Mode`, and `X-Token-Count-Engine` response headers.
+Accepts a `POST /v1/responses` body: `input` (string or items), `instructions`, and `tools`. A string `input` counts as one user message, framing included. Returns `{"object":"response.input_tokens","input_tokens":N}` with `X-Tokenizer`, `X-Token-Count-Mode`, and `X-Token-Count-Engine` response headers.
 
 ```sh
 curl -H 'Content-Type: application/json' \
@@ -30,7 +30,7 @@ curl -H 'Content-Type: application/json' \
 
 ### `POST /v1/messages/count_tokens` (Anthropic Messages shape)
 
-Accepts `model`, `system` (string or text blocks), `messages` (text, thinking, `tool_use`, `tool_result`), and `tools`. Returns `{"input_tokens":N}` with the same metadata headers and Anthropic-formatted error responses.
+Accepts a `POST /v1/messages` body: `system`, `messages` (text, thinking, images, `tool_use`, `tool_result`), and `tools`. Claude counts are calibrated on one user text message and approximate for anything more. Returns `{"input_tokens":N}` with the same metadata headers and Anthropic-formatted error responses.
 
 ```sh
 curl -H 'Content-Type: application/json' \
@@ -38,7 +38,7 @@ curl -H 'Content-Type: application/json' \
   http://127.0.0.1:3000/v1/messages/count_tokens
 ```
 
-Both provider endpoints default to `auto` mode (exact via `tiktoken` or Hugging Face when available, falling back to the `stopdividingbyfour` estimator for closed models like Claude). Override per request with `?mode=exact|estimate|auto` or the `X-Token-Count-Mode` header. Image, file, and PDF blocks return `422`.
+Both provider endpoints default to `auto` mode (exact via `tiktoken` or Hugging Face when available, falling back to the `stopdividingbyfour` estimator for closed models like Claude). Override per request with `?mode=exact|estimate|auto` or the `X-Token-Count-Mode` header. Images sent as base64 are counted. Image URLs, files, audio, PDFs, and stored conversations return `422` with the place in the body.
 
 ### `GET /healthz`
 
@@ -84,7 +84,7 @@ mise exec -- pnpm nx run @stopdividingbyfour/server-worker:dev
 mise exec -- pnpm nx run @stopdividingbyfour/server-worker:deploy
 ```
 
-[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker.
+[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker. It uploads the `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` Actions secrets, and the Worker passes them to the container, which turns on the passthrough routes. A running container picks up a changed key the next time it starts.
 
 While the container starts, HTTP requests wait up to 25 seconds and then get a `503` with `Retry-After`. The startup continues for the next request. A container that is still unhealthy after 60 seconds is stopped, and the next request starts a new one. The Worker logs each startup with its duration and image, and each failure with its reason.
 

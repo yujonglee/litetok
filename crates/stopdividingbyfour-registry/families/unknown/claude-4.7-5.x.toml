@@ -1,21 +1,147 @@
 evidence = "documented"
 note = "Only claude-sonnet-5-5 supplied the single-user-message labels for the shipped estimator."
 
+# `framing` is from /v1/messages/count_tokens on 22 December 2026, measured with one-token texts.
+# The endpoint returns only totals, so each value is a difference between two requests.
+
+# Only claude-haiku-5-5 accepts a forced tool choice.
 [[mapping]]
 reference = "https://platform.claude.com/docs/en/about-claude/pricing"
 models = [
-    "claude-fable-5",
     "claude-fable-5-1",
     "claude-fable-5-2",
     "claude-haiku-5-5",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+]
+
+[mapping.framing]
+per_message = 2
+per_name = 0
+reply = 6
+system = 1
+
+[mapping.framing.tools]
+present = 286
+present_serial = 286
+choice_any = 120
+choice_tool = 122
+single_call = 24
+parallel_turn = 7
+parallel_call = 42
+per_input = 15
+
+# Not measured: the API key had no access. The values are those of claude-sonnet-5-5.
+[[mapping]]
+reference = "https://platform.claude.com/docs/en/about-claude/pricing"
+models = [
     "claude-mythos-5",
     "claude-mythos-5-1",
     "claude-mythos-5-2",
     "claude-mythos-preview",
-    "claude-opus-4-7",
-    "claude-opus-4-8",
-    "claude-opus-5",
-    "claude-opus-5-5",
-    "claude-sonnet-5",
-    "claude-sonnet-5-5",
 ]
+
+[mapping.framing]
+per_message = 2
+per_name = 0
+reply = 6
+system = 1
+
+[mapping.framing.tools]
+present = 286
+present_serial = 286
+choice_any = 120
+choice_tool = 122
+single_call = 24
+parallel_turn = 7
+parallel_call = 42
+per_input = 15
+
+[[mapping]]
+reference = "https://platform.claude.com/docs/en/about-claude/pricing"
+models = [
+    "claude-fable-5",
+    "claude-opus-4-8",
+]
+
+[mapping.framing]
+per_message = 2
+per_name = 0
+reply = 4
+system = 1
+
+[mapping.framing.tools]
+present = 290
+present_serial = 290
+choice_any = 120
+choice_tool = 122
+single_call = 24
+parallel_turn = 7
+parallel_call = 42
+per_input = 15
+
+[[mapping]]
+reference = "https://platform.claude.com/docs/en/about-claude/pricing"
+models = [
+    "claude-opus-5",
+]
+
+[mapping.framing]
+per_message = 2
+per_name = 0
+reply = 4
+system = 1
+
+[mapping.framing.tools]
+present = 286
+present_serial = 286
+choice_any = 120
+choice_tool = 122
+single_call = 24
+parallel_turn = 7
+parallel_call = 42
+per_input = 15
+
+[[mapping]]
+reference = "https://platform.claude.com/docs/en/about-claude/pricing"
+models = [
+    "claude-sonnet-5",
+]
+
+[mapping.framing]
+per_message = 2
+per_name = 0
+reply = 4
+system = 1
+
+[mapping.framing.tools]
+present = 354
+present_serial = 354
+choice_any = 120
+choice_tool = 122
+single_call = 24
+parallel_turn = 7
+parallel_call = 42
+per_input = 15
+
+[[mapping]]
+reference = "https://platform.claude.com/docs/en/about-claude/pricing"
+models = [
+    "claude-opus-4-7",
+]
+
+[mapping.framing]
+per_message = 5
+per_name = 0
+reply = 6
+system = 1
+
+[mapping.framing.tools]
+present = 675
+present_serial = 404
+choice_any = 129
+choice_tool = 131
+single_call = 42
+parallel_turn = 25
+parallel_call = 42
+per_input = 15

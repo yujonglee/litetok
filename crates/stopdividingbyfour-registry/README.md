@@ -6,7 +6,7 @@ The `stopdividingbyfour-registry` crate owns `ModelId`, `TokenizerId`, `Estimato
 `Tokenizer::from_name`, so adding a tokenizer never edits a shared list and two additions
 cannot conflict. The crate’s `catalog` feature exposes the validated entries and their source types to the runtime build script and trainer. Training can discover a new entry before its model exists.
 
-Raw-text entries use tokenizer names. Single-user-message entries live in the tokenizer family’s directory. Their `source.model` identifies the provider model used to collect the counts and select the estimator in Rust or Python. For example, `claude-4.7-5.x` covers the vocabulary family introduced with Opus 4.7. Its request estimator is calibrated for `claude-sonnet-5-5`.
+Raw-text entries use tokenizer names. Single-user-message entries live in the tokenizer family’s directory. Their `source.model` identifies the provider model used to collect the counts and select the estimator in Rust or Python. For example, `claude-4.7-5.x` covers the vocabulary family introduced with Opus 4.7. Its request estimator is calibrated for `claude-sonnet-5-5`. The other models in the family use the same weights and report `calibrated: false`. The fixed tokens each model adds around messages, a system prompt and tools are under `[mapping.framing]` in the [family file](families/unknown/claude-4.7-5.x.toml).
 
 A tiktoken encoding:
 

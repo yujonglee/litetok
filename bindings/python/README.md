@@ -10,7 +10,67 @@ tokenizer.count_estimate("Hello, world!")  # fast, approximate
 stopdividingbyfour.tokenizers()  # every supported name
 ```
 
+Pass the exact body of an OpenAI or Anthropic request to estimate all of it, including base64 images and tools:
+
+```python
+estimate = stopdividingbyfour.estimate_messages(body)    # POST /v1/messages
+stopdividingbyfour.estimate_chat_completions(body)       # POST /v1/chat/completions
+stopdividingbyfour.estimate_responses(body)              # POST /v1/responses
+
+estimate.total       # also .text, .image, .audio and .overhead
+estimate.calibrated  # False when the estimator was not measured on this model and shape of request
+```
+
+The model comes from the body. Content whose tokens cannot be known from the body, such as an image URL, raises a `ValueError` naming its place.
+
 Use `stopdividingbyfour.request_models()` to list provider models. For a single nonempty Claude user message with default settings, call `stopdividingbyfour.estimate_single_user("claude-sonnet-5-5", "Summarize this paragraph.")`. The result includes message overhead.
+
+### Custom models
+
+To use a model that is not built in, or to correct one that is, make an estimator with your own values. The numbers here are made up:
+
+```python
+estimator = stopdividingbyfour.Estimator(
+    models=[{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"reply": 7, "tools": {"present": 310}}}]
+)
+estimator.estimate_messages({**body, "model": "claude-next"})
+```
+
+`base` is a model in `request_models()`. It supplies the text and image counts, and every `framing` value you leave out. Leave `base` out to correct a built-in model, such as `claude-mythos-5`. The estimator has the same estimate functions as the package, and its models do not affect anything outside it. `calibrated` is always `False` for a custom model. Each value is an integer from 0 to 65535:
+
+| Field | Tokens added |
+|---|---|
+| `per_message` | for every message |
+| `per_name` | for every message with a name |
+| `reply` | once per request |
+| `system` | once, when there is a system prompt |
+| `tools.present` | once, when the request has tools |
+| `tools.present_serial` | in place of `present`, when `tool_choice` is `auto` with parallel calls turned off |
+| `tools.choice_any`, `tools.choice_tool` | on top of `present`, when `tool_choice` is `any` or names a tool |
+| `tools.single_call` | for every message with one tool call |
+| `tools.parallel_turn`, `tools.parallel_call` | for every message with several tool calls, and for each of those calls |
+| `tools.per_input` | for every top-level input of a tool call |
+
+To measure a Claude model you have access to, send pairs of requests that differ in one thing to Anthropic's `/v1/messages/count_tokens`, and use the difference in `input_tokens`. For example, adding one tool gives `tools.present` plus the tokens of the tool itself, so subtract the `text` we estimate for it. A second one-word message gives `per_message` plus the tokens of the word. For `reply`, take `per_message` and the text from the total of a request with one message.
+
+### Current model data
+
+A release has the model data of its day. `Estimator.fetch` downloads the newest data, so fixes and new models arrive without an upgrade:
+
+```python
+estimator = stopdividingbyfour.Estimator.fetch(models=[])
+estimator.registry_version  # None if the download failed
+```
+
+- Your own models take precedence over fetched ones, and fetched ones over built-in ones. A `base` can also be a fetched model.
+- `registry_version` is the version of the data. Pass it as `version` to keep the counts the same. That file never changes, and `fetch` raises if it cannot be downloaded.
+- Without a `version`, a failed download leaves the built-in data in use, and `registry_error` says why. The default timeout is 3 seconds.
+- Models that need a later release are left out.
+- Pass `url` to use a copy you serve yourself.
+
+Nothing else in the package uses the network. Fetched data covers model IDs and `framing`. Text weights and image rules still need a release.
+
+## Growing conversations
 
 For a growing conversation, `tokenizer.prefix()` returns a checkpoint with `append(text)`, `estimate()` and `fork()`.
 

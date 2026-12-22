@@ -81,7 +81,7 @@ impl TextTokenizer {
 #[napi]
 impl TextTokenizer {
     /// Estimated token count for text, without special tokens.
-    #[napi(ts_args_type = "text: Uint8Array")]
+    #[napi(ts_args_type = "text: Utf8Text")]
     pub fn count_estimate(&self, text: &[u8], len: Option<u32>) -> napi::Result<u32> {
         let slice = slice_bytes(text, len)?;
         js(binding::count_estimate(self.inner, slice)).map(count)
@@ -104,13 +104,13 @@ impl TextTokenizer {
     }
 
     /// Token IDs for text. Special-token strings are encoded as plain text.
-    #[napi]
+    #[napi(ts_args_type = "text: Utf8Text")]
     pub fn encode(&self, text: &[u8]) -> napi::Result<napi::bindgen_prelude::Uint32Array> {
         js(binding::encode(self.inner, text)).map(Into::into)
     }
 
     /// Exact token count for text: the length of encode(text).
-    #[napi]
+    #[napi(ts_args_type = "text: Utf8Text")]
     pub fn count_exact(&self, text: &[u8]) -> napi::Result<u32> {
         js(binding::count_exact(self.inner, text)).map(count)
     }

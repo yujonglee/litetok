@@ -1,80 +1,24 @@
 @import "@stopdividingbyfour/ui/globals.css";
 @import "@stopdividingbyfour/notebook-react/styles.css";
-@import "katex/dist/katex.min.css";
+@import "./math.css";
+@import "./logo.css";
+@import "./view-transitions.css";
 
 @source "../";
+
+/* Sized so the page title wraps the same before and after Bricolage Grotesque loads. */
+@font-face {
+  font-family: "Heading Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  font-weight: 200 800;
+  size-adjust: 97%;
+  ascent-override: 95.9%;
+  descent-override: 27.8%;
+  line-gap-override: 0%;
+}
 
 @theme inline {
   --font-sans: var(--font-geist);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-bricolage-grotesque);
-}
-
-@layer components {
-  [data-slot="cell-prose"] .katex {
-    font-size: 1.04em;
-    color: var(--foreground);
-  }
-
-  [data-slot="cell-prose"] .katex-display {
-    margin: 0.9rem 0;
-    padding: 0.85rem 1rem;
-    overflow-x: auto;
-    overflow-y: hidden;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    background: var(--card);
-  }
-
-  [data-slot="cell-prose"] .katex-display > .katex {
-    font-size: 1.05em;
-  }
-
-  [data-slot="notebook-header"] {
-    view-transition-name: notebook-header;
-  }
-
-  [data-slot="notebook-cta"] {
-    view-transition-name: notebook-cta;
-  }
-
-  [data-slot="notebook-body"] {
-    view-transition-name: notebook-body;
-  }
-
-  [data-slot="notebook-content"] {
-    view-transition-name: notebook-content;
-  }
-}
-
-::view-transition-group(notebook-header),
-::view-transition-group(notebook-body),
-::view-transition-group(notebook-cta),
-::view-transition-group(notebook-content) {
-  animation-duration: 180ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-::view-transition-old(notebook-header),
-::view-transition-new(notebook-header),
-::view-transition-old(notebook-body),
-::view-transition-new(notebook-body) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-::view-transition-old(notebook-content) {
-  animation: 140ms cubic-bezier(0.22, 1, 0.36, 1) both astroFadeOut;
-}
-
-::view-transition-new(notebook-content) {
-  animation: 180ms cubic-bezier(0.22, 1, 0.36, 1) both astroFadeIn;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation-duration: 0.01ms !important;
-  }
 }

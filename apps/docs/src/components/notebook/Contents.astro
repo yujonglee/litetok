@@ -1,0 +1,23 @@
+---
+import type { MarkdownHeading } from 'astro';
+import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
+
+interface Props {
+  sections: Notebook.NotebookSection[];
+  headings: MarkdownHeading[];
+}
+
+const { sections, headings } = Astro.props;
+const contents = sections.map((section) => {
+  const start = headings.findIndex(({ slug }) => slug === `${section.id}-heading`);
+  if (start < 0) return section;
+  const rest = headings.slice(start + 1);
+  const end = rest.findIndex(({ depth }) => depth <= 2);
+  const items = rest
+    .slice(0, end < 0 ? undefined : end)
+    .filter(({ depth }) => depth === 3)
+    .map(({ slug, text }) => ({ id: slug, label: text }));
+  return { ...section, items };
+});
+---
+<Notebook.Contents sections={contents} className="mt-2 mb-6 px-2.25 sm:ml-14" />

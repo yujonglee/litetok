@@ -27,6 +27,10 @@ estimate = ["stopdividingbyfour-runtime/estimate", "stopdividingbyfour-pyo3?/est
 exact = ["stopdividingbyfour-runtime/exact", "stopdividingbyfour-pyo3?/exact", "stopdividingbyfour-napi?/exact"]
 # Zero-dep, `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
 sniff = ["stopdividingbyfour-runtime/sniff", "stopdividingbyfour-pyo3?/sniff", "stopdividingbyfour-napi?/sniff"]
+# `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies.
+providers = ["std", "estimate", "sniff", "dep:stopdividingbyfour-providers", "stopdividingbyfour-napi?/providers", "stopdividingbyfour-pyo3?/providers"]
+# `stopdividingbyfour::providers::Registry::fetch`: downloads current model data, with `ureq`.
+fetch = ["providers", "stopdividingbyfour-providers/fetch"]
 # `stopdividingbyfour::pyo3`: Python classes and functions to register in a PyO3 extension module.
 pyo3 = ["std", "dep:stopdividingbyfour-pyo3"]
 # `stopdividingbyfour::napi`: JavaScript classes and functions to export from a napi-rs Node addon.
@@ -41,8 +45,9 @@ o200k_base = ["stopdividingbyfour-runtime/o200k_base"]
 
 [dependencies]
 stopdividingbyfour-runtime.workspace = true
+stopdividingbyfour-providers = { workspace = true, optional = true }
 stopdividingbyfour-pyo3 = { workspace = true, optional = true }
 stopdividingbyfour-napi = { workspace = true, optional = true }
 
 [package.metadata.docs.rs]
-features = ["exact", "pyo3", "napi"]
+features = ["exact", "providers", "fetch", "pyo3", "napi"]

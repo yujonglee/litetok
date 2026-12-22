@@ -14,7 +14,7 @@ let ids = tokenizer.encode("Hello, world!")?;        // feature `exact`: [13225,
 let n = tokenizer.count_exact("Hello, world!")?;     // feature `exact`: 4
 ```
 
-An unknown tokenizer name or model ID returns an error; a known model whose tokenizer is not compiled into the build returns `Error::UnsupportedTokenizer` without falling back to another tokenizer.
+An unknown tokenizer name or model ID returns an error. A build knows only the models it can count, so a model whose tokenizer is not compiled in returns `Error::UnknownModel` too, without falling back to another tokenizer. Claude models have request estimates but no text tokenizer, so `TextTokenizer::from_model` returns `Error::UnsupportedTokenizer` for them.
 
 ## What can be counted
 
@@ -51,15 +51,71 @@ impl stopdividingbyfour::Countable for MyRequest {
 
 `encode` takes one text only.
 
+## Provider request bodies
+
+With the `providers` feature, pass the exact JSON body of an OpenAI or Anthropic request:
+
+```rust
+use stopdividingbyfour::providers;
+
+let count = providers::estimate_messages(&body)?; // POST /v1/messages
+providers::estimate_chat_completions(&body)?;     // POST /v1/chat/completions
+providers::estimate_responses(&body)?;            // POST /v1/responses
+
+count.total();    // count.tokens has text, image, audio and overhead
+count.calibrated; // false when the estimator was not measured on this model and shape of request
+```
+
+The model comes from the body. Images sent as base64 are counted. Content whose tokens cannot be
+known from the body, such as an image URL, is an error naming its place: `messages[0].content[1]`.
+To count your own request type with message boundaries, implement `Request` and call `Model::estimate_request`.
+
+To use a model that is not built in, or to correct one that is, add it to an `Estimator`. The numbers here are made up:
+
+```rust
+use stopdividingbyfour::{providers::Estimator, CustomModel};
+
+let mut model = CustomModel::new("claude-next", "claude-sonnet-5-5")?;
+model.framing.reply = 7;
+model.framing.tools.present = 310;
+let estimator = Estimator::builder().model(model).build()?;
+estimator.estimate_messages(&body)?;
+```
+
+The second ID is the base, one of `request_models()`. It supplies the text and image counts and the
+starting `framing`. To correct a built-in model, pass its ID twice. `calibrated` is always `false` for
+a custom model.
+
+A release has the model data of its day. With the `fetch` feature, `Registry::fetch` downloads the
+newest data, so fixes and new models arrive without an upgrade:
+
+```rust
+use stopdividingbyfour::providers::{Estimator, Registry};
+
+let mut builder = Estimator::builder();
+match Registry::fetch() {
+    Ok(registry) => builder = builder.registry(registry),
+    Err(error) => eprintln!("using the built-in model data: {error}"),
+}
+let estimator = builder.build()?;
+```
+
+Models added with `model` take precedence over it. `Registry::fetch_version` downloads one version,
+which never changes. `Registry::fetch` blocks for up to 3 seconds; to use your own HTTP client, pass
+the file to `Registry::from_json`. Fetched data covers model IDs and `framing`. Text weights and
+image rules still need a release.
+
 ## Features
 
 | Feature | Adds |
 |---|---|
-| `std` (default) | The standard library. Without it the crate is `no_std` and needs `alloc`; `exact`, `pyo3` and `napi` turn it on |
+| `std` (default) | The standard library. Without it the crate is `no_std` and needs `alloc`; `exact`, `providers`, `fetch`, `pyo3` and `napi` turn it on |
 | `estimate` (default) | `count_estimate`, `prefix` and the estimator weights, 104 bytes per tokenizer |
 | `exact` | `encode` and `count_exact`, through `tiktoken-rs` for now |
 | `all-tokenizers` (default) | every tokenizer in the registry |
 | `cl100k_base`, `o200k_base`, `llama3`, `claude-4.7-5.x` | that tokenizer alone, when `all-tokenizers` is off |
+| `providers` | `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies |
+| `fetch` | `providers::Registry::fetch`, with `ureq` |
 | `pyo3` | `stopdividingbyfour::pyo3`: the Python classes, to register in your own PyO3 extension |
 | `napi` | `stopdividingbyfour::napi`: the JavaScript classes, to export from your own napi-rs addon |
 

@@ -19,6 +19,8 @@
       "inputs": ["{projectRoot}/scripts/*.py", "pythonRuntime"]
     },
     "fmt-corpus": { "command": "python crates/stopdividingbyfour-train/scripts/check_corpus.py --write" },
+    "collect-corpus": { "command": "python crates/stopdividingbyfour-train/scripts/collect_corpus.py" },
+    "evaluate": { "command": "cargo run --locked --release -p stopdividingbyfour-train -- evaluate" },
     "train": { "command": "cargo run --locked --release -p stopdividingbyfour-train -- tokenizer" }
   }
 }

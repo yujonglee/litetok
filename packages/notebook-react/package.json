@@ -9,6 +9,7 @@
     "./code-block": "./src/components/code-block.tsx",
     "./registry": "./src/components/registry.tsx",
     "./notebook": "./src/blocks/notebook.tsx",
+    "./section-menu": "./src/blocks/section-menu.tsx",
     "./runnable-fence": "./src/blocks/runnable-fence.tsx",
     "./hotkeys": "./src/blocks/hotkeys.tsx",
     "./share": "./src/blocks/share.tsx"

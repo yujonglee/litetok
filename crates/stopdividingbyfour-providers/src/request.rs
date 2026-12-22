@@ -1,0 +1,216 @@
+use base64::{
+    alphabet,
+    engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig},
+    Engine,
+};
+use serde_json::Value;
+use stopdividingbyfour_runtime::{
+    image_dimensions, ContentPart, Framing, ImageDetail, ImageInput, Item, Model, Request,
+    RequestEstimate, ToolChoice,
+};
+
+use crate::{json, Error, Result};
+
+/// Any provider's request, reduced to what is counted.
+#[derive(Clone, Debug)]
+pub struct ProviderRequest {
+    model: String,
+    framing: Framing,
+    items: Vec<Entry>,
+    default_settings: bool,
+}
+
+#[derive(Clone, Debug)]
+enum Entry {
+    System,
+    Message { role: String, name: Option<String> },
+    Text(String),
+    Image(ImageInput),
+    Tool(String),
+    ToolChoice(ToolChoice),
+    ToolCall { inputs: usize },
+}
+
+impl ProviderRequest {
+    pub(crate) fn new(model: String, framing: Framing) -> Self {
+        Self {
+            model,
+            framing,
+            items: Vec::new(),
+            default_settings: true,
+        }
+    }
+
+    /// The body's `model`.
+    pub fn model(&self) -> &str {
+        &self.model
+    }
+
+    /// Estimates the request's input tokens with its own model.
+    pub fn estimate(&self) -> Result<RequestEstimate> {
+        self.estimate_with(Model::from_id)
+    }
+
+    /// [`estimate`](Self::estimate), with `resolve` finding the model by its ID.
+    pub(crate) fn estimate_with(
+        &self,
+        resolve: impl FnOnce(&str) -> stopdividingbyfour_runtime::Result<Model>,
+    ) -> Result<RequestEstimate> {
+        let mut bytes = 0usize;
+        for entry in &self.items {
+            if let Entry::Text(text) | Entry::Tool(text) = entry {
+                bytes = bytes.saturating_add(text.len());
+            }
+        }
+        if bytes > i32::MAX as usize {
+            return Err(Error::TextTooLong);
+        }
+        let mut estimate = resolve(&self.model)?.estimate_request(self)?;
+        estimate.calibrated &= self.default_settings;
+        Ok(estimate)
+    }
+
+    /// Records settings that add tokens this crate does not count.
+    pub(crate) fn uses_settings(&mut self) {
+        self.default_settings = false;
+    }
+
+    pub(crate) fn system(&mut self) {
+        self.items.push(Entry::System);
+    }
+
+    pub(crate) fn message(&mut self, role: impl Into<String>, name: Option<String>) {
+        self.items.push(Entry::Message {
+            role: role.into(),
+            name,
+        });
+    }
+
+    pub(crate) fn text(&mut self, text: String) {
+        self.items.push(Entry::Text(text));
+    }
+
+    pub(crate) fn json(&mut self, value: &Value) {
+        self.text(json::to_string(value));
+    }
+
+    pub(crate) fn tools(&mut self, tools: Option<Vec<Value>>, field: &'static str) -> Result<()> {
+        for (i, tool) in tools.into_iter().flatten().enumerate() {
+            if let Some("mcp" | "mcp_toolset") = tool["type"].as_str() {
+                return Err(Path::new(None, field, i)
+                    .unsupported("the tools of an MCP server are not in the request"));
+            }
+            self.items.push(Entry::Tool(json::to_string(&tool)));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn tool_choice(&mut self, choice: ToolChoice) {
+        self.items.push(Entry::ToolChoice(choice));
+    }
+
+    /// Starts a tool call. The caller adds its name and input as texts.
+    pub(crate) fn tool_call(&mut self, inputs: usize) {
+        self.items.push(Entry::ToolCall { inputs });
+    }
+
+    pub(crate) fn image_base64(
+        &mut self,
+        data: &str,
+        detail: ImageDetail,
+        path: &Path<'_>,
+    ) -> Result<()> {
+        const BASE64: GeneralPurpose = GeneralPurpose::new(
+            &alphabet::STANDARD,
+            GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
+        );
+        let bytes = BASE64
+            .decode(data)
+            .map_err(|_| path.unsupported("image data is not valid base64"))?;
+        let size = image_dimensions(&bytes).map_err(|error| path.unsupported(error.message()))?;
+        self.items.push(Entry::Image(ImageInput {
+            width: size.width,
+            height: size.height,
+            detail,
+        }));
+        Ok(())
+    }
+
+    /// An OpenAI image, which is a URL that may hold the image itself.
+    pub(crate) fn image_url(
+        &mut self,
+        url: Option<&str>,
+        detail: Option<&str>,
+        path: &Path<'_>,
+    ) -> Result<()> {
+        let detail = detail
+            .unwrap_or("auto")
+            .parse()
+            .map_err(|_| path.unsupported("this image detail is not supported"))?;
+        let data = url
+            .and_then(|url| url.strip_prefix("data:"))
+            .and_then(|url| url.split_once(";base64,"))
+            .ok_or_else(|| path.unsupported(IMAGE_NOT_INLINE))?
+            .1;
+        self.image_base64(data, detail, path)
+    }
+}
+
+pub(crate) const IMAGE_NOT_INLINE: &str =
+    "the size of an image given by URL or file ID is unknown; send it as base64";
+
+impl Request for ProviderRequest {
+    fn framing(&self) -> Framing {
+        self.framing
+    }
+
+    fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
+        for entry in &self.items {
+            each(match entry {
+                Entry::System => Item::System,
+                Entry::Message { role, name } => Item::Message {
+                    role,
+                    name: name.as_deref(),
+                },
+                Entry::Text(text) => Item::Part(ContentPart::Text(text)),
+                Entry::Image(image) => Item::Part(ContentPart::Image(*image)),
+                Entry::Tool(tool) => Item::Tool(tool),
+                Entry::ToolChoice(choice) => Item::ToolChoice(*choice),
+                Entry::ToolCall { inputs } => Item::ToolCall { inputs: *inputs },
+            });
+        }
+    }
+}
+
+/// Where in the body a value is, for errors.
+pub(crate) struct Path<'a> {
+    parent: Option<&'a Path<'a>>,
+    field: &'static str,
+    index: usize,
+}
+
+impl<'a> Path<'a> {
+    pub fn new(parent: Option<&'a Self>, field: &'static str, index: usize) -> Self {
+        Self {
+            parent,
+            field,
+            index,
+        }
+    }
+
+    pub fn unsupported(&self, reason: &'static str) -> Error {
+        Error::Unsupported {
+            path: self.to_string(),
+            reason,
+        }
+    }
+}
+
+impl std::fmt::Display for Path<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Some(parent) = self.parent {
+            write!(f, "{parent}.")?;
+        }
+        write!(f, "{}[{}]", self.field, self.index)
+    }
+}

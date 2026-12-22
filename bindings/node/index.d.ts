@@ -9,6 +9,37 @@ export declare class AudioCounter {
   count(durationMs: number): number
 }
 
+/** The request estimates, with custom models added to the built-in ones. */
+export declare class Estimator {
+  /** A custom model takes precedence over a built-in one with the same ID. */
+  constructor(options?: { models?: ReadonlyArray<CustomModel> })
+  /**
+   * Downloads current model data, then adds the custom models. Without a `version`, a failed
+   * download leaves the built-in data in use and sets `registryError`. With one, it rejects.
+   */
+  static fetch(options?: {
+    models?: ReadonlyArray<CustomModel>
+    /** A version of the data, which never changes. The newest when left out. */
+    version?: number
+    /** Where to download from, for a copy you serve yourself. */
+    url?: string
+    /** How long to wait. 3000 when left out. */
+    timeoutMs?: number
+  }): Promise<Estimator>
+  /** The version of the fetched data, or `null` when only the built-in data is in use. */
+  get registryVersion(): number | null
+  /** Why `fetch` fell back to the built-in data, or `null`. */
+  get registryError(): string | null
+  /** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
+  estimateMessages(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+  /** Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`). */
+  estimateChatCompletions(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+  /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
+  estimateResponses(body: { model?: string; input?: string | ReadonlyArray<object> | null }): RequestEstimate
+  /** Estimated input tokens of one nonempty user message. */
+  estimateSingleUser(model: string, text: string | Uint8Array): number
+}
+
 /** A supported image token counter, looked up by spec name or model ID. */
 export declare class ImageCounter {
   constructor(name: string)
@@ -16,7 +47,7 @@ export declare class ImageCounter {
   static fromModel(model: string): ImageCounter
   get name(): string
   count(width: number, height: number, detail?: string | undefined | null): number
-  countBytes(bytes: string | Uint8Array, detail?: string | undefined | null): number
+  countBytes(bytes: Uint8Array, detail?: string | undefined | null): number
 }
 
 /** A resolved multimodal model handle. */
@@ -29,7 +60,7 @@ export declare class Model {
   get audio(): AudioCounter | null
   countImage(width: number, height: number, detail?: string | undefined | null): number
   countAudio(durationMs: number): number
-  countImageBytes(bytes: string | Uint8Array, detail?: string | undefined | null): number
+  countImageBytes(bytes: Uint8Array, detail?: string | undefined | null): number
 }
 
 /** A text estimate checkpoint for an append-only conversation. Made by `TextTokenizer.prefix()`. */
@@ -65,11 +96,49 @@ export declare class TextTokenizer {
 /** Names of every compiled-in audio spec, sorted. */
 export declare function audioSpecs(): Array<string>
 
-/** Estimated input tokens of one nonempty user message for a calibrated provider model. */
+/** A model that is not built in, or a correction to one that is. */
+export interface CustomModel {
+  /** The `model` of the request bodies. */
+  id: string
+  /**
+   * The model in `requestModels()` that supplies the text and image counts, and any framing
+   * value left out. May be left out when `id` is itself in `requestModels()`.
+   */
+  base?: string
+  framing?: Framing
+}
+
+/** Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`). */
+export declare function estimateChatCompletions(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+
+/** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
+export declare function estimateMessages(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+
+/** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
+export declare function estimateResponses(body: { model?: string; input?: string | ReadonlyArray<object> | null }): RequestEstimate
+
+/** Estimated input tokens of one nonempty user message for a provider model in `requestModels()`. */
 export declare function estimateSingleUser(model: string, text: string | Uint8Array): number
 
+/**
+ * Fixed tokens a model adds around a request. A missing value is the base model's. Each is an
+ * integer from 0 to 65535.
+ */
+export interface Framing {
+  /** Added for every message. */
+  perMessage?: number
+  /** Added for every message that has a name. */
+  perName?: number
+  /** Added once, for the start of the reply. */
+  reply?: number
+  /** Added when the request has a system prompt outside its messages. */
+  system?: number
+  /** Added around tools and tool calls. */
+  tools?: ToolFraming
+}
+
 /** Sniffs dimensions and format from PNG, JPEG, WebP, or GIF header bytes. */
-export declare function imageDimensions(bytes: string | Uint8Array): ImageDimensions
+export declare function imageDimensions(bytes: Uint8Array): ImageDimensions
 
 /** Dimensions and format sniffed from an image header. */
 export interface ImageDimensions {
@@ -81,8 +150,39 @@ export interface ImageDimensions {
 /** Names of every compiled-in image spec, sorted. */
 export declare function imageSpecs(): Array<string>
 
+/** Estimated input tokens of a provider request body. */
+export interface RequestEstimate {
+  total: number
+  text: number
+  image: number
+  audio: number
+  overhead: number
+  /** Whether the estimator was trained on provider counts of requests with this shape. */
+  calibrated: boolean
+}
+
 /** Provider model IDs with single-user-message estimates. */
 export declare function requestModels(): Array<string>
 
 /** Names of every compiled-in text tokenizer, sorted. */
 export declare function tokenizers(): Array<string>
+
+/** Fixed tokens a model adds for tools, without the texts of the tools and calls. */
+export interface ToolFraming {
+  /** Added once when the request has any tool. */
+  present?: number
+  /** Added in place of `present` when `tool_choice` is `auto` without parallel calls. */
+  presentSerial?: number
+  /** Added when the model must call some tool. */
+  choiceAny?: number
+  /** Added when the model must call one named tool. */
+  choiceTool?: number
+  /** Added for every message with exactly one tool call. */
+  singleCall?: number
+  /** Added for every message with several tool calls. */
+  parallelTurn?: number
+  /** Added for every tool call in a message with several. */
+  parallelCall?: number
+  /** Added for every top-level input of a tool call. */
+  perInput?: number
+}

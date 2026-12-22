@@ -1,10 +1,28 @@
 """Run against both maturin develop and the installed release wheel."""
 
+import ast
+import json
+import pathlib
 import random
 import struct
-import unittest
+import threading
+from collections import UserList
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import MappingProxyType
+from typing import Literal, get_args
+
+import pytest
 
 import stopdividingbyfour
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+REQUEST_CASES = json.loads(
+    (REPO_ROOT / "crates/stopdividingbyfour-providers/tests/requests.json").read_text(encoding="utf-8")
+)
+
+CUSTOM_MODEL_CASES = json.loads(
+    (REPO_ROOT / "crates/stopdividingbyfour-providers/tests/custom-models.json").read_text(encoding="utf-8")
+)
 
 
 def make_png_header(width: int, height: int) -> bytes:
@@ -28,110 +46,248 @@ def cases():
         )
 
 
-class EstimateTests(unittest.TestCase):
-    def test_prefixes_match_full_scans(self):
-        self.assertIn("llama3", stopdividingbyfour.tokenizers())
-        for name in stopdividingbyfour.tokenizers():
-            tokenizer = stopdividingbyfour.TextTokenizer(name)
-            for index, text in enumerate(cases()):
-                with self.subTest(tokenizer=name, case=index):
-                    count = tokenizer.count_estimate(text)
-                    self.assertIsInstance(count, int)
-                    if text:
-                        self.assertGreater(count, 0)
-                    else:
-                        self.assertEqual(count, 0)
+@pytest.mark.parametrize("name", stopdividingbyfour.tokenizers())
+def test_prefixes_match_full_scans(name):
+    tokenizer = stopdividingbyfour.TextTokenizer(name)
+    for text in cases():
+        count = tokenizer.count_estimate(text)
+        assert isinstance(count, int)
+        assert count > 0 if text else count == 0
 
-                    split = len(text) // 2
-                    prefix = tokenizer.prefix()
-                    prefix.append(text[:split])
-                    fork = prefix.fork()
-                    fork.append(text[split:])
-                    self.assertEqual(fork.estimate(), count)
-                    self.assertEqual(prefix.estimate(), tokenizer.count_estimate(text[:split]))
-
-    def test_multimodal_models_and_media(self):
-        self.assertIn("openai-tile-85-170", stopdividingbyfour.image_specs())
-        self.assertIn("gemini-audio-32tps", stopdividingbyfour.audio_specs())
-
-        gpt4o = stopdividingbyfour.Model("gpt-4o")
-        gpt51 = stopdividingbyfour.Model("gpt-5.1")
-        gpt54 = stopdividingbyfour.Model("gpt-5.4")
-        self.assertEqual(gpt4o.text.name, "o200k_base")
-        self.assertEqual(gpt51.text.name, "o200k_base")
-        self.assertEqual(gpt54.text.name, "o200k_base")
-        self.assertEqual(gpt4o.image.name, "openai-tile-85-170")
-        self.assertEqual(gpt51.image.name, "openai-tile-70-140")
-        self.assertEqual(gpt54.image.name, "openai-patch-gpt-5.4")
-        self.assertEqual(gpt4o.count_image(1024, 1024, "high"), 765)
-        self.assertEqual(gpt4o.count_image(1024, 1024, "low"), 85)
-        self.assertEqual(gpt51.count_image(1024, 1024, "high"), 630)
-
-        png = make_png_header(1024, 1024)
-        dims = stopdividingbyfour.image_dimensions(png)
-        self.assertEqual((dims.width, dims.height, dims.format), (1024, 1024, "png"))
-        self.assertEqual(gpt4o.count_image_bytes(png, "high"), 765)
-        self.assertEqual(stopdividingbyfour.ImageCounter.from_model("gpt-4o").count_bytes(png, "low"), 85)
-
-        gemini = stopdividingbyfour.Model("gemini-2.5-flash")
-        self.assertEqual(gemini.audio.name, "gemini-audio-32tps")
-        self.assertEqual(gemini.count_audio(1000), 32)
-        self.assertEqual(stopdividingbyfour.AudioCounter.from_model("gemini-2.5-flash").count(1500), 48)
-
-    def test_single_user_messages(self):
-        self.assertTrue(stopdividingbyfour.request_models())
-        for model in stopdividingbyfour.request_models():
-            for index, text in enumerate(cases()):
-                with self.subTest(model=model, case=index):
-                    if text:
-                        count = stopdividingbyfour.estimate_single_user(model, text)
-                        self.assertIsInstance(count, int)
-                        self.assertGreater(count, 0)
-                    else:
-                        with self.assertRaisesRegex(ValueError, "nonempty user message"):
-                            stopdividingbyfour.estimate_single_user(model, text)
-
-    def test_error_paths_and_surface(self):
-        with self.assertRaises(ValueError):
-            stopdividingbyfour.TextTokenizer("not-a-real-tokenizer")
-        with self.assertRaises(ValueError):
-            stopdividingbyfour.TextTokenizer.from_name("not-a-real-tokenizer")
-        with self.assertRaises(ValueError):
-            stopdividingbyfour.Model("not-a-real-model")
-        with self.assertRaises(ValueError):
-            stopdividingbyfour.Model("gpt-4o").count_image(0, 100)
-        with self.assertRaises(ValueError):
-            stopdividingbyfour.image_dimensions(b"nope")
-        with self.assertRaises(ValueError):
-            stopdividingbyfour.estimate_single_user("not-a-real-model", "hello")
-        with self.assertRaises(TypeError):
-            stopdividingbyfour.PrefixEstimate()
-
-        for name in stopdividingbyfour.tokenizers():
-            tokenizer = stopdividingbyfour.TextTokenizer.from_name(name)
-            self.assertEqual(tokenizer.name, name)
-            self.assertIn(tokenizer.family, {"bpe", "wordpiece", "unigram", "wordlevel"})
-
-    def test_golden_parity(self):
-        import pathlib
-        import tomllib
-
-        repo_root = pathlib.Path(__file__).resolve().parents[2]
-        texts_path = repo_root / "crates" / "stopdividingbyfour-runtime" / "tests" / "golden.toml"
-        if not texts_path.is_file():
-            self.skipTest("golden.toml not present in wheel-only environment")
-
-        texts = tomllib.loads(texts_path.read_text(encoding="utf-8"))["texts"]
-        for name in stopdividingbyfour.tokenizers():
-            golden_path = repo_root / "crates" / "stopdividingbyfour-registry" / "tokenizers" / name / "generated" / "golden.toml"
-            if not golden_path.is_file():
-                continue
-            expected = tomllib.loads(golden_path.read_text(encoding="utf-8"))["estimates"]
-            tokenizer = stopdividingbyfour.TextTokenizer(name)
-            actual = [tokenizer.count_estimate(text) for text in texts]
-            with self.subTest(tokenizer=name):
-                self.assertEqual(actual, expected)
+        split = len(text) // 2
+        prefix = tokenizer.prefix()
+        prefix.append(text[:split])
+        fork = prefix.fork()
+        fork.append(text[split:])
+        assert fork.estimate() == count, text
+        assert prefix.estimate() == tokenizer.count_estimate(text[:split]), text
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_multimodal_models_and_media():
+    assert "llama3" in stopdividingbyfour.tokenizers()
+    assert "openai-tile-85-170" in stopdividingbyfour.image_specs()
+    assert "gemini-audio-32tps" in stopdividingbyfour.audio_specs()
+
+    gpt4o = stopdividingbyfour.Model("gpt-4o")
+    gpt51 = stopdividingbyfour.Model("gpt-5.1")
+    gpt54 = stopdividingbyfour.Model("gpt-5.4")
+    assert gpt4o.text.name == "o200k_base"
+    assert gpt51.text.name == "o200k_base"
+    assert gpt54.text.name == "o200k_base"
+    assert gpt4o.image.name == "openai-tile-85-170"
+    assert gpt51.image.name == "openai-tile-70-140"
+    assert gpt54.image.name == "openai-patch-gpt-5.4"
+    assert gpt4o.count_image(1024, 1024, "high") == 765
+    assert gpt4o.count_image(1024, 1024, "low") == 85
+    assert gpt51.count_image(1024, 1024, "high") == 630
+    for detail in get_args(stopdividingbyfour.ImageDetail):
+        assert gpt4o.count_image(1024, 1024, detail) > 0
+
+    png = make_png_header(1024, 1024)
+    dims = stopdividingbyfour.image_dimensions(png)
+    assert (dims.width, dims.height, dims.format) == (1024, 1024, "png")
+    assert dims.format in get_args(stopdividingbyfour.ImageFormat)
+    assert gpt4o.count_image_bytes(png, "high") == 765
+    assert stopdividingbyfour.ImageCounter.from_model("gpt-4o").count_bytes(png, "low") == 85
+
+    gemini = stopdividingbyfour.Model("gemini-2.5-flash")
+    assert gemini.audio.name == "gemini-audio-32tps"
+    assert gemini.count_audio(1000) == 32
+    assert stopdividingbyfour.AudioCounter.from_model("gemini-2.5-flash").count(1500) == 48
+
+
+def test_literal_aliases_match_stub():
+    stub = pathlib.Path(stopdividingbyfour.__file__).with_suffix(".pyi")
+    aliases = {
+        node.targets[0].id: eval(ast.unparse(node.value), {"Literal": Literal})
+        for node in ast.parse(stub.read_text(encoding="utf-8")).body
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Subscript)
+    }
+    assert aliases == {name: getattr(stopdividingbyfour, name) for name in ("ImageDetail", "ImageFormat")}
+
+
+@pytest.mark.parametrize("model", stopdividingbyfour.request_models())
+def test_single_user_messages(model):
+    for text in cases():
+        if text:
+            count = stopdividingbyfour.estimate_single_user(model, text)
+            assert isinstance(count, int)
+            assert count > 0, text
+        else:
+            with pytest.raises(ValueError, match="nonempty user message"):
+                stopdividingbyfour.estimate_single_user(model, text)
+
+
+def test_error_paths():
+    with pytest.raises(ValueError):
+        stopdividingbyfour.TextTokenizer("not-a-real-tokenizer")
+    with pytest.raises(ValueError):
+        stopdividingbyfour.TextTokenizer.from_name("not-a-real-tokenizer")
+    with pytest.raises(ValueError):
+        stopdividingbyfour.Model("not-a-real-model")
+    with pytest.raises(ValueError):
+        stopdividingbyfour.Model("gpt-4o").count_image(0, 100)
+    with pytest.raises(ValueError):
+        stopdividingbyfour.image_dimensions(b"nope")
+    with pytest.raises(ValueError):
+        stopdividingbyfour.estimate_single_user("not-a-real-model", "hello")
+    with pytest.raises(TypeError):
+        stopdividingbyfour.PrefixEstimate()
+
+
+@pytest.mark.parametrize("name", stopdividingbyfour.tokenizers())
+def test_tokenizer_surface(name):
+    tokenizer = stopdividingbyfour.TextTokenizer.from_name(name)
+    assert tokenizer.name == name
+    assert tokenizer.family in {"bpe", "wordpiece", "unigram", "wordlevel"}
+
+
+def test_provider_bodies():
+    claude = "claude-sonnet-5-5"
+    content = [{"type": "text", "text": "Hello, Claude"}]
+    messages = {"model": claude, "max_tokens": 1024, "messages": [{"role": "user", "content": content}]}
+    estimate = stopdividingbyfour.estimate_messages(messages)
+    assert estimate.total == stopdividingbyfour.estimate_single_user(claude, "Hello, Claude")
+    assert estimate.calibrated
+    assert repr(estimate).endswith(f", total={estimate.total}, calibrated=True)")
+
+    assert "claude-opus-5-5" in stopdividingbyfour.request_models()
+    for model in stopdividingbyfour.request_models():
+        sibling = stopdividingbyfour.estimate_messages({**messages, "model": model})
+        assert sibling.text == estimate.text
+        assert sibling.total == stopdividingbyfour.estimate_single_user(model, "Hello, Claude")
+        assert sibling.calibrated == (model == claude)
+
+    chat = {"model": "gpt-4o", "messages": [{"role": "user", "content": "안녕 🐾"}]}
+    responses = {"model": "gpt-4o", "input": "안녕 🐾"}
+    estimate = stopdividingbyfour.estimate_chat_completions(chat)
+    assert estimate == stopdividingbyfour.estimate_responses(responses)
+    tokenizer = stopdividingbyfour.TextTokenizer("o200k_base")
+    assert estimate.text == tokenizer.count_estimate("user") + tokenizer.count_estimate("안녕 🐾")
+    assert estimate.overhead == 6
+    assert not estimate.calibrated
+
+    proxy = MappingProxyType({**chat, "messages": [MappingProxyType(chat["messages"][0])]})
+    assert stopdividingbyfour.estimate_chat_completions(proxy) == estimate
+
+
+@pytest.mark.parametrize("case", REQUEST_CASES, ids=lambda case: f"{case['api']}: {case['name']}")
+def test_shared_request_cases(case):
+    estimate = getattr(stopdividingbyfour, "estimate_" + case["api"])
+    if "estimate" in case:
+        actual = estimate(case["body"])
+        expected = case["estimate"]
+        assert {key: getattr(actual, key) for key in expected} == expected
+        assert actual.total == actual.text + actual.image + actual.audio + actual.overhead
+        return
+    with pytest.raises(ValueError) as raised:
+        estimate(case["body"])
+    if "error" in case:
+        assert str(raised.value) == case["error"]
+    else:
+        assert str(raised.value).startswith("invalid request body: ")
+
+
+@pytest.mark.parametrize("case", CUSTOM_MODEL_CASES, ids=lambda case: case["name"])
+def test_shared_custom_model_cases(case):
+    def run():
+        estimator = stopdividingbyfour.Estimator(models=case["models"])
+        return getattr(estimator, "estimate_" + case["api"])(case["body"])
+
+    if "estimate" in case:
+        actual = run()
+        assert {key: getattr(actual, key) for key in case["estimate"]} == case["estimate"]
+        return
+    with pytest.raises(ValueError) as raised:
+        run()
+    assert str(raised.value) == case["error"]
+
+
+def test_custom_models():
+    claude = "claude-sonnet-5-5"
+    model: stopdividingbyfour.CustomModel = {"id": "claude-next", "base": claude, "framing": {"reply": 106}}
+    estimator = stopdividingbyfour.Estimator(models=(MappingProxyType(model),))
+    expected = stopdividingbyfour.estimate_single_user(claude, "Hi")
+    assert estimator.estimate_single_user("claude-next", "Hi") == expected + 100
+    from_user_list = stopdividingbyfour.Estimator(models=UserList([model]))
+    assert from_user_list.estimate_single_user("claude-next", "Hi") == expected + 100
+    assert estimator.estimate_single_user(claude, "Hi") == expected
+    assert stopdividingbyfour.Estimator().estimate_single_user(claude, "Hi") == expected
+    with pytest.raises(ValueError, match="nonempty user message"):
+        estimator.estimate_single_user("claude-next", "")
+    with pytest.raises(ValueError):
+        stopdividingbyfour.estimate_single_user("claude-next", "Hi")
+    with pytest.raises(ValueError):
+        stopdividingbyfour.Estimator(models=[{**model, "framing": {"reply": float("nan")}}])
+    with pytest.raises(TypeError):
+        stopdividingbyfour.Estimator([model])
+
+
+@pytest.fixture
+def registry_url():
+    file = REPO_ROOT / "crates/stopdividingbyfour-providers/tests/registry.json"
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            found = self.path in ("/v1/latest.json", "/v1/6.json", "/v1/7.json")
+            self.send_response(200 if found or self.path.startswith("/html/") else 500)
+            self.end_headers()
+            self.wfile.write(file.read_bytes() if found else b"<html>")
+
+        def log_message(self, format, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield f"http://127.0.0.1:{server.server_port}"
+        server.shutdown()
+
+
+def test_fetch(registry_url):
+    fetch = stopdividingbyfour.Estimator.fetch
+    claude, mythos = "claude-sonnet-5-5", "claude-mythos-5"
+    expected = stopdividingbyfour.estimate_single_user(claude, "Hi")
+    url = registry_url + "/v1"
+
+    fetched = fetch(url=url)
+    assert (fetched.registry_version, fetched.registry_error) == (7, None)
+    assert fetched.estimate_single_user(mythos, "Hi") == expected + 100
+    assert fetched.estimate_single_user("claude-next", "Hi") == expected + 200
+
+    models: list[stopdividingbyfour.CustomModel] = [
+        {"id": mythos, "base": claude, "framing": {"reply": 7}},
+        {"id": "mine", "base": "claude-next", "framing": {"per_message": 3}},
+    ]
+    custom = fetch(url=url, models=models, version=7)
+    assert custom.estimate_single_user(mythos, "Hi") == expected + 1
+    assert custom.estimate_single_user("mine", "Hi") == expected + 201
+
+    for path, reason in [("/error", "500"), ("/html", "invalid registry: ")]:
+        fallback = fetch(url=registry_url + path)
+        assert fallback.registry_version is None
+        assert fallback.registry_error is not None and reason in fallback.registry_error
+        assert fallback.estimate_single_user(claude, "Hi") == expected
+
+    with pytest.raises(RuntimeError, match="another version"):
+        fetch(url=url, version=6)
+    with pytest.raises(RuntimeError, match="500"):
+        fetch(url=url, version=8)
+    with pytest.raises(ValueError):
+        fetch(url=url, version=0)
+    with pytest.raises(ValueError):
+        fetch(url=url, models=[{"id": "mine"}])
+    assert stopdividingbyfour.Estimator().registry_version is None
+
+
+@pytest.mark.parametrize("name", stopdividingbyfour.tokenizers())
+def test_golden_parity(name):
+    import tomllib
+
+    texts_path = REPO_ROOT / "crates/stopdividingbyfour-runtime/tests/golden.toml"
+    golden_path = REPO_ROOT / "crates/stopdividingbyfour-registry/tokenizers" / name / "generated/golden.toml"
+    if not golden_path.is_file():
+        pytest.skip(f"{name} has no golden estimates")
+    texts = tomllib.loads(texts_path.read_text(encoding="utf-8"))["texts"]
+    expected = tomllib.loads(golden_path.read_text(encoding="utf-8"))["estimates"]
+    tokenizer = stopdividingbyfour.TextTokenizer(name)
+    assert [tokenizer.count_estimate(text) for text in texts] == expected

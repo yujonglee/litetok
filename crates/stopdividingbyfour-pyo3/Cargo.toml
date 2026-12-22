@@ -20,8 +20,10 @@ default = []
 estimate = ["stopdividingbyfour-runtime/estimate"]
 exact = ["stopdividingbyfour-runtime/exact"]
 sniff = ["stopdividingbyfour-runtime/sniff"]
+providers = ["dep:stopdividingbyfour-providers"]
 
 [dependencies]
+stopdividingbyfour-providers = { workspace = true, optional = true }
 stopdividingbyfour-runtime = { workspace = true, features = ["std"] }
 # No abi3 or extension-module here: the extension that links this crate chooses them.
 pyo3.workspace = true

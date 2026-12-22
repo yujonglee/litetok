@@ -9,7 +9,7 @@ use crate::{
     dataset::Corpus,
     error::{Error, Result},
     eval::{Evaluation, GateReport, Metrics, MAX_TEST_MAPE},
-    fit,
+    files, fit,
     requests::RequestReport,
     workspace::Workspace,
 };
@@ -142,6 +142,27 @@ impl<'a> Trainer<'a> {
             artifact: TrainedArtifact::Tokenizer { spec, report },
         }))
     }
+}
+
+/// Scores the installed weights on the test split without changing them.
+pub fn evaluate(entry: &Entry, workspace: &Workspace, corpus: &Corpus) -> Result<()> {
+    let id = entry.id();
+    let weights = files::read_weights(&entry.model_path())?;
+    if let Source::SingleUserCounts { sha256, .. } = &entry.source {
+        let test = crate::requests::evaluate(entry, sha256, corpus, weights)?;
+        eprintln!(
+            "[{id}] single-user-message test MAPE {:.2}%",
+            100.0 * test.mape()
+        );
+        test.print_groups();
+        return Ok(());
+    }
+    let spec = Spec {
+        id: EstimatorId::new(id.as_str()).unwrap(),
+        weights,
+    };
+    Evaluation::measure(&spec, &workspace.label(entry, corpus)?).print(id.as_str());
+    Ok(())
 }
 
 #[cfg(test)]

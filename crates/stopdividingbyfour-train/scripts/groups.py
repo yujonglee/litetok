@@ -1,0 +1,105 @@
+"""The corpus groups. To add one, append a Group and run collect_corpus.py."""
+
+import functools
+import io
+import json
+import re
+import tarfile
+import time
+import urllib.parse
+import urllib.request
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from typing import NamedTuple
+
+WIKI = "https://datasets-server.huggingface.co/rows"
+DOLLY = "https://huggingface.co/datasets/databricks/databricks-dolly-15k/resolve/bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a/databricks-dolly-15k.jsonl"
+NPM = "https://registry.npmjs.org/npm/-/npm-11.4.2.tgz"
+PYTHON = "https://www.python.org/ftp/python/3.13.1/Python-3.13.1.tar.xz"
+
+EXCERPT_SIZES = ((5, 25), (30, 80), (86, 180), (200, 450), (500, 950))
+
+
+class Candidate(NamedTuple):
+    source: str
+    """Stable URL of the document. Its hash decides the split."""
+    title: str
+    text: str
+
+
+@dataclass(frozen=True)
+class Group:
+    name: str
+    """File name in data/corpus, without the extension."""
+    domain: str
+    """Name that reports show errors under."""
+    candidates: Callable[[], Iterable[Candidate]]
+    excerpts: tuple[tuple[int, int], ...] | None = EXCERPT_SIZES
+    """Length ranges to sample from each document, or None to keep the whole text as a prompt."""
+
+
+@functools.cache
+def fetch(url):
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                return response.read()
+        except OSError:
+            if attempt == 3:
+                raise
+            time.sleep(1 + 2 * attempt)
+
+
+def wikipedia(lang):
+    def candidates():
+        for offset in (718, 1549, 2752, 4932, 6820):
+            query = dict(
+                dataset="wikimedia/wikipedia",
+                config="20231101." + lang,
+                split="train",
+                offset=offset,
+                length=28,
+            )
+            for entry in json.loads(fetch(WIKI + "?" + urllib.parse.urlencode(query)))["rows"]:
+                row = entry["row"]
+                if len(row["text"]) >= 128:
+                    yield Candidate(row["url"], row["title"], row["text"])
+
+    return candidates
+
+
+def archive(url, include):
+    def candidates():
+        with tarfile.open(fileobj=io.BytesIO(fetch(url))) as members:
+            for member in members:
+                if member.isfile() and member.size >= 128 and re.fullmatch(include, member.name):
+                    text = members.extractfile(member).read().decode()
+                    yield Candidate(url + "#" + member.name, "", text)
+
+    return candidates
+
+
+def dolly():
+    for index, line in enumerate(fetch(DOLLY).splitlines()):
+        row = json.loads(line)
+        if not row["context"] and row["category"] in ("brainstorming", "open_qa", "creative_writing"):
+            yield Candidate(DOLLY + "#" + str(index), "", row["instruction"])
+
+
+GROUPS = (
+    Group("english", "wiki-en", wikipedia("en")),
+    Group("korean", "wiki-ko", wikipedia("ko")),
+    Group("japanese", "wiki-ja", wikipedia("ja")),
+    Group("chinese", "wiki-zh", wikipedia("zh")),
+    Group("arabic", "wiki-ar", wikipedia("ar")),
+    Group("russian", "wiki-ru", wikipedia("ru")),
+    Group(
+        "python",
+        "python",
+        archive(PYTHON, r"Python-3\.13\.1/Lib/(?!test/|encodings/|.*(?:test|__init__)\.py)[^/]+\.py"),
+    ),
+    # Use different packages for manifests than for the npm CLI source.
+    Group("javascript", "javascript", archive(NPM, r"package/lib/.+\.js")),
+    Group("json", "json", archive(NPM, r"package/node_modules/(?:@[^/]+/)?[^/]+/package\.json")),
+    Group("prompts", "prompt", dolly, excerpts=None),
+)

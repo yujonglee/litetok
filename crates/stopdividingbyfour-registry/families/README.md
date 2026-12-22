@@ -26,7 +26,7 @@ cargo run --locked --release -p stopdividingbyfour-train -- labels --out target/
 
 Both commands write `target/labels/qwen3.json` once per invocation. The [training data guide](../../stopdividingbyfour-train/data/README.md) covers the full export and split order. Entries without a measured source can resolve to an ID but cannot produce raw counts. Request counts stay keyed to the specific provider model and message shape that produced them.
 
-This catalog drives runtime model-to-tokenizer lookup (`Tokenizer::from_model`), but stays separate from the [shipped registry](../tokenizers). It still selects no weights; which tokenizers have compiled-in estimators is determined separately by `EstimatorAssignment`.
+This catalog drives runtime model-to-tokenizer lookup (`Tokenizer::from_model`), but stays separate from the [shipped registry](../tokenizers). The runtime embeds only the models its build can count. It still selects no weights; which tokenizers have compiled-in estimators is determined separately by `EstimatorAssignment`.
 
 ## Findings from 20 December 2026
 
@@ -55,6 +55,8 @@ Look for its tokenizer file hash first. If it matches a variant, add the full Hu
 | `documented` | A provider or SDK identifies a tokenizer. Check the linked reference for its scope. |
 
 A variant identifies a tiktoken `encoding`, a direct `url`, or a repository `file`. `sha256` hashes the file bytes. `git_blob` is the Git object ID when only metadata was used. Models under `[[mapping]]` rely on the linked documentation independently of any measured variants. A variant's `models` and `prefixes` record the SDK's local selection rules. For tiktoken, match exact IDs first, then the most specific listed prefix. These rules say nothing about whether a model is available.
+
+A `[[mapping]]` can have a `[mapping.framing]` table with the fixed tokens its models add around a request. Give models with different framing separate mappings. The runtime uses it for models with a request estimator.
 
 ## Reproducing a measurement
 

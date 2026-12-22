@@ -10,10 +10,10 @@ use stopdividingbyfour_core::SingleUserEstimator;
 use stopdividingbyfour_core::{AudioInput, ImageInput};
 use stopdividingbyfour_registry::{Modality, ModelId, ModelResolver, Text};
 
-#[cfg(feature = "estimate")]
-use crate::request_estimator;
 #[cfg(any(feature = "estimate", feature = "exact"))]
 use crate::Countable;
+#[cfg(feature = "estimate")]
+use crate::{request_model, CustomModel, Framing, RequestModel};
 use crate::{AudioCounter, BundledCatalog, Error, ImageCounter, Result, TextTokenizer};
 
 /// Per-modality token counts produced by [`Model::count_estimate`] or [`Model::count_exact`].
@@ -46,7 +46,9 @@ pub struct Model {
     image: Option<ImageCounter>,
     audio: Option<AudioCounter>,
     #[cfg(feature = "estimate")]
-    single_user: Option<&'static SingleUserEstimator<'static>>,
+    request: Option<&'static RequestModel>,
+    #[cfg(feature = "estimate")]
+    custom_framing: Option<Framing>,
 }
 
 impl Model {
@@ -65,13 +67,13 @@ impl Model {
         let image = ImageCounter::from_model(model).ok();
         let audio = AudioCounter::from_model(model).ok();
         #[cfg(feature = "estimate")]
-        let single_user = request_estimator(model);
+        let request = request_model(model);
         #[cfg(not(feature = "estimate"))]
-        let single_user_known = false;
+        let request_known = false;
         #[cfg(feature = "estimate")]
-        let single_user_known = single_user.is_some();
+        let request_known = request.is_some();
 
-        if !text_known && image.is_none() && audio.is_none() && !single_user_known {
+        if !text_known && image.is_none() && audio.is_none() && !request_known {
             return Err(Error::UnknownModel {
                 name: model.to_string(),
             });
@@ -83,8 +85,25 @@ impl Model {
             image,
             audio,
             #[cfg(feature = "estimate")]
-            single_user,
+            request,
+            #[cfg(feature = "estimate")]
+            custom_framing: None,
         })
+    }
+
+    /// A handle for a custom model. It counts text, images and audio as the base model does.
+    #[cfg(feature = "estimate")]
+    pub fn from_custom(model: &CustomModel) -> Result<Self> {
+        Ok(Self {
+            id: model.id().to_string(),
+            custom_framing: Some(model.framing),
+            ..Self::from_id(model.base().id.as_str())?
+        })
+    }
+
+    #[cfg(feature = "estimate")]
+    pub(crate) fn custom_framing(&self) -> Option<&Framing> {
+        self.custom_framing.as_ref()
     }
 
     /// The model identifier this handle was resolved from.
@@ -111,11 +130,20 @@ impl Model {
         self.audio
     }
 
-    /// The single-user-message request estimator for this model, if calibrated.
+    /// The single-user-message request estimator for this model, if any. Its
+    /// [`id`](SingleUserEstimator::id) is the model it was trained on.
     #[cfg(feature = "estimate")]
     #[inline]
     pub fn single_user(&self) -> Option<&'static SingleUserEstimator<'static>> {
-        self.single_user
+        self.request.map(|model| model.estimator)
+    }
+
+    /// The request estimator and framing for this model, if any. For a custom model, those of its
+    /// base.
+    #[cfg(feature = "estimate")]
+    #[inline]
+    pub fn request_model(&self) -> Option<&'static RequestModel> {
+        self.request
     }
 
     /// Whether this model has a counter available for `modality`.
@@ -188,46 +216,7 @@ impl Model {
             return Err(e);
         }
 
-        input.images(&mut |img| {
-            if err.is_some() {
-                return;
-            }
-            match self.image {
-                Some(counter) => {
-                    breakdown.image = breakdown.image.saturating_add(counter.count(img));
-                }
-                None => {
-                    err = Some(Error::UnsupportedModality {
-                        model: self.id.clone(),
-                        modality: Modality::Image,
-                    });
-                }
-            }
-        });
-        if let Some(e) = err {
-            return Err(e);
-        }
-
-        input.audio(&mut |aud| {
-            if err.is_some() {
-                return;
-            }
-            match self.audio {
-                Some(counter) => {
-                    breakdown.audio = breakdown.audio.saturating_add(counter.count(aud));
-                }
-                None => {
-                    err = Some(Error::UnsupportedModality {
-                        model: self.id.clone(),
-                        modality: Modality::Audio,
-                    });
-                }
-            }
-        });
-        if let Some(e) = err {
-            return Err(e);
-        }
-
+        self.add_media(&input, &mut breakdown)?;
         Ok(breakdown)
     }
 
@@ -261,13 +250,26 @@ impl Model {
             return Err(e);
         }
 
+        self.add_media(&input, &mut breakdown)?;
+        Ok(breakdown)
+    }
+
+    /// Adds the image and audio tokens of `input`.
+    #[cfg(any(feature = "estimate", feature = "exact"))]
+    pub(crate) fn add_media(
+        &self,
+        input: &impl Countable,
+        tokens: &mut TokenBreakdown,
+    ) -> Result<()> {
+        let mut err: Option<Error> = None;
+
         input.images(&mut |img| {
             if err.is_some() {
                 return;
             }
             match self.image {
                 Some(counter) => {
-                    breakdown.image = breakdown.image.saturating_add(counter.count(img));
+                    tokens.image = tokens.image.saturating_add(counter.count(img));
                 }
                 None => {
                     err = Some(Error::UnsupportedModality {
@@ -287,7 +289,7 @@ impl Model {
             }
             match self.audio {
                 Some(counter) => {
-                    breakdown.audio = breakdown.audio.saturating_add(counter.count(aud));
+                    tokens.audio = tokens.audio.saturating_add(counter.count(aud));
                 }
                 None => {
                     err = Some(Error::UnsupportedModality {
@@ -297,11 +299,7 @@ impl Model {
                 }
             }
         });
-        if let Some(e) = err {
-            return Err(e);
-        }
-
-        Ok(breakdown)
+        err.map_or(Ok(()), Err)
     }
 }
 

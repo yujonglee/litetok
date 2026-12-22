@@ -1,5 +1,9 @@
 // The stopdividingbyfour API over an instance of the WebAssembly module built from `bindings/wasm`.
 
+import { FRAMING_FIELDS, modelsJson, parseModels, parseRegistry } from './models.js'
+import { fetchEstimator } from './registry.js'
+import { chatCompletions, invalid, messages, responses, toJson } from './requests.js'
+
 const PAGE = 1 << 16
 const ENCODE_INTO_MAX = 4 << 20
 // Short strings encode directly into WASM memory in JS, avoiding utf8Write / TextEncoder.encodeInto
@@ -14,10 +18,6 @@ const FastBuffer =
   typeof globalThis.Buffer.prototype?.utf8Write === 'function'
     ? globalThis.Buffer
     : null
-
-function invalid(message) {
-  return Object.assign(new Error(message), { code: 'InvalidArg' })
-}
 
 function string(value) {
   if (typeof value !== 'string') throw new TypeError('expected a string or a Uint8Array')
@@ -89,6 +89,9 @@ function encodeShortUtf8(text, dst) {
   }
   return pos
 }
+
+// Items a model's framing adds tokens for, by their code in the module's `joint_item`.
+const FRAMED = ['system', 'message', 'tool', 'call', 'serial', 'any', 'named']
 
 // Module-private slot storing an inactive `PrefixEstimate`'s serialized checkpoint bytes.
 const STATE = Symbol('state')
@@ -253,6 +256,29 @@ class Arena {
     return this.checked(this.#wasm.estimate_single_user(modelIndex, this.#textPtr, len))
   }
 
+  // Scores the texts of one request together and adds the model's framing of its items. `framing`
+  // replaces values of the model's, as `parseModels` lists them.
+  estimateJoint(modelIndex, items, texts, framing = []) {
+    this.#wasm.joint_new(modelIndex)
+    const fields = this.#wasm.joint_framing() >>> 2
+    for (const [field, value] of framing) this.#u32View[fields + field] = value
+    for (const text of texts) {
+      const len = this.writeText(text)
+      this.checked(this.#wasm.joint_add(this.#textPtr, len))
+    }
+    for (const { kind, name, inputs = Number(name !== undefined) } of items) {
+      const code = FRAMED.indexOf(kind)
+      if (code >= 0) this.#wasm.joint_item(code, inputs)
+    }
+    return { text: this.#wasm.joint_text(), overhead: this.#wasm.joint_overhead() }
+  }
+
+  framing(modelIndex) {
+    this.#wasm.joint_new(modelIndex)
+    const fields = this.#wasm.joint_framing() >>> 2
+    return this.#u32View.slice(fields, fields + FRAMING_FIELDS)
+  }
+
   resolveModel(fn, model) {
     const len = this.writeText(string(model))
     return fn(this.#textPtr, len)
@@ -304,7 +330,8 @@ export function create(instance) {
   const rows = arena.readLines(wasm.tokenizers, decoder).map((line) => line.split(' '))
   const names = rows.map(([name]) => name)
   const nameIndex = new Map(names.map((name, i) => [name, i]))
-  const models = arena.readLines(wasm.request_models, decoder)
+  const modelRows = arena.readLines(wasm.request_models, decoder).map((line) => line.split(' '))
+  const models = modelRows.map(([model]) => model)
   const modelIndex = new Map(models.map((model, i) => [model, i]))
   const imgSpecs = arena.readLines(wasm.image_specs, decoder)
   const imgSpecIndex = new Map(imgSpecs.map((name, i) => [name, i]))
@@ -534,18 +561,135 @@ export function create(instance) {
     }
   }
 
+  function estimateTexts(model, custom, { items, framing, defaultSettings }) {
+    const sent = items.filter((item) => item.kind === 'message')
+    const texts = items.flatMap(({ kind, text, name }) => (kind === 'message' ? (name ?? []) : (text ?? [])))
+    const index = custom?.index ?? modelIndex.get(model.id)
+    if (index !== undefined) {
+      const [message] = sent
+      const rest = items.filter((item) => item.kind !== 'message' && item.text !== '')
+      return {
+        ...arena.estimateJoint(index, items, texts, custom?.values),
+        // The one model and request shape the estimator was trained on.
+        calibrated:
+          custom === undefined &&
+          modelRows[index][1] === model.id &&
+          defaultSettings &&
+          sent.length === 1 &&
+          message.role === 'user' &&
+          message.name === undefined &&
+          items.length === 2 &&
+          rest.length === 1 &&
+          rest[0].kind === 'text',
+      }
+    }
+    texts.push(...sent.map((message) => message.role))
+    if (model.text === null && texts.length > 0) {
+      throw invalid(`model ${debug(model.id)} does not support text token counting`)
+    }
+    const names = sent.filter((message) => message.name !== undefined).length
+    return {
+      text: texts.reduce((sum, text) => sum + model.text.countEstimate(text), 0),
+      overhead: framing.perMessage * sent.length + framing.perName * names + framing.reply,
+      calibrated: false,
+    }
+  }
+
+  const estimateWith = (read, customModels) => (body) => {
+    const parsed = JSON.parse(toJson(body))
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw invalid('invalid request body: expected an object')
+    }
+    const request = read(parsed)
+    const images = []
+    for (const item of request.items) {
+      if (item.kind !== 'image') continue
+      try {
+        images.push([arena.imageDimensions(item.bytes), item.detail])
+      } catch (error) {
+        throw invalid(`${item.path}: ${error.message}`)
+      }
+    }
+    if (request.error !== undefined) throw request.error
+    const custom = customModels?.get(request.model)
+    const model = new Model(custom === undefined ? request.model : models[custom.index])
+    const { text, overhead, calibrated } = estimateTexts(model, custom, request)
+    const image = images.reduce((sum, [{ width, height }, detail]) => sum + model.countImage(width, height, detail), 0)
+    return { total: text + image + overhead, text, image, audio: 0, overhead, calibrated }
+  }
+
+  function estimateSingleUser(model, text) {
+    const index = modelIndex.get(string(model))
+    if (index === undefined) throw invalid(`unknown single-user-message model ${debug(model)}`)
+    return arena.estimateSingleUser(index, text)
+  }
+
+  class Estimator {
+    #models
+    #registryVersion = null
+    #registryError
+
+    constructor(options, registry, fetchError = null) {
+      this.#registryError = fetchError
+      let fetched = new Map()
+      if (registry !== undefined) {
+        try {
+          const { version, models } = parseRegistry(registry, modelIndex, debug, (index) => arena.framing(index))
+          this.#registryVersion = version
+          fetched = models
+        } catch (error) {
+          this.#registryError = error.message
+        }
+      }
+      this.#models = new Map([...fetched, ...parseModels(modelsJson(options), modelIndex, debug, fetched)])
+    }
+
+    static fetch(options) {
+      return fetchEstimator(Estimator, options)
+    }
+
+    get registryVersion() {
+      return this.#registryVersion
+    }
+
+    get registryError() {
+      return this.#registryError
+    }
+
+    estimateMessages(body) {
+      return estimateWith(messages, this.#models)(body)
+    }
+
+    estimateChatCompletions(body) {
+      return estimateWith(chatCompletions, this.#models)(body)
+    }
+
+    estimateResponses(body) {
+      return estimateWith(responses, this.#models)(body)
+    }
+
+    estimateSingleUser(model, text) {
+      const custom = this.#models.get(string(model))
+      if (custom === undefined) return estimateSingleUser(model, text)
+      // The base rejects an empty text, or one of the wrong type.
+      if (!text?.length) return arena.estimateSingleUser(custom.index, text)
+      const estimate = arena.estimateJoint(custom.index, [], [text], custom.values)
+      return estimate.text + estimate.overhead
+    }
+  }
+
   return {
     AudioCounter,
+    Estimator,
     ImageCounter,
     Model,
     PrefixEstimate,
     TextTokenizer,
     audioSpecs: () => [...audSpecs],
-    estimateSingleUser(model, text) {
-      const index = modelIndex.get(string(model))
-      if (index === undefined) throw invalid(`unknown single-user-message model ${debug(model)}`)
-      return arena.estimateSingleUser(index, text)
-    },
+    estimateChatCompletions: estimateWith(chatCompletions),
+    estimateMessages: estimateWith(messages),
+    estimateResponses: estimateWith(responses),
+    estimateSingleUser,
     imageDimensions: (bytes) => arena.imageDimensions(bytes),
     imageSpecs: () => [...imgSpecs],
     requestModels: () => [...models],

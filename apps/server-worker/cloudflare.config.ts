@@ -1,4 +1,4 @@
-import { defineConfig, defineContainer, exports } from 'cf/config';
+import { bindings, defineConfig, defineContainer, exports } from 'cf/config';
 import * as entrypoint from './src/index.ts' with { type: 'cf-worker' };
 
 const tokenizerServer = defineContainer({
@@ -17,6 +17,10 @@ export default defineConfig({
     // Private: other Workers in the account call it through a service binding.
     workersDev: false,
     previewUrls: false,
+    env: {
+      OPENAI_API_KEY: bindings.secret(),
+      ANTHROPIC_API_KEY: bindings.secret(),
+    },
     exports: {
       TokenizerServer: exports.durableObject({ storage: 'sqlite', container: tokenizerServer }),
     },
