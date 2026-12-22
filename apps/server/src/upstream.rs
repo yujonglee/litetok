@@ -21,7 +21,7 @@ pub struct AnthropicHeaders {
     pub beta: Option<String>,
 }
 
-pub async fn openai(
+pub async fn responses(
     upstream: &UpstreamConfig,
     body: Bytes,
     permit: Arc<OwnedSemaphorePermit>,

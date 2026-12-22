@@ -68,7 +68,17 @@ Returns `{"status":"ok"}`.
 
 ### Optional upstream passthrough routes
 
-When `OPENAI_API_KEY` is set, the router also registers `POST /v1/passthrough/responses/input_tokens`, forwarding raw JSON requests to `OPENAI_BASE_URL` (default `https://api.openai.com`). When `ANTHROPIC_API_KEY` is set, it also registers `POST /v1/passthrough/messages/count_tokens`, forwarding raw JSON requests to `ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`) with `ANTHROPIC_VERSION` (default `2023-06-01`, or the caller's `anthropic-version` header). Unconfigured passthrough routes are not registered.
+Each route requires its own server-side API key. The server forwards the raw JSON body and returns the upstream status, content type, and body with `X-Token-Count-Engine: passthrough`. Routes without a key return `404`.
+
+- `OPENAI_API_KEY` enables `POST /v1/passthrough/responses/input_tokens` on `OPENAI_BASE_URL` (default `https://api.openai.com`).
+- `MISTRAL_API_KEY` enables `POST /v1/passthrough/mistral/responses/input_tokens` on `MISTRAL_BASE_URL` (default `https://api.mistral.ai`). The server sends the request to [Mistral's Responses API](https://docs.mistral.ai/inference/conversations/responses#count-input-tokens) at `/v1/responses/input_tokens`.
+- `ANTHROPIC_API_KEY` enables `POST /v1/passthrough/messages/count_tokens` on `ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`) with `ANTHROPIC_VERSION` (default `2023-06-01`, or the caller's `anthropic-version` header).
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"model":"mistral-large-4","input":"Hello, Mistral"}' \
+  http://127.0.0.1:3000/v1/passthrough/mistral/responses/input_tokens
+```
 
 ### Provider counting fallback
 
@@ -132,7 +142,7 @@ mise exec -- pnpm nx run @stopdividingbyfour/server-worker:dev
 mise exec -- pnpm nx run @stopdividingbyfour/server-worker:deploy
 ```
 
-[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker. It uploads the `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` Actions secrets for the passthrough routes and the optional `HF_TOKEN`. Removing `HF_TOKEN` from Actions clears its value on the next deployment. The Worker passes these secrets to the container at startup. A running container picks up a changed key the next time it starts.
+[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker. It uploads the `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` Actions secrets and the optional `MISTRAL_API_KEY` and `HF_TOKEN`. Removing either optional secret from Actions clears its value on the next deployment. The Worker passes these secrets to the container at startup. A running container picks up a changed key the next time it starts.
 
 While the container starts, HTTP requests wait up to 25 seconds and then get a `503` with `Retry-After`. The startup continues for the next request. A container that is still unhealthy after 60 seconds is stopped, and the next request starts a new one. The Worker logs each startup with its duration and image, and each failure with its reason.
 
