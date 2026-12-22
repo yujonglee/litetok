@@ -35,7 +35,9 @@ const { class: className, ...props } = Astro.props;
       }
       if (moveFocus) {
         const content = document.getElementById(trigger.getAttribute('aria-controls')!);
-        content?.querySelector('a')?.focus({ preventScroll: true });
+        // The mobile TOC scrolls horizontally. Let focus reveal the selected link.
+        const current = content?.querySelector<HTMLAnchorElement>('a[aria-current="location"]');
+        (current ?? content?.querySelector('a'))?.focus();
       }
     }
 
