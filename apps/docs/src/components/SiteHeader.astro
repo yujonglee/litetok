@@ -118,7 +118,9 @@ const hidden = {
       ))}
     </nav>
     <ThemeToggle />
-    <div data-slot="notebook-cta" class="inline-flex shrink-0"><slot name="cta" /></div>
+    <div data-slot="notebook-cta" class="inline-flex w-26 shrink-0 max-[480px]:w-7 sm:w-30 md:w-40">
+      <slot name="cta" />
+    </div>
   </Notebook.Actions>
 </Notebook.Header>
 
