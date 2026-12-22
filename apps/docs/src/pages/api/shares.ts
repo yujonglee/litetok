@@ -4,7 +4,7 @@ import { exactCounter } from '../../lib/exact-count';
 import { noStore, readShareRequest } from '../../lib/share-request';
 import { shares } from '../../lib/share-store';
 
-// The share is still created without a count. Its social image then asks for one again.
+// The share is still created without a count. Its social image then asks for one again and saves it.
 const COUNT_TIMEOUT_MS = 3000;
 
 export const POST: APIRoute = async (context) => {

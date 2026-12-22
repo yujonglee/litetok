@@ -18,6 +18,7 @@ export type Share = NewShare & { id: string; createdAt: string };
 export interface ShareStore {
   create(input: NewShare): Promise<string>;
   get(id: string): Promise<Share | null>;
+  setExactTokens(id: string, exactTokens: number): Promise<void>;
 }
 
 export type BoundedJsonResult = { status: 'ok'; value: unknown } | { status: 'too_large' } | { status: 'invalid' };
