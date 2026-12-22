@@ -183,7 +183,7 @@ impl Snapshot {
             schema_major: SCHEMA_MAJOR,
             version: 1,
             request_rule: "provider-events-v1".into(),
-            media_rule: "media-v1".into(),
+            media_rule: MEDIA_RULE.into(),
             fits,
             tokenizers,
             models,

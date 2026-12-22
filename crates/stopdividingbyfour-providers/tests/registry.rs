@@ -53,6 +53,24 @@ fn a_file_of_another_shape_is_an_error() {
     }
 }
 
+#[test]
+fn expanded_image_formulas_require_media_v2_and_old_pins_remain_readable() {
+    let first = include_str!("../../../apps/registry/public/v1/1.json");
+    assert_eq!(Registry::from_json(first).unwrap().version(), 1);
+
+    let second = include_str!("../../../apps/registry/public/v1/2.json");
+    let registry = Registry::from_json(second).unwrap();
+    let id = "Qwen/Qwen3-VL-8B-Instruct";
+    let formula = registry.model(id).unwrap().image_formula().unwrap();
+    assert_eq!(
+        formula,
+        stopdividingbyfour_runtime::ImageCounter::from_model(id)
+            .unwrap()
+            .formula()
+    );
+    assert!(Registry::from_json(&second.replacen("media-v2", "media-v1", 1)).is_err());
+}
+
 /// What `apps/registry` serves now has to be readable by this release.
 #[test]
 fn the_published_registry_matches_the_built_in_models() {

@@ -8,7 +8,7 @@ second fetch can update counts while existing handles finish with the original d
 
 - **Data revision** (`version`). Increment for compatible edits to model IDs, prefixes, tokenizer assignments, exact checkpoint pins, weights, target framing, provider metadata or media parameters. Each numbered file is immutable.
 - **Wire schema** (`schema_major`). The only current schema is **1** at `/v1`. A breaking format needs a new major, a separate URL namespace and readers for that major. Keep previous pins available. Readers reject unknown fields, incompatible required rules and invalid references atomically.
-- **SDK behavior**. The SDK implements `linear-v1`, `provider-events-v1` and `media-v1`. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support. Publish data only to readers that understand the required contracts.
+- **SDK behavior**. The SDK implements `linear-v1`, `provider-events-v1`, `media-v1` and `media-v2`. The expanded image formulas require `media-v2`. Readers that support only `media-v1` can pin `/v1/1.json`. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support. Publish data only to readers that understand the required contracts.
 
 ## How the data binds
 
