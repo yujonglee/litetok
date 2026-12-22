@@ -67,7 +67,7 @@ export function TryEstimator() {
                 size="xs"
                 aria-pressed={active}
                 onClick={() => setEstimatorText(preset.text, true)}
-                className="rounded-full font-normal text-muted-foreground aria-pressed:bg-card aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-xs"
+                className="rounded-full font-normal focus-visible:outline-hidden text-muted-foreground aria-pressed:bg-card aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-xs"
               >
                 {preset.label}
               </Button>
@@ -82,7 +82,7 @@ export function TryEstimator() {
                 setEstimatorText('', true);
                 textareaRef.current?.focus();
               }}
-              className="rounded-full font-normal text-muted-foreground"
+              className="rounded-full font-normal focus-visible:outline-hidden text-muted-foreground"
             >
               Clear
             </Button>
