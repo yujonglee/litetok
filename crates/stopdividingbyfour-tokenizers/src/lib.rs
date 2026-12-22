@@ -4,7 +4,7 @@ pub mod hf;
 pub mod hub;
 pub mod resolver;
 mod tekken;
-pub use tekken::tekken;
+pub use tekken::{tekken, Tekken};
 pub mod tiktoken;
 
 use std::{fs, io::Write, path::Path, time::Duration};

@@ -18,14 +18,14 @@ use stopdividingbyfour_tokenizers::{
     hf::{self, Error, Tokenizer},
     hub::HuggingFace,
     resolver::ResolvedModel,
-    tekken, CoreBPE,
+    tekken, Tekken,
 };
 use tokio::{sync::Semaphore, task::spawn_blocking};
 
 #[derive(Clone)]
 pub enum FileCounter {
     HuggingFace(Tokenizer),
-    Tekken(Arc<CoreBPE>),
+    Tekken(Arc<Tekken>),
     SentencePiece(Arc<SentencePieceProcessor>),
 }
 

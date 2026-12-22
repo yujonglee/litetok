@@ -95,7 +95,7 @@ impl RawCounter for SentencePieceProcessor {
     }
 }
 
-impl RawCounter for tiktoken_rs::CoreBPE {
+impl RawCounter for stopdividingbyfour_tokenizers::Tekken {
     fn count(&self, text: &str) -> Result<usize> {
         Ok(self.count_ordinary(text))
     }

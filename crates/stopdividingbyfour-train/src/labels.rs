@@ -398,16 +398,10 @@ fn verify_pieces<B: AsRef<[u8]>>(
     Ok(ids.len())
 }
 
-impl TokenLabeler for CoreBPE {
+impl TokenLabeler for stopdividingbyfour_tokenizers::Tekken {
     fn label(&self, id: TokenizerId<'_>, text: &str, starts: Option<&mut [u8]>) -> Result<usize> {
         let ids = self.encode_ordinary(text);
-        verify_pieces(
-            id,
-            text,
-            &ids,
-            |token| self.decode_bytes(&[token]).ok(),
-            starts,
-        )
+        verify_pieces(id, text, &ids, |token| self.token_bytes(token), starts)
     }
 }
 

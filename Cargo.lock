@@ -2754,6 +2754,7 @@ name = "stopdividingbyfour-tokenizers"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "regex",
  "serde",
  "serde_json",
  "sha2",
