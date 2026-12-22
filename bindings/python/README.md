@@ -32,6 +32,8 @@ estimate.calibrated  # False when the estimator was not measured on this model a
 
 The model comes from the body. Content whose tokens cannot be known from the body, such as an image URL, raises a `ValueError` naming its place.
 
+In Chat Completions, send `{"type": "input_audio", "input_audio": {"format": "wav", "data": base64_string}}` in message content. WAV (integer PCM or IEEE float) and MP3 clips contribute to `.audio` and `.total` using the model's audio rule for each clip.
+
 Use `stopdividingbyfour.request_models()` to list provider models. For a single Claude message, pass one user entry in `messages`. The result includes message overhead in `.total`.
 
 ### Custom models

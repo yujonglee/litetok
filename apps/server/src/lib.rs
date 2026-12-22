@@ -78,6 +78,10 @@ pub fn router(state: Arc<App>) -> Router {
     let mut app = Router::new()
         .route("/healthz", get(healthz))
         .route("/count", post(api::count::handler))
+        .route(
+            "/v1/chat/completions/input_tokens",
+            post(api::openai::chat_completions),
+        )
         .route("/v1/responses/input_tokens", post(api::openai::handler))
         .route("/v1/messages/count_tokens", post(api::anthropic::handler));
 
