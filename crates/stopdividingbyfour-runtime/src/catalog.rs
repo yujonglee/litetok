@@ -29,7 +29,19 @@ impl BundledCatalog {
         let mut spec = if request {
             crate::ModelSpec::request(id)?
                 .with_assignment(crate::EstimatorId::new(tokenizer?.as_str()))
-        } else if let Some(tokenizer) = tokenizer {
+        } else if let Some(tokenizer) = tokenizer.filter(|id| {
+            // Disabled entries can still block a broader text prefix. Keep media
+            // independent of those entries and of the enabled text features.
+            #[cfg(feature = "exact")]
+            if ModelResolver::<Text>::allows_exact(&Self, model)
+                && crate::model::ENCODERS
+                    .iter()
+                    .any(|(name, _)| *name == id.as_str())
+            {
+                return true;
+            }
+            TextTokenizer::index_of(id.as_str()).is_some()
+        }) {
             let spec = crate::ModelSpec::text(tokenizer.as_str())?;
             #[cfg(feature = "estimate")]
             let spec = spec.with_assignment(Self.estimator(tokenizer));
@@ -319,6 +331,18 @@ mod tests {
         );
         assert_eq!(err.name(), model);
         assert!(err.to_string().contains(tokenizer));
+    }
+
+    #[test]
+    fn a_blocked_text_prefix_preserves_independent_image_counting() {
+        let model = Model::from_id("ft:gpt-4o:acme").unwrap();
+        assert_eq!(model.image().unwrap().name(), "openai-tile-85-170");
+        assert_eq!(
+            model.text().map(|t| t.name()),
+            TextTokenizer::from_name("o200k_base")
+                .ok()
+                .map(|t| t.name())
+        );
     }
 
     #[rstest]
