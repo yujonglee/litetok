@@ -441,6 +441,8 @@ def test_video_frame_metadata() -> None:
     assert qwen.count(10_600, width=1280, height=720, source_frames=318) == 6536
     read = stopdividingbyfour.VideoCounter.from_model("gpt-6.3-astra")
     assert read.count(2000, width=768, height=432, sampled_frames=4) == 1656
+    with pytest.raises(ValueError, match="frame count"):
+        read.count(0, include_audio=False, width=768, height=432)
     with pytest.raises(ValueError, match="frames"):
         qwen.count(10_600, width=1280, height=720)
     with pytest.raises(ValueError, match="width"):

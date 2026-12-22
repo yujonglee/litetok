@@ -300,6 +300,29 @@ fn upstream_processor_visual_positions_use_actual_frames() {
 }
 
 #[test]
+fn zero_audio_duration_still_requires_actual_frames() {
+    let silent = VideoInput::from_ms(0)
+        .with_audio(false)
+        .with_dimensions(768, 448);
+    for id in [
+        "gpt-6.3-astra",
+        "OpenGVLab/InternVL3_5-8B",
+        "MiniMaxAI/MiniMax-M3",
+        "google/gemma-4-E4B-it",
+    ] {
+        assert!(
+            matches!(
+                VideoCounter::from_model(id).unwrap().count(silent),
+                Err(Error::InvalidVideo(_))
+            ),
+            "{id}"
+        );
+    }
+    let read = silent.with_dimensions(768, 432).with_sampled_frames(4);
+    assert_eq!(count("gpt-6.3-astra", read), 1616);
+}
+
+#[test]
 fn missing_and_conflicting_metadata_are_errors() {
     let clip = VideoInput::from_secs(5);
     let hd = clip.with_dimensions(1920, 1080);

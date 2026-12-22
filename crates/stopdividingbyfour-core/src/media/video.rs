@@ -95,9 +95,6 @@ pub fn count_video_formula(formula: VideoFormula, input: VideoInput) -> Result<u
     {
         return Err(INVALID_SAMPLING);
     }
-    if input.duration_ms == 0 && input.sampled_frames.is_none() && input.source_frames.is_none() {
-        return Ok(0);
-    }
     let ms = u128::from(input.duration_ms);
     let tokens = match formula {
         Static {
@@ -221,8 +218,11 @@ pub fn count_video_formula(formula: VideoFormula, input: VideoInput) -> Result<u
         }
         Perceptron => {
             input.rate(2000, 2000, 2000)?;
-            let pairs = ((ms + 500) / 1000).clamp(1, 128);
             let size = input.size()?;
+            if ms == 0 {
+                return Ok(0);
+            }
+            let pairs = ((ms + 500) / 1000).clamp(1, 128);
             let cells = size.cells(NonZeroU32::new(32).unwrap());
             let budget = (16384 / pairs) as u64;
             if cells <= budget {
@@ -247,6 +247,9 @@ pub fn count_video_formula(formula: VideoFormula, input: VideoInput) -> Result<u
         }
         Seed { audio } => {
             let fps = input.rate(1000, 200, 5000)?;
+            if ms == 0 {
+                return Err(INVALID_SAMPLING);
+            }
             let frames = input.sampled(fps).clamp(16, 1280);
             let available = input
                 .source_frames
@@ -292,9 +295,6 @@ pub fn count_video_formula(formula: VideoFormula, input: VideoInput) -> Result<u
 
 fn mimo(input: VideoInput) -> Result<u128, MediaError> {
     let fps = input.rate(2000, 100, 10000)?;
-    let pairs = (u128::from(input.duration_ms) * fps)
-        .div_ceil(2_000_000)
-        .clamp(1, 1024);
     let cap = match input.resolution {
         VideoResolution::Default => 300,
         VideoResolution::High => 8192,
@@ -305,6 +305,12 @@ fn mimo(input: VideoInput) -> Result<u128, MediaError> {
         }
     };
     let size = input.size()?.ensure_min_side(NonZeroU32::new(32).unwrap());
+    if input.duration_ms == 0 {
+        return Ok(0);
+    }
+    let pairs = (u128::from(input.duration_ms) * fps)
+        .div_ceil(2_000_000)
+        .clamp(1, 1024);
     let cells = video_cells(size, 8 * pairs, 131072.min(cap * pairs), pairs);
     let timestamp = if fps > 2000 { 5 } else { 3 };
     let mut tokens = pairs * (cells + timestamp + 2) + 2;
