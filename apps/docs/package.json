@@ -28,6 +28,7 @@
     "@stopdividingbyfour/notebook-core": "workspace:*",
     "@stopdividingbyfour/notebook-markdown": "workspace:*",
     "@stopdividingbyfour/notebook-react": "workspace:*",
+    "@stopdividingbyfour/tokenizer-contract": "workspace:*",
     "@stopdividingbyfour/ui": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
     "@tailwindcss/vite": "catalog:",

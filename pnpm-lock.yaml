@@ -318,6 +318,9 @@ importers:
       '@stopdividingbyfour/notebook-react':
         specifier: workspace:*
         version: link:../../packages/notebook-react
+      '@stopdividingbyfour/tokenizer-contract':
+        specifier: workspace:*
+        version: link:../../packages/tokenizer-contract
       '@stopdividingbyfour/ui':
         specifier: workspace:*
         version: link:../../packages/ui

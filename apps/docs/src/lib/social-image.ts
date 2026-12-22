@@ -19,10 +19,7 @@ function excerpt(text: string) {
   return `${characters.slice(0, EXCERPT_CHARACTERS).join('')}${cut ? '…' : ''}`;
 }
 
-/** The card compares against the exact count. Without one, the site card is used instead. */
-function cardShare(share: SocialImageShare): SocialCardShare | undefined {
-  const exact = share.exactTokens;
-  if (exact === null) return undefined;
+function cardShare(share: SocialImageShare): SocialCardShare {
   const { chars, primary, naiveDiv4 } = estimateShare(share);
   return {
     excerpt: excerpt(share.text),
@@ -30,7 +27,7 @@ function cardShare(share: SocialImageShare): SocialCardShare | undefined {
     model: primary.name,
     naive: naiveDiv4,
     estimate: primary.tokens,
-    exact,
+    exact: share.exactTokens,
   };
 }
 
