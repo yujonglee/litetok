@@ -228,6 +228,9 @@ enum SourceKind {
     Tiktoken,
     SentencePiece,
     Provider,
+    /// Measured text counts authorize estimator reuse without inheriting an encoder.
+    #[serde(rename = "count_match")]
+    CountMatch,
 }
 
 #[derive(Deserialize)]
@@ -295,7 +298,7 @@ impl SourceSpec {
             (SourceKind::Tiktoken, None, Some(encoding), None) => {
                 self.sha256.is_none() && TokenizerId::new(encoding).is_some()
             }
-            (SourceKind::Provider, None, None, None) => {
+            (SourceKind::Provider | SourceKind::CountMatch, None, None, None) => {
                 self.sha256.is_none()
                     && self.reference.is_some()
                     && !self.models.is_empty()
@@ -624,6 +627,18 @@ impl ModelCatalog {
         if manifest.source.is_empty() || !manifest.source.iter().all(SourceSpec::valid) {
             return Err(invalid("expected valid sources for the declared kind"));
         }
+        if manifest
+            .source
+            .iter()
+            .any(|s| s.kind == SourceKind::CountMatch)
+            && !manifest.estimator.as_ref().is_some_and(|policy| {
+                policy.scope == Scope::RawText && policy.reuse == Some(Reuse::MatchingRawCounts)
+            })
+        {
+            return Err(invalid(
+                "count_match requires a reusable raw text estimator",
+            ));
+        }
         if let Some(policy) = &manifest.estimator {
             if EstimatorId::new(&policy.id).is_none() || ModelId::new(&policy.train_on).is_none() {
                 return Err(invalid("invalid estimator ID or training source"));
@@ -700,7 +715,11 @@ impl ModelCatalog {
             Ok(())
         };
         for source in manifest.source {
-            let reason = source.reason.unwrap_or(MatchReason::Explicit);
+            let reason = if source.kind == SourceKind::CountMatch {
+                MatchReason::MatchingRawCounts
+            } else {
+                source.reason.unwrap_or(MatchReason::Explicit)
+            };
             if let Some(framing) = source.framing {
                 if !framing.is_valid() {
                     return Err(invalid("framing exceeds the supported limits"));
@@ -753,7 +772,8 @@ impl ModelCatalog {
             {
                 default_sources.extend_from_slice(&pins);
             }
-            // An unverified checkpoint must never inherit a family's training file.
+            // Only documented provider aliases inherit the family's default sources.
+            // A count match keeps its empty pin list even when the family has an encoder.
             let pins = (source.kind != SourceKind::Provider).then_some(pins);
             for model in source.checkpoints.into_keys().chain(source.models) {
                 add(&mut self.models, model, pins.clone(), reason)?;
@@ -1288,6 +1308,42 @@ sha256 = "{}"
         assert!(ModelCatalog::read(dir.path()).is_err());
     }
 
+    #[rstest]
+    #[case::valid("", true)]
+    #[case::prefix("prefixes = ['future-']", false)]
+    #[case::encoder("encoding = 'sample'", false)]
+    fn count_matches_require_explicit_models_and_a_reusable_estimator(
+        bpe_dir: (tempfile::TempDir, PathBuf),
+        #[case] fields: &str,
+        #[case] valid: bool,
+    ) {
+        let (dir, bpe) = bpe_dir;
+        let file = bpe.join("sample.toml");
+        let manifest = format!(
+            "evidence = 'measured'
+text_counts_sha256 = '{}'
+label_source = 'sample'
+[[source]]
+kind = 'tiktoken'
+encoding = 'sample'
+[[source]]
+kind = 'count_match'
+reference = 'https://example.com'
+models = ['m']
+{fields}
+[estimator]
+id = 'sample'
+scope = 'raw_text'
+train_on = 'sample'
+",
+            "a".repeat(64)
+        );
+        fs::write(&file, &manifest).unwrap();
+        assert!(ModelCatalog::read(dir.path()).is_err());
+        fs::write(file, format!("{manifest}reuse = 'matching_raw_counts'")).unwrap();
+        assert_eq!(ModelCatalog::read(dir.path()).is_ok(), valid);
+    }
+
     const API: &str = "evidence = 'documented'
 [[source]]
 kind = 'provider'
@@ -1351,7 +1407,8 @@ reference = 'https://example.com'
     #[case::ranks_only("moonshotai/Kimi-K2-Instruct", false, false, None)]
     #[case::estimator_and_api("claude-sonnet-5-5", false, true, Some((CountProvider::Anthropic, Some(8))))]
     #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, Some(7))))]
-    #[case::openai_api("gpt-6.3-astra", false, false, Some((CountProvider::OpenAi, Some(6))))]
+    #[case::openai_api("gpt-6.3-astra", false, true, Some((CountProvider::OpenAi, Some(6))))]
+    #[case::openai_healthcare("gpt-6.1-terra-healthcare", false, true, Some((CountProvider::OpenAi, Some(6))))]
     #[case::nothing("amazon.nova-2-lite-v1:0", false, false, None)]
     fn count_support_of_bundled_models(
         #[case] model: &str,

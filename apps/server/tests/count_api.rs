@@ -136,6 +136,8 @@ async fn native_requests_fall_back_to_the_provider(
 
 #[rstest]
 #[case::local_tokenizer(json!({"model": "gpt-4o", "text": "hi"}), StatusCode::OK)]
+#[case::count_match(json!({"model": "gpt-6.3-astra", "text": "hi"}), StatusCode::OK)]
+#[case::count_match_exact(json!({"model": "gpt-6.3-astra", "mode": "exact", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::local_estimator(json!({"model": "claude-sonnet-5-5", "text": "hi"}), StatusCode::OK)]
 #[case::exact_mode(json!({"model": "gpt-api", "mode": "exact", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::estimate_mode(json!({"model": "gpt-api", "mode": "estimate", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]

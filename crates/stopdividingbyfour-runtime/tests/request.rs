@@ -128,7 +128,7 @@ fn every_request_model_has_measured_or_assumed_framing() {
 
 #[rstest]
 #[case::untrained("claude-sonnet-4-6")]
-#[case::unconfirmed("gpt-6-astra")]
+#[case::raw_text_only("gpt-6-astra")]
 #[case::unknown("claude-opus-5-5-unknown")]
 fn models_outside_the_family_have_no_estimator(#[case] model: &str) {
     assert!(request_model(model).is_none());

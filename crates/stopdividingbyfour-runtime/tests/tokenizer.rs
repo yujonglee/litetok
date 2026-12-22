@@ -32,6 +32,16 @@ mod estimate {
 
     use super::*;
 
+    #[cfg(any(feature = "all-tokenizers", feature = "o200k_base"))]
+    #[rstest]
+    fn measured_provider_ids_share_only_the_estimate() {
+        let reference = TextTokenizer::from_name("o200k_base").unwrap();
+        let astra = TextTokenizer::from_model("gpt-6-astra").unwrap();
+        assert_eq!(astra.estimator(), reference.estimator());
+        assert!(!astra.supports_exact());
+        assert!(TextTokenizer::from_model("gpt-6-astra-unmeasured").is_err());
+    }
+
     #[rstest]
     fn lookup(all_tokenizers: Vec<TextTokenizer>) {
         let names: Vec<_> = all_tokenizers.iter().map(|t| t.name()).collect();
