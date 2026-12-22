@@ -16,7 +16,7 @@ pub fn resolver(catalog: &ModelCatalog) -> impl ModelRegistry<ResolvedModel, Err
 pub struct ResolvedModel {
     pub spec: ModelSpec,
     /// The file is usable, but its metadata needs revalidation before estimating.
-    pub verification_pending: bool,
+    pub(crate) pending: Option<crate::hub::Pending>,
     pub tokenizer: String,
     pub family: TokenizerFamily,
     pub estimator: Option<EstimatorPolicy>,
@@ -27,6 +27,13 @@ pub struct ResolvedModel {
     /// Discovery has already parsed the requested file. Use it for exact counts.
     pub loaded: Option<hf::Tokenizer>,
     pub file_bytes: u32,
+}
+
+impl ResolvedModel {
+    /// A transient config failure still permits exact counts from the parsed file.
+    pub fn verification_pending(&self) -> bool {
+        self.pending.is_some()
+    }
 }
 
 pub struct Local<'a>(pub &'a ModelCatalog);
@@ -76,7 +83,7 @@ impl Local<'_> {
             sources,
             api: None,
             loaded: None,
-            verification_pending: false,
+            pending: None,
             file_bytes: 0,
         })
     }
@@ -96,7 +103,7 @@ impl ModelRegistry<ResolvedModel, Error> for Local<'_> {
                 framing: resolved.framing,
                 api: resolved.api,
                 loaded: None,
-                verification_pending: false,
+                pending: None,
                 file_bytes: 0,
             }))
     }

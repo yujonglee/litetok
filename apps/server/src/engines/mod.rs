@@ -121,6 +121,7 @@ impl App {
     pub(crate) async fn resolve(
         &self,
         selector: Selector<'_>,
+        mode: Mode,
     ) -> Result<Arc<ResolvedModel>, ApiError> {
         let local = Local(&self.catalog);
         let id = match selector {
@@ -147,7 +148,7 @@ impl App {
             }
             return Ok(Arc::new(resolved));
         }
-        self.hf_cache.resolve(&self.catalog, id).await
+        self.hf_cache.resolve(&self.catalog, id, mode).await
     }
 }
 
@@ -169,7 +170,7 @@ pub async fn resolve_counter(
         if let Some(tokenizer) = &resolved.loaded {
             return Ok((name, Counter::HuggingFace(HfCounter(tokenizer.clone()))));
         }
-    } else if resolved.verification_pending {
+    } else if resolved.verification_pending() {
         return Err(ApiError::Unavailable);
     }
     let sources = resolved.sources.as_slice();
@@ -243,7 +244,7 @@ where
 
     // The provider can count content that a local counter must reject, so it comes first.
     let Named { model } = serde_json::from_slice(&raw).map_err(|_| ApiError::Internal)?;
-    let resolved = app.resolve(Selector::Model(&model)).await?;
+    let resolved = app.resolve(Selector::Model(&model), mode).await?;
     if resolved.api.is_some_and(|api| api.provider == provider) {
         permit = match ApiCounter::resolve(app, &resolved, &model, mode, permit) {
             Ok(counter) => return counter.count_body(&raw, headers).await,

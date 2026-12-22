@@ -86,7 +86,7 @@ async fn count(
     input: Input,
     mut permit: OwnedSemaphorePermit,
 ) -> Result<CountResult, ApiError> {
-    let resolved = app.resolve(selector).await?;
+    let resolved = app.resolve(selector, mode).await?;
     if let Selector::Model(model) = selector {
         permit = match ApiCounter::resolve(app, &resolved, model, mode, permit) {
             Ok(counter) => return count_with_api(counter, &input).await,

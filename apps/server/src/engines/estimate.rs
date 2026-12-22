@@ -13,9 +13,8 @@ pub enum EstimateCounter {
 impl EstimateCounter {
     pub fn resolve(policy: &EstimatorPolicy, model: Option<(&str, &ModelSpec)>) -> Option<Self> {
         match policy.scope {
-            Scope::RawText => TextTokenizer::from_name(&policy.id)
-                .ok()
-                .filter(|t| t.estimator().as_str() == policy.id)
+            Scope::RawText => TextTokenizer::all()
+                .find(|t| t.estimator().as_str() == policy.id)
                 .map(Self::Tokenizer),
             Scope::SingleUserRequest => {
                 let (id, spec) = model?;

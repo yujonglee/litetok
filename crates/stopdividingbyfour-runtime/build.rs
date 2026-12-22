@@ -102,10 +102,6 @@ fn generate(target: &Path, options: &Options) {
         if !(options.include)(name) {
             continue;
         }
-        manifests.push(format!(
-            "({name:?}, include_str!({:?}))",
-            entry.manifest_path()
-        ));
         if let Some(encoding) = exact_encoding(&entry.source) {
             encoders.push(format!("({name:?}, crate::exact::Encoding::{encoding})"));
         }
@@ -138,6 +134,20 @@ fn generate(target: &Path, options: &Options) {
         if assigned {
             runnable.insert(name);
         }
+        // A disabled tokenizer can still supply weights to another active assignment.
+        if !assigned
+            && !catalog.entries().any(|family| {
+                catalog
+                    .estimator(family.id())
+                    .is_some_and(|id| id.as_str() == name)
+            })
+        {
+            continue;
+        }
+        manifests.push(format!(
+            "({name:?}, include_str!({:?}))",
+            entry.manifest_path()
+        ));
         let path = entry.model_path();
         assert!(
             path.is_file(),
@@ -169,23 +179,11 @@ fn generate(target: &Path, options: &Options) {
             .map(|v| format!("f32::from_bits({:#x})", v.to_bits()))
             .collect();
         if let Some(model) = request {
-            if !assigned {
-                continue;
-            }
             let model = model.as_str();
             requests.push((name, model, format!(
                 "crate::SingleUserEstimator {{ id: crate::ModelId::new({model:?}).unwrap(), family: crate::TokenizerFamily::{:?}, weights: [{}] }}",
                 entry.family, bits.join(", ")
             )));
-            continue;
-        }
-        if !assigned
-            && !catalog.entries().any(|family| {
-                catalog
-                    .estimator(family.id())
-                    .is_some_and(|id| id.as_str() == name)
-            })
-        {
             continue;
         }
         writeln!(

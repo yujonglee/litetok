@@ -1,4 +1,8 @@
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    path::PathBuf,
+    sync::{Arc, OnceLock},
+    time::{Duration, Instant},
+};
 
 use crate::error::ApiError;
 use moka::future::Cache;
@@ -76,15 +80,64 @@ enum Loaded {
         tokenizer: Tokenizer,
         file_bytes: u32,
     },
-    Discovered(Arc<ResolvedModel>),
+    Discovered(Arc<Discovery>),
 }
 
 impl Loaded {
     fn weight(&self) -> u32 {
         match self {
             Self::Pinned { file_bytes, .. } => *file_bytes,
-            Self::Discovered(model) => model.file_bytes,
+            Self::Discovered(discovery) => discovery.initial.file_bytes,
         }
+    }
+}
+
+/// Exact counts can continue using the checkpoint during a metadata retry.
+struct Discovery {
+    initial: Arc<ResolvedModel>,
+    verified: OnceLock<Arc<ResolvedModel>>,
+    last_attempt: tokio::sync::Mutex<Instant>,
+}
+
+impl Discovery {
+    async fn resolve(
+        &self,
+        catalog: &Arc<ModelCatalog>,
+        loads: &Arc<Semaphore>,
+        mode: super::Mode,
+    ) -> Result<Arc<ResolvedModel>, ApiError> {
+        if let Some(model) = self.verified.get() {
+            return Ok(model.clone());
+        }
+        if mode != super::Mode::Estimate || !self.initial.verification_pending() {
+            return Ok(self.initial.clone());
+        }
+        // Coalesce retries for the same revision without blocking other repositories.
+        let mut attempted = self.last_attempt.lock().await;
+        if let Some(model) = self.verified.get() {
+            return Ok(model.clone());
+        }
+        if attempted.elapsed() < Duration::from_secs(5) {
+            return Err(ApiError::Unavailable);
+        }
+        let permit = loads
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(|_| ApiError::Internal)?;
+        let catalog = catalog.clone();
+        let mut model = (*self.initial).clone();
+        let result = spawn_blocking(move || {
+            let _permit = permit;
+            HuggingFace(&catalog).retry_verification(&mut model)?;
+            Ok::<_, stopdividingbyfour_tokenizers::Error>(model)
+        })
+        .await;
+        *attempted = Instant::now();
+        let model = result
+            .map_err(|_| ApiError::Unavailable)?
+            .map_err(|_| ApiError::Unavailable)?;
+        Ok(self.verified.get_or_init(|| Arc::new(model)).clone())
     }
 }
 
@@ -99,7 +152,6 @@ impl moka::Expiry<String, Loaded> for DiscoveryExpiry {
     ) -> Option<Duration> {
         match value {
             Loaded::Pinned { .. } => None,
-            Loaded::Discovered(model) if model.verification_pending => Some(Duration::from_secs(5)),
             Loaded::Discovered(_) => Some(Duration::from_secs(3600)),
         }
     }
@@ -166,6 +218,7 @@ impl HfCache {
         &self,
         catalog: &Arc<ModelCatalog>,
         id: &str,
+        mode: super::Mode,
     ) -> Result<Arc<ResolvedModel>, ApiError> {
         if !repository(id) {
             return Err(ApiError::Unknown);
@@ -187,7 +240,11 @@ impl HfCache {
                         .lookup(&repo)
                         .map_err(|_| ApiError::Unavailable)?
                         .ok_or(ApiError::Unknown)?;
-                    Ok::<_, ApiError>(Loaded::Discovered(Arc::new(model)))
+                    Ok::<_, ApiError>(Loaded::Discovered(Arc::new(Discovery {
+                        initial: Arc::new(model),
+                        verified: OnceLock::new(),
+                        last_attempt: tokio::sync::Mutex::new(Instant::now()),
+                    })))
                 })
                 .await
                 .map_err(|_| ApiError::Unavailable)?
@@ -195,7 +252,7 @@ impl HfCache {
             .await
             .map_err(|error| (*error).clone())?;
         match loaded {
-            Loaded::Discovered(model) => Ok(model),
+            Loaded::Discovered(discovery) => discovery.resolve(catalog, &self.loads, mode).await,
             Loaded::Pinned { .. } => unreachable!("repository keys contain a slash"),
         }
     }
