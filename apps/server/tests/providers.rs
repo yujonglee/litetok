@@ -192,6 +192,15 @@ async fn one_claude_message_counts_the_same_in_every_shape(server: (Router, Temp
         let (_, _, body) = post_json(&app, "/count", body, &[]).await;
         assert_eq!(body["count"], expected);
     }
+
+    for (texts, count) in [
+        (json!([]), 0),
+        (json!(["Hello, Claude", "", "Hello, Claude"]), 2 * expected),
+    ] {
+        let (_, _, body) =
+            post_json(&app, "/count", json!({"model": model, "texts": texts}), &[]).await;
+        assert_eq!(body["count"], count);
+    }
 }
 
 #[rstest]
