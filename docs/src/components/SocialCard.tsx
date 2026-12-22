@@ -4,20 +4,23 @@ export interface SocialCardShare {
   model: string;
   naive: number;
   estimate: number;
-  /** Known only for OpenAI models. */
-  exact?: number;
+  exact: number;
 }
 
 const BLUE = '#0f62fe';
 const INK = '#161616';
 const MUTED = '#525252';
 const RED = '#da1e28';
-const BAR_WIDTH = 400;
+const LABEL = { width: 200, fontSize: 32, color: MUTED };
 
-function formatError(count: number, reference: number, match: string) {
-  if (count === reference) return match;
+function formatPercent(count: number, reference: number) {
   const percent = Math.round((Math.abs(count - reference) / reference) * 100);
-  return `${percent === 0 ? '<1' : percent.toLocaleString('en-US')}% ${count > reference ? 'over' : 'under'}`;
+  return `${percent === 0 && count !== reference ? '<1' : percent.toLocaleString('en-US')}%`;
+}
+
+function Bar({ value, max, width, color }: { value: number; max: number; width: number; color: string }) {
+  if (value === 0) return null;
+  return <div style={{ width: Math.max(8, (width * value) / max), height: 68, borderRadius: 8, background: color }} />;
 }
 
 function Logo({ size }: { size: number }) {
@@ -39,27 +42,37 @@ function Logo({ size }: { size: number }) {
   );
 }
 
-function ShareCard({ excerpt, chars, model, naive, estimate, exact }: SocialCardShare) {
-  const reference = exact ?? estimate;
+/** Bars show how far each count is from the exact one. */
+function ErrorBars({ naive, estimate, exact }: { naive: number; estimate: number; exact: number }) {
   const rows = [
-    {
-      label: 'length ÷ 4',
-      count: naive,
-      prefix: '',
-      note: formatError(naive, reference, exact === undefined ? 'matches' : 'exact'),
-      color: naive === reference ? MUTED : RED,
-    },
-    {
-      label: 'our estimate',
-      count: estimate,
-      prefix: '~',
-      note: exact === undefined ? '' : formatError(estimate, exact, 'exact'),
-      color: BLUE,
-    },
-    ...(exact === undefined ? [] : [{ label: 'exact', count: exact, prefix: '', note: 'tokens', color: INK }]),
+    { label: 'length ÷ 4', count: naive, prefix: '', color: naive === exact ? MUTED : RED },
+    { label: 'our estimate', count: estimate, prefix: '~', color: BLUE },
   ];
-  const longest = Math.max(...rows.map(({ count }) => count));
+  const max = Math.max(...rows.map(({ count }) => Math.abs(count - exact)));
 
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 'auto' }}>
+      {rows.map(({ label, count, prefix, color }) => (
+        <div
+          key={label}
+          style={{ display: 'flex', alignItems: 'center', gap: 20, height: 68, whiteSpace: 'nowrap', color }}
+        >
+          <div style={LABEL}>{label}</div>
+          <Bar value={Math.abs(count - exact)} max={max} width={300} color={color} />
+          <div style={{ fontSize: 44 }}>{`${formatPercent(count, exact)} off`}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto', fontSize: 40 }}>
+            <div>{`${prefix}${count.toLocaleString('en-US')}`}</div>
+            <div style={{ fontSize: 26, color: MUTED }}>vs</div>
+            <div style={{ color: INK }}>{exact.toLocaleString('en-US')}</div>
+          </div>
+        </div>
+      ))}
+      <div style={{ alignSelf: 'flex-end', marginTop: -8, fontSize: 24, color: MUTED }}>tokens vs exact</div>
+    </div>
+  );
+}
+
+function ShareCard({ excerpt, chars, model, naive, estimate, exact }: SocialCardShare) {
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -84,23 +97,7 @@ function ShareCard({ excerpt, chars, model, naive, estimate, exact }: SocialCard
           {excerpt}
         </div>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 'auto' }}>
-        {rows.map(({ label, count, prefix, note, color }) => (
-          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 20, whiteSpace: 'nowrap', color }}>
-            <div style={{ width: 200, fontSize: 32, color: MUTED }}>{label}</div>
-            <div
-              style={{
-                width: Math.max(8, (BAR_WIDTH * count) / longest),
-                height: 62,
-                borderRadius: 8,
-                background: color,
-              }}
-            />
-            <div style={{ fontSize: 52 }}>{`${prefix}${count.toLocaleString('en-US')}`}</div>
-            <div style={{ fontSize: 28 }}>{note}</div>
-          </div>
-        ))}
-      </div>
+      <ErrorBars naive={naive} estimate={estimate} exact={exact} />
     </>
   );
 }

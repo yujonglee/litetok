@@ -117,7 +117,7 @@ describe('docs Worker routes', () => {
         const res = await fetch(`${preview}/api/shares/og.png`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, model: 'ibm-granite/granite-4.0-h-small', locale: 'en' }),
+          body: JSON.stringify({ text, model: 'gpt-5', locale: 'en' }),
         });
         expect(res.status).toBe(200);
         return Buffer.from(await res.arrayBuffer());
