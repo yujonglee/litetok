@@ -1,14 +1,15 @@
 # Registry
 
 The SDK fetches a complete catalog from `https://registry.stopdividingbyfour.com/v1/latest.json`.
-Pin the data revision with `/v1/<version>.json`. Each estimator keeps its own generation, so a
-second fetch can update counts while existing handles finish with the original data.
+The Worker serves only the latest snapshot. Each estimator keeps the data it loaded,
+so a later fetch can update counts while existing handles finish with the original data.
+Save the downloaded JSON locally to reuse the same catalog later.
 
 ## What to version
 
-- **Data revision** (`version`). Increment for compatible edits to model IDs, prefixes, tokenizer assignments, exact checkpoint pins, weights, target framing, provider metadata or media parameters. Each numbered file is immutable.
-- **Wire schema** (`schema_major`). The only current schema is **1** at `/v1`. A breaking format needs a new major, a separate URL namespace and readers for that major. Keep previous pins available. Readers reject unknown fields, incompatible required rules and invalid references atomically.
-- **SDK behavior**. The SDK implements `linear-v1`, `provider-events-v1`, `media-v1` and `media-v2`. The expanded image formulas require `media-v2`. Readers that support only `media-v1` can pin `/v1/1.json`. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support. Publish data only to readers that understand the required contracts.
+- **Data revision** (`version`). The publisher increments this number when the catalog changes. Callers can use it to identify the data in memory.
+- **Wire schema** (`schema_major`). The current schema is **1** at `/v1`. A breaking format needs a new major, a separate URL namespace and readers for that major. Readers reject unknown fields, incompatible required rules and invalid references atomically.
+- **SDK behavior**. The SDK implements `linear-v1`, `provider-events-v1` and `media-v2`. Readers that support only `media-v1` reject the expanded catalog. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support.
 
 ## How the data binds
 
@@ -32,9 +33,9 @@ bytes for digest verification. Exact counting requires an available local encode
 
 ## Publish a revision
 
-Regenerate after changing the catalog and commit the new pin and latest file together.
-The task reuses the last pin when the data matches. CI compares the files with the Rust
-projection. A push to main deploys the Worker.
+Regenerate after changing the catalog and commit `public/v1/latest.json`.
+CI compares it with the Rust projection and checks that the revision advances when
+the catalog changes. A push to main deploys the Worker.
 
 ```sh
 mise exec -- pnpm nx run @stopdividingbyfour/registry-worker:snapshot
@@ -42,7 +43,7 @@ mise exec -- pnpm nx run @stopdividingbyfour/registry-worker:snapshot
 
 ## Rate limiting
 
-Cloudflare WAF counts requests to `registry.stopdividingbyfour.com/v1/*.json` across all snapshots. Each Cloudflare location allows 100 requests per IP in 10 seconds. Exceeding the limit triggers a 10-second block (HTTP 429).
+Cloudflare WAF counts requests to `registry.stopdividingbyfour.com/v1/*.json`. Each Cloudflare location allows 100 requests per IP in 10 seconds. Exceeding the limit triggers a 10-second block (HTTP 429).
 
 After editing [the rule](scripts/apply-waf.ts), run the following from the repository root with `CLOUDFLARE_API_TOKEN` scoped to Zone Read and Zone WAF Edit for `stopdividingbyfour.com`. The target updates the `registry_downloads` rule independently of Worker deployments.
 

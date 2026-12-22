@@ -2,7 +2,7 @@
   "schema_major": 1,
   "version": 7,
   "request_rule": "provider-events-v1",
-  "media_rule": "media-v1",
+  "media_rule": "media-v2",
   "fits": [
     {
       "id": "claude-4.7-5.x",

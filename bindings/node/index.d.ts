@@ -19,8 +19,8 @@ export declare class Estimator {
   /** A custom model takes precedence over a built-in one with the same ID. */
   constructor(options?: { models?: ReadonlyArray<CustomModel>; registry?: Registry })
   /**
-   * Downloads a registry, then adds the custom models. Without a `version`, a failed download
-   * leaves the built-in data in use and sets `registryError`. With one, it rejects.
+   * Downloads the latest registry, then adds the custom models. A failed download
+   * leaves the built-in data in use and sets `registryError`.
    */
   static fetch(options?: RegistryRequest & { models?: ReadonlyArray<CustomModel> }): Promise<Estimator>
   /** Why `fetch` fell back to the built-in data, or `null`. */
@@ -224,7 +224,7 @@ export declare class Registry {
   /** Reads a registry file, without using the network. */
   static fromJson(json: string): Registry
   /**
-   * Downloads the requested registry version or the latest by default.
+   * Downloads the latest registry.
    * A nonempty `STOPDIVIDINGBYFOUR_OFFLINE` value other than `0` blocks downloads.
    */
   static fetch(options?: RegistryRequest): Promise<Registry>
@@ -241,8 +241,6 @@ export interface RegistryRequest {
    * `STOPDIVIDINGBYFOUR_REGISTRY_URL`, then `https://registry.stopdividingbyfour.com/v1`.
    */
   url?: string
-  /** A version of the data, which never changes. The newest when left out. */
-  version?: number
   /** Used in place of the global `fetch` with a timeout of 3 seconds. */
   fetch?: (url: string) => Promise<{
     /** Whether the request succeeded. */

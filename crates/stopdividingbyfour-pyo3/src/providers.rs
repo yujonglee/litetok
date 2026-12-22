@@ -151,18 +151,11 @@ impl providers::HttpClient for HttpClient<'_, '_> {
 fn fetch(
     py: Python<'_>,
     url: Option<&str>,
-    version: Option<u32>,
     client: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<providers::Registry> {
     let mut request = providers::Registry::request();
     if let Some(url) = url {
         request = request.url(url);
-    }
-    if let Some(version) = version {
-        if version == 0 {
-            return Err(PyValueError::new_err("version must be a positive integer"));
-        }
-        request = request.version(version);
     }
     request
         .fetch_with(&HttpClient { py, client })
@@ -201,17 +194,16 @@ impl Registry {
         Ok(Self(providers::Registry::from_json(json)?))
     }
 
-    /// Downloads the requested registry version or the latest by default.
+    /// Downloads the latest registry.
     /// A nonempty `STOPDIVIDINGBYFOUR_OFFLINE` value other than `0` blocks downloads.
     #[staticmethod]
-    #[pyo3(signature = (*, url=None, version=None, http_client=None))]
+    #[pyo3(signature = (*, url=None, http_client=None))]
     fn fetch(
         py: Python<'_>,
         url: Option<&str>,
-        version: Option<u32>,
         http_client: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
-        fetch(py, url, version, http_client).map(Self)
+        fetch(py, url, http_client).map(Self)
     }
 
     /// The version of the data. It goes up with every change.
@@ -246,20 +238,19 @@ impl Estimator {
         })
     }
 
-    /// Downloads a registry, then adds the custom models. Without a `version`, a failed download
-    /// leaves the built-in data in use and sets `registry_error`. With one, it raises.
+    /// Downloads the latest registry, then adds the custom models. A failed download
+    /// leaves the built-in data in use and sets `registry_error`.
     #[staticmethod]
-    #[pyo3(signature = (*, models=None, url=None, version=None, http_client=None))]
+    #[pyo3(signature = (*, models=None, url=None, http_client=None))]
     fn fetch(
         py: Python<'_>,
         models: Option<&Bound<'_, PyAny>>,
         url: Option<&str>,
-        version: Option<u32>,
         http_client: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
-        let (registry, registry_error) = match fetch(py, url, version, http_client) {
+        let (registry, registry_error) = match fetch(py, url, http_client) {
             Ok(registry) => (Some(registry), None),
-            Err(error) if version.is_none() && error.is_instance_of::<PyRuntimeError>(py) => {
+            Err(error) if error.is_instance_of::<PyRuntimeError>(py) => {
                 (None, Some(error.value(py).to_string()))
             }
             Err(error) => return Err(error),

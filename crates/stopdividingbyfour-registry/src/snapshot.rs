@@ -274,23 +274,9 @@ impl Snapshot {
         if self.schema_major != SCHEMA_MAJOR
             || self.version == 0
             || self.request_rule != "provider-events-v1"
-            || !matches!(self.media_rule.as_str(), "media-v1" | MEDIA_RULE)
+            || self.media_rule != MEDIA_RULE
         {
             return Err("unsupported schema, version or counting rules".into());
-        }
-        if self.media_rule == "media-v1"
-            && self.images.iter().any(|entry| {
-                !matches!(
-                    entry.formula,
-                    ImageFormula::OpenAiTile { .. }
-                        | ImageFormula::Patch { .. }
-                        | ImageFormula::AnthropicPatch { .. }
-                        | ImageFormula::GeminiTile { .. }
-                        | ImageFormula::Fixed { .. }
-                )
-            })
-        {
-            return Err("unsupported image formula for media-v1".into());
         }
         let records = self.models.len()
             + self.tokenizers.len()

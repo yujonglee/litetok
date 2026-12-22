@@ -16,7 +16,7 @@ const server = createServer((request, response) => {
   requested.push(request.url)
   if (request.url.startsWith('/slow/')) return
   if (request.url.startsWith('/html/')) return response.end('<html>')
-  if (request.url.startsWith('/v1/')) return response.end(json)
+  if (request.url === '/v1/latest.json') return response.end(json)
   response.writeHead(500).end()
 })
 let origin
@@ -54,8 +54,8 @@ for (const [target, { Estimator, Registry, estimateMessages }] of Object.entries
       { id: mythos, base, framing: { reply: 7 } },
       { id: 'mine', base: 'claude-next', framing: { perMessage: 3 } },
     ]
-    const custom = await Estimator.fetch({ url, models, version: 7 })
-    assert.equal(requested.at(-1), '/v1/7.json')
+    const custom = await Estimator.fetch({ url, models })
+    assert.equal(requested.at(-1), '/v1/latest.json')
     assert.equal(custom.estimateMessages(hi(mythos)).total, expected + 1)
     assert.equal(custom.estimateMessages(hi('mine')).total, expected + 201)
   })
@@ -75,10 +75,11 @@ for (const [target, { Estimator, Registry, estimateMessages }] of Object.entries
     const text = 'Hello world'
     const before = old.countEstimate('gpt-4o', text)
     file.fits[1].bits[0] = 1120477417 // Increase the bias by 100.
-    await assert.rejects(Estimator.fetch({ fetch, version: 8 }), /invalid registry/)
+    await assert.rejects(Registry.fetch({ fetch }), /invalid registry/)
     assert.equal((await Estimator.fetch({ fetch })).registryVersion, null)
     file.fits[1].coefficients_sha256 = '197c90a2f743e0ed02b738788e23a739de3cbf8b1e09eb8f9192d5e22e4fdaa6'
-    const updated = await Estimator.fetch({ fetch, version: 8 })
+    const updated = await Estimator.fetch({ fetch })
+    assert.equal(updated.registryVersion, 8)
     assert.deepEqual(result(updated), [22, false])
     assert.equal(updated.countEstimate('gpt-4o', text), before + 100)
     assert.equal(old.countEstimate('gpt-4o', text), before)
@@ -98,12 +99,6 @@ for (const [target, { Estimator, Registry, estimateMessages }] of Object.entries
       assert.match(estimator.registryError, reason)
       assert.equal(estimator.estimateMessages(hi(base)).total, expected)
     }
-  })
-
-  test(`${target}: a pinned version is never replaced by other data`, async () => {
-    await assert.rejects(Estimator.fetch({ url: `${origin}/v1`, version: 6 }), /expected version 6, not 7/)
-    await assert.rejects(Estimator.fetch({ url: `${origin}/error`, version: 7 }), /status 500/)
-    await assert.rejects(Estimator.fetch({ version: 0 }), { code: 'InvalidArg' })
   })
 
   test(`${target}: invalid models are rejected`, async () => {
@@ -140,15 +135,15 @@ for (const [target, { Estimator, Registry, estimateMessages }] of Object.entries
       return new Response(json)
     }
     const url = 'https://models.internal/v1'
-    assert.equal((await Registry.fetch({ url, version: 7, fetch: get })).version, 7)
+    assert.equal((await Registry.fetch({ url, fetch: get })).version, 7)
     assert.equal((await Estimator.fetch({ url, fetch: get })).registryVersion, 7)
-    assert.deepEqual(urls, [[`${url}/7.json`], [`${url}/latest.json`]])
+    assert.deepEqual(urls, [[`${url}/latest.json`], [`${url}/latest.json`]])
 
     const cause = new Error('no route')
     const failing = { fetch: () => Promise.reject(cause) }
     await assert.rejects(Registry.fetch(failing), { message: 'cannot fetch the registry: no route', cause })
     assert.match((await Estimator.fetch(failing)).registryError, /no route/)
-    for (const options of [{ fetch: 1 }, { url: 1 }, { timeoutMs: 1 }]) {
+    for (const options of [{ fetch: 1 }, { url: 1 }, { timeoutMs: 1 }, { version: 7 }]) {
       await assert.rejects(Registry.fetch(options), { code: 'InvalidArg' })
       await assert.rejects(Estimator.fetch(options), { code: 'InvalidArg' })
     }
@@ -174,7 +169,6 @@ for (const [target, { Estimator, Registry, estimateMessages }] of Object.entries
       process.env.STOPDIVIDINGBYFOUR_OFFLINE = value
       await assert.rejects(Registry.fetch({ fetch: get }), /STOPDIVIDINGBYFOUR_OFFLINE is set/)
     }
-    await assert.rejects(Estimator.fetch({ version: 7 }), /STOPDIVIDINGBYFOUR_OFFLINE is set/)
     const estimator = await Estimator.fetch()
     assert.match(estimator.registryError, /STOPDIVIDINGBYFOUR_OFFLINE is set/)
     assert.equal(estimator.estimateMessages(hi(base)).total, expected)

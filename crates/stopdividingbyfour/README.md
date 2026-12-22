@@ -115,17 +115,17 @@ A successful fetch selects one complete v1 catalog. `estimator.count_estimate("g
 uses that revision's tokenizer mapping and weights. `estimator.model(id)` returns an owned handle
 with the same framing, exact selection and media formulas, even after a later fetch.
 Models added with `model` take precedence. Only a missing ID falls back to the bundled catalog. `Registry::fetch` uses `ureq` and blocks for up to
-3 seconds. `Registry::request` chooses the base URL, the version and the HTTP client:
+3 seconds. `Registry::request` chooses the base URL and HTTP client:
 
 ```rust
-let request = Registry::request().url("https://models.internal/v1").version(3);
+let request = Registry::request().url("https://models.internal/v1");
 let registry = request.fetch_with(&|url: &str| my_get(url))?;
 ```
 
 - `fetch_with` takes a closure, a `ureq::Agent` (with the `fetch` feature), or your own `HttpClient`.
   It does not need the `fetch` feature.
-- A version never changes. Without one, you get the newest.
-- For an async client, download `request.target()?` and pass the body to `request.read`.
+- The SDK downloads `latest.json` from the base URL. `registry.version()` identifies the loaded revision.
+- For an async client, download `request.target()?` and pass the body to `Registry::from_json`.
 - `registry.json()` is the file, to save. `Registry::from_json` reads it without the network.
 
 Set these variables to control every download in the process, including those of your dependencies:
@@ -135,7 +135,7 @@ Set these variables to control every download in the process, including those of
 | `STOPDIVIDINGBYFOUR_REGISTRY_URL` | The base URL when the code gives none |
 | `STOPDIVIDINGBYFOUR_OFFLINE` | `1` stops every download, even with your own HTTP client |
 
-Fetched data covers model IDs and `framing`. Text weights and image rules still need a release.
+New counting algorithms require SDK support.
 
 ## Features
 

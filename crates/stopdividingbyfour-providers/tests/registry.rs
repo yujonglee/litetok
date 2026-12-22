@@ -61,12 +61,9 @@ fn a_file_of_another_shape_is_an_error() {
 }
 
 #[test]
-fn expanded_image_formulas_require_media_v2_and_old_pins_remain_readable() {
-    let first = include_str!("../../../apps/registry/public/v1/1.json");
-    assert_eq!(Registry::from_json(first).unwrap().version(), 1);
-
-    let second = include_str!("../../../apps/registry/public/v1/2.json");
-    let registry = Registry::from_json(second).unwrap();
+fn expanded_image_formulas_require_media_v2() {
+    let json = include_str!("../../../apps/registry/public/v1/latest.json");
+    let registry = Registry::from_json(json).unwrap();
     let id = "Qwen/Qwen3-VL-8B-Instruct";
     let formula = registry.model(id).unwrap().image_formula().unwrap();
     assert_eq!(
@@ -75,7 +72,7 @@ fn expanded_image_formulas_require_media_v2_and_old_pins_remain_readable() {
             .unwrap()
             .formula()
     );
-    assert!(Registry::from_json(&second.replacen("media-v2", "media-v1", 1)).is_err());
+    assert!(Registry::from_json(&json.replacen("media-v2", "media-v1", 1)).is_err());
 }
 
 /// What `apps/registry` serves now has to be readable by this release.
@@ -108,21 +105,18 @@ fn the_published_registry_matches_the_built_in_models() {
 }
 
 #[test]
-fn a_request_uses_the_given_url_version_and_client() {
+fn a_request_fetches_latest_with_the_given_url_and_client() {
     let request = Registry::request().url("http://localhost/v1/");
     assert_eq!(request.target().unwrap(), "http://localhost/v1/latest.json");
-    let pinned = request.clone().version(7);
-    let registry = pinned
+    let registry = request
         .fetch_with(&|url: &str| {
-            assert_eq!(url, "http://localhost/v1/7.json");
+            assert_eq!(url, "http://localhost/v1/latest.json");
             Ok::<_, std::io::Error>(FILE.to_string())
         })
         .unwrap();
     assert_eq!(registry.json(), FILE);
 
-    let error = request.version(6).read(FILE).unwrap_err().to_string();
-    assert_eq!(error, "invalid registry: expected version 6, not 7");
-    let error = pinned.fetch_with(&|_: &str| Err::<String, _>("no route"));
+    let error = request.fetch_with(&|_: &str| Err::<String, _>("no route"));
     assert_eq!(
         error.unwrap_err().to_string(),
         "cannot fetch the registry: no route"

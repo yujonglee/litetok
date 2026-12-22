@@ -252,7 +252,7 @@ def registry_url():
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            found = self.path in ("/v1/latest.json", "/v1/6.json", "/v1/7.json")
+            found = self.path == "/v1/latest.json"
             self.send_response(200 if found or self.path.startswith("/html/") else 500)
             self.end_headers()
             self.wfile.write(file.read_bytes() if found else b"<html>")
@@ -281,7 +281,7 @@ def test_fetch(registry_url):
         {"id": mythos, "base": claude, "framing": {"reply": 7}},
         {"id": "mine", "base": "claude-next", "framing": {"per_message": 3}},
     ]
-    custom = fetch(url=url, models=models, version=7)
+    custom = fetch(url=url, models=models)
     assert custom.estimate_messages(user_message(mythos)).total == expected + 1
     assert custom.estimate_messages(user_message("mine")).total == expected + 201
 
@@ -291,12 +291,6 @@ def test_fetch(registry_url):
         assert fallback.registry_error is not None and reason in fallback.registry_error
         assert fallback.estimate_messages(user_message(claude)).total == expected
 
-    with pytest.raises(RuntimeError, match="expected version 6, not 7"):
-        fetch(url=url, version=6)
-    with pytest.raises(RuntimeError, match="500"):
-        fetch(url=url, version=8)
-    with pytest.raises(ValueError):
-        fetch(url=url, version=0)
     with pytest.raises(ValueError):
         fetch(url=url, models=[{"id": "mine"}])
     assert stopdividingbyfour.Estimator().registry_version is None
@@ -366,9 +360,9 @@ def test_fetch_with_http_client():
     file = REPO_ROOT / "crates/stopdividingbyfour-providers/tests/registry.json"
     client = FakeClient(FakeResponse(file.read_bytes()))
     url = "https://models.internal/v1/"
-    assert Registry.fetch(url=url, version=7, http_client=client).version == 7
+    assert Registry.fetch(url=url, http_client=client).version == 7
     assert Estimator.fetch(url=url, http_client=client).registry_version == 7
-    assert client.urls == [url + "7.json", url + "latest.json"]
+    assert client.urls == [url + "latest.json"] * 2
 
     for failure in [OSError("no route"), FakeResponse(b"", OSError("no route"))]:
         failing = FakeClient(failure)

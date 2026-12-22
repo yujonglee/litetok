@@ -37,13 +37,14 @@ jobs:
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Protect immutable snapshot pins
+      - name: Check the revision increases when the catalog changes
         if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if git grep -q '"schema_major"' "$BASE" -- apps/registry/public/v1/1.json; then
-            git diff --exit-code --no-renames --diff-filter=MDT "$BASE"...HEAD -- 'apps/registry/public/v1/[0-9]*.json'
+          snapshot=apps/registry/public/v1/latest.json
+          if ! git diff --quiet "$BASE"...HEAD -- "$snapshot"; then
+            git show "$BASE:$snapshot" | jq -e --slurpfile latest "$snapshot" '.version < $latest[0].version'
           fi
       - name: Lint, typecheck, test, and verify the Worker
         if: steps.affected.outputs.run == 'true'
