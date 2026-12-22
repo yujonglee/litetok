@@ -179,3 +179,13 @@ test('one Claude message is the calibrated estimate', () => {
     assert.equal(calibrated, true)
   }
 })
+
+test('Claude models that share a tokenizer share the estimate, uncalibrated', () => {
+  for (const api of [wasm, native]) {
+    const estimate = (model) => api.estimateMessages({ model, messages: user('Hello, Claude') })
+    assert.ok(api.requestModels().includes('claude-opus-5-5'))
+    for (const model of api.requestModels()) {
+      assert.deepEqual(estimate(model), { ...estimate(claude), calibrated: model === claude }, model)
+    }
+  }
+})

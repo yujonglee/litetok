@@ -111,7 +111,8 @@ impl Model {
         self.audio
     }
 
-    /// The single-user-message request estimator for this model, if calibrated.
+    /// The single-user-message request estimator for this model, if any. Its
+    /// [`id`](SingleUserEstimator::id) is the model it was trained on.
     #[cfg(feature = "estimate")]
     #[inline]
     pub fn single_user(&self) -> Option<&'static SingleUserEstimator<'static>> {

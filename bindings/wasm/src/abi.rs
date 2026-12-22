@@ -1,8 +1,8 @@
 use stopdividingbyfour_runtime::{
     binding::{self, messages},
-    request_estimators, sniff_step, Audio, AudioCounter, BundledCatalog, EstimateError, Image,
-    ImageCounter, ImageDetail, ImageFormat, JointEstimate, ModelId, ModelResolver, PrefixEstimate,
-    SniffError, SniffStep, Text, TextTokenizer, SNIFF_WINDOW,
+    request_models as models, sniff_step, Audio, AudioCounter, BundledCatalog, EstimateError,
+    Image, ImageCounter, ImageDetail, ImageFormat, JointEstimate, ModelId, ModelResolver,
+    PrefixEstimate, SniffError, SniffStep, Text, TextTokenizer, SNIFF_WINDOW,
 };
 
 macro_rules! statuses {
@@ -126,18 +126,22 @@ pub unsafe extern "C" fn tokenizers(ptr: *mut u8, cap: usize) -> usize {
     out.len
 }
 
-/// Writes one provider model ID per line, in index order, as [`tokenizers`] does.
+/// Writes one `id measured-id` line per provider model, in index order, as [`tokenizers`] does. The
+/// second ID is the model whose counts trained the estimator.
 ///
 /// # Safety
 ///
 /// The host owns `cap` bytes at `ptr`.
 #[no_mangle]
 pub unsafe extern "C" fn request_models(ptr: *mut u8, cap: usize) -> usize {
-    push_lines(
-        ptr,
-        cap,
-        request_estimators().iter().map(|model| model.id.as_str()),
-    )
+    let mut out = Out { ptr, cap, len: 0 };
+    for model in models() {
+        out.push(model.id.as_str());
+        out.push(" ");
+        out.push(model.estimator.id.as_str());
+        out.push("\n");
+    }
+    out.len
 }
 
 fn push_lines(ptr: *mut u8, cap: usize, lines: impl Iterator<Item = &'static str>) -> usize {
@@ -361,7 +365,10 @@ pub unsafe extern "C" fn estimate_single_user(model: usize, ptr: *const u8, len:
     if len > i32::MAX as usize {
         return Status::TooLong as i32;
     }
-    match request_estimators()[model].try_estimate_bytes(bytes(ptr, len)) {
+    match models()[model]
+        .estimator
+        .try_estimate_bytes(bytes(ptr, len))
+    {
         Ok(tokens) => tokens as i32,
         Err(EstimateError::TextTooLong) => Status::TooLong as i32,
         Err(EstimateError::EmptyMessage) => Status::Empty as i32,
@@ -382,7 +389,7 @@ fn joint() -> &'static mut JointEstimate<'static> {
 pub extern "C" fn joint_new(model: usize) {
     let joint = &raw mut JOINT;
     // SAFETY: as in `joint`.
-    unsafe { *joint = Some(request_estimators()[model].joint()) };
+    unsafe { *joint = Some(models()[model].estimator.joint()) };
 }
 
 /// Adds one text to the request. Returns 0, or [`Status::TooLong`] with the request unchanged.

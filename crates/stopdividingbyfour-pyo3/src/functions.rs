@@ -6,7 +6,7 @@ use crate::error::Result;
 #[cfg(feature = "sniff")]
 use crate::media::ImageDimensions;
 
-/// Estimated input tokens of one nonempty user message for a calibrated provider model.
+/// Estimated input tokens of one nonempty user message for a provider model in `request_models()`.
 #[cfg(feature = "estimate")]
 #[pyfunction]
 pub fn estimate_single_user(model: &str, text: &str) -> Result<usize> {

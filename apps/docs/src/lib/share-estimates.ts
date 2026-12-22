@@ -1,5 +1,5 @@
-import { estimateSingleUser, requestModels, TextTokenizer, tokenizers } from 'stopdividingbyfour/wasm';
-import { estimateTokens } from './model-estimates';
+import { estimateSingleUser, TextTokenizer, tokenizers } from 'stopdividingbyfour/wasm';
+import { estimateTokens, MEASURED_MODELS } from './model-estimates';
 import type { Share } from './shares';
 
 export interface TokenizerEstimate {
@@ -61,7 +61,7 @@ export function estimateShare(share: Pick<Share, 'text' | 'model' | 'tokenizer'>
   };
   const naiveErrorPercent = primary.tokens > 0 ? Math.round(((naiveDiv4 - primary.tokens) / primary.tokens) * 100) : 0;
 
-  const models: ModelRequestEstimate[] = requestModels().map((model) => ({
+  const models: ModelRequestEstimate[] = MEASURED_MODELS.map((model) => ({
     model,
     tokens: estimateSingleUser(model, share.text),
   }));

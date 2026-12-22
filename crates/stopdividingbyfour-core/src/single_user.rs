@@ -8,7 +8,7 @@ use crate::{EstimateError, FEATURE_COUNT, FEATURE_NAMES};
 /// includes the provider's message framing.
 #[derive(Debug)]
 pub struct SingleUserEstimator<'a> {
-    /// The provider model ID.
+    /// The provider model whose counts trained the weights.
     pub id: ModelId<'a>,
     /// The segmentation algorithm its registry entry declares.
     pub family: stopdividingbyfour_registry::TokenizerFamily,

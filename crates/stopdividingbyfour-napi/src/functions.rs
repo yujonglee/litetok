@@ -17,7 +17,7 @@ use crate::media::ImageDimensions;
 #[expect(dead_code, reason = "only the generated declarations use it")]
 pub type Utf8Text = napi::bindgen_prelude::Uint8Array;
 
-/// Estimated input tokens of one nonempty user message for a calibrated provider model.
+/// Estimated input tokens of one nonempty user message for a provider model in `requestModels()`.
 #[cfg(feature = "estimate")]
 #[napi(ts_args_type = "model: string, text: Utf8Text")]
 pub fn estimate_single_user(
