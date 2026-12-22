@@ -103,11 +103,9 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
     assert.equal(gemini.countAudio(1000), 32)
     assert.equal(stopdividingbyfour.AudioCounter.fromModel('gemini-2.5-flash').count(1500), 48)
 
-    const qwen = new stopdividingbyfour.Model('Qwen/Qwen3-8B')
-    assert.equal(qwen.id, 'Qwen/Qwen3-8B')
-    assert.equal(qwen.text, null)
-    assert.equal(qwen.image, null)
-    assert.equal(qwen.audio, null)
+    for (const model of ['Qwen/Qwen3-8B', 'no-such-model']) {
+      assert.throws(() => new stopdividingbyfour.Model(model), { message: /^unknown model / })
+    }
   })
 
   test(`${entry}: image data is bytes only`, () => {

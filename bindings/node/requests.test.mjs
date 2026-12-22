@@ -127,7 +127,7 @@ const rejected = {
   ],
   'unknown item': ['estimateResponses', { model: gpt, input: [{ type: 'reasoning' }] }, /^input\[0\]: /],
   'unknown model': ['estimateResponses', { model: 'nope', input: 'Hi' }, /^unknown model/],
-  'model without a tokenizer': ['estimateResponses', { model: 'Qwen/Qwen3-8B', input: 'Hi' }, /text token counting$/],
+  'model without a tokenizer': ['estimateResponses', { model: 'gemini-2.5-flash', input: 'Hi' }, /text token counting$/],
 }
 
 for (const [name, [method, body]] of Object.entries(counted)) {
