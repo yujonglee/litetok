@@ -16,7 +16,7 @@ export declare class ImageCounter {
   static fromModel(model: string): ImageCounter
   get name(): string
   count(width: number, height: number, detail?: string | undefined | null): number
-  countBytes(bytes: string | Uint8Array, detail?: string | undefined | null): number
+  countBytes(bytes: Uint8Array, detail?: string | undefined | null): number
 }
 
 /** A resolved multimodal model handle. */
@@ -29,7 +29,7 @@ export declare class Model {
   get audio(): AudioCounter | null
   countImage(width: number, height: number, detail?: string | undefined | null): number
   countAudio(durationMs: number): number
-  countImageBytes(bytes: string | Uint8Array, detail?: string | undefined | null): number
+  countImageBytes(bytes: Uint8Array, detail?: string | undefined | null): number
 }
 
 /** A text estimate checkpoint for an append-only conversation. Made by `TextTokenizer.prefix()`. */
@@ -78,7 +78,7 @@ export declare function estimateResponses(body: { model?: string; input?: string
 export declare function estimateSingleUser(model: string, text: string | Uint8Array): number
 
 /** Sniffs dimensions and format from PNG, JPEG, WebP, or GIF header bytes. */
-export declare function imageDimensions(bytes: string | Uint8Array): ImageDimensions
+export declare function imageDimensions(bytes: Uint8Array): ImageDimensions
 
 /** Dimensions and format sniffed from an image header. */
 export interface ImageDimensions {

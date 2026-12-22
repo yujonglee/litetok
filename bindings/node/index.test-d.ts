@@ -88,3 +88,14 @@ export const _prefix: DefaultPrefixEstimate = tokenizer.prefix()
 declare const model: DefaultModel
 export const _imgTokens: number = model.countImage(1024, 1024, 'high')
 export const _audTokens: number = model.countAudio(1000)
+
+declare const image: DefaultImageCounter
+declare const imageDimensions: typeof defaultImageDimensions
+const png = new Uint8Array()
+export const _imageBytes = [image.countBytes(png), model.countImageBytes(png), imageDimensions(png).width]
+// @ts-expect-error Image data is bytes only.
+image.countBytes('image')
+// @ts-expect-error Image data is bytes only.
+model.countImageBytes('image')
+// @ts-expect-error Image data is bytes only.
+imageDimensions('image')
