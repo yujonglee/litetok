@@ -106,7 +106,7 @@ const worker = base;
     {sections.length > 0 && <SectionMenuPreload />}
 
     <Notebook.Body>
-      <Notebook.Canvas tabIndex={0}>
+      <Notebook.Canvas tabIndex={0} className={sections.length > 0 ? 'md:scroll-pt-6' : undefined}>
         <Notebook.Content>
           <slot />
         </Notebook.Content>

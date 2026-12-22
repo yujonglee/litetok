@@ -5,6 +5,7 @@ import { codeText } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { createTheme } from '@uiw/codemirror-themes';
 import ReactCodeMirror from '@uiw/react-codemirror';
+import { useMemo } from 'react';
 
 const code = (name: string) => `var(--code-${name})`;
 
@@ -73,6 +74,11 @@ export type CodeMirrorProps = {
 };
 
 export function CodeMirror({ value, language, label, autoFocus, onChange, className }: CodeMirrorProps) {
+  // A new extensions array reconfigures the editor, even for a single keystroke.
+  const extensions = useMemo(
+    () => [language, layout, EditorView.contentAttributes.of({ 'aria-label': label })],
+    [language, label],
+  );
   return (
     <ReactCodeMirror
       data-slot="code-editor"
@@ -82,7 +88,7 @@ export function CodeMirror({ value, language, label, autoFocus, onChange, classN
       autoFocus={autoFocus}
       theme={theme}
       basicSetup={basicSetup}
-      extensions={[language, layout, EditorView.contentAttributes.of({ 'aria-label': label })]}
+      extensions={extensions}
     />
   );
 }

@@ -2,7 +2,8 @@ import type { Output } from '@stopdividingbyfour/notebook-core';
 import { MotionProvider } from '@stopdividingbyfour/ui/lib/motion';
 import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 import * as m from 'motion/react-m';
-import type { ComponentProps } from 'react';
+import { dequal } from 'dequal/lite';
+import { memo, type ComponentProps } from 'react';
 import { DisplayRenderer, type AnyDisplayRegistry } from './registry.tsx';
 
 export const outputLineVariants = cva('whitespace-pre-wrap', {
@@ -18,13 +19,32 @@ export const outputLineVariants = cva('whitespace-pre-wrap', {
   },
 });
 
+/** An output and the revision that last changed it, which is its identity across runs. */
+export type OutputEntry = { readonly output: Output; readonly since: number };
+
+export const freshOutputs = (outputs: readonly Output[], since: number): readonly OutputEntry[] =>
+  outputs.map((output) => ({ output, since }));
+
+/** Keeps the previous entry wherever a run produced an equal output in the same position. */
+export const reconcileOutputs = (
+  previous: readonly OutputEntry[],
+  outputs: readonly Output[],
+  since: number,
+): readonly OutputEntry[] =>
+  outputs.map((output, index) => {
+    const entry = previous[index];
+    return entry && dequal(entry.output, output) ? entry : { output, since };
+  });
+
 export type OutputsProps = Omit<ComponentProps<'div'>, 'children'> & {
-  outputs: readonly Output[];
+  outputs: readonly OutputEntry[];
   revision?: number;
   registry?: AnyDisplayRegistry;
 };
 
-export function Outputs({ outputs, revision = 0, registry, className, ...props }: OutputsProps) {
+const DisplayOutput = memo(DisplayRenderer);
+
+export const Outputs = memo(function Outputs({ outputs, revision = 0, registry, className, ...props }: OutputsProps) {
   if (outputs.length === 0) return null;
   return (
     <div
@@ -44,10 +64,10 @@ export function Outputs({ outputs, revision = 0, registry, className, ...props }
           />
         </MotionProvider>
       )}
-      {outputs.map((output, index) =>
+      {outputs.map(({ output, since }, index) =>
         output.kind === 'display' ? (
-          <div key={`${revision}-${index}`} className="py-2 first:pt-0 last:pb-0">
-            <DisplayRenderer display={output.display} registry={registry} />
+          <div key={`${index}-${since}`} className="py-2 first:pt-0 last:pb-0">
+            <DisplayOutput display={output.display} registry={registry} />
           </div>
         ) : (
           <div key={index} className={outputLineVariants({ kind: output.kind })}>
@@ -57,4 +77,4 @@ export function Outputs({ outputs, revision = 0, registry, className, ...props }
       )}
     </div>
   );
-}
+});

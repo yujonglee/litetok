@@ -55,7 +55,9 @@ const dialogModal = {
 const drawerModal = {
   Root: (props: ComponentProps<typeof Drawer>) => <Drawer showSwipeHandle {...props} />,
   Trigger: DrawerTrigger,
-  Content: DrawerContent,
+  Content: (props: ComponentProps<typeof DrawerContent>) => (
+    <DrawerContent className="transition-[transform,opacity]" {...props} />
+  ),
   Header: DrawerHeader,
   Title: DrawerTitle,
   Description: DrawerDescription,
@@ -256,7 +258,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
             )}
           </div>
 
-          {previewing && <CountStatus notice={countNotice(exact, model)} onRetry={() => void exact.refetch()} />}
+          {!validationError && <CountStatus notice={countNotice(exact, model)} onRetry={() => void exact.refetch()} />}
 
           {savedCard.error && (
             <p className="text-xs text-muted-foreground">{savedCard.error.message} Your link still works.</p>

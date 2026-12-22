@@ -26,9 +26,9 @@
   .twoslash-hover { @apply border-b border-dotted border-transparent; }
   .twoslash:hover .twoslash-hover { @apply border-muted-foreground/60; }
   .twoslash-popup-container {
-    @apply pointer-events-none invisible fixed z-30 flex max-h-72 max-w-[min(36rem,calc(100vw-1rem))] flex-col overflow-y-auto rounded-md border border-border bg-popover text-xs whitespace-pre-wrap shadow-md;
+    @apply fixed z-30 hidden max-h-72 max-w-[min(36rem,calc(100vw-1rem))] flex-col overflow-y-auto rounded-md border border-border bg-popover text-xs whitespace-pre-wrap shadow-md;
   }
-  .twoslash-hover:hover > .twoslash-popup-container { @apply pointer-events-auto visible; }
+  .twoslash-hover:hover > .twoslash-popup-container { @apply flex; }
   .twoslash-popup-arrow { @apply hidden; }
   .twoslash-popup-code { @apply block px-3 py-2; }
   .twoslash-popup-docs { @apply border-t border-border px-3 py-2 font-sans text-muted-foreground; }
