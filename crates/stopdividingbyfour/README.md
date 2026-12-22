@@ -111,7 +111,7 @@ let registry = request.fetch_with(&|url: &str| my_get(url))?;
 - `fetch_with` takes a closure, a `ureq::Agent` (with the `fetch` feature), or your own `HttpClient`.
   It does not need the `fetch` feature.
 - A version never changes. Without one, you get the newest.
-- For an async client, download `request.target()` and pass the body to `request.read`.
+- For an async client, download `request.target()?` and pass the body to `request.read`.
 - `registry.json()` is the file, to save. `Registry::from_json` reads it without the network.
 
 Set these variables to control every download in the process, including those of your dependencies:

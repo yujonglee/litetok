@@ -124,7 +124,7 @@ impl HttpClient for ureq::Agent {
 /// #     Ok(r#"{"version": 3, "models": []}"#.to_string())
 /// # }
 /// let request = Registry::request().url("https://models.internal/v1").version(3);
-/// assert_eq!(request.target(), "https://models.internal/v1/3.json");
+/// assert_eq!(request.target()?, "https://models.internal/v1/3.json");
 /// let registry = request.fetch_with(&my_get)?;
 /// assert_eq!(registry.version(), 3);
 /// # Ok::<(), stopdividingbyfour_providers::Error>(())
@@ -151,8 +151,12 @@ impl RegistryRequest {
     }
 
     /// The URL of the file, for a client that cannot implement [`HttpClient`], such as an async
-    /// one. Pass the response body to [`read`](Self::read).
-    pub fn target(&self) -> String {
+    /// one. Pass the response body to [`read`](Self::read). Fails if [`OFFLINE_VARIABLE`] is set.
+    pub fn target(&self) -> Result<String> {
+        if std::env::var_os(OFFLINE_VARIABLE).is_some_and(|value| !value.is_empty() && value != "0")
+        {
+            return Err(Error::Offline);
+        }
         let variable = || {
             std::env::var(URL_VARIABLE)
                 .ok()
@@ -160,10 +164,10 @@ impl RegistryRequest {
         };
         let url = self.url.clone().or_else(variable);
         let base = url.as_deref().unwrap_or(REGISTRY_URL).trim_end_matches('/');
-        match self.version {
+        Ok(match self.version {
             Some(version) => format!("{base}/{version}.json"),
             None => format!("{base}/latest.json"),
-        }
+        })
     }
 
     /// Reads the file, and fails if it is not the requested version.
@@ -180,11 +184,7 @@ impl RegistryRequest {
 
     /// Downloads with `client`, unless [`OFFLINE_VARIABLE`] is set.
     pub fn fetch_with(&self, client: &impl HttpClient) -> Result<Registry> {
-        if std::env::var_os(OFFLINE_VARIABLE).is_some_and(|value| !value.is_empty() && value != "0")
-        {
-            return Err(Error::Offline);
-        }
-        self.read(&client.get(&self.target()).map_err(Error::Fetch)?)
+        self.read(&client.get(&self.target()?).map_err(Error::Fetch)?)
     }
 
     /// Downloads with `ureq`, waiting at most 3 seconds, unless [`OFFLINE_VARIABLE`] is set.

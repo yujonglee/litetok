@@ -72,7 +72,7 @@ fn the_published_registry_matches_the_built_in_models() {
 #[test]
 fn a_request_uses_the_given_url_version_and_client() {
     let request = Registry::request().url("http://localhost/v1/");
-    assert_eq!(request.target(), "http://localhost/v1/latest.json");
+    assert_eq!(request.target().unwrap(), "http://localhost/v1/latest.json");
     let pinned = request.clone().version(7);
     let registry = pinned
         .fetch_with(&|url: &str| {
@@ -99,12 +99,16 @@ fn variables_change_the_url_and_stop_downloads() {
     let fetch = |request: RegistryRequest| request.fetch_with(&get).unwrap_err().to_string();
     match std::env::var(CASE).as_deref() {
         Ok("url") => {
-            assert_eq!(Registry::request().target(), "http://mirror/latest.json");
+            assert_eq!(
+                Registry::request().target().unwrap(),
+                "http://mirror/latest.json"
+            );
             let request = Registry::request().url("http://code");
-            assert_eq!(request.target(), "http://code/latest.json");
+            assert_eq!(request.target().unwrap(), "http://code/latest.json");
             assert!(fetch(request).ends_with("http://code/latest.json"));
         }
         Ok("offline") => {
+            assert!(Registry::request().target().is_err());
             let error = fetch(Registry::request().url("http://code"));
             assert!(
                 error.ends_with("STOPDIVIDINGBYFOUR_OFFLINE is set"),
