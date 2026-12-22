@@ -54,6 +54,13 @@ test('groups list every model once', () => {
   assert.deepEqual(groups.flatMap((group) => group.models).toSorted(), Object.keys(catalog.models).toSorted());
 });
 
+test('Grok aliases resolve to hosted text fits and public checkpoints use the tokenizer server', () => {
+  for (const model of ['grok-4.3-latest', 'grok-build-latest', 'grok-4.7-latest']) {
+    assert.equal(catalog.estimators[resolveModel(catalog, model)!]?.kind, 'hosted-text', model);
+  }
+  assert.equal(catalog.estimators['llama3.3']?.kind, 'text');
+});
+
 test('shares preserve the checkpoint tokenizer while reusing the measured estimator', () => {
   const model = 'meta-llama/Llama-3.3-70B-Instruct';
   const share = shareInputFrom({ model, text: 'hello' }, (name) => resolveModel(catalog, name));

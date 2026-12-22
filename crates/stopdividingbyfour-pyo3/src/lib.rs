@@ -24,12 +24,12 @@ pub use pyo3;
 pub use error::{Error, Result};
 #[cfg(feature = "sniff")]
 pub use functions::image_dimensions;
-pub use functions::{audio_specs, image_specs, tokenizers};
+pub use functions::{audio_specs, image_specs, tokenizers, video_specs};
 #[cfg(feature = "estimate")]
 pub use functions::{estimate_text, request_models, TextEstimate};
 #[cfg(feature = "sniff")]
 pub use media::ImageDimensions;
-pub use media::{AudioCounter, ImageCounter, Model, TokenBreakdown};
+pub use media::{AudioCounter, ImageCounter, Model, TokenBreakdown, VideoCounter};
 pub use module::{register, register_as, submodule};
 #[cfg(feature = "estimate")]
 pub use prefix::PrefixEstimate;

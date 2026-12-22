@@ -1,0 +1,9 @@
+reference = "https://docs.cloud.google.com/gemini/platform/models/embeddings/get-multimodal-embeddings"
+note = "Google Cloud. One FPS through 120 frames. Audio extraction adds audio and timestamps."
+models = [
+    "vertex_ai/gemini-embedding-2",
+]
+
+[formula]
+type = "gemini_embedding"
+cloud = true

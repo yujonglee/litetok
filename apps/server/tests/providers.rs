@@ -370,7 +370,34 @@ async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
+    let (status, _, _) = post_json(
+        &app,
+        "/v1/passthrough/tokenize-text",
+        json!({"model": "grok-build-latest", "text": "hi"}),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
     let mock_upstream = Router::new()
+        .route(
+            "/v1/tokenize-text",
+            post(|headers: HeaderMap, Json(body): Json<Value>| async move {
+                assert_eq!(headers["authorization"], "Bearer test-grok-key");
+                assert_eq!(body["model"], "grok-build-latest");
+                if body["text"] == "limited" {
+                    return (
+                        StatusCode::TOO_MANY_REQUESTS,
+                        Json(json!({"error": "limited"})),
+                    );
+                }
+                assert_eq!(body["text"], "hi");
+                (
+                    StatusCode::OK,
+                    Json(json!({"token_ids": [{"token_id": 42, "token_bytes": [104, 105]}]})),
+                )
+            }),
+        )
         .route(
             "/v1/responses/input_tokens",
             post(|headers: HeaderMap, Json(body): Json<Value>| async move {
@@ -412,13 +439,42 @@ async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured
                 anthropic_version: None,
             }),
             Some(UpstreamConfig {
-                base_url,
+                base_url: base_url.clone(),
                 api_key: "test-anthropic-key".into(),
                 anthropic_version: Some("2023-06-01".into()),
             }),
         )
-        .unwrap(),
+        .unwrap()
+        .with_grok_upstream(Some(UpstreamConfig {
+            base_url,
+            api_key: "test-grok-key".into(),
+            anthropic_version: None,
+        })),
     ));
+
+    let (status, headers, body) = post_json(
+        &configured,
+        "/v1/passthrough/tokenize-text",
+        json!({"model": "grok-build-latest", "text": "hi"}),
+        &[("authorization", "Bearer ignored")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-token-count-engine"], "passthrough");
+    assert_eq!(
+        body,
+        json!({"token_ids": [{"token_id": 42, "token_bytes": [104, 105]}]})
+    );
+
+    let (status, _, body) = post_json(
+        &configured,
+        "/v1/passthrough/tokenize-text",
+        json!({"model": "grok-build-latest", "text": "limited"}),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(body, json!({"error": "limited"}));
 
     let (status, headers, body) = post_json(
         &configured,

@@ -83,6 +83,14 @@ enum StopDividingByFourStatus
    * The request body is malformed or contains unsupported content.
    */
   STOP_DIVIDING_BY_FOUR_STATUS_INVALID_REQUEST = -16,
+  /**
+   * Video spec name or index was not found.
+   */
+  STOP_DIVIDING_BY_FOUR_STATUS_UNKNOWN_VIDEO_SPEC = -17,
+  /**
+   * Unsupported video resolution or frame rate.
+   */
+  STOP_DIVIDING_BY_FOUR_STATUS_INVALID_VIDEO = -18,
 };
 #ifndef __cplusplus
 #if __STDC_VERSION__ >= 202311L
@@ -316,6 +324,82 @@ StopDividingByFourStatus stopdividingbyfour_audio_spec_name(size_t index,
 StopDividingByFourStatus stopdividingbyfour_audio_count(size_t spec_index,
                                                         uint64_t duration_ms,
                                                         size_t *out_tokens);
+
+/**
+ * Number of compiled-in video specs. Valid indices are `0..stopdividingbyfour_video_spec_count()`.
+ */
+size_t stopdividingbyfour_video_spec_count(void);
+
+/**
+ * Looks up a video spec by registry name and writes its index to `out_index`.
+ *
+ * # Safety
+ *
+ * - `name` must be valid for `name_len` bytes when `name_len > 0`.
+ * - `out_index` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_video_spec_find(const uint8_t *name,
+                                                            size_t name_len,
+                                                            size_t *out_index);
+
+/**
+ * Resolves a video spec index for a provider model ID.
+ *
+ * # Safety
+ *
+ * - `model` must be valid for `model_len` bytes when `model_len > 0`.
+ * - `out_index` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_video_spec_find_for_model(const uint8_t *model,
+                                                                      size_t model_len,
+                                                                      size_t *out_index);
+
+/**
+ * Writes a static UTF-8 slice `(out_ptr, out_len)` for the video spec name at `index`.
+ *
+ * # Safety
+ *
+ * `out_ptr` and `out_len` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_video_spec_name(size_t index,
+                                                            const uint8_t **out_ptr,
+                                                            size_t *out_len);
+
+/**
+ * Estimates static video tokens for the clipped duration in milliseconds.
+ * Resolution codes are 0 default, 1 low, 2 medium, 3 high. Pass 1.0 FPS and
+ * include_audio=true for standard sampling. Supported FPS is 0.001 to 24
+ * in steps of 0.001.
+ *
+ * # Safety
+ *
+ * `out_tokens` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_video_count(size_t spec_index,
+                                                        uint64_t duration_ms,
+                                                        uint8_t resolution,
+                                                        double fps,
+                                                        bool include_audio,
+                                                        size_t *out_tokens);
+
+/**
+ * Estimates a clip with optional frame metadata. Zero means absent for FPS,
+ * dimensions and frame counts. Supply both dimensions together.
+ *
+ * # Safety
+ *
+ * `out_tokens` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_video_count_with_metadata(size_t spec_index,
+                                                                      uint64_t duration_ms,
+                                                                      uint8_t resolution,
+                                                                      double fps,
+                                                                      bool include_audio,
+                                                                      uint32_t width,
+                                                                      uint32_t height,
+                                                                      uint32_t source_frames,
+                                                                      uint32_t sampled_frames,
+                                                                      size_t *out_tokens);
 
 #if defined(STOPDIVIDINGBYFOUR_SNIFF)
 /**

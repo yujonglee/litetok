@@ -1,0 +1,10 @@
+reference = "https://mimo.mi.com/docs/en-US/quick-start/usage-guide/multimodal-understanding/video-understanding"
+note = "Published file estimator with 32px merged patches, paired frames, timestamps, markers and optional audio. High selects max."
+models = [
+    "mimo-v2.6-flash",
+    "mimo-v2.6-pro",
+    "mimo-v2.6-pro-ultraspeed",
+]
+
+[formula]
+type = "mi_mo"

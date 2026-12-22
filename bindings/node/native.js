@@ -773,13 +773,14 @@ if (
   }
 }
 
-const { AudioCounter, Estimator, ImageCounter, Model, PrefixEstimate, TextTokenizer, audioSpecs, estimateChatCompletions, estimateMessages, estimateResponses, estimateText, imageDimensions, imageSpecs, requestModels, tokenizers } = nativeBinding
+const { AudioCounter, Estimator, ImageCounter, Model, PrefixEstimate, TextTokenizer, VideoCounter, audioSpecs, estimateChatCompletions, estimateMessages, estimateResponses, estimateText, imageDimensions, imageSpecs, requestModels, tokenizers, videoSpecs } = nativeBinding
 export { AudioCounter }
 export { Estimator }
 export { ImageCounter }
 export { Model }
 export { PrefixEstimate }
 export { TextTokenizer }
+export { VideoCounter }
 export { audioSpecs }
 export { estimateChatCompletions }
 export { estimateMessages }
@@ -789,4 +790,5 @@ export { imageDimensions }
 export { imageSpecs }
 export { requestModels }
 export { tokenizers }
+export { videoSpecs }
 export const __napiBindingTarget = __napiLoadedBindingTarget

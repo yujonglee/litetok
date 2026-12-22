@@ -23,6 +23,7 @@ pub struct Config {
     pub body_timeout: Duration,
     pub openai_upstream: Option<UpstreamConfig>,
     pub mistral_upstream: Option<UpstreamConfig>,
+    pub grok_upstream: Option<UpstreamConfig>,
     pub anthropic_upstream: Option<UpstreamConfig>,
     pub count_api_fallback: bool,
 }
@@ -54,6 +55,9 @@ struct EnvConfig {
     mistral_api_key: Option<String>,
     #[serde(default = "default_mistral_base_url")]
     mistral_base_url: String,
+    grok_api_key: Option<String>,
+    #[serde(default = "default_grok_base_url")]
+    grok_base_url: String,
     anthropic_api_key: Option<String>,
     #[serde(default = "default_anthropic_base_url")]
     anthropic_base_url: String,
@@ -107,6 +111,10 @@ fn default_mistral_base_url() -> String {
     "https://api.mistral.ai".into()
 }
 
+fn default_grok_base_url() -> String {
+    "https://api.x.ai".into()
+}
+
 fn default_anthropic_base_url() -> String {
     "https://api.anthropic.com".into()
 }
@@ -132,6 +140,11 @@ impl Config {
             api_key,
             anthropic_version: None,
         });
+        let grok_upstream = non_empty(env.grok_api_key).map(|api_key| UpstreamConfig {
+            base_url: env.grok_base_url,
+            api_key,
+            anthropic_version: None,
+        });
         let anthropic_upstream = non_empty(env.anthropic_api_key).map(|api_key| UpstreamConfig {
             base_url: env.anthropic_base_url,
             api_key,
@@ -150,6 +163,7 @@ impl Config {
             body_timeout: Duration::from_secs(env.body_timeout_secs),
             openai_upstream,
             mistral_upstream,
+            grok_upstream,
             anthropic_upstream,
             count_api_fallback: env.count_api_fallback,
         })

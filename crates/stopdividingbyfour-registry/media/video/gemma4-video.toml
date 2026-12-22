@@ -1,0 +1,11 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/gemma4/video_processing_gemma4.py"
+note = "Default 70-token frame budget. Supply source dimensions and actual sampled frames. Visual positions only."
+models = [
+    "google/gemma-4-26B-A4B-it",
+    "google/gemma-4-31B-it",
+    "google/gemma-4-E2B-it",
+    "google/gemma-4-E4B-it",
+]
+
+[formula]
+type = "gemma"

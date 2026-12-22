@@ -6,6 +6,7 @@ import registry from './registry.wasm'
 
 export const {
   AudioCounter,
+  VideoCounter,
   Estimator,
   Registry,
   ImageCounter,
@@ -13,6 +14,7 @@ export const {
   PrefixEstimate,
   TextTokenizer,
   audioSpecs,
+  videoSpecs,
   estimateChatCompletions,
   estimateMessages,
   estimateResponses,

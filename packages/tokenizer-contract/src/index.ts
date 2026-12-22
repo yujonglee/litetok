@@ -11,7 +11,8 @@ export const exactCountResult = z.discriminatedUnion('status', [
 ]);
 export type ExactCountResult = z.infer<typeof exactCountResult>;
 
-export type ExactCountRequest = { text: string } & ({ model: string } | { tokenizer: string });
+/** Only an explicit passthrough request may forward text to a provider. */
+export type ExactCountRequest = { text: string } & ({ model: string; passthrough?: 'grok' } | { tokenizer: string });
 
 /** The RPC methods of the `stopdividingbyfour-server` Worker, called through a service binding. */
 export interface TokenizerService {

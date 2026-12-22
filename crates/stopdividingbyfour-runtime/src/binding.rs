@@ -12,9 +12,9 @@ use core::num::NonZeroU32;
 use stopdividingbyfour_core::{
     image_dimensions as sniff_image_dimensions, ImageDimensions, SniffError,
 };
-use stopdividingbyfour_core::{AudioInput, ImageDetail, ImageInput};
+use stopdividingbyfour_core::{AudioInput, ImageDetail, ImageInput, VideoInput, VideoResolution};
 
-use crate::{AudioCounter, ImageCounter, TextTokenizer};
+use crate::{AudioCounter, ImageCounter, TextTokenizer, VideoCounter};
 #[cfg(feature = "estimate")]
 use crate::{EstimateError, PrefixEstimate};
 
@@ -30,6 +30,9 @@ pub mod messages {
     /// [`Error::InvalidImageSide`](super::Error::InvalidImageSide).
     pub const INVALID_IMAGE_SIDE: &str =
         "image dimensions must be integers between 1 and 4294967295";
+    pub const INVALID_VIDEO_FPS: &str = "fps must be between 0.001 and 24 in steps of 0.001";
+    pub const INVALID_VIDEO_RESOLUTION: &str =
+        "expected video resolution default, low, medium or high";
     /// [`Error::InvalidDuration`](super::Error::InvalidDuration).
     pub const INVALID_DURATION: &str =
         "durationMs must be an integer between 0 and 9007199254740991";
@@ -59,7 +62,11 @@ pub enum Error {
     /// A JavaScript image side that is not an integer from 1 to `u32::MAX`.
     #[error("{}", messages::INVALID_IMAGE_SIDE)]
     InvalidImageSide,
-    /// A JavaScript audio duration that is not a nonnegative safe integer.
+    #[error("{}", messages::INVALID_VIDEO_FPS)]
+    InvalidVideoFps,
+    #[error("{}", messages::INVALID_VIDEO_RESOLUTION)]
+    InvalidVideoResolution,
+    /// A JavaScript media duration that is not a nonnegative safe integer.
     #[error("{}", messages::INVALID_DURATION)]
     InvalidDuration,
 }
@@ -77,13 +84,17 @@ pub enum ErrorKind {
     UnknownImageSpec,
     /// No audio spec has this name.
     UnknownAudioSpec,
+    /// No video spec has this name.
+    UnknownVideoSpec,
     /// No model has this ID.
     UnknownModel,
     /// The model does not take this kind of input.
     UnsupportedModality,
     /// An image side is zero or not an integer in range.
     InvalidDimensions,
-    /// An audio duration is not an integer in range.
+    /// Invalid static sampling rate or resolution.
+    InvalidVideo,
+    /// A media duration is not an integer in range.
     InvalidDuration,
     /// An image detail is not a known name.
     InvalidDetail,
@@ -110,11 +121,13 @@ impl Error {
                 crate::Error::UnsupportedTokenizer { .. } => ErrorKind::UnsupportedTokenizer,
                 crate::Error::UnknownImageSpec { .. } => ErrorKind::UnknownImageSpec,
                 crate::Error::UnknownAudioSpec { .. } => ErrorKind::UnknownAudioSpec,
+                crate::Error::UnknownVideoSpec { .. } => ErrorKind::UnknownVideoSpec,
                 crate::Error::UnknownModel { .. } => ErrorKind::UnknownModel,
                 #[cfg(feature = "snapshot")]
                 crate::Error::EstimationDisabled { .. } => ErrorKind::UnsupportedModality,
                 crate::Error::UnsupportedModality { .. } => ErrorKind::UnsupportedModality,
                 crate::Error::InvalidDimensions { .. } => ErrorKind::InvalidDimensions,
+                crate::Error::InvalidVideo(_) => ErrorKind::InvalidVideo,
                 #[cfg(feature = "exact")]
                 crate::Error::ExactUnavailable { .. } => ErrorKind::ExactUnavailable,
                 #[cfg(feature = "sniff")]
@@ -130,6 +143,7 @@ impl Error {
             Self::InvalidUtf8 => ErrorKind::InvalidUtf8,
             Self::InvalidImageDetail(_) => ErrorKind::InvalidDetail,
             Self::InvalidImageSide => ErrorKind::InvalidDimensions,
+            Self::InvalidVideoFps | Self::InvalidVideoResolution => ErrorKind::InvalidVideo,
             Self::InvalidDuration => ErrorKind::InvalidDuration,
         }
     }
@@ -161,6 +175,11 @@ pub fn audio_specs() -> Vec<&'static str> {
     AudioCounter::all().map(AudioCounter::name).collect()
 }
 
+/// Names of every compiled-in video spec, sorted.
+pub fn video_specs() -> Vec<&'static str> {
+    VideoCounter::all().map(VideoCounter::name).collect()
+}
+
 /// How a binding prints a text tokenizer: `TextTokenizer("o200k_base")`.
 pub fn repr(tokenizer: TextTokenizer) -> String {
     format!("TextTokenizer({:?})", tokenizer.name())
@@ -174,6 +193,11 @@ pub fn image_repr(counter: ImageCounter) -> String {
 /// How a binding prints an audio counter: `AudioCounter("gemini-audio-32tps")`.
 pub fn audio_repr(counter: AudioCounter) -> String {
     format!("AudioCounter({:?})", counter.name())
+}
+
+/// How a binding prints a video counter: `VideoCounter("gemini-video-2")`.
+pub fn video_repr(counter: VideoCounter) -> String {
+    format!("VideoCounter({:?})", counter.name())
 }
 
 /// Parses an image detail string (`"auto"`, `"low"`, `"high"`).
@@ -217,12 +241,58 @@ pub fn image_input_from_f64(width: f64, height: f64, detail: ImageDetail) -> Res
     })
 }
 
+/// Set optional source or processor metadata without treating zero as missing.
+pub fn video_metadata(
+    mut input: VideoInput,
+    width: Option<u32>,
+    height: Option<u32>,
+    source_frames: Option<u32>,
+    sampled_frames: Option<u32>,
+) -> Result<VideoInput> {
+    input.dimensions = match (width, height) {
+        (Some(w), Some(h)) => Some((w, h)),
+        (None, None) => None,
+        _ => return Err(crate::Error::InvalidVideo("provide both video width and height").into()),
+    };
+    input.source_frames = source_frames;
+    input.sampled_frames = sampled_frames;
+    Ok(input)
+}
+
+/// Validates video options before applying model-specific defaults.
+pub fn video_input(
+    duration_ms: u64,
+    resolution: &str,
+    fps: Option<f64>,
+    include_audio: bool,
+) -> Result<VideoInput> {
+    let resolution = match resolution {
+        "default" => VideoResolution::Default,
+        "low" => VideoResolution::Low,
+        "medium" => VideoResolution::Medium,
+        "high" => VideoResolution::High,
+        _ => return Err(Error::InvalidVideoResolution),
+    };
+    let input = VideoInput::from_ms(duration_ms)
+        .with_resolution(resolution)
+        .with_audio(include_audio);
+    match fps {
+        Some(rate) => input.with_fps(rate).ok_or(Error::InvalidVideoFps),
+        None => Ok(input),
+    }
+}
+
 /// An audio input from a JavaScript number of milliseconds, a nonnegative safe integer.
 pub fn audio_input_from_f64(duration_ms: f64) -> Result<AudioInput> {
+    duration_from_f64(duration_ms).map(AudioInput::from_ms)
+}
+
+/// A media duration from a JavaScript number of milliseconds.
+pub fn duration_from_f64(duration_ms: f64) -> Result<u64> {
     const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
     let ms = duration_ms as u64;
     if ms <= MAX_SAFE_INTEGER && ms as f64 == duration_ms {
-        Ok(AudioInput::from_ms(ms))
+        Ok(ms)
     } else {
         Err(Error::InvalidDuration)
     }

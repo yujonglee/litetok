@@ -1,6 +1,6 @@
 use alloc::string::{String, ToString};
 
-use crate::{AudioSpecId, EstimatorId, Framing, ImageSpecId, ModelId, TokenizerId};
+use crate::{AudioSpecId, EstimatorId, Framing, ImageSpecId, ModelId, TokenizerId, VideoSpecId};
 
 /// A portable selection of approved counters. The registry key supplies the requested ID.
 /// Engines bind names to their own validated assignments. A caller cannot attach arbitrary
@@ -13,6 +13,7 @@ pub struct ModelSpec {
     framing: Option<Framing>,
     image: Option<String>,
     audio: Option<String>,
+    video: Option<String>,
     checkpoint: bool,
 }
 
@@ -106,6 +107,13 @@ impl ModelSpec {
         self
     }
 
+    /// Assign a video formula independently of text.
+    #[must_use]
+    pub fn with_video(mut self, video: VideoSpecId<'_>) -> Self {
+        self.video = Some(video.as_str().into());
+        self
+    }
+
     /// Selected raw tokenizer, independent of its estimator.
     pub fn tokenizer(&self) -> Option<&str> {
         self.tokenizer.as_deref()
@@ -125,6 +133,10 @@ impl ModelSpec {
     /// Selected audio formula.
     pub fn audio(&self) -> Option<&str> {
         self.audio.as_deref()
+    }
+    /// Selected video formula.
+    pub fn video(&self) -> Option<&str> {
+        self.video.as_deref()
     }
     /// Whether the named tokenizer's built-in encoder is eligible.
     pub fn allows_exact(&self) -> bool {

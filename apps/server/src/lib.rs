@@ -28,6 +28,7 @@ pub struct App {
     pub body_limit_bytes: usize,
     pub openai_upstream: Option<UpstreamConfig>,
     pub mistral_upstream: Option<UpstreamConfig>,
+    pub grok_upstream: Option<UpstreamConfig>,
     pub anthropic_upstream: Option<UpstreamConfig>,
     /// Send requests that nothing local can count to the model's provider.
     pub count_api_fallback: bool,
@@ -54,6 +55,7 @@ impl App {
             body_limit_bytes,
             openai_upstream,
             mistral_upstream: None,
+            grok_upstream: None,
             anthropic_upstream,
             count_api_fallback: false,
         })
@@ -66,6 +68,16 @@ impl App {
         registry: impl ModelRegistry<ModelSpec, E> + Send + Sync + 'static,
     ) -> Self {
         self.registry = Box::new(registry.map_err(|_| ()));
+        self
+    }
+
+    pub fn with_mistral_upstream(mut self, upstream: Option<UpstreamConfig>) -> Self {
+        self.mistral_upstream = upstream;
+        self
+    }
+
+    pub fn with_grok_upstream(mut self, upstream: Option<UpstreamConfig>) -> Self {
+        self.grok_upstream = upstream;
         self
     }
 
@@ -104,6 +116,12 @@ pub fn router(state: Arc<App>) -> Router {
                     .layer(Extension(Arc::new(upstream.clone()))),
             );
         }
+    }
+    if state.grok_upstream.is_some() {
+        app = app.route(
+            "/v1/passthrough/tokenize-text",
+            post(api::passthrough::grok_handler),
+        );
     }
     if state.anthropic_upstream.is_some() {
         app = app.route(

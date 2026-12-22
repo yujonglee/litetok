@@ -92,6 +92,51 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
     assert.ok(stopdividingbyfour.tokenizers().includes('o200k_base'))
   })
 
+  test(`${entry}: provider-specific sampling and video frame metadata`, () => {
+    const video = (id) => stopdividingbyfour.VideoCounter.fromModel(id)
+    assert.equal(video('amazon.nova-pro-v1:0').count(1200000), 276480)
+    const mimo = stopdividingbyfour.Model.fromId('mimo-v2.6-pro')
+    assert.equal(mimo.countVideo(60000, undefined, undefined, true, { width: 1920, height: 1080 }), 17240)
+    const qwen = video('qwen3-vl-plus')
+    const source = { width: 1280, height: 720, sourceFrames: 318 }
+    assert.equal(qwen.count(10600, 'default', 2, false, source), 6536)
+    assert.equal(
+      video('gpt-6.3-astra').count(2000, undefined, undefined, true, {
+        width: 768,
+        height: 432,
+        sampledFrames: 4,
+      }),
+      1656,
+    )
+    assert.throws(() => qwen.count(10600), invalid)
+    for (const width of [0, -1, 1.1, NaN, 2 ** 32]) {
+      assert.throws(() => qwen.count(10600, 'default', 2, true, { ...source, width }), invalid)
+    }
+  })
+
+  test(`${entry}: static video counter and model`, () => {
+    const model = stopdividingbyfour.Model.fromId('gemini-3.5-flash')
+    const counter = stopdividingbyfour.VideoCounter.fromModel(model.id)
+    assert.equal(counter.name, model.video.name)
+    assert.ok(stopdividingbyfour.videoSpecs().includes(counter.name))
+    assert.equal(stopdividingbyfour.VideoCounter.fromName(counter.name).count(1000), 100)
+    assert.equal(model.countVideo(2000, 'high', 0.5, false), 285)
+    assert.equal(counter.count(1500, 'medium'), 188)
+    assert.equal(counter.count(Number.MAX_SAFE_INTEGER, 'high', 24), 2147483647)
+    const unsupported = new stopdividingbyfour.Model('gpt-4o')
+    assert.equal(unsupported.video, null)
+    assert.throws(() => unsupported.countVideo(1000), invalid)
+    assert.throws(() => stopdividingbyfour.VideoCounter.fromModel('unknown'), invalid)
+    assert.throws(() => new stopdividingbyfour.VideoCounter('unknown'), invalid)
+    assert.throws(() => counter.count(1000, 'ultra_high'), invalid)
+    for (const fps of [0, -1, 24.001, Infinity, NaN]) {
+      assert.throws(() => model.countVideo(1000, 'default', fps), invalid)
+    }
+    for (const ms of [-1, 0.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      assert.throws(() => counter.count(ms), invalid)
+    }
+  })
+
   test(`${entry}: multimodal model, image, audio, and header sniffing`, () => {
     assert.ok(stopdividingbyfour.imageSpecs().includes('openai-tile-85-170'))
     assert.ok(stopdividingbyfour.audioSpecs().includes('gemini-audio-32tps'))
@@ -237,6 +282,7 @@ test('wasm and node agree', () => {
   assert.deepEqual(wasm.tokenizers(), node.tokenizers())
   assert.deepEqual(wasm.imageSpecs(), node.imageSpecs())
   assert.deepEqual(wasm.audioSpecs(), node.audioSpecs())
+  assert.deepEqual(wasm.videoSpecs(), node.videoSpecs())
   assert.deepEqual(wasm.requestModels(), node.requestModels())
   for (const name of node.tokenizers()) {
     const [a, b] = [new wasm.TextTokenizer(name), new node.TextTokenizer(name)]

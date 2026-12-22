@@ -69,8 +69,12 @@ export declare class Model {
   get image(): ImageCounter | null
   /** The audio counter, or `null` when the model has none. */
   get audio(): AudioCounter | null
+  /** The video counter, or `null` when the model has none. */
+  get video(): VideoCounter | null
   /** Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high", and "auto" when left out. */
   countImage(width: number, height: number, detail?: string | undefined | null): number
+  /** Video estimate using model defaults and optional frame metadata. */
+  countVideo(durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean, metadata?: VideoMetadata): number
   /** Tokens for `durationMs` milliseconds of audio. */
   countAudio(durationMs: number): number
   /** Tokens for PNG, JPEG, WebP, or GIF data, with the size read from its header. `detail` is "auto", "low" or "high", and "auto" when left out. */
@@ -105,6 +109,20 @@ export declare class TextTokenizer {
   countEstimate(text: Utf8Text): number
   /** Starts an empty append-only text estimate for this tokenizer. */
   prefix(): PrefixEstimate
+}
+
+/** A supported video token counter, looked up by spec name or model ID. */
+export declare class VideoCounter {
+  /** Looks up a video counter by its spec name. */
+  constructor(name: string)
+  /** Looks up a video counter by its spec name. Same as new VideoCounter(name). */
+  static fromName(name: string): VideoCounter
+  /** Looks up a video counter by provider model ID. */
+  static fromModel(model: string): VideoCounter
+  /** The spec name. */
+  get name(): string
+  /** Video estimate using model defaults and optional frame metadata. */
+  count(durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean, metadata?: VideoMetadata): number
 }
 
 /** Names of every compiled-in audio spec, sorted. */
@@ -225,3 +243,18 @@ export interface ToolFraming {
  * tell them from binary data, which stays `Uint8Array`.
  */
 export type Utf8Text = Uint8Array
+
+/** Input metadata for video models with spatial or frame-count rules. */
+export interface VideoMetadata {
+  /** Frame width in pixels, paired with height. */
+  width?: number
+  /** Frame height in pixels, paired with width. */
+  height?: number
+  /** Number of frames in the clipped source before sampling. */
+  sourceFrames?: number
+  /** Actual frame count after sampling. Omit FPS and sourceFrames when supplied. */
+  sampledFrames?: number
+}
+
+/** Names of every compiled-in video spec, sorted. */
+export declare function videoSpecs(): Array<string>

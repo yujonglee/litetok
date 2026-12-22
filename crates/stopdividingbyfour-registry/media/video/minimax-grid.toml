@@ -1,0 +1,13 @@
+reference = "https://huggingface.co/MiniMaxAI/MiniMax-M3/raw/main/processing_minimax.py"
+note = "Local visual positions using actual processed dimensions and sample count. Excludes separate audio, pruning, chat and timestamp text."
+models = [
+    "MiniMaxAI/MiniMax-M3",
+    "MiniMaxAI/MiniMax-M3-MXFP8",
+    "MiniMaxAI/MiniMax-M3.1-Flash",
+]
+
+[formula]
+type = "grid"
+side = 28
+row_separator = false
+temporal = 2

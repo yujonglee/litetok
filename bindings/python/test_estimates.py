@@ -128,7 +128,7 @@ def test_literal_aliases_match_stub():
         for node in ast.parse(stub.read_text(encoding="utf-8")).body
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Subscript)
     }
-    assert aliases == {name: getattr(stopdividingbyfour, name) for name in ("ImageDetail", "ImageFormat")}
+    assert aliases == {name: getattr(stopdividingbyfour, name) for name in ("ImageDetail", "ImageFormat", "VideoResolution")}
 
 
 def user_message(model, content="Hi"):
@@ -417,3 +417,38 @@ def test_golden_parity(name):
     expected = tomllib.loads(golden_path.read_text(encoding="utf-8"))["estimates"]
     tokenizer = stopdividingbyfour.TextTokenizer(name)
     assert [tokenizer.count_estimate(text) for text in texts] == expected
+
+
+def test_static_video() -> None:
+    model = stopdividingbyfour.Model.from_id("gemini-3.5-flash")
+    counter = stopdividingbyfour.VideoCounter.from_model(model.id)
+    assert counter == model.video
+    assert counter.name in stopdividingbyfour.video_specs()
+    assert stopdividingbyfour.VideoCounter.from_name(counter.name).count(1000) == 100
+    assert model.count_video(2000, "high", fps=0.5, include_audio=False) == 285
+    assert counter.count(1500, "medium") == 188
+    assert stopdividingbyfour.Model("gpt-4o").video is None
+    with pytest.raises(ValueError, match="video"):
+        stopdividingbyfour.Model("gpt-4o").count_video(1000)
+    with pytest.raises(ValueError, match="resolution"):
+        counter.count(1000, "ultra_high")
+    with pytest.raises(ValueError, match="fps"):
+        model.count_video(1000, fps=0)
+    with pytest.raises(OverflowError):
+        counter.count(-1)
+
+
+def test_video_frame_metadata() -> None:
+    assert stopdividingbyfour.VideoCounter.from_model("amazon.nova-pro-v1:0").count(1_200_000) == 276480
+    mimo = stopdividingbyfour.Model.from_id("mimo-v2.6-pro")
+    assert mimo.count_video(60_000, width=1920, height=1080) == 17240
+    qwen = stopdividingbyfour.VideoCounter.from_model("qwen3-vl-plus")
+    assert qwen.count(10_600, width=1280, height=720, source_frames=318) == 6536
+    read = stopdividingbyfour.VideoCounter.from_model("gpt-6.3-astra")
+    assert read.count(2000, width=768, height=432, sampled_frames=4) == 1656
+    with pytest.raises(ValueError, match="frame count"):
+        read.count(0, include_audio=False, width=768, height=432)
+    with pytest.raises(ValueError, match="frames"):
+        qwen.count(10_600, width=1280, height=720)
+    with pytest.raises(ValueError, match="width"):
+        mimo.count_video(60_000, height=720)

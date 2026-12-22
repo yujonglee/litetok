@@ -1,0 +1,10 @@
+reference = "https://docs.byteplus.com/en/docs/modelark/video-understanding"
+note = "Adaptive visual budget estimate before compression and timestamp text. Audio support follows the BytePlus model list."
+models = [
+    "seed-2-0-lite-260428",
+    "seed-2-0-mini-260428",
+]
+
+[formula]
+type = "seed"
+audio = true

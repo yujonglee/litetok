@@ -80,6 +80,8 @@ curl -H 'Content-Type: application/json' \
   http://127.0.0.1:3000/v1/passthrough/mistral/responses/input_tokens
 ```
 
+With `GROK_API_KEY`, `POST /v1/passthrough/tokenize-text` forwards the JSON body to `GROK_BASE_URL` (default `https://api.x.ai`) at `/v1/tokenize-text`. For example, `{"model":"grok-build-latest","text":"hello"}` returns xAI's response including the `token_ids` array. The server preserves the requested alias and upstream status. This route sends text to xAI independently of `COUNT_API_FALLBACK`.
+
 ### Provider counting fallback
 
 With `COUNT_API_FALLBACK=true`, a model that has no local tokenizer or estimator is counted by its provider. **This sends the request's text to OpenAI or Anthropic.** It is off by default, and needs that provider's API key.
@@ -142,7 +144,7 @@ mise exec -- pnpm nx run @stopdividingbyfour/server-worker:dev
 mise exec -- pnpm nx run @stopdividingbyfour/server-worker:deploy
 ```
 
-[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker. It uploads the `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` Actions secrets and the optional `MISTRAL_API_KEY` and `HF_TOKEN`. Removing either optional secret from Actions clears its value on the next deployment. The Worker passes these secrets to the container at startup. A running container picks up a changed key the next time it starts.
+[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker. It uploads the `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` Actions secrets and the optional `MISTRAL_API_KEY`, `GROK_API_KEY`, and `HF_TOKEN`. Removing an optional secret from Actions clears its value on the next deployment. The Worker passes these secrets to the container at startup. A running container picks up a changed key the next time it starts.
 
 While the container starts, HTTP requests wait up to 25 seconds and then get a `503` with `Retry-After`. The startup continues for the next request. A container that is still unhealthy after 60 seconds is stopped, and the next request starts a new one. The Worker logs each startup with its duration and image, and each failure with its reason.
 

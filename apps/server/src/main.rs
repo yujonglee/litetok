@@ -38,7 +38,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config.cache_idle,
         config.max_concurrent_loads,
     );
-    let mut app = App::new(
+    let app = App::new(
         catalog,
         hf_cache,
         config.max_concurrent_requests,
@@ -47,8 +47,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config.openai_upstream,
         config.anthropic_upstream,
     )?;
-    app.mistral_upstream = config.mistral_upstream;
-    let state = Arc::new(app.with_count_api_fallback(config.count_api_fallback));
+    let state = Arc::new(
+        app.with_mistral_upstream(config.mistral_upstream)
+            .with_grok_upstream(config.grok_upstream)
+            .with_count_api_fallback(config.count_api_fallback),
+    );
     let listener = TcpListener::bind(&config.bind_addr).await?;
     eprintln!("Listening on {}", listener.local_addr()?);
     let app = router(state.clone());
