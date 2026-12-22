@@ -193,7 +193,7 @@ fn update(
         if existing.is_some()
             && !catalog.checkpoints(repo).iter().any(|pin| {
                 matches!(pin, LabelSource::HuggingFace { repo: pinned, file, .. }
-                if pinned == repo && file == "tokenizer.json")
+                if pinned == repo && Path::new(file).ends_with("tokenizer.json"))
             })
         {
             return Err(Error::Discovery(format!(
@@ -356,6 +356,11 @@ models = ["google/byt5-small"]
 
     #[test]
     fn inline_pins_and_their_mirrors_share_a_fingerprint() {
+        check_inline_mirror("tokenizer.json");
+        check_inline_mirror("tokenizer-compat/tokenizer.json");
+    }
+
+    fn check_inline_mirror(file: &str) {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         fs::create_dir(root.join("bpe")).unwrap();
@@ -366,7 +371,7 @@ models = ["google/byt5-small"]
                 r#"evidence = "file"
 [[source]]
 kind = "huggingface"
-file = "tokenizer.json"
+file = "{file}"
 sha256 = "{}"
 [source.checkpoints]
 "org/original" = "{}"
@@ -385,6 +390,12 @@ sha256 = "{}"
         let catalog = ModelCatalog::read(root).unwrap();
         assert_eq!(catalog.exact("org/mirror").unwrap().as_str(), "example");
         assert_eq!(catalog.exact("org/original"), catalog.exact("org/mirror"));
+        for (repo, path) in [("org/original", file), ("org/mirror", "tokenizer.json")] {
+            assert!(catalog.checkpoints(repo).iter().any(|pin| matches!(
+                pin, LabelSource::HuggingFace { repo: pinned, file, .. }
+                if pinned == repo && file == path
+            )));
+        }
         update(root, &pins, |_| panic!("unexpected fetch")).unwrap();
         assert!(update(root, &["org/original=other".into()], |_| panic!(
             "unexpected fetch"

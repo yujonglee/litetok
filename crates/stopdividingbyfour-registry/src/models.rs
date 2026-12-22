@@ -628,13 +628,15 @@ impl ModelCatalog {
             if source
                 .file
                 .as_ref()
-                .is_some_and(|file| file.ends_with("tokenizer.json"))
+                .is_some_and(|file| Path::new(file).ends_with("tokenizer.json"))
             {
                 if let Some(hash) = &source.sha256 {
+                    // A mirror can serve identical bytes at a different path.
+                    // Keep the per-repository paths but require one tokenizer ID.
                     if self
                         .fingerprints
                         .insert(hash.clone(), entry.name.clone())
-                        .is_some()
+                        .is_some_and(|known| known != entry.name)
                     {
                         return Err(invalid("duplicate tokenizer fingerprint"));
                     }
