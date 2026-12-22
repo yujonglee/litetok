@@ -5,3 +5,9 @@
 /api/typescript/
   Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: public, max-age=300
+
+/api/*.md
+  Content-Type: text/markdown; charset=utf-8
+
+/api/*.mdx
+  Content-Type: text/markdown; charset=utf-8

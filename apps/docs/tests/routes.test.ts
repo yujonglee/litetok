@@ -57,6 +57,31 @@ describe('docs Worker routes', () => {
     }
   });
 
+  it('serves the API references as Markdown and MDX', async () => {
+    const source = async (path: string) => {
+      const res = await fetch(`${preview}/api/${path}`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
+      return res.text();
+    };
+    const python = await source('python.md');
+    expect(python).toContain('# Python API');
+    expect(python).toContain('#### TextTokenizer.count_estimate');
+    expect(python).toContain('```python\ndef count_estimate(');
+    expect(python).toContain('Estimated token count for text');
+    expect(await source('python.mdx')).toBe(python);
+
+    const typescript = await source('typescript.md');
+    expect(typescript).toContain('# JavaScript and TypeScript API');
+    expect(typescript).toContain('#### TextTokenizer.countEstimate');
+    expect(typescript).toContain('```typescript\ncountEstimate(');
+    expect(typescript.match(/const byName = new TextTokenizer/g)).toHaveLength(1);
+    for (const path of ['typescript.mdx', 'ts.md', 'ts.mdx']) {
+      expect(await source(path)).toBe(typescript);
+    }
+    expect((await fetch(`${preview}/api/ruby.md`)).status).toBe(404);
+  });
+
   it('serves one prerendered API page per language', async () => {
     const page = async (path: string) => {
       const res = await fetch(`${preview}${path}`);

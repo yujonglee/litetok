@@ -1,10 +1,10 @@
 ---
 import type { InferGetStaticParamsType } from 'astro';
-import { groups, languages } from '@stopdividingbyfour/doc-typescript/schema';
+import { languages } from '@stopdividingbyfour/doc-typescript/schema';
 import Symbol from '../../components/reference/Symbol.astro';
-import { examplesUsing, references } from '../../data/api';
+import { examples, references } from '../../data/api';
 import Docs from '../../layouts/Docs.astro';
-import { groupNames, languageNames } from '../../lib/api/reference';
+import { groupNames, languageNames, referenceSections } from '../../lib/api/reference';
 
 export const prerender = true;
 
@@ -22,20 +22,7 @@ const registry = {
 }[language];
 const title = `${languageNames[language]} API`;
 const description = `Every public class, function and type of the ${packageName} package for ${languageNames[language]}.`;
-const sections = groups
-  .map((group) => ({ group, symbols: references[language].filter((symbol) => symbol.group === group) }))
-  .filter(({ symbols }) => symbols.length > 0);
-
-// Each shared example appears once, at the first class or function that uses it.
-const examplesOf = new Map<string, string[]>();
-if (language === 'typescript') {
-  const shown = new Set<string>();
-  for (const { name } of sections.filter(({ group }) => group !== 'types').flatMap(({ symbols }) => symbols)) {
-    const examples = examplesUsing(name).filter((key) => !shown.has(key));
-    for (const example of examples) shown.add(example);
-    examplesOf.set(name, examples);
-  }
-}
+const sections = referenceSections(references[language], language === 'typescript' ? examples : undefined);
 
 const nav = sections.map(({ group, symbols }) => ({
   title: groupNames[group],
@@ -59,7 +46,7 @@ const nav = sections.map(({ group, symbols }) => ({
   {sections.map(({ group, symbols }) => (
     <h2 id={group}>{groupNames[group]}</h2>
     <div class="space-y-10">
-      {symbols.map((symbol) => <Symbol symbol={symbol} examples={examplesOf.get(symbol.name)} />)}
+      {symbols.map((symbol) => <Symbol symbol={symbol} examples={symbol.examples} />)}
     </div>
   ))}
 </Docs>
