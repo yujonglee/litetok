@@ -102,9 +102,10 @@ export function shareQueries(worker: string) {
         retry,
       }),
     /** The public card of a created share, drawn with every font the draft card leaves out. */
-    savedCard: (shareUrl: string | undefined) =>
+    /** Drawn again once the exact count arrives, since an image drawn without it is not cached. */
+    savedCard: (shareUrl: string | undefined, exactTokens: number | null) =>
       queryOptions({
-        queryKey: ['saved-card', shareUrl],
+        queryKey: ['saved-card', shareUrl, exactTokens],
         queryFn: shareUrl
           ? async ({ signal }) => {
               const response = await fetch(`${shareUrl}/og.png`, { signal });
@@ -112,6 +113,7 @@ export function shareQueries(worker: string) {
               return dataUrl(await response.blob());
             }
           : skipToken,
+        placeholderData: (previous, query) => (query?.queryKey[1] === shareUrl ? previous : undefined),
         staleTime: Infinity,
         retry,
       }),

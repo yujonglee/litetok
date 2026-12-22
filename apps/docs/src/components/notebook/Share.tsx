@@ -150,7 +150,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const isCurrent = create.variables?.text === text && create.variables.model === model;
   const shareUrl = isCurrent ? create.data : undefined;
   const creating = isCurrent && create.isPending;
-  const savedCard = useQuery(queries.savedCard(shareUrl));
+  const savedCard = useQuery(queries.savedCard(shareUrl, exactTokens));
   const cardUrl = savedCard.data ?? card.data;
   const cardLoading = previewing && !cardUrl && (card.isFetching || savedCard.isFetching);
 
