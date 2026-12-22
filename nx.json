@@ -16,7 +16,7 @@
     },
     {
       "plugin": "@nx/oxlint",
-      "include": [".oxlintrc.json", "packages/**/*", "docs/**/*", "bindings/node/**/*"],
+      "include": [".oxlintrc.json", "packages/**/*", "docs/**/*", "bindings/node/**/*", "apps/server-worker/**/*"],
       "options": {
         "targetName": "lint"
       }

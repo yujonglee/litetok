@@ -1,0 +1,10 @@
+*
+!Cargo.toml
+!Cargo.lock
+!.cargo
+!apps/server
+!bindings
+!crates
+**/node_modules
+**/target
+**/.venv

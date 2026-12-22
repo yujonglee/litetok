@@ -64,6 +64,16 @@ test('the docs and both bindings consume registry data', () => {
     assert(projects.includes(name), name)
 })
 
+test('the server Worker build consumes everything its container image is built from', () => {
+  for (const file of [
+    'apps/server/Dockerfile',
+    'apps/server/src/main.rs',
+    'crates/stopdividingbyfour-core/src/lib.rs',
+    'Cargo.lock',
+  ])
+    assert(affected(file, '--with-target=build').includes('@stopdividingbyfour/server-worker'), file)
+})
+
 test('the docs consume the training corpus and its labels', () => {
   for (const file of ['corpus/json.jsonl', 'labels/llama3.json'])
     assert(affected('crates/stopdividingbyfour-train/data/' + file).includes('@stopdividingbyfour/docs'), file)
@@ -91,7 +101,7 @@ test('a shared Cargo.lock change reaches Rust crate tests and both bindings', ()
 test('every Nx project carries all five closed architectural tag dimensions', () => {
   const graph = projectGraph()
   const names = Object.keys(graph.nodes)
-  assert.equal(names.length, 21)
+  assert.equal(names.length, 22)
   for (const name of names) {
     const node = graph.nodes[name]
     assert(node)
@@ -113,6 +123,7 @@ test('application projects have projectType application in the project graph', (
     'stopdividingbyfour-bench',
     'stopdividingbyfour-train',
     'stopdividingbyfour-server',
+    '@stopdividingbyfour/server-worker',
   ]) {
     assert.equal(graph.nodes[app]?.type, 'app', `expected ${app} to have graph node type "app"`)
   }
