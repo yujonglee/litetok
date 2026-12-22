@@ -3,7 +3,6 @@ import { ImageResponse } from '@cf-wasm/og/workerd';
 import fontUrl from '@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff?inline';
 import { createElement } from 'react';
 import { SocialCard, type SocialCardShare } from '../components/SocialCard';
-import { countExactTokens } from './exact-tokens';
 import { estimateShare } from './share-estimates';
 import type { Share } from './shares';
 
@@ -11,7 +10,7 @@ const font = Buffer.from(fontUrl.slice(fontUrl.indexOf(',') + 1), 'base64');
 
 const EXCERPT_CHARACTERS = 240;
 
-type SocialImageShare = Pick<Share, 'text' | 'model' | 'tokenizer' | 'createdAt'>;
+type SocialImageShare = Pick<Share, 'text' | 'model' | 'tokenizer' | 'exactTokens'>;
 
 function excerpt(text: string) {
   const collapsed = text.slice(0, 1000).replace(/\s+/g, ' ').trim();
@@ -21,9 +20,9 @@ function excerpt(text: string) {
 }
 
 /** The card compares against the exact count. Without one, the site card is used instead. */
-async function cardShare(share: SocialImageShare): Promise<SocialCardShare | undefined> {
-  const exact = await countExactTokens(share);
-  if (exact === undefined) return undefined;
+function cardShare(share: SocialImageShare): SocialCardShare | undefined {
+  const exact = share.exactTokens;
+  if (exact === null) return undefined;
   const { chars, primary, naiveDiv4 } = estimateShare(share);
   return {
     excerpt: excerpt(share.text),
@@ -37,7 +36,7 @@ async function cardShare(share: SocialImageShare): Promise<SocialCardShare | und
 
 /** Drafts are not public yet, so their characters must not reach the third-party font and emoji hosts. */
 export async function socialImage(share?: SocialImageShare, { draft = false } = {}) {
-  return ImageResponse.async(createElement(SocialCard, { share: share && (await cardShare(share)) }), {
+  return ImageResponse.async(createElement(SocialCard, { share: share && cardShare(share) }), {
     width: 1200,
     height: 630,
     fonts: [{ name: 'Bricolage Grotesque', data: font, weight: 800 }],

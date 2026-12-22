@@ -126,8 +126,24 @@ describe('docs Worker routes', () => {
     expect(first!.equals(second!)).toBe(true);
   });
 
-  it('rejects cross-origin POST /api/shares and /api/shares/og.png requests', async () => {
-    for (const path of ['/api/shares', '/api/shares/og.png']) {
+  it('counts exactly where a public tokenizer exists', async () => {
+    for (const [model, tokens] of [
+      ['gpt-5', 4],
+      ['claude-sonnet-5-5', null],
+    ] as const) {
+      const res = await fetch(`${preview}/api/exact-count`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'Hello, world!', model }),
+      });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(await res.json()).toEqual({ tokens });
+    }
+  });
+
+  it('rejects cross-origin POST /api/exact-count, /api/shares and /api/shares/og.png requests', async () => {
+    for (const path of ['/api/exact-count', '/api/shares', '/api/shares/og.png']) {
       const res = await fetch(`${preview}${path}`, {
         method: 'POST',
         headers: {

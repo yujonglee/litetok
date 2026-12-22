@@ -1,0 +1,1 @@
+ALTER TABLE `shares` ADD `exact_tokens` integer;

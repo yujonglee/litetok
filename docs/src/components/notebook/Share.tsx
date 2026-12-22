@@ -12,12 +12,11 @@ import { Textarea } from '@stopdividingbyfour/ui/components/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { useForm } from '@tanstack/react-form';
+import { QueryClient, QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, Check, Copy, Link2, Pencil, Share2, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import {
-  createShareLink,
-  fetchShareOgBlob,
   getEstimatorDraft,
   getServerEstimatorDraft,
   setEstimatorModel,
@@ -26,9 +25,11 @@ import {
   subscribeEstimatorDraft,
   validateShareText,
 } from '../../lib/estimator-draft';
-import { tokenizerForModel } from '../../lib/model-estimates';
+import { estimateTokens, tokenizerForModel } from '../../lib/model-estimates';
+import { shareQueries, type ShareDraft } from '../../lib/share-queries';
 import { MAX_TEXT_BYTES } from '../../lib/shares';
 import { ModelSelect } from './ModelSelect';
+import { ShareCounts } from './ShareCounts';
 
 const ENCODER = new TextEncoder();
 
@@ -43,24 +44,60 @@ const shareFormSchema = z.object({
   model: z.string().refine((value) => tokenizerForModel(value) !== undefined, 'Select a supported model.'),
 });
 
-function draftKey(text: string, model: string): string {
-  return `${model}\0${text}`;
+const queryClient = new QueryClient();
+
+function sameDraft(a: ShareDraft | undefined, b: ShareDraft): boolean {
+  return a?.text === b.text && a.model === b.model;
 }
 
-export function Share({ worker, className }: { worker: string; className?: string }) {
+export function Share(props: { worker: string; className?: string }) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ShareDialog {...props} />
+    </QueryClientProvider>
+  );
+}
+
+/** Traces the card layout: header, excerpt, then error bars. */
+function CardSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Rendering preview card"
+      className="flex size-full animate-pulse flex-col justify-between p-[6%] motion-reduce:animate-none"
+    >
+      <div className="flex justify-between">
+        <div className="h-4 w-2/5 rounded bg-muted" />
+        <div className="h-4 w-1/5 rounded bg-muted" />
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <div className="h-5 w-full rounded bg-muted" />
+        <div className="h-5 w-3/4 rounded bg-muted" />
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <div className="h-6 w-3/5 rounded bg-muted" />
+        <div className="h-6 w-1/4 rounded bg-muted" />
+      </div>
+    </div>
+  );
+}
+
+function ShareDialog({ worker, className }: { worker: string; className?: string }) {
   const draft = useSyncExternalStore(subscribeEstimatorDraft, getEstimatorDraft, getServerEstimatorDraft);
   const open = draft.shareDialogOpen;
 
   const [copied, setCopied] = useState(false);
   const [editingText, setEditingText] = useState(false);
-  const [shareLink, setShareLink] = useState<{ key: string; url: string }>();
-  const [submitError, setSubmitError] = useState<string>();
-  const [ogPreview, setOgPreview] = useState<{ key: string; url: string }>();
-  const [ogLoading, setOgLoading] = useState(false);
-  const [ogError, setOgError] = useState<string>();
-  const ogUrlRef = useRef<string | undefined>(undefined);
   const textId = useId();
   const errorId = useId();
+
+  const queries = useMemo(() => shareQueries(worker), [worker]);
+  const textValidationError = validateShareText(draft.text);
+  const previewing = open && !textValidationError;
+  const exact = useQuery({ ...queries.exactCount(draft), enabled: previewing });
+  // The card shows the exact count, so it renders once that settles, with or without a number.
+  const card = useQuery({ ...queries.card(draft, exact.data ?? null), enabled: previewing && !exact.isPending });
+  const create = useMutation(queries.create());
 
   const form = useForm({
     defaultValues: {
@@ -73,30 +110,18 @@ export function Share({ worker, className }: { worker: string; className?: strin
     },
     listeners: {
       onChange: ({ formApi }) => {
-        setSubmitError(undefined);
         const { text, model } = formApi.state.values;
         if (text !== getEstimatorDraft().text) setEstimatorText(text, true);
         if (model !== getEstimatorDraft().model) setEstimatorModel(model);
       },
     },
     onSubmit: async ({ value, formApi }) => {
-      setSubmitError(undefined);
-      try {
-        const url = await createShareLink(worker, value.text, value.model);
-        if (formApi.state.values.text !== value.text || formApi.state.values.model !== value.model) {
-          return;
-        }
-        setShareLink({ key: draftKey(value.text, value.model), url });
-        navigator.clipboard?.writeText(url).then(
-          () => setCopied(true),
-          () => {},
-        );
-      } catch (cause) {
-        if (formApi.state.values.text !== value.text || formApi.state.values.model !== value.model) {
-          return;
-        }
-        setSubmitError(cause instanceof Error ? cause.message : 'Could not create share link.');
-      }
+      const url = await create.mutateAsync(value).catch(() => undefined);
+      if (url === undefined || !sameDraft(value, formApi.state.values)) return;
+      navigator.clipboard?.writeText(url).then(
+        () => setCopied(true),
+        () => {},
+      );
     },
   });
 
@@ -109,59 +134,6 @@ export function Share({ worker, className }: { worker: string; className?: strin
       form.setFieldValue('model', draft.model);
     }
   }, [draft.text, draft.model, form]);
-
-  // Revoke object URL on unmount.
-  useEffect(() => {
-    return () => {
-      if (ogUrlRef.current) URL.revokeObjectURL(ogUrlRef.current);
-    };
-  }, []);
-
-  // Fetch the OG social card image on demand only while the Share dialog is open.
-  const currentKey = draftKey(draft.text, draft.model);
-  const textValidationError = validateShareText(draft.text);
-
-  useEffect(() => {
-    if (!open) return;
-    if (textValidationError) {
-      setOgLoading(false);
-      setOgError(undefined);
-      return;
-    }
-    if (ogPreview?.key === currentKey) {
-      setOgLoading(false);
-      setOgError(undefined);
-      return;
-    }
-
-    const controller = new AbortController();
-    setOgLoading(true);
-    setOgError(undefined);
-
-    const delayMs = editingText ? 250 : 0;
-    const timer = window.setTimeout(() => {
-      fetchShareOgBlob(worker, draft.text, draft.model, controller.signal)
-        .then((blob) => {
-          if (controller.signal.aborted) return;
-          const nextUrl = URL.createObjectURL(blob);
-          const prevUrl = ogUrlRef.current;
-          ogUrlRef.current = nextUrl;
-          setOgPreview({ key: currentKey, url: nextUrl });
-          setOgLoading(false);
-          if (prevUrl) URL.revokeObjectURL(prevUrl);
-        })
-        .catch((cause) => {
-          if (controller.signal.aborted) return;
-          setOgLoading(false);
-          setOgError(cause instanceof Error ? cause.message : 'Could not render preview image.');
-        });
-    }, delayMs);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [open, currentKey, draft.text, draft.model, editingText, ogPreview?.key, textValidationError, worker]);
 
   useEffect(() => {
     if (!copied) return;
@@ -178,9 +150,11 @@ export function Share({ worker, className }: { worker: string; className?: strin
     }
   };
 
-  const activeShareUrl = shareLink?.key === currentKey ? shareLink.url : undefined;
-  const savedOgUrl = activeShareUrl && `${activeShareUrl}/og.png`;
-  const activeOgUrl = !textValidationError ? (savedOgUrl ?? ogPreview?.url) : undefined;
+  const isCurrent = sameDraft(create.variables, draft);
+  const activeShareUrl = isCurrent ? create.data : undefined;
+  const cardUrl = textValidationError ? undefined : activeShareUrl ? `${activeShareUrl}/og.png` : card.data;
+  const cardLoading = previewing && !activeShareUrl && (exact.isPending || card.isFetching);
+  const tokenizer = tokenizerForModel(draft.model);
   const showEditor = editingText || Boolean(textValidationError);
   const bytes = ENCODER.encode(draft.text).byteLength;
   const chars = Array.from(draft.text).length;
@@ -277,26 +251,30 @@ export function Share({ worker, className }: { worker: string; className?: strin
               data-slot="notebook-share-og-preview"
               className="relative aspect-[1200/630] w-full overflow-hidden rounded-xl border border-border bg-card"
             >
-              {activeOgUrl ? (
+              {cardUrl ? (
                 <img
-                  src={activeOgUrl}
+                  src={cardUrl}
                   alt={`Open Graph preview for ${draft.model} token estimate`}
                   className={cn(
                     'block size-full object-cover transition-opacity duration-150',
-                    ogLoading && 'opacity-60',
+                    cardLoading && 'opacity-60',
                   )}
                 />
+              ) : cardLoading ? (
+                <CardSkeleton />
               ) : (
                 <div className="flex size-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
-                  {ogError ?? (ogLoading ? 'Rendering preview card…' : 'Enter text to preview the share card.')}
+                  {card.error?.message ?? 'Enter text to preview the share card.'}
                 </div>
               )}
-              {ogLoading && activeOgUrl && (
+              {cardLoading && cardUrl && (
                 <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-popover/90 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground shadow-xs">
                   Updating…
                 </span>
               )}
             </div>
+
+            {previewing && tokenizer && <ShareCounts estimate={estimateTokens(tokenizer, draft.text)} exact={exact} />}
 
             {!activeShareUrl && NEEDS_FALLBACK_FONT.test(draft.text) && (
               <p className="text-xs text-muted-foreground">
@@ -367,9 +345,9 @@ export function Share({ worker, className }: { worker: string; className?: strin
             </div>
           </div>
 
-          {submitError && (
+          {isCurrent && create.error && (
             <p role="alert" className="text-xs text-destructive">
-              {submitError}
+              {create.error.message}
             </p>
           )}
 

@@ -13,6 +13,7 @@ catalog:
   '@astrojs/check': ^0.9.12
   '@tailwindcss/vite': ^4.3.5
   '@tanstack/react-form': ^1.33.6
+  '@tanstack/react-query': ^5.108.0
   '@tanstack/react-table': ^8.21.3
   '@types/node': ^24.19.5
   '@types/react': ^19.3.4
