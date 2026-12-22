@@ -142,7 +142,7 @@
               "notDependOnProjectsWithTags": ["type:facade", "type:bridge"]
             },
             { "sourceTag": "scope:bench", "onlyDependOnProjectsWithTags": ["scope:bench", "type:facade"] },
-            { "sourceTag": "scope:server", "onlyDependOnProjectsWithTags": ["type:facade", "type:data"] },
+            { "sourceTag": "scope:server", "onlyDependOnProjectsWithTags": ["scope:server", "type:facade", "type:data"] },
             { "sourceTag": "scope:bindings", "onlyDependOnProjectsWithTags": ["scope:bindings", "scope:core"] },
             { "sourceTag": "scope:ui", "onlyDependOnProjectsWithTags": ["scope:ui"] },
             { "sourceTag": "scope:notebook", "onlyDependOnProjectsWithTags": ["scope:notebook", "scope:ui"] },

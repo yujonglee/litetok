@@ -46,7 +46,7 @@
   },
   "overrides": [
     {
-      "files": ["packages/notebook-core/src/**/*.test.ts"],
+      "files": ["packages/{notebook-core,managed-container}/src/**/*.test.ts"],
       "rules": {
         "@nx/enforce-module-boundaries": [
           "error",

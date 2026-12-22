@@ -1,7 +1,7 @@
+import { ManagedContainer, type ContainerSpec } from '@stopdividingbyfour/managed-container';
 import type { ExactCountRequest, ExactCountResult, TokenizerService } from '@stopdividingbyfour/tokenizer-contract';
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import { countExact } from './exact-count.ts';
-import { ManagedContainer, type ContainerSpec } from './managed-container.ts';
 
 const tokenizerServer: ContainerSpec = {
   port: 3000,
