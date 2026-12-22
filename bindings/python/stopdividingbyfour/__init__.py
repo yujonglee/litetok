@@ -7,6 +7,8 @@
     >>> model.count_image(1024, 1024, "high")
 """
 
+from typing import Literal
+
 from stopdividingbyfour._stopdividingbyfour import (
     AudioCounter,
     ImageCounter,
@@ -27,10 +29,15 @@ from stopdividingbyfour._stopdividingbyfour import (
     tokenizers,
 )
 
+ImageDetail = Literal["auto", "low", "high"]
+ImageFormat = Literal["png", "jpeg", "webp", "gif"]
+
 __all__ = [
     "AudioCounter",
     "ImageCounter",
+    "ImageDetail",
     "ImageDimensions",
+    "ImageFormat",
     "Model",
     "PrefixEstimate",
     "RequestEstimate",

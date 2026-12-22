@@ -21,3 +21,4 @@ python-source = "."
 
 [dependency-groups]
 bench = ["pytest>=8", "pytest-codspeed>=4.3.0"]
+typecheck = ["mypy==2.4.1"]

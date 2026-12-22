@@ -170,7 +170,7 @@
             "target": "test"
           },
           {
-            "projects": ["tag:lang:ts"],
+            "projects": ["tag:lang:ts", "tag:lang:python"],
             "target": "typecheck"
           },
           {
