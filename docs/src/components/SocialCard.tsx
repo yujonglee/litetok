@@ -1,4 +1,11 @@
-export function SocialCard(share: boolean) {
+export interface SocialCardShare {
+  tokens: string;
+  name: string;
+  detail: string;
+  meta: string;
+}
+
+export function SocialCard({ share }: { share?: SocialCardShare }) {
   return (
     <div
       style={{
@@ -29,7 +36,26 @@ export function SocialCard(share: boolean) {
         stopdividingbyfour
       </div>
       {share ? (
-        <div style={{ fontSize: 38, color: '#494f69', marginTop: 44 }}>Shared token estimate</div>
+        <>
+          <div style={{ fontSize: 38, color: '#494f69', marginTop: 44 }}>Shared token estimate</div>
+          <div style={{ fontSize: 94, lineHeight: 1.04, letterSpacing: 2, color: '#0117be', marginTop: 32 }}>
+            {share.tokens}
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              fontSize: 36,
+              color: '#494f69',
+              marginTop: 32,
+            }}
+          >
+            <div style={{ display: 'block', lineClamp: 1 }}>{share.name}</div>
+            <div>{share.detail}</div>
+            <div>{share.meta}</div>
+          </div>
+        </>
       ) : (
         <>
           <div style={{ display: 'flex', flexDirection: 'column', fontSize: 94, lineHeight: 1.04, marginTop: 88 }}>
@@ -39,48 +65,6 @@ export function SocialCard(share: boolean) {
           <div style={{ fontSize: 38, color: '#494f69', marginTop: 62 }}>One UTF-8 scan · 104 bytes per tokenizer</div>
         </>
       )}
-    </div>
-  );
-}
-
-export function HeroGlyph(char: string) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        width: '100%',
-        height: '100%',
-        justifyContent: 'center',
-        alignItems: 'center',
-        background: '#f5f6ff',
-        color: '#0117be',
-        fontFamily: 'Bricolage Grotesque',
-        fontWeight: 800,
-        fontSize: 84,
-      }}
-    >
-      {char}
-    </div>
-  );
-}
-
-export function CaptionGlyph(char: string) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        width: '100%',
-        height: '100%',
-        justifyContent: 'center',
-        alignItems: 'center',
-        background: '#f5f6ff',
-        color: '#494f69',
-        fontFamily: 'Bricolage Grotesque',
-        fontWeight: 800,
-        fontSize: 34,
-      }}
-    >
-      {char}
     </div>
   );
 }
