@@ -133,12 +133,12 @@ describe('docs Worker routes', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, model: 'gpt-5', locale }),
       });
-    const responses = await Promise.all([create(), create('en')]);
-    expect(responses.map((res) => res.status).sort()).toEqual([200, 201]);
-    const [first, second] = await Promise.all(responses.map((res) => res.json() as Promise<{ id: string }>));
-    const { id } = first!;
-    expect(id).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(second).toEqual({ id });
+    const [first, second] = await Promise.all([create(), create('en')]);
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(first.status);
+    const { id } = (await first.json()) as { id: string };
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(await second.json()).toEqual({ id });
 
     const shareRes = await fetch(`${preview}/s/${id}`);
     expect(shareRes.status).toBe(200);
@@ -148,6 +148,7 @@ describe('docs Worker routes', () => {
     const shareHtml = await shareRes.text();
     expect(shareHtml).toContain('&lt;script&gt;example&lt;/script&gt;');
     expect(shareHtml).toContain('o200k_base');
+    expect(shareHtml).not.toContain('Saved ');
     expect(shareHtml).not.toContain('data-slot="cell-run-button"');
     expect(shareHtml).toContain(`property="og:image" content="${site}/s/${id}/og.png"`);
 

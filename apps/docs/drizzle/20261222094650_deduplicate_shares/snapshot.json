@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "acfcd108-7967-4c51-bc72-078d674b03d5",
+  "id": "4763b955-1e71-48f2-be7d-c66084f3a920",
   "prevIds": [
     "c5c8f6db-4fe3-4184-a630-3a7ef0a43b3e"
   ],
@@ -13,6 +13,16 @@
     {
       "table": "shares",
       "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "shares",
+      "name": "content_hash",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -88,6 +98,15 @@
       ],
       "nameExplicit": false,
       "entityType": "pks"
+    },
+    {
+      "table": "shares",
+      "name": "shares_content_hash_unique",
+      "columns": [
+        "content_hash"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
     }
   ],
   "renames": []

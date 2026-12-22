@@ -15,7 +15,7 @@ export type NewShare = TextShareInput & {
 export type Share = NewShare & { id: string; createdAt: string };
 
 export interface ShareStore {
-  create(input: NewShare): Promise<{ id: string; created: boolean }>;
+  create(input: NewShare): Promise<string>;
   get(id: string): Promise<Share | null>;
   setExactTokens(id: string, exactTokens: number): Promise<void>;
 }
