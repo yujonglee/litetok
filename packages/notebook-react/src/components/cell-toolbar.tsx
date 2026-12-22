@@ -102,6 +102,7 @@ export function Toolbar({
           data-slot="cell-toolbar"
           className={cn(
             'absolute -top-4 right-3 z-10 flex items-center gap-1 rounded-lg bg-popover px-1.5 py-1 text-muted-foreground shadow-sm ring-1 ring-border [&_svg]:size-4',
+            'group-has-data-[slot=cell-header]/cell:-top-7',
             // Keep the actions in the tab order even in cells with no other focusable content.
             'pointer-events-none opacity-0 group-hover/cell:pointer-events-auto group-hover/cell:opacity-100',
             'group-focus-within/cell:pointer-events-auto group-focus-within/cell:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100',
