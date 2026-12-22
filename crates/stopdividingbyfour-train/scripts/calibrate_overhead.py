@@ -1,6 +1,6 @@
 """Measure the tokens a provider's counting endpoint adds to one user message.
 
-Fills [count_api.framing] in the registry's family files for models that have no framing. Reads
+Fills [count_api.single_message_overhead] in the registry's family files for models without one. Reads
 OPENAI_API_KEY and ANTHROPIC_API_KEY, and skips a provider without a key. Only the PROBES are sent.
 """
 
@@ -43,7 +43,7 @@ def count(provider, model, text):
 
 
 def measure(count_text):
-    """count(A) = framing + a and count(AA) = framing + 2a, so framing = 2 count(A) - count(AA)."""
+    """count(A) = overhead + a and count(AA) = overhead + 2a, so overhead = 2 count(A) - count(AA)."""
     values = {2 * count_text(probe) - count_text(probe * 2) for probe in PROBES}
     if len(values) != 1 or min(values) < 0:
         raise ValueError(f"the probes disagree: {sorted(values)}")
@@ -51,29 +51,29 @@ def measure(count_text):
 
 
 def uncalibrated(manifest):
-    """The (provider, model) pairs that have no framing in the file."""
+    """The (provider, model) pairs that have no overhead in the file."""
     mapped = {m for mapping in manifest.get("mapping", []) if "framing" in mapping for m in mapping["models"]}
     for api in manifest.get("count_api", []):
         for model in api["models"]:
-            if model not in mapped and model not in api.get("framing", {}):
+            if model not in mapped and model not in api.get("single_message_overhead", {}):
                 yield api["provider"], model
 
 
-def add_framing(text, provider, framing):
-    """Adds framing to the provider's [[count_api]] table and leaves the rest of the file as it is."""
+def add_overhead(text, provider, overhead):
+    """Adds overhead to the provider's [[count_api]] table and leaves the rest of the file as it is."""
     lines = text.splitlines()
     tables = [i for i, line in enumerate(lines) if line.startswith("[")] + [len(lines)]
-    entries = [f"{json.dumps(model)} = {tokens}" for model, tokens in sorted(framing.items())]
+    entries = [f"{json.dumps(model)} = {tokens}" for model, tokens in sorted(overhead.items())]
     for start, end in zip(tables, tables[1:]):
         if lines[start] != "[[count_api]]" or f'provider = "{provider}"' not in lines[start:end]:
             continue
-        if end < len(lines) and lines[end] == "[count_api.framing]":
+        if end < len(lines) and lines[end] == "[count_api.single_message_overhead]":
             at = end + 1
         else:
             at = end
             while not lines[at - 1].strip():
                 at -= 1
-            entries = ["", "[count_api.framing]", *entries]
+            entries = ["", "[count_api.single_message_overhead]", *entries]
         return "\n".join(lines[:at] + entries + lines[at:]) + "\n"
     raise ValueError(f"no [[count_api]] table for {provider}")
 
@@ -91,16 +91,16 @@ def main():
                 print(f"{model}: skipped, no {provider.upper()}_API_KEY", file=sys.stderr)
                 continue
             try:
-                framing = measure(lambda probe: count(provider, model, probe))
+                overhead = measure(lambda probe: count(provider, model, probe))
             except (OSError, ValueError) as error:
                 failed = True
                 print(f"{model}: {error}", file=sys.stderr)
                 continue
-            print(f"{model}: {framing}")
-            measured.setdefault(provider, {})[model] = framing
+            print(f"{model}: {overhead}")
+            measured.setdefault(provider, {})[model] = overhead
         if args.write:
-            for provider, framing in measured.items():
-                text = add_framing(text, provider, framing)
+            for provider, overhead in measured.items():
+                text = add_overhead(text, provider, overhead)
             if measured:
                 path.write_text(text, encoding="utf-8")
     return failed

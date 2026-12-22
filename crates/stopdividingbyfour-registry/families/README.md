@@ -70,14 +70,14 @@ provider = "anthropic"
 reference = "https://platform.claude.com/docs/en/build-with-claude/token-counting"
 models = ["claude-sonnet-4-6"]
 
-[count_api.framing]
-"claude-sonnet-4-6" = 8 # example value: tokens added to the text of one user message
+[count_api.single_message_overhead]
+"claude-sonnet-4-6" = 8 # example value: for a request with one user message
 ```
 
-The endpoint returns only totals. Framing is what to subtract to count text alone. A model with `[mapping.framing]` uses its `per_message + reply` instead. To measure the models that have neither, set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` and run this from the repository root. It sends four fixed sentences, each once and then doubled, and saves a value only if all four agree.
+The endpoint returns only totals. `single_message_overhead` is what it adds to a request with one user message and nothing else, so subtracting it counts the text alone. It includes tokens added once per request, so it cannot be multiplied by the number of messages, and it says nothing about system prompts or tools. Requests with those use the total as it is. A model with `[mapping.framing]` uses its `per_message + reply` instead. To measure the models that have neither, set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` and run this from the repository root. It sends four fixed sentences, each once and then doubled, and saves a value only if all four agree.
 
 ```sh
-mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_framing.py --write
+mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_overhead.py --write
 ```
 
 `ModelCatalog::count_support` reports whether a model has a pinned tokenizer, an estimator, or an endpoint. A model with none of them is known but unsupported, such as [Amazon Nova 2 Lite](unknown/nova-2-lite.toml).

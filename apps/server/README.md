@@ -56,7 +56,7 @@ It applies to `auto` mode on all three counting endpoints, for models listed und
 
 - **Provider endpoints** forward the body, without fields such as `max_tokens` that only affect the reply. The model must belong to the endpoint's provider.
 - **`/count` with `messages`** sends one request. Messages with a `name` return `422`.
-- **`/count` with `text` or `texts`** sends one request per text, 32 at most, and subtracts the model's framing. A model without a measured framing returns `422`.
+- **`/count` with `text` or `texts`** sends one request per text, 32 at most, and subtracts the model's `single_message_overhead`. A model without one returns `422`.
 
 ## Engines
 

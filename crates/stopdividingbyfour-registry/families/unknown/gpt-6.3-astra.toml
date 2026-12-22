@@ -10,5 +10,5 @@ provider = "openai"
 reference = "https://developers.openai.com/api/docs/guides/token-counting"
 models = ["gpt-6.3-astra"]
 
-[count_api.framing]
+[count_api.single_message_overhead]
 "gpt-6.3-astra" = 6

@@ -23,7 +23,7 @@ models = [
     "claude-sonnet-4-6",
 ]
 
-[count_api.framing]
+[count_api.single_message_overhead]
 "claude-haiku-4-5-20251001" = 7
 "claude-opus-4-5-20251101" = 7
 "claude-opus-4-6" = 7
