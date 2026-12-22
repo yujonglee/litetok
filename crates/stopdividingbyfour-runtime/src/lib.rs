@@ -17,7 +17,7 @@ pub use stopdividingbyfour_core::{
     image_dimensions, sniff_step, ImageDimensions, ImageFormat, SniffError, SniffStep, SNIFF_WINDOW,
 };
 #[cfg(feature = "estimate")]
-pub use stopdividingbyfour_core::{EstimateError, SingleUserEstimator};
+pub use stopdividingbyfour_core::{EstimateError, JointEstimate, SingleUserEstimator};
 pub use stopdividingbyfour_registry::{
     Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Image, ImageFormula,
     ImageSpecId, Modality, ModelId, ModelResolver, PatchLimits, Text, TokenizerFamily, TokenizerId,

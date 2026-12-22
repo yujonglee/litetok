@@ -1,8 +1,8 @@
 use stopdividingbyfour_runtime::{
     binding::{self, messages},
     request_estimators, sniff_step, Audio, AudioCounter, BundledCatalog, EstimateError, Image,
-    ImageCounter, ImageDetail, ImageFormat, ModelId, ModelResolver, PrefixEstimate, SniffError,
-    SniffStep, Text, TextTokenizer, SNIFF_WINDOW,
+    ImageCounter, ImageDetail, ImageFormat, JointEstimate, ModelId, ModelResolver, PrefixEstimate,
+    SniffError, SniffStep, Text, TextTokenizer, SNIFF_WINDOW,
 };
 
 macro_rules! statuses {
@@ -366,6 +366,48 @@ pub unsafe extern "C" fn estimate_single_user(model: usize, ptr: *const u8, len:
         Err(EstimateError::TextTooLong) => Status::TooLong as i32,
         Err(EstimateError::EmptyMessage) => Status::Empty as i32,
     }
+}
+
+/// The request [`joint_add`] adds to. Safe without a lock for the same reason as [`SNIFF_RESULT`].
+static mut JOINT: Option<JointEstimate<'static>> = None;
+
+fn joint() -> &'static mut JointEstimate<'static> {
+    let joint = &raw mut JOINT;
+    // SAFETY: one thread, and no caller keeps the reference past its return.
+    unsafe { (*joint).as_mut().unwrap() }
+}
+
+/// Starts a request whose texts the request model at `model` scores together.
+#[no_mangle]
+pub extern "C" fn joint_new(model: usize) {
+    let joint = &raw mut JOINT;
+    // SAFETY: as in `joint`.
+    unsafe { *joint = Some(request_estimators()[model].joint()) };
+}
+
+/// Adds one text to the request. Returns 0, or [`Status::TooLong`] with the request unchanged.
+///
+/// # Safety
+///
+/// See [`bytes`].
+#[no_mangle]
+pub unsafe extern "C" fn joint_add(ptr: *const u8, len: usize) -> i32 {
+    match joint().try_add_bytes(bytes(ptr, len)) {
+        Ok(()) => 0,
+        Err(_) => Status::TooLong as i32,
+    }
+}
+
+/// Estimated input tokens of the request, framing included.
+#[no_mangle]
+pub extern "C" fn joint_total() -> i32 {
+    binding::js_count(joint().total())
+}
+
+/// The part of [`joint_total`] that is framing.
+#[no_mangle]
+pub extern "C" fn joint_framing() -> i32 {
+    binding::js_count(joint().framing())
 }
 
 /// How many bytes a prefix checkpoint takes.

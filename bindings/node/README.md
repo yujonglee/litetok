@@ -12,6 +12,19 @@ tokenizers() // every supported name
 
 For a growing conversation, `tokenizer.prefix()` returns a checkpoint with `append(text)`, `estimate()` and `fork()`.
 
+Pass the exact body of an OpenAI or Anthropic request to estimate all of it, including base64 images and tools:
+
+```js
+import { estimateChatCompletions, estimateMessages, estimateResponses } from 'stopdividingbyfour'
+
+estimateMessages(body) // POST /v1/messages
+estimateChatCompletions(body) // POST /v1/chat/completions
+estimateResponses(body) // POST /v1/responses
+// { total, text, image, audio, overhead, calibrated }
+```
+
+The model comes from the body. `calibrated` is `false` when the estimator was not measured on this shape of request. Content whose tokens cannot be known from the body, such as an image URL, throws an error naming its place: `messages[0].content[1]`.
+
 Use `requestModels()` to list provider models. For a single nonempty Claude user message with default settings, call `estimateSingleUser('claude-sonnet-5-5', 'Summarize this paragraph.')`. The result includes message overhead.
 
 Text is a string, or a `Uint8Array` of UTF-8 when you already have the bytes, such as a request body. Invalid sequences in bytes are counted byte by byte.
