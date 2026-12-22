@@ -80,6 +80,10 @@ export default defineConfig({
       __SOCIAL_CARD_COLORS__: JSON.stringify(socialCardColors),
     },
     plugins: [tailwindcss(), notebookFences(), estimatorModels(), imageRules(), corpusSamples(), apiDocs()],
+    // Prebundle the notebook's hotkeys before React hydrates the model picker.
+    optimizeDeps: {
+      include: ['@stopdividingbyfour/notebook-react > @tanstack/react-hotkeys'],
+    },
     ssr: {
       noExternal: [/^@base-ui\//],
       // Avoid reloading the Workers runtime mid-render on the first dev request.
