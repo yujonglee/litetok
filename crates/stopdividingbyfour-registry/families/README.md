@@ -37,7 +37,7 @@ I compared 148 local encodings on 4,826 inputs. They produced 65 distinct sequen
 | [Qwen3](bpe/qwen3.toml) | 55 checkpoints, including Qwen2.5, Qwen3, the Qwen R1 distills, and several Voyage models. Qwen2.5 counts the literal `<think>` as three tokens and Qwen3 counts it as one. |
 | [Qwen3.5](bpe/qwen3.5.toml) | 3.5, 3.6, and 3.8 agree. Qwen3 differs on 3,564 corpus samples. The [Qwen4 compatibility export](bpe/qwen4-compat.toml) differs from 3.8 on 61. |
 | [DeepSeek V3](bpe/deepseek-v3.toml) | V3, R1, V4, and V4.1 agree on text. The Llama R1 distills group with [Llama 3](bpe/llama3.toml). |
-| [GLM 4](bpe/glm-4.toml) and [GLM 5](bpe/glm-5.toml) | The earlier [596-input survey](../../../docs/content/tokenizer-candidates.md) missed 18 differences in the full corpus. GLM 4.7 Flash groups with GLM 5. GLM 4.7 groups with GLM 4.5. |
+| [GLM 4](bpe/glm-4.toml) and [GLM 5](bpe/glm-5.toml) | The earlier [596-input survey](../../../apps/docs/content/tokenizer-candidates.md) missed 18 differences in the full corpus. GLM 4.7 Flash groups with GLM 5. GLM 4.7 groups with GLM 4.5. |
 | [Gemma SentencePiece](bpe/gemma3-sp.toml) | Gemma 3, 3n, and 4 agree on text. Gemma 4 handles turn markers differently. Google's local SDK selects [the E4B JSON](bpe/gemma4-json.toml) for three Gemini IDs. |
 | [Claude](unknown/claude-4.7-5.x.toml) | The provider identifies a tokenizer generation. Only `claude-sonnet-5-5` supplied the single-user counts for the shipped estimator. |
 

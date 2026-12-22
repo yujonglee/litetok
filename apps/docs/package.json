@@ -11,7 +11,7 @@
     "test": "node --test 'src/**/*.test.ts'",
     "bench": "node scripts/benchmark.mjs",
     "microbench": "node scripts/microbench.mjs",
-    "size": "python ../tools/size/measure.py --docs",
+    "size": "python ../../tools/size/measure.py --docs",
     "charts": "node scripts/charts.mjs",
     "readme": "node scripts/readme.mjs"
   },

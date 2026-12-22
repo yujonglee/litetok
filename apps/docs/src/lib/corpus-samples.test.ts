@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { TextTokenizer } from 'stopdividingbyfour/wasm';
 import { readCorpusSamples } from '../../plugins/corpus-samples.mjs';
 
-const corpus = new URL('../../../crates/stopdividingbyfour-train/data/corpus/', import.meta.url);
+const corpus = new URL('../../../../crates/stopdividingbyfour-train/data/corpus/', import.meta.url);
 const { samples } = await readCorpusSamples();
 
 test('every corpus file contributes one sample from the test split', async () => {

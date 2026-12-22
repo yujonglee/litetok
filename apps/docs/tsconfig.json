@@ -13,16 +13,16 @@
   },
   "references": [
     {
-      "path": "../packages/ui"
+      "path": "../../packages/ui"
     },
     {
-      "path": "../packages/notebook-core"
+      "path": "../../packages/notebook-core"
     },
     {
-      "path": "../packages/notebook-markdown"
+      "path": "../../packages/notebook-markdown"
     },
     {
-      "path": "../packages/notebook-react"
+      "path": "../../packages/notebook-react"
     }
   ]
 }

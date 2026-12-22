@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'smol-toml';
 
-const registry = fileURLToPath(new URL('../../crates/stopdividingbyfour-registry/', import.meta.url));
+const registry = fileURLToPath(new URL('../../../crates/stopdividingbyfour-registry/', import.meta.url));
 const suffix = '?estimators';
 
 async function readToml(path) {

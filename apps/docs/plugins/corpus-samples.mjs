@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readEstimatorCatalog } from './estimator-models.mjs';
 
-const data = fileURLToPath(new URL('../../crates/stopdividingbyfour-train/data/', import.meta.url));
+const data = fileURLToPath(new URL('../../../crates/stopdividingbyfour-train/data/', import.meta.url));
 const suffix = '?samples';
 const targetChars = 250;
 const labels = { javascript: 'JavaScript', json: 'JSON' };

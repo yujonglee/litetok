@@ -1,7 +1,7 @@
 packages:
   - bindings/node
   - packages/*
-  - docs
+  - apps/docs
   - apps/server-worker
 
 # Nx ships prebuilt platform-specific optional dependencies; its postinstall script is unnecessary.
