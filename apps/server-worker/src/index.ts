@@ -1,6 +1,7 @@
-import { DurableObject } from 'cloudflare:workers';
-import { ManagedContainer, type ContainerSpec, type Readiness } from './managed-container.ts';
-import { preferredWaitMs } from './prefer.ts';
+import type { ExactCountRequest, ExactCountResult, TokenizerService } from '@stopdividingbyfour/tokenizer-contract';
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
+import { countExact } from './exact-count.ts';
+import { ManagedContainer, type ContainerSpec } from './managed-container.ts';
 
 const tokenizerServer: ContainerSpec = {
   port: 3000,
@@ -23,30 +24,48 @@ const tokenizerServer: ContainerSpec = {
   },
 };
 
-const MAX_WAIT_MS = 25_000;
+const HTTP_STARTUP_WAIT_MS = 25_000;
 
 const unavailable = {
-  starting: { code: 'server_starting', error: 'server is starting', retryAfter: 1 },
-  failed: { code: 'server_failed', error: 'server failed', retryAfter: 5 },
-} satisfies Record<Exclude<Readiness, 'ready'>, object>;
+  starting: { error: 'server is starting', retryAfter: '1' },
+  failed: { error: 'server failed', retryAfter: '5' },
+};
 
 function unavailableResponse(state: keyof typeof unavailable): Response {
-  const { retryAfter, ...body } = unavailable[state];
-  return Response.json(body, { status: 503, headers: { 'Retry-After': String(retryAfter) } });
+  const { error, retryAfter } = unavailable[state];
+  return Response.json({ error }, { status: 503, headers: { 'Retry-After': retryAfter } });
 }
 
-export class TokenizerServer extends DurableObject {
+export class TokenizerServer extends DurableObject implements TokenizerService {
   readonly #server = new ManagedContainer(this.ctx, tokenizerServer);
 
   override async fetch(request: Request): Promise<Response> {
-    const state = await this.#server.ready(preferredWaitMs(request.headers, MAX_WAIT_MS));
+    const state = await this.#server.ready(HTTP_STARTUP_WAIT_MS);
     if (state !== 'ready') return unavailableResponse(state);
     return (await this.#server.fetch(request)) ?? unavailableResponse('failed');
   }
+
+  async countExact(
+    request: ExactCountRequest,
+    { startupWaitMs }: { startupWaitMs: number },
+  ): Promise<ExactCountResult> {
+    const state = await this.#server.ready(startupWaitMs);
+    if (state !== 'ready') return { status: state };
+    return countExact(this.#server, request);
+  }
 }
 
-export default {
-  fetch(request, _env, ctx) {
-    return ctx.exports.TokenizerServer.getByName('primary').fetch(request);
-  },
-} satisfies ExportedHandler;
+/** Private: other Workers reach the server's HTTP API with `fetch`, or use the typed RPC methods. */
+export default class Tokenizer extends WorkerEntrypoint implements TokenizerService {
+  get #server() {
+    return this.ctx.exports.TokenizerServer.getByName('primary');
+  }
+
+  override fetch(request: Request): Promise<Response> {
+    return this.#server.fetch(request);
+  }
+
+  countExact(request: ExactCountRequest, options: { startupWaitMs: number }): Promise<ExactCountResult> {
+    return this.#server.countExact(request, options);
+  }
+}

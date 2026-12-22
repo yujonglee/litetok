@@ -9,5 +9,6 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "types": ["node"]
-  }
+  },
+  "references": [{ "path": "../../packages/tokenizer-contract" }]
 }

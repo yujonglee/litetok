@@ -1,0 +1,14 @@
+{
+  "name": "@stopdividingbyfour/tokenizer-contract",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}
