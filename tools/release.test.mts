@@ -43,7 +43,10 @@ function checkout(t: TestContext) {
   const current = parsedCargo.workspace.package.version
   const next = semver.inc(current, 'patch')
   assert(next)
-  const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { cwd: dir, encoding: 'utf8', stdio: 'pipe' })
+  // An Nx daemon would outlive the command and write to `.nx` while the checkout is being removed.
+  const env = { ...process.env, NX_DAEMON: 'false' }
+  const run = (cmd: string, ...args: string[]) =>
+    execFileSync(cmd, args, { cwd: dir, encoding: 'utf8', stdio: 'pipe', env })
   const release = (...args: string[]) => run(process.execPath, 'tools/release.mts', ...args)
   return { dir, read, run, release, current, next }
 }

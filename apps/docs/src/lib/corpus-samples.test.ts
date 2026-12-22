@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { TextTokenizer } from 'stopdividingbyfour/wasm';
-import { readCorpusSamples } from '../../plugins/corpus-samples.mjs';
+import { readCorpusSamples } from '../../plugins/vite/corpus-samples.ts';
 
 const corpus = new URL('../../../../crates/stopdividingbyfour-train/data/corpus/', import.meta.url);
 const { samples } = await readCorpusSamples();

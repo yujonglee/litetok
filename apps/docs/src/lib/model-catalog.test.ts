@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readEstimatorCatalog } from '../../plugins/estimator-models.mjs';
+import { readEstimatorCatalog } from '../../plugins/vite/estimator-models.ts';
 import { DEFAULT_MODEL, groupModels, resolveModel } from './model-catalog.ts';
 
 const { catalog } = await readEstimatorCatalog();

@@ -1,15 +1,16 @@
 import { readFile } from 'node:fs/promises';
 import { satteri } from '@astrojs/markdown-satteri';
-import { prepareCodeFence } from '@stopdividingbyfour/notebook-markdown/code-fence';
+import { type CodeFenceProps, prepareCodeFence } from '@stopdividingbyfour/notebook-markdown/code-fence';
 import { codeFences } from '@stopdividingbyfour/notebook-markdown/code-fences';
 import { parseFrontmatter } from 'astro/markdown';
-import { createServer } from 'vite';
+import { defineMdastPlugin } from 'satteri';
+import { createServer, isRunnableDevEnvironment, type Plugin } from 'vite';
 
 const suffix = '?fences';
 
 // The kernel needs dynamic JavaScript execution. Run it in Node during compilation
 // and bundle only the initial results and highlighted source into the Worker.
-export function notebookFences() {
+export function notebookFences(): Plugin {
   return {
     name: 'notebook-fences',
     enforce: 'pre',
@@ -17,19 +18,25 @@ export function notebookFences() {
       if (!id.endsWith('.mdx' + suffix)) return;
       const page = id.slice(0, -suffix.length);
       this.addWatchFile(page);
-      const blocks = [];
-      const collect = {
+      const blocks: CodeFenceProps[] = [];
+      const collect = defineMdastPlugin({
         name: 'collect-fences',
         mdxJsxFlowElement(node) {
           if (node.name !== 'CodeFence') return;
-          blocks.push(Object.fromEntries(node.attributes.map((attr) => [attr.name, attr.value ?? true])));
+          // `codeFences` creates these nodes, with only the props of a fence as attributes.
+          const attributes = node.attributes.filter((attr) => attr.type === 'mdxJsxAttribute');
+          blocks.push(
+            Object.fromEntries(attributes.map((attr) => [attr.name, attr.value ?? true])) as unknown as CodeFenceProps,
+          );
         },
-      };
+      });
       const { content, frontmatter } = parseFrontmatter(await readFile(page, 'utf8'));
-      const renderer = await satteri({
+      const processor = satteri({
         features: { math: true },
         mdastPlugins: [codeFences, collect],
-      }).createMdxRenderer({ syntaxHighlight: false }, {});
+      });
+      if (!processor.createMdxRenderer) throw new Error('The Markdown processor cannot render MDX.');
+      const renderer = await processor.createMdxRenderer({ syntaxHighlight: false }, { optimize: false });
       await renderer.process(content, page, frontmatter);
       const vite = await createServer({
         configFile: false,
@@ -37,8 +44,10 @@ export function notebookFences() {
         optimizeDeps: { noDiscovery: true },
       });
       try {
-        const { kernel } = await vite.environments.ssr.runner.import('/src/lib/kernel.ts');
-        for (const file of vite.environments.ssr.moduleGraph.fileToModulesMap.keys()) {
+        const { ssr } = vite.environments;
+        if (!isRunnableDevEnvironment(ssr)) throw new Error('The kernel needs a runnable SSR environment.');
+        const { kernel } = await ssr.runner.import<typeof import('../../src/lib/kernel.ts')>('/src/lib/kernel.ts');
+        for (const file of ssr.moduleGraph.fileToModulesMap.keys()) {
           this.addWatchFile(file);
         }
         const fences = await Promise.all(blocks.map((block) => prepareCodeFence(block, async () => kernel)));
