@@ -5,8 +5,6 @@ import Example from '../../components/reference/Example.astro';
 import Docs from '../../layouts/Docs.astro';
 import { languageNames } from '../../lib/api/reference';
 
-export const prerender = true;
-
 const { packageName, rustDocsLive } = __NOTEBOOK_PROJECT__;
 const installs = { python: `pip install ${packageName}`, typescript: `npm install ${packageName}` };
 const cards = [

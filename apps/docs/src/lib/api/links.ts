@@ -5,7 +5,7 @@ const attributes = (html: string, name: string) =>
 
 /**
  * The links between `pages` that lead nowhere. `pages` maps a path such as `/api/python` to its
- * HTML. Only links into `sections` are checked, since other routes are not static pages.
+ * HTML. Only links into `sections` are checked, since other routes are not collected.
  */
 export function brokenLinks(pages: ReadonlyMap<string, string>, sections: readonly string[]) {
   const ids = new Map([...pages].map(([path, html]) => [path, new Set(attributes(html, 'id'))]));

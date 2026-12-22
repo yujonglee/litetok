@@ -7,11 +7,11 @@ import Example from './Example.astro';
 interface Props {
   language: Language;
   symbol: ApiSymbol;
-  /** The example to show in full. */
-  example?: string;
+  /** The examples to show in full. */
+  examples?: string[];
 }
 
-const { language, symbol, example } = Astro.props;
+const { language, symbol, examples = [] } = Astro.props;
 const guides = new Map(usesOf(language, symbol.name).map(([, { guide }]) => [guide.href, guide.label]));
 ---
 <section class="border-t border-border pt-8">
@@ -21,7 +21,7 @@ const guides = new Map(usesOf(language, symbol.name).map(([, { guide }]) => [gui
       {symbol.members.map((member) => <Entry id={`${symbol.name}.${member.name}`} level={4} entry={member} />)}
     </div>
   )}
-  {example && <div class="mt-6"><Example name={example} /></div>}
+  {examples.map((example) => <div class="mt-6"><Example name={example} /></div>)}
   {guides.size > 0 && (
     <p class="mt-4 text-sm text-muted-foreground">
       In the guides:{' '}

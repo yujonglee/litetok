@@ -12,7 +12,7 @@
   },
   "targets": {
     "build": {
-      "command": "astro build",
+      "command": "astro build && node scripts/api-links.mjs",
       "options": { "cwd": "{projectRoot}" },
       "dependsOn": ["^generate", "rust-api", "^build:wasm", "cf-types"],
       "cache": true,

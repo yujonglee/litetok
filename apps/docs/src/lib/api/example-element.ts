@@ -41,7 +41,10 @@ class ApiExample extends HTMLElement {
     } catch {}
     for (const example of document.querySelectorAll<ApiExample>('api-example')) example.render();
     // Examples above this one may have changed height.
-    this.closest('[data-slot="notebook-canvas"]')?.scrollBy({ top: this.getBoundingClientRect().top - top, behavior: 'instant' });
+    this.closest('[data-slot="notebook-canvas"]')?.scrollBy({
+      top: this.getBoundingClientRect().top - top,
+      behavior: 'instant',
+    });
   };
 
   // The code scrolls sideways, which would clip a popup positioned inside it.

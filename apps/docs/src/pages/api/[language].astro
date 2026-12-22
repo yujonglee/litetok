@@ -5,13 +5,9 @@ import { references, usesOf } from '../../data/api';
 import Docs from '../../layouts/Docs.astro';
 import { groupNames, languageNames } from '../../lib/api/reference';
 
-export const prerender = true;
+const language = languages.find((name) => name === Astro.params.language);
+if (!language) return new Response('Not found', { status: 404 });
 
-export function getStaticPaths() {
-  return languages.map((language) => ({ params: { language }, props: { language } }));
-}
-
-const { language } = Astro.props;
 const { packageName } = __NOTEBOOK_PROJECT__;
 const registry = {
   python: { name: 'PyPI', href: `https://pypi.org/project/${packageName}/` },
@@ -24,14 +20,13 @@ const sections = groups
   .filter(({ symbols }) => symbols.length > 0);
 
 // Each shared example appears once, at the first class or function that uses it.
-const exampleOf = new Map<string, string>();
+const examplesOf = new Map<string, string[]>();
 if (language === 'typescript') {
   const shown = new Set<string>();
   for (const { name } of sections.filter(({ group }) => group !== 'types').flatMap(({ symbols }) => symbols)) {
-    const example = usesOf(language, name).find(([key]) => !shown.has(key))?.[0];
-    if (!example) continue;
-    shown.add(example);
-    exampleOf.set(name, example);
+    const examples = usesOf(language, name).map(([key]) => key).filter((key) => !shown.has(key));
+    for (const example of examples) shown.add(example);
+    examplesOf.set(name, examples);
   }
 }
 
@@ -57,7 +52,7 @@ const nav = sections.map(({ group, symbols }) => ({
   {sections.map(({ group, symbols }) => (
     <h2 id={group}>{groupNames[group]}</h2>
     <div class="space-y-10">
-      {symbols.map((symbol) => <Symbol language={language} symbol={symbol} example={exampleOf.get(symbol.name)} />)}
+      {symbols.map((symbol) => <Symbol language={language} symbol={symbol} examples={examplesOf.get(symbol.name)} />)}
     </div>
   ))}
 </Docs>

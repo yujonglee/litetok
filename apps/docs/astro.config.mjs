@@ -8,7 +8,6 @@ import { codeFences } from '@stopdividingbyfour/notebook-markdown/code-fences';
 import { math } from '@stopdividingbyfour/notebook-markdown/math';
 import tailwindcss from '@tailwindcss/vite';
 import { apiDocs } from './plugins/api-docs.mjs';
-import { apiLinks } from './plugins/api-links.mjs';
 import { clientParsed } from './plugins/client-parsed.mjs';
 import { corpusSamples } from './plugins/corpus-samples.mjs';
 import { estimatorModels } from './plugins/estimator-models.mjs';
@@ -28,6 +27,8 @@ export default defineConfig({
   cache: { provider: cacheCloudflare() },
   routeRules: {
     '/': { maxAge: 300 },
+    '/api': { maxAge: 300 },
+    '/api/[language]': { maxAge: 300 },
     '/s/[id]': { maxAge: 300 },
     '/og.png': { maxAge: 86400 },
     '/s/[id]/og.png': { maxAge: 86400 },
@@ -36,7 +37,6 @@ export default defineConfig({
   session: false,
   integrations: [
     clientParsed(),
-    apiLinks(),
     react(),
     mdx({
       processor: satteri({

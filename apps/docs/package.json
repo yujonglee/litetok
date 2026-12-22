@@ -6,7 +6,7 @@
     "sharesDatabaseId": "8e2acb1f-9133-4cdd-b8ab-d17f6a0ada0b"
   },
   "scripts": {
-    "build": "astro build",
+    "build": "astro build && node scripts/api-links.mjs",
     "typecheck": "astro check",
     "test": "node --test 'src/**/*.test.ts'",
     "bench": "node scripts/benchmark.mjs",
