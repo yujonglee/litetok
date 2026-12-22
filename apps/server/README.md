@@ -68,7 +68,17 @@ Returns `{"status":"ok"}`.
 
 ### Optional upstream passthrough routes
 
-When `OPENAI_API_KEY` is set, the router also registers `POST /v1/passthrough/responses/input_tokens`, forwarding raw JSON requests to `OPENAI_BASE_URL` (default `https://api.openai.com`). When `ANTHROPIC_API_KEY` is set, it also registers `POST /v1/passthrough/messages/count_tokens`, forwarding raw JSON requests to `ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`) with `ANTHROPIC_VERSION` (default `2023-06-01`, or the caller's `anthropic-version` header). Unconfigured passthrough routes are not registered.
+Each route requires its own server-side API key. The server forwards the raw JSON body and returns the upstream status, content type, and body with `X-Token-Count-Engine: passthrough`. Routes without a key return `404`.
+
+- `OPENAI_API_KEY` enables `POST /v1/passthrough/responses/input_tokens` on `OPENAI_BASE_URL` (default `https://api.openai.com`).
+- `MISTRAL_API_KEY` enables `POST /v1/passthrough/mistral/responses/input_tokens` on `MISTRAL_BASE_URL` (default `https://api.mistral.ai`). The server sends the request to [Mistral's Responses API](https://docs.mistral.ai/inference/conversations/responses#count-input-tokens) at `/v1/responses/input_tokens`.
+- `ANTHROPIC_API_KEY` enables `POST /v1/passthrough/messages/count_tokens` on `ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`) with `ANTHROPIC_VERSION` (default `2023-06-01`, or the caller's `anthropic-version` header).
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"model":"mistral-large-4","input":"Hello, Mistral"}' \
+  http://127.0.0.1:3000/v1/passthrough/mistral/responses/input_tokens
+```
 
 Set `GEMINI_API_KEY` to enable `POST /v1/passthrough/models/{model}:countTokens` and `POST /v1beta/passthrough/models/{model}:countTokens`. The server forwards the raw [Gemini countTokens request](https://ai.google.dev/api/tokens) to the same API version at `GEMINI_BASE_URL` (default `https://generativelanguage.googleapis.com`) with the configured key in `x-goog-api-key`.
 
@@ -97,6 +107,7 @@ It applies to `auto` mode on `/count`, Responses and Anthropic Messages, for mod
 - **`estimate`** (`stopdividingbyfour`): Compiled linear-regression estimator; works for all compiled tokenizers including closed models. Small payloads run inline without spawning a blocking task.
 - **`tiktoken`** (`tiktoken-rs`): Exact BPE for `o200k_base`, `o200k_harmony`, `cl100k_base`, `p50k_base`, `p50k_edit`, `r50k_base`, and `gpt2`.
 - **`huggingface`** (`tokenizers`): Exact tokenization with the requested checkpoint’s `tokenizer.json`. Pinned files use SHA-256 verification and mirror fallback. Literal special-token strings count as text; padding, truncation, and chat templates are disabled.
+- **`sentencepiece`** and **`tekken`** count raw text with Mistral’s pinned tokenizer files. The server skips chat templates and automatic beginning and end tokens.
 - **`api`**: The provider's counting endpoint, only with the [fallback](#provider-counting-fallback) on.
 
 ## Cache and configuration
@@ -143,7 +154,7 @@ mise exec -- pnpm nx run @stopdividingbyfour/server-worker:dev
 mise exec -- pnpm nx run @stopdividingbyfour/server-worker:deploy
 ```
 
-[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker. It uploads the `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` Actions secrets and the optional `GEMINI_API_KEY`, `GROK_API_KEY` and `HF_TOKEN`. Removing an optional secret from Actions clears its value on the next deployment. The Worker passes these secrets to the container at startup. A running container picks up a changed key the next time it starts.
+[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker. It uploads the `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` Actions secrets and the optional `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `GROK_API_KEY`, and `HF_TOKEN`. Removing an optional secret from Actions clears its value on the next deployment. The Worker passes these secrets to the container at startup. A running container picks up a changed key the next time it starts.
 
 While the container starts, HTTP requests wait up to 25 seconds and then get a `503` with `Retry-After`. The startup continues for the next request. A container that is still unhealthy after 60 seconds is stopped, and the next request starts a new one. The Worker logs each startup with its duration and image, and each failure with its reason.
 

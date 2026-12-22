@@ -19,7 +19,7 @@ use tokio::{sync::OwnedSemaphorePermit, task::spawn_blocking};
 use self::{
     api::ApiCounter,
     estimate::EstimateCounter,
-    hf::{HfCache, HfCounter, HfPin},
+    hf::{FileCounter, FilePin, HfCache},
     tiktoken::TiktokenCounter,
 };
 use crate::{error::ApiError, upstream::AnthropicHeaders, App};
@@ -53,6 +53,8 @@ pub enum EngineKind {
     Estimate,
     Tiktoken,
     HuggingFace,
+    Tekken,
+    SentencePiece,
     /// The provider's counting endpoint.
     Api,
 }
@@ -67,7 +69,7 @@ pub enum Selector<'a> {
 pub enum Counter {
     Estimate(EstimateCounter),
     Tiktoken(TiktokenCounter),
-    HuggingFace(HfCounter),
+    File(FileCounter),
 }
 
 impl Counter {
@@ -75,14 +77,14 @@ impl Counter {
         match self {
             Self::Estimate(_) => EngineKind::Estimate,
             Self::Tiktoken(_) => EngineKind::Tiktoken,
-            Self::HuggingFace(_) => EngineKind::HuggingFace,
+            Self::File(counter) => counter.engine(),
         }
     }
 
     pub const fn resolved_mode(&self) -> ResolvedMode {
         match self {
             Self::Estimate(_) => ResolvedMode::Estimate,
-            Self::Tiktoken(_) | Self::HuggingFace(_) => ResolvedMode::Exact,
+            Self::Tiktoken(_) | Self::File(_) => ResolvedMode::Exact,
         }
     }
 
@@ -91,7 +93,7 @@ impl Counter {
         match self {
             Self::Estimate(counter) => counter.count(input),
             Self::Tiktoken(counter) => Ok(counter.count(&Flattened(input))),
-            Self::HuggingFace(counter) => counter
+            Self::File(counter) => counter
                 .count(&Flattened(input))
                 .map_err(|_| ApiError::Internal),
         }
@@ -115,7 +117,7 @@ pub struct ProviderBody<B> {
 
 enum ExactSource<'a> {
     Tiktoken(TiktokenCounter),
-    HuggingFace(HfPin<'a>),
+    File(FilePin<'a>),
 }
 
 impl App {
@@ -173,7 +175,10 @@ pub async fn resolve_counter(
     let name = resolved.tokenizer.clone();
     if mode != Mode::Estimate {
         if let Some(tokenizer) = &resolved.loaded {
-            return Ok((name, Counter::HuggingFace(HfCounter(tokenizer.clone()))));
+            return Ok((
+                name,
+                Counter::File(FileCounter::HuggingFace(tokenizer.clone())),
+            ));
         }
     } else if resolved.verification_pending() {
         return Err(ApiError::Unavailable);
@@ -198,14 +203,16 @@ pub async fn resolve_counter(
     if let Some(source) = select_exact_source(sources) {
         let counter = match source {
             ExactSource::Tiktoken(counter) => Counter::Tiktoken(counter),
-            ExactSource::HuggingFace(pin) => hf_cache
-                .load(pin)
-                .await
-                .map(Counter::HuggingFace)
-                .map_err(|error| {
-                    eprintln!("Failed to load {name}: {error}");
-                    ApiError::Unavailable
-                })?,
+            ExactSource::File(pin) => {
+                hf_cache
+                    .load(pin)
+                    .await
+                    .map(Counter::File)
+                    .map_err(|error| {
+                        eprintln!("Failed to load {name}: {error}");
+                        ApiError::Unavailable
+                    })?
+            }
         };
         return Ok((name, counter));
     }
@@ -228,7 +235,7 @@ fn select_exact_source(sources: &[LabelSource]) -> Option<ExactSource<'_>> {
     if let Some(counter) = TiktokenCounter::from_sources(sources) {
         return Some(ExactSource::Tiktoken(counter));
     }
-    HfPin::from_sources(sources).map(ExactSource::HuggingFace)
+    FilePin::from_sources(sources).map(ExactSource::File)
 }
 
 /// Chat Completions has no matching upstream count endpoint. The Responses

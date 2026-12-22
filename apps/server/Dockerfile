@@ -7,6 +7,8 @@ COPY . .
 RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS build
+# Build the static SentencePiece library.
+RUN apt-get update && apt-get install -y --no-install-recommends cmake g++ make && rm -rf /var/lib/apt/lists/*
 # Dependencies get their own layer, rebuilt only when a manifest, Cargo.lock, or .cargo changes.
 COPY --from=plan /src/recipe.json .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \

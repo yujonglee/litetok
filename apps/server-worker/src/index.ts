@@ -18,6 +18,7 @@ const tokenizerServer: ContainerSpec = {
       OPENAI_API_KEY: env.OPENAI_API_KEY,
       ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
       GEMINI_API_KEY: env.GEMINI_API_KEY,
+      MISTRAL_API_KEY: env.MISTRAL_API_KEY,
       GROK_API_KEY: env.GROK_API_KEY,
       HF_TOKEN: env.HF_TOKEN,
     },

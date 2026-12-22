@@ -1,6 +1,18 @@
-evidence = "documented"
+evidence = "measured"
+label_source = "https://raw.githubusercontent.com/mistralai/mistral-common/c356c3e907551ef028c4db6ecbed4ff64441e334/src/mistral_common/data/tokenizer.model.v1"
+text_counts_sha256 = "869ead4bfccd94c4c873c15cf58543146627da73fa790613f586ebc4d6a35d3d"
 
 [[source]]
-kind = "provider"
-reference = "https://github.com/mistralai/mistral-common/blob/v1.11.2/src/mistral_common/tokens/tokenizers/mistral.py#L406-L423"
+kind = "sentencepiece"
+serve = true
+url = "https://raw.githubusercontent.com/mistralai/mistral-common/c356c3e907551ef028c4db6ecbed4ff64441e334/src/mistral_common/data/tokenizer.model.v1"
+sha256 = "dadfd56d766715c61d2ef780a525ab43b8e6da4de6865bda3d95fdef5e134055"
+controls_sha256 = "399ab29994d578791997f5567dd574f4088eabf18be75b3d2976c15a4b418db4"
+reference = "https://github.com/mistralai/mistral-common/blob/v1.11.2/src/mistral_common/tokens/tokenizers/mistral.py#L440-L457"
 models = ["mistral-medium-2312"]
+
+[estimator]
+id = "mistral-sp-v1"
+scope = "raw_text"
+train_on = "https://raw.githubusercontent.com/mistralai/mistral-common/c356c3e907551ef028c4db6ecbed4ff64441e334/src/mistral_common/data/tokenizer.model.v1"
+reuse = "matching_raw_counts"

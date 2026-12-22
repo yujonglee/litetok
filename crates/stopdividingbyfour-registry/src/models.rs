@@ -32,10 +32,42 @@ pub enum LabelSource {
         file: String,
         sha256: String,
     },
+    Tekken {
+        url: String,
+        sha256: String,
+    },
     SentencePiece {
         url: String,
         sha256: String,
     },
+}
+
+impl LabelSource {
+    fn counts_key(&self) -> Option<&str> {
+        match self {
+            Self::RawTextCounts { .. } => None,
+            Self::Tiktoken { encoding } => Some(encoding),
+            Self::HuggingFace { sha256, .. }
+            | Self::SentencePiece { sha256, .. }
+            | Self::Tekken { sha256, .. } => Some(sha256),
+        }
+    }
+
+    /// A registry-pinned file or mirror. Built-in encodings need no download.
+    pub fn url(&self) -> Option<String> {
+        match self {
+            Self::HuggingFace {
+                repo,
+                revision,
+                file,
+                ..
+            } => Some(format!(
+                "https://huggingface.co/{repo}/resolve/{revision}/{file}"
+            )),
+            Self::Tekken { url, .. } | Self::SentencePiece { url, .. } => Some(url.clone()),
+            Self::RawTextCounts { .. } | Self::Tiktoken { .. } => None,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -230,6 +262,7 @@ enum SourceKind {
     HuggingFace,
     Tiktoken,
     SentencePiece,
+    Tekken,
     Provider,
     /// Measured text counts authorize estimator reuse without inheriting an encoder.
     #[serde(rename = "count_match")]
@@ -240,6 +273,9 @@ enum SourceKind {
 #[serde(deny_unknown_fields)]
 struct SourceSpec {
     kind: SourceKind,
+    /// Opt in to serving native SentencePiece files previously used only for labels.
+    #[serde(default)]
+    serve: bool,
     reference: Option<String>,
     git_blob: Option<String>,
     controls_sha256: Option<String>,
@@ -262,6 +298,7 @@ impl SourceSpec {
     fn locked(a: Artifact) -> Self {
         Self {
             kind: SourceKind::HuggingFace,
+            serve: false,
             file: Some("tokenizer.json".into()),
             sha256: Some(a.sha256),
             checkpoints: a.checkpoints,
@@ -278,7 +315,8 @@ impl SourceSpec {
     }
 
     fn valid(&self) -> bool {
-        if self.controls_sha256.as_ref().is_some_and(|s| !hex(s, 64))
+        if (self.serve && self.kind != SourceKind::SentencePiece)
+            || self.controls_sha256.as_ref().is_some_and(|s| !hex(s, 64))
             || self.sha256.as_ref().is_some_and(|s| !hex(s, 64))
             || (self.kind != SourceKind::Provider && self.framing.is_some())
         {
@@ -295,7 +333,7 @@ impl SourceSpec {
                     && self.git_blob.as_ref().is_none_or(|s| hex(s, 40))
             }
             _ if !self.checkpoints.is_empty() || self.git_blob.is_some() => false,
-            (SourceKind::SentencePiece, None, None, Some(url)) => {
+            (SourceKind::SentencePiece | SourceKind::Tekken, None, None, Some(url)) => {
                 self.sha256.is_some() && url.starts_with("https://")
             }
             (SourceKind::Tiktoken, None, Some(encoding), None) => {
@@ -309,6 +347,16 @@ impl SourceSpec {
                     && self.controls_sha256.is_none()
             }
             _ => false,
+        }
+    }
+
+    fn direct(&self) -> Option<LabelSource> {
+        let url = self.url.clone()?;
+        let sha256 = self.sha256.clone()?;
+        match self.kind {
+            SourceKind::SentencePiece => Some(LabelSource::SentencePiece { url, sha256 }),
+            SourceKind::Tekken => Some(LabelSource::Tekken { url, sha256 }),
+            _ => None,
         }
     }
 
@@ -397,13 +445,8 @@ impl Manifest {
                     encoding: encoding.clone(),
                 }
             }
-            (None, Some(url), None, Some(sha256))
-                if v.checkpoints.is_empty() && url.starts_with("https://") =>
-            {
-                LabelSource::SentencePiece {
-                    url: url.clone(),
-                    sha256: sha256.clone(),
-                }
+            (None, Some(_), None, Some(_)) => {
+                v.direct().ok_or_else(|| invalid("invalid direct source"))?
             }
             (None, None, Some(_), _) => v
                 .checkpoint(pin)
@@ -764,11 +807,16 @@ impl ModelCatalog {
                     encoding: encoding.clone(),
                 });
             }
+            let direct = source.serve || source.kind == SourceKind::Tekken;
+            if direct {
+                pins.push(source.direct().expect("validated direct source"));
+            }
             pins.sort_by_key(|pin| Some(pin) != entry.label_source.as_ref());
-            if source
-                .file
-                .as_deref()
-                .is_some_and(crate::sources::tokenizer_json)
+            if direct
+                || source
+                    .file
+                    .as_deref()
+                    .is_some_and(|file| file.ends_with(".json"))
             {
                 if let Some(hash) = source.sha256 {
                     let fingerprint =
@@ -863,12 +911,10 @@ impl ModelCatalog {
                 .get(&policy.id)
                 .and_then(|e| e.label_source.as_ref())
                 .ok_or_else(invalid)?;
-            let reference = match training {
-                LabelSource::RawTextCounts { .. } if entry.name == policy.id => continue,
-                LabelSource::HuggingFace { sha256, .. } => sha256,
-                LabelSource::Tiktoken { encoding } => encoding,
-                _ => return Err(invalid()),
-            };
+            if matches!(training, LabelSource::RawTextCounts { .. }) && entry.name == policy.id {
+                continue;
+            }
+            let reference = training.counts_key().ok_or_else(invalid)?;
             if entry.name != policy.id
                 && self
                     .probes
@@ -927,6 +973,14 @@ impl ModelCatalog {
                 (crate::Source::SingleUserCounts { .. }, Scope::SingleUserRequest) => weights
                     .request_model()
                     .is_some_and(|id| id.as_str() == policy.train_on),
+                (crate::Source::SentencePiece { url, sha256 }, Scope::RawText) => {
+                    url == &policy.train_on
+                        && self.get(&policy.id).and_then(|e| e.label_source.as_ref())
+                            == Some(&LabelSource::SentencePiece {
+                                url: url.clone(),
+                                sha256: sha256.clone(),
+                            })
+                }
                 (crate::Source::Tiktoken { encoding, .. }, Scope::RawText) => {
                     encoding == &policy.train_on
                         && self.get(&policy.id).and_then(|e| e.label_source.as_ref())
@@ -979,7 +1033,7 @@ impl ModelCatalog {
         self.get(&self.fingerprints.get(digest)?.tokenizer)
     }
 
-    /// Every distinct JSON tokenizer, including inline pins and mirrors hidden by aliases.
+    /// Every distinct pinned tokenizer file for count verification, including inline pins and mirrors hidden by aliases.
     pub fn tokenizer_files(&self) -> impl Iterator<Item = (&str, &CatalogEntry, &[LabelSource])> {
         self.fingerprints.iter().map(|(sha, file)| {
             (
@@ -1051,11 +1105,7 @@ impl ModelCatalog {
     }
 
     pub(crate) fn raw_counts_digest(&self, id: &str) -> Option<String> {
-        let key = match self.get(id)?.label_source.as_ref()? {
-            LabelSource::Tiktoken { encoding } => encoding,
-            LabelSource::HuggingFace { sha256, .. } => sha256,
-            _ => return None,
-        };
+        let key = self.get(id)?.label_source.as_ref()?.counts_key()?;
         self.raw_counts.get(key).cloned()
     }
 

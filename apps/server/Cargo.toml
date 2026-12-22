@@ -17,6 +17,7 @@ backon = { workspace = true }
 envy = { workspace = true }
 headers = { workspace = true }
 moka = { workspace = true }
+sentencepiece.workspace = true
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["raw_value"] }
 stopdividingbyfour = { workspace = true, features = ["providers"] }

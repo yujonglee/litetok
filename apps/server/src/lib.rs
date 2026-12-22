@@ -27,6 +27,7 @@ pub struct App {
     pub body_timeout: Duration,
     pub body_limit_bytes: usize,
     pub openai_upstream: Option<UpstreamConfig>,
+    pub mistral_upstream: Option<UpstreamConfig>,
     pub grok_upstream: Option<UpstreamConfig>,
     pub anthropic_upstream: Option<UpstreamConfig>,
     pub gemini_upstream: Option<UpstreamConfig>,
@@ -54,6 +55,7 @@ impl App {
             body_timeout,
             body_limit_bytes,
             openai_upstream,
+            mistral_upstream: None,
             grok_upstream: None,
             anthropic_upstream,
             gemini_upstream: None,
@@ -73,6 +75,11 @@ impl App {
 
     pub fn with_gemini_upstream(mut self, upstream: Option<UpstreamConfig>) -> Self {
         self.gemini_upstream = upstream;
+        self
+    }
+
+    pub fn with_mistral_upstream(mut self, upstream: Option<UpstreamConfig>) -> Self {
+        self.mistral_upstream = upstream;
         self
     }
 
@@ -99,11 +106,23 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/v1/responses/input_tokens", post(api::openai::handler))
         .route("/v1/messages/count_tokens", post(api::anthropic::handler));
 
-    if state.openai_upstream.is_some() {
-        app = app.route(
+    for (path, upstream) in [
+        (
             "/v1/passthrough/responses/input_tokens",
-            post(api::passthrough::openai_handler),
-        );
+            &state.openai_upstream,
+        ),
+        (
+            "/v1/passthrough/mistral/responses/input_tokens",
+            &state.mistral_upstream,
+        ),
+    ] {
+        if let Some(upstream) = upstream {
+            app = app.route(
+                path,
+                post(api::passthrough::responses_handler)
+                    .layer(Extension(Arc::new(upstream.clone()))),
+            );
+        }
     }
     if state.grok_upstream.is_some() {
         app = app.route(

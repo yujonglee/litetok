@@ -48,7 +48,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config.anthropic_upstream,
     )?;
     let state = Arc::new(
-        app.with_grok_upstream(config.grok_upstream)
+        app.with_mistral_upstream(config.mistral_upstream)
+            .with_grok_upstream(config.grok_upstream)
             .with_gemini_upstream(config.gemini_upstream)
             .with_count_api_fallback(config.count_api_fallback),
     );

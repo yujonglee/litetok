@@ -1,0 +1,991 @@
+{
+  "tokenizer": "mistral-large-4",
+  "family": "bpe",
+  "source": {
+    "type": "huggingface",
+    "repo": "mistralai/Mistral-Large-4-1T-A52B",
+    "revision": "6c0166e17ab8a3d504ff1553804abec9fb0993dc",
+    "file": "tokenizer.json",
+    "sha256": "23a444357919e98375ac640bdd08723430ba5965da96c5f920ee2bad2390dc3e"
+  },
+  "corpus": "78406cb71b73c37c655ea652eba53cad105776d79ede87c53b63ee4a24eb8c0f",
+  "count": "raw text; no BOS/EOS or template; special-token strings counted as text",
+  "rows": 14674,
+  "fit": {
+    "objective": "MAPE by IRLS",
+    "lam": 0.01,
+    "steps": 60,
+    "weights": 23
+  },
+  "gate": {
+    "max_test_mape": 0.25,
+    "passed": true
+  },
+  "test": {
+    "javascript": {
+      "n": 59,
+      "mae": 4.067797,
+      "mape": 0.08349,
+      "p90_ape": 0.2,
+      "bias_tokens": 3.186441,
+      "over_rate": 0.59322
+    },
+    "json": {
+      "n": 54,
+      "mae": 2.62963,
+      "mape": 0.045272,
+      "p90_ape": 0.114286,
+      "bias_tokens": -1.518519,
+      "over_rate": 0.203704
+    },
+    "prompt": {
+      "n": 12,
+      "mae": 1.083333,
+      "mape": 0.110925,
+      "p90_ape": 0.166667,
+      "bias_tokens": -0.083333,
+      "over_rate": 0.416667
+    },
+    "python": {
+      "n": 59,
+      "mae": 4.135593,
+      "mape": 0.087457,
+      "p90_ape": 0.2,
+      "bias_tokens": 1.59322,
+      "over_rate": 0.474576
+    },
+    "wiki-ar": {
+      "n": 69,
+      "mae": 3.594203,
+      "mape": 0.13179,
+      "p90_ape": 0.307692,
+      "bias_tokens": -0.173913,
+      "over_rate": 0.405797
+    },
+    "wiki-bn": {
+      "n": 68,
+      "mae": 5.029412,
+      "mape": 0.121356,
+      "p90_ape": 0.25,
+      "bias_tokens": 2.0,
+      "over_rate": 0.411765
+    },
+    "wiki-de": {
+      "n": 72,
+      "mae": 4.375,
+      "mape": 0.127497,
+      "p90_ape": 0.333333,
+      "bias_tokens": 0.541667,
+      "over_rate": 0.486111
+    },
+    "wiki-el": {
+      "n": 61,
+      "mae": 4.819672,
+      "mape": 0.077387,
+      "p90_ape": 0.185185,
+      "bias_tokens": 3.409836,
+      "over_rate": 0.409836
+    },
+    "wiki-en": {
+      "n": 70,
+      "mae": 3.814286,
+      "mape": 0.117836,
+      "p90_ape": 0.25,
+      "bias_tokens": -2.7,
+      "over_rate": 0.228571
+    },
+    "wiki-es": {
+      "n": 71,
+      "mae": 5.619718,
+      "mape": 0.152988,
+      "p90_ape": 0.333333,
+      "bias_tokens": -3.507042,
+      "over_rate": 0.28169
+    },
+    "wiki-fa": {
+      "n": 70,
+      "mae": 5.271429,
+      "mape": 0.134526,
+      "p90_ape": 0.285714,
+      "bias_tokens": -0.728571,
+      "over_rate": 0.3
+    },
+    "wiki-fr": {
+      "n": 72,
+      "mae": 3.236111,
+      "mape": 0.134311,
+      "p90_ape": 0.307692,
+      "bias_tokens": 0.236111,
+      "over_rate": 0.402778
+    },
+    "wiki-he": {
+      "n": 72,
+      "mae": 4.388889,
+      "mape": 0.081454,
+      "p90_ape": 0.2,
+      "bias_tokens": 0.555556,
+      "over_rate": 0.513889
+    },
+    "wiki-hi": {
+      "n": 62,
+      "mae": 3.790323,
+      "mape": 0.079593,
+      "p90_ape": 0.166667,
+      "bias_tokens": -0.274194,
+      "over_rate": 0.290323
+    },
+    "wiki-id": {
+      "n": 71,
+      "mae": 3.957746,
+      "mape": 0.103257,
+      "p90_ape": 0.25,
+      "bias_tokens": -3.169014,
+      "over_rate": 0.126761
+    },
+    "wiki-it": {
+      "n": 67,
+      "mae": 4.313433,
+      "mape": 0.125382,
+      "p90_ape": 0.333333,
+      "bias_tokens": -1.089552,
+      "over_rate": 0.313433
+    },
+    "wiki-ja": {
+      "n": 71,
+      "mae": 8.239437,
+      "mape": 0.11519,
+      "p90_ape": 0.25,
+      "bias_tokens": 0.15493,
+      "over_rate": 0.422535
+    },
+    "wiki-ko": {
+      "n": 65,
+      "mae": 11.6,
+      "mape": 0.110523,
+      "p90_ape": 0.238095,
+      "bias_tokens": -1.815385,
+      "over_rate": 0.292308
+    },
+    "wiki-nl": {
+      "n": 72,
+      "mae": 3.597222,
+      "mape": 0.114499,
+      "p90_ape": 0.285714,
+      "bias_tokens": -0.958333,
+      "over_rate": 0.263889
+    },
+    "wiki-pl": {
+      "n": 69,
+      "mae": 10.217391,
+      "mape": 0.167574,
+      "p90_ape": 0.333333,
+      "bias_tokens": -9.898551,
+      "over_rate": 0.057971
+    },
+    "wiki-pt": {
+      "n": 68,
+      "mae": 3.352941,
+      "mape": 0.113701,
+      "p90_ape": 0.333333,
+      "bias_tokens": -1.205882,
+      "over_rate": 0.338235
+    },
+    "wiki-ru": {
+      "n": 72,
+      "mae": 7.083333,
+      "mape": 0.148542,
+      "p90_ape": 0.4,
+      "bias_tokens": 5.277778,
+      "over_rate": 0.541667
+    },
+    "wiki-ta": {
+      "n": 68,
+      "mae": 5.176471,
+      "mape": 0.109712,
+      "p90_ape": 0.25,
+      "bias_tokens": 2.352941,
+      "over_rate": 0.426471
+    },
+    "wiki-th": {
+      "n": 66,
+      "mae": 4.848485,
+      "mape": 0.114487,
+      "p90_ape": 0.222222,
+      "bias_tokens": 0.969697,
+      "over_rate": 0.5
+    },
+    "wiki-tr": {
+      "n": 64,
+      "mae": 3.96875,
+      "mape": 0.117308,
+      "p90_ape": 0.333333,
+      "bias_tokens": -2.96875,
+      "over_rate": 0.15625
+    },
+    "wiki-uk": {
+      "n": 69,
+      "mae": 9.304348,
+      "mape": 0.109424,
+      "p90_ape": 0.222222,
+      "bias_tokens": -8.956522,
+      "over_rate": 0.086957
+    },
+    "wiki-vi": {
+      "n": 69,
+      "mae": 4.753623,
+      "mape": 0.131768,
+      "p90_ape": 0.333333,
+      "bias_tokens": -0.666667,
+      "over_rate": 0.434783
+    },
+    "wiki-zh": {
+      "n": 68,
+      "mae": 16.632353,
+      "mape": 0.123074,
+      "p90_ape": 0.25,
+      "bias_tokens": -2.25,
+      "over_rate": 0.426471
+    },
+    "short": {
+      "n": 619,
+      "mae": 0.912763,
+      "mape": 0.1692,
+      "p90_ape": 0.363636,
+      "bias_tokens": -0.340872,
+      "over_rate": 0.198708
+    },
+    "medium": {
+      "n": 471,
+      "mae": 2.600849,
+      "mape": 0.105602,
+      "p90_ape": 0.210526,
+      "bias_tokens": -0.388535,
+      "over_rate": 0.399151
+    },
+    "long": {
+      "n": 740,
+      "mae": 11.493243,
+      "mape": 0.076344,
+      "p90_ape": 0.166667,
+      "bias_tokens": -1.522973,
+      "over_rate": 0.440541
+    },
+    "all": {
+      "n": 1830,
+      "mae": 5.625683,
+      "mape": 0.115283,
+      "p90_ape": 0.25,
+      "bias_tokens": -0.831148,
+      "over_rate": 0.348087
+    },
+    "score": 0.101582
+  },
+  "test_chars_per_4": {
+    "javascript": {
+      "n": 59,
+      "mae": 4.067797,
+      "mape": 0.11179,
+      "p90_ape": 0.25,
+      "bias_tokens": -2.644068,
+      "over_rate": 0.288136
+    },
+    "json": {
+      "n": 54,
+      "mae": 20.12963,
+      "mape": 0.272604,
+      "p90_ape": 0.4,
+      "bias_tokens": -20.12963,
+      "over_rate": 0.0
+    },
+    "prompt": {
+      "n": 12,
+      "mae": 1.416667,
+      "mape": 0.126559,
+      "p90_ape": 0.222222,
+      "bias_tokens": 1.25,
+      "over_rate": 0.75
+    },
+    "python": {
+      "n": 59,
+      "mae": 8.389831,
+      "mape": 0.172874,
+      "p90_ape": 0.374233,
+      "bias_tokens": 3.440678,
+      "over_rate": 0.525424
+    },
+    "wiki-ar": {
+      "n": 69,
+      "mae": 11.115942,
+      "mape": 0.250007,
+      "p90_ape": 0.454545,
+      "bias_tokens": -10.913043,
+      "over_rate": 0.057971
+    },
+    "wiki-bn": {
+      "n": 68,
+      "mae": 22.441176,
+      "mape": 0.378308,
+      "p90_ape": 0.6,
+      "bias_tokens": -22.205882,
+      "over_rate": 0.058824
+    },
+    "wiki-de": {
+      "n": 72,
+      "mae": 6.375,
+      "mape": 0.161416,
+      "p90_ape": 0.333333,
+      "bias_tokens": 1.847222,
+      "over_rate": 0.430556
+    },
+    "wiki-el": {
+      "n": 61,
+      "mae": 29.393443,
+      "mape": 0.405348,
+      "p90_ape": 0.514286,
+      "bias_tokens": -29.393443,
+      "over_rate": 0.0
+    },
+    "wiki-en": {
+      "n": 70,
+      "mae": 4.828571,
+      "mape": 0.160852,
+      "p90_ape": 0.4,
+      "bias_tokens": 1.4,
+      "over_rate": 0.4
+    },
+    "wiki-es": {
+      "n": 71,
+      "mae": 7.478873,
+      "mape": 0.172499,
+      "p90_ape": 0.333333,
+      "bias_tokens": -2.859155,
+      "over_rate": 0.309859
+    },
+    "wiki-fa": {
+      "n": 70,
+      "mae": 17.257143,
+      "mape": 0.310355,
+      "p90_ape": 0.5,
+      "bias_tokens": -17.228571,
+      "over_rate": 0.014286
+    },
+    "wiki-fr": {
+      "n": 72,
+      "mae": 3.611111,
+      "mape": 0.143855,
+      "p90_ape": 0.315068,
+      "bias_tokens": 0.166667,
+      "over_rate": 0.319444
+    },
+    "wiki-he": {
+      "n": 72,
+      "mae": 29.875,
+      "mape": 0.344356,
+      "p90_ape": 0.5,
+      "bias_tokens": -29.875,
+      "over_rate": 0.0
+    },
+    "wiki-hi": {
+      "n": 62,
+      "mae": 17.822581,
+      "mape": 0.328781,
+      "p90_ape": 0.516129,
+      "bias_tokens": -17.822581,
+      "over_rate": 0.0
+    },
+    "wiki-id": {
+      "n": 71,
+      "mae": 7.394366,
+      "mape": 0.200895,
+      "p90_ape": 0.5,
+      "bias_tokens": -6.014085,
+      "over_rate": 0.15493
+    },
+    "wiki-it": {
+      "n": 67,
+      "mae": 6.567164,
+      "mape": 0.192279,
+      "p90_ape": 0.381818,
+      "bias_tokens": -1.671642,
+      "over_rate": 0.343284
+    },
+    "wiki-ja": {
+      "n": 71,
+      "mae": 103.816901,
+      "mape": 0.640049,
+      "p90_ape": 0.730083,
+      "bias_tokens": -103.816901,
+      "over_rate": 0.0
+    },
+    "wiki-ko": {
+      "n": 65,
+      "mae": 69.938462,
+      "mape": 0.616962,
+      "p90_ape": 0.704545,
+      "bias_tokens": -69.938462,
+      "over_rate": 0.0
+    },
+    "wiki-nl": {
+      "n": 72,
+      "mae": 5.597222,
+      "mape": 0.165604,
+      "p90_ape": 0.333333,
+      "bias_tokens": -1.263889,
+      "over_rate": 0.305556
+    },
+    "wiki-pl": {
+      "n": 69,
+      "mae": 20.231884,
+      "mape": 0.314819,
+      "p90_ape": 0.5,
+      "bias_tokens": -20.057971,
+      "over_rate": 0.043478
+    },
+    "wiki-pt": {
+      "n": 68,
+      "mae": 5.955882,
+      "mape": 0.148664,
+      "p90_ape": 0.333333,
+      "bias_tokens": -4.544118,
+      "over_rate": 0.147059
+    },
+    "wiki-ru": {
+      "n": 72,
+      "mae": 15.333333,
+      "mape": 0.224267,
+      "p90_ape": 0.375,
+      "bias_tokens": -14.305556,
+      "over_rate": 0.083333
+    },
+    "wiki-ta": {
+      "n": 68,
+      "mae": 13.0,
+      "mape": 0.287584,
+      "p90_ape": 0.5,
+      "bias_tokens": -13.0,
+      "over_rate": 0.0
+    },
+    "wiki-th": {
+      "n": 66,
+      "mae": 57.545455,
+      "mape": 0.545352,
+      "p90_ape": 0.642857,
+      "bias_tokens": -57.545455,
+      "over_rate": 0.0
+    },
+    "wiki-tr": {
+      "n": 64,
+      "mae": 8.171875,
+      "mape": 0.212173,
+      "p90_ape": 0.4,
+      "bias_tokens": -7.796875,
+      "over_rate": 0.09375
+    },
+    "wiki-uk": {
+      "n": 69,
+      "mae": 28.144928,
+      "mape": 0.325805,
+      "p90_ape": 0.458886,
+      "bias_tokens": -28.086957,
+      "over_rate": 0.014493
+    },
+    "wiki-vi": {
+      "n": 69,
+      "mae": 12.710145,
+      "mape": 0.268322,
+      "p90_ape": 0.5,
+      "bias_tokens": -12.565217,
+      "over_rate": 0.028986
+    },
+    "wiki-zh": {
+      "n": 68,
+      "mae": 114.058824,
+      "mape": 0.677911,
+      "p90_ape": 0.765172,
+      "bias_tokens": -114.058824,
+      "over_rate": 0.0
+    },
+    "short": {
+      "n": 619,
+      "mae": 2.397415,
+      "mape": 0.358193,
+      "p90_ape": 0.666667,
+      "bias_tokens": -2.229402,
+      "over_rate": 0.063005
+    },
+    "medium": {
+      "n": 471,
+      "mae": 9.201699,
+      "mape": 0.275271,
+      "p90_ape": 0.583333,
+      "bias_tokens": -8.216561,
+      "over_rate": 0.178344
+    },
+    "long": {
+      "n": 740,
+      "mae": 51.525676,
+      "mape": 0.257523,
+      "p90_ape": 0.581699,
+      "bias_tokens": -47.655405,
+      "over_rate": 0.177027
+    },
+    "all": {
+      "n": 1830,
+      "mae": 24.014754,
+      "mape": 0.296143,
+      "p90_ape": 0.625,
+      "bias_tokens": -22.139344,
+      "over_rate": 0.138798
+    },
+    "score": 0.272607
+  },
+  "validation": {
+    "javascript": {
+      "n": 56,
+      "mae": 3.910714,
+      "mape": 0.096764,
+      "p90_ape": 0.2,
+      "bias_tokens": 3.196429,
+      "over_rate": 0.589286
+    },
+    "json": {
+      "n": 59,
+      "mae": 4.067797,
+      "mape": 0.078595,
+      "p90_ape": 0.2,
+      "bias_tokens": -2.40678,
+      "over_rate": 0.288136
+    },
+    "prompt": {
+      "n": 12,
+      "mae": 1.083333,
+      "mape": 0.104302,
+      "p90_ape": 0.25,
+      "bias_tokens": -0.25,
+      "over_rate": 0.416667
+    },
+    "python": {
+      "n": 60,
+      "mae": 4.183333,
+      "mape": 0.087444,
+      "p90_ape": 0.198113,
+      "bias_tokens": 0.916667,
+      "over_rate": 0.483333
+    },
+    "wiki-ar": {
+      "n": 72,
+      "mae": 3.680556,
+      "mape": 0.107134,
+      "p90_ape": 0.25,
+      "bias_tokens": -1.819444,
+      "over_rate": 0.347222
+    },
+    "wiki-bn": {
+      "n": 64,
+      "mae": 4.625,
+      "mape": 0.165626,
+      "p90_ape": 0.5,
+      "bias_tokens": -0.96875,
+      "over_rate": 0.25
+    },
+    "wiki-de": {
+      "n": 72,
+      "mae": 4.722222,
+      "mape": 0.128614,
+      "p90_ape": 0.264706,
+      "bias_tokens": -1.083333,
+      "over_rate": 0.388889
+    },
+    "wiki-el": {
+      "n": 67,
+      "mae": 4.507463,
+      "mape": 0.074467,
+      "p90_ape": 0.166667,
+      "bias_tokens": 0.447761,
+      "over_rate": 0.373134
+    },
+    "wiki-en": {
+      "n": 64,
+      "mae": 3.25,
+      "mape": 0.142524,
+      "p90_ape": 0.333333,
+      "bias_tokens": -0.1875,
+      "over_rate": 0.328125
+    },
+    "wiki-es": {
+      "n": 70,
+      "mae": 3.728571,
+      "mape": 0.118526,
+      "p90_ape": 0.333333,
+      "bias_tokens": 0.014286,
+      "over_rate": 0.3
+    },
+    "wiki-fa": {
+      "n": 71,
+      "mae": 5.746479,
+      "mape": 0.121899,
+      "p90_ape": 0.285714,
+      "bias_tokens": -0.422535,
+      "over_rate": 0.394366
+    },
+    "wiki-fr": {
+      "n": 72,
+      "mae": 3.833333,
+      "mape": 0.121858,
+      "p90_ape": 0.285714,
+      "bias_tokens": 0.194444,
+      "over_rate": 0.444444
+    },
+    "wiki-he": {
+      "n": 72,
+      "mae": 3.430556,
+      "mape": 0.077927,
+      "p90_ape": 0.25,
+      "bias_tokens": -0.652778,
+      "over_rate": 0.305556
+    },
+    "wiki-hi": {
+      "n": 64,
+      "mae": 5.21875,
+      "mape": 0.109577,
+      "p90_ape": 0.25,
+      "bias_tokens": -2.6875,
+      "over_rate": 0.1875
+    },
+    "wiki-id": {
+      "n": 64,
+      "mae": 4.140625,
+      "mape": 0.138822,
+      "p90_ape": 0.333333,
+      "bias_tokens": -3.296875,
+      "over_rate": 0.1875
+    },
+    "wiki-it": {
+      "n": 66,
+      "mae": 3.515152,
+      "mape": 0.125527,
+      "p90_ape": 0.4,
+      "bias_tokens": -0.272727,
+      "over_rate": 0.318182
+    },
+    "wiki-ja": {
+      "n": 66,
+      "mae": 8.19697,
+      "mape": 0.079941,
+      "p90_ape": 0.166667,
+      "bias_tokens": -4.833333,
+      "over_rate": 0.257576
+    },
+    "wiki-ko": {
+      "n": 68,
+      "mae": 7.205882,
+      "mape": 0.09477,
+      "p90_ape": 0.2,
+      "bias_tokens": 3.411765,
+      "over_rate": 0.455882
+    },
+    "wiki-nl": {
+      "n": 70,
+      "mae": 3.528571,
+      "mape": 0.11156,
+      "p90_ape": 0.307692,
+      "bias_tokens": -1.471429,
+      "over_rate": 0.3
+    },
+    "wiki-pl": {
+      "n": 71,
+      "mae": 10.901408,
+      "mape": 0.183241,
+      "p90_ape": 0.333333,
+      "bias_tokens": -10.732394,
+      "over_rate": 0.056338
+    },
+    "wiki-pt": {
+      "n": 71,
+      "mae": 4.084507,
+      "mape": 0.132713,
+      "p90_ape": 0.333333,
+      "bias_tokens": 2.619718,
+      "over_rate": 0.492958
+    },
+    "wiki-ru": {
+      "n": 72,
+      "mae": 8.25,
+      "mape": 0.120566,
+      "p90_ape": 0.25,
+      "bias_tokens": -0.472222,
+      "over_rate": 0.416667
+    },
+    "wiki-ta": {
+      "n": 67,
+      "mae": 4.701493,
+      "mape": 0.138188,
+      "p90_ape": 0.333333,
+      "bias_tokens": 0.283582,
+      "over_rate": 0.41791
+    },
+    "wiki-th": {
+      "n": 71,
+      "mae": 5.985915,
+      "mape": 0.11786,
+      "p90_ape": 0.25,
+      "bias_tokens": 2.746479,
+      "over_rate": 0.549296
+    },
+    "wiki-tr": {
+      "n": 62,
+      "mae": 3.741935,
+      "mape": 0.119135,
+      "p90_ape": 0.315789,
+      "bias_tokens": -3.419355,
+      "over_rate": 0.145161
+    },
+    "wiki-uk": {
+      "n": 71,
+      "mae": 6.859155,
+      "mape": 0.102415,
+      "p90_ape": 0.25,
+      "bias_tokens": -6.633803,
+      "over_rate": 0.084507
+    },
+    "wiki-vi": {
+      "n": 71,
+      "mae": 5.323944,
+      "mape": 0.112639,
+      "p90_ape": 0.230769,
+      "bias_tokens": 3.521127,
+      "over_rate": 0.521127
+    },
+    "wiki-zh": {
+      "n": 67,
+      "mae": 14.80597,
+      "mape": 0.142387,
+      "p90_ape": 0.314815,
+      "bias_tokens": -8.567164,
+      "over_rate": 0.358209
+    },
+    "short": {
+      "n": 626,
+      "mae": 1.0,
+      "mape": 0.178323,
+      "p90_ape": 0.428571,
+      "bias_tokens": -0.354633,
+      "over_rate": 0.217252
+    },
+    "medium": {
+      "n": 455,
+      "mae": 2.70989,
+      "mape": 0.104198,
+      "p90_ape": 0.222222,
+      "bias_tokens": -0.876923,
+      "over_rate": 0.336264
+    },
+    "long": {
+      "n": 751,
+      "mae": 10.736352,
+      "mape": 0.073478,
+      "p90_ape": 0.145251,
+      "bias_tokens": -2.129161,
+      "over_rate": 0.451398
+    },
+    "all": {
+      "n": 1832,
+      "mae": 5.415939,
+      "mape": 0.116933,
+      "p90_ape": 0.272727,
+      "bias_tokens": -1.21179,
+      "over_rate": 0.342795
+    },
+    "score": 0.105682
+  },
+  "legacy_short": {
+    "fixture-digits": {
+      "n": 1,
+      "mae": 0.0,
+      "mape": 0.0,
+      "p90_ape": 0.0,
+      "bias_tokens": 0.0,
+      "over_rate": 0.0
+    },
+    "fixture-emoji": {
+      "n": 1,
+      "mae": 1.0,
+      "mape": 0.2,
+      "p90_ape": 0.2,
+      "bias_tokens": -1.0,
+      "over_rate": 0.0
+    },
+    "fixture-en": {
+      "n": 3,
+      "mae": 1.666667,
+      "mape": 0.27381,
+      "p90_ape": 0.571429,
+      "bias_tokens": 1.666667,
+      "over_rate": 0.666667
+    },
+    "fixture-ja": {
+      "n": 1,
+      "mae": 3.0,
+      "mape": 3.0,
+      "p90_ape": 3.0,
+      "bias_tokens": 3.0,
+      "over_rate": 1.0
+    },
+    "fixture-ko": {
+      "n": 1,
+      "mae": 1.0,
+      "mape": 0.333333,
+      "p90_ape": 0.333333,
+      "bias_tokens": 1.0,
+      "over_rate": 1.0
+    },
+    "fixture-ru": {
+      "n": 1,
+      "mae": 1.0,
+      "mape": 0.333333,
+      "p90_ape": 0.333333,
+      "bias_tokens": -1.0,
+      "over_rate": 0.0
+    },
+    "fixture-zh": {
+      "n": 1,
+      "mae": 2.0,
+      "mape": 1.0,
+      "p90_ape": 1.0,
+      "bias_tokens": 2.0,
+      "over_rate": 1.0
+    },
+    "short": {
+      "n": 9,
+      "mae": 1.444444,
+      "mape": 0.632011,
+      "p90_ape": 3.0,
+      "bias_tokens": 1.0,
+      "over_rate": 0.555556
+    },
+    "all": {
+      "n": 9,
+      "mae": 1.444444,
+      "mape": 0.632011,
+      "p90_ape": 3.0,
+      "bias_tokens": 1.0,
+      "over_rate": 0.555556
+    },
+    "score": 0.265306
+  },
+  "legacy_long": {
+    "fixture-ar": {
+      "n": 1,
+      "mae": 3.0,
+      "mape": 0.230769,
+      "p90_ape": 0.230769,
+      "bias_tokens": 3.0,
+      "over_rate": 1.0
+    },
+    "fixture-code": {
+      "n": 1,
+      "mae": 1.0,
+      "mape": 0.018182,
+      "p90_ape": 0.018182,
+      "bias_tokens": 1.0,
+      "over_rate": 1.0
+    },
+    "fixture-digits": {
+      "n": 1,
+      "mae": 4.0,
+      "mape": 0.2,
+      "p90_ape": 0.2,
+      "bias_tokens": -4.0,
+      "over_rate": 0.0
+    },
+    "fixture-emoji": {
+      "n": 1,
+      "mae": 6.0,
+      "mape": 0.214286,
+      "p90_ape": 0.214286,
+      "bias_tokens": -6.0,
+      "over_rate": 0.0
+    },
+    "fixture-en": {
+      "n": 1,
+      "mae": 1.0,
+      "mape": 0.020833,
+      "p90_ape": 0.020833,
+      "bias_tokens": 1.0,
+      "over_rate": 1.0
+    },
+    "fixture-ja": {
+      "n": 1,
+      "mae": 5.0,
+      "mape": 0.135135,
+      "p90_ape": 0.135135,
+      "bias_tokens": -5.0,
+      "over_rate": 0.0
+    },
+    "fixture-json": {
+      "n": 1,
+      "mae": 5.0,
+      "mape": 0.142857,
+      "p90_ape": 0.142857,
+      "bias_tokens": -5.0,
+      "over_rate": 0.0
+    },
+    "fixture-ko": {
+      "n": 1,
+      "mae": 0.0,
+      "mape": 0.0,
+      "p90_ape": 0.0,
+      "bias_tokens": 0.0,
+      "over_rate": 0.0
+    },
+    "fixture-ru": {
+      "n": 1,
+      "mae": 5.0,
+      "mape": 0.178571,
+      "p90_ape": 0.178571,
+      "bias_tokens": 5.0,
+      "over_rate": 1.0
+    },
+    "fixture-zh": {
+      "n": 1,
+      "mae": 0.0,
+      "mape": 0.0,
+      "p90_ape": 0.0,
+      "bias_tokens": 0.0,
+      "over_rate": 0.0
+    },
+    "short": {
+      "n": 1,
+      "mae": 6.0,
+      "mape": 0.214286,
+      "p90_ape": 0.214286,
+      "bias_tokens": -6.0,
+      "over_rate": 0.0
+    },
+    "medium": {
+      "n": 7,
+      "mae": 3.142857,
+      "mape": 0.126762,
+      "p90_ape": 0.230769,
+      "bias_tokens": -0.857143,
+      "over_rate": 0.285714
+    },
+    "long": {
+      "n": 2,
+      "mae": 1.0,
+      "mape": 0.019508,
+      "p90_ape": 0.020833,
+      "bias_tokens": 1.0,
+      "over_rate": 1.0
+    },
+    "all": {
+      "n": 10,
+      "mae": 3.0,
+      "mape": 0.114063,
+      "p90_ape": 0.214286,
+      "bias_tokens": -1.0,
+      "over_rate": 0.4
+    },
+    "score": 0.114063
+  }
+}

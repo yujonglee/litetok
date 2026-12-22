@@ -17,7 +17,11 @@ pub const LOCK: &str = "sources.lock.toml";
 /// Files eligible for the Hub JSON tokenizer parser, including renamed files.
 /// Mistral's tekken.json uses a different format.
 pub fn tokenizer_json(file: &str) -> bool {
-    file.ends_with(".json") && file.rsplit('/').next() != Some("tekken.json")
+    file.ends_with(".json") && !tekken_json(file)
+}
+
+pub fn tekken_json(file: &str) -> bool {
+    file.rsplit('/').next() == Some("tekken.json")
 }
 
 pub fn repository(id: &str) -> bool {

@@ -3,6 +3,7 @@ use std::{path::PathBuf, time::Duration};
 use serde::Deserialize;
 use stopdividingbyfour_registry::ModelCatalog;
 
+#[derive(Clone)]
 pub struct UpstreamConfig {
     pub base_url: String,
     pub api_key: String,
@@ -21,6 +22,7 @@ pub struct Config {
     pub body_limit_bytes: usize,
     pub body_timeout: Duration,
     pub openai_upstream: Option<UpstreamConfig>,
+    pub mistral_upstream: Option<UpstreamConfig>,
     pub grok_upstream: Option<UpstreamConfig>,
     pub anthropic_upstream: Option<UpstreamConfig>,
     pub gemini_upstream: Option<UpstreamConfig>,
@@ -51,6 +53,9 @@ struct EnvConfig {
     openai_api_key: Option<String>,
     #[serde(default = "default_openai_base_url")]
     openai_base_url: String,
+    mistral_api_key: Option<String>,
+    #[serde(default = "default_mistral_base_url")]
+    mistral_base_url: String,
     grok_api_key: Option<String>,
     #[serde(default = "default_grok_base_url")]
     grok_base_url: String,
@@ -106,6 +111,10 @@ fn default_openai_base_url() -> String {
     "https://api.openai.com".into()
 }
 
+fn default_mistral_base_url() -> String {
+    "https://api.mistral.ai".into()
+}
+
 fn default_grok_base_url() -> String {
     "https://api.x.ai".into()
 }
@@ -131,6 +140,11 @@ impl Config {
         let env: EnvConfig = envy::from_env()?;
         let openai_upstream = non_empty(env.openai_api_key).map(|api_key| UpstreamConfig {
             base_url: env.openai_base_url,
+            api_key,
+            anthropic_version: None,
+        });
+        let mistral_upstream = non_empty(env.mistral_api_key).map(|api_key| UpstreamConfig {
+            base_url: env.mistral_base_url,
             api_key,
             anthropic_version: None,
         });
@@ -161,6 +175,7 @@ impl Config {
             body_limit_bytes: env.body_limit_bytes,
             body_timeout: Duration::from_secs(env.body_timeout_secs),
             openai_upstream,
+            mistral_upstream,
             grok_upstream,
             anthropic_upstream,
             gemini_upstream,
