@@ -338,7 +338,7 @@ fn generate(target: &Path, options: &Options) {
         "pub static WITHOUT_ENCODER_PREFIXES: &[&str] = &{excluded_prefixes:?};"
     )
     .unwrap();
-    // An ID this build cannot run is kept only where dropping it would let a runnable prefix claim it.
+    // Strict lookups retain a disabled ID only when it blocks a runnable prefix.
     let covered = |name: &str| {
         catalog.prefixes().any(|(prefix, id)| {
             prefix != name && name.starts_with(prefix) && runnable.contains(id.as_str())
@@ -354,30 +354,35 @@ fn generate(target: &Path, options: &Options) {
             &excluded_prefixes,
         );
     }
-    let models: Vec<String> = catalog
-        .models()
-        .filter(|(model, id)| runnable.contains(id.as_str()) || covered(model))
-        .map(|(model, id)| format!("({model:?}, {:?})", id.as_str()))
-        .collect();
-    let prefixes: Vec<String> = catalog
-        .prefixes()
-        .filter(|(prefix, id)| runnable.contains(id.as_str()) || covered(prefix))
-        .map(|(prefix, id)| format!("({prefix:?}, {:?})", id.as_str()))
-        .collect();
-    writeln!(
-        out,
-        "pub static MODELS: [(&str, &str); {}] = [{}];",
-        models.len(),
-        models.join(", ")
-    )
-    .unwrap();
-    writeln!(
-        out,
-        "pub static PREFIXES: [(&str, &str); {}] = [{}];",
-        prefixes.len(),
-        prefixes.join(", ")
-    )
-    .unwrap();
+    // Best-effort estimation also needs to distinguish a missing estimator from
+    // an unknown model. Keep those rules separate from the strict lookup tables.
+    let mut write_rules = |name: &str, rules: Vec<(&str, &str)>| {
+        let (enabled, missing): (Vec<_>, Vec<_>) = rules
+            .into_iter()
+            .partition(|(model, id)| runnable.contains(id) || covered(model));
+        writeln!(out, "pub static {name}: &[(&str, &str)] = &{enabled:?};").unwrap();
+        if options.estimate {
+            writeln!(
+                out,
+                "pub static MISSING_{name}: &[(&str, &str)] = &{missing:?};"
+            )
+            .unwrap();
+        }
+    };
+    write_rules(
+        "MODELS",
+        catalog
+            .models()
+            .map(|(model, id)| (model, id.as_str()))
+            .collect(),
+    );
+    write_rules(
+        "PREFIXES",
+        catalog
+            .prefixes()
+            .map(|(prefix, id)| (prefix, id.as_str()))
+            .collect(),
+    );
 
     // Image specs & model rules
     let image_dir = ImageCatalog::bundled_dir();

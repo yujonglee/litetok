@@ -97,6 +97,7 @@ impl Counter {
     }
 }
 
+#[derive(Serialize)]
 pub struct CountResult {
     pub tokenizer: String,
     pub mode: ResolvedMode,

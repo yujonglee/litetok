@@ -62,6 +62,8 @@ async fn estimates_and_all_tiktoken_encodings_work_without_downloading(server: (
             "tokenizer": "llama3",
             "mode": "estimate",
             "engine": "estimate",
+            "estimator": "llama3",
+            "fallback": null,
             "count": TextTokenizer::from_name("llama3").unwrap().count_estimate(text),
         })
     );
@@ -83,6 +85,7 @@ async fn estimates_and_all_tiktoken_encodings_work_without_downloading(server: (
                 "tokenizer": expected_tokenizer,
                 "mode": "exact",
                 "engine": "tiktoken",
+                "fallback": null,
                 "count": expected,
             }),
             "mismatch for {model}"
@@ -127,6 +130,45 @@ async fn native_count_supports_texts_messages_and_auto_fallback(server: (Router,
 }
 
 #[rstest]
+#[case("gemini-2.5-pro", "auto", "o200k_base", json!("no_estimator"))]
+#[case("Qwen/Qwen3-8B", "estimate", "llama3", json!("no_estimator"))]
+#[case("gemini-3.8-flash", "auto", "o200k_base", json!("unknown_model"))]
+#[case("qwen3.7-plus", "estimate", "o200k_base", json!("unknown_model"))]
+#[case("gpt-6-astra", "auto", "o200k_base", Value::Null)]
+#[tokio::test]
+async fn best_effort_matches_sdk(
+    server: (Router, TempDir),
+    #[case] model: &str,
+    #[case] mode: &str,
+    #[case] estimator: &str,
+    #[case] reason: Value,
+) {
+    let (app, _dir) = server;
+    let texts = ["Hello, 세계!", "Another text"];
+    let (status, body) = request(&app, json!({"model": model, "mode": mode, "texts": texts})).await;
+    assert_eq!(status, StatusCode::OK);
+    let count: usize = texts
+        .iter()
+        .map(|text| {
+            stopdividingbyfour::estimate_text(model, text)
+                .unwrap()
+                .count
+        })
+        .sum();
+    assert_eq!(
+        body,
+        json!({
+            "tokenizer": estimator, "mode": "estimate", "engine": "estimate",
+            "estimator": estimator, "count": count, "fallback": reason
+        })
+    );
+}
+
+#[rstest]
+#[case::unknown_exact(json!({"model":"no-such-model","mode":"exact","text":""}), StatusCode::NOT_FOUND)]
+#[case::unknown_tokenizer(json!({"tokenizer":"no-such-tokenizer","text":""}), StatusCode::NOT_FOUND)]
+#[case::invalid_model(json!({"model":"invalid id","text":""}), StatusCode::NOT_FOUND)]
+#[case::strict_tokenizer(json!({"tokenizer":"qwen3","mode":"estimate","text":""}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::missing_selector(json!({"mode":"estimate","text":""}), StatusCode::BAD_REQUEST)]
 #[case::ambiguous_selector(json!({"tokenizer":"llama3","model":"gpt-4o","mode":"exact","text":""}), StatusCode::BAD_REQUEST)]
 #[case::missing_input(json!({"tokenizer":"llama3","mode":"estimate"}), StatusCode::BAD_REQUEST)]

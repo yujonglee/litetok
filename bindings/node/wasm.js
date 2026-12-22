@@ -17,6 +17,7 @@ export const {
   estimateMessages,
   estimateResponses,
   estimateSingleUser,
+  estimateText,
   imageDimensions,
   imageSpecs,
   requestModels,

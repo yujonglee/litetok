@@ -5,7 +5,7 @@ use pyo3::types::PyModule;
 use crate::functions::image_dimensions;
 use crate::functions::{audio_specs, image_specs, tokenizers};
 #[cfg(feature = "estimate")]
-use crate::functions::{estimate_single_user, request_models};
+use crate::functions::{estimate_single_user, estimate_text, request_models, TextEstimate};
 #[cfg(feature = "sniff")]
 use crate::media::ImageDimensions;
 use crate::media::{AudioCounter, ImageCounter, Model, TokenBreakdown};
@@ -50,6 +50,9 @@ pub fn register_as(m: &Bound<'_, PyModule>, module: &str) -> PyResult<()> {
         m.add_class::<PrefixEstimate>()?;
         m.getattr("PrefixEstimate")?.setattr("__module__", module)?;
         m.add_function(wrap_pyfunction!(estimate_single_user, m)?)?;
+        m.add_class::<TextEstimate>()?;
+        m.getattr("TextEstimate")?.setattr("__module__", module)?;
+        m.add_function(wrap_pyfunction!(estimate_text, m)?)?;
         m.add_function(wrap_pyfunction!(request_models, m)?)?;
     }
     #[cfg(feature = "providers")]

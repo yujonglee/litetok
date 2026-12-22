@@ -19,5 +19,5 @@ pub use abi::{
     estimate_single_user, image_details, image_formats, image_spec_for_model, image_specs,
     joint_add, joint_framing, joint_item, joint_new, joint_overhead, joint_text, prefix_append,
     prefix_estimate, prefix_new, prefix_size, request_models, sniff_image, sniff_result,
-    sniff_window, statuses, text_tokenizer_for_model, tokenizers,
+    sniff_window, statuses, text_estimator_for_model, text_tokenizer_for_model, tokenizers,
 };

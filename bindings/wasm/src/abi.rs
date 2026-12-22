@@ -109,7 +109,7 @@ impl Out {
     }
 }
 
-/// Writes one `name family` line per text tokenizer, in index order, and returns their length. If
+/// Writes one `name family estimator` line per text tokenizer, in index order, and returns their length. If
 /// that is more than `cap`, the host calls again with a buffer that long.
 ///
 /// # Safety
@@ -122,6 +122,8 @@ pub unsafe extern "C" fn tokenizers(ptr: *mut u8, cap: usize) -> usize {
         out.push(tokenizer.name());
         out.push(" ");
         out.push(tokenizer.family().as_str());
+        out.push(" ");
+        out.push(tokenizer.estimator().as_str());
         out.push("\n");
     }
     out.len
@@ -216,6 +218,29 @@ pub unsafe extern "C" fn image_specs(ptr: *mut u8, cap: usize) -> usize {
 #[no_mangle]
 pub unsafe extern "C" fn audio_specs(ptr: *mut u8, cap: usize) -> usize {
     push_lines(ptr, cap, AudioCounter::all().map(|spec| spec.name()))
+}
+
+/// Returns the tokenizer index with two low bits reserved for the fallback reason.
+///
+/// # Safety
+///
+/// See [`bytes`].
+#[no_mangle]
+pub unsafe extern "C" fn text_estimator_for_model(ptr: *const u8, len: usize) -> i32 {
+    use stopdividingbyfour_runtime::TextFallback;
+    let Some((index, fallback)) = core::str::from_utf8(bytes(ptr, len))
+        .ok()
+        .and_then(ModelId::new)
+        .and_then(binding::text_estimator_index)
+    else {
+        return Status::Unsupported as i32;
+    };
+    let reason = match fallback {
+        None => 0,
+        Some(TextFallback::NoEstimator) => 1,
+        Some(TextFallback::UnknownModel) => 2,
+    };
+    ((index as i32) << 2) | reason
 }
 
 /// Resolves a model ID to a compiled-in text tokenizer index, or [`Status::Unsupported`].
