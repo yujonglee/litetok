@@ -3,7 +3,7 @@ mod support;
 
 use criterion::{criterion_group, criterion_main, Criterion};
 use std::hint::black_box;
-use stopdividingbyfour::{PrefixEstimate, Tokenizer};
+use stopdividingbyfour::{PrefixEstimate, TextTokenizer};
 use support::Selection;
 
 fn count(c: &mut Criterion) {
@@ -16,14 +16,14 @@ fn count(c: &mut Criterion) {
     };
     support::bench(c, &selection, stopdividingbyfour_bench::engines::load);
     if selection.engine == "stopdividingbyfour" {
-        let tokenizer = Tokenizer::from_name(&selection.tokenizer).unwrap();
+        let tokenizer = TextTokenizer::from_name(&selection.tokenizer).unwrap();
         let group = format!("stopdividingbyfour/{}/growing", selection.tokenizer);
         verified(c, &group, tokenizer);
         append(c, &group, tokenizer);
     }
 }
 
-fn append(c: &mut Criterion, group: &str, tokenizer: Tokenizer) {
+fn append(c: &mut Criterion, group: &str, tokenizer: TextTokenizer) {
     support::growing(c, &format!("{group}/append"), || {
         Box::new(move |conversation| {
             let mut prefix = tokenizer.prefix();
@@ -35,7 +35,7 @@ fn append(c: &mut Criterion, group: &str, tokenizer: Tokenizer) {
     });
 }
 
-fn verified(c: &mut Criterion, group: &str, tokenizer: Tokenizer) {
+fn verified(c: &mut Criterion, group: &str, tokenizer: TextTokenizer) {
     support::growing(c, &format!("{group}/verified"), || {
         let mut check = VerifiedPrefix::new(tokenizer);
         for text in [
@@ -62,13 +62,13 @@ fn verified(c: &mut Criterion, group: &str, tokenizer: Tokenizer) {
 // One entry per active conversation. The stored bytes belong to the cache,
 // independent of the input buffer for the current request.
 struct VerifiedPrefix {
-    tokenizer: Tokenizer,
+    tokenizer: TextTokenizer,
     previous: String,
     state: PrefixEstimate,
 }
 
 impl VerifiedPrefix {
-    fn new(tokenizer: Tokenizer) -> Self {
+    fn new(tokenizer: TextTokenizer) -> Self {
         Self {
             tokenizer,
             previous: String::new(),

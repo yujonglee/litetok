@@ -10,40 +10,48 @@ use crate::error::{js, with_js_str};
 #[cfg(feature = "estimate")]
 use crate::prefix::PrefixEstimate;
 
-/// A supported tokenizer, looked up by registry name such as "o200k_base".
+/// A supported text tokenizer, looked up by registry name such as "o200k_base".
 #[napi]
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Tokenizer {
-    inner: stopdividingbyfour_runtime::Tokenizer,
+pub struct TextTokenizer {
+    inner: stopdividingbyfour_runtime::TextTokenizer,
 }
 
-impl Tokenizer {
-    /// The runtime tokenizer.
-    pub fn inner(&self) -> stopdividingbyfour_runtime::Tokenizer {
+impl TextTokenizer {
+    /// The runtime text tokenizer.
+    pub fn inner(&self) -> stopdividingbyfour_runtime::TextTokenizer {
         self.inner
     }
 }
 
-impl From<stopdividingbyfour_runtime::Tokenizer> for Tokenizer {
-    fn from(inner: stopdividingbyfour_runtime::Tokenizer) -> Self {
+impl From<stopdividingbyfour_runtime::TextTokenizer> for TextTokenizer {
+    fn from(inner: stopdividingbyfour_runtime::TextTokenizer) -> Self {
         Self { inner }
     }
 }
 
 #[napi]
-impl Tokenizer {
-    /// Looks up a tokenizer by its registry name.
+impl TextTokenizer {
+    /// Looks up a text tokenizer by its registry name.
     #[napi(constructor)]
     pub fn new(env: Env, name: JsString<'_>) -> napi::Result<Self> {
         with_js_str(env, name, |name| {
-            js(stopdividingbyfour_runtime::Tokenizer::from_name(name)).map(Self::from)
+            js(stopdividingbyfour_runtime::TextTokenizer::from_name(name)).map(Self::from)
         })
     }
 
-    /// Looks up a tokenizer by its registry name. Same as new Tokenizer(name).
+    /// Looks up a text tokenizer by its registry name. Same as new TextTokenizer(name).
     #[napi(factory)]
     pub fn from_name(env: Env, name: JsString<'_>) -> napi::Result<Self> {
         Self::new(env, name)
+    }
+
+    /// Looks up a text tokenizer by provider or checkpoint model ID.
+    #[napi(factory)]
+    pub fn from_model(env: Env, model: JsString<'_>) -> napi::Result<Self> {
+        with_js_str(env, model, |model| {
+            js(stopdividingbyfour_runtime::TextTokenizer::from_model(model)).map(Self::from)
+        })
     }
 
     /// The registry name.
@@ -61,7 +69,7 @@ impl Tokenizer {
         self.inner.family().as_str()
     }
 
-    /// `Tokenizer("o200k_base")`, for `String(tokenizer)` and template literals.
+    /// `TextTokenizer("o200k_base")`, for `String(tokenizer)` and template literals.
     #[allow(clippy::inherent_to_string)]
     #[napi]
     pub fn to_string(&self) -> String {
@@ -71,7 +79,7 @@ impl Tokenizer {
 
 #[cfg(feature = "estimate")]
 #[napi]
-impl Tokenizer {
+impl TextTokenizer {
     /// Estimated token count for text, without special tokens.
     #[napi(ts_args_type = "text: Uint8Array")]
     pub fn count_estimate(&self, text: &[u8], len: Option<u32>) -> napi::Result<u32> {
@@ -88,7 +96,7 @@ impl Tokenizer {
 
 #[cfg(feature = "exact")]
 #[napi]
-impl Tokenizer {
+impl TextTokenizer {
     /// Whether encode and countExact work for this tokenizer.
     #[napi(getter)]
     pub fn supports_exact(&self) -> bool {

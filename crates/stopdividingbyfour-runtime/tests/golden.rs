@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use rstest::{fixture, rstest};
-use stopdividingbyfour_runtime::{request_estimator, request_estimators, Tokenizer};
+use stopdividingbyfour_runtime::{request_estimator, request_estimators, TextTokenizer};
 
 /// FNV-1a, 64-bit. Training computes the same hash of tests/golden.toml.
 fn fnv1a(bytes: &[u8]) -> u64 {
@@ -58,7 +58,7 @@ fn golden_request_estimators(golden_fixture: GoldenFixture) {
     }
     for estimator in request_estimators() {
         let name = estimator.id.as_str();
-        assert!(Tokenizer::from_name(name).is_err());
+        assert!(TextTokenizer::from_name(name).is_err());
         assert_eq!(request_estimator(name).unwrap().estimate(""), None);
         let entry = golden_fixture.registry.get(name).unwrap();
         assert_eq!(entry.request_model(), Some(estimator.id));
@@ -93,7 +93,7 @@ fn golden_request_estimators(golden_fixture: GoldenFixture) {
 
 #[rstest]
 fn golden_tokenizers(golden_fixture: GoldenFixture) {
-    for tokenizer in Tokenizer::all() {
+    for tokenizer in TextTokenizer::all() {
         let path = golden_fixture
             .model_dir
             .join(tokenizer.name())

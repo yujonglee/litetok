@@ -1,19 +1,20 @@
-use stopdividingbyfour_runtime::Tokenizer;
+use stopdividingbyfour_runtime::TextTokenizer;
 
 use crate::status::{slice_from_raw, StopDividingByFourStatus};
 
 #[inline]
-pub(crate) fn tokenizer_at(index: usize) -> Option<Tokenizer> {
-    Tokenizer::by_index(index)
+pub(crate) fn tokenizer_at(index: usize) -> Option<TextTokenizer> {
+    TextTokenizer::by_index(index)
 }
 
-/// Number of compiled-in tokenizers. Valid tokenizer indices are `0..stopdividingbyfour_tokenizer_count()`.
+/// Number of compiled-in text tokenizers. Valid tokenizer indices are
+/// `0..stopdividingbyfour_tokenizer_count()`.
 #[no_mangle]
 pub extern "C" fn stopdividingbyfour_tokenizer_count() -> usize {
-    Tokenizer::all().len()
+    TextTokenizer::all().len()
 }
 
-/// Looks up a tokenizer by its UTF-8 registry name and writes its index to `out_index`.
+/// Looks up a text tokenizer by its UTF-8 registry name and writes its index to `out_index`.
 ///
 /// # Safety
 ///
@@ -35,7 +36,7 @@ pub unsafe extern "C" fn stopdividingbyfour_tokenizer_find(
     let Ok(name_str) = core::str::from_utf8(bytes) else {
         return StopDividingByFourStatus::UnknownTokenizer;
     };
-    match Tokenizer::index_of(name_str) {
+    match TextTokenizer::index_of(name_str) {
         Some(index) => {
             *out_index = index;
             StopDividingByFourStatus::Ok
@@ -44,7 +45,7 @@ pub unsafe extern "C" fn stopdividingbyfour_tokenizer_find(
     }
 }
 
-/// Writes a static UTF-8 slice `(out_ptr, out_len)` for the tokenizer name at `index`.
+/// Writes a static UTF-8 slice `(out_ptr, out_len)` for the text tokenizer name at `index`.
 ///
 /// The returned bytes are not NUL-terminated and must not be freed.
 ///
@@ -99,5 +100,5 @@ pub unsafe extern "C" fn stopdividingbyfour_tokenizer_family(
 /// `index`. Returns `false` if `index` is out of range or `exact` is not compiled in.
 #[no_mangle]
 pub extern "C" fn stopdividingbyfour_tokenizer_supports_exact(index: usize) -> bool {
-    tokenizer_at(index).is_some_and(Tokenizer::supports_exact)
+    tokenizer_at(index).is_some_and(TextTokenizer::supports_exact)
 }

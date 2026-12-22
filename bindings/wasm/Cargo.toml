@@ -19,4 +19,4 @@ doctest = false
 
 [dependencies]
 # Without `std`: the module brings its own panic handler and no allocator.
-stopdividingbyfour-runtime = { workspace = true, features = ["estimate", "all-tokenizers"] }
+stopdividingbyfour-runtime = { workspace = true, features = ["estimate", "sniff", "all-tokenizers"] }

@@ -32,7 +32,7 @@ test('generated estimates agree across WASM, native, strings, bytes and forked p
   const encoder = new TextEncoder()
   assert.deepEqual(wasm.tokenizers(), native.tokenizers())
   assert.deepEqual(wasm.requestModels(), native.requestModels())
-  const tokenizers = native.tokenizers().map((name) => [new native.Tokenizer(name), new wasm.Tokenizer(name)])
+  const tokenizers = native.tokenizers().map((name) => [new native.TextTokenizer(name), new wasm.TextTokenizer(name)])
   const models = native.requestModels()
   assert.ok(tokenizers.length > 0 && models.length > 0)
   let index = 0

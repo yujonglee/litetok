@@ -6,38 +6,44 @@ use crate::error::Result;
 #[cfg(feature = "estimate")]
 use crate::prefix::PrefixEstimate;
 
-/// A supported tokenizer, looked up by registry name such as "o200k_base".
+/// A supported text tokenizer, looked up by registry name such as "o200k_base".
 #[pyclass(frozen, eq, hash, from_py_object)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Tokenizer {
-    inner: stopdividingbyfour_runtime::Tokenizer,
+pub struct TextTokenizer {
+    inner: stopdividingbyfour_runtime::TextTokenizer,
 }
 
-impl Tokenizer {
-    /// The runtime tokenizer.
-    pub fn inner(&self) -> stopdividingbyfour_runtime::Tokenizer {
+impl TextTokenizer {
+    /// The runtime text tokenizer.
+    pub fn inner(&self) -> stopdividingbyfour_runtime::TextTokenizer {
         self.inner
     }
 }
 
-impl From<stopdividingbyfour_runtime::Tokenizer> for Tokenizer {
-    fn from(inner: stopdividingbyfour_runtime::Tokenizer) -> Self {
+impl From<stopdividingbyfour_runtime::TextTokenizer> for TextTokenizer {
+    fn from(inner: stopdividingbyfour_runtime::TextTokenizer) -> Self {
         Self { inner }
     }
 }
 
 #[pymethods]
-impl Tokenizer {
-    /// Looks up a tokenizer by its registry name.
+impl TextTokenizer {
+    /// Looks up a text tokenizer by its registry name.
     #[new]
     fn new(name: &str) -> Result<Self> {
-        Ok(stopdividingbyfour_runtime::Tokenizer::from_name(name)?.into())
+        Ok(stopdividingbyfour_runtime::TextTokenizer::from_name(name)?.into())
     }
 
-    /// Looks up a tokenizer by its registry name. Same as Tokenizer(name).
+    /// Looks up a text tokenizer by its registry name. Same as TextTokenizer(name).
     #[staticmethod]
     fn from_name(name: &str) -> Result<Self> {
         Self::new(name)
+    }
+
+    /// Looks up a text tokenizer by provider or checkpoint model ID.
+    #[staticmethod]
+    fn from_model(model: &str) -> Result<Self> {
+        Ok(stopdividingbyfour_runtime::TextTokenizer::from_model(model)?.into())
     }
 
     /// The registry name.

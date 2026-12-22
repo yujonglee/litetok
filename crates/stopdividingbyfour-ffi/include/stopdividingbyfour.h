@@ -28,7 +28,7 @@ enum StopDividingByFourStatus
    */
   STOP_DIVIDING_BY_FOUR_STATUS_UNKNOWN_TOKENIZER = -2,
   /**
-   * Request model name was not found or model index was out of bounds.
+   * Model name was not found or model index was out of bounds.
    */
   STOP_DIVIDING_BY_FOUR_STATUS_UNKNOWN_MODEL = -3,
   /**
@@ -51,12 +51,56 @@ enum StopDividingByFourStatus
    * Caller-provided output or state buffer is smaller than required.
    */
   STOP_DIVIDING_BY_FOUR_STATUS_BUFFER_TOO_SMALL = -8,
+  /**
+   * Image spec name was not found or spec index was out of bounds.
+   */
+  STOP_DIVIDING_BY_FOUR_STATUS_UNKNOWN_IMAGE_SPEC = -9,
+  /**
+   * Audio spec name was not found or spec index was out of bounds.
+   */
+  STOP_DIVIDING_BY_FOUR_STATUS_UNKNOWN_AUDIO_SPEC = -10,
+  /**
+   * Model does not support the requested modality.
+   */
+  STOP_DIVIDING_BY_FOUR_STATUS_UNSUPPORTED_MODALITY = -11,
+  /**
+   * Image width or height was zero.
+   */
+  STOP_DIVIDING_BY_FOUR_STATUS_INVALID_DIMENSIONS = -12,
+  /**
+   * Image header bytes were unrecognized, truncated, or malformed.
+   */
+  STOP_DIVIDING_BY_FOUR_STATUS_INVALID_IMAGE = -13,
+  /**
+   * Image detail value was not recognized.
+   */
+  STOP_DIVIDING_BY_FOUR_STATUS_INVALID_DETAIL = -14,
 };
 #ifndef __cplusplus
 #if __STDC_VERSION__ >= 202311L
 typedef enum StopDividingByFourStatus StopDividingByFourStatus;
 #else
 typedef int32_t StopDividingByFourStatus;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+/**
+ * Image detail mode for C ABI image token counting.
+ */
+enum StopDividingByFourImageDetail
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint8_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+  STOP_DIVIDING_BY_FOUR_IMAGE_DETAIL_AUTO = 0,
+  STOP_DIVIDING_BY_FOUR_IMAGE_DETAIL_LOW = 1,
+  STOP_DIVIDING_BY_FOUR_IMAGE_DETAIL_HIGH = 2,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum StopDividingByFourImageDetail StopDividingByFourImageDetail;
+#else
+typedef uint8_t StopDividingByFourImageDetail;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
@@ -70,12 +114,13 @@ extern "C" {
 const char *stopdividingbyfour_status_message(StopDividingByFourStatus status);
 
 /**
- * Number of compiled-in tokenizers. Valid tokenizer indices are `0..stopdividingbyfour_tokenizer_count()`.
+ * Number of compiled-in text tokenizers. Valid tokenizer indices are
+ * `0..stopdividingbyfour_tokenizer_count()`.
  */
 size_t stopdividingbyfour_tokenizer_count(void);
 
 /**
- * Looks up a tokenizer by its UTF-8 registry name and writes its index to `out_index`.
+ * Looks up a text tokenizer by its UTF-8 registry name and writes its index to `out_index`.
  *
  * # Safety
  *
@@ -87,7 +132,7 @@ StopDividingByFourStatus stopdividingbyfour_tokenizer_find(const uint8_t *name,
                                                            size_t *out_index);
 
 /**
- * Writes a static UTF-8 slice `(out_ptr, out_len)` for the tokenizer name at `index`.
+ * Writes a static UTF-8 slice `(out_ptr, out_len)` for the text tokenizer name at `index`.
  *
  * The returned bytes are not NUL-terminated and must not be freed.
  *
@@ -118,6 +163,125 @@ StopDividingByFourStatus stopdividingbyfour_tokenizer_family(size_t index,
  * `index`. Returns `false` if `index` is out of range or `exact` is not compiled in.
  */
 bool stopdividingbyfour_tokenizer_supports_exact(size_t index);
+
+/**
+ * Number of compiled-in image specs. Valid indices are `0..stopdividingbyfour_image_spec_count()`.
+ */
+size_t stopdividingbyfour_image_spec_count(void);
+
+/**
+ * Looks up an image spec by registry name and writes its index to `out_index`.
+ *
+ * # Safety
+ *
+ * - `name` must be valid for `name_len` bytes when `name_len > 0`.
+ * - `out_index` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_image_spec_find(const uint8_t *name,
+                                                            size_t name_len,
+                                                            size_t *out_index);
+
+/**
+ * Resolves an image spec index for a provider model ID.
+ *
+ * # Safety
+ *
+ * - `model` must be valid for `model_len` bytes when `model_len > 0`.
+ * - `out_index` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_image_spec_find_for_model(const uint8_t *model,
+                                                                      size_t model_len,
+                                                                      size_t *out_index);
+
+/**
+ * Writes a static UTF-8 slice `(out_ptr, out_len)` for the image spec name at `index`.
+ *
+ * # Safety
+ *
+ * `out_ptr` and `out_len` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_image_spec_name(size_t index,
+                                                            const uint8_t **out_ptr,
+                                                            size_t *out_len);
+
+/**
+ * Counts tokens for an image of `(width, height, detail)` using the image spec at `spec_index`.
+ *
+ * # Safety
+ *
+ * `out_tokens` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_image_count(size_t spec_index,
+                                                        uint32_t width,
+                                                        uint32_t height,
+                                                        StopDividingByFourImageDetail detail,
+                                                        size_t *out_tokens);
+
+/**
+ * Number of compiled-in audio specs. Valid indices are `0..stopdividingbyfour_audio_spec_count()`.
+ */
+size_t stopdividingbyfour_audio_spec_count(void);
+
+/**
+ * Looks up an audio spec by registry name and writes its index to `out_index`.
+ *
+ * # Safety
+ *
+ * - `name` must be valid for `name_len` bytes when `name_len > 0`.
+ * - `out_index` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_audio_spec_find(const uint8_t *name,
+                                                            size_t name_len,
+                                                            size_t *out_index);
+
+/**
+ * Resolves an audio spec index for a provider model ID.
+ *
+ * # Safety
+ *
+ * - `model` must be valid for `model_len` bytes when `model_len > 0`.
+ * - `out_index` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_audio_spec_find_for_model(const uint8_t *model,
+                                                                      size_t model_len,
+                                                                      size_t *out_index);
+
+/**
+ * Writes a static UTF-8 slice `(out_ptr, out_len)` for the audio spec name at `index`.
+ *
+ * # Safety
+ *
+ * `out_ptr` and `out_len` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_audio_spec_name(size_t index,
+                                                            const uint8_t **out_ptr,
+                                                            size_t *out_len);
+
+/**
+ * Counts tokens for audio of `duration_ms` milliseconds using the audio spec at `spec_index`.
+ *
+ * # Safety
+ *
+ * `out_tokens` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_audio_count(size_t spec_index,
+                                                        uint64_t duration_ms,
+                                                        size_t *out_tokens);
+
+#if defined(STOPDIVIDINGBYFOUR_SNIFF)
+/**
+ * Sniffs `(width, height)` from PNG, JPEG, WebP, or GIF header bytes.
+ *
+ * # Safety
+ *
+ * - `bytes` must be valid for `bytes_len` bytes when `bytes_len > 0`.
+ * - `out_width` and `out_height` must be non-null and writable.
+ */
+StopDividingByFourStatus stopdividingbyfour_image_dimensions(const uint8_t *bytes,
+                                                             size_t bytes_len,
+                                                             uint32_t *out_width,
+                                                             uint32_t *out_height);
+#endif
 
 #if defined(STOPDIVIDINGBYFOUR_ESTIMATE)
 /**

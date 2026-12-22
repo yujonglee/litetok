@@ -1,0 +1,10 @@
+reference = "https://ai.google.dev/gemini-api/docs/image-understanding#technical-details-image"
+note = "Gemini vision pricing: 258 tokens if <= 384x384, otherwise 768x768 tiles at 258 tokens each."
+prefixes = ["gemini-2.0-", "gemini-2.5-", "gemini-3-"]
+
+[formula]
+type = "gemini_tile"
+small_threshold = 384
+small_tokens = 258
+tile_size = 768
+tile_tokens = 258

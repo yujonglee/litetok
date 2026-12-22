@@ -9,6 +9,7 @@ description = "Internal registry of tokenizer identities, pinned sources and tra
 include = [
     "src/**",
     "families/*/*.toml",
+    "media/*/*.toml",
     "tokenizers/generated/**",
     "tokenizers/*/tokenizer.toml",
     "tokenizers/*/generated/**",

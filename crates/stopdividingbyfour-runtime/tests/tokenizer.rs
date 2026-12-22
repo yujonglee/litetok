@@ -1,12 +1,12 @@
 #[cfg(any(feature = "estimate", feature = "exact"))]
 use rstest::{fixture, rstest};
 #[cfg(any(feature = "estimate", feature = "exact"))]
-use stopdividingbyfour_runtime::{Framing, Message, Messages, TokenCounter, Tokenizer};
+use stopdividingbyfour_runtime::{Framing, Message, Messages, TextTokenizer, TokenCounter};
 
 #[cfg(any(feature = "estimate", feature = "exact"))]
 #[fixture]
-fn all_tokenizers() -> Vec<Tokenizer> {
-    Tokenizer::all().collect()
+fn all_tokenizers() -> Vec<TextTokenizer> {
+    TextTokenizer::all().collect()
 }
 
 #[cfg(any(feature = "estimate", feature = "exact"))]
@@ -33,44 +33,44 @@ mod estimate {
     use super::*;
 
     #[rstest]
-    fn lookup(all_tokenizers: Vec<Tokenizer>) {
+    fn lookup(all_tokenizers: Vec<TextTokenizer>) {
         let names: Vec<_> = all_tokenizers.iter().map(|t| t.name()).collect();
         assert!(names.windows(2).all(|w| w[0] < w[1]));
         for (index, t) in all_tokenizers.iter().copied().enumerate() {
-            assert_eq!(Tokenizer::by_index(index), Some(t));
-            assert_eq!(Tokenizer::index_of(t.name()), Some(index));
-            assert_eq!(Tokenizer::from_id(t.id()), Ok(t));
+            assert_eq!(TextTokenizer::by_index(index), Some(t));
+            assert_eq!(TextTokenizer::index_of(t.name()), Some(index));
+            assert_eq!(TextTokenizer::from_id(t.id()), Ok(t));
             assert_eq!(TokenizerId::new(t.name()), Some(t.id()));
-            assert_eq!(Tokenizer::from_name(t.name()), Ok(t));
-            assert_eq!(t.name().parse::<Tokenizer>(), Ok(t));
+            assert_eq!(TextTokenizer::from_name(t.name()), Ok(t));
+            assert_eq!(t.name().parse::<TextTokenizer>(), Ok(t));
         }
-        assert_eq!(Tokenizer::by_index(all_tokenizers.len()), None);
-        assert_eq!(Tokenizer::index_of("o200k"), None);
-        let err = Tokenizer::from_name("o200k").unwrap_err();
+        assert_eq!(TextTokenizer::by_index(all_tokenizers.len()), None);
+        assert_eq!(TextTokenizer::index_of("o200k"), None);
+        let err = TextTokenizer::from_name("o200k").unwrap_err();
         assert_eq!(err.name(), "o200k");
         // A build without `all-tokenizers` has only the tokenizers its features name.
         if cfg!(any(feature = "all-tokenizers", feature = "o200k_base")) {
             assert_eq!(
-                Tokenizer::from_name("o200k_base").unwrap().family(),
+                TextTokenizer::from_name("o200k_base").unwrap().family(),
                 TokenizerFamily::Bpe
             );
             assert!(err.to_string().contains("o200k_base"));
         }
         assert_eq!(
-            Tokenizer::from_name("cl100k_base").is_ok(),
+            TextTokenizer::from_name("cl100k_base").is_ok(),
             cfg!(any(feature = "all-tokenizers", feature = "cl100k_base"))
         );
     }
 
     #[rstest]
-    fn empty_is_zero(all_tokenizers: Vec<Tokenizer>) {
+    fn empty_is_zero(all_tokenizers: Vec<TextTokenizer>) {
         for t in all_tokenizers {
             assert_eq!(t.count_estimate(""), 0);
         }
     }
 
     #[rstest]
-    fn append_and_branch_match_full_rescan(all_tokenizers: Vec<Tokenizer>) {
+    fn append_and_branch_match_full_rescan(all_tokenizers: Vec<TextTokenizer>) {
         let text = "123456789012AbcdefghijkLLL  \n。你好🐾한글Привет!!";
         for t in all_tokenizers {
             let mut prefix = t.prefix();
@@ -98,7 +98,7 @@ mod estimate {
 
     #[rstest]
     fn counts_every_text_and_the_overhead(
-        all_tokenizers: Vec<Tokenizer>,
+        all_tokenizers: Vec<TextTokenizer>,
         sample_messages: [Message<'static>; 2],
     ) {
         for t in all_tokenizers {
@@ -138,7 +138,7 @@ mod estimate {
 
     #[rstest]
     fn scripts_are_positive(
-        all_tokenizers: Vec<Tokenizer>,
+        all_tokenizers: Vec<TextTokenizer>,
         #[values("hello world", "你好世界", "안녕하세요", "Привет")] text: &str,
     ) {
         for t in all_tokenizers {
@@ -147,7 +147,7 @@ mod estimate {
     }
 
     #[rstest]
-    fn token_counter_works_with_tokenizer_and_custom_stub(all_tokenizers: Vec<Tokenizer>) {
+    fn token_counter_works_with_tokenizer_and_custom_stub(all_tokenizers: Vec<TextTokenizer>) {
         fn count_with<C: TokenCounter>(
             counter: &C,
             text: &str,
@@ -201,7 +201,7 @@ mod exact {
 
     #[rstest]
     fn counts_every_text_and_the_overhead(sample_messages: [Message<'static>; 2]) {
-        for t in Tokenizer::all().filter(|t| t.supports_exact()) {
+        for t in TextTokenizer::all().filter(|t| t.supports_exact()) {
             let one = |text: &str| t.count_exact(text).unwrap();
             // Texts are counted apart: joined, "Hello" and ", world!" would still be 4 here,
             // but "wor" + "ld" is not "world".
@@ -243,7 +243,7 @@ mod exact {
     #[case::o200k("o200k_base", [13225, 11, 2375, 0])]
     fn encodes_known_ids(#[case] name: &str, #[case] ids: [u32; 4]) {
         // Training tests a staged registry that may leave a tokenizer out.
-        let Ok(t) = Tokenizer::from_name(name) else {
+        let Ok(t) = TextTokenizer::from_name(name) else {
             return;
         };
         assert!(t.supports_exact());
@@ -256,13 +256,13 @@ mod exact {
 
     #[rstest]
     fn unsupported_is_an_error() {
-        for t in Tokenizer::all().filter(|t| !t.supports_exact()) {
+        for t in TextTokenizer::all().filter(|t| !t.supports_exact()) {
             let err = t.encode("hello").unwrap_err();
             assert_eq!(err.name(), t.name());
             assert_eq!(t.count_exact("hello"), Err(err.clone()));
             assert_eq!(t.exact().count("hello"), Err(err));
         }
-        for t in Tokenizer::all().filter(|t| t.supports_exact()) {
+        for t in TextTokenizer::all().filter(|t| t.supports_exact()) {
             assert_eq!(
                 t.exact().count("Hello, world!"),
                 t.count_exact("Hello, world!")
@@ -273,8 +273,8 @@ mod exact {
     #[rstest]
     fn custom_assignment_preserves_resolved_exact_vocabulary() {
         let (Ok(cl100k), Ok(_o200k)) = (
-            Tokenizer::from_name("cl100k_base"),
-            Tokenizer::from_name("o200k_base"),
+            TextTokenizer::from_name("cl100k_base"),
+            TextTokenizer::from_name("o200k_base"),
         ) else {
             return;
         };
@@ -304,7 +304,7 @@ mod exact {
             }
         }
 
-        let swapped = Tokenizer::from_model_with(
+        let swapped = TextTokenizer::from_model_with(
             "cl100k-with-o200k-weights",
             &CustomResolver,
             &CustomAssignment,
@@ -325,7 +325,7 @@ mod exact {
         );
 
         let custom =
-            Tokenizer::from_model_with("custom-uncompiled", &CustomResolver, &CustomAssignment);
+            TextTokenizer::from_model_with("custom-uncompiled", &CustomResolver, &CustomAssignment);
         #[cfg(feature = "estimate")]
         {
             let custom = custom.unwrap();

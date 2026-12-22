@@ -1,0 +1,11 @@
+reference = "https://platform.openai.com/docs/guides/audio"
+note = "OpenAI audio input: 10 tokens/second (1 token per 100 ms)."
+models = ["gpt-4o-audio-preview", "gpt-4o-mini-audio-preview", "gpt-realtime"]
+prefixes = ["gpt-4o-audio-", "gpt-4o-mini-audio-", "gpt-4o-realtime-", "gpt-realtime-"]
+
+[formula]
+type = "linear_rate"
+tokens_num = 1
+tokens_den_ms = 100
+min_tokens = 1
+overhead = 0

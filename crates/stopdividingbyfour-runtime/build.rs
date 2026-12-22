@@ -14,7 +14,10 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use stopdividingbyfour_core::FEATURE_NAMES;
-use stopdividingbyfour_registry::{ModelCatalog, ModelResolver, Registry, Source};
+use stopdividingbyfour_registry::{
+    AudioCatalog, AudioFormula, ImageCatalog, ImageFormula, ModelCatalog, ModelResolver, Registry,
+    Source,
+};
 use toml::{Table, Value};
 
 /// `STOPDIVIDINGBYFOUR_*` overrides for the build.
@@ -87,7 +90,7 @@ fn generate(target: &Path, options: &Options) {
         );
         if !options.estimate {
             if request.is_none() {
-                specs.push(format!("crate::Tokenizer {{ {identity}{exact} }}"));
+                specs.push(format!("crate::TextTokenizer {{ {identity}{exact} }}"));
             }
             continue;
         }
@@ -137,7 +140,7 @@ fn generate(target: &Path, options: &Options) {
         )
         .unwrap();
         specs.push(format!(
-            "crate::Tokenizer {{ {identity}, model: &SPEC{i}{exact} }}"
+            "crate::TextTokenizer {{ {identity}, model: &SPEC{i}{exact} }}"
         ));
     }
     if options.estimate {
@@ -153,7 +156,7 @@ fn generate(target: &Path, options: &Options) {
     }
     writeln!(
         out,
-        "pub static TOKENIZERS: [crate::Tokenizer; {}] = [{}];",
+        "pub static TOKENIZERS: [crate::TextTokenizer; {}] = [{}];",
         specs.len(),
         specs.join(", ")
     )
@@ -198,7 +201,169 @@ fn generate(target: &Path, options: &Options) {
         prefixes.join(", ")
     )
     .unwrap();
+
+    // Image specs & model rules
+    let image_dir = ImageCatalog::bundled_dir();
+    emit_dir_reruns(image_dir);
+    let image_catalog =
+        ImageCatalog::read(image_dir).unwrap_or_else(|e| panic!("{}: {e}", image_dir.display()));
+    let image_specs: Vec<String> = image_catalog
+        .entries()
+        .map(|entry| {
+            format!(
+                "crate::ImageSpec {{ id: crate::ImageSpecId::new({:?}).unwrap(), formula: {} }}",
+                entry.id().as_str(),
+                format_image_formula(entry.formula)
+            )
+        })
+        .collect();
+    let image_models: Vec<String> = image_catalog
+        .models()
+        .map(|(model, id)| format!("({model:?}, {:?})", id.as_str()))
+        .collect();
+    let image_prefixes: Vec<String> = image_catalog
+        .prefixes()
+        .map(|(prefix, id)| format!("({prefix:?}, {:?})", id.as_str()))
+        .collect();
+    writeln!(
+        out,
+        "pub static IMAGE_SPECS: [crate::ImageSpec<'static>; {}] = [{}];",
+        image_specs.len(),
+        image_specs.join(", ")
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "pub static IMAGE_MODELS: [(&str, &str); {}] = [{}];",
+        image_models.len(),
+        image_models.join(", ")
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "pub static IMAGE_PREFIXES: [(&str, &str); {}] = [{}];",
+        image_prefixes.len(),
+        image_prefixes.join(", ")
+    )
+    .unwrap();
+
+    // Audio specs & model rules
+    let audio_dir = AudioCatalog::bundled_dir();
+    emit_dir_reruns(audio_dir);
+    let audio_catalog =
+        AudioCatalog::read(audio_dir).unwrap_or_else(|e| panic!("{}: {e}", audio_dir.display()));
+    let audio_specs: Vec<String> = audio_catalog
+        .entries()
+        .map(|entry| {
+            format!(
+                "crate::AudioSpec {{ id: crate::AudioSpecId::new({:?}).unwrap(), formula: {} }}",
+                entry.id().as_str(),
+                format_audio_formula(entry.formula)
+            )
+        })
+        .collect();
+    let audio_models: Vec<String> = audio_catalog
+        .models()
+        .map(|(model, id)| format!("({model:?}, {:?})", id.as_str()))
+        .collect();
+    let audio_prefixes: Vec<String> = audio_catalog
+        .prefixes()
+        .map(|(prefix, id)| format!("({prefix:?}, {:?})", id.as_str()))
+        .collect();
+    writeln!(
+        out,
+        "pub static AUDIO_SPECS: [crate::AudioSpec<'static>; {}] = [{}];",
+        audio_specs.len(),
+        audio_specs.join(", ")
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "pub static AUDIO_MODELS: [(&str, &str); {}] = [{}];",
+        audio_models.len(),
+        audio_models.join(", ")
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "pub static AUDIO_PREFIXES: [(&str, &str); {}] = [{}];",
+        audio_prefixes.len(),
+        audio_prefixes.join(", ")
+    )
+    .unwrap();
+
     fs::write(target, out).unwrap();
+}
+
+fn emit_dir_reruns(dir: &Path) {
+    println!("cargo::rerun-if-changed={}", dir.display());
+    for entry in fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|ext| ext == "toml") {
+            println!("cargo::rerun-if-changed={}", path.display());
+        }
+    }
+}
+
+fn format_image_formula(formula: ImageFormula) -> String {
+    match formula {
+        ImageFormula::OpenAiTile {
+            low_tokens,
+            base_tokens,
+            tile_tokens,
+            max_dim,
+            short_side,
+            tile_size,
+        } => format!(
+            "crate::ImageFormula::OpenAiTile {{ low_tokens: {low_tokens}, base_tokens: {base_tokens}, tile_tokens: {tile_tokens}, max_dim: {max_dim}, short_side: {short_side}, tile_size: {tile_size} }}"
+        ),
+        ImageFormula::Patch {
+            patch_size,
+            max_patches,
+            multiplier_num,
+            multiplier_den,
+            overhead,
+            low_tokens,
+        } => format!(
+            "crate::ImageFormula::Patch {{ patch_size: {patch_size}, max_patches: {max_patches}, multiplier_num: {multiplier_num}, multiplier_den: {multiplier_den}, overhead: {overhead}, low_tokens: {low_tokens:?} }}"
+        ),
+        ImageFormula::Anthropic {
+            max_long_edge,
+            max_pixels,
+            divisor,
+        } => format!(
+            "crate::ImageFormula::Anthropic {{ max_long_edge: {max_long_edge}, max_pixels: {max_pixels}, divisor: {divisor} }}"
+        ),
+        ImageFormula::GeminiTile {
+            small_threshold,
+            small_tokens,
+            tile_size,
+            tile_tokens,
+        } => format!(
+            "crate::ImageFormula::GeminiTile {{ small_threshold: {small_threshold}, small_tokens: {small_tokens}, tile_size: {tile_size}, tile_tokens: {tile_tokens} }}"
+        ),
+        ImageFormula::Fixed { tokens } => format!("crate::ImageFormula::Fixed {{ tokens: {tokens} }}"),
+    }
+}
+
+fn format_audio_formula(formula: AudioFormula) -> String {
+    match formula {
+        AudioFormula::LinearRate {
+            tokens_num,
+            tokens_den_ms,
+            min_tokens,
+            overhead,
+        } => format!(
+            "crate::AudioFormula::LinearRate {{ tokens_num: {tokens_num}, tokens_den_ms: {tokens_den_ms}, min_tokens: {min_tokens}, overhead: {overhead} }}"
+        ),
+        AudioFormula::Chunked {
+            chunk_ms,
+            tokens_per_chunk,
+            overhead,
+        } => format!(
+            "crate::AudioFormula::Chunked {{ chunk_ms: {chunk_ms}, tokens_per_chunk: {tokens_per_chunk}, overhead: {overhead} }}"
+        ),
+    }
 }
 
 /// Typed access to a TOML table, with errors that name the file.

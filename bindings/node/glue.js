@@ -17,6 +17,10 @@ const FastBuffer =
 // What the module returns in place of a count.
 const TOO_LONG = -1
 const EMPTY = -2
+const INVALID_DIMENSIONS = -4
+const INVALID_DETAIL = -5
+const INVALID_IMAGE = -6
+const FORMATS = ['png', 'jpeg', 'webp', 'gif']
 
 function invalid(message) {
   return Object.assign(new Error(message), { code: 'InvalidArg' })
@@ -25,6 +29,15 @@ function invalid(message) {
 function string(value) {
   if (typeof value !== 'string') throw new TypeError('expected a string or a Uint8Array')
   return value
+}
+
+function parseDetailCode(detail) {
+  if (detail === undefined || detail === null) return 0
+  if (typeof detail !== 'string') throw invalid(`invalid image detail ${debug(String(detail))}; expected "auto", "low", or "high"`)
+  if (detail === 'auto') return 0
+  if (detail === 'low') return 1
+  if (detail === 'high') return 2
+  throw invalid(`invalid image detail ${debug(detail)}; expected "auto", "low", or "high"`)
 }
 
 // A name as Rust's `{:?}` prints it, so messages match the addon's. Rust also escapes
@@ -44,6 +57,9 @@ function checked(n) {
   if (n >= 0) return n
   if (n === TOO_LONG) throw invalid('text is longer than the estimator accepts')
   if (n === EMPTY) throw invalid('expected a nonempty user message')
+  if (n === INVALID_DIMENSIONS) throw invalid('image dimensions must be positive')
+  if (n === INVALID_DETAIL) throw invalid('invalid image detail; expected "auto", "low", or "high"')
+  if (n === INVALID_IMAGE) throw invalid('invalid or unsupported image header')
   return n
 }
 
@@ -74,13 +90,6 @@ const STATE = Symbol('state')
 
 // Owns the host-grown region of WASM linear memory: a 16-byte-aligned slot for the currently
 // active prefix checkpoint followed by the scratch text buffer.
-//
-// Invariants:
-// - Buffer views are refreshed in one place (`#refreshViews`) whenever linear memory grows, so
-//   `#stateView` and `#textView` always reference the live `wasm.memory.buffer`.
-// - Every `PrefixEstimate` is either active (`#activePrefix === prefix`, authoritative bytes in
-//   `#slot`) or inactive (authoritative bytes in `prefix[STATE]`). All ownership transitions go
-//   through `activate`, `evictActive`, `initPrefix`, and `snapshot`.
 class Arena {
   #wasm
   #encoder
@@ -98,7 +107,8 @@ class Arena {
     this.#wasm = wasm
     this.#encoder = encoder
     this.#stateSize = wasm.prefix_size()
-    this.#head = (this.#stateSize + 15) & ~15
+    // Reserve 16 extra bytes before textPtr for 2×u32 out-params (e.g. imageDimensions).
+    this.#head = ((this.#stateSize + 15) & ~15) + 16
   }
 
   #refreshViews() {
@@ -168,10 +178,6 @@ class Arena {
     this.#activePrefix = prefix
   }
 
-  // Writes `text` as UTF-8 into the scratch buffer at `#textPtr` and returns its byte length.
-  // Short BMP strings encode directly in JS; longer strings write in place via `Buffer.utf8Write`
-  // (when available) or `TextEncoder.encodeInto` up to `ENCODE_INTO_MAX`, and very long strings
-  // measure/encode first to reserve only their exact length.
   writeText(text) {
     if (typeof text === 'string') {
       const n = text.length
@@ -221,6 +227,25 @@ class Arena {
     return checked(this.#wasm.estimate_single_user(modelIndex, this.#textPtr, len))
   }
 
+  resolveModel(fn, model) {
+    const len = this.writeText(string(model))
+    return fn(this.#textPtr, len)
+  }
+
+  imageDimensions(bytes) {
+    if (!(bytes instanceof Uint8Array)) throw new TypeError('expected a Uint8Array')
+    const len = this.writeText(bytes)
+    this.#ensureSlot()
+    const outPtr = this.#textPtr - 16
+    const code = checked(this.#wasm.image_dimensions(this.#textPtr, len, outPtr, outPtr + 4))
+    const view = new DataView(this.#wasm.memory.buffer)
+    return {
+      width: view.getUint32(outPtr, true),
+      height: view.getUint32(outPtr + 4, true),
+      format: FORMATS[code],
+    }
+  }
+
   appendPrefix(prefix, suffix) {
     const len = this.writeText(suffix)
     this.activate(prefix)
@@ -232,8 +257,6 @@ class Arena {
     return this.#wasm.prefix_estimate(this.#slot)
   }
 
-  // The lines `write(ptr, cap)` leaves in the text buffer. It returns their length, which is
-  // more than `cap` when they did not fit.
   readLines(write, decoder) {
     this.reserve(1024)
     let len = write(this.#textPtr, this.#size - this.#head)
@@ -256,13 +279,14 @@ export function create(instance) {
   const nameIndex = new Map(names.map((name, i) => [name, i]))
   const models = arena.readLines(wasm.request_models, decoder)
   const modelIndex = new Map(models.map((model, i) => [model, i]))
+  const imgSpecs = arena.readLines(wasm.image_specs, decoder)
+  const imgSpecIndex = new Map(imgSpecs.map((name, i) => [name, i]))
+  const audSpecs = arena.readLines(wasm.audio_specs, decoder)
+  const audSpecIndex = new Map(audSpecs.map((name, i) => [name, i]))
 
-  // A checkpoint lives in JavaScript as its bytes, so it is garbage collected like any object.
-  // The most recently used checkpoint stays live in the arena's slot to avoid redundant copies
-  // across back-to-back `append` and `estimate` calls.
   class PrefixEstimate {
     constructor(given, state) {
-      if (given !== key) throw new TypeError('use Tokenizer.prefix()')
+      if (given !== key) throw new TypeError('use TextTokenizer.prefix()')
       this[STATE] = state
     }
 
@@ -279,10 +303,11 @@ export function create(instance) {
     }
   }
 
-  class Tokenizer {
+  class TextTokenizer {
     #index
 
     constructor(name) {
+      if (name === key) return
       const index = nameIndex.get(string(name))
       if (index === undefined) {
         throw invalid(`unknown tokenizer ${debug(name)}; supported: ${names.join(', ')}`)
@@ -290,8 +315,20 @@ export function create(instance) {
       this.#index = index
     }
 
+    static #fromIndex(index) {
+      const tok = new TextTokenizer(key)
+      tok.#index = index
+      return tok
+    }
+
     static fromName(name) {
-      return new Tokenizer(name)
+      return new TextTokenizer(name)
+    }
+
+    static fromModel(model) {
+      const index = arena.resolveModel(wasm.text_tokenizer_for_model, model)
+      if (index < 0) throw invalid(`unknown model ${debug(model)}`)
+      return TextTokenizer.#fromIndex(index)
     }
 
     get name() {
@@ -303,7 +340,7 @@ export function create(instance) {
     }
 
     toString() {
-      return `Tokenizer(${JSON.stringify(this.name)})`
+      return `TextTokenizer(${JSON.stringify(this.name)})`
     }
 
     countEstimate(text) {
@@ -317,14 +354,165 @@ export function create(instance) {
     }
   }
 
+  class ImageCounter {
+    #index
+
+    constructor(name) {
+      if (name === key) return
+      const index = imgSpecIndex.get(string(name))
+      if (index === undefined) {
+        throw invalid(`unknown image spec ${debug(name)}; supported: ${imgSpecs.join(', ')}`)
+      }
+      this.#index = index
+    }
+
+    static #fromIndex(index) {
+      const counter = new ImageCounter(key)
+      counter.#index = index
+      return counter
+    }
+
+    static fromName(name) {
+      return new ImageCounter(name)
+    }
+
+    static fromModel(model) {
+      const index = arena.resolveModel(wasm.image_spec_for_model, model)
+      if (index < 0) throw invalid(`model ${debug(model)} does not support image token counting`)
+      return ImageCounter.#fromIndex(index)
+    }
+
+    get name() {
+      return imgSpecs[this.#index]
+    }
+
+    count(width, height, detail) {
+      const code = parseDetailCode(detail)
+      return checked(wasm.count_image(this.#index, width >>> 0, height >>> 0, code))
+    }
+
+    countBytes(bytes, detail) {
+      const dims = arena.imageDimensions(bytes)
+      return this.count(dims.width, dims.height, detail)
+    }
+  }
+
+  class AudioCounter {
+    #index
+
+    constructor(name) {
+      if (name === key) return
+      const index = audSpecIndex.get(string(name))
+      if (index === undefined) {
+        throw invalid(`unknown audio spec ${debug(name)}; supported: ${audSpecs.join(', ')}`)
+      }
+      this.#index = index
+    }
+
+    static #fromIndex(index) {
+      const counter = new AudioCounter(key)
+      counter.#index = index
+      return counter
+    }
+
+    static fromName(name) {
+      return new AudioCounter(name)
+    }
+
+    static fromModel(model) {
+      const index = arena.resolveModel(wasm.audio_spec_for_model, model)
+      if (index < 0) throw invalid(`model ${debug(model)} does not support audio token counting`)
+      return AudioCounter.#fromIndex(index)
+    }
+
+    get name() {
+      return audSpecs[this.#index]
+    }
+
+    count(durationMs) {
+      if (!Number.isFinite(durationMs) || durationMs < 0) {
+        throw invalid('durationMs must be a non-negative finite integer')
+      }
+      return wasm.count_audio(this.#index, BigInt(Math.trunc(durationMs)))
+    }
+  }
+
+  class Model {
+    #id
+    #text
+    #image
+    #audio
+
+    constructor(id) {
+      const modelId = string(id)
+      const textIdx = arena.resolveModel(wasm.text_tokenizer_for_model, modelId)
+      const imageIdx = arena.resolveModel(wasm.image_spec_for_model, modelId)
+      const audioIdx = arena.resolveModel(wasm.audio_spec_for_model, modelId)
+      if (textIdx < 0 && imageIdx < 0 && audioIdx < 0) {
+        throw invalid(`unknown model ${debug(modelId)}`)
+      }
+      this.#id = modelId
+      this.#text = textIdx >= 0 ? TextTokenizer.fromName(names[textIdx]) : null
+      this.#image = imageIdx >= 0 ? ImageCounter.fromName(imgSpecs[imageIdx]) : null
+      this.#audio = audioIdx >= 0 ? AudioCounter.fromName(audSpecs[audioIdx]) : null
+    }
+
+    static fromId(id) {
+      return new Model(id)
+    }
+
+    get id() {
+      return this.#id
+    }
+
+    get text() {
+      return this.#text
+    }
+
+    get image() {
+      return this.#image
+    }
+
+    get audio() {
+      return this.#audio
+    }
+
+    countImage(width, height, detail) {
+      if (this.#image === null) {
+        throw invalid(`model ${debug(this.#id)} does not support image token counting`)
+      }
+      return this.#image.count(width, height, detail)
+    }
+
+    countImageBytes(bytes, detail) {
+      if (this.#image === null) {
+        throw invalid(`model ${debug(this.#id)} does not support image token counting`)
+      }
+      return this.#image.countBytes(bytes, detail)
+    }
+
+    countAudio(durationMs) {
+      if (this.#audio === null) {
+        throw invalid(`model ${debug(this.#id)} does not support audio token counting`)
+      }
+      return this.#audio.count(durationMs)
+    }
+  }
+
   return {
+    AudioCounter,
+    ImageCounter,
+    Model,
     PrefixEstimate,
-    Tokenizer,
+    TextTokenizer,
+    audioSpecs: () => [...audSpecs],
     estimateSingleUser(model, text) {
       const index = modelIndex.get(string(model))
       if (index === undefined) throw invalid(`unknown single-user-message model ${debug(model)}`)
       return arena.estimateSingleUser(index, text)
     },
+    imageDimensions: (bytes) => arena.imageDimensions(bytes),
+    imageSpecs: () => [...imgSpecs],
     requestModels: () => [...models],
     tokenizers: () => [...names],
   }

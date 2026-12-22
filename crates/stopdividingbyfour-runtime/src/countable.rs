@@ -1,8 +1,11 @@
-//! What `Tokenizer::count_estimate` and `Tokenizer::count_exact` accept.
+//! What `TextTokenizer::count_estimate`, `TextTokenizer::count_exact`, `Model::count_estimate`,
+//! and `Model::count_exact` accept.
 
 use alloc::{string::String, vec::Vec};
 #[cfg(feature = "estimate")]
 use core::convert::Infallible;
+
+use stopdividingbyfour_core::{AudioInput, ImageInput};
 
 /// Something that counts tokens in any [`Countable`] input, abstracting over estimated counts,
 /// exact tokenization, or caller-supplied test doubles.
@@ -24,7 +27,7 @@ impl<T: TokenCounter + ?Sized> TokenCounter for &T {
 }
 
 #[cfg(feature = "estimate")]
-impl TokenCounter for crate::Tokenizer {
+impl TokenCounter for crate::TextTokenizer {
     type Error = Infallible;
 
     #[inline]
@@ -33,11 +36,11 @@ impl TokenCounter for crate::Tokenizer {
     }
 }
 
-/// Wraps a [`Tokenizer`](crate::Tokenizer) so [`TokenCounter::count`] uses exact encoding
-/// ([`Tokenizer::count_exact`](crate::Tokenizer::count_exact)).
+/// Wraps a [`TextTokenizer`](crate::TextTokenizer) so [`TokenCounter::count`] uses exact encoding
+/// ([`TextTokenizer::count_exact`](crate::TextTokenizer::count_exact)).
 #[cfg(feature = "exact")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Exact(pub crate::Tokenizer);
+pub struct Exact(pub crate::TextTokenizer);
 
 #[cfg(feature = "exact")]
 impl TokenCounter for Exact {
@@ -49,18 +52,24 @@ impl TokenCounter for Exact {
     }
 }
 
-/// Something whose tokens can be counted: one or more texts, plus a fixed number of tokens that
-/// no text accounts for.
+/// Something whose tokens can be counted: texts, optional images and audio clips, plus a fixed
+/// number of framing overhead tokens.
 ///
-/// Each text is counted on its own and the counts are added. That differs from counting the
-/// texts joined together, because a tokenizer can merge across the join.
-///
-/// Implement it on a request type to count the request in one call, without building a list.
+/// Each text is counted on its own and the counts are added. Implement it on a request type to
+/// count a whole multimodal request in one call without allocating an intermediate list.
 pub trait Countable {
-    /// Calls `each` with every text to count.
+    /// Calls `each` with every text part to count.
     fn texts(&self, each: &mut dyn FnMut(&str));
 
-    /// Tokens added on top of the texts, such as chat message framing.
+    /// Calls `each` with every image part to count. Defaults to no images.
+    #[inline]
+    fn images(&self, _each: &mut dyn FnMut(ImageInput)) {}
+
+    /// Calls `each` with every audio part to count. Defaults to no audio.
+    #[inline]
+    fn audio(&self, _each: &mut dyn FnMut(AudioInput)) {}
+
+    /// Tokens added on top of the parts, such as chat message framing.
     #[inline]
     fn overhead(&self) -> usize {
         0
@@ -81,10 +90,74 @@ impl Countable for String {
     }
 }
 
+impl Countable for ImageInput {
+    #[inline]
+    fn texts(&self, _each: &mut dyn FnMut(&str)) {}
+
+    #[inline]
+    fn images(&self, each: &mut dyn FnMut(ImageInput)) {
+        each(*self)
+    }
+}
+
+impl Countable for AudioInput {
+    #[inline]
+    fn texts(&self, _each: &mut dyn FnMut(&str)) {}
+
+    #[inline]
+    fn audio(&self, each: &mut dyn FnMut(AudioInput)) {
+        each(*self)
+    }
+}
+
+/// One multimodal content part: text, image, or audio.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ContentPart<'a> {
+    /// A plain text segment.
+    Text(&'a str),
+    /// An image described by its scalar dimensions and detail level.
+    Image(ImageInput),
+    /// An audio clip described by its duration.
+    Audio(AudioInput),
+}
+
+impl Countable for ContentPart<'_> {
+    #[inline]
+    fn texts(&self, each: &mut dyn FnMut(&str)) {
+        if let Self::Text(text) = *self {
+            each(text);
+        }
+    }
+
+    #[inline]
+    fn images(&self, each: &mut dyn FnMut(ImageInput)) {
+        if let Self::Image(image) = *self {
+            each(image);
+        }
+    }
+
+    #[inline]
+    fn audio(&self, each: &mut dyn FnMut(AudioInput)) {
+        if let Self::Audio(audio) = *self {
+            each(audio);
+        }
+    }
+}
+
 impl<T: Countable + ?Sized> Countable for &T {
     #[inline]
     fn texts(&self, each: &mut dyn FnMut(&str)) {
         (**self).texts(each)
+    }
+
+    #[inline]
+    fn images(&self, each: &mut dyn FnMut(ImageInput)) {
+        (**self).images(each)
+    }
+
+    #[inline]
+    fn audio(&self, each: &mut dyn FnMut(AudioInput)) {
+        (**self).audio(each)
     }
 
     #[inline]
@@ -100,6 +173,16 @@ impl<T: Countable> Countable for [T] {
     }
 
     #[inline]
+    fn images(&self, each: &mut dyn FnMut(ImageInput)) {
+        self.iter().for_each(|item| item.images(each))
+    }
+
+    #[inline]
+    fn audio(&self, each: &mut dyn FnMut(AudioInput)) {
+        self.iter().for_each(|item| item.audio(each))
+    }
+
+    #[inline]
     fn overhead(&self) -> usize {
         self.iter().map(Countable::overhead).sum()
     }
@@ -112,6 +195,16 @@ impl<T: Countable, const N: usize> Countable for [T; N] {
     }
 
     #[inline]
+    fn images(&self, each: &mut dyn FnMut(ImageInput)) {
+        self.as_slice().images(each)
+    }
+
+    #[inline]
+    fn audio(&self, each: &mut dyn FnMut(AudioInput)) {
+        self.as_slice().audio(each)
+    }
+
+    #[inline]
     fn overhead(&self) -> usize {
         self.as_slice().overhead()
     }
@@ -121,6 +214,16 @@ impl<T: Countable> Countable for Vec<T> {
     #[inline]
     fn texts(&self, each: &mut dyn FnMut(&str)) {
         self.as_slice().texts(each)
+    }
+
+    #[inline]
+    fn images(&self, each: &mut dyn FnMut(ImageInput)) {
+        self.as_slice().images(each)
+    }
+
+    #[inline]
+    fn audio(&self, each: &mut dyn FnMut(AudioInput)) {
+        self.as_slice().audio(each)
     }
 
     #[inline]

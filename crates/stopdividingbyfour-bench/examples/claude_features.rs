@@ -5,11 +5,11 @@ use std::{
     time::Instant,
 };
 
-use stopdividingbyfour::{features, Tokenizer, FEATURE_COUNT};
+use stopdividingbyfour::{features, TextTokenizer, FEATURE_COUNT};
 use stopdividingbyfour_bench::Result;
 
 fn main() -> Result<()> {
-    let proxy = Tokenizer::from_name("o200k_base")?;
+    let proxy = TextTokenizer::from_name("o200k_base")?;
     let texts: Vec<String> = io::stdin()
         .lock()
         .lines()

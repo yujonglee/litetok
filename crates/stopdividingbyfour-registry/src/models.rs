@@ -315,7 +315,7 @@ impl ModelCatalog {
     }
 }
 
-impl ModelResolver for ModelCatalog {
+impl ModelResolver<crate::Text> for ModelCatalog {
     fn exact(&self, model: &str) -> Option<TokenizerId<'_>> {
         self.models
             .get(model)

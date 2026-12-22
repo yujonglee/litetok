@@ -1,5 +1,5 @@
-//! Shared tokenizer identity. The `catalog` feature also reads pinned tokenizer sources and
-//! locates the trained weights shipped beside them.
+//! Shared modality and tokenizer identity. The `catalog` feature also reads pinned tokenizer
+//! sources, media formulas, and locates the trained weights shipped beside them.
 //!
 //! This crate is an implementation detail. For the public Rust API, add
 //! [`stopdividingbyfour`](https://docs.rs/stopdividingbyfour/) with `cargo add stopdividingbyfour`.
@@ -14,14 +14,18 @@ mod catalog;
 mod error;
 mod family;
 mod id;
+mod media;
 #[cfg(feature = "catalog")]
 mod models;
 
-pub use boundary::{EstimatorAssignment, ModelResolver};
+pub use boundary::{Audio, EstimatorAssignment, Image, ModalityTarget, ModelResolver, Text};
 #[cfg(feature = "catalog")]
 pub use catalog::{Entry, Registry, Source, GENERATED, GENERATED_DIR, MANIFEST};
 pub use error::{Error, Result};
 pub use family::TokenizerFamily;
-pub use id::{EstimatorId, ModelId, TokenizerId};
+pub use id::{AudioSpecId, EstimatorId, ImageSpecId, Modality, ModelId, TokenizerId};
+#[cfg(feature = "catalog")]
+pub use media::{AudioCatalog, AudioCatalogEntry, ImageCatalog, ImageCatalogEntry};
+pub use media::{AudioFormula, ImageFormula};
 #[cfg(feature = "catalog")]
 pub use models::{CatalogEntry, LabelSource, ModelCatalog};

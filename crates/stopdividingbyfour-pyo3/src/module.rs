@@ -1,12 +1,17 @@
 use pyo3::prelude::*;
 use pyo3::types::PyModule;
 
-use crate::functions::tokenizers;
+#[cfg(feature = "sniff")]
+use crate::functions::image_dimensions;
+use crate::functions::{audio_specs, image_specs, tokenizers};
 #[cfg(feature = "estimate")]
 use crate::functions::{estimate_single_user, request_models};
+#[cfg(feature = "sniff")]
+use crate::media::ImageDimensions;
+use crate::media::{AudioCounter, ImageCounter, Model, TokenBreakdown};
 #[cfg(feature = "estimate")]
 use crate::prefix::PrefixEstimate;
-use crate::tokenizer::Tokenizer;
+use crate::tokenizer::TextTokenizer;
 
 /// Adds every class and function compiled in to `m`, with classes reporting `m`'s name as their `__module__`.
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -18,8 +23,23 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
 /// `__module__`: the package users import them from, when `m` is a private module re-exported
 /// by Python code. The class objects are shared per process, so the last registration names them.
 pub fn register_as(m: &Bound<'_, PyModule>, module: &str) -> PyResult<()> {
-    m.add_class::<Tokenizer>()?;
-    m.getattr("Tokenizer")?.setattr("__module__", module)?;
+    m.add_class::<TextTokenizer>()?;
+    m.getattr("TextTokenizer")?.setattr("__module__", module)?;
+    m.add_class::<ImageCounter>()?;
+    m.getattr("ImageCounter")?.setattr("__module__", module)?;
+    m.add_class::<AudioCounter>()?;
+    m.getattr("AudioCounter")?.setattr("__module__", module)?;
+    m.add_class::<Model>()?;
+    m.getattr("Model")?.setattr("__module__", module)?;
+    m.add_class::<TokenBreakdown>()?;
+    m.getattr("TokenBreakdown")?.setattr("__module__", module)?;
+    #[cfg(feature = "sniff")]
+    {
+        m.add_class::<ImageDimensions>()?;
+        m.getattr("ImageDimensions")?
+            .setattr("__module__", module)?;
+        m.add_function(wrap_pyfunction!(image_dimensions, m)?)?;
+    }
     #[cfg(feature = "estimate")]
     {
         m.add_class::<PrefixEstimate>()?;
@@ -28,6 +48,8 @@ pub fn register_as(m: &Bound<'_, PyModule>, module: &str) -> PyResult<()> {
         m.add_function(wrap_pyfunction!(request_models, m)?)?;
     }
     m.add_function(wrap_pyfunction!(tokenizers, m)?)?;
+    m.add_function(wrap_pyfunction!(image_specs, m)?)?;
+    m.add_function(wrap_pyfunction!(audio_specs, m)?)?;
     Ok(())
 }
 

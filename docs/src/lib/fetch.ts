@@ -1,5 +1,5 @@
 import { mockFetch, type Handler } from '@stopdividingbyfour/notebook-core';
-import { estimateSingleUser, Tokenizer } from 'stopdividingbyfour/wasm';
+import { estimateSingleUser, TextTokenizer } from 'stopdividingbyfour/wasm';
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -45,7 +45,7 @@ function countTokens(endpoint: Endpoint): Handler {
   };
 }
 
-const o200k = new Tokenizer('o200k_base');
+const o200k = new TextTokenizer('o200k_base');
 
 // What cells import as `fetch` from 'notebook': the token counting endpoints of Claude and
 // OpenAI, answered with stopdividingbyfour's estimates in place of the providers' counts.
