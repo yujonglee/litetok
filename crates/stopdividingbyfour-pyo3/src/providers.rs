@@ -1,6 +1,6 @@
 use pyo3::prelude::*;
 use pyo3::types::{IntoPyDict, PyDict};
-use stopdividingbyfour_providers as providers;
+use stopdividingbyfour_providers::{self as providers, FieldCase};
 
 use crate::error::Result;
 
@@ -42,17 +42,20 @@ impl RequestEstimate {
     }
 }
 
-type Estimate = fn(&str) -> providers::Result<stopdividingbyfour_runtime::RequestEstimate>;
-
-fn estimate(body: &Bound<'_, PyAny>, estimate: Estimate) -> PyResult<RequestEstimate> {
-    let py = body.py();
+fn to_json(value: &Bound<'_, PyAny>) -> PyResult<String> {
+    let py = value.py();
     // `json` serializes only `dict`; `default=dict` lets it take any other `Mapping`.
     let options = [("default", py.get_type::<PyDict>())].into_py_dict(py)?;
-    let json = py
-        .import("json")?
-        .call_method("dumps", (body,), Some(&options))?
-        .extract::<String>()?;
-    let result: Result<_> = estimate(&json).map_err(Into::into);
+    py.import("json")?
+        .call_method("dumps", (value,), Some(&options))?
+        .extract()
+}
+
+fn estimate(
+    body: &Bound<'_, PyAny>,
+    estimate: impl FnOnce(&str) -> providers::Result<stopdividingbyfour_runtime::RequestEstimate>,
+) -> PyResult<RequestEstimate> {
+    let result: Result<_> = estimate(&to_json(body)?).map_err(Into::into);
     let result = result?;
     Ok(RequestEstimate {
         text: result.tokens.text,
@@ -61,6 +64,46 @@ fn estimate(body: &Bound<'_, PyAny>, estimate: Estimate) -> PyResult<RequestEsti
         overhead: result.tokens.overhead,
         calibrated: result.calibrated,
     })
+}
+
+/// The request estimates, with custom models added to the built-in ones.
+#[pyclass(frozen)]
+pub struct Estimator(providers::Estimator);
+
+#[pymethods]
+impl Estimator {
+    /// A custom model takes precedence over a built-in one with the same ID.
+    #[new]
+    #[pyo3(signature = (*, models=None))]
+    fn new(models: Option<&Bound<'_, PyAny>>) -> PyResult<Self> {
+        let Some(models) = models else {
+            return Ok(Self(providers::Estimator::default()));
+        };
+        let result: Result<_> =
+            providers::Estimator::from_json(&to_json(models)?, FieldCase::Snake)
+                .map_err(Into::into);
+        Ok(Self(result?))
+    }
+
+    /// Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`).
+    fn estimate_messages(&self, body: &Bound<'_, PyAny>) -> PyResult<RequestEstimate> {
+        estimate(body, |json| self.0.estimate_messages(json))
+    }
+
+    /// Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`).
+    fn estimate_chat_completions(&self, body: &Bound<'_, PyAny>) -> PyResult<RequestEstimate> {
+        estimate(body, |json| self.0.estimate_chat_completions(json))
+    }
+
+    /// Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`).
+    fn estimate_responses(&self, body: &Bound<'_, PyAny>) -> PyResult<RequestEstimate> {
+        estimate(body, |json| self.0.estimate_responses(json))
+    }
+
+    /// Estimated input tokens of one nonempty user message.
+    fn estimate_single_user(&self, model: &str, text: &str) -> Result<usize> {
+        Ok(self.0.estimate_single_user(model, text)?)
+    }
 }
 
 /// Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`).

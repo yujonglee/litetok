@@ -35,6 +35,6 @@ pub use module::{register, register_as, submodule};
 pub use prefix::PrefixEstimate;
 #[cfg(feature = "providers")]
 pub use providers::{
-    estimate_chat_completions, estimate_messages, estimate_responses, RequestEstimate,
+    estimate_chat_completions, estimate_messages, estimate_responses, Estimator, RequestEstimate,
 };
 pub use tokenizer::TextTokenizer;

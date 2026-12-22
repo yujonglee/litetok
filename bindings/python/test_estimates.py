@@ -17,6 +17,10 @@ REQUEST_CASES = json.loads(
     (REPO_ROOT / "crates/stopdividingbyfour-providers/tests/requests.json").read_text(encoding="utf-8")
 )
 
+CUSTOM_MODEL_CASES = json.loads(
+    (REPO_ROOT / "crates/stopdividingbyfour-providers/tests/custom-models.json").read_text(encoding="utf-8")
+)
+
 
 def make_png_header(width: int, height: int) -> bytes:
     return (
@@ -179,6 +183,39 @@ def test_shared_request_cases(case):
         assert str(raised.value) == case["error"]
     else:
         assert str(raised.value).startswith("invalid request body: ")
+
+
+@pytest.mark.parametrize("case", CUSTOM_MODEL_CASES, ids=lambda case: case["name"])
+def test_shared_custom_model_cases(case):
+    def run():
+        estimator = stopdividingbyfour.Estimator(models=case["models"])
+        return getattr(estimator, "estimate_" + case["api"])(case["body"])
+
+    if "estimate" in case:
+        actual = run()
+        assert {key: getattr(actual, key) for key in case["estimate"]} == case["estimate"]
+        return
+    with pytest.raises(ValueError) as raised:
+        run()
+    assert str(raised.value) == case["error"]
+
+
+def test_custom_models():
+    claude = "claude-sonnet-5-5"
+    model: stopdividingbyfour.CustomModel = {"id": "claude-next", "base": claude, "framing": {"reply": 106}}
+    estimator = stopdividingbyfour.Estimator(models=(MappingProxyType(model),))
+    expected = stopdividingbyfour.estimate_single_user(claude, "Hi")
+    assert estimator.estimate_single_user("claude-next", "Hi") == expected + 100
+    assert estimator.estimate_single_user(claude, "Hi") == expected
+    assert stopdividingbyfour.Estimator().estimate_single_user(claude, "Hi") == expected
+    with pytest.raises(ValueError, match="nonempty user message"):
+        estimator.estimate_single_user("claude-next", "")
+    with pytest.raises(ValueError):
+        stopdividingbyfour.estimate_single_user("claude-next", "Hi")
+    with pytest.raises(ValueError):
+        stopdividingbyfour.Estimator(models=[{**model, "framing": {"reply": float("nan")}}])
+    with pytest.raises(TypeError):
+        stopdividingbyfour.Estimator([model])
 
 
 @pytest.mark.parametrize("name", stopdividingbyfour.tokenizers())

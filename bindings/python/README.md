@@ -25,6 +25,36 @@ The model comes from the body. Content whose tokens cannot be known from the bod
 
 Use `stopdividingbyfour.request_models()` to list provider models. For a single nonempty Claude user message with default settings, call `stopdividingbyfour.estimate_single_user("claude-sonnet-5-5", "Summarize this paragraph.")`. The result includes message overhead.
 
+### Custom models
+
+To use a model that is not built in, or to correct one that is, make an estimator with your own values. The numbers here are made up:
+
+```python
+estimator = stopdividingbyfour.Estimator(
+    models=[{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"reply": 7, "tools": {"present": 310}}}]
+)
+estimator.estimate_messages({**body, "model": "claude-next"})
+```
+
+`base` is a model in `request_models()`. It supplies the text and image counts, and every `framing` value you leave out. Leave `base` out to correct a built-in model, such as `claude-mythos-5`. The estimator has the same estimate functions as the package, and its models do not affect anything outside it. `calibrated` is always `False` for a custom model. Each value is an integer from 0 to 65535:
+
+| Field | Tokens added |
+|---|---|
+| `per_message` | for every message |
+| `per_name` | for every message with a name |
+| `reply` | once per request |
+| `system` | once, when there is a system prompt |
+| `tools.present` | once, when the request has tools |
+| `tools.present_serial` | in place of `present`, when `tool_choice` is `auto` with parallel calls turned off |
+| `tools.choice_any`, `tools.choice_tool` | on top of `present`, when `tool_choice` is `any` or names a tool |
+| `tools.single_call` | for every message with one tool call |
+| `tools.parallel_turn`, `tools.parallel_call` | for every message with several tool calls, and for each of those calls |
+| `tools.per_input` | for every top-level input of a tool call |
+
+To measure a Claude model you have access to, send pairs of requests that differ in one thing to Anthropic's `/v1/messages/count_tokens`, and use the difference in `input_tokens`. For example, adding one tool gives `tools.present` plus the tokens of the tool itself, so subtract the `text` we estimate for it. A second one-word message gives `per_message` plus the tokens of the word. For `reply`, take `per_message` and the text from the total of a request with one message.
+
+## Growing conversations
+
 For a growing conversation, `tokenizer.prefix()` returns a checkpoint with `append(text)`, `estimate()` and `fork()`.
 
 The wheel is estimate-only. Exact encoding is in the Rust crate, behind its `exact` feature.

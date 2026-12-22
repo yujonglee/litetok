@@ -222,15 +222,16 @@ jobs:
           NATIVE_PACKAGE: ${{ matrix.native }}
           NAPI_RS_ENFORCE_VERSION_CHECK: '1'
           REQUEST_CASES: ../crates/stopdividingbyfour-providers/tests/requests.json
+          CUSTOM_MODEL_CASES: ../crates/stopdividingbyfour-providers/tests/custom-models.json
         run: |
           mkdir consumer
-          cp .github/scripts/installed.mjs bindings/node/estimates.test.mjs bindings/node/requests.test.mjs consumer/
+          cp .github/scripts/installed.mjs bindings/node/estimates.test.mjs bindings/node/requests.test.mjs bindings/node/custom-models.test.mjs consumer/
           cd consumer
           echo '{"private":true}' > package.json
           npm install --offline --ignore-scripts --no-audit --no-fund \
             "../tarballs/$PACKAGE_NAME-$VERSION.tgz" "../tarballs/$NATIVE_PACKAGE-$VERSION.tgz"
           node installed.mjs
-          node --test estimates.test.mjs requests.test.mjs
+          node --test estimates.test.mjs requests.test.mjs custom-models.test.mjs
 
   bundle:
     needs: [plan, installed]

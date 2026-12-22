@@ -1,9 +1,9 @@
 use stopdividingbyfour_runtime::{
     binding::{self, messages},
     request_models as models, sniff_step, Audio, AudioCounter, BundledCatalog, EstimateError,
-    FramedItems, Image, ImageCounter, ImageDetail, ImageFormat, Item, JointEstimate, ModelId,
-    ModelResolver, PrefixEstimate, RequestModel, SniffError, SniffStep, Text, TextTokenizer,
-    ToolChoice, SNIFF_WINDOW,
+    FramedItems, Framing, Image, ImageCounter, ImageDetail, ImageFormat, Item, JointEstimate,
+    ModelId, ModelResolver, PrefixEstimate, RequestModel, SniffError, SniffStep, Text,
+    TextTokenizer, ToolChoice, SNIFF_WINDOW,
 };
 
 macro_rules! statuses {
@@ -375,6 +375,7 @@ pub unsafe extern "C" fn estimate_single_user(model: usize, ptr: *const u8, len:
 
 struct Joint {
     model: &'static RequestModel,
+    framing: Framing,
     texts: JointEstimate<'static>,
     items: FramedItems,
 }
@@ -397,10 +398,18 @@ pub extern "C" fn joint_new(model: usize) {
     unsafe {
         *joint = Some(Joint {
             model,
+            framing: *model.framing,
             texts: model.estimator.joint(),
             items: FramedItems::default(),
         });
     }
+}
+
+/// The framing of the request, which starts as the model's: the `u32` fields of [`Framing`] and then
+/// of its `ToolFraming`, in order. The host writes a custom model's values there.
+#[no_mangle]
+pub extern "C" fn joint_framing() -> *mut Framing {
+    &raw mut joint().framing
 }
 
 /// Records an item that adds framing: the system prompt, a message, a tool, a tool call, or a
@@ -446,8 +455,10 @@ pub extern "C" fn joint_text() -> i32 {
 #[no_mangle]
 pub extern "C" fn joint_overhead() -> i32 {
     let joint = joint();
-    let trained = joint.texts.framing().min(joint.texts.total());
-    binding::js_count(joint.model.reframe(trained, &joint.items))
+    let total = joint.texts.total();
+    let text = total.saturating_sub(joint.texts.framing());
+    let total = joint.model.reframe_as(&joint.framing, total, &joint.items);
+    binding::js_count(total.saturating_sub(text))
 }
 
 /// How many bytes a prefix checkpoint takes.

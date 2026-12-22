@@ -2,6 +2,7 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "catalog", derive(serde::Deserialize))]
 #[cfg_attr(feature = "catalog", serde(deny_unknown_fields))]
+#[repr(C)]
 pub struct Framing {
     /// Added for every message.
     pub per_message: usize,
@@ -19,6 +20,7 @@ pub struct Framing {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "catalog", derive(serde::Deserialize))]
 #[cfg_attr(feature = "catalog", serde(deny_unknown_fields))]
+#[repr(C)]
 pub struct ToolFraming {
     /// Added once when the request has any tool.
     pub present: usize,

@@ -48,6 +48,14 @@ impl ProviderRequest {
 
     /// Estimates the request's input tokens with its own model.
     pub fn estimate(&self) -> Result<RequestEstimate> {
+        self.estimate_with(Model::from_id)
+    }
+
+    /// [`estimate`](Self::estimate), with `resolve` finding the model by its ID.
+    pub(crate) fn estimate_with(
+        &self,
+        resolve: impl FnOnce(&str) -> stopdividingbyfour_runtime::Result<Model>,
+    ) -> Result<RequestEstimate> {
         let mut bytes = 0usize;
         for entry in &self.items {
             if let Entry::Text(text) | Entry::Tool(text) = entry {
@@ -57,7 +65,7 @@ impl ProviderRequest {
         if bytes > i32::MAX as usize {
             return Err(Error::TextTooLong);
         }
-        let mut estimate = Model::from_id(&self.model)?.estimate_request(self)?;
+        let mut estimate = resolve(&self.model)?.estimate_request(self)?;
         estimate.calibrated &= self.default_settings;
         Ok(estimate)
     }

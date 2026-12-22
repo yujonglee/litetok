@@ -1,6 +1,7 @@
 // The stopdividingbyfour API over an instance of the WebAssembly module built from `bindings/wasm`.
 
-import { chatCompletions, messages, responses, toJson } from './requests.js'
+import { modelsJson, parseModels } from './models.js'
+import { chatCompletions, invalid, messages, responses, toJson } from './requests.js'
 
 const PAGE = 1 << 16
 const ENCODE_INTO_MAX = 4 << 20
@@ -16,10 +17,6 @@ const FastBuffer =
   typeof globalThis.Buffer.prototype?.utf8Write === 'function'
     ? globalThis.Buffer
     : null
-
-function invalid(message) {
-  return Object.assign(new Error(message), { code: 'InvalidArg' })
-}
 
 function string(value) {
   if (typeof value !== 'string') throw new TypeError('expected a string or a Uint8Array')
@@ -258,9 +255,12 @@ class Arena {
     return this.checked(this.#wasm.estimate_single_user(modelIndex, this.#textPtr, len))
   }
 
-  // Scores the texts of one request together and adds the model's framing of its items.
-  estimateJoint(modelIndex, items, texts) {
+  // Scores the texts of one request together and adds the model's framing of its items. `framing`
+  // replaces values of the model's, as `parseModels` lists them.
+  estimateJoint(modelIndex, items, texts, framing = []) {
     this.#wasm.joint_new(modelIndex)
+    const fields = this.#wasm.joint_framing() >>> 2
+    for (const [field, value] of framing) this.#u32View[fields + field] = value
     for (const text of texts) {
       const len = this.writeText(text)
       this.checked(this.#wasm.joint_add(this.#textPtr, len))
@@ -554,17 +554,18 @@ export function create(instance) {
     }
   }
 
-  function estimateTexts(model, { items, framing, defaultSettings }) {
+  function estimateTexts(model, custom, { items, framing, defaultSettings }) {
     const sent = items.filter((item) => item.kind === 'message')
     const texts = items.flatMap(({ kind, text, name }) => (kind === 'message' ? (name ?? []) : (text ?? [])))
-    const index = modelIndex.get(model.id)
+    const index = custom?.index ?? modelIndex.get(model.id)
     if (index !== undefined) {
       const [message] = sent
       const rest = items.filter((item) => item.kind !== 'message' && item.text !== '')
       return {
-        ...arena.estimateJoint(index, items, texts),
+        ...arena.estimateJoint(index, items, texts, custom?.values),
         // The one model and request shape the estimator was trained on.
         calibrated:
+          custom === undefined &&
           modelRows[index][1] === model.id &&
           defaultSettings &&
           sent.length === 1 &&
@@ -587,7 +588,7 @@ export function create(instance) {
     }
   }
 
-  const estimateWith = (read) => (body) => {
+  const estimateWith = (read, customModels) => (body) => {
     const parsed = JSON.parse(toJson(body))
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       throw invalid('invalid request body: expected an object')
@@ -603,14 +604,51 @@ export function create(instance) {
       }
     }
     if (request.error !== undefined) throw request.error
-    const model = new Model(request.model)
-    const { text, overhead, calibrated } = estimateTexts(model, request)
+    const custom = customModels?.get(request.model)
+    const model = new Model(custom === undefined ? request.model : models[custom.index])
+    const { text, overhead, calibrated } = estimateTexts(model, custom, request)
     const image = images.reduce((sum, [{ width, height }, detail]) => sum + model.countImage(width, height, detail), 0)
     return { total: text + image + overhead, text, image, audio: 0, overhead, calibrated }
   }
 
+  function estimateSingleUser(model, text) {
+    const index = modelIndex.get(string(model))
+    if (index === undefined) throw invalid(`unknown single-user-message model ${debug(model)}`)
+    return arena.estimateSingleUser(index, text)
+  }
+
+  class Estimator {
+    #models
+
+    constructor(options) {
+      this.#models = parseModels(modelsJson(options), modelIndex, debug)
+    }
+
+    estimateMessages(body) {
+      return estimateWith(messages, this.#models)(body)
+    }
+
+    estimateChatCompletions(body) {
+      return estimateWith(chatCompletions, this.#models)(body)
+    }
+
+    estimateResponses(body) {
+      return estimateWith(responses, this.#models)(body)
+    }
+
+    estimateSingleUser(model, text) {
+      const custom = this.#models.get(string(model))
+      if (custom === undefined) return estimateSingleUser(model, text)
+      // The base rejects an empty text, or one of the wrong type.
+      if (!text?.length) return arena.estimateSingleUser(custom.index, text)
+      const estimate = arena.estimateJoint(custom.index, [], [text], custom.values)
+      return estimate.text + estimate.overhead
+    }
+  }
+
   return {
     AudioCounter,
+    Estimator,
     ImageCounter,
     Model,
     PrefixEstimate,
@@ -619,11 +657,7 @@ export function create(instance) {
     estimateChatCompletions: estimateWith(chatCompletions),
     estimateMessages: estimateWith(messages),
     estimateResponses: estimateWith(responses),
-    estimateSingleUser(model, text) {
-      const index = modelIndex.get(string(model))
-      if (index === undefined) throw invalid(`unknown single-user-message model ${debug(model)}`)
-      return arena.estimateSingleUser(index, text)
-    },
+    estimateSingleUser,
     imageDimensions: (bytes) => arena.imageDimensions(bytes),
     imageSpecs: () => [...imgSpecs],
     requestModels: () => [...models],

@@ -2,7 +2,7 @@
 // allocator to parse JSON with, so this mirrors `crates/stopdividingbyfour-providers`, which the
 // native addon uses. Both must pass the cases in that crate's `tests/requests.json`.
 
-function invalid(message) {
+export function invalid(message) {
   return Object.assign(new Error(message), { code: 'InvalidArg' })
 }
 
@@ -18,7 +18,7 @@ export function toJson(body) {
   return JSON.stringify(body, (_, value) => (typeof value === 'string' ? decoder.decode(encoder.encode(value)) : value))
 }
 
-const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
+export const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function malformed(path, expected) {
   return invalid(`invalid request body: ${path} must be ${expected}`)

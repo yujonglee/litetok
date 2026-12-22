@@ -8,14 +8,18 @@
 //! being content, such as a JSON output schema, are not counted.
 
 mod chat_completions;
+mod definition;
 mod error;
+mod estimator;
 mod json;
 mod messages;
 mod request;
 mod responses;
 
 pub use chat_completions::ChatCompletions;
+pub use definition::FieldCase;
 pub use error::{Error, Result};
+pub use estimator::{Estimator, EstimatorBuilder};
 pub use messages::Messages;
 pub use request::ProviderRequest;
 pub use responses::Responses;
@@ -43,7 +47,14 @@ fn estimate<T>(json: &str) -> Result<RequestEstimate>
 where
     T: DeserializeOwned + TryInto<ProviderRequest, Error = Error>,
 {
+    parse::<T>(json)?.estimate()
+}
+
+fn parse<T>(json: &str) -> Result<ProviderRequest>
+where
+    T: DeserializeOwned + TryInto<ProviderRequest, Error = Error>,
+{
     // Through a `Value`, serde_json's nesting limit of 127 also covers the fields `T` ignores.
     let Object(body) = serde_json::from_value::<Object<T>>(serde_json::from_str(json)?)?;
-    body.try_into()?.estimate()
+    body.try_into()
 }

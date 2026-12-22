@@ -1,4 +1,4 @@
-import type { ImageCounter, Model, PrefixEstimate, TextTokenizer, imageDimensions } from 'stopdividingbyfour'
+import type { CustomModel, Estimator, ImageCounter, Model, PrefixEstimate, TextTokenizer, imageDimensions } from 'stopdividingbyfour'
 
 declare const tokenizer: TextTokenizer
 export const _estimateText: number = tokenizer.countEstimate('hello')
@@ -19,3 +19,9 @@ image.countBytes('image')
 model.countImageBytes('image')
 // @ts-expect-error Image data is bytes only.
 sniff('image')
+
+export const _customModel: CustomModel = { id: 'claude-next', base: 'claude-sonnet-5-5', framing: { tools: { present: 310 } } }
+declare const EstimatorClass: typeof Estimator
+export const _customTokens: number = new EstimatorClass({ models: [_customModel] }).estimateSingleUser('claude-next', 'Hi')
+// @ts-expect-error A custom model needs an ID.
+new EstimatorClass({ models: [{ base: 'claude-sonnet-5-5' }] })
