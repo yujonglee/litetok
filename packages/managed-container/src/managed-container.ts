@@ -17,6 +17,8 @@ export interface ContainerSpec {
   };
 }
 
+type ContainerHost = Pick<DurableObjectState, 'container' | 'waitUntil'>;
+
 export type Readiness = 'ready' | 'starting' | 'failed';
 
 /** Why a stopped container stopped. `monitor()` also settles for a container that stopped before the call. */
@@ -30,13 +32,13 @@ async function exitReason(container: Container): Promise<string> {
 
 /** Keeps one healthy container running on the image its spec names. Knows nothing about what the container serves. */
 export class ManagedContainer {
-  readonly #ctx: DurableObjectState;
+  readonly #ctx: ContainerHost;
   readonly #container: Container;
   readonly #spec: ContainerSpec;
   #healthy = false;
   #starting: Promise<Readiness> | undefined;
 
-  constructor(ctx: DurableObjectState, spec: ContainerSpec) {
+  constructor(ctx: ContainerHost, spec: ContainerSpec) {
     if (!ctx.container) throw new Error('This Durable Object has no container configured');
     this.#ctx = ctx;
     this.#container = ctx.container;

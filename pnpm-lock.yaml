@@ -406,6 +406,9 @@ importers:
 
   apps/server-worker:
     dependencies:
+      '@stopdividingbyfour/managed-container':
+        specifier: workspace:*
+        version: link:../../packages/managed-container
       '@stopdividingbyfour/tokenizer-contract':
         specifier: workspace:*
         version: link:../../packages/tokenizer-contract
@@ -443,6 +446,18 @@ importers:
       tinybench:
         specifier: 6.2.5
         version: 6.2.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/managed-container:
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20261216.1
+        version: 5.20261216.1
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
