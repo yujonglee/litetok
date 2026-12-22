@@ -72,15 +72,21 @@ export async function readCorpusSamples() {
   }
 
   const counts: Record<string, number[]> = {};
-  for (const { id: tokenizer, kind } of Object.values(catalog.estimators)) {
-    if (kind !== 'text' || Object.hasOwn(counts, tokenizer)) continue;
-    const path = join(data, 'labels', `${tokenizer}.json`);
-    files.push(path);
-    const label: CorpusLabels = JSON.parse(await readFile(path, 'utf8'));
-    if (label.corpus_sha256 !== digest) {
-      throw new Error(`${path} does not match the corpus. Rebuild the labels as described in ${data}README.md.`);
+  const byEstimator = new Map<string, number[]>();
+  for (const [tokenizer, { id, kind }] of Object.entries(catalog.estimators)) {
+    if (kind !== 'text') continue;
+    let test = byEstimator.get(id);
+    if (!test) {
+      const path = join(data, 'labels', `${id}.json`);
+      files.push(path);
+      const label: CorpusLabels = JSON.parse(await readFile(path, 'utf8'));
+      if (label.corpus_sha256 !== digest) {
+        throw new Error(`${path} does not match the corpus. Rebuild the labels as described in ${data}README.md.`);
+      }
+      test = label.counts.test;
+      byEstimator.set(id, test);
     }
-    counts[tokenizer] = label.counts.test;
+    counts[tokenizer] = test;
   }
 
   const samples: CorpusSample[] = [...picked]
