@@ -88,16 +88,14 @@ const worker = base;
 </head>
 <body>
   <Notebook.Root>
-    <SiteHeader title={notebookTitle} home={base} isHome={!shareMode} logoHref={shareMode ? base : '#top'} sectionMenu={sections.length > 0}>
+    <SiteHeader title={notebookTitle} home={base} isHome={!shareMode} logoHref={shareMode ? base : '#top'}>
       {shareMode && (
         <span slot="badge" class="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground lg:inline-flex">
           <Share2 aria-hidden="true" className="size-3" />
           Shared
         </span>
       )}
-      <slot name="toolbar" slot="toolbar">
-        {sections.length > 0 && <SectionMenu client:parsed sections={sections} />}
-      </slot>
+      {sections.length > 0 && <SectionMenu slot="sections" client:parsed sections={sections} />}
       <Fragment slot="cta">
         {shareMode ? <OpenNotebook href={base} /> : <Share client:load worker={worker} />}
       </Fragment>

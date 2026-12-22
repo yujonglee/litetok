@@ -131,7 +131,14 @@ async fn native_count_supports_texts_messages_and_auto_fallback(server: (Router,
 
 #[rstest]
 #[case("gemini-2.5-pro", "auto", "o200k_base", json!("no_estimator"))]
-#[case("Qwen/Qwen3-8B", "estimate", "llama3", json!("no_estimator"))]
+#[case("Qwen/Qwen3-8B", "estimate", "qwen3", Value::Null)]
+#[case("gemini-3.5-flash", "estimate", "gemma4-json", Value::Null)]
+#[case(
+    "meta-models/Muse-Spark-Open-816B-A42B",
+    "estimate",
+    "muse-spark",
+    Value::Null
+)]
 #[case("gemini-3.8-flash", "auto", "o200k_base", json!("unknown_model"))]
 #[case("qwen3.7-plus", "estimate", "o200k_base", json!("unknown_model"))]
 #[case("gpt-6-astra", "auto", "o200k_base", Value::Null)]
@@ -168,7 +175,7 @@ async fn best_effort_matches_sdk(
 #[case::unknown_exact(json!({"model":"no-such-model","mode":"exact","text":""}), StatusCode::NOT_FOUND)]
 #[case::unknown_tokenizer(json!({"tokenizer":"no-such-tokenizer","text":""}), StatusCode::NOT_FOUND)]
 #[case::invalid_model(json!({"model":"invalid id","text":""}), StatusCode::NOT_FOUND)]
-#[case::strict_tokenizer(json!({"tokenizer":"qwen3","mode":"estimate","text":""}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::strict_tokenizer(json!({"tokenizer":"gemma3-sp","mode":"estimate","text":""}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::missing_selector(json!({"mode":"estimate","text":""}), StatusCode::BAD_REQUEST)]
 #[case::ambiguous_selector(json!({"tokenizer":"llama3","model":"gpt-4o","mode":"exact","text":""}), StatusCode::BAD_REQUEST)]
 #[case::missing_input(json!({"tokenizer":"llama3","mode":"estimate"}), StatusCode::BAD_REQUEST)]

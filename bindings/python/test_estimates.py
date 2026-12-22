@@ -29,8 +29,10 @@ CUSTOM_MODEL_CASES = json.loads(
     "model, estimator, fallback",
     [
         ("gpt-6-astra", "o200k_base", None),
-        ("gemini-3.5-flash", "o200k_base", "no_estimator"),
-        ("Qwen/Qwen3-8B", "llama3", "no_estimator"),
+        ("gemini-2.5-pro", "o200k_base", "no_estimator"),
+        ("gemini-3.5-flash", "gemma4-json", None),
+        ("Qwen/Qwen3-8B", "qwen3", None),
+        ("meta-models/Muse-Spark-Open-816B-A42B", "muse-spark", None),
         ("qwen3.7-plus", "o200k_base", "unknown_model"),
     ],
 )

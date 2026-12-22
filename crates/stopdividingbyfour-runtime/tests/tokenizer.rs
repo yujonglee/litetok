@@ -36,8 +36,13 @@ mod estimate {
     #[rstest]
     #[case("gpt-6-astra", "o200k_base", None)]
     #[case("gemini-2.5-pro", "o200k_base", Some("no_estimator"))]
-    #[case("Qwen/Qwen3-8B", "llama3", Some("no_estimator"))]
-    #[case("Qwen/Qwen3.5-9B", "o200k_base", Some("no_estimator"))]
+    #[case("gemini-3.5-flash", "gemma4-json", None)]
+    #[case("gemini-3.1-flash-lite", "gemma4-json", None)]
+    #[case("gemini-3.1-pro-preview", "gemma4-json", None)]
+    #[case("meta-models/Muse-Spark-Open-816B-A42B", "muse-spark", None)]
+    #[case("Qwen/Qwen3-8B", "qwen3", None)]
+    #[case("Qwen/Qwen3.5-9B", "qwen3.5", None)]
+    #[case("Qwen/Qwen4-35B-A3B", "qwen4-compat", None)]
     #[case("gemini-3.8-flash", "o200k_base", Some("unknown_model"))]
     fn best_effort_text(
         #[case] model: &str,
@@ -56,6 +61,10 @@ mod estimate {
         );
         if fallback.is_some() {
             assert!(TextTokenizer::from_model(model).is_err());
+        } else {
+            let tokenizer = TextTokenizer::from_model(model).unwrap();
+            assert_eq!(tokenizer.estimator().as_str(), estimator);
+            assert!(!tokenizer.supports_exact());
         }
     }
 
