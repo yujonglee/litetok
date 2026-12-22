@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import joinedEmoji from '@fontsource/noto-emoji/files/noto-emoji-emoji-700-normal.woff?url';
 import emoji from '@fontsource/noto-emoji/unicode.json';
 import arabic from '@fontsource/noto-sans-arabic/unicode.json';
 import japanese from '@fontsource/noto-sans-jp/unicode.json';
@@ -54,17 +55,14 @@ async function readFont(path: string, url: URL) {
 export function socialFonts(url: URL, draft: boolean) {
   const requested = new Set<string>();
   let incomplete = false;
-  async function loadAdditionalAsset(_language: string, segment: string) {
-    // A joined emoji such as 🧑‍🚀 may span subsets that only contain its individual parts.
-    if (segment.includes('\u200d')) {
-      if (!draft) return undefined;
-      incomplete = true;
-    }
+  async function loadAdditionalAsset(language: string, segment: string) {
+    // The parts of a joined emoji can map to different subsets. Keep its ligature in one font.
+    const joined = language === 'emoji' && segment.includes('\u200d');
     subsets ??= indexSubsets();
     const paths = new Set<string>();
     for (const character of segment) {
       if (character === '\u200d' || character === '\ufe0f') continue;
-      const path = subsets.get(character.codePointAt(0)!);
+      const path = joined ? joinedEmoji : subsets.get(character.codePointAt(0)!);
       if (path && (requested.has(path) || paths.has(path))) continue;
       if (!path || requested.size + paths.size >= MAX_SUBSETS) {
         // Only public shares may use the renderer's remote font fallback.

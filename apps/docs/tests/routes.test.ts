@@ -190,7 +190,7 @@ describe('docs Worker routes', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        text: 'こんにちは世界！ 안녕하세요 مرحبا بالعالم 你好 ☕ ♫',
+        text: 'こんにちは世界！ 안녕하세요 مرحبا بالعالم 你好 ☕ ♫ 🐦‍🔥 🧑‍🚀',
         model: 'grok-4.7-latest',
         locale: 'en',
       }),
