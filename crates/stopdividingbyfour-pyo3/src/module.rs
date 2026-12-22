@@ -11,6 +11,10 @@ use crate::media::ImageDimensions;
 use crate::media::{AudioCounter, ImageCounter, Model, TokenBreakdown};
 #[cfg(feature = "estimate")]
 use crate::prefix::PrefixEstimate;
+#[cfg(feature = "providers")]
+use crate::providers::{
+    estimate_chat_completions, estimate_messages, estimate_responses, RequestEstimate,
+};
 use crate::tokenizer::TextTokenizer;
 
 /// Adds every class and function compiled in to `m`, with classes reporting `m`'s name as their `__module__`.
@@ -46,6 +50,15 @@ pub fn register_as(m: &Bound<'_, PyModule>, module: &str) -> PyResult<()> {
         m.getattr("PrefixEstimate")?.setattr("__module__", module)?;
         m.add_function(wrap_pyfunction!(estimate_single_user, m)?)?;
         m.add_function(wrap_pyfunction!(request_models, m)?)?;
+    }
+    #[cfg(feature = "providers")]
+    {
+        m.add_class::<RequestEstimate>()?;
+        m.getattr("RequestEstimate")?
+            .setattr("__module__", module)?;
+        m.add_function(wrap_pyfunction!(estimate_messages, m)?)?;
+        m.add_function(wrap_pyfunction!(estimate_chat_completions, m)?)?;
+        m.add_function(wrap_pyfunction!(estimate_responses, m)?)?;
     }
     m.add_function(wrap_pyfunction!(tokenizers, m)?)?;
     m.add_function(wrap_pyfunction!(image_specs, m)?)?;

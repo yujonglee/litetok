@@ -12,7 +12,7 @@ name = "_stopdividingbyfour"
 crate-type = ["cdylib"]
 
 [dependencies]
-stopdividingbyfour = { workspace = true, features = ["pyo3"] }
+stopdividingbyfour = { workspace = true, features = ["providers", "pyo3"] }
 # abi3-py310: one wheel per platform for CPython 3.10+, with zero-copy &str from Python str.
 pyo3 = { workspace = true, features = ["abi3-py310"] }
 
