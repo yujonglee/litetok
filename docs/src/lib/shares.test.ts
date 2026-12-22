@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_TOKENIZER, MAX_TEXT_BYTES, readBoundedJson, shareInputFrom } from './shares.ts';
+import { DEFAULT_MODEL } from './model-catalog.ts';
+import { MAX_TEXT_BYTES, readBoundedJson, shareInputFrom } from './shares.ts';
 
 test('readBoundedJson accepts valid JSON without Content-Length', async () => {
   const req = new Request('https://example.com/api/shares', {
@@ -55,17 +56,20 @@ test('readBoundedJson returns invalid for malformed JSON', async () => {
   assert.deepEqual(await readBoundedJson(req, 1024), { status: 'invalid' });
 });
 
+const tokenizerForModel = (model: string) => (model === DEFAULT_MODEL ? 'o200k_base' : undefined);
+
 test('shareInputFrom accepts valid text share with defaults', () => {
-  assert.deepEqual(shareInputFrom({ text: 'Hello, world!' }, ['o200k_base', 'cl100k_base']), {
+  assert.deepEqual(shareInputFrom({ text: 'Hello, world!', model: DEFAULT_MODEL }, tokenizerForModel), {
     text: 'Hello, world!',
-    tokenizer: DEFAULT_TOKENIZER,
+    model: DEFAULT_MODEL,
+    tokenizer: 'o200k_base',
     locale: 'en',
   });
 });
 
-test('shareInputFrom rejects blank text, unknown tokenizers, and oversized payloads', () => {
-  const supported = ['o200k_base'];
-  assert.equal(shareInputFrom({ text: '   ' }, supported), null);
-  assert.equal(shareInputFrom({ text: 'hello', tokenizer: 'unknown' }, supported), null);
-  assert.equal(shareInputFrom({ text: 'a'.repeat(MAX_TEXT_BYTES + 1) }, supported), null);
+test('shareInputFrom rejects blank text, unknown models, and oversized payloads', () => {
+  assert.equal(shareInputFrom({ text: '   ', model: DEFAULT_MODEL }, tokenizerForModel), null);
+  assert.equal(shareInputFrom({ text: 'hello' }, tokenizerForModel), null);
+  assert.equal(shareInputFrom({ text: 'hello', model: 'unknown' }, tokenizerForModel), null);
+  assert.equal(shareInputFrom({ text: 'a'.repeat(MAX_TEXT_BYTES + 1), model: DEFAULT_MODEL }, tokenizerForModel), null);
 });

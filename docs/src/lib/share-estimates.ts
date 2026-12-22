@@ -1,4 +1,5 @@
 import { estimateSingleUser, requestModels, Tokenizer, tokenizers } from 'stopdividingbyfour/wasm';
+import { estimateTokens } from './model-estimates';
 import type { Share } from './shares';
 
 export interface TokenizerEstimate {
@@ -7,6 +8,14 @@ export interface TokenizerEstimate {
   tokens: number;
   charsPerToken: number;
   deltaFromNaive: number;
+}
+
+export interface PrimaryEstimate {
+  /** The selected model, or the tokenizer for shares created before model selection. */
+  name: string;
+  tokenizer: string;
+  tokens: number;
+  charsPerToken: number;
 }
 
 export interface ModelRequestEstimate {
@@ -19,13 +28,13 @@ export interface ShareEstimateSummary {
   chars: number;
   lines: number;
   naiveDiv4: number;
-  primary: TokenizerEstimate;
+  primary: PrimaryEstimate;
   naiveErrorPercent: number;
   tokenizers: TokenizerEstimate[];
   models: ModelRequestEstimate[];
 }
 
-export function estimateShare(share: Pick<Share, 'text' | 'tokenizer'>): ShareEstimateSummary {
+export function estimateShare(share: Pick<Share, 'text' | 'model' | 'tokenizer'>): ShareEstimateSummary {
   const bytes = new TextEncoder().encode(share.text).byteLength;
   const chars = Array.from(share.text).length;
   const lines = share.text.length === 0 ? 0 : share.text.split('\n').length;
@@ -43,7 +52,13 @@ export function estimateShare(share: Pick<Share, 'text' | 'tokenizer'>): ShareEs
     };
   });
 
-  const primary = allTokenizers.find((item) => item.name === share.tokenizer) ?? allTokenizers[0]!;
+  const tokens = estimateTokens(share.tokenizer, share.text);
+  const primary: PrimaryEstimate = {
+    name: share.model ?? share.tokenizer,
+    tokenizer: share.tokenizer,
+    tokens,
+    charsPerToken: tokens > 0 ? chars / tokens : 0,
+  };
   const naiveErrorPercent = primary.tokens > 0 ? Math.round(((naiveDiv4 - primary.tokens) / primary.tokens) * 100) : 0;
 
   const models: ModelRequestEstimate[] = requestModels().map((model) => ({

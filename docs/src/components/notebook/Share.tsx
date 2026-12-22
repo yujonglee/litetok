@@ -8,29 +8,28 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@stopdividingbyfour/ui/components/dialog';
-import { RadioGroup, RadioGroupItem } from '@stopdividingbyfour/ui/components/radio-group';
 import { Textarea } from '@stopdividingbyfour/ui/components/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { useForm } from '@tanstack/react-form';
 import { ArrowUpRight, Check, Copy, Link2, Pencil, Share2, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import { tokenizers } from 'stopdividingbyfour/wasm';
 import { z } from 'zod';
 import {
   createShareLink,
   fetchShareOgBlob,
   getEstimatorDraft,
   getServerEstimatorDraft,
+  setEstimatorModel,
   setEstimatorText,
-  setEstimatorTokenizer,
   setShareDialogOpen,
   subscribeEstimatorDraft,
   validateShareText,
 } from '../../lib/estimator-draft';
+import { tokenizerForModel } from '../../lib/model-estimates';
 import { MAX_TEXT_BYTES } from '../../lib/shares';
+import { ModelSelect } from './ModelSelect';
 
-const TOKENIZER_LIST = tokenizers();
 const ENCODER = new TextEncoder();
 
 const shareFormSchema = z.object({
@@ -38,11 +37,11 @@ const shareFormSchema = z.object({
     .string()
     .refine((value) => value.trim().length > 0, 'Enter text to share.')
     .refine((value) => ENCODER.encode(value).byteLength <= MAX_TEXT_BYTES, 'Keep shared text under 32 KiB.'),
-  tokenizer: z.string().refine((value) => TOKENIZER_LIST.includes(value), 'Select a supported tokenizer.'),
+  model: z.string().refine((value) => tokenizerForModel(value) !== undefined, 'Select a supported model.'),
 });
 
-function draftKey(text: string, tokenizer: string): string {
-  return `${tokenizer}\0${text}`;
+function draftKey(text: string, model: string): string {
+  return `${model}\0${text}`;
 }
 
 export function Share({ worker, className }: { worker: string; className?: string }) {
@@ -59,12 +58,11 @@ export function Share({ worker, className }: { worker: string; className?: strin
   const ogUrlRef = useRef<string | undefined>(undefined);
   const textId = useId();
   const errorId = useId();
-  const tokenizerLabelId = useId();
 
   const form = useForm({
     defaultValues: {
       text: draft.text,
-      tokenizer: draft.tokenizer,
+      model: draft.model,
     },
     validators: {
       onChange: shareFormSchema,
@@ -73,25 +71,25 @@ export function Share({ worker, className }: { worker: string; className?: strin
     listeners: {
       onChange: ({ formApi }) => {
         setSubmitError(undefined);
-        const { text, tokenizer } = formApi.state.values;
+        const { text, model } = formApi.state.values;
         if (text !== getEstimatorDraft().text) setEstimatorText(text, true);
-        if (tokenizer !== getEstimatorDraft().tokenizer) setEstimatorTokenizer(tokenizer);
+        if (model !== getEstimatorDraft().model) setEstimatorModel(model);
       },
     },
     onSubmit: async ({ value, formApi }) => {
       setSubmitError(undefined);
       try {
-        const url = await createShareLink(worker, value.text, value.tokenizer);
-        if (formApi.state.values.text !== value.text || formApi.state.values.tokenizer !== value.tokenizer) {
+        const url = await createShareLink(worker, value.text, value.model);
+        if (formApi.state.values.text !== value.text || formApi.state.values.model !== value.model) {
           return;
         }
-        setShareLink({ key: draftKey(value.text, value.tokenizer), url });
+        setShareLink({ key: draftKey(value.text, value.model), url });
         navigator.clipboard?.writeText(url).then(
           () => setCopied(true),
           () => {},
         );
       } catch (cause) {
-        if (formApi.state.values.text !== value.text || formApi.state.values.tokenizer !== value.tokenizer) {
+        if (formApi.state.values.text !== value.text || formApi.state.values.model !== value.model) {
           return;
         }
         setSubmitError(cause instanceof Error ? cause.message : 'Could not create share link.');
@@ -104,10 +102,10 @@ export function Share({ worker, className }: { worker: string; className?: strin
     if (form.state.values.text !== draft.text) {
       form.setFieldValue('text', draft.text);
     }
-    if (form.state.values.tokenizer !== draft.tokenizer) {
-      form.setFieldValue('tokenizer', draft.tokenizer);
+    if (form.state.values.model !== draft.model) {
+      form.setFieldValue('model', draft.model);
     }
-  }, [draft.text, draft.tokenizer, form]);
+  }, [draft.text, draft.model, form]);
 
   // Revoke object URL on unmount.
   useEffect(() => {
@@ -117,7 +115,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
   }, []);
 
   // Fetch the OG social card image on demand only while the Share dialog is open.
-  const currentKey = draftKey(draft.text, draft.tokenizer);
+  const currentKey = draftKey(draft.text, draft.model);
   const textValidationError = validateShareText(draft.text);
 
   useEffect(() => {
@@ -139,7 +137,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
 
     const delayMs = editingText ? 250 : 0;
     const timer = window.setTimeout(() => {
-      fetchShareOgBlob(worker, draft.text, draft.tokenizer, controller.signal)
+      fetchShareOgBlob(worker, draft.text, draft.model, controller.signal)
         .then((blob) => {
           if (controller.signal.aborted) return;
           const nextUrl = URL.createObjectURL(blob);
@@ -160,7 +158,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [open, currentKey, draft.text, draft.tokenizer, editingText, ogPreview?.key, textValidationError, worker]);
+  }, [open, currentKey, draft.text, draft.model, editingText, ogPreview?.key, textValidationError, worker]);
 
   useEffect(() => {
     if (!copied) return;
@@ -233,7 +231,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
               Share token estimate
             </DialogTitle>
             <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
-              Creates a public link with your text and estimates across tokenizers.
+              Creates a public link with your text and token estimate.
             </DialogDescription>
           </DialogHeader>
           <DialogClose
@@ -261,26 +259,12 @@ export function Share({ worker, className }: { worker: string; className?: strin
         >
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span id={tokenizerLabelId} className="text-xs font-medium text-muted-foreground">
-                Tokenizer
+              <span aria-hidden="true" className="text-xs font-medium text-muted-foreground">
+                Model
               </span>
-              <form.Field name="tokenizer">
+              <form.Field name="model">
                 {(field) => (
-                  <RadioGroup
-                    aria-labelledby={tokenizerLabelId}
-                    value={field.state.value}
-                    onValueChange={(value) => {
-                      if (typeof value === 'string') field.handleChange(value);
-                    }}
-                    onBlur={field.handleBlur}
-                    variant="pill"
-                  >
-                    {TOKENIZER_LIST.map((name) => (
-                      <RadioGroupItem key={name} value={name} className="font-mono">
-                        {name}
-                      </RadioGroupItem>
-                    ))}
-                  </RadioGroup>
+                  <ModelSelect value={field.state.value} onChange={field.handleChange} onBlur={field.handleBlur} />
                 )}
               </form.Field>
             </div>
@@ -292,7 +276,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
               {activeOgUrl ? (
                 <img
                   src={activeOgUrl}
-                  alt={`Open Graph preview for ${draft.tokenizer} token estimate`}
+                  alt={`Open Graph preview for ${draft.model} token estimate`}
                   className={cn(
                     'block size-full object-cover transition-opacity duration-150',
                     ogLoading && 'opacity-60',

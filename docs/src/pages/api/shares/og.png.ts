@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { tokenizers } from 'stopdividingbyfour/wasm';
+import { tokenizerForModel } from '../../../lib/model-estimates';
 import { MAX_TEXT_BYTES, readBoundedJson, shareInputFrom } from '../../../lib/shares';
 import { socialImage } from '../../../lib/social-image';
 
@@ -17,8 +17,8 @@ export const POST: APIRoute = async ({ request, url }) => {
   if (body.status === 'too_large') return new Response(null, { status: 413, headers });
   if (body.status === 'invalid') return new Response(null, { status: 400, headers });
 
-  const input = shareInputFrom(body.value, tokenizers());
+  const input = shareInputFrom(body.value, tokenizerForModel);
   if (!input) return new Response(null, { status: 400, headers });
 
-  return socialImage({ text: input.text, tokenizer: input.tokenizer, createdAt: new Date().toISOString() }, 'no-store');
+  return socialImage({ ...input, createdAt: new Date().toISOString() }, 'no-store');
 };
