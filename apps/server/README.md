@@ -84,6 +84,8 @@ mise exec -- pnpm nx run @stopdividingbyfour/server-worker:dev
 mise exec -- pnpm nx run @stopdividingbyfour/server-worker:deploy
 ```
 
+[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker.
+
 Call it from another Worker in the same account by adding a service binding to that Worker's `cloudflare.config.ts`:
 
 ```ts
