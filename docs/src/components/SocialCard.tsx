@@ -28,15 +28,7 @@ function Logo({ size }: { size: number }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: size / 3, color: PRIMARY, fontSize: size }}>
       <svg width={size} height={size} viewBox="0 0 32 32" fill={PRIMARY}>
-        <path
-          d="M4 9C9 2 14.5 16 19.5 9M12.5 23C17.5 16 23 30 28 23"
-          fill="none"
-          stroke={PRIMARY}
-          strokeWidth="6.5"
-          strokeLinecap="round"
-        />
-        <circle cx="27.5" cy="6.5" r="3.25" />
-        <circle cx="4.5" cy="25.5" r="3.25" />
+        <path d="M13.819 1H10.6A1 1 0 0 0 9.893 1.293L1.293 9.893A1 1 0 0 0 1 10.6V21.4A1 1 0 0 0 1.293 22.107L5.411 26.225ZM16.981 1H21.4A1 1 0 0 1 22.107 1.293L30.707 9.893A1 1 0 0 1 31 10.6V21.4A1 1 0 0 1 30.707 22.107L22.107 30.707A1 1 0 0 1 21.4 31H10.6A1 1 0 0 1 9.893 30.707L7.782 28.596ZM17.242 7.82L12.442 18.82A1.7 1.7 0 0 0 14 21.2H19.6V24.5A1.7 1.7 0 0 0 23 24.5V21.2H25A1.7 1.7 0 0 0 25 17.8H23V14.5A1.7 1.7 0 0 0 19.6 14.5V17.8H16.597L20.358 9.18A1.7 1.7 0 0 0 17.242 7.82Z" />
       </svg>
       stopdividingbyfour
     </div>
