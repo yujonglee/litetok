@@ -46,6 +46,17 @@ use error::{Error, Result};
 use training::{TargetOutcome, Trainer};
 use workspace::Workspace;
 
+// A new corpus can be evaluated and fitted offline before hosted counts are refreshed.
+fn skip_unmeasured<T>(result: Result<T>, all: bool) -> Result<Option<T>> {
+    match result {
+        Err(error @ Error::UnmeasuredCorpus(_)) if all => {
+            eprintln!("skipping {error}");
+            Ok(None)
+        }
+        other => other.map(Some),
+    }
+}
+
 fn run(command: Command) -> Result<()> {
     let (selection, train) = match command {
         Command::Sources(pins) => return sources::generate(&pins),
@@ -57,10 +68,11 @@ fn run(command: Command) -> Result<()> {
     };
     let workspace = Workspace::local()?;
     let entries = workspace.tokenizers(&selection)?;
+    let all = matches!(selection, cli::Selection::AllTokenizers);
     let corpus = workspace.corpus()?;
     if !train {
         for entry in entries {
-            training::evaluate(entry, &workspace, &corpus)?;
+            skip_unmeasured(training::evaluate(entry, &workspace, &corpus), all)?;
         }
         return Ok(());
     }
@@ -69,7 +81,10 @@ fn run(command: Command) -> Result<()> {
     let mut failed = Vec::new();
 
     for entry in entries {
-        match trainer.train(entry, &workspace)? {
+        let Some(outcome) = skip_unmeasured(trainer.train(entry, &workspace), all)? else {
+            continue;
+        };
+        match outcome {
             TargetOutcome::Passed(bundle) => passed.push(*bundle),
             TargetOutcome::FailedGate | TargetOutcome::Ineligible => {
                 failed.push(entry.id().as_str().to_owned());

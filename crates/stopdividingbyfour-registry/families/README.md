@@ -68,6 +68,7 @@ reuse = "matching_raw_counts"
 | `evidence` | What membership means |
 |---|---|
 | `measured` | Each variant has the same text count digest. Compare the separate control digests before reusing a tokenizer. |
+| `provider_counts` | A hosted tokenizer supplied raw counts for the frozen corpus. The estimator pins the training model and label file. This enables offline text estimates only. |
 | `file` | The listed checkpoints expose the same selected file. A digest can also identify a single untested file. |
 | `ranks`, `vocabulary` | Only part of the tokenizer is pinned. [Kimi](bpe/kimi-k2.toml) illustrates why its wrapper matters. |
 | `documented` | A provider or SDK identifies a tokenizer. Check the linked reference for its scope. |
@@ -77,6 +78,8 @@ Each `[[source]]` declares a `kind`. Use `tiktoken` for an encoding, `sentencepi
 Declare explicit `models` and a `reference` for a `provider` source. Use `prefixes` on a `tiktoken` source for SDK prefix rules. Group models with the same request overhead under one `[source.framing]`. A `single_user_request` estimator trains on an explicit provider model and keeps each model’s framing separate.
 
 Use `kind = "count_match"` for explicit provider IDs whose measured text counts agree with a local tokenizer. Record the date, samples and endpoint above the source and link the endpoint in `reference`. This source requires a raw text estimator with `reuse = "matching_raw_counts"`. It shares the estimate while keeping the family’s exact encoder unavailable for those IDs. See [o200k_base](bpe/o200k_base.toml).
+
+For a hosted tokenizer with its own raw-text fit, use `evidence = "provider_counts"` and list the training ID and verified aliases as explicit `provider` models. The [Grok 4.20](unknown/grok-4.20.toml) and [Grok 4.7](unknown/grok-4.7.toml) groups record the token ID comparisons. Recheck aliases against xAI's model list and tokenizer before publishing a changed assignment.
 
 Unknown fields are errors, so a misspelled one fails the build.
 
