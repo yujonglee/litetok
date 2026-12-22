@@ -14,7 +14,8 @@ pub use stopdividingbyfour_core::{
 };
 #[cfg(feature = "sniff")]
 pub use stopdividingbyfour_core::{
-    image_dimensions, sniff_step, ImageDimensions, ImageFormat, SniffError, SniffStep, SNIFF_WINDOW,
+    image_dimensions, sniff_step, AudioFormat, ImageDimensions, ImageFormat, SniffError, SniffStep,
+    SNIFF_WINDOW,
 };
 #[cfg(feature = "estimate")]
 pub use stopdividingbyfour_core::{EstimateError, JointEstimate, SingleUserEstimator};

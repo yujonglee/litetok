@@ -121,13 +121,13 @@ class ProviderRequest {
     if (kind !== undefined) this.push({ kind })
   }
 
-  imageBase64(data, detail, path) {
+  mediaBase64(data, item, path) {
     const binary = decodeBase64(data)
-    if (binary === undefined) return this.unsupported(path, 'image data is not valid base64')
+    if (binary === undefined) return this.unsupported(path, `${item.kind} data is not valid base64`)
     // `Uint8Array.from` would first list every byte as a string.
     const bytes = new Uint8Array(binary.length)
     for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i)
-    this.push({ kind: 'image', bytes, detail, path })
+    this.push({ ...item, bytes, path })
   }
 
   imageUrl(url, detail = 'auto', path) {
@@ -135,7 +135,7 @@ class ProviderRequest {
     const marker = ';base64,'
     const start = url?.startsWith('data:') ? url.indexOf(marker) : -1
     if (start < 0) return this.unsupported(path, IMAGE_NOT_INLINE)
-    this.imageBase64(url.slice(start + marker.length), detail, path)
+    this.mediaBase64(url.slice(start + marker.length), { kind: 'image', detail }, path)
   }
 
   // A string, or a list of blocks passed one by one to `push`.
@@ -189,7 +189,7 @@ function messagesBlock(request, block, path) {
       if (required(source, 'type', `${path}.source`) !== 'base64') {
         return request.unsupported(path, IMAGE_NOT_INLINE)
       }
-      return request.imageBase64(required(source, 'data', `${path}.source`), 'auto', path)
+      return request.mediaBase64(required(source, 'data', `${path}.source`), { kind: 'image', detail: 'auto' }, path)
     }
     default:
       return request.unsupported(path, 'this content block type cannot be counted')
@@ -237,8 +237,14 @@ function chatPart(request, part, path) {
       if (!isObject(part.image_url)) throw malformed(at, 'an object')
       return request.imageUrl(required(part.image_url, 'url', at), optional(part.image_url, 'detail', at), path)
     }
-    case 'input_audio':
-      return request.unsupported(path, 'the duration of audio data is unknown')
+    case 'input_audio': {
+      const at = `${path}.input_audio`
+      if (!isObject(part.input_audio)) throw malformed(at, 'an object')
+      const data = required(part.input_audio, 'data', at)
+      const format = required(part.input_audio, 'format', at)
+      if (format !== 'wav' && format !== 'mp3') return request.unsupported(path, 'audio format must be wav or mp3')
+      return request.mediaBase64(data, { kind: 'audio', format }, path)
+    }
     default:
       return request.unsupported(path, UNKNOWN_PART)
   }

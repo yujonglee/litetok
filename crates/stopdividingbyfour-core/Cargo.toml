@@ -16,7 +16,7 @@ runtime = "runtime:nostd"
 default = ["std", "sniff"]
 # Off for `no_std` targets. With it, x86 picks its SIMD level at run time.
 std = ["stopdividingbyfour-registry/std", "fearless_simd/std"]
-# `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
+# `no_std` image dimensions and audio durations.
 sniff = []
 
 [dependencies]

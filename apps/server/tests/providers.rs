@@ -7,7 +7,7 @@ use axum::{
     routing::post,
     Json, Router,
 };
-use common::{post_json, server};
+use common::{post_json, server, state};
 use rstest::rstest;
 use serde_json::{json, Value};
 use stopdividingbyfour_registry::ModelCatalog;
@@ -15,6 +15,109 @@ use stopdividingbyfour_server::{router, App, HfCache, UpstreamConfig};
 use stopdividingbyfour_tokenizers::tiktoken;
 use tempfile::TempDir;
 use tokio::net::TcpListener;
+
+const CHAT_COUNT: &str = "/v1/chat/completions/input_tokens";
+// One second of mono 8-bit PCM at 10 Hz.
+const WAV: &str = "UklGRi4AAABXQVZFZm10IBAAAAABAAEACgAAAAoAAAABAAgAZGF0YQoAAACAgICAgICAgICA";
+
+#[rstest]
+#[case::auto("auto", "tiktoken")]
+#[case::exact("exact", "tiktoken")]
+#[case::estimate("estimate", "estimate")]
+#[tokio::test]
+async fn chat_counts_each_clip_alongside_text_and_images(
+    server: (Router, TempDir),
+    #[case] mode: &str,
+    #[case] engine: &str,
+) {
+    use stopdividingbyfour::AudioCounter;
+
+    let (app, _dir) = server;
+    let model = "gpt-4o-audio-preview";
+    let text = json!({"type": "text", "text": "Describe this."});
+    let image = json!({"type": "image_url", "image_url": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ",
+        "detail": "low"
+    }});
+    let audio = json!({"type": "input_audio", "input_audio": {"format": "wav", "data": WAV}});
+    let mut counts = Vec::new();
+    for content in [json!([text]), json!([text, audio, image, audio])] {
+        let (status, headers, body) = post_json(
+            &app,
+            CHAT_COUNT,
+            json!({"model": model, "messages": [{"role": "user", "content": content}]}),
+            &[("x-token-count-mode", mode)],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(headers["x-token-count-engine"], engine);
+        assert_eq!(body["object"], "chat.completion.input_tokens");
+        counts.push(body["input_tokens"].as_u64().unwrap() as usize);
+    }
+    let counter = AudioCounter::from_model(model).unwrap();
+    assert_eq!(counts[1] - counts[0], 85 + 2 * counter.count_ms(1000));
+}
+
+#[rstest]
+#[tokio::test]
+async fn chat_respects_explicit_audio_bindings(state: (Arc<App>, TempDir)) {
+    use stopdividingbyfour::{AudioCounter, ModelSpec};
+
+    let (app, _dir) = state;
+    let audio = AudioCounter::from_model("gemini-2.5-flash").unwrap();
+    let registry = move |id: &str| -> Result<_, ()> {
+        let spec = ModelSpec::text("o200k_base").unwrap();
+        Ok(Some(if id == "my-model" {
+            spec.with_audio(audio.id())
+        } else {
+            spec
+        }))
+    };
+    let app = router(Arc::new(
+        Arc::into_inner(app).unwrap().with_registry(registry),
+    ));
+    let body = |model| {
+        json!({"model": model, "messages": [{"role": "user", "content": [
+            {"type": "input_audio", "input_audio": {"format": "wav", "data": WAV}}
+        ]}]})
+    };
+    let (status, _, result) = post_json(&app, CHAT_COUNT, body("my-model"), &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(result["input_tokens"], 7 + audio.count_ms(1000));
+    let (status, _, result) = post_json(&app, CHAT_COUNT, body("gpt-4o-audio-preview"), &[]).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        result["error"]["message"],
+        "audio cannot be counted for this model"
+    );
+}
+
+#[rstest]
+#[case::missing_data(json!({"format": "wav"}), "invalid_json")]
+#[case::invalid_base64(json!({"format": "wav", "data": "%%%"}), "unsupported_content")]
+#[case::wrong_format(json!({"format": "mp3", "data": WAV}), "unsupported_content")]
+#[case::unsupported_format(json!({"format": "flac", "data": WAV}), "unsupported_content")]
+#[tokio::test]
+async fn chat_rejects_uncountable_audio(
+    server: (Router, TempDir),
+    #[case] input_audio: Value,
+    #[case] code: &str,
+) {
+    let (app, _dir) = server;
+    let body = json!({"model": "gpt-4o-audio-preview", "messages": [{"role": "user", "content": [
+        {"type": "text", "text": "Listen."},
+        {"type": "input_audio", "input_audio": input_audio}
+    ]}]});
+    let (status, _, result) = post_json(&app, CHAT_COUNT, body, &[]).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(result["error"]["code"], code);
+    if code == "unsupported_content" {
+        assert!(result["error"]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("messages[0].content[1]:"));
+    }
+}
 
 #[rstest]
 #[tokio::test]
