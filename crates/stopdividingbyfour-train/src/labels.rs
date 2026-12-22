@@ -3,8 +3,8 @@
 //!
 //! Every estimate means the same thing for every tokenizer: the number of tokens for raw text,
 //! with no BOS/EOS, no chat template, and special-token strings such as `<|endoftext|>` counted
-//! as plain text. Each labeler produces exactly that from its tokenizer's own implementation, built
-//! from the file pinned in the registry (downloaded once into crates/stopdividingbyfour-train/cache/, sha256 checked).
+//! as plain text. The registry pins either the local tokenizer file or raw counts measured by a
+//! hosted tokenizer on the frozen corpus.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -94,6 +94,30 @@ pub fn label_corpus<'a>(
     cache: &Path,
     corpus: &'a Corpus,
 ) -> Result<LabeledCorpus<'a>> {
+    if matches!(entry.source, Source::RawTextCounts { .. }) {
+        let (labels, _) = crate::sources::Reference::hosted(entry, corpus)?;
+        let mut splits = BTreeMap::new();
+        for (split, rows) in corpus.splits() {
+            let samples = rows
+                .iter()
+                .zip(&labels.counts[split])
+                .map(|(row, &count)| Sample {
+                    row,
+                    count,
+                    #[cfg(test)]
+                    starts: Vec::new(),
+                })
+                .collect();
+            splits.insert(split, samples);
+        }
+        return Ok(LabeledCorpus {
+            splits,
+            #[cfg(test)]
+            digits: 0,
+            #[cfg(test)]
+            ignores_blank: false,
+        });
+    }
     let name = entry.id();
     let labeler = load_labeler(entry, cache)?;
     let mut splits = BTreeMap::new();
@@ -249,7 +273,9 @@ fn offset_tokenizer(name: &str, data: &[u8]) -> Result<tokenizers_offsets::Token
 fn load_labeler(entry: &Entry, cache: &Path) -> Result<Box<dyn TokenLabeler>> {
     let name = entry.id().as_str().to_owned();
     match &entry.source {
-        Source::SingleUserCounts { .. } => Err(EligibilityError::NoTokenBoundaries { name }.into()),
+        Source::RawTextCounts { .. } | Source::SingleUserCounts { .. } => {
+            Err(EligibilityError::NoTokenBoundaries { name }.into())
+        }
         Source::SentencePiece { url, sha256 } => {
             let bytes = fetch(cache, url, sha256)?;
             Ok(Box::new(

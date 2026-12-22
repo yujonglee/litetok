@@ -273,6 +273,12 @@ class Arena {
     return fn(this.#textPtr, len)
   }
 
+  audioDuration(bytes, format) {
+    this.#ensureSlot()
+    const len = this.writeText(bytes)
+    return this.checked(this.#wasm.sniff_audio(format === 'mp3', this.#textPtr, len))
+  }
+
   imageDimensions(bytes) {
     if (!(bytes instanceof Uint8Array)) throw new TypeError('expected a Uint8Array')
     this.#ensureSlot()
@@ -591,10 +597,11 @@ export function create(instance, loadRegistry) {
     }
     const request = read(parsed)
     const images = []
+    const durations = []
     for (const item of request.items) {
-      if (item.kind !== 'image') continue
       try {
-        images.push([arena.imageDimensions(item.bytes), item.detail])
+        if (item.kind === 'image') images.push([arena.imageDimensions(item.bytes), item.detail])
+        if (item.kind === 'audio') durations.push(arena.audioDuration(item.bytes, item.format))
       } catch (error) {
         throw invalid(`${item.path}: ${error.message}`)
       }
@@ -604,7 +611,8 @@ export function create(instance, loadRegistry) {
     const model = new Model(custom === undefined ? request.model : models[custom.index])
     const { text, overhead, calibrated } = estimateTexts(model, custom, request)
     const image = images.reduce((sum, [{ width, height }, detail]) => sum + model.countImage(width, height, detail), 0)
-    return { total: text + image + overhead, text, image, audio: 0, overhead, calibrated }
+    const audio = durations.reduce((sum, ms) => sum + model.countAudio(ms), 0)
+    return { total: text + image + audio + overhead, text, image, audio, overhead, calibrated }
   }
 
   const fallbackReasons = [null, 'no_estimator', 'unknown_model']

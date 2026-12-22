@@ -149,6 +149,7 @@ fn compare_linear_adapters() {
             || matches!(
                 e.source,
                 stopdividingbyfour_registry::Source::SingleUserCounts { .. }
+                    | stopdividingbyfour_registry::Source::RawTextCounts { .. }
             )
             || id.as_str() == "pythia"
         {

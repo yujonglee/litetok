@@ -47,7 +47,9 @@ enum Part {
     ImageUrl {
         image_url: Object<ImageUrl>,
     },
-    InputAudio {},
+    InputAudio {
+        input_audio: Object<InputAudio>,
+    },
     #[serde(other)]
     Unsupported,
 }
@@ -56,6 +58,12 @@ enum Part {
 struct ImageUrl {
     url: String,
     detail: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct InputAudio {
+    data: String,
+    format: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -119,8 +127,10 @@ fn push(request: &mut ProviderRequest, message: Message, path: &Path<'_>) -> Res
                             &path,
                         )?;
                     }
-                    Part::InputAudio {} => {
-                        return Err(path.unsupported("the duration of audio data is unknown"))
+                    Part::InputAudio {
+                        input_audio: Object(audio),
+                    } => {
+                        request.audio_base64(&audio.data, &audio.format, &path)?;
                     }
                     Part::Unsupported => {
                         return Err(path.unsupported("this content part type cannot be counted"))

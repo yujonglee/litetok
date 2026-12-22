@@ -7,8 +7,9 @@ use axum::body::Bytes;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use stopdividingbyfour::{
-    providers::{Error as ProviderError, ProviderRequest},
-    ContentPart, Countable, Flattened, ImageCounter, Item, ModelRegistry, Request,
+    providers::{ChatCompletions, Error as ProviderError, ProviderRequest},
+    AudioCounter, ContentPart, Countable, Flattened, ImageCounter, Item, ModelRegistry, ModelSpec,
+    Request,
 };
 use stopdividingbyfour_registry::{CountProvider, LabelSource, ModelId};
 use stopdividingbyfour_tokenizers::resolver::{Local, ResolvedModel};
@@ -149,6 +150,9 @@ impl App {
             if let Ok(image) = ImageCounter::from_model(id) {
                 resolved.spec = resolved.spec.with_image(image.id());
             }
+            if let Ok(audio) = AudioCounter::from_model(id) {
+                resolved.spec = resolved.spec.with_audio(audio.id());
+            }
             return Ok(Arc::new(resolved));
         }
         self.hf_cache.resolve(&self.catalog, id, mode).await
@@ -234,7 +238,20 @@ fn select_exact_source(sources: &[LabelSource]) -> Option<ExactSource<'_>> {
     FilePin::from_sources(sources).map(ExactSource::File)
 }
 
-/// Counts a provider body, including its images, with the model it names.
+/// Chat Completions has no matching upstream count endpoint. The Responses
+/// endpoint takes a different body, so even auto mode counts locally.
+pub(crate) async fn count_chat_completions(
+    app: &App,
+    body: ChatCompletions,
+    mode: Mode,
+    permit: OwnedSemaphorePermit,
+) -> Result<CountResult, ApiError> {
+    let request = ProviderRequest::try_from(body).map_err(provider_error)?;
+    let resolved = app.resolve(Selector::Model(request.model()), mode).await?;
+    count_local(app, request, &resolved, mode, permit).await
+}
+
+/// Counts a provider body, including its media, with the model it names.
 pub async fn count_provider_request<B>(
     app: &App,
     provider: CountProvider,
@@ -259,34 +276,54 @@ where
             Err(permit) => permit,
         };
     }
-    let request = body.try_into().map_err(|err| match err {
+    let request = body.try_into().map_err(provider_error)?;
+    count_local(app, request, &resolved, mode, permit).await
+}
+
+fn provider_error(err: ProviderError) -> ApiError {
+    match err {
         ProviderError::Unsupported { .. } => ApiError::UnsupportedContent(err.to_string().into()),
         _ => ApiError::Internal,
-    })?;
+    }
+}
+
+async fn count_local(
+    app: &App,
+    request: ProviderRequest,
+    resolved: &ResolvedModel,
+    mode: Mode,
+    permit: OwnedSemaphorePermit,
+) -> Result<CountResult, ApiError> {
     let selector = Selector::Model(request.model());
-    let (tokenizer, counter) = resolve_counter(&resolved, &app.hf_cache, selector, mode).await?;
-    let images = image_tokens(&request, resolved.spec.image())?;
+    let (tokenizer, counter) = resolve_counter(resolved, &app.hf_cache, selector, mode).await?;
+    let media = media_tokens(&request, &resolved.spec)?;
     let mut result = run_count(tokenizer, counter, request, permit).await?;
-    result.count += images;
+    result.count = result.count.saturating_add(media);
     Ok(result)
 }
 
-fn image_tokens(request: &ProviderRequest, image: Option<&str>) -> Result<usize, ApiError> {
-    let mut images = Vec::new();
+fn media_tokens(request: &ProviderRequest, spec: &ModelSpec) -> Result<usize, ApiError> {
+    let images = spec
+        .image()
+        .and_then(|name| ImageCounter::from_name(name).ok());
+    let audio = spec
+        .audio()
+        .and_then(|name| AudioCounter::from_name(name).ok());
+    let mut total = Ok(0usize);
     request.visit(&mut |item| {
-        if let Item::Part(ContentPart::Image(image)) = item {
-            images.push(image);
-        }
+        let Ok(count) = total else { return };
+        let tokens = match item {
+            Item::Part(ContentPart::Image(input)) => images
+                .map(|counter| counter.count(input))
+                .ok_or("images cannot be counted for this model"),
+            Item::Part(ContentPart::Audio(input)) => audio
+                .map(|counter| counter.count(input))
+                .ok_or("audio cannot be counted for this model"),
+            _ => return,
+        };
+        total = tokens.map(|n| count.saturating_add(n));
     });
-    if images.is_empty() {
-        return Ok(0);
-    }
-    let counter = image
-        .and_then(|name| ImageCounter::from_name(name).ok())
-        .ok_or_else(|| {
-            ApiError::UnsupportedContent("images cannot be counted for this model".into())
-        })?;
-    Ok(images.into_iter().map(|image| counter.count(image)).sum())
+    total.map_err(|message| ApiError::UnsupportedContent(message.into()))
 }
 
 pub async fn run_count<I>(

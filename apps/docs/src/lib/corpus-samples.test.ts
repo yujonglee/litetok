@@ -28,6 +28,8 @@ test('exact counts belong to the sample they are shown with', () => {
       'devstral-small-2505',
       'devstral-small-2507',
       'gemma4-json',
+      'grok-4.20',
+      'grok-4.7',
       'llama3',
       'llama3.3',
       'magistral-small-2506',

@@ -30,7 +30,7 @@ impl EstimateCounter {
         }
     }
 
-    /// Text and framing tokens. Images are counted the same way for every engine.
+    /// Text and framing tokens. Media is counted the same way for every engine.
     pub fn count(&self, input: &impl Request) -> Result<usize, ApiError> {
         match self {
             Self::Tokenizer(tokenizer) => Ok(tokenizer.count_estimate(Flattened(input))),

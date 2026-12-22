@@ -79,6 +79,10 @@ count.calibrated; // false when the estimator was not measured on this model and
 
 The model comes from the body. Images sent as base64 are counted. Content whose tokens cannot be
 known from the body, such as an image URL, is an error naming its place: `messages[0].content[1]`.
+
+For Chat Completions, use `{"type":"input_audio","input_audio":{"format":"wav","data":"<base64>"}}`
+in message content. The estimator reads WAV (integer PCM or IEEE float) and MP3 clips and
+applies the model's audio rule to each duration. Stored audio IDs require the original clip.
 To count your own request type with message boundaries, implement `Request` and call `Model::estimate_request`.
 
 To use a model that is not built in, or to correct one that is, add it to an `Estimator`. The numbers here are made up:
@@ -145,7 +149,7 @@ New counting algorithms require SDK support.
 | `estimate` (default) | `count_estimate`, `prefix` and the estimator weights, 92 bytes per tokenizer |
 | `exact` | `encode` and `count_exact`, through `tiktoken-rs` for now |
 | `all-tokenizers` (default) | every tokenizer in the registry |
-| `cl100k_base`, `o200k_base`, `llama3`, `claude-4.7-5.x`, `gemma4-json`, `muse-spark`, `qwen3`, `qwen3.5`, `qwen4-compat` | that tokenizer alone, when `all-tokenizers` is off |
+| `cl100k_base`, `o200k_base`, `llama3`, `claude-4.7-5.x`, `gemma4-json`, `grok-4.20`, `grok-4.7`, `muse-spark`, `qwen3`, `qwen3.5`, `qwen4-compat` | that tokenizer alone, when `all-tokenizers` is off |
 | `providers` | `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies |
 | `fetch` | `providers::Registry::fetch` and `HttpClient` for `ureq::Agent` |
 | `pyo3` | `stopdividingbyfour::pyo3`: the Python classes, to register in your own PyO3 extension |

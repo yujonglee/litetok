@@ -26,6 +26,20 @@ Local estimates identify the weights in `estimator`. A `fallback` of `null` mean
 {"tokenizer":"o200k_base","mode":"estimate","engine":"estimate","count":5,"estimator":"o200k_base","fallback":"unknown_model"}
 ```
 
+### `POST /v1/chat/completions/input_tokens` (OpenAI Chat Completions shape)
+
+This local counting endpoint takes a Chat Completions body and returns `{"object":"chat.completion.input_tokens","input_tokens":N}`. It uses local counters in every mode, including when provider fallback is enabled.
+
+Send each audio clip as standard base64 in `input_audio.data` with `format` set to `wav` (RIFF/WAVE integer PCM or IEEE float) or `mp3` (MPEG Layer III). This example includes one second of mono PCM.
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o-audio-preview","messages":[{"role":"user","content":[{"type":"text","text":"Listen."},{"type":"input_audio","input_audio":{"format":"wav","data":"UklGRi4AAABXQVZFZm10IBAAAAABAAEACgAAAAoAAAABAAgAZGF0YQoAAACAgICAgICAgICA"}}]}]}' \
+  http://127.0.0.1:3000/v1/chat/completions/input_tokens
+```
+
+The server reads complete WAV sample frames or MP3 frame headers and rounds each clip up to milliseconds. The model's audio rule applies once per clip even in `exact` text mode. For example, one second adds 10 tokens for `gpt-4o-audio-preview`. The body limit includes the base64 encoding. Invalid clips, unsupported formats, stored audio IDs and models without an audio counter return `422`.
+
 ### `POST /v1/responses/input_tokens` (OpenAI Responses shape)
 
 Accepts a `POST /v1/responses` body: `input` (string or items), `instructions`, and `tools`. A string `input` counts as one user message, framing included. Returns `{"object":"response.input_tokens","input_tokens":N}` with `X-Tokenizer`, `X-Token-Count-Mode`, and `X-Token-Count-Engine` response headers.
@@ -46,7 +60,7 @@ curl -H 'Content-Type: application/json' \
   http://127.0.0.1:3000/v1/messages/count_tokens
 ```
 
-Both provider endpoints default to `auto` mode (exact via `tiktoken` or Hugging Face when available, falling back to the `stopdividingbyfour` estimator for closed models like Claude). Override per request with `?mode=exact|estimate|auto` or the `X-Token-Count-Mode` header. Images sent as base64 are counted. Image URLs, files, audio, PDFs, and stored conversations return `422` with the place in the body.
+All three provider endpoints default to `auto` mode (exact via `tiktoken` or Hugging Face when available, falling back to the `stopdividingbyfour` estimator for closed models like Claude). Override per request with `?mode=exact|estimate|auto` or the `X-Token-Count-Mode` header. Images sent as base64 are counted. Only Chat Completions accepts inline audio. Image URLs, files, PDFs, and stored conversations return `422` with the place in the body.
 
 ### `GET /healthz`
 
@@ -60,7 +74,7 @@ When `OPENAI_API_KEY` is set, the router also registers `POST /v1/passthrough/re
 
 With `COUNT_API_FALLBACK=true`, a model that has no local tokenizer or estimator is counted by its provider. **This sends the request's text to OpenAI or Anthropic.** It is off by default, and needs that provider's API key.
 
-It applies to `auto` mode on all three counting endpoints, for models listed under [`[[count_api]]`](../../crates/stopdividingbyfour-registry/families/README.md#provider-counting) in the catalog. `exact` and `estimate` never send anything. The response has the engine `api` and the mode `estimate`.
+It applies to `auto` mode on `/count`, Responses and Anthropic Messages, for models listed under [`[[count_api]]`](../../crates/stopdividingbyfour-registry/families/README.md#provider-counting) in the catalog. `exact` and `estimate` never send anything. The response has the engine `api` and the mode `estimate`.
 
 - **Provider endpoints** forward the body, without fields such as `max_tokens` that only affect the reply. The model must belong to the endpoint's provider.
 - **`/count` with `messages`** sends one request. Messages with a `name` return `422`.

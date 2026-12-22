@@ -64,6 +64,8 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
       ['gpt-6-astra', 'o200k_base', null],
       ['gemini-2.5-pro', 'o200k_base', 'no_estimator'],
       ['gemini-3.5-flash', 'gemma4-json', null],
+      ['grok-4.3-latest', 'grok-4.20', null],
+      ['grok-build-latest', 'grok-4.7', null],
       ['Qwen/Qwen3-8B', 'qwen3', null],
       ['meta-models/Muse-Spark-Open-816B-A42B', 'muse-spark', null],
       ['qwen3.7-plus', 'o200k_base', 'unknown_model'],

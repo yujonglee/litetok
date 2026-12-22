@@ -1,0 +1,22 @@
+evidence = "provider_counts"
+
+[estimator]
+id = "grok-4.7"
+scope = "raw_text"
+train_on = "grok-4.7"
+
+# 22 December 2026. /v1/tokenize-text returned identical token ID sequences
+# within this group on 112 stratified test texts. Checked each /v1/models
+# alias against its target on six of those texts.
+[[source]]
+kind = "provider"
+reference = "https://docs.grok.com/developers/rest-api-reference/inference/models"
+models = [
+    "grok-4.5",
+    "grok-4.5-latest",
+    "grok-build-latest",
+    "grok-4.6",
+    "grok-4.6-latest",
+    "grok-4.7",
+    "grok-4.7-latest",
+]

@@ -203,6 +203,10 @@ async fn a_body_in_another_providers_format_is_not_forwarded(#[future(awt)] serv
     let body = json!({"model": "claude-api", "input": "hi"});
     let (status, _, _) = post_json(&server.app, "/v1/responses/input_tokens", body, &[]).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let chat = json!({"model": "gpt-api", "messages": [{"role": "user", "content": "hi"}]});
+    let (status, _, _) =
+        post_json(&server.app, "/v1/chat/completions/input_tokens", chat, &[]).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(server.bodies().is_empty());
 }
 

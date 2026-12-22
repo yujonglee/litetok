@@ -1,9 +1,9 @@
 use stopdividingbyfour_runtime::{
     binding::{self, messages},
-    request_models as models, sniff_step, Audio, AudioCounter, BundledCatalog, FramedItems,
-    Framing, Image, ImageCounter, ImageDetail, ImageFormat, Item, JointEstimate, ModelId,
-    ModelResolver, PrefixEstimate, RequestModel, SniffError, SniffStep, Text, TextTokenizer,
-    ToolChoice, SNIFF_WINDOW,
+    request_models as models, sniff_step, Audio, AudioCounter, AudioFormat, BundledCatalog,
+    FramedItems, Framing, Image, ImageCounter, ImageDetail, ImageFormat, Item, JointEstimate,
+    ModelId, ModelResolver, PrefixEstimate, RequestModel, SniffError, SniffStep, Text,
+    TextTokenizer, ToolChoice, SNIFF_WINDOW,
 };
 
 macro_rules! statuses {
@@ -42,6 +42,7 @@ statuses! {
     TextUncompiled = -9 => "",
     /// Not an error: the image sniffer needs the window at another offset.
     Seek = -10 => "",
+    InvalidAudio = -11 => "invalid or unsupported audio data",
 }
 
 impl From<SniffError> for Status {
@@ -333,6 +334,24 @@ pub extern "C" fn count_audio(spec: usize, duration_ms: f64) -> i32 {
     match binding::audio_input_from_f64(duration_ms) {
         Ok(input) => binding::js_count(AudioCounter::by_index(spec).unwrap().count(input)),
         Err(_) => Status::InvalidDuration as i32,
+    }
+}
+
+/// Duration in milliseconds of a complete MP3 or WAV clip, or [`Status::InvalidAudio`].
+///
+/// # Safety
+///
+/// See [`bytes`].
+#[no_mangle]
+pub unsafe extern "C" fn sniff_audio(mp3: bool, ptr: *const u8, len: usize) -> f64 {
+    let format = if mp3 {
+        AudioFormat::Mp3
+    } else {
+        AudioFormat::Wav
+    };
+    match format.duration_ms(bytes(ptr, len)) {
+        Some(ms) => ms as f64,
+        None => Status::InvalidAudio as i32 as f64,
     }
 }
 

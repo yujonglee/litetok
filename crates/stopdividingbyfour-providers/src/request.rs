@@ -5,11 +5,16 @@ use base64::{
 };
 use serde_json::Value;
 use stopdividingbyfour_runtime::{
-    image_dimensions, ContentPart, Framing, ImageDetail, ImageInput, Item, Model, Request,
-    RequestEstimate, ToolChoice,
+    image_dimensions, AudioFormat, AudioInput, ContentPart, Framing, ImageDetail, ImageInput, Item,
+    Model, Request, RequestEstimate, ToolChoice,
 };
 
 use crate::{json, Error, Result};
+
+const BASE64: GeneralPurpose = GeneralPurpose::new(
+    &alphabet::STANDARD,
+    GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
+);
 
 /// Any provider's request, reduced to what is counted.
 #[derive(Clone, Debug)]
@@ -26,6 +31,7 @@ enum Entry {
     Message { role: String, name: Option<String> },
     Text(String),
     Image(ImageInput),
+    Audio(AudioInput),
     Tool(String),
     ToolChoice(ToolChoice),
     ToolCall { inputs: usize },
@@ -114,16 +120,26 @@ impl ProviderRequest {
         self.items.push(Entry::ToolCall { inputs });
     }
 
+    pub(crate) fn audio_base64(&mut self, data: &str, format: &str, path: &Path<'_>) -> Result<()> {
+        let format = format
+            .parse::<AudioFormat>()
+            .map_err(|_| path.unsupported("audio format must be wav or mp3"))?;
+        let bytes = BASE64
+            .decode(data)
+            .map_err(|_| path.unsupported("audio data is not valid base64"))?;
+        let ms = format
+            .duration_ms(&bytes)
+            .ok_or_else(|| path.unsupported("invalid or unsupported audio data"))?;
+        self.items.push(Entry::Audio(AudioInput::from_ms(ms)));
+        Ok(())
+    }
+
     pub(crate) fn image_base64(
         &mut self,
         data: &str,
         detail: ImageDetail,
         path: &Path<'_>,
     ) -> Result<()> {
-        const BASE64: GeneralPurpose = GeneralPurpose::new(
-            &alphabet::STANDARD,
-            GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
-        );
         let bytes = BASE64
             .decode(data)
             .map_err(|_| path.unsupported("image data is not valid base64"))?;
@@ -174,6 +190,7 @@ impl Request for ProviderRequest {
                 },
                 Entry::Text(text) => Item::Part(ContentPart::Text(text)),
                 Entry::Image(image) => Item::Part(ContentPart::Image(*image)),
+                Entry::Audio(audio) => Item::Part(ContentPart::Audio(*audio)),
                 Entry::Tool(tool) => Item::Tool(tool),
                 Entry::ToolChoice(choice) => Item::ToolChoice(*choice),
                 Entry::ToolCall { inputs } => Item::ToolCall { inputs: *inputs },

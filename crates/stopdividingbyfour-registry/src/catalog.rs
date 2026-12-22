@@ -12,6 +12,13 @@ use crate::{Error, ModelId, Result, TokenizerFamily, TokenizerId};
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Source {
+    /// Raw text tokenized by a hosted model, pinned to a frozen corpus label file.
+    #[serde(rename = "raw_text_counts")]
+    RawTextCounts {
+        model: String,
+        #[serde(deserialize_with = "sha256")]
+        sha256: String,
+    },
     /// Provider-reported input token counts for single user messages, in a label file beside
     /// the manifest.
     #[serde(rename = "single_user_counts")]
@@ -64,7 +71,8 @@ impl Source {
     /// The pin of the file that defines this entry's labels.
     pub fn sha256(&self) -> &str {
         match self {
-            Self::SingleUserCounts { sha256, .. }
+            Self::RawTextCounts { sha256, .. }
+            | Self::SingleUserCounts { sha256, .. }
             | Self::SentencePiece { sha256, .. }
             | Self::Tiktoken { sha256, .. }
             | Self::HuggingFace { sha256, .. } => sha256,
@@ -308,12 +316,13 @@ impl Registry {
             {
                 return Err(invalid("a tiktoken rank file requires family = \"bpe\""));
             }
-            if let Source::SingleUserCounts {
+            if let Source::RawTextCounts { model, .. }
+            | Source::SingleUserCounts {
                 model: Some(model), ..
             } = &manifest.source
             {
                 if ModelId::new(model).is_none() {
-                    return Err(invalid("invalid request model ID"));
+                    return Err(invalid("invalid provider model ID"));
                 }
             }
             entries.push(Entry {

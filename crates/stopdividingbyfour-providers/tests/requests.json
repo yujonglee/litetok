@@ -713,7 +713,85 @@
   },
   {
     "api": "chat_completions",
-    "name": "audio data",
+    "name": "text, low detail image, 110 ms PCM WAV and three 24 ms MP3 frames",
+    "body": {
+      "model": "gpt-4o-audio-preview",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {"type": "text", "text": "Hi"},
+            {
+              "type": "image_url",
+              "image_url": {"url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ", "detail": "low"}
+            },
+            {
+              "type": "input_audio",
+              "input_audio": {"data": "UklGRi8AAABXQVZFZm10IBAAAAABAAEAZAAAAGQAAAABAAgAZGF0YQsAAACAgICAgICAgICAgA==", "format": "wav"}
+            },
+            {
+              "type": "input_audio",
+              "input_audio": {"data": "//MUxAAAAANIAAAAAExBTUUzLjEwMFVV//MUxAsAAANIAAAAAFVVVVVVVVVVVVVV//MUxBYAAANIAAAAAFVVVVVVVVVVVVVV", "format": "mp3"}
+            }
+          ]
+        }
+      ]
+    },
+    "estimate": {"text": 2, "image": 85, "audio": 3, "overhead": 6, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "model without an audio rule",
+    "body": {
+      "model": "gpt-4o",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "input_audio",
+              "input_audio": {"data": "UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA", "format": "wav"}
+            }
+          ]
+        }
+      ]
+    },
+    "error": "model \"gpt-4o\" does not support audio token counting"
+  },
+  {
+    "api": "chat_completions",
+    "name": "malformed audio object",
+    "body": {
+      "model": "gpt-4o-audio-preview",
+      "messages": [{"role": "user", "content": [{"type": "input_audio", "input_audio": {"format": "wav"}}]}]
+    },
+    "malformed": true
+  },
+  {
+    "api": "chat_completions",
+    "name": "invalid audio base64",
+    "body": {
+      "model": "gpt-4o-audio-preview",
+      "messages": [
+        {"role": "user", "content": [{"type": "input_audio", "input_audio": {"data": "%%%", "format": "mp3"}}]}
+      ]
+    },
+    "error": "messages[0].content[0]: audio data is not valid base64"
+  },
+  {
+    "api": "chat_completions",
+    "name": "unsupported audio format",
+    "body": {
+      "model": "gpt-4o-audio-preview",
+      "messages": [
+        {"role": "user", "content": [{"type": "input_audio", "input_audio": {"data": "AAAA", "format": "ogg"}}]}
+      ]
+    },
+    "error": "messages[0].content[0]: audio format must be wav or mp3"
+  },
+  {
+    "api": "chat_completions",
+    "name": "truncated audio data",
     "body": {
       "model": "gpt-4o",
       "messages": [
@@ -723,7 +801,7 @@
         }
       ]
     },
-    "error": "messages[0].content[0]: the duration of audio data is unknown"
+    "error": "messages[0].content[0]: invalid or unsupported audio data"
   },
   {
     "api": "chat_completions",
@@ -766,7 +844,7 @@
           "role": "user",
           "content": [
             {"type": "image_url", "image_url": {"url": "https://example.com/a.png"}},
-            {"type": "input_audio"}
+            {"type": "input_audio", "input_audio": {"format": "wav", "data": "AAAA"}}
           ]
         }
       ]

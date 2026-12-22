@@ -27,6 +27,11 @@ impl Fit {
         bits: [u32; 23],
     ) -> Self {
         let training = match &entry.source {
+            Source::RawTextCounts { model, .. } => Training::RawText {
+                source: model.clone(),
+                // source_sha256 pins the label file. No cross-tokenizer reuse.
+                counts_sha256: None,
+            },
             Source::SingleUserCounts { trained, .. } => Training::SingleUserRequest {
                 model: entry.request_model().unwrap().to_string(),
                 trained: *trained,
@@ -81,7 +86,7 @@ fn exact(entry: &crate::CatalogEntry, sources: &[LabelSource], builtin: bool) ->
         Some(LabelSource::Tiktoken { encoding }) => Exact::ExternalEncoding {
             encoding: encoding.clone(),
         },
-        None => Exact::Unsupported,
+        Some(LabelSource::RawTextCounts { .. }) | None => Exact::Unsupported,
     }
 }
 

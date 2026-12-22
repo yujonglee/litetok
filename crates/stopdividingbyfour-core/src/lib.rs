@@ -6,6 +6,8 @@
 
 #![cfg_attr(not(any(feature = "std", test)), no_std)]
 
+#[cfg(feature = "sniff")]
+mod audio;
 mod error;
 mod features;
 mod media;
@@ -15,6 +17,8 @@ mod single_user;
 pub mod sniff;
 mod spec;
 
+#[cfg(feature = "sniff")]
+pub use audio::AudioFormat;
 pub use error::EstimateError;
 pub use features::{features, FEATURE_COUNT, FEATURE_NAMES};
 pub use media::{

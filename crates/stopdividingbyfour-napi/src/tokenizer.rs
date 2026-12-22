@@ -63,7 +63,7 @@ impl TextTokenizer {
     /// The tokenizer's segmentation algorithm.
     #[napi(
         getter,
-        ts_return_type = "'bpe' | 'wordpiece' | 'unigram' | 'wordlevel'"
+        ts_return_type = "'bpe' | 'wordpiece' | 'unigram' | 'wordlevel' | 'unknown'"
     )]
     pub fn family(&self) -> &'static str {
         self.inner.family().as_str()
