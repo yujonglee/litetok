@@ -7,7 +7,7 @@ import { type Language, type Reference, referenceSchema } from '@stopdividingbyf
 import { markdownToHtml } from 'satteri';
 import type { Plugin } from 'vite';
 import type { ApiDocs, ApiExample, ApiSymbol } from '../../src/data/api.ts';
-import { counterpart, linkCode } from '../../src/lib/api/reference.ts';
+import { counterpart, groupNames, languageNames, linkCode, referenceSections } from '../../src/lib/api/reference.ts';
 
 const suffix = '?api';
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -20,6 +20,28 @@ async function readReference(language: Language) {
     throw new Error(`${file} is not a ${language} reference: ${parsed.error?.message ?? 'wrong language'}`);
   }
   return { file, reference: parsed.data };
+}
+
+type SourceExample = { api: string[]; code: string };
+
+function renderMarkdown(reference: Reference, examples: Record<string, SourceExample> = {}) {
+  const { language } = reference;
+  const fence = (code: string) => `\`\`\`${language}\n${code}\n\`\`\``;
+  const blocks = [`# ${languageNames[language]} API`, `Package: \`${reference.package}\``];
+  for (const { group, symbols } of referenceSections(reference.symbols, examples)) {
+    blocks.push(`## ${groupNames[group]}`);
+    for (const symbol of symbols) {
+      blocks.push(`### ${symbol.name}`, fence(symbol.signature), symbol.doc);
+      for (const member of symbol.members) {
+        blocks.push(`#### ${symbol.name}.${member.name}`, fence(member.signature));
+        if (member.doc) blocks.push(member.doc);
+      }
+      for (const key of symbol.examples) {
+        blocks.push(`#### Example: ${key}`, fence(examples[key]!.code));
+      }
+    }
+  }
+  return blocks.join('\n\n') + '\n';
 }
 
 async function renderReference(reference: Reference, other: Reference): Promise<ApiSymbol[]> {
@@ -50,7 +72,7 @@ async function renderExample(
   code: string,
   example: ReturnType<typeof createExamples>,
 ): Promise<ApiExample> {
-  const { variants, api } = await example(`${name}.ts`, code.trimEnd());
+  const { variants, api } = await example(`${name}.ts`, code);
   return {
     api,
     javascript: await Promise.all(
@@ -77,13 +99,20 @@ export function apiDocs(): Plugin {
 
       const example = createExamples(root, typescript);
       const examples: ApiDocs['examples'] = {};
+      const sources: Record<string, SourceExample> = {};
       for (const name of (await readdir(examplesDir)).toSorted()) {
         const file = examplesDir + name;
         this.addWatchFile(file);
         const key = basename(name, '.ts');
-        examples[key] = await renderExample(key, await readFile(file, 'utf8'), example);
+        const code = (await readFile(file, 'utf8')).trimEnd();
+        examples[key] = await renderExample(key, code, example);
+        sources[key] = { api: examples[key].api, code };
       }
       const docs: ApiDocs = {
+        markdown: {
+          python: renderMarkdown(python),
+          typescript: renderMarkdown(typescript, sources),
+        },
         references: {
           python: await renderReference(python, typescript),
           typescript: await renderReference(typescript, python),

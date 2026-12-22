@@ -1,4 +1,4 @@
-import type { Language, Reference, ReferenceSymbol } from '@stopdividingbyfour/doc-typescript/schema';
+import { groups, type Language, type Reference, type ReferenceSymbol } from '@stopdividingbyfour/doc-typescript/schema';
 
 export const languageNames: Record<Language, string> = {
   python: 'Python',
@@ -11,6 +11,31 @@ export const groupNames: Record<ReferenceSymbol['group'], string> = {
 };
 
 export type Link = { label: string; href: string };
+
+/** Show each shared example once, at the first class or function that uses it. */
+export function referenceSections<T extends Pick<ReferenceSymbol, 'group' | 'name'>>(
+  symbols: T[],
+  examples: Record<string, { api: string[] }> = {},
+) {
+  const remaining = new Map(Object.entries(examples));
+  function withExamples(symbol: T) {
+    const names: string[] = [];
+    if (symbol.group === 'types') return { ...symbol, examples: names };
+    for (const [key, { api }] of remaining) {
+      if (api.some((name) => name === symbol.name || name.startsWith(`${symbol.name}.`))) {
+        names.push(key);
+        remaining.delete(key);
+      }
+    }
+    return { ...symbol, examples: names };
+  }
+  return groups
+    .map((group) => ({
+      group,
+      symbols: symbols.filter((symbol) => symbol.group === group).map(withExamples),
+    }))
+    .filter(({ symbols }) => symbols.length > 0);
+}
 
 // The first letter keeps its case, which tells `imageDimensions` from `ImageDimensions`.
 const key = (name: string) => name.slice(0, 1) + name.slice(1).replaceAll('_', '').toLowerCase();
