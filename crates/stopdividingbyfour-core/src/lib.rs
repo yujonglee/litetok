@@ -22,7 +22,7 @@ pub use media::{
     ImageSpec, MediaError, ParseImageDetailError,
 };
 pub use prefix::PrefixEstimate;
-pub use single_user::SingleUserEstimator;
+pub use single_user::{JointEstimate, SingleUserEstimator};
 #[cfg(feature = "sniff")]
 pub use sniff::{
     image_dimensions, sniff_step, ImageDimensions, ImageFormat, SniffError, SniffStep, SNIFF_WINDOW,
