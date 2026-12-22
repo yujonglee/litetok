@@ -8,10 +8,15 @@ export type TextShareInput = {
   locale: string;
 };
 
-export type Share = TextShareInput & { id: string; createdAt: string };
+export type NewShare = TextShareInput & {
+  /** Null when the model has no public tokenizer, or its count was unavailable. */
+  exactTokens: number | null;
+};
+
+export type Share = NewShare & { id: string; createdAt: string };
 
 export interface ShareStore {
-  create(input: TextShareInput): Promise<string>;
+  create(input: NewShare): Promise<string>;
   get(id: string): Promise<Share | null>;
 }
 

@@ -97,6 +97,11 @@ const description = summary
           <span class="text-xs text-muted-foreground">
             {summary.primary.charsPerToken.toFixed(2)} chars/token · {summary.primary.tokenizer}
           </span>
+          {share.exactTokens !== null && (
+            <span class="text-xs text-muted-foreground">
+              Exact: <span class="font-mono font-medium text-foreground">{share.exactTokens.toLocaleString('en-US')}</span>
+            </span>
+          )}
         </div>
 
         <div class="flex flex-col gap-1 rounded-xl border border-border bg-card p-4">
