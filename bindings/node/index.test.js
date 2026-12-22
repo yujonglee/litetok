@@ -317,3 +317,13 @@ test('large PNG and large-EXIF JPEG sniffing avoid unnecessary WASM memory growt
   // JPEG with ~80 KiB EXIF triggers progressive prefix retry and succeeds.
   assert.deepEqual(fresh.imageDimensions(largeExifJpeg), { width: 3840, height: 2160, format: 'jpeg' })
 })
+
+test('wasm: media counts that are not numbers carry InvalidArg', () => {
+  const image = new wasm.ImageCounter(wasm.imageSpecs()[0])
+  const audio = new wasm.AudioCounter(wasm.audioSpecs()[0])
+  for (const value of ['100', undefined, null, 100n]) {
+    assert.throws(() => image.count(value, 100), invalid)
+    assert.throws(() => image.count(100, value), invalid)
+    assert.throws(() => audio.count(value), invalid)
+  }
+})

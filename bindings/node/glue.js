@@ -37,7 +37,7 @@ function string(value) {
 
 // WebAssembly coerces its arguments, so a string or `undefined` would otherwise count.
 function number(value) {
-  if (typeof value !== 'number') throw new TypeError('expected a number')
+  if (typeof value !== 'number') throw invalid('expected a number')
   return value
 }
 
