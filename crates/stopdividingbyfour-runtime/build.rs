@@ -18,7 +18,7 @@ use serde::Deserialize;
 use stopdividingbyfour_core::FEATURE_NAMES;
 use stopdividingbyfour_registry::{
     AudioCatalog, AudioFormula, EstimatorAssignment, Framing, ImageCatalog, ImageFormula,
-    ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, Source,
+    LabelSource, ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, Source,
 };
 use toml::{Table, Value};
 
@@ -658,7 +658,10 @@ fn write_estimator_catalog(
         let mut spec = Table::new();
         spec.insert("id".into(), Value::String(policy.id.clone()));
         let kind = match policy.scope {
-            stopdividingbyfour_registry::Scope::RawText => "text",
+            stopdividingbyfour_registry::Scope::RawText => match entry.label_source {
+                Some(LabelSource::RawTextCounts { .. }) => "hosted-text",
+                _ => "text",
+            },
             stopdividingbyfour_registry::Scope::SingleUserRequest => {
                 spec.insert("model".into(), Value::String(policy.train_on.clone()));
                 "single-user"

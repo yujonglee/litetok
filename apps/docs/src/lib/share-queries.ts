@@ -93,7 +93,10 @@ export function shareQueries(worker: string) {
             'Could not render preview image.',
             signal,
           );
-          return dataUrl(await response.blob());
+          return {
+            url: await dataUrl(await response.blob()),
+            missingGlyphs: response.headers.has('X-Missing-Glyphs'),
+          };
         },
         // Keeps the estimate-only card up while the one with the exact count renders.
         placeholderData: (previous, query) =>

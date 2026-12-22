@@ -4,6 +4,7 @@ import fontUrl from '@fontsource/bricolage-grotesque/files/bricolage-grotesque-l
 import { createElement } from 'react';
 import { SocialCard, type SocialCardShare } from '../components/SocialCard';
 import { estimateShare } from './share-estimates';
+import { socialFonts } from './social-fonts';
 import type { Share } from './shares';
 
 const font = Buffer.from(fontUrl.slice(fontUrl.indexOf(',') + 1), 'base64');
@@ -32,12 +33,15 @@ function cardShare(share: SocialImageShare): SocialCardShare {
 }
 
 /** Drafts are not public yet, so their characters must not reach the third-party font and emoji hosts. */
-export async function socialImage(share?: SocialImageShare, { draft = false } = {}) {
-  return ImageResponse.async(createElement(SocialCard, { share: share && cardShare(share) }), {
+export async function socialImage(url: URL, share?: SocialImageShare, { draft = false } = {}) {
+  const fonts = socialFonts(url, draft);
+  const response = await ImageResponse.async(createElement(SocialCard, { share: share && cardShare(share) }), {
     width: 1200,
     height: 630,
     fonts: [{ name: 'Bricolage Grotesque', data: font, weight: 800 }],
-    loadAdditionalAsset: draft ? () => [] : undefined,
+    loadAdditionalAsset: fonts.loadAdditionalAsset,
     headers: { 'Cache-Control': draft ? 'no-store' : 'public, max-age=3600' },
   });
+  if (fonts.missingGlyphs()) response.headers.set('X-Missing-Glyphs', '1');
+  return response;
 }

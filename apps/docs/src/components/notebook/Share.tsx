@@ -35,9 +35,6 @@ import {
 import { countNotice, type CountNotice } from '../../lib/count-notice';
 import { shareQueries } from '../../lib/share-queries';
 
-// Draft previews only use the bundled Latin fonts. See `socialImage`.
-const NEEDS_FALLBACK_FONT = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]|\p{Emoji_Presentation}/u;
-
 const queryClient = new QueryClient();
 
 const dialogModal = {
@@ -153,7 +150,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const shareUrl = isCurrent ? create.data : undefined;
   const creating = isCurrent && create.isPending;
   const savedCard = useQuery(queries.savedCard(shareUrl, exactTokens));
-  const cardUrl = savedCard.data ?? card.data;
+  const cardUrl = savedCard.data ?? card.data?.url;
   const cardLoading = previewing && !cardUrl && (card.isFetching || savedCard.isFetching);
 
   const handleCopy = async () => {
@@ -264,9 +261,9 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
             <p className="text-xs text-muted-foreground">{savedCard.error.message} Your link still works.</p>
           )}
 
-          {!savedCard.data && NEEDS_FALLBACK_FONT.test(text) && (
+          {!savedCard.data && card.data?.missingGlyphs && (
             <p className="text-xs text-muted-foreground">
-              Emoji and non-Latin characters may show as boxes until you copy the link.
+              Some characters may show as boxes until you copy the link.
             </p>
           )}
 

@@ -185,14 +185,15 @@ describe('docs Worker routes', () => {
     expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('no-store');
   });
 
-  it('renders an on-demand 1200x630 Open Graph PNG preview without storing a share', async () => {
+  it('renders multilingual draft text and emoji with local fonts', async () => {
     const res = await fetch(`${preview}/api/shares/og.png`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'こんにちは世界！', model: 'gpt-5', locale: 'en' }),
+      body: JSON.stringify({ text: 'こんにちは世界！ 안녕하세요 مرحبا بالعالم 你好 ☕', model: 'grok-4.7-latest', locale: 'en' }),
     });
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/png');
+    expect(res.headers.has('X-Missing-Glyphs')).toBe(false);
     expect(res.headers.get('cache-control')).toBe('no-store');
     expectPng1200x630(Buffer.from(await res.arrayBuffer()));
   });
@@ -206,6 +207,7 @@ describe('docs Worker routes', () => {
           body: JSON.stringify({ text, model: 'gpt-5', locale: 'en' }),
         });
         expect(res.status).toBe(200);
+        expect(res.headers.get('X-Missing-Glyphs')).toBe('1');
         return Buffer.from(await res.arrayBuffer());
       }),
     );
@@ -216,6 +218,8 @@ describe('docs Worker routes', () => {
     for (const [model, result] of [
       ['gpt-5', { status: 'counted', tokens: 4 }],
       ['claude-sonnet-5-5', { status: 'unsupported' }],
+      ['grok-4.7-latest', { status: 'unsupported' }],
+      ['grok-4.3-latest', { status: 'unsupported' }],
     ] as const) {
       const res = await fetch(`${preview}/api/exact-count`, {
         method: 'POST',

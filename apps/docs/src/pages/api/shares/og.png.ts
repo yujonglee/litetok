@@ -9,5 +9,5 @@ const draftCount = z.object({ exactTokens: z.int().nonnegative().nullable().catc
 export const POST: APIRoute = async (context) => {
   const draft = await readShareRequest(context);
   if (draft instanceof Response) return draft;
-  return socialImage({ ...draft.input, ...draftCount.parse(draft.body) }, { draft: true });
+  return socialImage(context.url, { ...draft.input, ...draftCount.parse(draft.body) }, { draft: true });
 };

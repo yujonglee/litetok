@@ -74,7 +74,7 @@ export async function readCorpusSamples() {
   const counts: Record<string, number[]> = {};
   const byEstimator = new Map<string, number[]>();
   for (const [tokenizer, { id, kind }] of Object.entries(catalog.estimators)) {
-    if (kind !== 'text') continue;
+    if (kind === 'single-user') continue;
     let test = byEstimator.get(id);
     if (!test) {
       const path = join(data, 'labels', `${id}.json`);
