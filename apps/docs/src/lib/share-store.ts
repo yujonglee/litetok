@@ -17,4 +17,7 @@ export const shares: ShareStore = {
     const row = await db().select().from(sharesTable).where(eq(sharesTable.id, id)).get();
     return row ?? null;
   },
+  async setExactTokens(id, exactTokens) {
+    await db().update(sharesTable).set({ exactTokens }).where(eq(sharesTable.id, id));
+  },
 };
