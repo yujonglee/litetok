@@ -2562,6 +2562,7 @@ name = "stopdividingbyfour"
 version = "0.0.1"
 dependencies = [
  "stopdividingbyfour-napi",
+ "stopdividingbyfour-providers",
  "stopdividingbyfour-pyo3",
  "stopdividingbyfour-runtime",
 ]
@@ -2630,6 +2631,18 @@ dependencies = [
  "napi-build",
  "napi-derive",
  "stopdividingbyfour",
+]
+
+[[package]]
+name = "stopdividingbyfour-providers"
+version = "0.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "rstest",
+ "serde",
+ "serde_json",
+ "stopdividingbyfour-runtime",
+ "thiserror",
 ]
 
 [[package]]

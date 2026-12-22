@@ -18,6 +18,10 @@
 
 pub use stopdividingbyfour_runtime::*;
 
+/// Estimates for exact OpenAI and Anthropic request bodies.
+#[cfg(feature = "providers")]
+pub use stopdividingbyfour_providers as providers;
+
 /// PyO3 classes and functions for a host extension module.
 #[cfg(feature = "pyo3")]
 pub use stopdividingbyfour_pyo3 as pyo3;

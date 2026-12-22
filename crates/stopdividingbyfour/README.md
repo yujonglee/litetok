@@ -51,15 +51,35 @@ impl stopdividingbyfour::Countable for MyRequest {
 
 `encode` takes one text only.
 
+## Provider request bodies
+
+With the `providers` feature, pass the exact JSON body of an OpenAI or Anthropic request:
+
+```rust
+use stopdividingbyfour::providers;
+
+let count = providers::estimate_messages(&body)?; // POST /v1/messages
+providers::estimate_chat_completions(&body)?;     // POST /v1/chat/completions
+providers::estimate_responses(&body)?;            // POST /v1/responses
+
+count.total();    // count.tokens has text, image, audio and overhead
+count.calibrated; // false when the estimator was not measured on this shape of request
+```
+
+The model comes from the body. Images sent as base64 are counted. Content whose tokens cannot be
+known from the body, such as an image URL, is an error naming its place: `messages[0].content[1]`.
+To count your own request type with message boundaries, implement `Request` and call `Model::estimate_request`.
+
 ## Features
 
 | Feature | Adds |
 |---|---|
-| `std` (default) | The standard library. Without it the crate is `no_std` and needs `alloc`; `exact`, `pyo3` and `napi` turn it on |
+| `std` (default) | The standard library. Without it the crate is `no_std` and needs `alloc`; `exact`, `providers`, `pyo3` and `napi` turn it on |
 | `estimate` (default) | `count_estimate`, `prefix` and the estimator weights, 104 bytes per tokenizer |
 | `exact` | `encode` and `count_exact`, through `tiktoken-rs` for now |
 | `all-tokenizers` (default) | every tokenizer in the registry |
 | `cl100k_base`, `o200k_base`, `llama3`, `claude-4.7-5.x` | that tokenizer alone, when `all-tokenizers` is off |
+| `providers` | `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies |
 | `pyo3` | `stopdividingbyfour::pyo3`: the Python classes, to register in your own PyO3 extension |
 | `napi` | `stopdividingbyfour::napi`: the JavaScript classes, to export from your own napi-rs addon |
 

@@ -1,9 +1,12 @@
-use stopdividingbyfour::{request_estimator, Countable, SingleUserEstimator, TextTokenizer};
+use stopdividingbyfour::{Flattened, Model, Request, TextTokenizer};
+
+use crate::error::ApiError;
 
 #[derive(Clone)]
 pub enum EstimateCounter {
     Tokenizer(TextTokenizer),
-    Request(&'static SingleUserEstimator<'static>),
+    /// A model whose estimator covers a whole request, framing included.
+    Request(Model),
 }
 
 impl EstimateCounter {
@@ -11,21 +14,19 @@ impl EstimateCounter {
         if let Some(tokenizer) = compiled {
             return Some(Self::Tokenizer(tokenizer));
         }
-        model.and_then(request_estimator).map(Self::Request)
+        let model = Model::from_id(model?).ok()?;
+        model.single_user()?;
+        Some(Self::Request(model))
     }
 
-    pub fn count(&self, input: &(impl Countable + ?Sized)) -> usize {
+    /// Text and framing tokens. Images are counted the same way for every engine.
+    pub fn count(&self, input: &impl Request) -> Result<usize, ApiError> {
         match self {
-            Self::Tokenizer(tokenizer) => tokenizer.count_estimate(input),
-            Self::Request(estimator) => {
-                let mut total = 0usize;
-                input.texts(&mut |text| {
-                    if let Some(tokens) = estimator.estimate(text) {
-                        total += tokens;
-                    }
-                });
-                total
-            }
+            Self::Tokenizer(tokenizer) => Ok(tokenizer.count_estimate(Flattened(input))),
+            Self::Request(model) => model
+                .estimate_request(input)
+                .map(|estimate| estimate.tokens.text + estimate.tokens.overhead)
+                .map_err(|_| ApiError::Internal),
         }
     }
 }
