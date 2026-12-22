@@ -46,16 +46,18 @@ function lookup(catalog: ModelMap, model: string) {
 }
 
 export function groupModels(catalog: EstimatorCatalog): ModelGroup[] {
-  const groups: ModelGroup[] = [
-    { label: 'OpenAI', models: [] },
-    { label: 'Anthropic', models: [] },
-    { label: 'Open models', models: [] },
-  ];
+  const openAI: ModelGroup = { label: 'OpenAI', models: [] };
+  const anthropic: ModelGroup = { label: 'Anthropic', models: [] };
+  const google: ModelGroup = { label: 'Google', models: [] };
+  const open: ModelGroup = { label: 'Open models', models: [] };
   for (const model of Object.keys(catalog.models)) {
     if (!resolveModel(catalog, model)) continue;
-    const index = model.includes('/') ? 2 : model.startsWith('claude-') ? 1 : 0;
-    groups[index]!.models.push(model);
+    if (model.includes('/')) open.models.push(model);
+    else if (model.startsWith('claude-')) anthropic.models.push(model);
+    else if (model.startsWith('gemini-')) google.models.push(model);
+    else openAI.models.push(model);
   }
+  const groups = [openAI, anthropic, google, open];
   for (const group of groups) group.models.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   return groups.filter((group) => group.models.length > 0);
 }

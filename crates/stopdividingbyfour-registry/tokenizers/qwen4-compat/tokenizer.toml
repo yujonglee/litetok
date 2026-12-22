@@ -1,0 +1,8 @@
+family = "bpe"
+
+[source]
+type = "huggingface"
+repo = "Qwen/Qwen4-35B-A3B"
+revision = "c93e56b88723044caa5fb44d752795e41f7a0cc8"
+file = "tokenizer-compat/tokenizer.json"
+sha256 = "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"

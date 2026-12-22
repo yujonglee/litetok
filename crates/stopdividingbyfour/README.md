@@ -11,7 +11,7 @@ assert_eq!(result.estimator, "o200k_base");
 assert_eq!(result.fallback, Some(TextFallback::UnknownModel));
 ```
 
-`fallback` is `None` for assigned weights, `NoEstimator` for a known model without raw-text weights, and `UnknownModel` for an unrecognized ID. The default substitute is `o200k_base`. Models mapped to `qwen3` prefer `llama3`. A reduced build uses the first available raw-text estimator if the preferred weights are missing. Invalid IDs and builds without any raw-text weights return an error.
+`fallback` is `None` for assigned weights, `NoEstimator` for a known model without raw-text weights, and `UnknownModel` for an unrecognized ID. The default substitute is `o200k_base`. Reduced builds without `qwen3` prefer `llama3` for that family. A reduced build uses the first available raw-text estimator if the preferred weights are missing. Invalid IDs and builds without any raw-text weights return an error.
 
 Use `TextTokenizer` for strict lookup by model ID or tokenizer name.
 
@@ -145,7 +145,7 @@ Fetched data covers model IDs and `framing`. Text weights and image rules still 
 | `estimate` (default) | `count_estimate`, `prefix` and the estimator weights, 92 bytes per tokenizer |
 | `exact` | `encode` and `count_exact`, through `tiktoken-rs` for now |
 | `all-tokenizers` (default) | every tokenizer in the registry |
-| `cl100k_base`, `o200k_base`, `llama3`, `claude-4.7-5.x` | that tokenizer alone, when `all-tokenizers` is off |
+| `cl100k_base`, `o200k_base`, `llama3`, `claude-4.7-5.x`, `gemma4-json`, `muse-spark`, `qwen3`, `qwen3.5`, `qwen4-compat` | that tokenizer alone, when `all-tokenizers` is off |
 | `providers` | `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies |
 | `fetch` | `providers::Registry::fetch` and `HttpClient` for `ureq::Agent` |
 | `pyo3` | `stopdividingbyfour::pyo3`: the Python classes, to register in your own PyO3 extension |

@@ -18,6 +18,11 @@ test('models resolve to the tokenizer family with a shipped estimator', () => {
     'meta-llama/Llama-3.1-8B-Instruct': 'llama3',
     'meta-llama/Llama-3.3-70B-Instruct': 'llama3.3',
     'claude-opus-5': 'claude-4.7-5.x',
+    'gemini-3.5-flash': 'gemma4-json',
+    'meta-models/Muse-Spark-Open-816B-A42B': 'muse-spark',
+    'Qwen/Qwen3-8B': 'qwen3',
+    'Qwen/Qwen3.5-9B': 'qwen3.5',
+    'Qwen/Qwen4-35B-A3B': 'qwen4-compat',
   };
   for (const [model, tokenizer] of Object.entries(expected)) {
     assert.equal(resolveModel(catalog, model), tokenizer, model);
@@ -30,7 +35,7 @@ test('models resolve to the tokenizer family with a shipped estimator', () => {
 
 test('models without a shipped estimator do not resolve', () => {
   assert.equal(resolveModel(catalog, 'gpt-5-labs/chat'), undefined);
-  for (const model of ['', 'unknown', 'gpt-6', 'claude-sonnet-4-6', 'Qwen/Qwen3-8B', 'gpt-5 mini', 'constructor']) {
+  for (const model of ['', 'unknown', 'gpt-6', 'claude-sonnet-4-6', 'Qwen/Qwen-7B', 'gpt-5 mini', 'constructor']) {
     assert.equal(resolveModel(catalog, model), undefined, model);
   }
 });
@@ -39,8 +44,9 @@ test('groups list every model once', () => {
   const groups = groupModels(catalog);
   assert.deepEqual(
     groups.map((group) => group.label),
-    ['OpenAI', 'Anthropic', 'Open models'],
+    ['OpenAI', 'Anthropic', 'Google', 'Open models'],
   );
+  assert(groups.find((group) => group.label === 'Google')?.models.includes('gemini-3.5-flash'));
   assert.deepEqual(groups.flatMap((group) => group.models).toSorted(), Object.keys(catalog.models).toSorted());
 });
 

@@ -9,7 +9,7 @@ estimateText('gemini-3.8-flash', 'Hello, world!')
 // { count: 5, estimator: 'o200k_base', fallback: 'unknown_model' }
 ```
 
-`fallback` is `null` for assigned weights, `'no_estimator'` for a known model without raw-text weights, and `'unknown_model'` for an unrecognized ID. The default substitute is `o200k_base`. Models mapped to `qwen3` use `llama3`. Use `TextTokenizer.fromModel(id)` for strict lookup or choose a tokenizer by name.
+`fallback` is `null` for assigned weights, `'no_estimator'` for a known model without raw-text weights, and `'unknown_model'` for an unrecognized ID. The default substitute is `o200k_base`. Use `TextTokenizer.fromModel(id)` for strict lookup or choose a tokenizer by name.
 
 ```js
 import { TextTokenizer, tokenizers } from 'stopdividingbyfour'
