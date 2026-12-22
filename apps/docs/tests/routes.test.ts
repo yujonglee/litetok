@@ -101,9 +101,12 @@ describe('docs Worker routes', () => {
       expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
       return res.text();
     };
-    expect(await page('/api/python')).toContain('href="/api/typescript/#TextTokenizer.countEstimate"');
+    const python = await page('/api/python');
+    expect(python).toContain('href="#TextTokenizer.count_estimate"');
+    expect(python).not.toMatch(/href="\/api\/typescript\/?#/);
     const typescript = await page('/api/typescript');
-    expect(typescript).toContain('href="/api/python/#TextTokenizer.count_estimate"');
+    expect(typescript).toContain('href="#TextTokenizer.countEstimate"');
+    expect(typescript).not.toMatch(/href="\/api\/python\/?#/);
     expect(typescript).toContain('twoslash-popup-container');
 
     const unknown = await fetch(`${preview}/api/ruby`);
