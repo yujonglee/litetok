@@ -14,6 +14,9 @@ export default defineConfig({
     name: 'stopdividingbyfour-server',
     compatibilityDate: '2026-12-16',
     entrypoint,
+    // Private: other Workers in the account call it through a service binding.
+    workersDev: false,
+    previewUrls: false,
     exports: {
       TokenizerServer: exports.durableObject({ storage: 'sqlite', container: tokenizerServer }),
     },

@@ -77,9 +77,25 @@ docker build -f apps/server/Dockerfile -t stopdividingbyfour-server .
 docker run --rm -p 3000:3000 stopdividingbyfour-server
 ```
 
-[`apps/server-worker`](../server-worker) runs this image on [Cloudflare Containers](https://developers.cloudflare.com/containers/). One `basic` instance handles every request and stops after 10 minutes without traffic. The endpoint has no authentication. These tasks need Docker, and deploying also needs a Workers Paid plan:
+[`apps/server-worker`](../server-worker) runs this image on [Cloudflare Containers](https://developers.cloudflare.com/containers/). One `basic` instance handles every request and stops after 10 minutes without traffic. It has no public URL. These tasks need Docker, and deploying also needs a Workers Paid plan:
 
 ```sh
 mise exec -- pnpm nx run @stopdividingbyfour/server-worker:dev
 mise exec -- pnpm nx run @stopdividingbyfour/server-worker:deploy
+```
+
+Call it from another Worker in the same account by adding a service binding to that Worker's `cloudflare.config.ts`:
+
+```ts
+env: { TOKENIZER: bindings.worker({ worker: 'stopdividingbyfour-server' }) }
+```
+
+The URL's host is ignored:
+
+```ts
+const response = await env.TOKENIZER.fetch('http://tokenizer/count', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ model: 'Qwen/Qwen3-8B', mode: 'exact', text }),
+});
 ```
