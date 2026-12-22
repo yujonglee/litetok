@@ -80,7 +80,10 @@ class ExtractTest(unittest.TestCase):
                 ("static", "@staticmethod\ndef make() -> Counter", "Makes one."),
             ],
         )
-        self.assertEqual([(m["name"], m["doc"]) for m in options["members"]], [("id", "The ID."), ("size", "The size.")])
+        self.assertEqual(
+            [(member["signature"], member["doc"]) for member in options["members"]],
+            [("id: str", "The ID."), ("size: NotRequired[int]", "The size.")],
+        )
         self.assertEqual((shape["group"], shape["doc"]), ("types", "A shape."))
         self.assertEqual(count["signature"], "def count(\n    text: str,\n    limit: int = 3,\n) -> int")
 

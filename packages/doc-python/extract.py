@@ -104,13 +104,17 @@ class Extractor:
         for owner in self.bases(node):
             runtime = self.runtime_classes.get(owner.name)
             fields = attribute_docs(runtime.body) if runtime else {}
+            optional = any(keyword.arg == "total" and not keyword.value.value for keyword in owner.keywords)
             for item in owner.body:
                 if isinstance(item, ast.FunctionDef):
                     members.append(self.member(node.name, item))
                 elif isinstance(item, ast.AnnAssign):
                     name = item.target.id
                     doc = self.doc(fields.get(name), f"{node.name}.{name}")
-                    members.append({"name": name, "kind": "property", "signature": self.source(item), "doc": doc})
+                    signature = self.source(item)
+                    if optional:
+                        signature = f"{name}: NotRequired[{ast.get_source_segment(self.stub_source, item.annotation)}]"
+                    members.append({"name": name, "kind": "property", "signature": signature, "doc": doc})
         typed_dict = hasattr(getattr(self.module, node.name), "__total__")
         return {
             "name": node.name,
