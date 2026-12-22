@@ -7,10 +7,15 @@ use crate::error::{count, js, slice_bytes, with_js_str};
 /// Estimated input tokens of a provider request body.
 #[napi(object)]
 pub struct RequestEstimate {
+    /// Total input tokens.
     pub total: u32,
+    /// Tokens for text.
     pub text: u32,
+    /// Tokens for images.
     pub image: u32,
+    /// Tokens for audio.
     pub audio: u32,
+    /// Tokens the provider adds around the content.
     pub overhead: u32,
     /// Whether the estimator was trained on provider counts of requests with this shape.
     pub calibrated: bool,
@@ -92,6 +97,7 @@ pub struct CustomModel {
     /// The model in `requestModels()` that supplies the text and image counts, and any framing
     /// value left out. May be left out when `id` is itself in `requestModels()`.
     pub base: Option<String>,
+    /// The fixed tokens that differ from the base model.
     pub framing: Option<Framing>,
 }
 

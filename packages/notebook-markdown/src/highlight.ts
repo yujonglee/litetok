@@ -1,5 +1,5 @@
 import type { HighlightedHtml, Lang } from '@stopdividingbyfour/notebook-core';
-import { createHighlighterCore, type ThemeRegistration } from 'shiki/core';
+import { createHighlighterCore, type ShikiTransformer, type ThemeRegistration } from 'shiki/core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 
 const token = (scope: string[], variable: string, fontStyle?: string) => ({
@@ -93,6 +93,10 @@ const highlighter = createHighlighterCore({
 
 export type { HighlightedHtml } from '@stopdividingbyfour/notebook-core';
 
-export async function highlight(code: string, lang: Lang): Promise<HighlightedHtml> {
-  return (await highlighter).codeToHtml(code, { lang, theme: theme.name! }) as HighlightedHtml;
+export async function highlight(
+  code: string,
+  lang: Lang,
+  transformers: ShikiTransformer[] = [],
+): Promise<HighlightedHtml> {
+  return (await highlighter).codeToHtml(code, { lang, theme: theme.name!, transformers }) as HighlightedHtml;
 }

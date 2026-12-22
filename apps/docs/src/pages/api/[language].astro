@@ -1,0 +1,58 @@
+---
+import { groups, languages } from '@stopdividingbyfour/doc-typescript/schema';
+import Symbol from '../../components/reference/Symbol.astro';
+import { examplesUsing, references } from '../../data/api';
+import Docs from '../../layouts/Docs.astro';
+import { groupNames, languageNames } from '../../lib/api/reference';
+
+const language = languages.find((name) => name === Astro.params.language);
+if (!language) return new Response('Not found', { status: 404 });
+
+const { packageName } = __NOTEBOOK_PROJECT__;
+const registry = {
+  python: { name: 'PyPI', href: `https://pypi.org/project/${packageName}/` },
+  typescript: { name: 'npm', href: `https://www.npmjs.com/package/${packageName}` },
+}[language];
+const title = `${languageNames[language]} API`;
+const description = `Every public class, function and type of the ${packageName} package for ${languageNames[language]}.`;
+const sections = groups
+  .map((group) => ({ group, symbols: references[language].filter((symbol) => symbol.group === group) }))
+  .filter(({ symbols }) => symbols.length > 0);
+
+// Each shared example appears once, at the first class or function that uses it.
+const examplesOf = new Map<string, string[]>();
+if (language === 'typescript') {
+  const shown = new Set<string>();
+  for (const { name } of sections.filter(({ group }) => group !== 'types').flatMap(({ symbols }) => symbols)) {
+    const examples = examplesUsing(name).filter((key) => !shown.has(key));
+    for (const example of examples) shown.add(example);
+    examplesOf.set(name, examples);
+  }
+}
+
+const nav = sections.map(({ group, symbols }) => ({
+  title: groupNames[group],
+  links: symbols.map(({ name, members }) => ({
+    label: name,
+    href: `#${name}`,
+    children:
+      group === 'classes' ? members.map((member) => ({ label: member.name, href: `#${name}.${member.name}` })) : [],
+  })),
+}));
+---
+<Docs title={title} description={description} nav={nav}>
+  <h1>{title}</h1>
+  <p class="mt-3">{description} The package is on <a href={registry.href}>{registry.name}</a>.</p>
+  {language === 'typescript' && (
+    <p class="mt-3">
+      <code>{packageName}</code> and <code>{packageName}/wasm</code> load the WebAssembly build.{' '}
+      <code>{packageName}/node</code> loads the native addon. All three have the API on this page.
+    </p>
+  )}
+  {sections.map(({ group, symbols }) => (
+    <h2 id={group}>{groupNames[group]}</h2>
+    <div class="space-y-10">
+      {symbols.map((symbol) => <Symbol symbol={symbol} examples={examplesOf.get(symbol.name)} />)}
+    </div>
+  ))}
+</Docs>

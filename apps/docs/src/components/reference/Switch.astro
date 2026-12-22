@@ -1,0 +1,21 @@
+---
+interface Props {
+  group: 'syntax' | 'runtime';
+  label: string;
+  options: Record<string, string>;
+  selected: string;
+}
+
+const { group, label, options, selected } = Astro.props;
+---
+<div role="group" aria-label={label} class="inline-flex flex-wrap rounded-md bg-muted p-0.5">
+  {Object.entries(options).map(([value, text]) => (
+    <button
+      type="button"
+      data-group={group}
+      data-value={value}
+      aria-pressed={value === selected ? 'true' : 'false'}
+      class="cursor-pointer rounded px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+    >{text}</button>
+  ))}
+</div>

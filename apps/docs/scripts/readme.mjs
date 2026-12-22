@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { satteri } from '@astrojs/markdown-satteri';
 import { parseFrontmatter } from 'astro/markdown';
-import { notebookSections } from '../plugins/notebook-sections.mjs';
+import { notebookSections } from '../plugins/markdown/notebook-sections.ts';
 import { site } from '../project.mjs';
 
 const { values } = parseArgs({

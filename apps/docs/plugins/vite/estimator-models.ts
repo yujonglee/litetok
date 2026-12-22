@@ -2,27 +2,46 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'smol-toml';
+import type { Plugin } from 'vite';
+import type { EstimatorCatalog } from '../../src/lib/model-catalog.ts';
 
-const registry = fileURLToPath(new URL('../../../crates/stopdividingbyfour-registry/', import.meta.url));
+const registry = fileURLToPath(new URL('../../../../crates/stopdividingbyfour-registry/', import.meta.url));
 const suffix = '?estimators';
 
-async function readToml(path) {
-  return parse(await readFile(path, 'utf8'));
+/** `tokenizers/<tokenizer>/tokenizer.toml`. */
+interface TokenizerSpec {
+  family: string;
+  source: { type: 'single_user_counts'; model: string } | { type: 'huggingface' | 'tiktoken' };
+}
+
+interface FamilyEntry {
+  models?: string[];
+  prefixes?: string[];
+  checkpoints?: Record<string, unknown>;
+}
+
+/** `families/<family>/<tokenizer>.toml`. */
+interface FamilySpec {
+  variant?: FamilyEntry[];
+  mapping?: FamilyEntry[];
+}
+
+async function readToml<T>(path: string) {
+  return parse(await readFile(path, 'utf8')) as T;
 }
 
 /** Joins the model catalog with the shipped estimators: model -> tokenizer family -> estimator. */
 export async function readEstimatorCatalog() {
-  /** @type {import('../src/lib/model-catalog').EstimatorCatalog} */
-  const catalog = { estimators: {}, models: {}, prefixes: {} };
-  const files = [];
+  const catalog: EstimatorCatalog = { estimators: {}, models: {}, prefixes: {} };
+  const files: string[] = [];
   for (const tokenizer of (await readdir(join(registry, 'tokenizers'))).toSorted()) {
-    const { family, source } = await readToml(join(registry, 'tokenizers', tokenizer, 'tokenizer.toml'));
+    const { family, source } = await readToml<TokenizerSpec>(join(registry, 'tokenizers', tokenizer, 'tokenizer.toml'));
     const familyFile = join(registry, 'families', family, `${tokenizer}.toml`);
     files.push(familyFile, join(registry, 'tokenizers', tokenizer, 'tokenizer.toml'));
 
     catalog.estimators[tokenizer] =
       source.type === 'single_user_counts' ? { kind: 'single-user', model: source.model } : { kind: 'text' };
-    const { variant = [], mapping = [] } = await readToml(familyFile);
+    const { variant = [], mapping = [] } = await readToml<FamilySpec>(familyFile);
     for (const entry of [...variant, ...mapping]) {
       for (const model of [...(entry.models ?? []), ...Object.keys(entry.checkpoints ?? {})]) {
         catalog.models[model] = tokenizer;
@@ -33,7 +52,7 @@ export async function readEstimatorCatalog() {
   return { catalog, files };
 }
 
-export function estimatorModels() {
+export function estimatorModels(): Plugin {
   return {
     name: 'estimator-models',
     enforce: 'pre',

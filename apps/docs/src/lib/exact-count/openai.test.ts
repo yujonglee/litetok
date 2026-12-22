@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readCorpusSamples } from '../../../plugins/corpus-samples.mjs';
+import { readCorpusSamples } from '../../../plugins/vite/corpus-samples.ts';
 import { openAiCounter } from './openai.ts';
 
 const { samples } = await readCorpusSamples();

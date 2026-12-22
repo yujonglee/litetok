@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { beforeEach, test } from 'node:test';
-import { readCorpusSamples } from '../../plugins/corpus-samples.mjs';
+import { readCorpusSamples } from '../../plugins/vite/corpus-samples.ts';
 import { DEFAULT_MODEL } from './model-catalog.ts';
 import { MAX_TEXT_BYTES } from './shares.ts';
 

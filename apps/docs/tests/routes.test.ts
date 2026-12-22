@@ -57,6 +57,24 @@ describe('docs Worker routes', () => {
     }
   });
 
+  it('server-renders one API page per language', async () => {
+    const page = async (path: string) => {
+      const res = await fetch(`${preview}${path}`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
+      return res.text();
+    };
+    expect(await page('/api/python')).toContain('href="/api/typescript#TextTokenizer.countEstimate"');
+    const typescript = await page('/api/typescript');
+    expect(typescript).toContain('href="/api/python#TextTokenizer.count_estimate"');
+    expect(typescript).toContain('twoslash-popup-container');
+
+    const unknown = await fetch(`${preview}/api/ruby`);
+    expect(unknown.status).toBe(404);
+    expect(unknown.headers.get('cloudflare-cdn-cache-control') ?? '').not.toContain('max-age=300');
+  });
+
   it('serves a 1200x630 Open Graph PNG with edge caching', async () => {
     const res = await fetch(`${preview}/og.png`);
     expect(res.status).toBe(200);

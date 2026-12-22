@@ -1,0 +1,141 @@
+---
+import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
+import { ArrowUpRight, Code, List, Star } from 'lucide-react';
+import { spring } from 'motion';
+import { siGithub, siPython, siRust, siTypescript } from 'simple-icons';
+import Logo from '../assets/logo.svg';
+import ThemeToggle from './ThemeToggle.astro';
+
+interface Props {
+  title: string;
+  home: string;
+  /** Whether this page is the notebook. Its template renders under another path, so the URL cannot tell. */
+  isHome?: boolean;
+  logoHref?: string;
+  /** Whether the `toolbar` slot holds the section menu. Phones show it or the API links, one at a time. */
+  sectionMenu?: boolean;
+}
+
+const { title, home, isHome = false, logoHref = home, sectionMenu = false } = Astro.props;
+const { packageName, repository, rustDocsLive } = __NOTEBOOK_PROJECT__;
+const githubUrl = `https://github.com/${repository}`;
+const path = Astro.url.pathname.replace(/\/$/, '');
+const links = [
+  { name: 'Python', href: '/api/python', icon: siPython },
+  { name: 'JS / TS', href: '/api/typescript', icon: siTypescript },
+  {
+    name: 'Rust',
+    href: rustDocsLive ? `https://docs.rs/${packageName}` : `${githubUrl}/tree/main/crates/${packageName}`,
+    icon: siRust,
+    external: true,
+  },
+  { name: 'GitHub', href: githubUrl, icon: siGithub, external: true },
+];
+const isCurrent = (href: string) => (href === path ? 'page' : undefined);
+const panel =
+  'contents max-sm:relative max-sm:flex max-sm:min-w-0 max-sm:shrink-0 max-sm:grow-0 max-sm:basis-8 max-sm:overflow-clip max-sm:rounded-2xl max-sm:bg-muted max-sm:transition-[flex-grow] max-sm:[transition-duration:inherit] max-sm:[transition-timing-function:inherit] motion-reduce:transition-none';
+// The contents keep their open width, so the pill uncovers them instead of squeezing them.
+const contents = [
+  'contents max-sm:block max-sm:shrink-0 max-sm:transition-opacity max-sm:duration-200 motion-reduce:transition-none',
+  sectionMenu ? 'max-sm:w-[calc(100cqw-2.5rem)]' : 'max-sm:w-full',
+];
+const toggle =
+  'absolute inset-0 z-10 flex cursor-pointer items-center justify-center text-muted-foreground transition-opacity duration-200 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:hidden';
+// Fades out before it hides. Showing is immediate, so the focus can move in.
+const hidden = {
+  sections: 'max-sm:group-data-[open=sections]/menus:invisible max-sm:group-data-[open=sections]/menus:opacity-0 motion-safe:max-sm:group-data-[open=sections]/menus:transition-[opacity,visibility]',
+  links: 'max-sm:group-data-[open=links]/menus:invisible max-sm:group-data-[open=links]/menus:opacity-0 motion-safe:max-sm:group-data-[open=links]/menus:transition-[opacity,visibility]',
+};
+---
+<Notebook.Header>
+  <a href={logoHref} aria-label={title} data-slot="notebook-logo" class="px-0.5">
+    <Logo aria-hidden="true" class="block size-6 overflow-visible text-primary sm:size-8" />
+  </a>
+  <Notebook.Heading>
+    <Notebook.Title>
+      <span><a href={home} aria-current={isHome ? 'page' : undefined} class="text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground">{title}<span class="max-[480px]:sr-only">.ipynb</span></a></span>
+      <a
+        href={githubUrl}
+        aria-label={`Star ${packageName} on GitHub`}
+        class="-m-1 flex rounded-full p-1 transition hover:bg-warning/10 motion-safe:hover:scale-110"
+      >
+        <Star aria-hidden="true" className="size-4.5 fill-current text-warning" />
+      </a>
+      <slot name="badge" />
+    </Notebook.Title>
+    <header-menus
+      data-open={sectionMenu ? 'sections' : 'links'}
+      class="group/menus contents max-sm:col-span-full max-sm:row-start-2 max-sm:flex max-sm:gap-2 max-sm:[container-type:inline-size]"
+      style={`transition: none ${spring(0.35, 0)}`}
+    >
+      {sectionMenu && (
+        <div class:list={[panel, 'max-sm:group-data-[open=sections]/menus:grow']}>
+          <button
+            type="button"
+            data-opens="sections"
+            aria-label="Show notebook sections"
+            class:list={[toggle, hidden.sections]}
+          >
+            <List aria-hidden="true" className="size-4" />
+          </button>
+          <div class:list={[contents, hidden.links]}><slot name="toolbar" /></div>
+        </div>
+      )}
+      <div class:list={[panel, 'max-sm:group-data-[open=links]/menus:grow max-sm:justify-end sm:hidden']}>
+        <button
+          type="button"
+          data-opens="links"
+          aria-label="Show API links"
+          class:list={[toggle, hidden.links]}
+        >
+          <Code aria-hidden="true" className="size-4" />
+        </button>
+        <div class:list={[contents, hidden.sections]}>
+          <Notebook.Menu aria-label="API and source" className="justify-around">
+            {links.map(({ name, href, external }) => (
+              <a href={href} aria-current={isCurrent(href)} class="inline-flex items-center gap-0.5 aria-[current=page]:text-primary">
+                {name}
+                {external && <ArrowUpRight aria-hidden="true" className="size-3 opacity-60" />}
+              </a>
+            ))}
+          </Notebook.Menu>
+        </div>
+      </div>
+    </header-menus>
+  </Notebook.Heading>
+  <Notebook.Actions className="gap-2 sm:gap-2.5 md:gap-4">
+    <nav aria-label="API and source" class="hidden items-center gap-0.5 sm:flex lg:gap-4">
+      {links.map(({ name, href, icon, external }) => (
+        <a
+          href={href}
+          aria-current={isCurrent(href)}
+          class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground aria-[current=page]:text-primary sm:size-8 lg:h-10 lg:w-auto"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current"><path d={icon.path} /></svg>
+          <span class="max-lg:sr-only">{name}</span>
+          {external && <ArrowUpRight aria-hidden="true" className="-ml-1 size-3 opacity-60 max-lg:hidden" />}
+        </a>
+      ))}
+    </nav>
+    <ThemeToggle />
+    <div data-slot="notebook-cta" class="inline-flex shrink-0"><slot name="cta" /></div>
+  </Notebook.Actions>
+</Notebook.Header>
+
+<script>
+  class HeaderMenus extends HTMLElement {
+    connectedCallback() {
+      this.addEventListener('click', this.onClick);
+    }
+
+    onClick = (event: Event) => {
+      const button = (event.target as Element).closest<HTMLButtonElement>('button[data-opens]');
+      if (!button) return;
+      this.dataset.open = button.dataset.opens;
+      // The button is gone now, so keep the keyboard focus in the menu it opened.
+      button.parentElement?.querySelector('a')?.focus({ preventScroll: true });
+    };
+  }
+
+  if (!customElements.get('header-menus')) customElements.define('header-menus', HeaderMenus);
+</script>

@@ -46,8 +46,11 @@ function projectGraph(): ProjectGraph {
   }
 }
 
-test('a Python binding edit only selects the Python test target', () => {
-  assert.deepEqual(affected('bindings/python/src/lib.rs', '--with-target=test'), ['stopdividingbyfour-python'])
+test('a Python binding edit only selects the Python and docs test targets', () => {
+  assert.deepEqual(affected('bindings/python/src/lib.rs', '--with-target=test').toSorted(), [
+    '@stopdividingbyfour/docs',
+    'stopdividingbyfour-python',
+  ])
 })
 
 test('workspace tooling edits do not select unrelated binding tests', () => {
@@ -101,7 +104,7 @@ test('a shared Cargo.lock change reaches Rust crate tests and both bindings', ()
 test('every Nx project carries all five closed architectural tag dimensions', () => {
   const graph = projectGraph()
   const names = Object.keys(graph.nodes)
-  assert.equal(names.length, 27)
+  assert.equal(names.length, 29)
   for (const name of names) {
     const node = graph.nodes[name]
     assert(node)

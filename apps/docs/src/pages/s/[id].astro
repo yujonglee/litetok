@@ -235,31 +235,26 @@ const description = summary
 </Notebook>
 
 <script>
-  const wire = () => {
-    const copyWithFeedback = (button: HTMLElement | null, getText: () => string) => {
-      if (!button || button.dataset.wired) return;
-      button.dataset.wired = 'true';
-      const label = button.querySelector<HTMLElement>('[data-copy-label]');
-      const initial = label?.textContent || '';
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      button.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(getText());
-          if (label) label.textContent = 'Copied';
-          clearTimeout(timer);
-          timer = setTimeout(() => {
-            if (label) label.textContent = initial;
-          }, 1600);
-        } catch {}
-      });
-    };
-
-    copyWithFeedback(document.querySelector<HTMLElement>('[data-copy-url]'), () => location.href);
-    copyWithFeedback(
-      document.querySelector<HTMLElement>('[data-copy-text]'),
-      () => document.querySelector('[data-shared-text]')?.textContent || '',
-    );
+  const copyWithFeedback = (button: HTMLElement | null, getText: () => string) => {
+    if (!button) return;
+    const label = button.querySelector<HTMLElement>('[data-copy-label]');
+    const initial = label?.textContent || '';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(getText());
+        if (label) label.textContent = 'Copied';
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (label) label.textContent = initial;
+        }, 1600);
+      } catch {}
+    });
   };
 
-  document.addEventListener('astro:page-load', wire);
+  copyWithFeedback(document.querySelector<HTMLElement>('[data-copy-url]'), () => location.href);
+  copyWithFeedback(
+    document.querySelector<HTMLElement>('[data-copy-text]'),
+    () => document.querySelector('[data-shared-text]')?.textContent || '',
+  );
 </script>

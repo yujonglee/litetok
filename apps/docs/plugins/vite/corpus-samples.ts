@@ -2,19 +2,34 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readEstimatorCatalog } from './estimator-models.mjs';
+import type { Plugin } from 'vite';
+import type { CorpusSample } from '../../src/lib/corpus-samples.ts';
+import { readEstimatorCatalog } from './estimator-models.ts';
 
-const data = fileURLToPath(new URL('../../../crates/stopdividingbyfour-train/data/', import.meta.url));
+const data = fileURLToPath(new URL('../../../../crates/stopdividingbyfour-train/data/', import.meta.url));
 const suffix = '?samples';
 const targetChars = 250;
-const labels = { javascript: 'JavaScript', json: 'JSON' };
+const labels: Record<string, string> = { javascript: 'JavaScript', json: 'JSON' };
 
-const sha256 = (text) => createHash('sha256').update(text).digest('hex');
-const chars = (text) => Array.from(text).length;
+/** A line of `data/corpus/*.jsonl`. */
+interface CorpusDocument {
+  source: string;
+  split: string;
+  samples: [kind: unknown, text: string][];
+}
 
-function describeSource(source) {
-  const [url, member] = source.split('#');
-  const [dataset, row] = url.split('/resolve/');
+/** `data/labels/*.json`. */
+interface CorpusLabels {
+  corpus_sha256: string;
+  counts: { test: number[] };
+}
+
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+const chars = (text: string) => Array.from(text).length;
+
+function describeSource(source: string): CorpusSample['source'] {
+  const [url = '', member] = source.split('#');
+  const [dataset = '', row] = url.split('/resolve/');
   if (row) return { name: `${basename(dataset)}, CC BY-SA 3.0`, href: dataset };
   if (!member) return { name: `${decodeURIComponent(basename(url))}, Wikipedia, CC BY-SA`, href: url };
 
@@ -32,12 +47,12 @@ function describeSource(source) {
 /** Picks one held-out sample per corpus file, with its exact token counts. */
 export async function readCorpusSamples() {
   const { catalog, files } = await readEstimatorCatalog();
-  const documents = [];
+  const documents: (CorpusDocument & { id: string; line: string; order: string })[] = [];
   for (const file of (await readdir(join(data, 'corpus'))).filter((name) => name.endsWith('.jsonl')).toSorted()) {
     const path = join(data, 'corpus', file);
     files.push(path);
     for (const line of (await readFile(path, 'utf8')).split('\n').filter(Boolean)) {
-      const document = JSON.parse(line);
+      const document: CorpusDocument = JSON.parse(line);
       documents.push({ ...document, id: basename(file, '.jsonl'), line, order: sha256(document.source) });
     }
   }
@@ -45,7 +60,7 @@ export async function readCorpusSamples() {
   documents.sort((a, b) => (a.order < b.order ? -1 : 1));
   const digest = sha256(documents.map(({ line }) => `${line}\n`).join(''));
 
-  const picked = new Map();
+  const picked = new Map<string, { distance: number; index: number; source: string; text: string }>();
   let index = 0;
   for (const { id, source, split, samples } of documents) {
     if (split !== 'test') continue;
@@ -56,32 +71,31 @@ export async function readCorpusSamples() {
     }
   }
 
-  const counts = {};
+  const counts: Record<string, number[]> = {};
   for (const [tokenizer, { kind }] of Object.entries(catalog.estimators)) {
     if (kind !== 'text') continue;
     const path = join(data, 'labels', `${tokenizer}.json`);
     files.push(path);
-    const label = JSON.parse(await readFile(path, 'utf8'));
+    const label: CorpusLabels = JSON.parse(await readFile(path, 'utf8'));
     if (label.corpus_sha256 !== digest) {
       throw new Error(`${path} does not match the corpus. Rebuild the labels as described in ${data}README.md.`);
     }
     counts[tokenizer] = label.counts.test;
   }
 
-  /** @type {import('../src/lib/corpus-samples').CorpusSample[]} */
-  const samples = [...picked]
+  const samples: CorpusSample[] = [...picked]
     .map(([id, sample]) => ({
       id,
-      label: labels[id] ?? id[0].toUpperCase() + id.slice(1),
+      label: labels[id] ?? id.slice(0, 1).toUpperCase() + id.slice(1),
       text: sample.text,
       source: describeSource(sample.source),
-      exact: Object.fromEntries(Object.entries(counts).map(([tokenizer, test]) => [tokenizer, test[sample.index]])),
+      exact: Object.fromEntries(Object.entries(counts).map(([tokenizer, test]) => [tokenizer, test[sample.index]!])),
     }))
     .toSorted((a, b) => a.label.localeCompare(b.label, 'en'));
   return { samples, files };
 }
 
-export function corpusSamples() {
+export function corpusSamples(): Plugin {
   return {
     name: 'corpus-samples',
     enforce: 'pre',

@@ -9,6 +9,7 @@ export const ScopeTagSchema = z.enum([
   'scope:bindings',
   'scope:ui',
   'scope:notebook',
+  'scope:reference',
   'scope:docs',
   'scope:workspace',
 ])
@@ -20,6 +21,7 @@ export const TypeTagSchema = z.enum([
   'type:bridge',
   'type:facade',
   'type:binding',
+  'type:docgen',
   'type:ui',
   'type:app',
   'type:workspace',

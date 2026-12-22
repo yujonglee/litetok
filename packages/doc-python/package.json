@@ -1,0 +1,8 @@
+{
+  "name": "@stopdividingbyfour/doc-python",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./reference.json": "./generated/reference.json"
+  }
+}

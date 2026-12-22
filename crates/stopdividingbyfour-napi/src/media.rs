@@ -16,8 +16,11 @@ fn parse_detail(detail: Option<String>) -> napi::Result<ImageDetail> {
 #[cfg(feature = "sniff")]
 #[napi(object)]
 pub struct ImageDimensions {
+    /// Width in pixels.
     pub width: u32,
+    /// Height in pixels.
     pub height: u32,
+    /// "png", "jpeg", "webp" or "gif".
     pub format: String,
 }
 
@@ -42,6 +45,7 @@ impl From<stopdividingbyfour_runtime::ImageCounter> for ImageCounter {
 
 #[napi]
 impl ImageCounter {
+    /// Looks up an image counter by its spec name.
     #[napi(constructor)]
     pub fn new(env: Env, name: JsString<'_>) -> napi::Result<Self> {
         with_js_str(env, name, |name| {
@@ -49,11 +53,13 @@ impl ImageCounter {
         })
     }
 
+    /// Looks up an image counter by its spec name. Same as new ImageCounter(name).
     #[napi(factory)]
     pub fn from_name(env: Env, name: JsString<'_>) -> napi::Result<Self> {
         Self::new(env, name)
     }
 
+    /// Looks up an image counter by provider model ID.
     #[napi(factory)]
     pub fn from_model(env: Env, model: JsString<'_>) -> napi::Result<Self> {
         with_js_str(env, model, |model| {
@@ -61,11 +67,13 @@ impl ImageCounter {
         })
     }
 
+    /// The spec name.
     #[napi(getter)]
     pub fn name(&self) -> &'static str {
         self.inner.name()
     }
 
+    /// Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high", and "auto" when left out.
     #[napi]
     pub fn count(&self, width: f64, height: f64, detail: Option<String>) -> napi::Result<u32> {
         let detail = parse_detail(detail)?;
@@ -77,6 +85,7 @@ impl ImageCounter {
 #[cfg(feature = "sniff")]
 #[napi]
 impl ImageCounter {
+    /// Tokens for PNG, JPEG, WebP, or GIF data, with the size read from its header. `detail` is "auto", "low" or "high", and "auto" when left out.
     #[napi]
     pub fn count_bytes(&self, bytes: &[u8], detail: Option<String>) -> napi::Result<u32> {
         let detail = parse_detail(detail)?;
@@ -105,6 +114,7 @@ impl From<stopdividingbyfour_runtime::AudioCounter> for AudioCounter {
 
 #[napi]
 impl AudioCounter {
+    /// Looks up an audio counter by its spec name.
     #[napi(constructor)]
     pub fn new(env: Env, name: JsString<'_>) -> napi::Result<Self> {
         with_js_str(env, name, |name| {
@@ -112,11 +122,13 @@ impl AudioCounter {
         })
     }
 
+    /// Looks up an audio counter by its spec name. Same as new AudioCounter(name).
     #[napi(factory)]
     pub fn from_name(env: Env, name: JsString<'_>) -> napi::Result<Self> {
         Self::new(env, name)
     }
 
+    /// Looks up an audio counter by provider model ID.
     #[napi(factory)]
     pub fn from_model(env: Env, model: JsString<'_>) -> napi::Result<Self> {
         with_js_str(env, model, |model| {
@@ -124,11 +136,13 @@ impl AudioCounter {
         })
     }
 
+    /// The spec name.
     #[napi(getter)]
     pub fn name(&self) -> &'static str {
         self.inner.name()
     }
 
+    /// Tokens for `durationMs` milliseconds of audio.
     #[napi]
     pub fn count(&self, duration_ms: f64) -> napi::Result<u32> {
         let input = js(binding::audio_input_from_f64(duration_ms))?;
@@ -150,6 +164,7 @@ impl Model {
 
 #[napi]
 impl Model {
+    /// Looks up a model by provider model ID.
     #[napi(constructor)]
     pub fn new(env: Env, id: JsString<'_>) -> napi::Result<Self> {
         with_js_str(env, id, |id| {
@@ -157,31 +172,37 @@ impl Model {
         })
     }
 
+    /// Looks up a model by provider model ID. Same as new Model(id).
     #[napi(factory)]
     pub fn from_id(env: Env, id: JsString<'_>) -> napi::Result<Self> {
         Self::new(env, id)
     }
 
+    /// The model ID.
     #[napi(getter)]
     pub fn id(&self) -> &str {
         self.inner.id()
     }
 
+    /// The text tokenizer, or `null` when the model has none.
     #[napi(getter)]
     pub fn text(&self) -> Option<TextTokenizer> {
         self.inner.text().map(TextTokenizer::from)
     }
 
+    /// The image counter, or `null` when the model has none.
     #[napi(getter)]
     pub fn image(&self) -> Option<ImageCounter> {
         self.inner.image().map(ImageCounter::from)
     }
 
+    /// The audio counter, or `null` when the model has none.
     #[napi(getter)]
     pub fn audio(&self) -> Option<AudioCounter> {
         self.inner.audio().map(AudioCounter::from)
     }
 
+    /// Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high", and "auto" when left out.
     #[napi]
     pub fn count_image(
         &self,
@@ -194,6 +215,7 @@ impl Model {
         js(self.inner.count_image(input)).map(count)
     }
 
+    /// Tokens for `durationMs` milliseconds of audio.
     #[napi]
     pub fn count_audio(&self, duration_ms: f64) -> napi::Result<u32> {
         let input = js(binding::audio_input_from_f64(duration_ms))?;
@@ -204,6 +226,7 @@ impl Model {
 #[cfg(feature = "sniff")]
 #[napi]
 impl Model {
+    /// Tokens for PNG, JPEG, WebP, or GIF data, with the size read from its header. `detail` is "auto", "low" or "high", and "auto" when left out.
     #[napi]
     pub fn count_image_bytes(&self, bytes: &[u8], detail: Option<String>) -> napi::Result<u32> {
         let detail = parse_detail(detail)?;
