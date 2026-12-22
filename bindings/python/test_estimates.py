@@ -268,7 +268,7 @@ def test_fetch(registry_url):
         assert fallback.registry_error is not None and reason in fallback.registry_error
         assert fallback.estimate_single_user(claude, "Hi") == expected
 
-    with pytest.raises(RuntimeError, match="another version"):
+    with pytest.raises(RuntimeError, match="expected version 6, not 7"):
         fetch(url=url, version=6)
     with pytest.raises(RuntimeError, match="500"):
         fetch(url=url, version=8)
@@ -277,6 +277,79 @@ def test_fetch(registry_url):
     with pytest.raises(ValueError):
         fetch(url=url, models=[{"id": "mine"}])
     assert stopdividingbyfour.Estimator().registry_version is None
+
+
+def test_registry_from_json():
+    json = (REPO_ROOT / "crates/stopdividingbyfour-providers/tests/registry.json").read_text()
+    registry = stopdividingbyfour.Registry.from_json(json)
+    assert (registry.version, registry.json, repr(registry)) == (7, json, "Registry(version=7)")
+    estimator = stopdividingbyfour.Estimator(registry=registry, models=[{"id": "mine", "base": "claude-next"}])
+    expected = stopdividingbyfour.estimate_single_user("claude-sonnet-5-5", "Hi")
+    assert estimator.registry_version == 7
+    assert estimator.estimate_single_user("mine", "Hi") == expected + 200
+    with pytest.raises(ValueError, match="^invalid registry: "):
+        stopdividingbyfour.Registry.from_json("<html>")
+
+
+class FakeResponse:
+    def __init__(self, content: bytes, error: Exception | None = None):
+        self.content = content
+        self.error = error
+
+    def raise_for_status(self):
+        if self.error is not None:
+            raise self.error
+
+
+class FakeClient:
+    def __init__(self, response):
+        self.response = response
+        self.urls: list[str] = []
+
+    def get(self, url):
+        self.urls.append(url)
+        if isinstance(self.response, BaseException):
+            raise self.response
+        return self.response
+
+
+def test_fetch_with_http_client():
+    Registry, Estimator = stopdividingbyfour.Registry, stopdividingbyfour.Estimator
+    file = REPO_ROOT / "crates/stopdividingbyfour-providers/tests/registry.json"
+    client = FakeClient(FakeResponse(file.read_bytes()))
+    url = "https://models.internal/v1/"
+    assert Registry.fetch(url=url, version=7, http_client=client).version == 7
+    assert Estimator.fetch(url=url, http_client=client).registry_version == 7
+    assert client.urls == [url + "7.json", url + "latest.json"]
+
+    for failure in [OSError("no route"), FakeResponse(b"", OSError("no route"))]:
+        failing = FakeClient(failure)
+        with pytest.raises(RuntimeError, match="no route") as raised:
+            Registry.fetch(http_client=failing)
+        assert isinstance(raised.value.__cause__, OSError)
+        assert "no route" in (Estimator.fetch(http_client=failing).registry_error or "")
+
+    # Neither a mistake nor an interrupt falls back.
+    with pytest.raises(TypeError, match="from_json"):
+        Estimator.fetch(http_client=FakeClient(object()))
+    with pytest.raises(KeyboardInterrupt):
+        Estimator.fetch(http_client=FakeClient(KeyboardInterrupt()))
+
+
+def test_fetch_variables(registry_url, monkeypatch):
+    Registry, Estimator = stopdividingbyfour.Registry, stopdividingbyfour.Estimator
+    monkeypatch.setenv("STOPDIVIDINGBYFOUR_REGISTRY_URL", registry_url + "/v1")
+    monkeypatch.setenv("STOPDIVIDINGBYFOUR_OFFLINE", "0")
+    assert Registry.fetch().version == 7
+    with pytest.raises(RuntimeError, match="500"):
+        Registry.fetch(url=registry_url + "/error")
+
+    monkeypatch.setenv("STOPDIVIDINGBYFOUR_OFFLINE", "1")
+    client = FakeClient(FakeResponse(b""))
+    with pytest.raises(RuntimeError, match="STOPDIVIDINGBYFOUR_OFFLINE is set"):
+        Registry.fetch(http_client=client)
+    assert "STOPDIVIDINGBYFOUR_OFFLINE is set" in (Estimator.fetch(http_client=client).registry_error or "")
+    assert client.urls == []
 
 
 @pytest.mark.parametrize("name", stopdividingbyfour.tokenizers())

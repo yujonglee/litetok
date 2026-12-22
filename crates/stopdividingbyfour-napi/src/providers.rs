@@ -97,7 +97,7 @@ pub struct CustomModel {
 
 /// The request estimates, with custom models added to the built-in ones.
 #[napi]
-pub struct Estimator(providers::Estimator, Option<String>);
+pub struct Estimator(providers::Estimator);
 
 #[napi]
 impl Estimator {
@@ -108,28 +108,19 @@ impl Estimator {
     )]
     pub fn new(models: String, registry: Option<String>) -> napi::Result<Self> {
         let registry = registry.map(|json| providers::Registry::from_json(&json));
-        let (registry, error) = match registry.transpose() {
-            Ok(registry) => (registry, None),
-            Err(error) => (None, Some(error.to_string())),
-        };
+        let registry = js(registry.transpose())?;
         js(providers::Estimator::from_json(
             &models,
             FieldCase::Camel,
             registry,
         ))
-        .map(|estimator| Self(estimator, error))
+        .map(Self)
     }
 
-    /// The version of the fetched data, or `null` when only the built-in data is in use.
+    /// The version of the registry, or `null` when only the built-in data is in use.
     #[napi(getter)]
     pub fn registry_version(&self) -> Option<u32> {
         self.0.registry_version()
-    }
-
-    /// Why `fetch` fell back to the built-in data, or `null`.
-    #[napi(getter)]
-    pub fn registry_error(&self) -> Option<String> {
-        self.1.clone()
     }
 
     /// Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`).

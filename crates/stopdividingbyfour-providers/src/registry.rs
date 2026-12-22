@@ -4,6 +4,14 @@ use stopdividingbyfour_runtime::CustomModel;
 use crate::definition::{parse_model, FieldCase};
 use crate::{Error, Result};
 
+/// A result of an [`HttpClient`].
+type HttpResult = std::result::Result<String, Box<dyn std::error::Error + Send + Sync>>;
+
+/// Set to a base URL, it replaces [`REGISTRY_URL`] for requests that give none.
+pub const URL_VARIABLE: &str = "STOPDIVIDINGBYFOUR_REGISTRY_URL";
+/// Set to anything but `0`, it stops every download.
+pub const OFFLINE_VARIABLE: &str = "STOPDIVIDINGBYFOUR_OFFLINE";
+
 /// Where `apps/registry` serves the model data of this repository's main branch.
 pub const REGISTRY_URL: &str = "https://registry.stopdividingbyfour.com/v1";
 
@@ -22,6 +30,7 @@ pub const REGISTRY_URL: &str = "https://registry.stopdividingbyfour.com/v1";
 pub struct Registry {
     pub(crate) version: u32,
     pub(crate) models: Vec<CustomModel>,
+    json: String,
 }
 
 impl Registry {
@@ -47,36 +56,27 @@ impl Registry {
                 models.push(model);
             }
         }
-        Ok(Self { version, models })
+        Ok(Self {
+            version,
+            models,
+            json: json.to_string(),
+        })
     }
 
-    /// Downloads the current registry. Waits at most 3 seconds.
+    /// Starts a download, to choose where it comes from, which version, and the HTTP client.
+    pub fn request() -> RegistryRequest {
+        RegistryRequest::default()
+    }
+
+    /// Downloads the current registry. Short for `Registry::request().fetch()`.
     #[cfg(feature = "fetch")]
     pub fn fetch() -> Result<Self> {
-        Self::download("latest")
+        Self::request().fetch()
     }
 
-    /// Downloads one version of the registry, which never changes. Waits at most 3 seconds.
-    #[cfg(feature = "fetch")]
-    pub fn fetch_version(version: u32) -> Result<Self> {
-        let registry = Self::download(&version.to_string())?;
-        if registry.version != version {
-            let reason = format!("expected version {version}, not {}", registry.version);
-            return Err(Error::Registry(reason));
-        }
-        Ok(registry)
-    }
-
-    #[cfg(feature = "fetch")]
-    fn download(name: &str) -> Result<Self> {
-        let json = ureq::get(format!("{REGISTRY_URL}/{name}.json"))
-            .config()
-            .timeout_global(Some(std::time::Duration::from_secs(3)))
-            .build()
-            .call()
-            .and_then(|mut response| response.body_mut().read_to_string())
-            .map_err(Box::new)?;
-        Self::from_json(&json)
+    /// The file it was read from, to save and pass to [`from_json`](Self::from_json) later.
+    pub fn json(&self) -> &str {
+        &self.json
     }
 
     /// The version of the data. It goes up with every change.
@@ -87,5 +87,112 @@ impl Registry {
     /// The models it adds, or uses in place of built-in ones.
     pub fn models(&self) -> &[CustomModel] {
         &self.models
+    }
+}
+
+/// Downloads a registry file. Implemented for closures, and for `ureq::Agent` with the `fetch`
+/// feature.
+pub trait HttpClient {
+    /// The body of a successful response to a GET request. Any other status is an error.
+    fn get(&self, url: &str) -> HttpResult;
+}
+
+impl<F, E> HttpClient for F
+where
+    F: Fn(&str) -> std::result::Result<String, E>,
+    E: Into<Box<dyn std::error::Error + Send + Sync>>,
+{
+    fn get(&self, url: &str) -> HttpResult {
+        self(url).map_err(Into::into)
+    }
+}
+
+#[cfg(feature = "fetch")]
+impl HttpClient for ureq::Agent {
+    fn get(&self, url: &str) -> HttpResult {
+        let mut response = ureq::Agent::get(self, url).call()?;
+        Ok(response.body_mut().read_to_string()?)
+    }
+}
+
+/// Which registry to download, and from where.
+///
+/// ```
+/// use stopdividingbyfour_providers::Registry;
+///
+/// # fn my_get(_: &str) -> Result<String, std::io::Error> {
+/// #     Ok(r#"{"version": 3, "models": []}"#.to_string())
+/// # }
+/// let request = Registry::request().url("https://models.internal/v1").version(3);
+/// assert_eq!(request.target(), "https://models.internal/v1/3.json");
+/// let registry = request.fetch_with(&my_get)?;
+/// assert_eq!(registry.version(), 3);
+/// # Ok::<(), stopdividingbyfour_providers::Error>(())
+/// ```
+#[derive(Clone, Debug, Default)]
+pub struct RegistryRequest {
+    url: Option<String>,
+    version: Option<u32>,
+}
+
+impl RegistryRequest {
+    /// The base URL, in place of [`URL_VARIABLE`] and [`REGISTRY_URL`].
+    #[must_use]
+    pub fn url(mut self, url: impl Into<String>) -> Self {
+        self.url = Some(url.into());
+        self
+    }
+
+    /// One version, which never changes, in place of the newest.
+    #[must_use]
+    pub fn version(mut self, version: u32) -> Self {
+        self.version = Some(version);
+        self
+    }
+
+    /// The URL of the file, for a client that cannot implement [`HttpClient`], such as an async
+    /// one. Pass the response body to [`read`](Self::read).
+    pub fn target(&self) -> String {
+        let variable = || {
+            std::env::var(URL_VARIABLE)
+                .ok()
+                .filter(|url| !url.is_empty())
+        };
+        let url = self.url.clone().or_else(variable);
+        let base = url.as_deref().unwrap_or(REGISTRY_URL).trim_end_matches('/');
+        match self.version {
+            Some(version) => format!("{base}/{version}.json"),
+            None => format!("{base}/latest.json"),
+        }
+    }
+
+    /// Reads the file, and fails if it is not the requested version.
+    pub fn read(&self, json: &str) -> Result<Registry> {
+        let registry = Registry::from_json(json)?;
+        match self.version {
+            Some(version) if version != registry.version => Err(Error::Registry(format!(
+                "expected version {version}, not {}",
+                registry.version
+            ))),
+            _ => Ok(registry),
+        }
+    }
+
+    /// Downloads with `client`, unless [`OFFLINE_VARIABLE`] is set.
+    pub fn fetch_with(&self, client: &impl HttpClient) -> Result<Registry> {
+        if std::env::var_os(OFFLINE_VARIABLE).is_some_and(|value| !value.is_empty() && value != "0")
+        {
+            return Err(Error::Offline);
+        }
+        self.read(&client.get(&self.target()).map_err(Error::Fetch)?)
+    }
+
+    /// Downloads with `ureq`, waiting at most 3 seconds, unless [`OFFLINE_VARIABLE`] is set.
+    #[cfg(feature = "fetch")]
+    pub fn fetch(&self) -> Result<Registry> {
+        let config = ureq::Agent::config_builder()
+            .timeout_global(Some(std::time::Duration::from_secs(3)))
+            .build();
+        self.fetch_with(&ureq::Agent::new_with_config(config))
     }
 }

@@ -12,24 +12,16 @@ export declare class AudioCounter {
 /** The request estimates, with custom models added to the built-in ones. */
 export declare class Estimator {
   /** A custom model takes precedence over a built-in one with the same ID. */
-  constructor(options?: { models?: ReadonlyArray<CustomModel> })
+  constructor(options?: { models?: ReadonlyArray<CustomModel>; registry?: Registry })
   /**
-   * Downloads current model data, then adds the custom models. Without a `version`, a failed
-   * download leaves the built-in data in use and sets `registryError`. With one, it rejects.
+   * Downloads a registry, then adds the custom models. Without a `version`, a failed download
+   * leaves the built-in data in use and sets `registryError`. With one, it rejects.
    */
-  static fetch(options?: {
-    models?: ReadonlyArray<CustomModel>
-    /** A version of the data, which never changes. The newest when left out. */
-    version?: number
-    /** Where to download from, for a copy you serve yourself. */
-    url?: string
-    /** How long to wait. 3000 when left out. */
-    timeoutMs?: number
-  }): Promise<Estimator>
-  /** The version of the fetched data, or `null` when only the built-in data is in use. */
-  get registryVersion(): number | null
+  static fetch(options?: RegistryRequest & { models?: ReadonlyArray<CustomModel> }): Promise<Estimator>
   /** Why `fetch` fell back to the built-in data, or `null`. */
   get registryError(): string | null
+  /** The version of the registry, or `null` when only the built-in data is in use. */
+  get registryVersion(): number | null
   /** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
   estimateMessages(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
   /** Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`). */
@@ -185,4 +177,30 @@ export interface ToolFraming {
   parallelCall?: number
   /** Added for every top-level input of a tool call. */
   perInput?: number
+}
+
+/** Model data newer than the data in this release, for an `Estimator`. */
+export declare class Registry {
+  private constructor()
+  /** Reads a registry file, without using the network. */
+  static fromJson(json: string): Registry
+  /** Downloads a registry. Always rejects when `STOPDIVIDINGBYFOUR_OFFLINE` is set. */
+  static fetch(options?: RegistryRequest): Promise<Registry>
+  /** The version of the data. It goes up with every change. */
+  get version(): number
+  /** The file it was read from, to save and pass to `fromJson` later. */
+  get json(): string
+}
+
+/** Which registry to download, and how. */
+export interface RegistryRequest {
+  /**
+   * The base URL, for a copy you serve yourself. When left out, the environment variable
+   * `STOPDIVIDINGBYFOUR_REGISTRY_URL`, then `https://registry.stopdividingbyfour.com/v1`.
+   */
+  url?: string
+  /** A version of the data, which never changes. The newest when left out. */
+  version?: number
+  /** Used in place of the global `fetch` with a timeout of 3 seconds. */
+  fetch?: (url: string) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>
 }

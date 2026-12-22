@@ -2,6 +2,8 @@
 import { create } from './glue.js'
 import module from './stopdividingbyfour.wasm'
 
+export { Registry } from './registry.js'
+
 export const {
   AudioCounter,
   Estimator,

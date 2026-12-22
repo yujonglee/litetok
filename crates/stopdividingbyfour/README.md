@@ -100,10 +100,28 @@ match Registry::fetch() {
 let estimator = builder.build()?;
 ```
 
-Models added with `model` take precedence over it. `Registry::fetch_version` downloads one version,
-which never changes. `Registry::fetch` blocks for up to 3 seconds; to use your own HTTP client, pass
-the file to `Registry::from_json`. Fetched data covers model IDs and `framing`. Text weights and
-image rules still need a release.
+Models added with `model` take precedence over it. `Registry::fetch` uses `ureq` and blocks for up to
+3 seconds. `Registry::request` chooses the base URL, the version and the HTTP client:
+
+```rust
+let request = Registry::request().url("https://models.internal/v1").version(3);
+let registry = request.fetch_with(&|url: &str| my_get(url))?;
+```
+
+- `fetch_with` takes a closure, a `ureq::Agent` (with the `fetch` feature), or your own `HttpClient`.
+  It does not need the `fetch` feature.
+- A version never changes. Without one, you get the newest.
+- For an async client, download `request.target()` and pass the body to `request.read`.
+- `registry.json()` is the file, to save. `Registry::from_json` reads it without the network.
+
+Set these variables to control every download in the process, including those of your dependencies:
+
+| Variable | Effect |
+|---|---|
+| `STOPDIVIDINGBYFOUR_REGISTRY_URL` | The base URL when the code gives none |
+| `STOPDIVIDINGBYFOUR_OFFLINE` | `1` stops every download, even with your own HTTP client |
+
+Fetched data covers model IDs and `framing`. Text weights and image rules still need a release.
 
 ## Features
 
@@ -115,7 +133,7 @@ image rules still need a release.
 | `all-tokenizers` (default) | every tokenizer in the registry |
 | `cl100k_base`, `o200k_base`, `llama3`, `claude-4.7-5.x` | that tokenizer alone, when `all-tokenizers` is off |
 | `providers` | `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies |
-| `fetch` | `providers::Registry::fetch`, with `ureq` |
+| `fetch` | `providers::Registry::fetch` and `HttpClient` for `ureq::Agent` |
 | `pyo3` | `stopdividingbyfour::pyo3`: the Python classes, to register in your own PyO3 extension |
 | `napi` | `stopdividingbyfour::napi`: the JavaScript classes, to export from your own napi-rs addon |
 

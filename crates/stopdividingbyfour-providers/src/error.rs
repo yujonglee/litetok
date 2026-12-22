@@ -28,9 +28,11 @@ pub enum Error {
     #[error("invalid registry: {0}")]
     Registry(String),
     /// A registry file could not be downloaded.
-    #[cfg(feature = "fetch")]
     #[error("cannot fetch the registry: {0}")]
-    Fetch(#[from] Box<ureq::Error>),
+    Fetch(#[source] Box<dyn std::error::Error + Send + Sync>),
+    /// `STOPDIVIDINGBYFOUR_OFFLINE` is set.
+    #[error("cannot fetch the registry: STOPDIVIDINGBYFOUR_OFFLINE is set")]
+    Offline,
     /// The model is unknown, or does not count this kind of content.
     #[error(transparent)]
     Runtime(#[from] stopdividingbyfour_runtime::Error),
