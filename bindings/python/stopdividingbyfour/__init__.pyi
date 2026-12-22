@@ -134,7 +134,6 @@ class Registry:
     def fetch(
         *,
         url: str | None = None,
-        version: int | None = None,
         http_client: _HttpClient | None = None,
     ) -> Registry: ...
     @property
@@ -155,7 +154,6 @@ class Estimator:
         *,
         models: Sequence[CustomModel] | None = None,
         url: str | None = None,
-        version: int | None = None,
         http_client: _HttpClient | None = None,
     ) -> Estimator: ...
     @property

@@ -1,0 +1,10 @@
+reference = "https://huggingface.co/microsoft/kosmos-2-patch14-224/resolve/main/preprocessor_config.json"
+note = "Kosmos 2 visual latent queries."
+models = [
+    "microsoft/kosmos-2-patch14-224",
+]
+
+[formula]
+type = "fixed"
+tokens = 64
+low_tokens = 64

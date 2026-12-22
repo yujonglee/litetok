@@ -1,0 +1,28 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/glm46v/image_processing_glm46v.py"
+note = "GLM uses two temporal frames per still. Divide the 12544 to 9633792 pixel budgets by 2 x 28 x 28."
+models = [
+    "glm-4.5v",
+    "glm-4.6v",
+    "glm-4.6v-flash",
+    "z-ai/glm-4.6v",
+    "zai-org/AutoGLM-Phone-9B",
+    "zai-org/AutoGLM-Phone-9B-Multilingual",
+    "zai-org/GLM-4.1V-9B-Base",
+    "zai-org/GLM-4.1V-9B-Thinking",
+    "zai-org/GLM-4.5V",
+    "zai-org/GLM-4.5V-FP8",
+    "zai-org/GLM-4.6V",
+    "zai-org/GLM-4.6V-FP8",
+    "zai-org/GLM-4.6V-Flash",
+    "zai-org/GLM-OCR",
+    "zai-org/Glyph",
+    "zai-org/UI2Code_N",
+    "zai-org/WebVIA-Agent",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 28
+min_patches = 8
+max_patches = 6144
+small_side = "scale"

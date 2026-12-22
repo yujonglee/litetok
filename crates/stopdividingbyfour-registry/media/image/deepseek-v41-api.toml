@@ -1,0 +1,15 @@
+reference = "https://api-docs.deepseek.com/guides/vision/"
+note = "V4.1 API estimate includes a token per row and two boundaries. Low detail fits within 512px first."
+models = [
+    "deepseek-flash",
+    "deepseek-v4-flash",
+    "deepseek-v4-flash-vision-exp",
+    "deepseek/deepseek-v4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1017",
+    "deepseek/deepseek-v4.1-flash-1214",
+]
+
+[formula]
+type = "deep_seek_v41"
+min_pixels = 295936
+low_max_dim = 512

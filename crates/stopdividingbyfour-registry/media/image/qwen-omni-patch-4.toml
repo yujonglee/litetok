@@ -1,0 +1,16 @@
+reference = "https://www.alibabacloud.com/help/en/model-studio/qwen-omni"
+note = "Omni API and VL reranker inference defaults of 4096 to 1310720 pixels."
+models = [
+    "Qwen/Qwen3-VL-Reranker-2B",
+    "Qwen/Qwen3-VL-Reranker-8B",
+    "qwen3-omni-flash",
+    "qwen3-omni-flash-2025-09-15",
+    "qwen3-omni-flash-2025-12-01",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 32
+min_patches = 4
+max_patches = 1280
+small_side = "clamp"

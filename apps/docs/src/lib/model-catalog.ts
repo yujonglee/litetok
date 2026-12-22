@@ -37,7 +37,8 @@ export function allowsEncoder(catalog: EstimatorCatalog, model: string, tokenize
 }
 
 function lookup(catalog: ModelMap, model: string) {
-  if (!/^[\w.:/-]{1,193}$/.test(model)) return;
+  // ModelId accepts any nonempty ID without Unicode whitespace or control characters.
+  if (!model || /[\p{White_Space}\p{Cc}]/u.test(model)) return;
   if (Object.hasOwn(catalog.models, model)) return { tokenizer: catalog.models[model]! };
   const prefix = Object.keys(catalog.prefixes)
     .filter((candidate) => model.startsWith(candidate) && (!model.includes('/') || candidate.includes('/')))

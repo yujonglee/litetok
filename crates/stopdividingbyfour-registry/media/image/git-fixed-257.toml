@@ -1,0 +1,12 @@
+reference = "https://huggingface.co/microsoft/git-large/resolve/main/preprocessor_config.json"
+note = "GIT Large 224px grid plus CLS."
+models = [
+    "microsoft/git-large",
+    "microsoft/git-large-coco",
+    "microsoft/git-large-textcaps",
+]
+
+[formula]
+type = "fixed"
+tokens = 257
+low_tokens = 257

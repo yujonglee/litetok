@@ -1,0 +1,21 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen2_vl/image_processing_qwen2_vl.py"
+note = "Selected Qwen2 VL quantizations and historical Qwen2.5 VL API defaults cap input at 1003520 pixels."
+models = [
+    "Qwen/Qwen2-VL-2B-Instruct-AWQ",
+    "Qwen/Qwen2-VL-2B-Instruct-GPTQ-Int4",
+    "Qwen/Qwen2-VL-2B-Instruct-GPTQ-Int8",
+    "Qwen/Qwen2-VL-72B-Instruct-AWQ",
+    "Qwen/Qwen2-VL-72B-Instruct-GPTQ-Int4",
+    "Qwen/Qwen2-VL-72B-Instruct-GPTQ-Int8",
+    "qwen2.5-vl-32b-instruct",
+    "qwen2.5-vl-3b-instruct",
+    "qwen2.5-vl-72b-instruct",
+    "qwen2.5-vl-7b-instruct",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 28
+min_patches = 4
+max_patches = 1280
+small_side = "round"

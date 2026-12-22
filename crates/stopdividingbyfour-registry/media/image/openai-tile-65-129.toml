@@ -1,0 +1,15 @@
+reference = "https://cdn.openai.com/API/docs/txt/llms-guides.txt"
+note = "Historical computer-use preview pricing. Estimate auto at high detail."
+models = [
+    "computer-use-preview",
+    "computer-use-preview-2025-03-11",
+]
+
+[formula]
+type = "open_ai_tile"
+low_tokens = 65
+base_tokens = 65
+tile_tokens = 129
+max_dim = 2048
+short_side = 768
+tile_size = 512

@@ -39,7 +39,7 @@ export const _customTokens: number = new EstimatorClass({ models: [_customModel]
   model: 'claude-next',
   messages: [{ role: 'user', content: 'Hi' }],
 }).total
-export const _fetched: Promise<Estimator> = EstimatorClass.fetch({ models: [_customModel], version: 1 })
+export const _fetched: Promise<Estimator> = EstimatorClass.fetch({ models: [_customModel] })
 export const _registryVersion: Promise<number | null> = _fetched.then((estimator) => estimator.registryVersion)
 // @ts-expect-error A custom model needs an ID.
 new EstimatorClass({ models: [{ base: 'claude-sonnet-5-5' }] })

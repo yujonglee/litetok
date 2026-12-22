@@ -1,6 +1,6 @@
 //! Analytical media token-counting formulas and (with `catalog`) their TOML manifests.
 
-use core::num::{NonZeroU32, NonZeroU64};
+use core::num::{NonZeroU32, NonZeroU64, NonZeroU8};
 #[cfg(feature = "catalog")]
 use std::{
     collections::BTreeMap,
@@ -48,11 +48,75 @@ pub enum ImageFormula {
         high: PatchLimits,
         auto: PatchLimits,
     },
-    /// Anthropic pricing: one token per `patch_size × patch_size` patch, after resizing to the
+    /// Anthropic and Mistral: one token per `patch_size × patch_size` patch, after resizing to the
     /// largest size whose patches fit both `max_edge` pixels per side and `max_patches` in total.
     AnthropicPatch {
         patch_size: NonZeroU32,
         max_edge: NonZeroU32,
+        max_patches: NonZeroU32,
+    },
+    /// Qwen smart resize. Round to merged patches, scaling up or down only outside the budget.
+    SmartResize {
+        patch_size: NonZeroU32,
+        min_patches: NonZeroU32,
+        max_patches: NonZeroU32,
+        small_side: SmallSide,
+        /// Learned visual embeddings at the end of each row and around the entire image.
+        #[cfg_attr(feature = "wire", serde(default))]
+        row_tokens: u32,
+        #[cfg_attr(feature = "wire", serde(default))]
+        boundary_tokens: u32,
+    },
+    /// Inkling always adds a column after the last complete patch, even on an exact multiple.
+    Inkling { patch_size: NonZeroU32 },
+    /// DeepSeek V4.1 groups 3×3 patches and budgets 1024 positions including rows and boundaries.
+    DeepSeekV41 {
+        min_pixels: NonZeroU32,
+        low_max_dim: Option<NonZeroU32>,
+    },
+    /// Nemotron rounds the encoder grid to even dimensions before 2×2 pixel shuffle.
+    NemotronGrid {
+        patch_size: NonZeroU32,
+        min_patches: NonZeroU32,
+        max_patches: NonZeroU32,
+    },
+    /// Phi-4 counts unpadded local patches, one separator per row and a global view.
+    Phi4Tile {
+        tile_size: NonZeroU32,
+        max_tiles: NonZeroU8,
+        patch_size: NonZeroU32,
+    },
+    /// InternVL chooses the canvas with the closest aspect ratio and adds a thumbnail for multiple tiles.
+    AspectTile {
+        tile_size: NonZeroU32,
+        max_tiles: NonZeroU8,
+        tile_tokens: NonZeroU32,
+    },
+    /// Liquid counts the smart-resized thumbnail and splits large images into additional tiles.
+    LiquidTile {
+        patch_size: NonZeroU32,
+        min_patches: NonZeroU32,
+        max_patches: NonZeroU32,
+        tile_size: NonZeroU32,
+        max_tiles: NonZeroU8,
+    },
+    /// Gemini 1.5 and 2.0 estimate crop size from two thirds of the shorter side.
+    GeminiCrop {
+        max_dim: NonZeroU32,
+        small_threshold: NonZeroU32,
+        min_crop: NonZeroU32,
+        max_crop: NonZeroU32,
+        crop_tokens: NonZeroU32,
+    },
+    /// Kimi counts unmerged patches to choose the scale, then pads to 2×2 patch groups.
+    MoonVit {
+        patch_size: NonZeroU32,
+        max_edge: NonZeroU32,
+        max_patches: NonZeroU32,
+    },
+    /// Fill a fixed patch budget at the original aspect ratio, rounding both axes down (Gemma 4).
+    BudgetGrid {
+        patch_size: NonZeroU32,
         max_patches: NonZeroU32,
     },
     /// Gemini tile-based pricing: `small_tokens` if both edges `<= small_threshold`, otherwise
@@ -63,8 +127,46 @@ pub enum ImageFormula {
         tile_size: NonZeroU32,
         tile_tokens: u32,
     },
+    /// Cohere Chat uses only the preview tile for low detail and small automatic images.
+    CohereTile {
+        auto_threshold: NonZeroU32,
+        max_dim: NonZeroU32,
+        short_side: NonZeroU32,
+        tile_size: NonZeroU32,
+        tile_tokens: NonZeroU32,
+    },
+    /// Llama 4 and Command A+ select a tiled canvas, adding one global view when an image spans several tiles.
+    BestFitTile {
+        tile_size: NonZeroU32,
+        max_tiles: NonZeroU8,
+        tile_tokens: NonZeroU32,
+        #[cfg_attr(feature = "wire", serde(default))]
+        boundary_tokens: u32,
+    },
+    /// Count full groups of pixels after applying the provider's area bounds.
+    PixelArea {
+        min_pixels: NonZeroU32,
+        max_pixels: NonZeroU32,
+        pixels_per_token: NonZeroU32,
+    },
     /// Constant token cost regardless of dimensions. Low detail returns `low_tokens`.
     Fixed { tokens: u32, low_tokens: u32 },
+}
+
+/// How [`ImageFormula::SmartResize`] handles dimensions smaller than a merged patch.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(Deserialize, Serialize),
+    serde(rename_all = "snake_case")
+)]
+pub enum SmallSide {
+    /// Allow rounding to zero to trigger the minimum area rule (Qwen).
+    Round,
+    /// First enlarge both sides proportionally until the short side fills a patch (GLM).
+    Scale,
+    /// Round each side to at least one patch (MiniMax).
+    Clamp,
 }
 
 /// Resizing limits of one detail level in [`ImageFormula::Patch`]. An absent limit does not apply.

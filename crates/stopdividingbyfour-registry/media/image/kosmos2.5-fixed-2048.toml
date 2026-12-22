@@ -1,0 +1,11 @@
+reference = "https://huggingface.co/microsoft/kosmos-2.5/resolve/main/preprocessor_config.json"
+note = "Kosmos 2.5 visual latent queries."
+models = [
+    "microsoft/kosmos-2.5",
+    "microsoft/kosmos-2.5-chat",
+]
+
+[formula]
+type = "fixed"
+tokens = 2048
+low_tokens = 2048

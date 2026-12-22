@@ -45,7 +45,7 @@ impl Registry {
         self.snapshot.ids()
     }
 
-    /// Starts a download, to choose where it comes from, which version, and the HTTP client.
+    /// Configure the base URL and HTTP client for downloading the latest catalog.
     pub fn request() -> RegistryRequest {
         RegistryRequest::default()
     }
@@ -102,14 +102,13 @@ impl HttpClient for ureq::Agent {
 /// ```
 /// use stopdividingbyfour_providers::Registry;
 ///
-/// let request = Registry::request().url("https://models.internal/v1").version(3);
-/// assert_eq!(request.target()?, "https://models.internal/v1/3.json");
+/// let request = Registry::request().url("https://models.internal/v1");
+/// assert_eq!(request.target()?, "https://models.internal/v1/latest.json");
 /// # Ok::<(), stopdividingbyfour_providers::Error>(())
 /// ```
 #[derive(Clone, Debug, Default)]
 pub struct RegistryRequest {
     url: Option<String>,
-    version: Option<u32>,
 }
 
 impl RegistryRequest {
@@ -120,15 +119,8 @@ impl RegistryRequest {
         self
     }
 
-    /// One version, which never changes, in place of the newest.
-    #[must_use]
-    pub fn version(mut self, version: u32) -> Self {
-        self.version = Some(version);
-        self
-    }
-
     /// The URL of the file, for a client that cannot implement [`HttpClient`], such as an async
-    /// one. Pass the response body to [`read`](Self::read). Fails when [`OFFLINE_VARIABLE`]
+    /// one. Pass the response body to [`Registry::from_json`]. Fails when [`OFFLINE_VARIABLE`]
     /// blocks downloads.
     pub fn target(&self) -> Result<String> {
         if std::env::var_os(OFFLINE_VARIABLE).is_some_and(|value| !value.is_empty() && value != "0")
@@ -142,31 +134,15 @@ impl RegistryRequest {
         };
         let url = self.url.clone().or_else(variable);
         let base = url.as_deref().unwrap_or(REGISTRY_URL).trim_end_matches('/');
-        Ok(match self.version {
-            Some(version) => format!("{base}/{version}.json"),
-            None => format!("{base}/latest.json"),
-        })
-    }
-
-    /// Reads the file, and fails if it is not the requested version.
-    pub fn read(&self, json: &str) -> Result<Registry> {
-        let registry = Registry::from_json(json)?;
-        match self.version {
-            Some(version) if version != registry.version() => Err(Error::Registry(format!(
-                "expected version {version}, not {}",
-                registry.version()
-            ))),
-            _ => Ok(registry),
-        }
+        Ok(format!("{base}/latest.json"))
     }
 
     /// Downloads with `client`, unless [`OFFLINE_VARIABLE`] blocks downloads.
     pub fn fetch_with(&self, client: &impl HttpClient) -> Result<Registry> {
-        self.read(&client.get(&self.target()?).map_err(Error::Fetch)?)
+        Registry::from_json(&client.get(&self.target()?).map_err(Error::Fetch)?)
     }
 
-    /// Downloads the requested registry version or the latest by default, using `ureq`
-    /// with a 3-second timeout.
+    /// Downloads the latest registry using `ureq` with a 3-second timeout.
     #[doc = include_str!("offline.md")]
     #[cfg(feature = "fetch")]
     pub fn fetch(&self) -> Result<Registry> {

@@ -15,6 +15,7 @@ use std::{
 mod publish;
 
 pub const SCHEMA_MAJOR: u32 = 1;
+const MEDIA_RULE: &str = "media-v2";
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_RECORDS: usize = 16_384;
 const MAX_ID_BYTES: usize = 512;
@@ -273,7 +274,7 @@ impl Snapshot {
         if self.schema_major != SCHEMA_MAJOR
             || self.version == 0
             || self.request_rule != "provider-events-v1"
-            || self.media_rule != "media-v1"
+            || self.media_rule != MEDIA_RULE
         {
             return Err("unsupported schema, version or counting rules".into());
         }

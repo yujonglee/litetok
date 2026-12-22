@@ -1,0 +1,11 @@
+reference = "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/main/inference/image_processor.py"
+note = "Default V4.1 checkpoint resize with 14px patches, 3x3 downsampling and a 1024-token limit."
+models = [
+    "deepseek-ai/DeepSeek-V4.1-Flash",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+]
+
+[formula]
+type = "deep_seek_v41"
+min_pixels = 295936

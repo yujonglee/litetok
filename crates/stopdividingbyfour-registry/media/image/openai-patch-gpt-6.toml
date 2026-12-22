@@ -1,6 +1,11 @@
 reference = "https://developers.openai.com/api/docs/guides/images-vision#model-sizing-behavior"
 note = "OpenAI 32x32 patches, 1.2x multiplier. Auto is original detail, which the API rejects above 30,000 patches."
-models = ["gpt-6-astra"]
+models = [
+    "gpt-6-astra",
+    "openai/gpt-6-astra",
+    "openai/gpt-6-astra-20260903",
+    "openai/gpt-6-astra:batch",
+]
 prefixes = ["gpt-6-astra-"]
 
 [formula]

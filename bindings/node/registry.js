@@ -55,18 +55,14 @@ export function registryClass(validate) {
     }
 
     static async fetch(options = {}) {
-      const { url, version, fetch: get } = checked(options)
+      const { url, fetch: get } = checked(options)
       const base = (url ?? (variable('REGISTRY_URL') || REGISTRY_URL)).replace(/\/+$/, '')
       try {
         if (!['', '0', undefined].includes(variable('OFFLINE'))) throw new Error('STOPDIVIDINGBYFOUR_OFFLINE is set')
-        const target = `${base}/${version ?? 'latest'}.json`
+        const target = `${base}/latest.json`
         const response = await (get ?? fetchInTime)(target)
         if (!response.ok) throw new Error(`${target} answered with status ${response.status}`)
-        const registry = this.fromJson(await readSnapshot(response))
-        if (version !== undefined && registry.version !== version) {
-          throw new Error(`expected version ${version}, not ${registry.version}`)
-        }
-        return registry
+        return this.fromJson(await readSnapshot(response))
       } catch (error) {
         const reason = error?.cause?.message || error?.message || error
         throw new Error(`cannot fetch the registry: ${reason}`, { cause: error })
@@ -86,13 +82,10 @@ export function registryClass(validate) {
 function checked(options) {
   if (!isObject(options)) throw invalid('options must be an object')
   for (const key of Object.keys(options)) {
-    if (!['url', 'version', 'fetch'].includes(key)) throw invalid(`options.${key} is not a known field`)
+    if (!['url', 'fetch'].includes(key)) throw invalid(`options.${key} is not a known field`)
   }
-  const { url, version, fetch } = options
+  const { url, fetch } = options
   if (url !== undefined && typeof url !== 'string') throw invalid('url must be a string')
-  if (version !== undefined && !(Number.isInteger(version) && version > 0)) {
-    throw invalid('version must be a positive integer')
-  }
   if (fetch !== undefined && typeof fetch !== 'function') throw invalid('fetch must be a function')
   return options
 }
@@ -107,8 +100,6 @@ export async function fetchEstimator(Estimator, RegistryClass, options = {}) {
   try {
     registry = await RegistryClass.fetch(request)
   } catch (error) {
-    // Falling back would change the counts a pinned version is there to keep.
-    if (request.version !== undefined) throw error
     reason = error.message
   }
   return new Estimator({ models, registry }, reason)

@@ -1,0 +1,14 @@
+reference = "https://huggingface.co/MiniMaxAI/MiniMax-M3/blob/main/image_processor.py"
+note = "Default MiniMax M3 Transformers image processor with 451584 maximum pixels and 2x2 merging."
+models = [
+    "MiniMaxAI/MiniMax-M3",
+    "MiniMaxAI/MiniMax-M3-MXFP8",
+    "MiniMaxAI/MiniMax-M3.1-Flash",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 28
+min_patches = 4
+max_patches = 576
+small_side = "clamp"

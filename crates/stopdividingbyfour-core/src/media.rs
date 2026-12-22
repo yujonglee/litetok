@@ -4,7 +4,9 @@ use core::fmt;
 use core::num::NonZeroU32;
 use core::str::FromStr;
 
-use stopdividingbyfour_registry::{AudioFormula, AudioSpecId, ImageFormula, ImageSpecId};
+use stopdividingbyfour_registry::{
+    AudioFormula, AudioSpecId, ImageFormula, ImageSpecId, SmallSide,
+};
 use strum::VariantArray;
 
 /// Image detail level requested from the provider.
@@ -245,6 +247,212 @@ impl Size {
         }
     }
 
+    /// Whole cells that fit a budget at the original aspect ratio, at least one per axis.
+    fn budget_grid(self, budget: u64) -> (u64, u64) {
+        let columns = (budget * self.w / self.h).isqrt().clamp(1, budget);
+        let rows = (budget * self.h / self.w).isqrt().clamp(1, budget);
+        (columns, rows)
+    }
+
+    fn ensure_min_side(self, min: NonZeroU32) -> Self {
+        let min = u64::from(min.get());
+        let short = self.short();
+        if short >= min {
+            return self;
+        }
+        let enlarge = |side: u64| (side * min / short).min(u64::from(u32::MAX));
+        Self {
+            w: enlarge(self.w),
+            h: enlarge(self.h),
+        }
+    }
+
+    /// Qwen rounds to the nearest merged patch first. When that grid falls outside the
+    /// budget, start again from the original aspect ratio and round in the direction of fit.
+    fn smart_resize(
+        self,
+        patch: NonZeroU32,
+        min: NonZeroU32,
+        max: NonZeroU32,
+        small_side: SmallSide,
+    ) -> (u64, u64) {
+        let size = if small_side == SmallSide::Scale {
+            self.ensure_min_side(patch)
+        } else {
+            self
+        };
+        let (patch, min, max) = (
+            u64::from(patch.get()),
+            u64::from(min.get()),
+            u64::from(max.get()),
+        );
+        let round =
+            |side| round_half_even(side, patch).max(u64::from(small_side == SmallSide::Clamp));
+        let (columns, rows) = (round(size.w), round(size.h));
+        let cells = columns * rows;
+        if cells > max {
+            size.budget_grid(max)
+        } else if cells < min {
+            // ceil(sqrt(n / d)) = 1 + floor(sqrt((n - 1) / d)) for positive integers.
+            let columns = 1 + ((min * size.w - 1) / size.h).isqrt();
+            let rows = 1 + ((min * size.h - 1) / size.w).isqrt();
+            (columns.min(max), rows.min(max))
+        } else {
+            (columns, rows)
+        }
+    }
+
+    /// Minimize |width / height - columns / rows| by cross multiplication.
+    /// On ties, use a larger grid if the image fills more than half its area.
+    fn aspect_grid(self, tile: NonZeroU32, minimum: u64, limit: u8) -> (u64, u64) {
+        let tile = u128::from(tile.get());
+        let mut best = 0;
+        let (mut error, mut denominator) = (0, 1);
+        for count in minimum..=u64::from(limit) {
+            for rows in 1..=count {
+                if count % rows != 0 {
+                    continue;
+                }
+                let columns = count / rows;
+                let diff = (self.w * rows).abs_diff(self.h * columns);
+                let closer = diff * denominator < error * rows;
+                let tie = diff * denominator == error * rows;
+                let filled = 2 * u128::from(self.w * self.h) > tile * tile * u128::from(count);
+                if best == 0 || closer || (tie && filled) {
+                    best = count;
+                    error = diff;
+                    denominator = rows;
+                }
+            }
+        }
+        (best / denominator, denominator)
+    }
+
+    fn phi4(self, tile: NonZeroU32, limit: u8, patch: NonZeroU32) -> u128 {
+        let side = u64::from(tile.get());
+        let (columns, rows) = if self.cells(tile) <= u64::from(limit) {
+            (self.w.div_ceil(side), self.h.div_ceil(side))
+        } else {
+            self.aspect_grid(tile, 1, limit)
+        };
+        // Fit into the canvas, excluding the padding masked out by the processor.
+        let (num, den) = if columns * self.h < rows * self.w {
+            (columns * side, self.w)
+        } else {
+            (rows * side, self.h)
+        };
+        let patches = |edge: u64| {
+            (u128::from(edge) * u128::from(num) / u128::from(den))
+                .max(1)
+                .div_ceil(u128::from(patch.get()))
+        };
+        let global = u128::from(side.div_ceil(u64::from(patch.get())));
+        global * (global + 1) + 1 + patches(self.h) * (patches(self.w) + 1)
+    }
+
+    fn nemotron_grid(self, patch: NonZeroU32, min: NonZeroU32, max: NonZeroU32) -> u64 {
+        let patch = u64::from(patch.get());
+        let round = |side| round_half_even(2 * side + patch, 2 * patch).min(u64::from(u32::MAX));
+        let mut grid = Self {
+            w: round(self.w),
+            h: round(self.h),
+        };
+        let max = u64::from(max.get());
+        if grid.w * grid.h > max {
+            (grid.w, grid.h) = grid.budget_grid(max);
+        }
+        if grid.w * grid.h < u64::from(min.get()) {
+            let min = u64::from(min.get());
+            (grid.w, grid.h) = (
+                1 + ((min * grid.w - 1) / grid.h).isqrt(),
+                1 + ((min * grid.h - 1) / grid.w).isqrt(),
+            );
+        }
+        // The processor spends any remaining budget on height first.
+        let even = |side: u64, other: u64| {
+            if side.is_multiple_of(2) {
+                side
+            } else if (side + 1) * other <= max {
+                side + 1
+            } else {
+                (side - 1).max(2)
+            }
+        };
+        grid.h = even(grid.h, grid.w);
+        grid.w = even(grid.w, grid.h);
+        (grid.w / 2) * (grid.h / 2)
+    }
+
+    fn deepseek_v41(self, min_pixels: NonZeroU32) -> u128 {
+        let min = u64::from(min_pixels.get());
+        let (w, h) = if self.w * self.h < min {
+            (
+                (min * self.w / self.h).isqrt(),
+                (min * self.h / self.w).isqrt(),
+            )
+        } else {
+            (self.w, self.h)
+        };
+        let tokens = |columns: u64, rows: u64| u128::from(rows * (columns + 1) + 2);
+        let initial = tokens(w.div_ceil(42), h.div_ceil(42));
+        if initial <= 1024 {
+            return initial;
+        }
+        // Solve rows * (columns + 1) = 1022 with rows / columns = h / w.
+        // Floor both roots, then use the smaller scale on the original 14px patch grid.
+        let (w, h) = (u128::from(w), u128::from(h));
+        let columns = ((1 + 4 * 1022 * w / h).isqrt() - 1) / 2;
+        let rows = ((h * h + 4 * 1022 * h * w).isqrt() - h) / (2 * w);
+        if columns == 0 || rows == 0 {
+            // A single column of 511 rows or a single row of 1021 columns.
+            return 1024;
+        }
+        let (num, den) = if columns * h <= rows * w {
+            (columns, w)
+        } else {
+            (rows, h)
+        };
+        let grid = |edge: u128| (edge * 3 * num / den).div_ceil(3);
+        grid(h) * (grid(w) + 1) + 2
+    }
+
+    fn moon_vit(self, patch: NonZeroU32, max_edge: NonZeroU32, budget: NonZeroU32) -> u128 {
+        let patch = u64::from(patch.get());
+        let patches = (self.w / patch).max(1) * (self.h / patch).max(1);
+        let fitted = self.shrink_side_to(self.long(), max_edge);
+        // Apply the smaller of the side and area scales to the original dimensions.
+        let cells = |side: u64, limit: u64| {
+            let square = u128::from(side * side) * u128::from(budget.get()) / u128::from(patches);
+            square
+                .isqrt()
+                .clamp(1, u128::from(limit))
+                .div_ceil(u128::from(2 * patch))
+        };
+        cells(self.w, fitted.w) * cells(self.h, fitted.h)
+    }
+
+    fn best_fit_tiles(self, tile: NonZeroU32, limit: u8) -> u64 {
+        let needed = self.cells(tile);
+        let limit = u64::from(limit);
+        if needed <= limit {
+            return needed;
+        }
+        // Choose the canvas requiring the least downscaling, breaking ties by area.
+        // Compare scales after cancelling the common factor tile / (width * height).
+        let (mut best_scale, mut tiles) = (0, 0);
+        for columns in 1..=limit {
+            for rows in 1..=limit / columns {
+                let scale = (columns * self.h).min(rows * self.w);
+                let area = columns * rows;
+                if scale > best_scale || (scale == best_scale && area < tiles) {
+                    best_scale = scale;
+                    tiles = area;
+                }
+            }
+        }
+        tiles
+    }
+
     /// OpenAI's downscale to a patch budget: fill the budget at the image's aspect ratio, then
     /// shrink until one side is a whole number of patches.
     ///
@@ -257,8 +465,7 @@ impl Size {
             return self;
         }
         let patch = u64::from(patch.get());
-        let columns = (budget * self.w / self.h).isqrt().clamp(1, budget);
-        let rows = (budget * self.h / self.w).isqrt().clamp(1, budget);
+        let (columns, rows) = self.budget_grid(budget);
         if u128::from(columns) * u128::from(self.h) <= u128::from(rows) * u128::from(self.w) {
             self.scaled(patch * columns, self.w)
         } else {
@@ -274,9 +481,7 @@ impl Size {
         }
         let (long, short) = (self.long(), self.short());
         let at = |side: u64| {
-            let (quotient, twice) = (side * short / long, side * short % long * 2);
-            let up = twice > long || (twice == long && quotient % 2 == 1);
-            let other = (quotient + u64::from(up)).max(1);
+            let other = round_half_even(side * short, long).max(1);
             if self.w >= self.h {
                 Self { w: side, h: other }
             } else {
@@ -294,6 +499,11 @@ impl Size {
         }
         at(fitting)
     }
+}
+
+fn round_half_even(num: u64, den: u64) -> u64 {
+    let (quotient, twice) = (num / den, num % den * 2);
+    quotient + u64::from(twice > den || (twice == den && quotient % 2 == 1))
 }
 
 /// The only narrowing of a media count: formulas evaluate in `u128`, which holds every result of
@@ -357,6 +567,99 @@ pub fn count_image_formula(formula: ImageFormula, input: ImageInput) -> usize {
             });
             u128::from(size.cells(patch_size))
         }
+        ImageFormula::SmartResize {
+            patch_size,
+            min_patches,
+            max_patches,
+            small_side,
+            row_tokens,
+            boundary_tokens,
+        } => {
+            let (columns, rows) =
+                size.smart_resize(patch_size, min_patches, max_patches, small_side);
+            u128::from(rows) * u128::from(columns + u64::from(row_tokens))
+                + u128::from(boundary_tokens)
+        }
+        ImageFormula::Inkling { patch_size } => {
+            let patch = u64::from(patch_size.get());
+            u128::from(size.w / patch + 1) * u128::from(size.h.div_ceil(patch))
+        }
+        ImageFormula::DeepSeekV41 {
+            min_pixels,
+            low_max_dim,
+        } => {
+            let fitted = low_max_dim
+                .filter(|_| low)
+                .map_or(size, |max| size.shrink_side_to(size.long(), max));
+            fitted.deepseek_v41(min_pixels)
+        }
+        ImageFormula::NemotronGrid {
+            patch_size,
+            min_patches,
+            max_patches,
+        } => u128::from(size.nemotron_grid(patch_size, min_patches, max_patches)),
+        ImageFormula::Phi4Tile {
+            tile_size,
+            max_tiles,
+            patch_size,
+        } => size.phi4(tile_size, max_tiles.get(), patch_size),
+        ImageFormula::AspectTile {
+            tile_size,
+            max_tiles,
+            tile_tokens,
+        } => {
+            let (columns, rows) = size.aspect_grid(tile_size, 1, max_tiles.get());
+            let tiles = columns * rows;
+            u128::from(tiles + u64::from(tiles > 1)) * u128::from(tile_tokens.get())
+        }
+        ImageFormula::LiquidTile {
+            patch_size,
+            min_patches,
+            max_patches,
+            tile_size,
+            max_tiles,
+        } => {
+            let (columns, rows) =
+                size.smart_resize(patch_size, min_patches, max_patches, SmallSide::Clamp);
+            let patch = u64::from(patch_size.get());
+            let rounded = |side| u128::from((round_half_even(side, patch) * patch).max(patch / 2));
+            let tile = u128::from(tile_size.get());
+            let tiles =
+                if max_tiles.get() >= 2 && rounded(size.w) * rounded(size.h) > 2 * tile * tile {
+                    let (columns, rows) = size.aspect_grid(tile_size, 2, max_tiles.get());
+                    columns * rows
+                } else {
+                    0
+                };
+            u128::from(columns * rows) + u128::from(tiles) * u128::from(max_patches.get())
+        }
+        ImageFormula::GeminiCrop {
+            max_dim,
+            small_threshold,
+            min_crop,
+            max_crop,
+            crop_tokens,
+        } => {
+            let fitted = size.shrink_side_to(size.long(), max_dim);
+            let crops = if fitted.long() <= u64::from(small_threshold.get()) {
+                1
+            } else {
+                let crop = (2 * fitted.short() / 3)
+                    .max(u64::from(min_crop.get()))
+                    .min(u64::from(max_crop.get()));
+                fitted.w.div_ceil(crop) * fitted.h.div_ceil(crop)
+            };
+            u128::from(crops) * u128::from(crop_tokens.get())
+        }
+        ImageFormula::MoonVit {
+            patch_size,
+            max_edge,
+            max_patches,
+        } => size.moon_vit(patch_size, max_edge, max_patches),
+        ImageFormula::BudgetGrid { max_patches, .. } => {
+            let (columns, rows) = size.budget_grid(u64::from(max_patches.get()));
+            u128::from(columns * rows)
+        }
         ImageFormula::GeminiTile {
             small_threshold,
             small_tokens,
@@ -367,6 +670,46 @@ pub fn count_image_formula(formula: ImageFormula, input: ImageInput) -> usize {
             tile_tokens,
             ..
         } => u128::from(size.cells(tile_size)) * u128::from(tile_tokens),
+        ImageFormula::CohereTile {
+            auto_threshold,
+            max_dim,
+            short_side,
+            tile_size,
+            tile_tokens,
+        } => {
+            let preview_only = low
+                || (input.detail == ImageDetail::Auto
+                    && size.long() <= u64::from(auto_threshold.get()));
+            let tiles = if preview_only {
+                0
+            } else {
+                let fitted = size.shrink_side_to(size.long(), max_dim);
+                fitted
+                    .shrink_side_to(fitted.short(), short_side)
+                    .cells(tile_size)
+            };
+            (1 + u128::from(tiles)) * u128::from(tile_tokens.get())
+        }
+        ImageFormula::BestFitTile {
+            tile_size,
+            max_tiles,
+            tile_tokens,
+            boundary_tokens,
+        } => {
+            let tiles = size.best_fit_tiles(tile_size, max_tiles.get());
+            u128::from(tiles + u64::from(tiles > 1)) * u128::from(tile_tokens.get())
+                + u128::from(boundary_tokens)
+        }
+        ImageFormula::PixelArea {
+            min_pixels,
+            max_pixels,
+            pixels_per_token,
+        } => {
+            let pixels = (size.w * size.h)
+                .max(u64::from(min_pixels.get()))
+                .min(u64::from(max_pixels.get()));
+            u128::from(pixels / u64::from(pixels_per_token.get()))
+        }
         ImageFormula::Fixed { low_tokens, .. } if low => u128::from(low_tokens),
         ImageFormula::Fixed { tokens, .. } => u128::from(tokens),
     })
@@ -429,6 +772,18 @@ mod tests {
 
     fn image(width: u32, height: u32) -> ImageInput {
         ImageInput::new(width, height).unwrap()
+    }
+
+    #[test]
+    fn liquid_single_tile_budget_uses_only_the_thumbnail() {
+        let formula = ImageFormula::LiquidTile {
+            patch_size: nz32(32),
+            min_patches: nz32(64),
+            max_patches: nz32(256),
+            tile_size: nz32(512),
+            max_tiles: core::num::NonZeroU8::MIN,
+        };
+        assert_eq!(count_image_formula(formula, image(1024, 1024)), 256);
     }
 
     const OPENAI_85_170: ImageFormula = ImageFormula::OpenAiTile {

@@ -1,0 +1,13 @@
+reference = "https://huggingface.co/HuggingFaceM4/idefics2-8b/raw/main/preprocessor_config.json"
+note = "Idefics 2 defaults to five views with 64 tokens each."
+models = [
+    "HuggingFaceM4/idefics2-8b",
+    "HuggingFaceM4/idefics2-8b-AWQ",
+    "HuggingFaceM4/idefics2-8b-chatty",
+    "HuggingFaceM4/idefics2-8b-chatty-AWQ",
+]
+
+[formula]
+type = "fixed"
+tokens = 320
+low_tokens = 320

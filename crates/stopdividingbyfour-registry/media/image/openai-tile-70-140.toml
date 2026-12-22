@@ -1,6 +1,16 @@
 reference = "https://developers.openai.com/api/docs/guides/images-vision#tile-based-image-tokenization"
 note = "OpenAI 512x512 tiles: 70 base/low tokens, 140 per tile."
-models = ["gpt-5", "gpt-5.1"]
+models = [
+    "gpt-5",
+    "gpt-5.1",
+    "openai/gpt-5",
+    "openai/gpt-5-2025-08-07",
+    "openai/gpt-5-chat",
+    "openai/gpt-5-chat-2025-08-07",
+    "openai/gpt-5.1",
+    "openai/gpt-5.1-20251113",
+    "openai/gpt-5.1:batch",
+]
 prefixes = ["gpt-5-", "gpt-5.1-"]
 
 [formula]

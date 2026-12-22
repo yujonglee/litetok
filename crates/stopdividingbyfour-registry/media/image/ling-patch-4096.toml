@@ -1,0 +1,19 @@
+reference = "https://huggingface.co/inclusionAI/Ling-3.2-air/raw/main/preprocessor_config.json"
+note = "BailingMM2 expands merged patches with default bounds of 4096 to 4194304 pixels."
+models = [
+    "inclusionAI/Ling-3.0-flash-VL",
+    "inclusionAI/Ling-3.0-flash-VL-fp4",
+    "inclusionAI/Ling-3.0-flash-VL-fp8",
+    "inclusionAI/Ling-3.0-flash-VL-int4",
+    "inclusionAI/Ling-3.2-air",
+    "inclusionAI/Ling-3.2-flash",
+    "inclusionAI/LingSante-3.1-air-VL",
+    "inclusionAI/LingSante-3.1-air-VL-MXFP4",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 32
+min_patches = 4
+max_patches = 4096
+small_side = "round"

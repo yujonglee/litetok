@@ -1,0 +1,14 @@
+reference = "https://docs.cloud.google.com/gemini/platform/models/gemini/nano-banana-3"
+note = "Nano Banana 3 reference images default to high resolution."
+models = [
+    "gemini-nano-banana-3",
+    "google/gemini-nano-banana-3",
+    "google/gemini-nano-banana-3-20261208",
+    "models/gemini-nano-banana-3",
+    "publishers/google/models/gemini-nano-banana-3",
+]
+
+[formula]
+type = "fixed"
+tokens = 1120
+low_tokens = 70

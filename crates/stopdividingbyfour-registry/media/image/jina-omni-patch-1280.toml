@@ -1,0 +1,15 @@
+reference = "https://huggingface.co/jinaai/jina-embeddings-v5.1-omni-small/raw/main/custom_st.py"
+note = "Jina Omni SentenceTransformers defaults of 256 to 1280 merged patches."
+models = [
+    "jinaai/jina-embeddings-v5-omni-nano",
+    "jinaai/jina-embeddings-v5-omni-small",
+    "jinaai/jina-embeddings-v5.1-omni-nano",
+    "jinaai/jina-embeddings-v5.1-omni-small",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 32
+min_patches = 256
+max_patches = 1280
+small_side = "round"

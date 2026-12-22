@@ -1,0 +1,35 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/gemma4/image_processing_gemma4.py"
+note = "Default processor budget of 280 soft tokens, with 3x3 pooling of 16px patches. Uses the default at every detail level."
+models = [
+    "google/diffusiongemma-26B-A4B-it",
+    "google/gemma-4-12B",
+    "google/gemma-4-12B-it",
+    "google/gemma-4-12B-it-qat-q4_0-unquantized",
+    "google/gemma-4-12B-it-qat-w4a16-ct",
+    "google/gemma-4-26B-A4B",
+    "google/gemma-4-26B-A4B-it",
+    "google/gemma-4-26B-A4B-it-qat-q4_0-unquantized",
+    "google/gemma-4-31B",
+    "google/gemma-4-31B-it",
+    "google/gemma-4-31B-it-qat-q4_0-unquantized",
+    "google/gemma-4-31B-it-qat-w4a16-ct",
+    "google/gemma-4-E2B",
+    "google/gemma-4-E2B-it",
+    "google/gemma-4-E2B-it-qat-mobile-ct",
+    "google/gemma-4-E2B-it-qat-mobile-transformers",
+    "google/gemma-4-E2B-it-qat-q4_0-unquantized",
+    "google/gemma-4-E2B-it-qat-w4a16-ct",
+    "google/gemma-4-E4B",
+    "google/gemma-4-E4B-it",
+    "google/gemma-4-E4B-it-qat-mobile-ct",
+    "google/gemma-4-E4B-it-qat-mobile-transformers",
+    "google/gemma-4-E4B-it-qat-q4_0-unquantized",
+    "google/gemma-4-E4B-it-qat-w4a16-ct",
+    "google/medgemma-2-26B-A4B-it",
+    "google/medgemma-2-E4B-it",
+]
+
+[formula]
+type = "budget_grid"
+patch_size = 48
+max_patches = 280

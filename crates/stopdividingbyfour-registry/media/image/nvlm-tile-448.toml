@@ -1,0 +1,11 @@
+reference = "https://huggingface.co/nvidia/NVLM-D-72B"
+note = "NVLM default of up to six tiles with a thumbnail for multiple tiles."
+models = [
+    "nvidia/NVLM-D-72B",
+]
+
+[formula]
+type = "aspect_tile"
+tile_size = 448
+max_tiles = 6
+tile_tokens = 256

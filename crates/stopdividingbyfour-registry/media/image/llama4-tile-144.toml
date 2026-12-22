@@ -1,0 +1,21 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama4/image_processing_llama4.py"
+note = "Llama 4 uses 144 visual tokens per 336px tile, plus a global view for tiled images. Excludes separators."
+models = [
+    "meta-llama/Llama-4-Maverick-17B-128E",
+    "meta-llama/Llama-4-Maverick-17B-128E-Instruct",
+    "meta-llama/Llama-4-Maverick-17B-128E-Instruct-FP8",
+    "meta-llama/Llama-4-Scout-17B-16E",
+    "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+    "meta-llama/Llama-Guard-4-12B",
+    "meta-llama/llama-4-maverick",
+    "meta-llama/llama-4-maverick-17b-128e-instruct",
+    "meta-llama/llama-4-scout",
+    "meta-llama/llama-4-scout-17b-16e-instruct",
+    "meta-llama/llama-guard-4-12b",
+]
+
+[formula]
+type = "best_fit_tile"
+tile_size = 336
+max_tiles = 16
+tile_tokens = 144

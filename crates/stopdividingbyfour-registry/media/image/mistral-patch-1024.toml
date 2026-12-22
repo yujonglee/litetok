@@ -1,0 +1,18 @@
+reference = "https://docs.mistral.ai/llms/inference/conversations/vision/llms.txt"
+note = "Mistral visual patches after proportional resizing to 1024px. Excludes row separators and the image end marker."
+models = [
+    "mistralai/Pixtral-12B-2409",
+    "mistralai/Pixtral-12B-Base-2409",
+    "mistralai/Pixtral-Large-Instruct-2411",
+    "pixtral-12b-24-09",
+    "pixtral-12b-2409",
+    "pixtral-large-24-11",
+    "pixtral-large-2411",
+    "pixtral-large-latest",
+]
+
+[formula]
+type = "anthropic_patch"
+patch_size = 16
+max_edge = 1024
+max_patches = 4096

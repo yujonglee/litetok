@@ -1,0 +1,12 @@
+reference = "https://huggingface.co/Qwen/Qwen-VL/blob/main/visual.py"
+note = "Qwen-VL resamples each image to 256 visual queries."
+models = [
+    "Qwen/Qwen-VL",
+    "Qwen/Qwen-VL-Chat",
+    "Qwen/Qwen-VL-Chat-Int4",
+]
+
+[formula]
+type = "fixed"
+tokens = 256
+low_tokens = 256

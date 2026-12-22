@@ -73,13 +73,13 @@ estimator.count_estimate("gpt-4o", "Hello world")
 ```
 
 - A successful fetch selects a complete v1 catalog, including tokenizer mappings, weights, framing and media parameters. Custom models override it and can use a fetched `base`. Only a missing ID falls back to the bundled catalog. Existing estimators keep their original data.
-- `registry_version` is the version of the data. Pass it as `version` to keep the counts the same. That file never changes, and `fetch` raises if it cannot be downloaded.
-- Without a `version`, a failed download leaves the built-in data in use, and `registry_error` says why.
+- `registry_version` identifies the loaded revision. Save the downloaded JSON to reuse the same catalog later.
+- A failed download leaves the built-in data in use, and `registry_error` says why.
 - The SDK validates the entire snapshot before use. A model may support only some operations.
-- Pass `url` to use a copy you serve yourself. The files are `<url>/latest.json` and `<url>/<version>.json`.
+- Pass `url` to use a copy you serve at `<url>/latest.json`.
 - Pass `http_client` to control the request: headers, a proxy, a timeout or retries. It is an `httpx.Client`, a `requests.Session`, or any object with a similar `get(url)`. Without it, `urllib` is used with a timeout of 3 seconds.
 
-`Registry` is the data on its own. `Registry.fetch` takes the same `url`, `version` and `http_client`, and always raises on a failure. `Registry.from_json` uses no network, for a file you bundle, save, or download with an async client:
+`Registry` is the data on its own. `Registry.fetch` takes the same `url` and `http_client`, and always raises on a failure. `Registry.from_json` uses no network, for a file you bundle, save, or download with an async client:
 
 ```python
 from pathlib import Path
@@ -101,7 +101,7 @@ Set these variables to control every download in the process, including those of
 | `STOPDIVIDINGBYFOUR_REGISTRY_URL` | The base URL when the code gives none |
 | `STOPDIVIDINGBYFOUR_OFFLINE` | `1` stops every download, even with your own HTTP client |
 
-The constructors and the rest of the package never use the network. Fetched data covers model IDs and `framing`. Text weights and image rules still need a release.
+The constructors and the rest of the package never use the network. New counting algorithms require SDK support.
 
 ## Growing conversations
 

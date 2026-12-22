@@ -1,0 +1,12 @@
+reference = "https://huggingface.co/microsoft/Phi-4-multimodal-instruct/blob/main/processing_phi4mm.py"
+note = "Phi-4 multimodal counts unmasked patches, row separators and the global view."
+models = [
+    "Phi-4-multimodal-instruct",
+    "microsoft/Phi-4-multimodal-instruct",
+]
+
+[formula]
+type = "phi4_tile"
+tile_size = 448
+max_tiles = 36
+patch_size = 28

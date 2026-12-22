@@ -217,6 +217,82 @@ mod tests {
     }
 
     #[rstest]
+    #[case("computer-use-preview", 1024, 1024, ImageDetail::High, 581)]
+    #[case("claude-opus-4@20250514", 1920, 1080, ImageDetail::Auto, 1560)]
+    #[case("gemini-3-pro-image", 1024, 1024, ImageDetail::Auto, 560)]
+    #[case("gemini-2.0-flash", 960, 540, ImageDetail::Auto, 1548)]
+    #[case("google/gemma-4-31B-it", 640, 480, ImageDetail::Auto, 266)]
+    #[case("google/gemma-4-31B-it", 2048, 1, ImageDetail::Auto, 280)]
+    #[case("pixtral-12b-2409", 2048, 33, ImageDetail::Auto, 64)]
+    #[case("mistral-small-2506", 3080, 58, ImageDetail::Low, 110)]
+    #[case("mistral-medium-2508", 1540, 1540, ImageDetail::Auto, 3025)]
+    #[case("Qwen/Qwen3-VL-8B-Instruct", 1040, 1024, ImageDetail::Auto, 1024)]
+    #[case("Qwen/Qwen3-VL-8B-Instruct", 64, 64, ImageDetail::Auto, 64)]
+    #[case("Qwen/Qwen3-VL-8B-Instruct", 2048, 2048, ImageDetail::Auto, 4096)]
+    #[case("qwen3-vl-plus", 2048, 2048, ImageDetail::Auto, 2500)]
+    #[case("Qwen/Qwen2-VL-2B-Instruct-AWQ", 1024, 1024, ImageDetail::Auto, 1225)]
+    #[case("zai-org/GLM-4.6V", 14, 140, ImageDetail::Auto, 10)]
+    #[case("MiniMaxAI/MiniMax-M3", 14, 140, ImageDetail::Auto, 5)]
+    #[case("tencent/Hy4", 1024, 768, ImageDetail::Auto, 792)]
+    #[case("tencent/HunyuanOCR", 32, 32, ImageDetail::Auto, 274)]
+    #[case("moonshotai/Kimi-K2.5", 2048, 2048, ImageDetail::Auto, 4225)]
+    #[case("moonshotai/Kimi-K3", 2048, 2048, ImageDetail::Auto, 5476)]
+    #[case("meta-llama/Llama-4-Scout-17B-16E", 336, 336, ImageDetail::Auto, 144)]
+    #[case(
+        "meta-llama/Llama-4-Scout-17B-16E",
+        1920,
+        1080,
+        ImageDetail::Auto,
+        2304
+    )]
+    #[case("OpenGVLab/InternVL3-8B", 1024, 1024, ImageDetail::Auto, 2560)]
+    #[case("LiquidAI/LFM2-VL-450M", 128, 128, ImageDetail::Auto, 64)]
+    #[case("LiquidAI/LFM2-VL-450M", 1024, 1024, ImageDetail::Auto, 1280)]
+    #[case("command-a-vision-07-2025", 768, 768, ImageDetail::Auto, 256)]
+    #[case("command-a-vision-07-2025", 769, 768, ImageDetail::Auto, 1280)]
+    #[case("command-a-vision-07-2025", 10000, 20000, ImageDetail::High, 2304)]
+    #[case(
+        "CohereLabs/command-a-plus-05-2026-bf16",
+        512,
+        512,
+        ImageDetail::Auto,
+        259
+    )]
+    #[case(
+        "CohereLabs/command-a-plus-05-2026-bf16",
+        1024,
+        512,
+        ImageDetail::Auto,
+        773
+    )]
+    #[case("thinkingmachines/Inkling", 400, 400, ImageDetail::Auto, 110)]
+    #[case("thinkingmachines/Inkling-2-Mini", 400, 400, ImageDetail::Auto, 100)]
+    #[case("voyage-multimodal-3", 200, 200, ImageDetail::Auto, 89)]
+    #[case("voyage-multimodal-3", 2000, 2000, ImageDetail::Auto, 3571)]
+    #[case("deepseek-flash", 1920, 1080, ImageDetail::Auto, 968)]
+    #[case("deepseek-flash", 2000, 2000, ImageDetail::Low, 184)]
+    #[case("deepseek-ai/DeepSeek-V4.1-Flash", 2000, 2000, ImageDetail::Auto, 994)]
+    #[case("nvidia/nemotron-3.5-super-vl", 1920, 1080, ImageDetail::Auto, 2040)]
+    #[case("nvidia/nemotron-3.5-super-vl", 4096, 4096, ImageDetail::Auto, 3306)]
+    #[case(
+        "microsoft/Phi-4-multimodal-instruct",
+        896,
+        448,
+        ImageDetail::Auto,
+        801
+    )]
+    fn image_examples_match_provider_and_checkpoint_defaults(
+        #[case] model: &str,
+        #[case] width: u32,
+        #[case] height: u32,
+        #[case] detail: ImageDetail,
+        #[case] expected: usize,
+    ) {
+        let counter = ImageCounter::from_model(model).unwrap();
+        assert_eq!(counter.count_dims(width, height, detail).unwrap(), expected);
+    }
+
+    #[rstest]
     fn same_text_tokenizer_resolves_different_image_rules() {
         let gpt4o = Model::from_id("gpt-4o").unwrap();
         let gpt51 = Model::from_id("gpt-5.1").unwrap();

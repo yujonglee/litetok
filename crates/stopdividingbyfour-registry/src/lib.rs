@@ -36,7 +36,7 @@ pub use framing::{Framing, TargetFrame, ToolFraming, TrainedFrame};
 pub use id::{AudioSpecId, EstimatorId, ImageSpecId, Modality, ModelId, TokenizerId};
 #[cfg(feature = "catalog")]
 pub use media::{AudioCatalog, AudioCatalogEntry, ImageCatalog, ImageCatalogEntry};
-pub use media::{AudioFormula, ImageFormula, PatchLimits};
+pub use media::{AudioFormula, ImageFormula, PatchLimits, SmallSide};
 #[cfg(feature = "catalog")]
 pub use models::{
     CatalogEntry, CountApi, CountProvider, CountSupport, EstimatorPolicy, LabelSource,

@@ -1,0 +1,17 @@
+reference = "https://huggingface.co/deepseek-ai/deepseek-vl-7b-chat/blob/main/processor_config.json"
+note = "DeepSeek VL and Janus processors expand a single input image to 576 image tokens."
+models = [
+    "deepseek-ai/Janus-1.3B",
+    "deepseek-ai/Janus-Pro-1B",
+    "deepseek-ai/Janus-Pro-7B",
+    "deepseek-ai/JanusFlow-1.3B",
+    "deepseek-ai/deepseek-vl-1.3b-base",
+    "deepseek-ai/deepseek-vl-1.3b-chat",
+    "deepseek-ai/deepseek-vl-7b-base",
+    "deepseek-ai/deepseek-vl-7b-chat",
+]
+
+[formula]
+type = "fixed"
+tokens = 576
+low_tokens = 576

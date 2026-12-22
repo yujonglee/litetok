@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { snapshotPath } from '../config.ts';
 
-export const published = join(import.meta.dirname, '../public', snapshotPath);
+export const latest = join(import.meta.dirname, '../public', snapshotPath, 'latest.json');
 
 // Keep integer spellings (including u64 audio parameters) intact. The runtime
 // build script generates and validates this projection alongside its Rust tables.
@@ -22,13 +22,9 @@ export function currentSnapshot(): (version: number) => string {
   return (version) => `{"schema_major":1,"version":${version},${data.slice(header.length)}`;
 }
 
-export function readSnapshot(name: string): string {
-  return readFileSync(join(published, name), 'utf8');
-}
-
-export function publishedVersions(): number[] {
-  return readdirSync(published)
-    .filter((name) => /^\d+\.json$/.test(name))
-    .map((name) => Number.parseInt(name, 10))
-    .sort((a, b) => a - b);
+export function readSnapshot() {
+  const json = readFileSync(latest, 'utf8');
+  const { version }: { version: number } = JSON.parse(json);
+  if (!Number.isInteger(version) || version < 1 || version > 0xffffffff) throw new Error('Invalid snapshot version');
+  return { json, version };
 }

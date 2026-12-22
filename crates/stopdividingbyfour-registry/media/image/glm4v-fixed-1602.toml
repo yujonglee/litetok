@@ -1,0 +1,11 @@
+reference = "https://huggingface.co/zai-org/glm-4v-9b/blob/main/config.json"
+note = "GLM 4V uses a 40x40 grid plus two learned boundaries."
+models = [
+    "zai-org/cogagent-9b-20241220",
+    "zai-org/glm-4v-9b",
+]
+
+[formula]
+type = "fixed"
+tokens = 1602
+low_tokens = 1602

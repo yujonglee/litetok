@@ -1,0 +1,11 @@
+reference = "https://huggingface.co/HuggingFaceM4/idefics2-8b-base/raw/main/preprocessor_config.json"
+note = "Idefics 2 base disables image splitting."
+models = [
+    "HuggingFaceM4/idefics2-8b-base",
+    "HuggingFaceM4/idefics2-8b-base-AWQ",
+]
+
+[formula]
+type = "fixed"
+tokens = 64
+low_tokens = 64

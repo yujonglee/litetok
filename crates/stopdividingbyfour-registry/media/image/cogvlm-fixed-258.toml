@@ -1,0 +1,12 @@
+reference = "https://huggingface.co/zai-org/cogvlm-base-224-hf/blob/main/modeling_cogvlm.py"
+note = "16x16 grid plus two vision slots."
+models = [
+    "zai-org/cogagent-chat-hf",
+    "zai-org/cogagent-vqa-hf",
+    "zai-org/cogvlm-base-224-hf",
+]
+
+[formula]
+type = "fixed"
+tokens = 258
+low_tokens = 258

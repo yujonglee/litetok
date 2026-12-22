@@ -1,0 +1,10 @@
+reference = "https://huggingface.co/nvidia/Nemotron-3-Content-Safety/resolve/main/preprocessor_config.json"
+note = "Nemotron 3 Content Safety defaults to one 896px view."
+models = [
+    "nvidia/Nemotron-3-Content-Safety",
+]
+
+[formula]
+type = "fixed"
+tokens = 256
+low_tokens = 256

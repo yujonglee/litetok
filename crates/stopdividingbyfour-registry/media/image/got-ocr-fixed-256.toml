@@ -1,0 +1,11 @@
+reference = "https://huggingface.co/stepfun-ai/GOT-OCR2_0/raw/main/modeling_GOT.py"
+note = "GOT-OCR default single-page processing with cropping disabled."
+models = [
+    "stepfun-ai/GOT-OCR-2.0-hf",
+    "stepfun-ai/GOT-OCR2_0",
+]
+
+[formula]
+type = "fixed"
+tokens = 256
+low_tokens = 256

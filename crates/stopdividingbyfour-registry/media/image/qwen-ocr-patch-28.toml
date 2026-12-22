@@ -1,0 +1,14 @@
+reference = "https://www.alibabacloud.com/help/en/model-studio/qwen-vl-ocr-api-reference"
+note = "OCR defaults of 3136 to 6422528 pixels with 28px merged patches."
+models = [
+    "qwen-vl-ocr-2024-10-28",
+    "qwen-vl-ocr-2025-04-13",
+    "qwen-vl-ocr-2025-08-28",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 28
+min_patches = 4
+max_patches = 8192
+small_side = "round"
