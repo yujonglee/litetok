@@ -127,7 +127,7 @@ jobs:
           manylinux: '2_28'
           sccache: true
           args: --release --locked -m bindings/python/Cargo.toml --out wheels
-      - name: Install and exercise the built wheel
+      - name: Install the built wheel
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           PACKAGE_NAME: ${{ needs.plan.outputs.package_name }}
@@ -138,14 +138,17 @@ jobs:
           from importlib.metadata import version
           assert version(os.environ["PACKAGE_NAME"]) == os.environ["VERSION"]
           PY
-          python -I -X faulthandler bindings/python/test_estimates.py
       - uses: actions/upload-artifact@v4
         with:
           name: wheel-${{ matrix.target }}
           path: wheels/*.whl
           if-no-files-found: error
           overwrite: true
-      # Runs after the upload so mypy cannot touch the wheel that gets published.
+      # Third-party tools run after the upload so they cannot touch the wheel that gets published.
+      - name: Test the built wheel
+        run: |
+          python -m pip install --group bindings/python/pyproject.toml:test
+          python -I -m pytest bindings/python/test_estimates.py
       - name: Check the type stub against the built wheel
         run: |
           python -m pip install --group bindings/python/pyproject.toml:typecheck
