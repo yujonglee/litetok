@@ -1,3 +1,4 @@
+import * as Cell from '@stopdividingbyfour/notebook-react/cell';
 import { Button } from '@stopdividingbyfour/ui/components/button';
 import { Textarea } from '@stopdividingbyfour/ui/components/textarea';
 import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
@@ -51,8 +52,8 @@ export function TryEstimator() {
   const significantDrift = estimate.nonEmpty && Math.abs(estimate.deltaPercent) >= 15;
 
   return (
-    <div data-slot="try-estimator" className="flex min-w-0 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-3.5 py-2.5">
+    <Cell.Content data-slot="try-estimator" className="flex flex-col">
+      <Cell.Header>
         <div className="flex flex-wrap items-center gap-1.5">
           <label htmlFor={textareaId} className="mr-1 text-xs font-medium text-foreground">
             Try your own text
@@ -75,7 +76,7 @@ export function TryEstimator() {
         </div>
 
         <ModelSelect value={draft.model} onChange={setEstimatorModel} />
-      </div>
+      </Cell.Header>
 
       <Textarea
         ref={textareaRef}
@@ -168,6 +169,6 @@ export function TryEstimator() {
           <span>{draft.touched ? 'Share your estimate' : 'Share estimate'}</span>
         </Button>
       </div>
-    </div>
+    </Cell.Content>
   );
 }

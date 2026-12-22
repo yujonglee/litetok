@@ -76,6 +76,35 @@ export function Body({ variant = 'frame', className, ...props }: CellBodyProps) 
   );
 }
 
+export type CellContentProps = ComponentProps<'div'>;
+
+// Clips its children to the body's rounded corners. Keep the toolbar outside it: the toolbar overhangs the body.
+export function Content({ className, ...props }: CellContentProps) {
+  return (
+    <div
+      data-slot="cell-content"
+      className={cn('min-w-0 overflow-hidden rounded-[calc(var(--radius)-1px)]', className)}
+      {...props}
+    />
+  );
+}
+
+export type CellHeaderProps = ComponentProps<'div'>;
+
+// A bar of controls along the top edge. The toolbar moves up to clear it.
+export function Header({ className, ...props }: CellHeaderProps) {
+  return (
+    <div
+      data-slot="cell-header"
+      className={cn(
+        'flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-3.5 py-2.5',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export { Toolbar, type CellToolbarProps } from './cell-toolbar.tsx';
 
 export type CellProseProps = ComponentProps<'div'>;

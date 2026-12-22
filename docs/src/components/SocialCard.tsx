@@ -8,10 +8,10 @@ export interface SocialCardShare {
   exact?: number;
 }
 
-const BLUE = '#0117be';
-const INK = '#101224';
-const MUTED = '#494f69';
-const RED = '#d92d20';
+const BLUE = '#0f62fe';
+const INK = '#161616';
+const MUTED = '#525252';
+const RED = '#da1e28';
 const BAR_WIDTH = 400;
 
 function formatError(count: number, reference: number, match: string) {
@@ -115,7 +115,7 @@ export function SocialCard({ share }: { share?: SocialCardShare }) {
         width: 1200,
         height: 630,
         padding: share ? '56px 72px' : '68px 80px',
-        background: '#f5f6ff',
+        background: '#edf5ff',
         color: INK,
         fontFamily: 'Bricolage Grotesque',
         fontWeight: 800,
