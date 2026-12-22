@@ -188,6 +188,35 @@ fn target_updates_do_not_move_training_or_change_old_handles() {
 }
 
 #[test]
+fn reassigning_a_training_id_preserves_the_fit_for_other_models() {
+    let mut file: serde_json::Value = serde_json::from_str(FILE).unwrap();
+    let before = generation(&file)
+        .estimate_single_user("claude-next", "Hello world")
+        .unwrap();
+    let model = &mut file["models"][0];
+    model["tokenizer"] = "o200k_base".into();
+    model.as_object_mut().unwrap().remove("framing");
+    let updated = generation(&file);
+    assert!(updated.count_estimate(BASE, "Hello world").is_ok());
+    assert_eq!(
+        updated
+            .estimate_single_user("claude-next", "Hello world")
+            .unwrap(),
+        before
+    );
+    assert_eq!(
+        updated
+            .model("claude-next")
+            .unwrap()
+            .single_user()
+            .unwrap()
+            .id
+            .as_str(),
+        BASE
+    );
+}
+
+#[test]
 fn a_new_verified_bias_changes_only_the_new_generation() {
     let mut file: serde_json::Value = serde_json::from_str(FILE).unwrap();
     let old = generation(&file);

@@ -391,15 +391,8 @@ impl Snapshot {
                 },
             )?;
         }
-        for fit in fits.values() {
-            if let Training::SingleUserRequest { model, .. } = &fit.training {
-                if let Some(target) = text.models.get(model) {
-                    if target.tokenizer.id != fit.id {
-                        return Err(format!("inconsistent training model {model:?}"));
-                    }
-                }
-            }
-        }
+        // Training IDs describe historical labels. Current model rules can move
+        // to another tokenizer while siblings still use the original fit.
         let images = media(self.images, |name| ImageSpecId::new(name).is_some())?;
         let audio = media(self.audio, |name| AudioSpecId::new(name).is_some())?;
         if text.models.is_empty()
