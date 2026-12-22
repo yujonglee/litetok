@@ -32,6 +32,9 @@ import { ModelSelect } from './ModelSelect';
 
 const ENCODER = new TextEncoder();
 
+// Draft previews only use the bundled Latin fonts. See `socialImage`.
+const NEEDS_FALLBACK_FONT = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]|\p{Emoji_Presentation}/u;
+
 const shareFormSchema = z.object({
   text: z
     .string()
@@ -176,7 +179,8 @@ export function Share({ worker, className }: { worker: string; className?: strin
   };
 
   const activeShareUrl = shareLink?.key === currentKey ? shareLink.url : undefined;
-  const activeOgUrl = !textValidationError ? ogPreview?.url : undefined;
+  const savedOgUrl = activeShareUrl && `${activeShareUrl}/og.png`;
+  const activeOgUrl = !textValidationError ? (savedOgUrl ?? ogPreview?.url) : undefined;
   const showEditor = editingText || Boolean(textValidationError);
   const bytes = ENCODER.encode(draft.text).byteLength;
   const chars = Array.from(draft.text).length;
@@ -293,6 +297,12 @@ export function Share({ worker, className }: { worker: string; className?: strin
                 </span>
               )}
             </div>
+
+            {!activeShareUrl && NEEDS_FALLBACK_FONT.test(draft.text) && (
+              <p className="text-xs text-muted-foreground">
+                Emoji and non-Latin characters may show as boxes until you create the link.
+              </p>
+            )}
 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2">
