@@ -1,0 +1,3 @@
+/* For pages that use the notebook frame and static code blocks without the interactive cells. */
+@source "./blocks/notebook.tsx";
+@source "./components/code-block.tsx";

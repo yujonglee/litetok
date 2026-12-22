@@ -1,12 +1,19 @@
 ---
+import type { InferGetStaticParamsType } from 'astro';
 import { groups, languages } from '@stopdividingbyfour/doc-typescript/schema';
 import Symbol from '../../components/reference/Symbol.astro';
 import { examplesUsing, references } from '../../data/api';
 import Docs from '../../layouts/Docs.astro';
 import { groupNames, languageNames } from '../../lib/api/reference';
 
-const language = languages.find((name) => name === Astro.params.language);
-if (!language) return new Response('Not found', { status: 404 });
+export const prerender = true;
+
+export function getStaticPaths() {
+  return languages.map((language) => ({ params: { language } }));
+}
+
+type Params = InferGetStaticParamsType<typeof getStaticPaths>;
+const { language } = Astro.params;
 
 const { packageName } = __NOTEBOOK_PROJECT__;
 const registry = {

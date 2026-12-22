@@ -19,10 +19,10 @@ interface Props {
 const { title, home, isHome = false, logoHref = home, sectionMenu = false } = Astro.props;
 const { packageName, repository, rustDocsLive } = __NOTEBOOK_PROJECT__;
 const githubUrl = `https://github.com/${repository}`;
-const path = Astro.url.pathname.replace(/\/$/, '');
+const path = Astro.url.pathname.replace(/\/?$/, '/');
 const links = [
-  { name: 'Python', href: '/api/python', icon: siPython },
-  { name: 'JS / TS', href: '/api/typescript', icon: siTypescript },
+  { name: 'Python', href: '/api/python/', icon: siPython },
+  { name: 'JS / TS', href: '/api/typescript/', icon: siTypescript },
   {
     name: 'Rust',
     href: rustDocsLive ? `https://docs.rs/${packageName}` : `${githubUrl}/tree/main/crates/${packageName}`,

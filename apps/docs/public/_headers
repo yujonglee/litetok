@@ -1,0 +1,7 @@
+/api/python/
+  Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: public, max-age=300
+
+/api/typescript/
+  Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: public, max-age=300

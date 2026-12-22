@@ -57,7 +57,7 @@ describe('docs Worker routes', () => {
     }
   });
 
-  it('server-renders one API page per language', async () => {
+  it('serves one prerendered API page per language', async () => {
     const page = async (path: string) => {
       const res = await fetch(`${preview}${path}`);
       expect(res.status).toBe(200);
@@ -65,14 +65,32 @@ describe('docs Worker routes', () => {
       expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
       return res.text();
     };
-    expect(await page('/api/python')).toContain('href="/api/typescript#TextTokenizer.countEstimate"');
+    expect(await page('/api/python')).toContain('href="/api/typescript/#TextTokenizer.countEstimate"');
     const typescript = await page('/api/typescript');
-    expect(typescript).toContain('href="/api/python#TextTokenizer.count_estimate"');
+    expect(typescript).toContain('href="/api/python/#TextTokenizer.count_estimate"');
     expect(typescript).toContain('twoslash-popup-container');
 
     const unknown = await fetch(`${preview}/api/ruby`);
     expect(unknown.status).toBe(404);
     expect(unknown.headers.get('cloudflare-cdn-cache-control') ?? '').not.toContain('max-age=300');
+  });
+
+  it('serves the alternative SDK examples in one static file per selection', async () => {
+    const page = await fetch(`${preview}/api/typescript/`);
+    const html = await page.text();
+    const names = [...html.matchAll(/<api-example [^>]*data-name="([^"]+)"/g)].map((match) => match[1]);
+    expect(names.length).toBeGreaterThan(0);
+    expect(html.match(/<pre class="shiki notebook twoslash/g)).toHaveLength(names.length);
+    for (const variant of ['ts-node', 'js-wasm', 'js-node']) {
+      const response = await fetch(`${preview}/api/examples/${variant}.json`);
+      expect(response.status).toBe(200);
+      const snippets = (await response.json()) as Record<string, string>;
+      expect(Object.keys(snippets).sort()).toEqual(names.toSorted());
+      for (const snippet of Object.values(snippets)) {
+        expect(snippet).toContain('twoslash-popup-container');
+        expect(snippet.includes('stopdividingbyfour/node')).toBe(variant.endsWith('-node'));
+      }
+    }
   });
 
   it('serves a 1200x630 Open Graph PNG with edge caching', async () => {
