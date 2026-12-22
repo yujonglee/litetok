@@ -25,6 +25,18 @@ impl Request for Items<'_> {
     }
 }
 
+#[test]
+fn an_alias_of_a_custom_handle_inherits_its_effective_frame() {
+    use stopdividingbyfour_runtime::CustomModel;
+    let mut custom = CustomModel::new("private", CLAUDE).unwrap();
+    custom.framing.reply = 16;
+    let base = Model::from_custom(&custom).unwrap();
+    let alias = CustomModel::from_base("alias", base).unwrap();
+    assert_eq!(alias.try_estimate_bytes(b"Hello world").unwrap(), 22);
+    let bound = Model::from_spec(alias.id(), &alias.spec().unwrap()).unwrap();
+    assert_eq!(bound.estimate_single_user(b"Hello world").unwrap(), 22);
+}
+
 fn text(text: &str) -> Item<'_> {
     Item::Part(ContentPart::Text(text))
 }

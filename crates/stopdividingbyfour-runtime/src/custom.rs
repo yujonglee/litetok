@@ -79,8 +79,8 @@ impl CustomModel {
                 id: id.into(),
                 base: base.id().into(),
             })?
-            .framing
-            .0;
+            .framing;
+        let framing = *base.custom_framing().unwrap_or(framing);
         Ok(Self {
             id: id.into(),
             base,
@@ -108,7 +108,7 @@ impl CustomModel {
                 name: self.id.clone(),
             });
         }
-        crate::BundledCatalog::spec(self.base.id())
+        crate::BundledCatalog::spec(self.base().id.as_str())
             .and_then(|spec| spec.with_framing(self.framing))
             .ok_or_else(|| crate::Error::UnknownModel {
                 name: self.id.clone(),
