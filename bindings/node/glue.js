@@ -21,6 +21,7 @@ const INVALID_DIMENSIONS = -4
 const INVALID_DETAIL = -5
 const INVALID_IMAGE = -6
 const TRUNCATED = -7
+const TEXT_UNCOMPILED = -8
 const JPEG_PREFIX_INITIAL = 65536
 const FORMATS = ['png', 'jpeg', 'webp', 'gif']
 
@@ -467,7 +468,7 @@ export function create(instance) {
       const textIdx = arena.resolveModel(wasm.text_tokenizer_for_model, modelId)
       const imageIdx = arena.resolveModel(wasm.image_spec_for_model, modelId)
       const audioIdx = arena.resolveModel(wasm.audio_spec_for_model, modelId)
-      if (textIdx < 0 && imageIdx < 0 && audioIdx < 0) {
+      if (textIdx < 0 && textIdx !== TEXT_UNCOMPILED && imageIdx < 0 && audioIdx < 0) {
         throw invalid(`unknown model ${debug(modelId)}`)
       }
       this.#id = modelId

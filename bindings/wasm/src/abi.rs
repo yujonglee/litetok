@@ -18,6 +18,8 @@ const INVALID_DETAIL: i32 = -5;
 const INVALID_IMAGE: i32 = -6;
 /// Image header bytes were truncated before dimensions could be read.
 const TRUNCATED: i32 = -7;
+/// Model is recognized for text, but its tokenizer is not compiled into this build.
+const TEXT_UNCOMPILED: i32 = -8;
 
 // The host keeps a checkpoint as its bytes, at the start of memory it grew, and copies them back
 // in before each call.
@@ -137,7 +139,7 @@ pub unsafe extern "C" fn text_tokenizer_for_model(ptr: *const u8, len: usize) ->
     };
     match TextTokenizer::index_of(tok_id.as_str()) {
         Some(idx) => idx as i32,
-        None => UNSUPPORTED,
+        None => TEXT_UNCOMPILED,
     }
 }
 
