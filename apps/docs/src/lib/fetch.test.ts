@@ -39,6 +39,7 @@ test('a request stopdividingbyfour cannot estimate is an invalid request, not a 
     [claude, { model, messages: [{ role: 'assistant', content: text }] }],
     [claude, { model, messages: [{ role: 'user', content: [{ type: 'text', text }] }] }],
     [claude, { model: 'no-such-model', messages: lone }],
+    [claude, { model: 'gpt-4o', messages: lone }],
     [claude, { messages: lone }],
     [openai, { model: 'any-model', messages: lone }],
     [openai, { model: 'any-model', instructions: 'Be brief.', input: text }],
