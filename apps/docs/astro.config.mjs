@@ -86,6 +86,7 @@ export default defineConfig({
       optimizeDeps: {
         include: [
           'astro-seo',
+          'motion',
           '@stopdividingbyfour/ui > @base-ui/react/dialog',
           '@stopdividingbyfour/notebook-react > @tanstack/react-hotkeys',
         ],
