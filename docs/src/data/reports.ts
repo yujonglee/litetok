@@ -12,11 +12,18 @@ export type Metrics = z.infer<typeof Metrics>;
 
 const Bands = z.object({ short: Metrics, medium: Metrics, long: Metrics, all: Metrics });
 
+const TokenizerBands = Bands.extend({
+  json: Metrics,
+  'wiki-en': Metrics,
+  'wiki-ja': Metrics,
+  'wiki-ru': Metrics,
+});
+
 export const TokenizerReport = z.object({
   tokenizer: z.string(),
   family: z.enum(['bpe', 'wordpiece', 'unigram', 'wordlevel']),
-  test: Bands,
-  test_chars_per_4: Bands,
+  test: TokenizerBands,
+  test_chars_per_4: TokenizerBands,
 });
 export type TokenizerReport = z.infer<typeof TokenizerReport>;
 

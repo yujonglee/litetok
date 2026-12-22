@@ -5,12 +5,15 @@ description: Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
 ---
 
 import { byteLimit, fileSize, number } from '@stopdividingbyfour/notebook-core/format';
+import { AccuracyDiagram } from '../components/notebook/AccuracyDiagram';
 import CodeFence from '../components/notebook/CodeFence.astro';
 import ContentCell from '../components/notebook/ContentCell.astro';
 import DocsExcerpt from '../components/notebook/DocsExcerpt.astro';
-import EstimateDiagram from '../components/notebook/EstimateDiagram.astro';
+import { EstimateDiagram } from '../components/notebook/EstimateDiagram';
 import ProseCell from '../components/notebook/ProseCell.astro';
 import { Quickstart } from '../components/notebook/Quickstart';
+import { ScanDiagram } from '../components/notebook/ScanDiagram';
+import { TrainingDiagram } from '../components/notebook/TrainingDiagram';
 import { TryEstimator } from '../components/notebook/TryEstimator';
 import { bench, cheapestExactPassage, firstPassAtCacheSize, passages, peakLoad } from '../data/bench';
 import { microbench, shapes16k } from '../data/microbench';
@@ -20,6 +23,16 @@ import { packageSize } from '../data/size';
 
 export const stopdividingbyfourPassage = passages.find(row => row.engine === 'stopdividingbyfour');
 export const selectedReport = tokenizerReports.find(report => report.tokenizer === bench.tokenizer);
+export const accuracyDomains = [
+  ['English', 'wiki-en'],
+  ['JSON', 'json'],
+  ['Russian', 'wiki-ru'],
+  ['Japanese', 'wiki-ja'],
+].map(([name, domain]) => ({
+  name,
+  charsPer4: selectedReport.test_chars_per_4[domain].mape,
+  estimate: selectedReport.test[domain].mape,
+}));
 export const dataBase = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 
 <ProseCell id="why" data-nav>
@@ -119,12 +132,34 @@ $$
 </ProseCell>
 
 <ContentCell id="how-diagram" body={{ className: 'p-3 sm:p-6' }}>
-  <EstimateDiagram />
+  <EstimateDiagram client:visible={{ rootMargin: '200px' }} />
+</ContentCell>
+
+<ProseCell id="features">
+
+### What the scan counts
+
+Characters alone miss how text splits into tokens, so the scan also counts patterns between neighbors: where words start, where scripts change, and how digits group.
+
+</ProseCell>
+
+<ContentCell id="features-diagram" body={{ className: 'p-3 sm:p-6' }}>
+  <ScanDiagram client:visible={{ rootMargin: '200px' }} />
 </ContentCell>
 
 <ProseCell id="training">
 
 ### Offline training (IRLS for MAPE)
+
+The exact tokenizer is only needed offline. Its counts train the weights, and only the weights ship.
+
+</ProseCell>
+
+<ContentCell id="training-diagram" body={{ className: 'p-3 sm:p-6' }}>
+  <TrainingDiagram client:visible={{ rootMargin: '200px' }} />
+</ContentCell>
+
+<ProseCell id="training-math">
 
 Exact tokenizers label a multilingual training corpus with true counts $y_i$. Because the model is linear with 26 weights, stopdividingbyfour minimizes training MAPE directly—no gradient descent or ML framework:
 
@@ -160,6 +195,10 @@ where $\sigma_j^{(t)} = \sqrt{\sum_i \alpha_i^{(t)} x_{ij}^2 \big/ \sum_i \alpha
 </ul>
 
 </ProseCell>
+
+<ContentCell id="accuracy-diagram" body={{ className: 'p-3 sm:p-6' }}>
+  <AccuracyDiagram client:visible={{ rootMargin: '200px' }} tokenizer={bench.tokenizer} domains={accuracyDomains} />
+</ContentCell>
 
 <DocsExcerpt
   id="openai-docs-ref"
