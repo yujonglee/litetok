@@ -1,0 +1,13 @@
+reference = "https://developers.openai.com/api/docs/guides/images-vision#tile-based-image-tokenization"
+note = "OpenAI 512x512 tiles: 75 base/low tokens, 150 per tile."
+models = ["o1", "o3"]
+prefixes = ["o1-", "o3-"]
+
+[formula]
+type = "open_ai_tile"
+low_tokens = 75
+base_tokens = 75
+tile_tokens = 150
+max_dim = 2048
+short_side = 768
+tile_size = 512

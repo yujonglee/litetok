@@ -2,10 +2,14 @@ export const DEFAULT_MODEL = 'gpt-5';
 
 export type Estimator = { kind: 'text' } | { kind: 'single-user'; model: string };
 
-export interface EstimatorCatalog {
-  estimators: Record<string, Estimator>;
+/** Names what applies to each model ID, or to every ID with a prefix. */
+export interface ModelMap {
   models: Record<string, string>;
   prefixes: Record<string, string>;
+}
+
+export interface EstimatorCatalog extends ModelMap {
+  estimators: Record<string, Estimator>;
 }
 
 export interface ModelGroup {
@@ -14,7 +18,7 @@ export interface ModelGroup {
 }
 
 /** Mirrors the runtime resolver: exact model ID first, then the longest matching prefix. */
-export function resolveTokenizer(catalog: EstimatorCatalog, model: string): string | undefined {
+export function resolveModel(catalog: ModelMap, model: string): string | undefined {
   if (!/^[\w.:/-]{1,128}$/.test(model)) return undefined;
   if (Object.hasOwn(catalog.models, model)) return catalog.models[model];
   const prefix = Object.keys(catalog.prefixes)

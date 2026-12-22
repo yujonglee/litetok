@@ -1,0 +1,22 @@
+reference = "https://developers.openai.com/api/docs/guides/images-vision#model-sizing-behavior"
+note = "OpenAI 32x32 patches, 1.62x multiplier, the same limits at every detail level."
+models = ["gpt-4.1-mini"]
+prefixes = ["gpt-4.1-mini-"]
+
+[formula]
+type = "patch"
+patch_size = 32
+multiplier_num = 162
+multiplier_den = 100
+
+[formula.low]
+max_dim = 2048
+max_patches = 6144
+
+[formula.high]
+max_dim = 2048
+max_patches = 6144
+
+[formula.auto]
+max_dim = 2048
+max_patches = 6144

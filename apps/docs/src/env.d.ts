@@ -27,3 +27,8 @@ declare module '*.ts?estimators' {
   const catalog: import('./lib/model-catalog').EstimatorCatalog;
   export default catalog;
 }
+
+declare module '*.ts?rules' {
+  const rules: import('./lib/image-grid').ImageRules;
+  export default rules;
+}

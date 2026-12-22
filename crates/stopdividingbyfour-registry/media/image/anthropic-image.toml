@@ -1,9 +1,0 @@
-reference = "https://docs.anthropic.com/en/docs/build-with-claude/vision#calculate-image-costs"
-note = "Anthropic vision pricing: scale to fit 1568px long edge and 1.15MP, then ceil(w * h / 750)."
-prefixes = ["claude-"]
-
-[formula]
-type = "anthropic"
-max_long_edge = 1568
-max_pixels = 1150000
-divisor = 750

@@ -9,6 +9,7 @@ import { math } from '@stopdividingbyfour/notebook-markdown/math';
 import tailwindcss from '@tailwindcss/vite';
 import { corpusSamples } from './plugins/corpus-samples.mjs';
 import { estimatorModels } from './plugins/estimator-models.mjs';
+import { imageRules } from './plugins/image-rules.mjs';
 import { notebookFences } from './plugins/notebook-fences.mjs';
 import { notebookSections } from './plugins/notebook-sections.mjs';
 import { packageName, repository, site } from './project.mjs';
@@ -71,7 +72,7 @@ export default defineConfig({
       __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site }),
       __SOCIAL_CARD_COLORS__: JSON.stringify(socialCardColors),
     },
-    plugins: [tailwindcss(), notebookFences(), estimatorModels(), corpusSamples()],
+    plugins: [tailwindcss(), notebookFences(), estimatorModels(), imageRules(), corpusSamples()],
     ssr: {
       noExternal: [/^@base-ui\//],
       // Avoid reloading the Workers runtime mid-render on the first dev request.

@@ -1,11 +1,11 @@
 import { estimateSingleUser, TextTokenizer } from 'stopdividingbyfour/wasm';
-import { groupModels, resolveTokenizer } from './model-catalog';
+import { groupModels, resolveModel } from './model-catalog';
 import catalog from './model-catalog.ts?estimators';
 
 export const MODEL_GROUPS = groupModels(catalog);
 
 export function tokenizerForModel(model: string): string | undefined {
-  return resolveTokenizer(catalog, model);
+  return resolveModel(catalog, model);
 }
 
 export function includesMessageFraming(tokenizer: string): boolean {
