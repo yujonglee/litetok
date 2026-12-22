@@ -10,7 +10,7 @@ use axum::{
 use common::{request, server, state};
 use rstest::rstest;
 use serde_json::{json, Value};
-use stopdividingbyfour::Tokenizer;
+use stopdividingbyfour::TextTokenizer;
 use stopdividingbyfour_server::{router, App};
 use stopdividingbyfour_tokenizers::tiktoken;
 use tempfile::TempDir;
@@ -62,7 +62,7 @@ async fn estimates_and_all_tiktoken_encodings_work_without_downloading(server: (
             "tokenizer": "llama3",
             "mode": "estimate",
             "engine": "estimate",
-            "count": Tokenizer::from_name("llama3").unwrap().count_estimate(text),
+            "count": TextTokenizer::from_name("llama3").unwrap().count_estimate(text),
         })
     );
 

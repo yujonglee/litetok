@@ -1,13 +1,13 @@
-use stopdividingbyfour::{request_estimator, Countable, SingleUserEstimator, Tokenizer};
+use stopdividingbyfour::{request_estimator, Countable, SingleUserEstimator, TextTokenizer};
 
 #[derive(Clone)]
 pub enum EstimateCounter {
-    Tokenizer(Tokenizer),
+    Tokenizer(TextTokenizer),
     Request(&'static SingleUserEstimator<'static>),
 }
 
 impl EstimateCounter {
-    pub fn resolve(compiled: Option<Tokenizer>, model: Option<&str>) -> Option<Self> {
+    pub fn resolve(compiled: Option<TextTokenizer>, model: Option<&str>) -> Option<Self> {
         if let Some(tokenizer) = compiled {
             return Some(Self::Tokenizer(tokenizer));
         }
