@@ -87,12 +87,17 @@ impl JointEstimate<'_> {
     /// Adds one text, returning [`EstimateError::TextTooLong`] without changing the estimate if
     /// the texts would exceed `i32::MAX` bytes in total.
     pub fn try_add(&mut self, text: &str) -> Result<(), EstimateError> {
-        if text.len() > i32::MAX as usize - self.bytes {
+        self.try_add_bytes(text.as_bytes())
+    }
+
+    /// [`try_add`](Self::try_add) for raw UTF-8 bytes. Invalid sequences are counted byte by byte.
+    pub fn try_add_bytes(&mut self, bytes: &[u8]) -> Result<(), EstimateError> {
+        if bytes.len() > i32::MAX as usize - self.bytes {
             return Err(EstimateError::TextTooLong);
         }
-        self.features.append(text.as_bytes());
+        self.features.append(bytes);
         self.features.end_text();
-        self.bytes += text.len();
+        self.bytes += bytes.len();
         Ok(())
     }
 

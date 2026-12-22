@@ -5,14 +5,22 @@ use stopdividingbyfour_runtime::binding;
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 /// Every error the JavaScript API throws, as an `Error` whose `code` is `"InvalidArg"`. The
-/// cases and messages are [`stopdividingbyfour_runtime::binding::Error`], shared with the other bindings.
+/// cases and messages are shared with the other bindings.
 #[derive(Debug, thiserror::Error)]
-#[error(transparent)]
-pub struct Error(#[from] pub binding::Error);
+#[non_exhaustive]
+pub enum Error {
+    /// A checked runtime operation failed.
+    #[error(transparent)]
+    Binding(#[from] binding::Error),
+    /// A provider body has no estimate.
+    #[cfg(feature = "providers")]
+    #[error(transparent)]
+    Provider(#[from] stopdividingbyfour_providers::Error),
+}
 
 impl From<stopdividingbyfour_runtime::Error> for Error {
     fn from(error: stopdividingbyfour_runtime::Error) -> Self {
-        Self(error.into())
+        Self::Binding(error.into())
     }
 }
 

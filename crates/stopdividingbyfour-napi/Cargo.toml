@@ -25,8 +25,10 @@ default = []
 estimate = ["stopdividingbyfour-runtime/estimate"]
 exact = ["stopdividingbyfour-runtime/exact"]
 sniff = ["stopdividingbyfour-runtime/sniff"]
+providers = ["dep:stopdividingbyfour-providers"]
 
 [dependencies]
+stopdividingbyfour-providers = { workspace = true, optional = true }
 stopdividingbyfour-runtime = { workspace = true, features = ["std"] }
 # No Node-API version feature here: the addon that links this crate chooses it.
 napi.workspace = true

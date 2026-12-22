@@ -74,6 +74,15 @@ export declare class TextTokenizer {
 /** Names of every compiled-in audio spec, sorted. */
 export declare function audioSpecs(): Array<string>
 
+/** Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`). */
+export declare function estimateChatCompletions(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+
+/** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
+export declare function estimateMessages(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+
+/** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
+export declare function estimateResponses(body: { model?: string; input?: string | ReadonlyArray<object> | null }): RequestEstimate
+
 /** Estimated input tokens of one nonempty user message for a calibrated provider model. */
 export declare function estimateSingleUser(model: string, text: Uint8Array): number
 
@@ -89,6 +98,17 @@ export interface ImageDimensions {
 
 /** Names of every compiled-in image spec, sorted. */
 export declare function imageSpecs(): Array<string>
+
+/** Estimated input tokens of a provider request body. */
+export interface RequestEstimate {
+  total: number
+  text: number
+  image: number
+  audio: number
+  overhead: number
+  /** Whether the estimator was trained on provider counts of requests with this shape. */
+  calibrated: boolean
+}
 
 /** Provider model IDs with single-user-message estimates. */
 export declare function requestModels(): Array<string>

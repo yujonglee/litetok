@@ -13,7 +13,7 @@ test = false
 doctest = false
 
 [dependencies]
-stopdividingbyfour = { workspace = true, features = ["napi"] }
+stopdividingbyfour = { workspace = true, features = ["napi", "providers"] }
 # dyn-symbols: Node-API symbols are looked up at load time, so workspace test binaries that
 # link napi through feature unification still link.
 napi = { workspace = true, features = ["napi4", "dyn-symbols"] }

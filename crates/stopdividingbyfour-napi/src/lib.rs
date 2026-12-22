@@ -3,7 +3,7 @@
 //! This crate is an implementation detail. Run `cargo add stopdividingbyfour --features napi`
 //! to use [`stopdividingbyfour::napi`](https://docs.rs/stopdividingbyfour/latest/stopdividingbyfour/#reexport.napi).
 //!
-//! Every `#[cfg]` that depends on `estimate`, `exact`, or `sniff` is in this crate,
+//! Every `#[cfg]` that depends on `estimate`, `exact`, `sniff`, or `providers` is in this crate,
 //! so the JavaScript surface always matches the runtime the host compiled,
 //! whatever features the host crate has itself.
 
@@ -12,6 +12,8 @@ mod functions;
 mod media;
 #[cfg(feature = "estimate")]
 mod prefix;
+#[cfg(feature = "providers")]
+mod providers;
 mod tokenizer;
 
 /// The napi-rs this crate was built against. A host must link the same one.
@@ -28,4 +30,8 @@ pub use media::ImageDimensions;
 pub use media::{AudioCounter, ImageCounter, Model};
 #[cfg(feature = "estimate")]
 pub use prefix::PrefixEstimate;
+#[cfg(feature = "providers")]
+pub use providers::{
+    estimate_chat_completions, estimate_messages, estimate_responses, RequestEstimate,
+};
 pub use tokenizer::TextTokenizer;

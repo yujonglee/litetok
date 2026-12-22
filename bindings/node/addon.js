@@ -8,12 +8,16 @@ import {
   PrefixEstimate,
   TextTokenizer,
   audioSpecs,
+  estimateChatCompletions as chatCompletions,
+  estimateMessages as messages,
+  estimateResponses as responses,
   estimateSingleUser as single,
   imageDimensions,
   imageSpecs,
   requestModels,
   tokenizers,
 } from './native.js'
+import { toJson } from './requests.js'
 
 // Maximum UTF-8 byte capacity (4 MiB) kept in the reusable scratch buffer; longer strings encode
 // into a one-off Buffer so a single huge input does not pin memory for the process lifetime.
@@ -77,6 +81,10 @@ export function estimateSingleUser(model, text) {
   const len = encodeUtf8(text)
   return single(model, buffer, len)
 }
+
+export const estimateChatCompletions = (body) => chatCompletions(toJson(body))
+export const estimateMessages = (body) => messages(toJson(body))
+export const estimateResponses = (body) => responses(toJson(body))
 
 export {
   AudioCounter,

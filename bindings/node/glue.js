@@ -1,5 +1,7 @@
 // The stopdividingbyfour API over an instance of the WebAssembly module built from `bindings/wasm`.
 
+import { chatCompletions, messages, responses, toJson } from './requests.js'
+
 const PAGE = 1 << 16
 const ENCODE_INTO_MAX = 4 << 20
 // Short strings encode directly into WASM memory in JS, avoiding utf8Write / TextEncoder.encodeInto
@@ -251,6 +253,17 @@ class Arena {
   estimateSingleUser(modelIndex, text) {
     const len = this.writeText(text)
     return this.checked(this.#wasm.estimate_single_user(modelIndex, this.#textPtr, len))
+  }
+
+  // Scores the texts of one request together: a model with an estimator for whole requests charges
+  // its framing once.
+  estimateJoint(modelIndex, texts) {
+    this.#wasm.joint_new(modelIndex)
+    for (const text of texts) {
+      const len = this.writeText(text)
+      this.checked(this.#wasm.joint_add(this.#textPtr, len))
+    }
+    return { total: this.#wasm.joint_total(), framing: this.#wasm.joint_framing() }
   }
 
   resolveModel(fn, model) {
@@ -534,6 +547,65 @@ export function create(instance) {
     }
   }
 
+  function estimateTexts(model, { items, framing, defaultSettings }) {
+    const sent = items.filter((item) => item.kind === 'message')
+    const texts = items.flatMap(({ kind, text, name }) => (kind === 'message' ? (name ?? []) : (text ?? [])))
+    const index = modelIndex.get(model.id)
+    if (index !== undefined) {
+      const joint = arena.estimateJoint(index, texts)
+      const base = Math.min(joint.framing, joint.total)
+      const [message] = sent
+      const rest = items.filter((item) => item.kind !== 'message' && item.text !== '')
+      return {
+        text: joint.total - base,
+        overhead: base + framing.perMessage * Math.max(sent.length - 1, 0),
+        // The one request shape the estimator was trained on.
+        calibrated:
+          defaultSettings &&
+          sent.length === 1 &&
+          message.role === 'user' &&
+          message.name === undefined &&
+          items.length === 2 &&
+          rest.length === 1 &&
+          rest[0].kind === 'text',
+      }
+    }
+    texts.push(...sent.map((message) => message.role))
+    if (model.text === null && texts.length > 0) {
+      throw invalid(`model ${debug(model.id)} does not support text token counting`)
+    }
+    const names = sent.filter((message) => message.name !== undefined).length
+    return {
+      text: texts.reduce((sum, text) => sum + model.text.countEstimate(text), 0),
+      overhead: framing.perMessage * sent.length + framing.perName * names + framing.reply,
+      calibrated: false,
+    }
+  }
+
+  const estimateWith = (read) => (body) => {
+    const parsed = JSON.parse(toJson(body))
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw invalid('invalid request body: expected an object')
+    }
+    const request = read(parsed)
+    const images = []
+    for (const item of request.items) {
+      if (item.kind !== 'image') continue
+      try {
+        images.push([arena.imageDimensions(item.bytes), item.detail])
+      } catch (error) {
+        throw invalid(`${item.path}: ${error.message}`)
+      }
+    }
+    const model = new Model(request.model)
+    const { text, overhead, calibrated } = estimateTexts(model, request)
+    const image = images.reduce(
+      (sum, [{ width, height }, detail]) => sum + model.countImage(width, height, detail),
+      0,
+    )
+    return { total: text + image + overhead, text, image, audio: 0, overhead, calibrated }
+  }
+
   return {
     AudioCounter,
     ImageCounter,
@@ -541,6 +613,9 @@ export function create(instance) {
     PrefixEstimate,
     TextTokenizer,
     audioSpecs: () => [...audSpecs],
+    estimateChatCompletions: estimateWith(chatCompletions),
+    estimateMessages: estimateWith(messages),
+    estimateResponses: estimateWith(responses),
     estimateSingleUser(model, text) {
       const index = modelIndex.get(string(model))
       if (index === undefined) throw invalid(`unknown single-user-message model ${debug(model)}`)
