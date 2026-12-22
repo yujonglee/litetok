@@ -5,6 +5,7 @@ use std::{
 };
 
 use crate::error::ApiError;
+use backon::{BackoffBuilder, ExponentialBackoff, ExponentialBuilder};
 use moka::future::Cache;
 use stopdividingbyfour::Countable;
 use stopdividingbyfour_registry::{
@@ -98,12 +99,36 @@ impl Loaded {
 struct Discovery {
     initial: Arc<ResolvedModel>,
     verified: OnceLock<Arc<ResolvedModel>>,
-    last_attempt: tokio::sync::Mutex<Instant>,
+    retry: Option<Arc<tokio::sync::Mutex<VerificationRetry>>>,
+}
+
+/// Schedule retries across estimate requests without sleeping in the request path.
+struct VerificationRetry {
+    next: Instant,
+    delays: ExponentialBackoff,
+}
+
+impl VerificationRetry {
+    fn new(now: Instant) -> Self {
+        let mut delays = ExponentialBuilder::default()
+            .with_min_delay(Duration::from_secs(5))
+            // Backon adds up to one base delay of jitter after applying the cap.
+            .with_max_delay(Duration::from_secs(30))
+            .with_jitter()
+            .without_max_times()
+            .build();
+        let next = now + delays.next().expect("unbounded backoff");
+        Self { next, delays }
+    }
+
+    fn failed(&mut self, now: Instant) {
+        self.next = now + self.delays.next().expect("unbounded backoff");
+    }
 }
 
 impl Discovery {
     async fn resolve(
-        &self,
+        self: &Arc<Self>,
         catalog: &Arc<ModelCatalog>,
         loads: &Arc<Semaphore>,
         mode: super::Mode,
@@ -111,15 +136,15 @@ impl Discovery {
         if let Some(model) = self.verified.get() {
             return Ok(model.clone());
         }
-        if mode != super::Mode::Estimate || !self.initial.verification_pending() {
+        let (super::Mode::Estimate, Some(retry)) = (mode, &self.retry) else {
             return Ok(self.initial.clone());
-        }
+        };
         // Coalesce retries for the same revision without blocking other repositories.
-        let mut attempted = self.last_attempt.lock().await;
+        let mut retry = retry.clone().lock_owned().await;
         if let Some(model) = self.verified.get() {
             return Ok(model.clone());
         }
-        if attempted.elapsed() < Duration::from_secs(5) {
+        if Instant::now() < retry.next {
             return Err(ApiError::Unavailable);
         }
         let permit = loads
@@ -128,18 +153,22 @@ impl Discovery {
             .await
             .map_err(|_| ApiError::Internal)?;
         let catalog = catalog.clone();
-        let mut model = (*self.initial).clone();
-        let result = spawn_blocking(move || {
+        let discovery = self.clone();
+        // Finish updating the shared state even if the requesting client disconnects.
+        spawn_blocking(move || {
             let _permit = permit;
-            HuggingFace(&catalog).retry_verification(&mut model)?;
-            Ok::<_, stopdividingbyfour_tokenizers::Error>(model)
+            let mut model = (*discovery.initial).clone();
+            if HuggingFace(&catalog)
+                .retry_verification(&mut model)
+                .is_err()
+            {
+                retry.failed(Instant::now());
+                return Err(ApiError::Unavailable);
+            }
+            Ok(discovery.verified.get_or_init(|| Arc::new(model)).clone())
         })
-        .await;
-        *attempted = Instant::now();
-        let model = result
-            .map_err(|_| ApiError::Unavailable)?
-            .map_err(|_| ApiError::Unavailable)?;
-        Ok(self.verified.get_or_init(|| Arc::new(model)).clone())
+        .await
+        .map_err(|_| ApiError::Unavailable)?
     }
 }
 
@@ -242,10 +271,15 @@ impl HfCache {
                         .lookup(&repo)
                         .map_err(|_| ApiError::Unavailable)?
                         .ok_or(ApiError::Unknown)?;
+                    let retry = model.verification_pending().then(|| {
+                        Arc::new(tokio::sync::Mutex::new(VerificationRetry::new(
+                            Instant::now(),
+                        )))
+                    });
                     Ok::<_, ApiError>(Loaded::Discovered(Arc::new(Discovery {
                         initial: Arc::new(model),
                         verified: OnceLock::new(),
-                        last_attempt: tokio::sync::Mutex::new(Instant::now()),
+                        retry,
                     })))
                 })
                 .await
@@ -268,6 +302,23 @@ impl HfCache {
         loop {
             tokio::time::sleep(Duration::from_secs(60)).await;
             self.entries.run_pending_tasks().await;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verification_retries_back_off_from_each_failure_and_stay_bounded() {
+        let mut now = Instant::now();
+        let mut retry = VerificationRetry::new(now);
+        for base in [5, 10, 20, 30, 30, 30] {
+            let delay = retry.next.duration_since(now);
+            assert!((Duration::from_secs(base)..=Duration::from_secs(2 * base)).contains(&delay));
+            now = retry.next + Duration::from_secs(2);
+            retry.failed(now);
         }
     }
 }
