@@ -6,22 +6,23 @@ import {
   formatNaiveDelta,
   getEstimatorDraft,
   resetEstimatorDraft,
+  setEstimatorModel,
   setEstimatorText,
-  setEstimatorTokenizer,
   setShareDialogOpen,
   subscribeEstimatorDraft,
   validateShareText,
 } from './estimator-draft.ts';
-import { DEFAULT_TOKENIZER, MAX_TEXT_BYTES } from './shares.ts';
+import { DEFAULT_MODEL } from './model-catalog.ts';
+import { MAX_TEXT_BYTES } from './shares.ts';
 
 beforeEach(() => {
   resetEstimatorDraft();
 });
 
-test('estimator draft initializes with sample text and default tokenizer', () => {
+test('estimator draft initializes with sample text and default model', () => {
   assert.deepEqual(getEstimatorDraft(), {
     text: DEFAULT_SAMPLE_TEXT,
-    tokenizer: DEFAULT_TOKENIZER,
+    model: DEFAULT_MODEL,
     touched: false,
     shareDialogOpen: false,
   });
@@ -42,9 +43,9 @@ test('updating text marks draft touched and notifies subscribers', () => {
   setEstimatorText('こんにちは');
   assert.equal(notifications, 1);
 
-  setEstimatorTokenizer('cl100k_base');
+  setEstimatorModel('gpt-4');
   assert.equal(notifications, 2);
-  assert.equal(getEstimatorDraft().tokenizer, 'cl100k_base');
+  assert.equal(getEstimatorDraft().model, 'gpt-4');
 
   setShareDialogOpen(true);
   assert.equal(notifications, 3);

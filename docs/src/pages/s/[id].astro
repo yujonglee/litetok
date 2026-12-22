@@ -61,7 +61,7 @@ const description = summary
         <div class="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap">
           <span class="truncate font-medium text-foreground">Shared estimate</span>
           <span aria-hidden="true" class="shrink-0">·</span>
-          <span class="shrink-0 font-mono text-xs text-foreground">{summary.primary.name}</span>
+          <span class="truncate font-mono text-xs text-foreground">{summary.primary.name}</span>
           <span aria-hidden="true" class="shrink-0 max-sm:hidden">·</span>
           <span class="shrink-0 max-sm:hidden">Saved {savedDate}</span>
         </div>
@@ -89,13 +89,13 @@ const description = summary
       <section aria-label="Estimate summary" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div class="flex flex-col gap-1 rounded-xl border border-primary/35 bg-primary/[0.04] p-4 dark:bg-primary/[0.08]">
           <span class="text-xs font-medium text-muted-foreground">
-            Estimated tokens · <span class="font-mono text-foreground">{summary.primary.name}</span>
+            Estimated tokens · <span class="break-all font-mono text-foreground">{summary.primary.name}</span>
           </span>
           <div class="font-heading text-3xl font-semibold tracking-tight text-primary tabular-nums sm:text-4xl">
             ~{summary.primary.tokens.toLocaleString('en-US')}
           </div>
           <span class="text-xs text-muted-foreground">
-            {summary.primary.charsPerToken.toFixed(2)} chars/token · {summary.primary.family.toUpperCase()}
+            {summary.primary.charsPerToken.toFixed(2)} chars/token · {summary.primary.tokenizer}
           </span>
         </div>
 
@@ -160,7 +160,7 @@ const description = summary
               </thead>
               <tbody class="divide-y divide-divider">
                 {summary.tokenizers.map((row) => {
-                  const selected = row.name === summary.primary.name;
+                  const selected = row.name === summary.primary.tokenizer;
                   return (
                     <tr
                       data-state={selected ? 'selected' : undefined}

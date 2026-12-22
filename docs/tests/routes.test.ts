@@ -68,7 +68,7 @@ describe('docs Worker routes', () => {
     const createRes = await fetch(`${preview}/api/shares`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: '<script>example</script>', tokenizer: 'o200k_base', locale: 'en' }),
+      body: JSON.stringify({ text: '<script>example</script>', model: 'gpt-5', locale: 'en' }),
     });
     expect(createRes.status).toBe(201);
     const { id } = (await createRes.json()) as { id: string };
@@ -103,7 +103,7 @@ describe('docs Worker routes', () => {
     const res = await fetch(`${preview}/api/shares/og.png`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'こんにちは世界！', tokenizer: 'o200k_base', locale: 'en' }),
+      body: JSON.stringify({ text: 'こんにちは世界！', model: 'gpt-5', locale: 'en' }),
     });
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/png');
@@ -119,7 +119,7 @@ describe('docs Worker routes', () => {
           'Content-Type': 'application/json',
           Origin: 'https://example.com',
         },
-        body: JSON.stringify({ text: 'hello', tokenizer: 'o200k_base', locale: 'en' }),
+        body: JSON.stringify({ text: 'hello', model: 'gpt-5', locale: 'en' }),
       });
       expect(res.status).toBe(403);
     }

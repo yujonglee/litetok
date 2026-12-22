@@ -63,18 +63,19 @@ function formatDelta(percent: number) {
   return percent > 0 ? `len/4 +${percent}% over` : `len/4 ${Math.abs(percent)}% under`;
 }
 
-type SocialImageShare = Pick<Share, 'text' | 'tokenizer' | 'createdAt'>;
+type SocialImageShare = Pick<Share, 'text' | 'model' | 'tokenizer' | 'createdAt'>;
 
 function snapshotData(share: SocialImageShare) {
   const pixels = Buffer.from(background);
   const summary = estimateShare(share);
   const tokenLabel = `~${summary.primary.tokens.toLocaleString('en-US')} ${summary.primary.tokens === 1 ? 'token' : 'tokens'}`;
-  const detailLine = `${summary.primary.name} · ${summary.chars.toLocaleString('en-US')} chars · len/4: ${summary.naiveDiv4.toLocaleString('en-US')}`;
+  const detailLine = `${summary.chars.toLocaleString('en-US')} chars · len/4: ${summary.naiveDiv4.toLocaleString('en-US')}`;
   const metaLine = `${formatDelta(summary.naiveErrorPercent)} · ${share.createdAt.slice(0, 10)}`;
 
   stampLine(pixels, tokenLabel, 252, heroGlyphs, heroGlyphWidth, heroGlyphHeight);
-  stampLine(pixels, detailLine, 412, glyphs, glyphWidth, glyphHeight);
-  stampLine(pixels, metaLine, 478, glyphs, glyphWidth, glyphHeight);
+  stampLine(pixels, summary.primary.name, 396, glyphs, glyphWidth, glyphHeight);
+  stampLine(pixels, detailLine, 456, glyphs, glyphWidth, glyphHeight);
+  stampLine(pixels, metaLine, 516, glyphs, glyphWidth, glyphHeight);
   return deflateSync(pixels, { level: 1 });
 }
 

@@ -7,6 +7,7 @@ import react from '@astrojs/react';
 import { codeFences } from '@stopdividingbyfour/notebook-markdown/code-fences';
 import { math } from '@stopdividingbyfour/notebook-markdown/math';
 import tailwindcss from '@tailwindcss/vite';
+import { estimatorModels } from './plugins/estimator-models.mjs';
 import { socialCards } from './plugins/social-cards.mjs';
 import { notebookFences } from './plugins/notebook-fences.mjs';
 import { notebookSections } from './plugins/notebook-sections.mjs';
@@ -66,7 +67,7 @@ export default defineConfig({
   vite: {
     // Read the package manifest at build time, outside the Workers runtime.
     define: { __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site }) },
-    plugins: [tailwindcss(), notebookFences(), socialCards()],
+    plugins: [tailwindcss(), notebookFences(), socialCards(), estimatorModels()],
     ssr: {
       noExternal: [/^@base-ui\//],
       // Avoid reloading the Workers runtime mid-render on the first dev request.

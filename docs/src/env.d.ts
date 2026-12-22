@@ -32,3 +32,8 @@ declare module '*.mdx?fences' {
   const fences: ReadonlyMap<string, Awaited<ReturnType<typeof prepareCodeFence>>>;
   export default fences;
 }
+
+declare module '*.ts?estimators' {
+  const catalog: import('./lib/model-catalog').EstimatorCatalog;
+  export default catalog;
+}

@@ -1,8 +1,9 @@
-export const DEFAULT_TOKENIZER = 'o200k_base';
 export const MAX_TEXT_BYTES = 32768;
 
 export type TextShareInput = {
   text: string;
+  /** Null for shares created before model selection. */
+  model: string | null;
   tokenizer: string;
   locale: string;
 };
@@ -60,15 +61,19 @@ export async function readBoundedJson(request: Request, maxBytes: number): Promi
   }
 }
 
-export function shareInputFrom(input: unknown, supportedTokenizers: readonly string[]): TextShareInput | null {
+export function shareInputFrom(
+  input: unknown,
+  tokenizerForModel: (model: string) => string | undefined,
+): TextShareInput | null {
   if (!input || typeof input !== 'object' || !('text' in input)) return null;
   const record = input as Record<string, unknown>;
-  const { text } = record;
+  const { text, model } = record;
   if (typeof text !== 'string' || text.trim().length === 0) return null;
   if (new TextEncoder().encode(text).byteLength > MAX_TEXT_BYTES) return null;
 
-  const rawTokenizer = record.tokenizer ?? DEFAULT_TOKENIZER;
-  if (typeof rawTokenizer !== 'string' || !supportedTokenizers.includes(rawTokenizer)) return null;
+  if (typeof model !== 'string') return null;
+  const tokenizer = tokenizerForModel(model);
+  if (tokenizer === undefined) return null;
 
   const rawLocale = record.locale ?? 'en';
   if (typeof rawLocale !== 'string' || rawLocale.length > 64) return null;
@@ -76,7 +81,8 @@ export function shareInputFrom(input: unknown, supportedTokenizers: readonly str
   try {
     return {
       text,
-      tokenizer: rawTokenizer,
+      model,
+      tokenizer,
       locale: new Intl.Locale(rawLocale).baseName,
     };
   } catch {

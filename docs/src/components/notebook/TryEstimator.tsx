@@ -1,43 +1,38 @@
 import { Button } from '@stopdividingbyfour/ui/components/button';
-import { RadioGroup, RadioGroupItem } from '@stopdividingbyfour/ui/components/radio-group';
 import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { Share2 } from 'lucide-react';
 import { useId, useRef, useSyncExternalStore } from 'react';
-import { Tokenizer, tokenizers } from 'stopdividingbyfour/wasm';
 import {
   computeNaiveErrorPercent,
   ESTIMATOR_PRESETS,
   formatNaiveDelta,
   getEstimatorDraft,
   getServerEstimatorDraft,
+  setEstimatorModel,
   setEstimatorText,
-  setEstimatorTokenizer,
   setShareDialogOpen,
   subscribeEstimatorDraft,
   validateShareText,
 } from '../../lib/estimator-draft';
+import { estimateTokens, includesMessageFraming, tokenizerForModel } from '../../lib/model-estimates';
 import { MAX_TEXT_BYTES } from '../../lib/shares';
+import { ModelSelect } from './ModelSelect';
 
-const TOKENIZER_LIST = tokenizers();
 const ENCODER = new TextEncoder();
 
-function computeLiveEstimate(text: string, primaryName: string) {
+function computeLiveEstimate(text: string, model: string) {
   const bytes = ENCODER.encode(text).byteLength;
   const chars = Array.from(text).length;
   const naive = Math.ceil(chars / 4);
   const nonEmpty = text.trim().length > 0;
 
-  const all = TOKENIZER_LIST.map((name) => ({
-    name,
-    tokens: nonEmpty ? new Tokenizer(name).countEstimate(text) : 0,
-  }));
+  const tokenizer = tokenizerForModel(model);
+  const tokens = nonEmpty && tokenizer ? estimateTokens(tokenizer, text) : 0;
+  const framed = tokenizer !== undefined && includesMessageFraming(tokenizer);
+  const deltaPercent = nonEmpty ? computeNaiveErrorPercent(tokens, naive) : 0;
 
-  const primary = all.find((item) => item.name === primaryName) ?? all[0]!;
-  const others = all.filter((item) => item.name !== primary.name);
-  const deltaPercent = nonEmpty ? computeNaiveErrorPercent(primary.tokens, naive) : 0;
-
-  return { bytes, chars, naive, primary, others, deltaPercent, nonEmpty };
+  return { bytes, chars, naive, tokens, framed, deltaPercent, nonEmpty };
 }
 
 export function TryEstimator() {
@@ -45,7 +40,7 @@ export function TryEstimator() {
   const textareaId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const estimate = computeLiveEstimate(draft.text, draft.tokenizer);
+  const estimate = computeLiveEstimate(draft.text, draft.model);
   const validationError = validateShareText(draft.text);
   const canShare = !validationError;
   const significantDrift = estimate.nonEmpty && Math.abs(estimate.deltaPercent) >= 15;
@@ -93,24 +88,7 @@ export function TryEstimator() {
           )}
         </div>
 
-        <RadioGroup
-          aria-label="Primary tokenizer"
-          value={draft.tokenizer}
-          onValueChange={(value) => {
-            if (typeof value === 'string') setEstimatorTokenizer(value);
-          }}
-          className="inline-flex w-auto flex-wrap items-center gap-1 rounded-full bg-surface/80 p-0.5 dark:bg-surface/60"
-        >
-          {TOKENIZER_LIST.map((name) => (
-            <RadioGroupItem
-              key={name}
-              value={name}
-              className="aspect-auto size-auto cursor-pointer rounded-full border-transparent bg-transparent px-2.5 py-0.5 font-mono text-xs text-muted-foreground after:hidden hover:text-foreground data-checked:border-transparent data-checked:bg-card data-checked:font-medium data-checked:text-foreground data-checked:shadow-xs dark:bg-transparent dark:data-checked:bg-card"
-            >
-              {name}
-            </RadioGroupItem>
-          ))}
-        </RadioGroup>
+        <ModelSelect value={draft.model} onChange={setEstimatorModel} />
       </div>
 
       <div className="bg-surface/40 dark:bg-surface/30">
@@ -133,10 +111,8 @@ export function TryEstimator() {
               data-slot="try-estimator-tokens"
               className="font-heading text-xl font-semibold tracking-tight text-primary sm:text-2xl"
             >
-              ~{estimate.primary.tokens.toLocaleString('en-US')}{' '}
-              <span className="text-sm font-medium sm:text-base">
-                {estimate.primary.tokens === 1 ? 'token' : 'tokens'}
-              </span>
+              ~{estimate.tokens.toLocaleString('en-US')}{' '}
+              <span className="text-sm font-medium sm:text-base">{estimate.tokens === 1 ? 'token' : 'tokens'}</span>
             </span>
             <span className="text-xs text-muted-foreground">
               vs <code className="font-mono text-[11px] text-foreground">len/4</code>:{' '}
@@ -155,12 +131,12 @@ export function TryEstimator() {
           </div>
 
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums">
-            {estimate.others.map((item) => (
-              <span key={item.name} className="font-mono">
-                {item.name}: {item.tokens.toLocaleString('en-US')}
-              </span>
-            ))}
-            <span aria-hidden="true">·</span>
+            {estimate.framed && (
+              <>
+                <span>Includes message framing</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
             <span>{estimate.chars.toLocaleString('en-US')} chars</span>
             <span aria-hidden="true">·</span>
             <span className={cn('font-mono', estimate.bytes > MAX_TEXT_BYTES && 'font-medium text-destructive')}>
