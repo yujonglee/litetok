@@ -4,7 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from check_corpus import check, check_fixtures
-from collect_corpus import document_line
+from collect_corpus import SPLIT_SIZES, collect, document_line
+from groups import Candidate, Group
 
 
 def document(split):
@@ -78,6 +79,33 @@ class CorpusTest(unittest.TestCase):
         self.train.unlink()
         with self.assertRaisesRegex(ValueError, "missing splits: train"):
             check(self.directory)
+
+    def test_missing_split_in_one_group(self):
+        self.other.write_bytes(
+            self.other.read_bytes() + document_line(document("train") | dict(source="x", domain="lone", samples=[["a", "x"]]))
+        )
+        with self.assertRaisesRegex(ValueError, "lone: missing splits: calibration, test, validation"):
+            check(self.directory)
+
+    def test_adding_a_group_keeps_existing_files(self):
+        def group(name):
+            total = sum(SPLIT_SIZES.values()) + 1
+            texts = ["shared"] + [f"{name} text {i}" for i in range(total)]
+            candidates = [Candidate(f"https://example.com/{name}/{i}", "", t) for i, t in enumerate(texts)]
+            return Group(name, name, lambda: candidates, excerpts=None)
+
+        directory = self.directory / "corpus"
+        one, two = group("one"), group("two")
+        self.assertEqual(collect(directory, [one]), ["one"])
+        before = (directory / "one.jsonl").read_bytes()
+        self.assertEqual(collect(directory, [one, two]), ["two"])
+        self.assertEqual((directory / "one.jsonl").read_bytes(), before)
+        self.assertEqual(collect(directory, [one, two]), [])
+        check(directory)
+        with self.assertRaisesRegex(ValueError, "--replace: one"):
+            collect(directory, [one, two], ["one"])
+        with self.assertRaisesRegex(ValueError, "unknown groups: three"):
+            collect(directory, [one, two], ["three"])
 
     def test_fixtures_validation(self):
         fixtures = self.directory / "fixtures.jsonl"

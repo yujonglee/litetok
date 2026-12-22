@@ -248,6 +248,32 @@ mod tests {
     }
 
     #[rstest]
+    fn looks_up_groups_and_requires_their_splits(temp_dir: tempfile::TempDir) {
+        let doc = |source: &str, split: &str, domain: &str| {
+            format!(
+                r#"{{"source":"{source}","split":"{split}","domain":"{domain}","samples":[["s","{source}"]]}}"#
+            ) + "\n"
+        };
+        let path = temp_dir.path().join("a.jsonl");
+        let mut text = doc("a", "train", "ko") + &doc("b", "test", "ko") + &doc("c", "train", "en");
+        fs::write(&path, &text).unwrap();
+        let data = read(temp_dir.path(), None).unwrap();
+        assert_eq!(data.groups().into_iter().collect::<Vec<_>>(), ["en", "ko"]);
+        let test: Vec<_> = data.group("ko", "test").map(|r| r.text.as_str()).collect();
+        assert_eq!(test, ["b"]);
+        data.require_nonempty().unwrap();
+        assert!(matches!(
+            data.require_group_splits(&["train", "test"]),
+            Err(Error::EmptyGroupSplit { group, split: "test" }) if group == "en"
+        ));
+
+        text += &doc("d", "test", "en");
+        fs::write(&path, &text).unwrap();
+        let data = read(temp_dir.path(), None).unwrap();
+        data.require_group_splits(&["train", "test"]).unwrap();
+    }
+
+    #[rstest]
     #[case::duplicate_document(
         &[("a", "train", "x")],
         &[("a", "test", "y")],

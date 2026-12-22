@@ -116,6 +116,8 @@ pub enum Error {
 
     // Installation.
     #[error("{}: {message}", path.display())]
+    ModelFile { path: PathBuf, message: String },
+    #[error("{}: {message}", path.display())]
     GoldenFile { path: PathBuf, message: String },
     #[error("cargo test -p stopdividingbyfour-runtime failed against the staged data; nothing installed")]
     StagedTestFailed,

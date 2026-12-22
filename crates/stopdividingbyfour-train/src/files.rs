@@ -80,6 +80,27 @@ fn write_model(
     Ok(())
 }
 
+/// Reads the weights that [`write_model`] wrote, in [`stopdividingbyfour_core::FEATURE_NAMES`] order.
+pub fn read_weights(path: &Path) -> Result<[f32; stopdividingbyfour_core::FEATURE_COUNT]> {
+    let invalid = |message: String| Error::ModelFile {
+        path: path.to_owned(),
+        message,
+    };
+    let text = std::fs::read_to_string(path).map_err(|e| invalid(e.to_string()))?;
+    let table: toml::Table = text.parse().map_err(|e| invalid(format!("{e}")))?;
+    let mut weights = [0.0; stopdividingbyfour_core::FEATURE_COUNT];
+    for (weight, name) in weights
+        .iter_mut()
+        .zip(stopdividingbyfour_core::FEATURE_NAMES)
+    {
+        *weight = table
+            .get("weights")
+            .and_then(|named| named.get(name)?.as_float())
+            .ok_or_else(|| invalid(format!("missing weight {name}")))? as f32;
+    }
+    Ok(weights)
+}
+
 /// FNV-1a, 64-bit; the crate's golden test hashes tests/golden.toml the same way.
 fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, &b| {

@@ -6,10 +6,12 @@ use stopdividingbyfour_registry::TokenizerFamily;
 pub const USAGE: &str = "usage:
   stopdividingbyfour-train resolve MODEL_ID...
   stopdividingbyfour-train labels --out DIR (TOKENIZER_ID... | --model MODEL_ID... | --all)
-  stopdividingbyfour-train tokenizer (NAME... | --all | --family FAMILY)";
+  stopdividingbyfour-train tokenizer (NAME... | --all | --family FAMILY)
+  stopdividingbyfour-train evaluate (NAME... | --all | --family FAMILY)";
 
 pub enum Command {
     Train(Selection),
+    Evaluate(Selection),
     Resolve(Vec<String>),
     Labels { targets: Targets, out: PathBuf },
 }
@@ -18,6 +20,17 @@ pub enum Selection {
     AllTokenizers,
     Family(TokenizerFamily),
     Tokenizers(Vec<String>),
+}
+
+impl Selection {
+    fn parse(names: &[String]) -> Option<Self> {
+        Some(match names {
+            [flag] if flag == "--all" => Self::AllTokenizers,
+            [flag, family] if flag == "--family" => Self::Family(family.parse().ok()?),
+            ids if valid_names(ids) => Self::Tokenizers(ids.to_vec()),
+            _ => return None,
+        })
+    }
 }
 
 pub enum Targets {
@@ -59,12 +72,8 @@ impl Command {
                     out: out.into(),
                 })
             }
-            ("tokenizer", names) => Some(Self::Train(match names {
-                [flag] if flag == "--all" => Selection::AllTokenizers,
-                [flag, family] if flag == "--family" => Selection::Family(family.parse().ok()?),
-                ids if valid_names(ids) => Selection::Tokenizers(args),
-                _ => return None,
-            })),
+            ("tokenizer", names) => Selection::parse(names).map(Self::Train),
+            ("evaluate", names) => Selection::parse(names).map(Self::Evaluate),
             _ => None,
         }
     }
@@ -116,6 +125,14 @@ mod tests {
     }
 
     #[rstest]
+    fn evaluate_selection() {
+        assert!(
+            matches!(parse(&["evaluate", "a"]), Some(Command::Evaluate(Selection::Tokenizers(names))) if names == ["a"])
+        );
+    }
+
+    #[rstest]
+    #[case::evaluate_empty(&["evaluate"])]
     #[case::resolve(&["resolve"])]
     #[case::labels_all_without_out(&["labels", "--all"])]
     #[case::labels_model_empty(&["labels", "--out", "dir", "--model"])]

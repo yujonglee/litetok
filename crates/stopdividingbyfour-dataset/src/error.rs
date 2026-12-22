@@ -52,4 +52,6 @@ pub enum Error {
     DuplicateSample { at: Location },
     #[error("split {0} has no samples")]
     EmptySplit(&'static str),
+    #[error("group {group:?} has no samples in split {split}")]
+    EmptyGroupSplit { group: String, split: &'static str },
 }

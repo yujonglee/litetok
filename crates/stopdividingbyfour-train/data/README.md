@@ -10,6 +10,26 @@ Provider-reported counts for tokenizers that cannot be run locally live with the
 
 The trainer reads every `*.jsonl` file in `corpus/`. Ordinary Cargo builds and tests use the packaged weights and never read it. The docs build shows one `test` sample per file with its exact counts, and fails if a label file does not match the corpus.
 
+## Add a group
+
+A group is one file in `corpus/` with one `domain`, such as a language or a kind of code. Each group is sampled and split on its own, and reports show its error separately. Run these from the repository root.
+
+1. Append a `Group` to [`groups.py`](../scripts/groups.py). Use `wikipedia(lang)`, `archive(url, pattern)`, or any function that returns candidates with a stable `https://` source URL.
+2. Collect it. This only writes groups that have no file yet. To collect an existing group again, use `collect-corpus NAME --replace`.
+
+   ```sh
+   mise exec -- pnpm nx run stopdividingbyfour-train:collect-corpus
+   ```
+3. Score the installed weights on the test split, then retrain. Both commands print the error of each group, worst first.
+
+   ```sh
+   mise exec -- pnpm nx run stopdividingbyfour-train:evaluate --all
+   mise exec -- pnpm nx run stopdividingbyfour-train:train --all
+   ```
+4. Rebuild the raw-text labels as described below.
+
+Models fitted from provider request counts only use samples listed in their `counts.json`, so a new group has no effect on them until its samples are counted.
+
 ## Rebuild the raw-text labels
 
 The trainer needs CMake and a C++ compiler for SentencePiece. Run from the repository root with `STOPDIVIDINGBYFOUR_CORPUS` and `STOPDIVIDINGBYFOUR_CORPUS_SHA256` unset to reproduce the checked-in files.
@@ -41,11 +61,11 @@ Each file must contain at least one document. Use one UTF-8 JSON object per line
 {"source": "doc-42", "domain": "support", "split": "train", "samples": [["excerpt", "How do I change my account settings?"]]}
 ```
 
-Use non-blank strings for `source`, `domain`, and both parts of each `[kind, text]` pair. Every document needs at least one sample. Across all files, sources must be unique and sample texts must be unique after collapsing whitespace and lowercasing. Supply documents for all four splits (`train`, `validation`, `calibration`, `test`).
+Use non-blank strings for `source`, `domain`, and both parts of each `[kind, text]` pair. Every document needs at least one sample. Across all files, sources must be unique and sample texts must be unique after collapsing whitespace and lowercasing. Every domain needs documents in all four splits (`train`, `validation`, `calibration`, `test`). The check and the trainer both reject a corpus where one is missing.
 
 `fmt-corpus` validates the whole corpus before rewriting any files. It uses the collection script's field order, spacing and escaping, preserving sample text and record order. Review the diff before committing because the digest includes JSON formatting.
 
-File names only organize the documents: the `domain` field is what reports group by. To add a kind of text, add a file such as `agent.jsonl`. The trainer orders documents by the SHA-256 of their `source` and digests their lines in that order, so moving documents between files changes neither the fit nor the digest. Adding, removing or editing a document changes both.
+File names only organize the documents: the `domain` field is what reports group by. The trainer orders documents by the SHA-256 of their `source` and digests their lines in that order, so moving documents between files changes neither the fit nor the digest. Adding, removing or editing a document changes both.
 
 Nothing pins a trained tokenizer to a corpus. After changing the corpus, run `tokenizer --all` to retrain every registered tokenizer, or `tokenizer NAME` to retrain only some.
 
@@ -69,4 +89,4 @@ The frozen corpus contains 96 documents from each of ten domains. Each JSONL rec
 - Python source comes from the top-level standard library in [CPython 3.13.1](https://www.python.org/downloads/release/python-3131/) under the PSF license.
 - JavaScript source comes from [npm CLI 11.4.2](https://github.com/npm/cli/tree/v11.4.2). JSON records are individual bundled dependency manifests from the same release. Source member names identify the packages and their upstream license notices.
 
-The builder samples article IDs from five fixed blocks per language, orders candidate documents by SHA-256 of the source ID, assigns the split within each domain, and draws seeded excerpts of up to 950 Unicode code points. It removes normalized exact duplicates. Each domain contributes 60 training documents and 12 each for validation, calibration, and test. The [collection script](../scripts/collect_corpus.py) rewrites `corpus/`. To reproduce the shipped models, use the exact corpus named by the `corpus` digest in each tokenizer's `crates/stopdividingbyfour-registry/tokenizers/<name>/generated/report.json`.
+The builder samples article IDs from five fixed blocks per language, orders candidate documents by SHA-256 of the source ID, assigns the split within each domain, and draws seeded excerpts of up to 950 Unicode code points. It removes normalized exact duplicates. Each domain contributes 60 training documents and 12 each for validation, calibration, and test. The [collection script](../scripts/collect_corpus.py) reproduces these files from an empty `corpus/`. To reproduce the shipped models, use the exact corpus named by the `corpus` digest in each tokenizer's `crates/stopdividingbyfour-registry/tokenizers/<name>/generated/report.json`.

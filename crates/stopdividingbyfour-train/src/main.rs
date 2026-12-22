@@ -4,6 +4,7 @@
 //! cargo run --release -p stopdividingbyfour-train -- tokenizer NAME [NAME ...]   label, fit, gate, install
 //! cargo run --release -p stopdividingbyfour-train -- tokenizer --family bpe
 //! cargo run --release -p stopdividingbyfour-train -- tokenizer --all
+//! cargo run --release -p stopdividingbyfour-train -- evaluate --all      score the installed weights by group
 //! ```
 //!
 //! Every tokenizer is trained on its own, from the frozen corpus and its pinned source, and owns
@@ -45,14 +46,21 @@ use training::{TargetOutcome, Trainer};
 use workspace::Workspace;
 
 fn run(command: Command) -> Result<()> {
-    let selection = match command {
+    let (selection, train) = match command {
         Command::Resolve(models) => return counts::resolve(&models),
         Command::Labels { targets, out } => return counts::generate(targets, &out),
-        Command::Train(selection) => selection,
+        Command::Train(selection) => (selection, true),
+        Command::Evaluate(selection) => (selection, false),
     };
     let workspace = Workspace::local()?;
     let entries = workspace.tokenizers(&selection)?;
     let corpus = workspace.corpus()?;
+    if !train {
+        for entry in entries {
+            training::evaluate(entry, &workspace, &corpus)?;
+        }
+        return Ok(());
+    }
     let trainer = Trainer::new(&corpus);
     let mut passed = Vec::new();
     let mut failed = Vec::new();

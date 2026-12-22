@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use sha2::{Digest, Sha256};
 
@@ -50,6 +50,20 @@ impl Dataset {
         &self.sets[name]
     }
 
+    /// The names of every group: the distinct `domain` values across all splits.
+    pub fn groups(&self) -> BTreeSet<&str> {
+        self.sets
+            .values()
+            .flatten()
+            .map(|row| row.domain.as_str())
+            .collect()
+    }
+
+    /// One group's rows in one split. Panics if `split` is not in the layout.
+    pub fn group<'a>(&'a self, name: &'a str, split: &str) -> impl Iterator<Item = &'a Row> {
+        self.split(split).iter().filter(move |r| r.domain == name)
+    }
+
     /// Appends rows to a split, skipping any that duplicate a sample already present.
     /// Returns how many were added. Panics if `split` is not in the layout.
     pub fn extend(&mut self, split: &str, rows: impl IntoIterator<Item = Row>) -> usize {
@@ -72,6 +86,22 @@ impl Dataset {
             Some((name, _)) => Err(Error::EmptySplit(name)),
             None => Ok(()),
         }
+    }
+
+    /// Fails on the first group without samples in one of `splits`.
+    /// Panics if one of them is not in the layout.
+    pub fn require_group_splits(&self, splits: &[&'static str]) -> Result<()> {
+        for group in self.groups() {
+            for &split in splits {
+                if self.group(group, split).next().is_none() {
+                    return Err(Error::EmptyGroupSplit {
+                        group: group.to_owned(),
+                        split,
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 }
 
