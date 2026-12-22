@@ -23,6 +23,9 @@ pub enum ImageFormat {
 }
 
 impl ImageFormat {
+    /// Every format, in declaration order.
+    pub const ALL: [Self; 4] = [Self::Png, Self::Jpeg, Self::Webp, Self::Gif];
+
     /// Lowercase format name (`"png"`, `"jpeg"`, `"webp"`, `"gif"`).
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -85,13 +88,20 @@ pub enum SniffError {
     InvalidHeader,
 }
 
+impl SniffError {
+    /// The message [`fmt::Display`] writes.
+    pub const fn message(self) -> &'static str {
+        match self {
+            Self::UnknownFormat => "unsupported or unrecognized image format",
+            Self::Truncated => "image header is truncated",
+            Self::InvalidHeader => "invalid image header",
+        }
+    }
+}
+
 impl fmt::Display for SniffError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnknownFormat => f.write_str("unsupported or unrecognized image format"),
-            Self::Truncated => f.write_str("image header is truncated"),
-            Self::InvalidHeader => f.write_str("invalid image header"),
-        }
+        f.write_str(self.message())
     }
 }
 
@@ -417,6 +427,13 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
+
+    #[rstest]
+    fn formats_are_listed_in_declaration_order() {
+        for (index, format) in ImageFormat::ALL.into_iter().enumerate() {
+            assert_eq!(format as usize, index);
+        }
+    }
 
     #[rstest]
     fn sniffs_png() {

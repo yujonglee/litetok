@@ -9,7 +9,9 @@ use alloc::{format, string::String, vec::Vec};
 use core::num::NonZeroU32;
 
 #[cfg(feature = "sniff")]
-use stopdividingbyfour_core::{image_dimensions as sniff_image_dimensions, ImageDimensions};
+use stopdividingbyfour_core::{
+    image_dimensions as sniff_image_dimensions, ImageDimensions, SniffError,
+};
 use stopdividingbyfour_core::{AudioInput, ImageDetail, ImageInput};
 
 #[cfg(feature = "estimate")]
@@ -21,6 +23,20 @@ use crate::{AudioCounter, ImageCounter, TextTokenizer};
 /// A result that fails with a binding [`Error`].
 pub type Result<T, E = Error> = core::result::Result<T, E>;
 
+/// Messages without arguments, for a binding that reports codes and cannot format an [`Error`].
+pub mod messages {
+    /// [`Error::TextTooLong`](super::Error::TextTooLong).
+    pub const TEXT_TOO_LONG: &str = "text is longer than the estimator accepts";
+    /// [`Error::EmptyMessage`](super::Error::EmptyMessage).
+    pub const EMPTY_MESSAGE: &str = "expected a nonempty user message";
+    /// [`Error::InvalidImageSide`](super::Error::InvalidImageSide).
+    pub const INVALID_IMAGE_SIDE: &str =
+        "image dimensions must be integers between 1 and 4294967295";
+    /// [`Error::InvalidDuration`](super::Error::InvalidDuration).
+    pub const INVALID_DURATION: &str =
+        "durationMs must be an integer between 0 and 9007199254740991";
+}
+
 /// Every error a binding reports.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
@@ -28,13 +44,13 @@ pub enum Error {
     #[error(transparent)]
     Runtime(#[from] crate::Error),
     /// A text longer than `i32::MAX` bytes, which the estimator cannot index.
-    #[error("text is longer than the estimator accepts")]
+    #[error("{}", messages::TEXT_TOO_LONG)]
     TextTooLong,
     /// No single-user-message estimator has this provider model ID.
     #[error("unknown single-user-message model {0:?}")]
     UnknownModel(String),
     /// A single-user-message estimate was asked for empty text.
-    #[error("expected a nonempty user message")]
+    #[error("{}", messages::EMPTY_MESSAGE)]
     EmptyMessage,
     /// Bytes that are not UTF-8 were passed for exact encoding, which has no lenient reading.
     #[error("text is not valid UTF-8")]
@@ -43,11 +59,80 @@ pub enum Error {
     #[error("invalid image detail {0:?}; expected \"auto\", \"low\", or \"high\"")]
     InvalidImageDetail(String),
     /// A JavaScript image side that is not an integer from 1 to `u32::MAX`.
-    #[error("image dimensions must be integers between 1 and {}", u32::MAX)]
+    #[error("{}", messages::INVALID_IMAGE_SIDE)]
     InvalidImageSide,
     /// A JavaScript audio duration that is not a nonnegative safe integer.
-    #[error("durationMs must be an integer between 0 and 9007199254740991")]
+    #[error("{}", messages::INVALID_DURATION)]
     InvalidDuration,
+}
+
+/// What an [`Error`] is about, for a binding that reports codes. Unlike [`Error`], it has the same
+/// variants whatever features are on, so a binding can match it exhaustively even when another
+/// crate in the build turns on more of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ErrorKind {
+    /// No tokenizer has this name.
+    UnknownTokenizer,
+    /// The model's tokenizer is not compiled into this build.
+    UnsupportedTokenizer,
+    /// No image spec has this name.
+    UnknownImageSpec,
+    /// No audio spec has this name.
+    UnknownAudioSpec,
+    /// No model has this ID.
+    UnknownModel,
+    /// The model does not take this kind of input.
+    UnsupportedModality,
+    /// An image side is zero or not an integer in range.
+    InvalidDimensions,
+    /// An audio duration is not an integer in range.
+    InvalidDuration,
+    /// An image detail is not a known name.
+    InvalidDetail,
+    /// The tokenizer has no exact encoder.
+    ExactUnavailable,
+    /// An image header is unrecognized or malformed.
+    InvalidImage,
+    /// An image header is cut off.
+    TruncatedImage,
+    /// The text is longer than the estimator accepts.
+    TextTooLong,
+    /// The user message is empty.
+    EmptyMessage,
+    /// The text is not valid UTF-8.
+    InvalidUtf8,
+}
+
+impl Error {
+    /// What the error is about.
+    pub fn kind(&self) -> ErrorKind {
+        match self {
+            Self::Runtime(error) => match error {
+                crate::Error::UnknownTokenizer { .. } => ErrorKind::UnknownTokenizer,
+                crate::Error::UnsupportedTokenizer { .. } => ErrorKind::UnsupportedTokenizer,
+                crate::Error::UnknownImageSpec { .. } => ErrorKind::UnknownImageSpec,
+                crate::Error::UnknownAudioSpec { .. } => ErrorKind::UnknownAudioSpec,
+                crate::Error::UnknownModel { .. } => ErrorKind::UnknownModel,
+                crate::Error::UnsupportedModality { .. } => ErrorKind::UnsupportedModality,
+                crate::Error::InvalidDimensions { .. } => ErrorKind::InvalidDimensions,
+                #[cfg(feature = "exact")]
+                crate::Error::ExactUnavailable { .. } => ErrorKind::ExactUnavailable,
+                #[cfg(feature = "sniff")]
+                crate::Error::Sniff(SniffError::Truncated) => ErrorKind::TruncatedImage,
+                #[cfg(feature = "sniff")]
+                crate::Error::Sniff(SniffError::UnknownFormat | SniffError::InvalidHeader) => {
+                    ErrorKind::InvalidImage
+                }
+            },
+            Self::TextTooLong => ErrorKind::TextTooLong,
+            Self::UnknownModel(_) => ErrorKind::UnknownModel,
+            Self::EmptyMessage => ErrorKind::EmptyMessage,
+            Self::InvalidUtf8 => ErrorKind::InvalidUtf8,
+            Self::InvalidImageDetail(_) => ErrorKind::InvalidDetail,
+            Self::InvalidImageSide => ErrorKind::InvalidDimensions,
+            Self::InvalidDuration => ErrorKind::InvalidDuration,
+        }
+    }
 }
 
 #[cfg(feature = "estimate")]

@@ -311,9 +311,8 @@ test('wasm and node sniff every prefix of a header alike', () => {
   const sniff = (api, bytes) => {
     try {
       return api.imageDimensions(bytes)
-    } catch (error) {
-      assert.equal(error.code, 'InvalidArg')
-      return null
+    } catch ({ code, message }) {
+      return { code, message }
     }
   }
   for (const file of files) {
@@ -322,9 +321,30 @@ test('wasm and node sniff every prefix of a header alike', () => {
     assert.deepEqual(sniff(wasm, file), expected)
     const lengths = file === exifJpeg ? [0, 1, 2, 5, 600, 40_004, 40_006, 80_006, 80_012] : file.keys()
     for (const len of lengths) {
-      assert.equal(sniff(node, file.subarray(0, len)), null)
-      assert.equal(sniff(wasm, file.subarray(0, len)), null)
+      const error = sniff(node, file.subarray(0, len))
+      assert.equal(error.code, 'InvalidArg')
+      assert.match(error.message, len === 0 ? /unrecognized/ : /truncated/)
+      assert.deepEqual(sniff(wasm, file.subarray(0, len)), error)
     }
+  }
+})
+
+test('wasm and node report malformed images and details alike', () => {
+  const calls = [
+    (api) => api.imageDimensions(new Uint8Array([1, 2, 3])),
+    (api) => api.imageDimensions(makePngHeader(0, 1)),
+    (api) => new api.ImageCounter('openai-tile-85-170').count(1, 1, 'medium'),
+  ]
+  for (const call of calls) {
+    const [a, b] = [wasm, node].map((api) => {
+      try {
+        return call(api)
+      } catch ({ code, message }) {
+        return { code, message }
+      }
+    })
+    assert.equal(b.code, 'InvalidArg')
+    assert.deepEqual(a, b)
   }
 })
 

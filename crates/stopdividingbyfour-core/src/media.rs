@@ -19,6 +19,9 @@ pub enum ImageDetail {
 }
 
 impl ImageDetail {
+    /// Every detail level, in [`Self::as_u8`] order.
+    pub const ALL: [Self; 3] = [Self::Auto, Self::Low, Self::High];
+
     /// Lowercase name (`"auto"`, `"low"`, `"high"`).
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -362,6 +365,15 @@ mod tests {
     use core::num::NonZeroU64;
 
     use super::*;
+
+    #[rstest]
+    fn details_are_listed_in_code_order() {
+        for (code, detail) in (0..).zip(ImageDetail::ALL) {
+            assert_eq!(detail.as_u8(), code);
+            assert_eq!(ImageDetail::from_u8(code), Some(detail));
+        }
+        assert_eq!(ImageDetail::from_u8(ImageDetail::ALL.len() as u8), None);
+    }
 
     const fn nz32(n: u32) -> NonZeroU32 {
         NonZeroU32::new(n).unwrap()
