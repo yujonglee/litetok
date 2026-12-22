@@ -1,0 +1,11 @@
+evidence = "documented"
+note = "No local tokenizer verified."
+
+[[mapping]]
+reference = "https://developers.openai.com/api/docs/guides/token-counting"
+models = ["gpt-6.3-astra"]
+
+[[count_api]]
+provider = "openai"
+reference = "https://developers.openai.com/api/docs/guides/token-counting"
+models = ["gpt-6.3-astra"]

@@ -26,10 +26,11 @@ runtime = "runtime:nostd"
 default = ["std"]
 # Off for `no_std` targets, which still need `alloc`.
 std = ["thiserror/std"]
-catalog = ["std", "dep:serde", "dep:toml"]
+catalog = ["std", "dep:serde", "dep:strum", "dep:toml"]
 
 [dependencies]
 serde = { workspace = true, optional = true }
+strum = { workspace = true, optional = true }
 toml = { workspace = true, optional = true }
 thiserror.workspace = true
 

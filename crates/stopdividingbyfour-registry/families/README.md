@@ -58,6 +58,30 @@ A variant identifies a tiktoken `encoding`, a direct `url`, or a repository `fil
 
 A `[[mapping]]` can have a `[mapping.framing]` table with the fixed tokens its models add around a request. Give models with different framing separate mappings. The runtime uses it for models with a request estimator.
 
+Unknown fields are errors, so a misspelled one fails the build.
+
+## Provider counting
+
+A `[[count_api]]` table lists models that their provider's endpoint can count. `provider` is `openai` or `anthropic`, and every model must be mapped in the same file.
+
+```toml
+[[count_api]]
+provider = "anthropic"
+reference = "https://platform.claude.com/docs/en/build-with-claude/token-counting"
+models = ["claude-sonnet-4-6"]
+
+[count_api.framing]
+"claude-sonnet-4-6" = 8 # example value: tokens added to the text of one user message
+```
+
+The endpoint returns only totals. Framing is what to subtract to count text alone. A model with `[mapping.framing]` uses its `per_message + reply` instead. To measure the models that have neither, set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` and run this from the repository root. It sends four fixed sentences, each once and then doubled, and saves a value only if all four agree.
+
+```sh
+mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_framing.py --write
+```
+
+`ModelCatalog::count_support` reports whether a model has a pinned tokenizer, an estimator, or an endpoint. A model with none of them is known but unsupported, such as [Amazon Nova 2 Lite](unknown/nova-2-lite.toml).
+
 ## Reproducing a measurement
 
 [probes.toml](probes.toml) pins the inputs and library versions. Read [the corpus](../../stopdividingbyfour-train/data/corpus) at `corpus_revision`, in filename order, then line order, then sample order. Use the second element of every sample pair. Keep duplicate strings. Take the 596 validation samples first, then all other samples in their original order, then `edge_cases`. Do not include fixtures. For the 68 control inputs, use all `controls` in order, then each again with `x` prepended and ` y` appended.

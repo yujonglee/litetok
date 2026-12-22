@@ -1,8 +1,7 @@
-use super::bits;
 use super::class::*;
-use super::run::{AFTERS, RUN_SETS};
-use super::state::FeatureState;
+use super::state::{is_space, FeatureState};
 use fearless_simd::{dispatch, prelude::*, u8x16, u8x32, Level};
+use stopdividingbyfour_text::{runs, script, Script};
 
 /// The SIMD level to scan with. Without `std`, only wasm32 can ask for it, which it knows when
 /// compiled; other targets use what they were compiled for.
@@ -13,171 +12,23 @@ fn level() -> Level {
     Level::baseline()
 }
 
-// Nibble LUT tags for the disjoint multi-byte and digit ASCII classes:
-//   0x80: `[` `]` `{` `}` (hi in {5, 7}, lo in {0xB, 0xD})
-//   0x40: `(` `)`         (hi = 2, lo in {8, 9})
-//   0x20: `"` `'`         (hi = 2, lo in {2, 7})
-//   0x10: `\n` `\r`       (hi = 0, lo in {0xA, 0xD})
-//   0x08: `0`..=`9`       (hi = 3, lo in 0..=9)
-// Because each ASCII byte matches at most one bit, adding 0x40 sets bit 7 iff the byte is any
-// of the six brackets (0x40 + 0x40 = 0x80, 0x80 + 0x40 = 0xC0).
-const BIT_BRACKET_SQ: u8 = 0x80;
-const BIT_BRACKET_PAREN: u8 = 0x40;
-const BIT_QUOTE: u8 = 0x20;
-const BIT_NEWLINE: u8 = 0x10;
-const BIT_DIGIT: u8 = 0x08;
-
-const LUT_LO_16: [u8; 16] = [
-    BIT_DIGIT,                     // 0x0: '0'
-    BIT_DIGIT,                     // 0x1: '1'
-    BIT_QUOTE | BIT_DIGIT,         // 0x2: '"', '2'
-    BIT_DIGIT,                     // 0x3: '3'
-    BIT_DIGIT,                     // 0x4: '4'
-    BIT_DIGIT,                     // 0x5: '5'
-    BIT_DIGIT,                     // 0x6: '6'
-    BIT_QUOTE | BIT_DIGIT,         // 0x7: '\'', '7'
-    BIT_BRACKET_PAREN | BIT_DIGIT, // 0x8: '(', '8'
-    BIT_BRACKET_PAREN | BIT_DIGIT, // 0x9: ')', '9'
-    BIT_NEWLINE,                   // 0xA: '\n'
-    BIT_BRACKET_SQ,                // 0xB: '[', '{'
-    0,                             // 0xC
-    BIT_BRACKET_SQ | BIT_NEWLINE,  // 0xD: ']', '}', '\r'
-    0,                             // 0xE
-    0,                             // 0xF
-];
-
-const LUT_HI_16: [u8; 16] = [
-    BIT_NEWLINE,                   // 0x00..0x0F
-    0,                             // 0x10..0x1F
-    BIT_BRACKET_PAREN | BIT_QUOTE, // 0x20..0x2F
-    BIT_DIGIT,                     // 0x30..0x3F
-    0,                             // 0x40..0x4F
-    BIT_BRACKET_SQ,                // 0x50..0x5F
-    0,                             // 0x60..0x6F
-    BIT_BRACKET_SQ,                // 0x70..0x7F
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-];
-
-const LUT_LO_32: [u8; 32] = {
-    let mut out = [0u8; 32];
-    let mut i = 0;
-    while i < 16 {
-        out[i] = LUT_LO_16[i];
-        out[i + 16] = LUT_LO_16[i];
-        i += 1;
-    }
-    out
-};
-
-const LUT_HI_32: [u8; 32] = {
-    let mut out = [0u8; 32];
-    let mut i = 0;
-    while i < 16 {
-        out[i] = LUT_HI_16[i];
-        out[i + 16] = LUT_HI_16[i];
-        i += 1;
-    }
-    out
-};
-
-// Verify at compile time that the SIMD classification and run/after tables match `class.rs`
-// and `run.rs` for every ASCII byte.
+// The two-byte sequences `classify_latin1_utf8` accepts are all accented letters.
 const _: () = {
-    let mut b = 0usize;
-    while b < 128 {
-        let byte = b as u8;
-        let is_lower = (byte.wrapping_add(128 - b'a') as i8) < (-128i8 + 26);
-        let is_upper = (byte.wrapping_add(128 - b'A') as i8) < (-128i8 + 26);
-        let is_space = byte == b' ';
-        let is_tab = byte == b'\t';
-        let cls = LUT_LO_16[(byte & 0x0f) as usize] & LUT_HI_16[(byte >> 4) as usize];
-        let is_bracket = (cls.wrapping_add(0x40) as i8) < 0;
-        let is_quote = cls == BIT_QUOTE;
-        let is_newline = cls == BIT_NEWLINE;
-        let is_digit = cls == BIT_DIGIT;
-        let hits = is_lower as u8
-            + is_upper as u8
-            + is_space as u8
-            + is_tab as u8
-            + is_bracket as u8
-            + is_quote as u8
-            + is_newline as u8
-            + is_digit as u8;
-        assert!(hits <= 1, "overlapping ASCII SIMD class");
-        let simd_class = if is_lower {
-            LOWER
-        } else if is_upper {
-            UPPER
-        } else if is_space {
-            SPACES
-        } else if is_tab {
-            TABS
-        } else if is_bracket {
-            BRACKETS
-        } else if is_quote {
-            QUOTES
-        } else if is_newline {
-            NEWLINES
-        } else if is_digit {
-            DIGIT_GROUPS
-        } else {
-            PUNCT
-        };
-        assert!(simd_class == ASCII_CLASS[b], "ASCII SIMD class mismatch");
-        b += 1;
-    }
-    assert!(class_weight(LOWER, 1) == 1);
-    assert!(class_weight(UPPER, 1) == 1);
-    assert!(class_weight(SPACES, 1) == 1);
-    assert!(class_weight(TABS, 1) == 1);
-    assert!(class_weight(NEWLINES, 1) == 1);
-    assert!(class_weight(BRACKETS, 1) == 1);
-    assert!(class_weight(QUOTES, 1) == 1);
-    assert!(class_weight(PUNCT, 1) == 1);
-    assert!(class_weight(DIGIT_GROUPS, 1) == 0);
-    assert!(RUN_SETS.len() == 4);
-    assert!(RUN_SETS[0].first == LOWER && RUN_SETS[0].last == LATIN_OTHER);
-    assert!(matches!(RUN_SETS[0].starts, Some(WORD_RUNS)));
-    assert!(matches!(RUN_SETS[0].past_seventh, Some(WORD_TAIL)));
-    assert!(RUN_SETS[0].every_third.is_none());
-    assert!(RUN_SETS[1].first == SPACES && RUN_SETS[1].last == NEWLINES);
-    assert!(matches!(RUN_SETS[1].starts, Some(SPACE_RUNS)));
-    assert!(RUN_SETS[1].past_seventh.is_none() && RUN_SETS[1].every_third.is_none());
-    assert!(RUN_SETS[2].first == BRACKETS && RUN_SETS[2].last == PUNCT);
-    assert!(matches!(RUN_SETS[2].starts, Some(PUNCT_RUNS)));
-    assert!(RUN_SETS[2].past_seventh.is_none() && RUN_SETS[2].every_third.is_none());
-    assert!(RUN_SETS[3].first == DIGIT_GROUPS && RUN_SETS[3].last == DIGIT_GROUPS);
-    assert!(RUN_SETS[3].starts.is_none() && RUN_SETS[3].past_seventh.is_none());
-    assert!(matches!(RUN_SETS[3].every_third, Some(x) if x == DIGIT_GROUPS as usize));
-    assert!(AFTERS.len() == 1);
-    assert!(
-        AFTERS[0].index == CASE_CHANGES && AFTERS[0].class == UPPER && AFTERS[0].before == LOWER
-    );
     let mut cp = 0x0080u32;
     while cp <= 0x027F {
-        assert!(feature_class_2byte(cp) == LATIN_OTHER);
+        assert!(matches!(script(cp), Script::Latin));
         cp += 1;
     }
 };
 
+/// One bit per byte. Bytes in no mask are punctuation, or part of an accented letter.
 #[derive(Clone, Copy)]
 struct BlockMasks {
     lower: u64,
     upper: u64,
     spaces: u64,
-    tabs: u64,
     newlines: u64,
-    brackets: u64,
-    quotes: u64,
     digits: u64,
-    repeats: u64,
 }
 
 impl BlockMasks {
@@ -187,12 +38,8 @@ impl BlockMasks {
             lower: self.lower | (hi.lower << shift),
             upper: self.upper | (hi.upper << shift),
             spaces: self.spaces | (hi.spaces << shift),
-            tabs: self.tabs | (hi.tabs << shift),
             newlines: self.newlines | (hi.newlines << shift),
-            brackets: self.brackets | (hi.brackets << shift),
-            quotes: self.quotes | (hi.quotes << shift),
             digits: self.digits | (hi.digits << shift),
-            repeats: self.repeats | (hi.repeats << shift),
         }
     }
 
@@ -202,43 +49,41 @@ impl BlockMasks {
             lower: self.lower & valid,
             upper: self.upper & valid,
             spaces: self.spaces & valid,
-            tabs: self.tabs & valid,
             newlines: self.newlines & valid,
-            brackets: self.brackets & valid,
-            quotes: self.quotes & valid,
             digits: self.digits & valid,
-            repeats: self.repeats & valid,
         }
     }
 }
 
-/// Cross-block run state carried in registers across consecutive ASCII SIMD blocks.
+/// What the characters before a block leave open, kept in registers across blocks.
 #[derive(Clone, Copy)]
 struct ScanCarry {
-    word: i32,
-    space: i32,
-    punct: i32,
+    lower: bool,
+    space: bool,
+    punct: bool,
     digit: i32,
-    prev_lower: bool,
 }
 
 impl ScanCarry {
     #[inline(always)]
     fn from_state(state: &FeatureState) -> Self {
         Self {
-            word: state.runs[0],
-            space: state.runs[1],
-            punct: state.runs[2],
-            digit: state.runs[3],
-            prev_lower: state.prev == i32::from(LOWER),
+            lower: state.prev == i32::from(LOWER),
+            space: is_space(state.prev),
+            punct: state.prev == i32::from(PUNCT),
+            digit: state.digits,
         }
     }
 
+    /// `last` is the last byte scanned, which ends an accented letter unless it is ASCII.
     #[inline(always)]
     fn write_back(self, state: &mut FeatureState, last: u8) {
-        state.runs = [self.word, self.space, self.punct, self.digit];
-        state.last = u32::from(last);
-        state.prev = i32::from(ASCII_CLASS[(last & 127) as usize]);
+        state.digits = self.digit;
+        state.prev = i32::from(if last < 0x80 {
+            ASCII_CLASS[last as usize]
+        } else {
+            LATIN_OTHER
+        });
     }
 }
 
@@ -284,56 +129,25 @@ where
 }
 
 #[inline(always)]
-fn classify_lanes<S: Simd, V>(v: V, previous: V, lut_lo: V, lut_hi: V, mask_0f: V) -> BlockMasks
+fn classify_lanes<S: Simd, V>(v: V) -> BlockMasks
 where
     V: SimdInt<S, Element = u8, ByteVector = V>,
     V::Signed: SimdInt<S, Element = i8, ByteVector = V>,
 {
-    let lower = (v + (128 - b'a'))
-        .bitcast::<V::Signed>()
-        .simd_lt(-128i8 + 26)
-        .to_bitmask();
-    let upper = (v + (128 - b'A'))
-        .bitcast::<V::Signed>()
-        .simd_lt(-128i8 + 26)
-        .to_bitmask();
-
-    let spaces = v.simd_eq(b' ').to_bitmask();
-    let tabs = v.simd_eq(b'\t').to_bitmask();
-
-    let lo = v & mask_0f;
-    let hi = v >> 4;
-    let cls = lut_lo.swizzle_dyn_within_blocks(lo) & lut_hi.swizzle_dyn_within_blocks(hi);
-
-    let brackets = (cls + 0x40)
-        .bitcast::<V::Signed>()
-        .simd_lt(0i8)
-        .to_bitmask();
-    let quotes = cls.simd_eq(BIT_QUOTE).to_bitmask();
-    let newlines = cls.simd_eq(BIT_NEWLINE).to_bitmask();
-    let digits = cls.simd_eq(BIT_DIGIT).to_bitmask();
-    let repeats = v.simd_eq(previous).to_bitmask();
-
+    // Shifting a range to start at -128 leaves one signed comparison.
+    let range = |first: u8, len: i8| {
+        (v + 128u8.wrapping_sub(first))
+            .bitcast::<V::Signed>()
+            .simd_lt(-128i8 + len)
+            .to_bitmask()
+    };
     BlockMasks {
-        lower,
-        upper,
-        spaces,
-        tabs,
-        newlines,
-        brackets,
-        quotes,
-        digits,
-        repeats,
+        lower: range(b'a', 26),
+        upper: range(b'A', 26),
+        spaces: (v.simd_eq(b' ') | v.simd_eq(b'\t')).to_bitmask(),
+        newlines: (v.simd_eq(b'\n') | v.simd_eq(b'\r')).to_bitmask(),
+        digits: range(b'0', 10),
     }
-}
-
-#[inline(always)]
-fn accumulate_run(members: u64, valid: u64, n: usize, run: &mut i32) -> i32 {
-    let carry = *run;
-    let starts = bits::starts(members, carry != 0).count_ones() as i32;
-    let end = bits::ending(members, n) as i32;
-    *run = if members == valid { carry + end } else { end };
-    starts
 }
 
 #[inline(always)]
@@ -344,8 +158,8 @@ fn accumulate_digit_chunk(digits: u64, width: usize, run: &mut i32) -> i32 {
     }
     let carry = *run;
     let valid = u64::MAX >> (64 - width);
-    let groups = bits::every_third(digits, (carry as u32) % 3).count_ones() as i32;
-    let end = bits::ending(digits, width) as i32;
+    let groups = runs::every_third(digits, (carry as u32) % 3).count_ones() as i32;
+    let end = runs::ending(digits, width) as i32;
     *run = if digits == valid { carry + end } else { end };
     groups
 }
@@ -357,7 +171,6 @@ impl FeatureState {
 
     #[inline(always)]
     fn scan_native<S: Simd>(&mut self, simd: S, s: &[u8]) {
-        // The bit masks below reserve eight extra bits for the previous word.
         if S::u8s::LEN >= 32 {
             self.scan::<S, u8x32<S>>(simd, s);
         } else {
@@ -373,108 +186,47 @@ impl FeatureState {
         V::Signed: SimdInt<S, Element = i8, ByteVector = V>,
     {
         let width = V::LEN;
-        let pair_width = width * 2;
-        // Consume one scalar so each vector can load its preceding byte.
-        let mut i = self.append_scalar(s, s.len().min(1));
-        if i == 0 {
-            return;
-        }
-        let lut_lo = V::from_slice(simd, &LUT_LO_32[..width]);
-        let lut_hi = V::from_slice(simd, &LUT_HI_32[..width]);
-        let mask_0f = V::splat(simd, 0x0f);
+        self.counts[BIAS as usize] |= !s.is_empty() as i32;
+        let load = |at: usize| V::from_slice(simd, &s[at..at + width]);
+        let mut i = 0;
         while s.len() - i >= width {
-            let mut rem = &s[i - 1..];
-            let first_lanes = V::from_slice(simd, &rem[1..1 + width]);
-            if !has_non_ascii(first_lanes) {
+            if !has_non_ascii(load(i)) {
                 let mut carry = ScanCarry::from_state(self);
-                let mut lanes0 = first_lanes;
-
-                'ascii: {
-                    // On 128-bit targets (wasm32, NEON), pack four 16-byte blocks into one 64-bit
-                    // mask set to amortize popcnt/lzcnt/run updates across 64 bytes per iteration.
-                    if width == 16 {
-                        while rem.len() > 64 {
-                            let lanes1 = V::from_slice(simd, &rem[17..33]);
-                            let lanes2 = V::from_slice(simd, &rem[33..49]);
-                            let lanes3 = V::from_slice(simd, &rem[49..65]);
-                            if has_non_ascii(lanes1 | lanes2 | lanes3) {
-                                break;
-                            }
-                            let m0 = classify_lanes(
-                                lanes0,
-                                V::from_slice(simd, &rem[0..16]),
-                                lut_lo,
-                                lut_hi,
-                                mask_0f,
-                            );
-                            let m1 = classify_lanes(
-                                lanes1,
-                                V::from_slice(simd, &rem[16..32]),
-                                lut_lo,
-                                lut_hi,
-                                mask_0f,
-                            );
-                            let m2 = classify_lanes(
-                                lanes2,
-                                V::from_slice(simd, &rem[32..48]),
-                                lut_lo,
-                                lut_hi,
-                                mask_0f,
-                            );
-                            let m3 = classify_lanes(
-                                lanes3,
-                                V::from_slice(simd, &rem[48..64]),
-                                lut_lo,
-                                lut_hi,
-                                mask_0f,
-                            );
-                            let combined = m0.merge(m1, 16).merge(m2.merge(m3, 16), 32);
-                            self.accumulate_masks(combined, 64, &mut carry);
-                            rem = &rem[64..];
-                            if rem.len() <= 16 {
-                                break 'ascii;
-                            }
-                            lanes0 = V::from_slice(simd, &rem[1..17]);
-                            if has_non_ascii(lanes0) {
-                                break 'ascii;
-                            }
-                        }
-                    }
-
-                    // Process two SIMD blocks per iteration (64 bytes on AVX2, 32-byte tail on 128-bit).
-                    while rem.len() > pair_width {
-                        let lanes1 = V::from_slice(simd, &rem[1 + width..1 + pair_width]);
-                        if has_non_ascii(lanes1) {
+                // Fill one 64-bit mask per iteration to spread the cost of the bit counts.
+                while s.len() - i >= 64 {
+                    let block = &s[i..i + 64];
+                    let lanes = |k: usize| V::from_slice(simd, &block[k * width..(k + 1) * width]);
+                    let masks = if width == 32 {
+                        let (a, b) = (lanes(0), lanes(1));
+                        if has_non_ascii(a | b) {
                             break;
                         }
-                        let prev0 = V::from_slice(simd, &rem[..width]);
-                        let prev1 = V::from_slice(simd, &rem[width..pair_width]);
-                        let m0 = classify_lanes(lanes0, prev0, lut_lo, lut_hi, mask_0f);
-                        let m1 = classify_lanes(lanes1, prev1, lut_lo, lut_hi, mask_0f);
-                        self.accumulate_masks(m0.merge(m1, width), pair_width, &mut carry);
-                        rem = &rem[pair_width..];
-                        if rem.len() <= width {
-                            break 'ascii;
+                        classify_lanes(a).merge(classify_lanes(b), 32)
+                    } else {
+                        let (a, b, c, d) = (lanes(0), lanes(1), lanes(2), lanes(3));
+                        if has_non_ascii(a | b | c | d) {
+                            break;
                         }
-                        lanes0 = V::from_slice(simd, &rem[1..1 + width]);
-                        if has_non_ascii(lanes0) {
-                            break 'ascii;
-                        }
+                        let lo = classify_lanes(a).merge(classify_lanes(b), 16);
+                        lo.merge(classify_lanes(c).merge(classify_lanes(d), 16), 32)
+                    };
+                    self.accumulate_masks(masks, 64, 0, 0, &mut carry);
+                    i += 64;
+                }
+                while s.len() - i >= width {
+                    let lanes = load(i);
+                    if has_non_ascii(lanes) {
+                        break;
                     }
-
-                    // Consume one remaining full ASCII block if available.
-                    if rem.len() > width {
-                        let prev0 = V::from_slice(simd, &rem[..width]);
-                        let m0 = classify_lanes(lanes0, prev0, lut_lo, lut_hi, mask_0f);
-                        self.accumulate_masks(m0, width, &mut carry);
-                        rem = &rem[width..];
+                    self.accumulate_masks(classify_lanes(lanes), width, 0, 0, &mut carry);
+                    i += width;
+                    if s.len() - i >= 64 {
+                        break;
                     }
                 }
-
-                carry.write_back(self, rem[0]);
-                i = s.len() - (rem.len() - 1);
+                carry.write_back(self, s[i - 1]);
             } else {
-                let consumed = self.scan_latin1::<S, V>(simd, rem);
+                let consumed = self.scan_latin1::<S, V>(simd, &s[i..]);
                 if consumed > 0 {
                     i += consumed;
                 } else {
@@ -494,80 +246,62 @@ impl FeatureState {
         // The last partial block, padded with zeros that the lane count masks off.
         let rest = &s[i..];
         if rest.len() >= MIN_PARTIAL && rest.is_ascii() {
-            let mut padded = [0u8; 2 * MAX_WIDTH];
-            padded[0] = s[i - 1];
-            padded[1..=rest.len()].copy_from_slice(rest);
-            let lanes = V::from_slice(simd, &padded[1..=width]);
-            let previous = V::from_slice(simd, &padded[..width]);
+            let mut padded = [0u8; MAX_WIDTH];
+            padded[..rest.len()].copy_from_slice(rest);
             let mut carry = ScanCarry::from_state(self);
-            let valid = u64::MAX >> (64 - rest.len());
-            let m = classify_lanes(lanes, previous, lut_lo, lut_hi, mask_0f).mask(valid);
-            self.accumulate_masks(m, rest.len(), &mut carry);
+            let masks = classify_lanes(V::from_slice(simd, &padded[..width]))
+                .mask(u64::MAX >> (64 - rest.len()));
+            self.accumulate_masks(masks, rest.len(), 0, 0, &mut carry);
             carry.write_back(self, rest[rest.len() - 1]);
         } else {
             self.append_scalar(rest, rest.len());
         }
     }
 
+    /// Adds the first `n` bytes of a block. `lead` and `cont` mark its accented letters.
     #[inline(always)]
-    fn accumulate_masks(&mut self, m: BlockMasks, n: usize, carry: &mut ScanCarry) {
+    fn accumulate_masks(
+        &mut self,
+        m: BlockMasks,
+        n: usize,
+        lead: u64,
+        cont: u64,
+        carry: &mut ScanCarry,
+    ) {
         let valid = u64::MAX >> (64 - n);
-        let words = m.lower | m.upper;
-        let whitespace = m.spaces | m.tabs | m.newlines;
-        let punct_run = valid ^ (words | whitespace | m.digits);
+        let ends = |members: u64| (members >> (n - 1)) & 1 != 0;
+        let space = m.spaces | m.newlines;
+        let punct = valid ^ (m.lower | m.upper | lead | cont | space | m.digits);
 
-        let br_cnt = m.brackets.count_ones() as i32;
-        let q_cnt = m.quotes.count_ones() as i32;
         self.counts[LOWER as usize] += m.lower.count_ones() as i32;
-        self.counts[UPPER as usize] += m.upper.count_ones() as i32;
-        self.counts[SPACES as usize] += m.spaces.count_ones() as i32;
-        self.counts[TABS as usize] += m.tabs.count_ones() as i32;
+        self.counts[LATIN_OTHER as usize] += lead.count_ones() as i32;
         self.counts[NEWLINES as usize] += m.newlines.count_ones() as i32;
-        self.counts[BRACKETS as usize] += br_cnt;
-        self.counts[QUOTES as usize] += q_cnt;
-        self.counts[PUNCT as usize] += punct_run.count_ones() as i32 - br_cnt - q_cnt;
-        self.counts[REPEATS] += m.repeats.count_ones() as i32;
+        self.counts[SPACE_RUNS] += runs::starts(space, carry.space).count_ones() as i32;
+        self.counts[PUNCT_RUNS] += runs::starts(punct, carry.punct).count_ones() as i32;
+        self.counts[CASE_CHANGES] += runs::after(m.upper, m.lower, carry.lower).count_ones() as i32;
 
-        // Word runs + tail (LOWER | UPPER).
-        let carry_word = carry.word;
-        self.counts[WORD_RUNS] += accumulate_run(words, valid, n, &mut carry.word);
-        self.counts[WORD_TAIL] += bits::past_seventh_count(words, carry_word.min(7) as u32) as i32;
-
-        // Space runs (SPACES | TABS | NEWLINES).
-        self.counts[SPACE_RUNS] += accumulate_run(whitespace, valid, n, &mut carry.space);
-
-        // Punct runs (BRACKETS | QUOTES | PUNCT).
-        self.counts[PUNCT_RUNS] += accumulate_run(punct_run, valid, n, &mut carry.punct);
-
-        // Digit groups (DIGIT_GROUPS). `every_third` supports up to 46 bits, so split 64-bit
-        // masks into two 32-bit halves.
-        if m.digits != 0 {
-            if n > 32 {
-                let lo = m.digits & 0xffff_ffff;
-                let hi = m.digits >> 32;
-                self.counts[DIGIT_GROUPS as usize] +=
-                    accumulate_digit_chunk(lo, 32, &mut carry.digit);
-                self.counts[DIGIT_GROUPS as usize] +=
-                    accumulate_digit_chunk(hi, n - 32, &mut carry.digit);
-            } else {
-                self.counts[DIGIT_GROUPS as usize] +=
-                    accumulate_digit_chunk(m.digits, n, &mut carry.digit);
-            }
-        } else {
+        // `every_third` supports up to 46 bits, so split 64-bit masks into two halves.
+        if m.digits == 0 {
             carry.digit = 0;
+        } else if n > 32 {
+            self.counts[DIGIT_GROUPS as usize] +=
+                accumulate_digit_chunk(m.digits & 0xffff_ffff, 32, &mut carry.digit)
+                    + accumulate_digit_chunk(m.digits >> 32, n - 32, &mut carry.digit);
+        } else {
+            self.counts[DIGIT_GROUPS as usize] +=
+                accumulate_digit_chunk(m.digits, n, &mut carry.digit);
         }
 
-        // Case changes (UPPER after LOWER).
-        self.counts[CASE_CHANGES] +=
-            bits::after(m.upper, m.lower, carry.prev_lower).count_ones() as i32;
-        carry.prev_lower = (m.lower >> (n - 1)) & 1 != 0;
+        carry.lower = ends(m.lower);
+        carry.space = ends(space);
+        carry.punct = ends(punct);
     }
 
-    /// Scans a contiguous run of blocks containing only ASCII and valid 2-byte `LATIN_OTHER`
-    /// (`0xC2..=0xC9`, `0x80..=0xBF`) sequences. Kept out of line so the pure-ASCII loop keeps its
-    /// exact register allocation and stack frame on both x86_64 and wasm32.
+    /// Scans blocks containing only ASCII and the two-byte accented letters that
+    /// [`classify_latin1_utf8`] accepts. Returns how many bytes it consumed. Kept out of line so
+    /// the pure-ASCII loop keeps its registers.
     #[inline(never)]
-    fn scan_latin1<S: Simd, V>(&mut self, simd: S, mut rem: &[u8]) -> usize
+    fn scan_latin1<S: Simd, V>(&mut self, simd: S, s: &[u8]) -> usize
     where
         V: SimdInt<S, Element = u8, ByteVector = V>,
         V::Signed: SimdInt<S, Element = i8, ByteVector = V>,
@@ -576,147 +310,30 @@ impl FeatureState {
             #[inline(always)]
             || {
                 let width = V::LEN;
-                let start_len = rem.len();
-                let mut lanes = V::from_slice(simd, &rem[1..1 + width]);
-                let Some((mut n, mut lead, mut cont)) = classify_latin1_utf8(lanes) else {
-                    return 0;
-                };
-
-                let lut_lo = V::from_slice(simd, &LUT_LO_32[..width]);
-                let lut_hi = V::from_slice(simd, &LUT_HI_32[..width]);
-                let mask_0f = V::splat(simd, 0x0f);
                 let mut carry = ScanCarry::from_state(self);
-                let mut last_cp = self.last;
-
-                loop {
-                    let prev = V::from_slice(simd, &rem[..width]);
-                    let mut m = classify_lanes(lanes, prev, lut_lo, lut_hi, mask_0f);
-                    if n != width {
-                        m = m.mask(u64::MAX >> (64 - n));
-                    }
-                    self.accumulate_latin1_masks(m, n, lead, cont, rem, &mut carry, &mut last_cp);
-                    rem = &rem[n..];
-                    if rem.len() <= width {
+                let mut i = 0;
+                while s.len() - i >= width {
+                    let lanes = V::from_slice(simd, &s[i..i + width]);
+                    // Leave runs of ASCII blocks to the caller, but absorb single ones.
+                    if !has_non_ascii(lanes)
+                        && s.get(i + width..i + 2 * width)
+                            .is_some_and(|next| !has_non_ascii(V::from_slice(simd, next)))
+                    {
                         break;
                     }
-                    lanes = V::from_slice(simd, &rem[1..1 + width]);
-                    if !has_non_ascii(lanes) {
-                        // Hand off multi-block ASCII runs to the 64-byte pure-ASCII loop,
-                        // while absorbing isolated single ASCII blocks inside Latin-1 prose.
-                        if rem.len() > width * 2
-                            && !has_non_ascii(V::from_slice(simd, &rem[1 + width..1 + width * 2]))
-                        {
-                            break;
-                        }
-                        (n, lead, cont) = (width, 0, 0);
-                        continue;
-                    }
-                    let Some(next) = classify_latin1_utf8(lanes) else {
+                    let Some((n, lead, cont)) = classify_latin1_utf8(lanes) else {
                         break;
                     };
-                    (n, lead, cont) = next;
+                    let masks = classify_lanes(lanes).mask(u64::MAX >> (64 - n));
+                    self.accumulate_masks(masks, n, lead, cont, &mut carry);
+                    i += n;
                 }
-
-                self.runs = [carry.word, carry.space, carry.punct, carry.digit];
-                self.last = last_cp;
-                self.prev = if last_cp < 0x80 {
-                    i32::from(ASCII_CLASS[last_cp as usize])
-                } else {
-                    i32::from(LATIN_OTHER)
-                };
-                start_len - rem.len()
+                if i > 0 {
+                    carry.write_back(self, s[i - 1]);
+                }
+                i
             },
         )
-    }
-
-    #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
-    fn accumulate_latin1_masks(
-        &mut self,
-        m: BlockMasks,
-        n: usize,
-        lead: u64,
-        cont: u64,
-        rem: &[u8],
-        carry: &mut ScanCarry,
-        last_cp: &mut u32,
-    ) {
-        let valid = u64::MAX >> (64 - n);
-        let words_raw = m.lower | m.upper | lead | cont;
-        let whitespace = m.spaces | m.tabs | m.newlines;
-        let punct_run = valid ^ (words_raw | whitespace | m.digits);
-
-        let br_cnt = m.brackets.count_ones() as i32;
-        let q_cnt = m.quotes.count_ones() as i32;
-        let latin_cnt = lead.count_ones() as i32;
-        self.counts[LOWER as usize] += m.lower.count_ones() as i32;
-        self.counts[UPPER as usize] += m.upper.count_ones() as i32;
-        self.counts[LATIN_OTHER as usize] += latin_cnt;
-        self.counts[SPACES as usize] += m.spaces.count_ones() as i32;
-        self.counts[TABS as usize] += m.tabs.count_ones() as i32;
-        self.counts[NEWLINES as usize] += m.newlines.count_ones() as i32;
-        self.counts[BRACKETS as usize] += br_cnt;
-        self.counts[QUOTES as usize] += q_cnt;
-        self.counts[PUNCT as usize] += punct_run.count_ones() as i32 - br_cnt - q_cnt;
-
-        let mut repeats = (m.repeats & !lead).count_ones() as i32;
-        if lead & 1 != 0 {
-            let cp0 = (u32::from(rem[1] - 0xC0) << 6) | u32::from(rem[2] ^ 0x80);
-            repeats += (cp0 == *last_cp) as i32;
-        }
-        let mut adj = lead & (lead << 2);
-        while adj != 0 {
-            let k = adj.trailing_zeros() as usize;
-            adj &= adj - 1;
-            repeats += (rem[k - 1] == rem[k + 1] && rem[k] == rem[k + 2]) as i32;
-        }
-        self.counts[REPEATS] += repeats;
-
-        // Word runs + tail (LOWER | UPPER | LATIN_OTHER).
-        let carry_word = carry.word;
-        self.counts[WORD_RUNS] += bits::starts(words_raw, carry_word != 0).count_ones() as i32;
-        let mut w = words_raw;
-        let mut c = cont;
-        while c != 0 {
-            let b = c & c.wrapping_neg();
-            let lo = b - 1;
-            w = (w & lo) | ((w >> 1) & !lo);
-            c = (c ^ b) >> 1;
-        }
-        let n_chars = n - latin_cnt as usize;
-        let valid_chars = u64::MAX >> (64 - n_chars);
-        let end = bits::ending(w, n_chars) as i32;
-        carry.word = if w == valid_chars {
-            carry_word + end
-        } else {
-            end
-        };
-        self.counts[WORD_TAIL] += bits::past_seventh_count(w, carry_word.min(7) as u32) as i32;
-
-        // Space runs (SPACES | TABS | NEWLINES).
-        self.counts[SPACE_RUNS] += accumulate_run(whitespace, valid, n, &mut carry.space);
-
-        // Punct runs (BRACKETS | QUOTES | PUNCT).
-        self.counts[PUNCT_RUNS] += accumulate_run(punct_run, valid, n, &mut carry.punct);
-
-        // Digit groups (DIGIT_GROUPS).
-        if m.digits != 0 {
-            self.counts[DIGIT_GROUPS as usize] +=
-                accumulate_digit_chunk(m.digits, n, &mut carry.digit);
-        } else {
-            carry.digit = 0;
-        }
-
-        // Case changes (UPPER after LOWER).
-        self.counts[CASE_CHANGES] +=
-            bits::after(m.upper, m.lower, carry.prev_lower).count_ones() as i32;
-        carry.prev_lower = (m.lower >> (n - 1)) & 1 != 0;
-
-        *last_cp = if (cont >> (n - 1)) & 1 != 0 {
-            (u32::from(rem[n - 1] - 0xC0) << 6) | u32::from(rem[n] ^ 0x80)
-        } else {
-            u32::from(rem[n])
-        };
     }
 }
 

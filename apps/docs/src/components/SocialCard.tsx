@@ -151,7 +151,7 @@ export function SocialCard({ share }: { share?: SocialCardShare }) {
             <div>Stop counting tokens.</div>
             <div style={{ color: PRIMARY }}>Estimate instead.</div>
           </div>
-          <div style={{ fontSize: 38, color: MUTED, marginTop: 62 }}>One UTF-8 scan · 104 bytes per tokenizer</div>
+          <div style={{ fontSize: 38, color: MUTED, marginTop: 62 }}>One UTF-8 scan · 92 bytes per tokenizer</div>
         </>
       )}
     </div>

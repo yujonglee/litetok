@@ -17,11 +17,11 @@ envy = { workspace = true }
 headers = { workspace = true }
 moka = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["raw_value"] }
 stopdividingbyfour = { workspace = true, features = ["providers"] }
 stopdividingbyfour-registry = { workspace = true, features = ["catalog"] }
 stopdividingbyfour-tokenizers = { workspace = true }
-strum = { workspace = true }
+strum = { workspace = true, features = ["std"] }
 tokio = { workspace = true }
 ureq = { workspace = true }
 

@@ -1,7 +1,7 @@
 use std::{borrow::Cow, marker::PhantomData, str::FromStr, sync::Arc};
 
 use axum::{
-    body::Bytes,
+    body::{Body, Bytes},
     extract::{FromRequest, FromRequestParts, Query, Request},
     http::{request::Parts, HeaderName, HeaderValue},
     Json,
@@ -192,6 +192,30 @@ where
             .map_err(|_| ApiError::Timeout.format(F::FORMAT))?;
         let Json(payload) = body.map_err(|err| ApiError::Json(err.status()).format(F::FORMAT))?;
         Ok(Self(payload, PhantomData))
+    }
+}
+
+/// Like [`TimedJson`], and keeps the bytes the body was read from.
+pub struct TimedRawJson<T, F> {
+    pub body: T,
+    pub raw: Bytes,
+    pub format: PhantomData<F>,
+}
+
+impl<T, F> FromRequest<Arc<App>> for TimedRawJson<T, F>
+where
+    T: DeserializeOwned + Send,
+    F: Format + Send,
+{
+    type Rejection = FormattedError;
+
+    async fn from_request(req: Request, state: &Arc<App>) -> Result<Self, Self::Rejection> {
+        let (parts, body) = req.into_parts();
+        let req = Request::from_parts(parts.clone(), body);
+        let TimedBytes(raw, format) = TimedBytes::<F>::from_request(req, state).await?;
+        let req = Request::from_parts(parts, Body::from(raw.clone()));
+        let TimedJson(body, _) = TimedJson::<T, F>::from_request(req, state).await?;
+        Ok(Self { body, raw, format })
     }
 }
 

@@ -2,7 +2,7 @@
 
 # stopdividingbyfour
 
-Estimate token counts from UTF-8 text with 104 bytes per tokenizer.
+Estimate token counts from UTF-8 text with 92 bytes per tokenizer.
 
 - [Why](https://stopdividingbyfour.com/#why)
 - [How it works](https://stopdividingbyfour.com/#how)

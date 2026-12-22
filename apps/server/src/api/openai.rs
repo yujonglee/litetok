@@ -3,14 +3,16 @@ use std::sync::Arc;
 use axum::{extract::State, response::Response};
 use serde::Serialize;
 use stopdividingbyfour::providers::Responses;
+use stopdividingbyfour_registry::CountProvider;
 
 use crate::{
     api::{
-        extract::{ModeOverride, OpenAiFormat, RequestPermit, TimedJson},
+        extract::{ModeOverride, OpenAiFormat, RequestPermit, TimedRawJson},
         json_with_metadata,
     },
-    engines::count_provider_request,
+    engines::{count_provider_request, ProviderBody},
     error::{ErrorFormat, FormattedError},
+    upstream::AnthropicHeaders,
     App,
 };
 
@@ -24,9 +26,14 @@ pub async fn handler(
     State(app): State<Arc<App>>,
     RequestPermit(permit, _): RequestPermit<OpenAiFormat>,
     ModeOverride(mode, _): ModeOverride<OpenAiFormat>,
-    TimedJson(body, _): TimedJson<Responses, OpenAiFormat>,
+    TimedRawJson { body, raw, .. }: TimedRawJson<Responses, OpenAiFormat>,
 ) -> Result<Response, FormattedError> {
-    let result = count_provider_request(&app, body, mode, permit)
+    let body = ProviderBody {
+        body,
+        raw,
+        headers: AnthropicHeaders::default(),
+    };
+    let result = count_provider_request(&app, CountProvider::OpenAi, body, mode, permit)
         .await
         .map_err(|err| err.format(ErrorFormat::OpenAi))?;
 

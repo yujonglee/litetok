@@ -101,7 +101,7 @@ test('a shared Cargo.lock change reaches Rust crate tests and both bindings', ()
 test('every Nx project carries all five closed architectural tag dimensions', () => {
   const graph = projectGraph()
   const names = Object.keys(graph.nodes)
-  assert.equal(names.length, 26)
+  assert.equal(names.length, 27)
   for (const name of names) {
     const node = graph.nodes[name]
     assert(node)

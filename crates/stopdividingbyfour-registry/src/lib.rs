@@ -21,7 +21,7 @@ mod models;
 
 pub use boundary::{Audio, EstimatorAssignment, Image, ModalityTarget, ModelResolver, Text};
 #[cfg(feature = "catalog")]
-pub use catalog::{Entry, Registry, Source, GENERATED, GENERATED_DIR, MANIFEST};
+pub use catalog::{Entry, GeneratedFile, Registry, Source, GENERATED_DIR, MANIFEST};
 pub use error::{Error, Result};
 pub use family::TokenizerFamily;
 pub use framing::{Framing, ToolFraming};
@@ -30,4 +30,4 @@ pub use id::{AudioSpecId, EstimatorId, ImageSpecId, Modality, ModelId, Tokenizer
 pub use media::{AudioCatalog, AudioCatalogEntry, ImageCatalog, ImageCatalogEntry};
 pub use media::{AudioFormula, ImageFormula, PatchLimits, SmallSide};
 #[cfg(feature = "catalog")]
-pub use models::{CatalogEntry, LabelSource, ModelCatalog};
+pub use models::{CatalogEntry, CountApi, CountProvider, CountSupport, LabelSource, ModelCatalog};

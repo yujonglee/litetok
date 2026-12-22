@@ -1,4 +1,4 @@
-//! Zero-dependency, `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
+//! `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
 //!
 //! The sniffer never needs a whole file. [`sniff_step`] takes one window of at most
 //! [`SNIFF_WINDOW`] bytes and either finishes or names the offset of the next window, so a host
@@ -7,10 +7,12 @@
 use core::fmt;
 use core::num::NonZeroU32;
 
+use strum::VariantArray;
+
 use crate::{ImageDetail, ImageInput};
 
 /// Recognized image container format.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, VariantArray)]
 pub enum ImageFormat {
     /// Portable Network Graphics.
     Png,
@@ -24,7 +26,7 @@ pub enum ImageFormat {
 
 impl ImageFormat {
     /// Every format, in declaration order.
-    pub const ALL: [Self; 4] = [Self::Png, Self::Jpeg, Self::Webp, Self::Gif];
+    pub const ALL: &'static [Self] = Self::VARIANTS;
 
     /// Lowercase format name (`"png"`, `"jpeg"`, `"webp"`, `"gif"`).
     pub const fn as_str(self) -> &'static str {
@@ -430,7 +432,7 @@ mod tests {
 
     #[rstest]
     fn formats_are_listed_in_declaration_order() {
-        for (index, format) in ImageFormat::ALL.into_iter().enumerate() {
+        for (index, &format) in ImageFormat::ALL.iter().enumerate() {
             assert_eq!(format as usize, index);
         }
     }

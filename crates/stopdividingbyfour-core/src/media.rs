@@ -7,9 +7,10 @@ use core::str::FromStr;
 use stopdividingbyfour_registry::{
     AudioFormula, AudioSpecId, ImageFormula, ImageSpecId, SmallSide,
 };
+use strum::VariantArray;
 
 /// Image detail level requested from the provider.
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, VariantArray)]
 pub enum ImageDetail {
     /// The model's default, which can cost more than high detail.
     #[default]
@@ -22,7 +23,7 @@ pub enum ImageDetail {
 
 impl ImageDetail {
     /// Every detail level, in [`Self::as_u8`] order.
-    pub const ALL: [Self; 3] = [Self::Auto, Self::Low, Self::High];
+    pub const ALL: &'static [Self] = Self::VARIANTS;
 
     /// Lowercase name (`"auto"`, `"low"`, `"high"`).
     pub const fn as_str(self) -> &'static str {
@@ -754,7 +755,7 @@ mod tests {
 
     #[rstest]
     fn details_are_listed_in_code_order() {
-        for (code, detail) in (0..).zip(ImageDetail::ALL) {
+        for (code, &detail) in (0..).zip(ImageDetail::ALL) {
             assert_eq!(detail.as_u8(), code);
             assert_eq!(ImageDetail::from_u8(code), Some(detail));
         }

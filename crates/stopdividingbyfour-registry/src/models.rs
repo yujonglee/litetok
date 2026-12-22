@@ -32,6 +32,8 @@ pub struct CatalogEntry {
     name: String,
     pub label_source: Option<LabelSource>,
     pub kind: String,
+    /// The whole tokenizer is pinned, not only its ranks or vocabulary.
+    complete: bool,
 }
 
 impl CatalogEntry {
@@ -40,12 +42,40 @@ impl CatalogEntry {
     }
 }
 
+/// A provider with an endpoint that counts the input tokens of a request.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CountProvider {
+    Anthropic,
+    OpenAi,
+}
+
+/// How to count a model's tokens with its provider's endpoint.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub struct CountApi {
+    pub provider: CountProvider,
+    /// The tokens the endpoint adds to the text of one user message. `None` until measured, and
+    /// then the endpoint can count whole requests but not text alone.
+    pub framing: Option<usize>,
+}
+
+/// The ways to count a known model's text tokens. All can be missing.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub struct CountSupport {
+    /// The complete tokenizer is public and pinned.
+    pub exact: bool,
+    /// An estimator is trained for its tokenizer.
+    pub estimate: bool,
+    pub api: Option<CountApi>,
+}
+
 #[derive(Debug, Default)]
 pub struct ModelCatalog {
     entries: BTreeMap<String, CatalogEntry>,
     models: BTreeMap<String, ModelTarget>,
     prefixes: BTreeMap<String, ModelTarget>,
     framings: BTreeMap<String, Framing>,
+    count_apis: BTreeMap<String, CountApi>,
 }
 
 #[derive(Debug)]
@@ -54,26 +84,54 @@ struct ModelTarget {
     checkpoints: Arc<[LabelSource]>,
 }
 
+// `_` fields are for readers of the file. Listing them lets a misspelled field be an error.
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Manifest {
     evidence: String,
+    #[serde(rename = "note")]
+    _note: Option<String>,
+    #[serde(rename = "reference")]
+    _reference: Option<String>,
     text_counts_sha256: Option<String>,
     label_source: Option<String>,
     #[serde(default)]
     variant: Vec<Variant>,
     #[serde(default)]
     mapping: Vec<Mapping>,
+    #[serde(default)]
+    count_api: Vec<CountApiManifest>,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Mapping {
+    #[serde(rename = "reference")]
+    _reference: String,
     models: Vec<String>,
     framing: Option<Framing>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CountApiManifest {
+    provider: CountProvider,
+    #[serde(rename = "reference")]
+    _reference: String,
+    models: Vec<String>,
+    #[serde(default)]
+    framing: BTreeMap<String, usize>,
+}
+
 #[derive(Default, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 struct Variant {
+    #[serde(rename = "reference")]
+    _reference: Option<String>,
+    #[serde(rename = "git_blob")]
+    _git_blob: Option<String>,
+    #[serde(rename = "controls_sha256")]
+    _controls_sha256: Option<String>,
     file: Option<String>,
     sha256: Option<String>,
     url: Option<String>,
@@ -225,6 +283,7 @@ impl ModelCatalog {
                 .and_then(|s| s.to_str())
                 .ok_or_else(|| invalid("invalid kind"))?
                 .to_owned(),
+            complete: matches!(&*manifest.evidence, "measured" | "file"),
         };
         if manifest.variant.is_empty() && manifest.mapping.is_empty() {
             return Err(invalid("expected a variant or model mapping"));
@@ -276,6 +335,38 @@ impl ModelCatalog {
                 add(&mut self.prefixes, prefix, pins.clone())?;
             }
         }
+        for CountApiManifest {
+            provider,
+            models,
+            mut framing,
+            ..
+        } in manifest.count_api
+        {
+            for model in models {
+                if self
+                    .models
+                    .get(&model)
+                    .is_none_or(|target| target.tokenizer != entry.name)
+                {
+                    return Err(invalid("count_api lists a model this file does not map"));
+                }
+                let mapped = self.framings.get(&model).map(|f| f.per_message + f.reply);
+                let measured = framing.remove(&model);
+                if mapped.is_some() && measured.is_some() {
+                    return Err(invalid("a model has both mapping and count_api framing"));
+                }
+                let api = CountApi {
+                    provider,
+                    framing: measured.or(mapped),
+                };
+                if self.count_apis.insert(model, api).is_some() {
+                    return Err(invalid("duplicate count_api model"));
+                }
+            }
+            if !framing.is_empty() {
+                return Err(invalid("count_api framing for a model it does not list"));
+            }
+        }
         if self.entries.insert(entry.name.clone(), entry).is_some() {
             return Err(invalid("duplicate tokenizer ID"));
         }
@@ -312,6 +403,27 @@ impl ModelCatalog {
     /// The framing measured for an exact model ID, if any.
     pub fn framing(&self, model: &str) -> Option<Framing> {
         self.framings.get(model).copied()
+    }
+
+    /// The provider endpoint that counts an exact model ID, if any.
+    pub fn count_api(&self, model: &str) -> Option<CountApi> {
+        self.count_apis.get(model).copied()
+    }
+
+    /// The ways to count a model's text, or `None` for an unknown model. `estimators` is the
+    /// registry of trained tokenizers.
+    pub fn count_support(
+        &self,
+        model: ModelId<'_>,
+        estimators: &crate::Registry,
+    ) -> Option<CountSupport> {
+        let (tokenizer, pins) = self.resolve_target(model)?;
+        let entry = self.get(tokenizer.as_str())?;
+        Some(CountSupport {
+            exact: entry.complete && (!pins.is_empty() || entry.label_source.is_some()),
+            estimate: estimators.get(tokenizer.as_str()).is_some(),
+            api: self.count_api(model.as_str()),
+        })
     }
 
     pub fn models(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {
@@ -380,7 +492,7 @@ prefixes = ["{prefix}"]
         }
         fs::write(
             kind.join("known.toml"),
-            "evidence = 'documented'\n[[mapping]]\nmodels = ['test-v2-special']",
+            "evidence = 'documented'\n[[mapping]]\nreference = 'https://example.com'\nmodels = ['test-v2-special']",
         )
         .unwrap();
         let catalog = ModelCatalog::read(dir.path()).unwrap();
@@ -430,7 +542,7 @@ sha256 = "{}"
     #[rstest]
     fn a_checkpoint_cannot_resolve_to_two_tokenizers(bpe_dir: (tempfile::TempDir, PathBuf)) {
         let (dir, bpe) = bpe_dir;
-        let mapping = "evidence = 'documented'\n[[mapping]]\nmodels = ['org/name']";
+        let mapping = "evidence = 'documented'\n[[mapping]]\nreference = 'https://example.com'\nmodels = ['org/name']";
         fs::write(bpe.join("a.toml"), mapping).unwrap();
         fs::write(
             bpe.join("b.toml"),
@@ -441,5 +553,82 @@ sha256 = "{}"
         )
         .unwrap();
         assert!(ModelCatalog::read(dir.path()).is_err());
+    }
+
+    const API: &str = "evidence = 'documented'
+[[mapping]]
+reference = 'https://example.com'
+models = ['m']
+[[count_api]]
+provider = 'openai'
+reference = 'https://example.com'
+";
+
+    #[rstest]
+    #[case::uncalibrated("models = ['m']", Some(None))]
+    #[case::calibrated("models = ['m']\n[count_api.framing]\nm = 7", Some(Some(7)))]
+    #[case::unmapped_model("models = ['m', 'other']", None)]
+    #[case::repeated_model("models = ['m', 'm']", None)]
+    #[case::framing_of_unlisted_model("models = ['m']\n[count_api.framing]\nother = 7", None)]
+    #[case::misspelled_field("models = ['m']\nmodel = 'm'", None)]
+    fn count_api_lists_models_of_its_file(
+        bpe_dir: (tempfile::TempDir, PathBuf),
+        #[case] fields: &str,
+        #[case] framing: Option<Option<usize>>,
+    ) {
+        let (dir, bpe) = bpe_dir;
+        fs::write(bpe.join("a.toml"), format!("{API}{fields}")).unwrap();
+        let api = ModelCatalog::read(dir.path())
+            .ok()
+            .map(|catalog| catalog.count_api("m").unwrap());
+        let expected = framing.map(|framing| CountApi {
+            provider: CountProvider::OpenAi,
+            framing,
+        });
+        assert_eq!(api, expected);
+    }
+
+    #[rstest]
+    #[case::manifest("evidense = 'file'\n[[variant]]\nprefixes = ['a-']")]
+    #[case::variant("[[variant]]\nprefixs = ['a-']")]
+    #[case::mapping("[[mapping]]\nreference = 'https://example.com'\nmodels = ['a']\nnotes = ''")]
+    fn misspelled_fields_are_errors(bpe_dir: (tempfile::TempDir, PathBuf), #[case] fields: &str) {
+        let (dir, bpe) = bpe_dir;
+        fs::write(
+            bpe.join("a.toml"),
+            format!("evidence = 'documented'\n{fields}"),
+        )
+        .unwrap();
+        assert!(matches!(
+            ModelCatalog::read(dir.path()),
+            Err(Error::Toml { .. })
+        ));
+    }
+
+    #[rstest]
+    #[case::tokenizer_and_estimator("gpt-5", true, true, None)]
+    #[case::tokenizer("Qwen/Qwen3-8B", true, false, None)]
+    #[case::ranks_only("moonshotai/Kimi-K2-Instruct", false, false, None)]
+    #[case::estimator_and_api("claude-sonnet-5-5", false, true, Some((CountProvider::Anthropic, Some(8))))]
+    #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, None)))]
+    #[case::openai_api("gpt-6.3-astra", false, false, Some((CountProvider::OpenAi, None)))]
+    #[case::nothing("amazon.nova-2-lite-v1:0", false, false, None)]
+    fn count_support_of_bundled_models(
+        #[case] model: &str,
+        #[case] exact: bool,
+        #[case] estimate: bool,
+        #[case] api: Option<(CountProvider, Option<usize>)>,
+    ) {
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        let estimators = crate::Registry::read(crate::Registry::bundled_dir()).unwrap();
+        let support = |model| catalog.count_support(ModelId::new(model).unwrap(), &estimators);
+        let api = api.map(|(provider, framing)| CountApi { provider, framing });
+        let expected = CountSupport {
+            exact,
+            estimate,
+            api,
+        };
+        assert_eq!(support(model), Some(expected));
+        assert_eq!(support("no-such-model"), None);
     }
 }

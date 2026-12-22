@@ -164,7 +164,7 @@ fn dot(x: &[f32], w: &[f32]) -> f32 {
 pub(super) fn additive_inputs(text: &[f32; D]) -> [f32; WIDTH] {
     let mut out = [0.; WIDTH];
     out[..D].copy_from_slice(text);
-    let mass = text[1..18].iter().sum::<f32>() + text[25];
+    let mass = text[1] + text[2] + text[6] + text[8..].iter().sum::<f32>();
     for i in 1..D {
         out[D + i - 1] = (text[i] - 0.1 * mass).max(0.);
     }

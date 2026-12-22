@@ -2,6 +2,7 @@ mod api;
 pub mod config;
 pub mod engines;
 mod error;
+mod upstream;
 
 use std::{sync::Arc, time::Duration};
 
@@ -25,6 +26,8 @@ pub struct App {
     pub body_limit_bytes: usize,
     pub openai_upstream: Option<UpstreamConfig>,
     pub anthropic_upstream: Option<UpstreamConfig>,
+    /// Send requests that nothing local can count to the model's provider.
+    pub count_api_fallback: bool,
 }
 
 impl App {
@@ -45,7 +48,13 @@ impl App {
             body_limit_bytes,
             openai_upstream,
             anthropic_upstream,
+            count_api_fallback: false,
         }
+    }
+
+    pub fn with_count_api_fallback(mut self, enabled: bool) -> Self {
+        self.count_api_fallback = enabled;
+        self
     }
 }
 

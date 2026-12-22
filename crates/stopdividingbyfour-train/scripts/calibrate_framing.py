@@ -1,0 +1,110 @@
+"""Measure the tokens a provider's counting endpoint adds to one user message.
+
+Fills [count_api.framing] in the registry's family files for models that have no framing. Reads
+OPENAI_API_KEY and ANTHROPIC_API_KEY, and skips a provider without a key. Only the PROBES are sent.
+"""
+
+import argparse
+import json
+import os
+import sys
+import tomllib
+import urllib.request
+from pathlib import Path
+
+FAMILIES = Path(__file__).resolve().parents[2] / "stopdividingbyfour-registry/families"
+# Each starts with a letter and ends in a digit. BPE tokenizers split between the two, so the
+# copies share no token.
+PROBES = [
+    "Hello, world 7",
+    "Counting tokens is easy, once you know how: 1, 2, 3",
+    "Paris is the capital of France; its population is about 2",
+    "The meeting (in room B) starts at 9",
+]
+
+
+def request(provider, model, text):
+    message = [{"role": "user", "content": text}]
+    if provider == "openai":
+        url = "https://api.openai.com/v1/responses/input_tokens"
+        body = {"model": model, "input": message}
+        headers = {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"}
+    else:
+        url = "https://api.anthropic.com/v1/messages/count_tokens"
+        body = {"model": model, "messages": message}
+        headers = {"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"}
+    headers["Content-Type"] = "application/json"
+    return urllib.request.Request(url, json.dumps(body).encode(), headers)
+
+
+def count(provider, model, text):
+    with urllib.request.urlopen(request(provider, model, text), timeout=30) as response:
+        return json.load(response)["input_tokens"]
+
+
+def measure(count_text):
+    """count(A) = framing + a and count(AA) = framing + 2a, so framing = 2 count(A) - count(AA)."""
+    values = {2 * count_text(probe) - count_text(probe * 2) for probe in PROBES}
+    if len(values) != 1 or min(values) < 0:
+        raise ValueError(f"the probes disagree: {sorted(values)}")
+    return values.pop()
+
+
+def uncalibrated(manifest):
+    """The (provider, model) pairs that have no framing in the file."""
+    mapped = {m for mapping in manifest.get("mapping", []) if "framing" in mapping for m in mapping["models"]}
+    for api in manifest.get("count_api", []):
+        for model in api["models"]:
+            if model not in mapped and model not in api.get("framing", {}):
+                yield api["provider"], model
+
+
+def add_framing(text, provider, framing):
+    """Adds framing to the provider's [[count_api]] table and leaves the rest of the file as it is."""
+    lines = text.splitlines()
+    tables = [i for i, line in enumerate(lines) if line.startswith("[")] + [len(lines)]
+    entries = [f"{json.dumps(model)} = {tokens}" for model, tokens in sorted(framing.items())]
+    for start, end in zip(tables, tables[1:]):
+        if lines[start] != "[[count_api]]" or f'provider = "{provider}"' not in lines[start:end]:
+            continue
+        if end < len(lines) and lines[end] == "[count_api.framing]":
+            at = end + 1
+        else:
+            at = end
+            while not lines[at - 1].strip():
+                at -= 1
+            entries = ["", "[count_api.framing]", *entries]
+        return "\n".join(lines[:at] + entries + lines[at:]) + "\n"
+    raise ValueError(f"no [[count_api]] table for {provider}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true", help="save the results in the registry")
+    args = parser.parse_args()
+    failed = False
+    for path in sorted(FAMILIES.glob("*/*.toml")):
+        text = path.read_text(encoding="utf-8")
+        measured = {}
+        for provider, model in uncalibrated(tomllib.loads(text)):
+            if not os.environ.get(f"{provider.upper()}_API_KEY"):
+                print(f"{model}: skipped, no {provider.upper()}_API_KEY", file=sys.stderr)
+                continue
+            try:
+                framing = measure(lambda probe: count(provider, model, probe))
+            except (OSError, ValueError) as error:
+                failed = True
+                print(f"{model}: {error}", file=sys.stderr)
+                continue
+            print(f"{model}: {framing}")
+            measured.setdefault(provider, {})[model] = framing
+        if args.write:
+            for provider, framing in measured.items():
+                text = add_framing(text, provider, framing)
+            if measured:
+                path.write_text(text, encoding="utf-8")
+    return failed
+
+
+if __name__ == "__main__":
+    sys.exit(main())

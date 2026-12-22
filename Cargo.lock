@@ -2590,6 +2590,8 @@ dependencies = [
  "fearless_simd",
  "rstest",
  "stopdividingbyfour-registry",
+ "stopdividingbyfour-text",
+ "strum",
 ]
 
 [[package]]
@@ -2672,6 +2674,7 @@ version = "0.0.1"
 dependencies = [
  "rstest",
  "serde",
+ "strum",
  "tempfile",
  "thiserror",
  "toml",
@@ -2715,6 +2718,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "stopdividingbyfour-text"
+version = "0.0.1"
+dependencies = [
+ "rstest",
+]
+
+[[package]]
 name = "stopdividingbyfour-tokenizers"
 version = "0.0.0"
 dependencies = [
@@ -2747,6 +2757,7 @@ dependencies = [
  "stopdividingbyfour-dataset",
  "stopdividingbyfour-registry",
  "stopdividingbyfour-tokenizers",
+ "strum",
  "tempfile",
  "thiserror",
  "tiktoken-rs",
