@@ -7,7 +7,8 @@
     "build": {
       "command": "cf build",
       "options": { "cwd": "{projectRoot}" },
-      "cache": false
+      "cache": false,
+      "outputs": ["{projectRoot}/.cloudflare/output"]
     },
     "typecheck": {
       "dependsOn": ["cf-types"],
