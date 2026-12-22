@@ -8,7 +8,7 @@
 //! The build fails unless every registered tokenizer was trained against its currently pinned
 //! source and has a weight for exactly the current features.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::num::NonZeroU32;
@@ -71,6 +71,7 @@ fn generate(target: &Path, options: &Options) {
     let mut out = String::new();
     let mut requests = Vec::new();
     let mut specs = Vec::new();
+    let mut runnable = BTreeSet::new();
     for (i, entry) in tokenizers.entries().iter().enumerate() {
         println!(
             "cargo::rerun-if-changed={}",
@@ -92,10 +93,12 @@ fn generate(target: &Path, options: &Options) {
         );
         if !options.estimate {
             if request.is_none() {
+                runnable.insert(name);
                 specs.push(format!("crate::TextTokenizer {{ {identity}{exact} }}"));
             }
             continue;
         }
+        runnable.insert(name);
         let path = entry.model_path();
         assert!(
             path.is_file(),
@@ -204,12 +207,20 @@ fn generate(target: &Path, options: &Options) {
         )
         .unwrap();
     }
+    // An ID this build cannot run is kept only where dropping it would let a runnable prefix claim it.
+    let covered = |name: &str| {
+        catalog.prefixes().any(|(prefix, id)| {
+            prefix != name && name.starts_with(prefix) && runnable.contains(id.as_str())
+        })
+    };
     let models: Vec<String> = catalog
         .models()
+        .filter(|(model, id)| runnable.contains(id.as_str()) || covered(model))
         .map(|(model, id)| format!("({model:?}, {:?})", id.as_str()))
         .collect();
     let prefixes: Vec<String> = catalog
         .prefixes()
+        .filter(|(prefix, id)| runnable.contains(id.as_str()) || covered(prefix))
         .map(|(prefix, id)| format!("({prefix:?}, {:?})", id.as_str()))
         .collect();
     writeln!(

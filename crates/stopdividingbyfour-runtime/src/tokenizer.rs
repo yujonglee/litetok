@@ -52,8 +52,9 @@ impl TextTokenizer {
 
     /// Looks up a text tokenizer by provider or checkpoint model ID, such as `"gpt-4o"`.
     ///
-    /// Exact model IDs take precedence over the longest matching prefix. Models whose tokenizer
-    /// is not compiled into this build return [`Error::UnsupportedTokenizer`].
+    /// Exact model IDs take precedence over the longest matching prefix. A build knows only the
+    /// models it can count, so any other returns [`Error::UnknownModel`]. Models that have a request
+    /// estimator but no text tokenizer return [`Error::UnsupportedTokenizer`].
     #[inline]
     pub fn from_model(model: &str) -> Result<Self> {
         Self::from_model_with(model, &BundledCatalog, &BundledCatalog)

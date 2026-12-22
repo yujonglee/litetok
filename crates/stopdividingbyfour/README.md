@@ -14,7 +14,7 @@ let ids = tokenizer.encode("Hello, world!")?;        // feature `exact`: [13225,
 let n = tokenizer.count_exact("Hello, world!")?;     // feature `exact`: 4
 ```
 
-An unknown tokenizer name or model ID returns an error; a known model whose tokenizer is not compiled into the build returns `Error::UnsupportedTokenizer` without falling back to another tokenizer.
+An unknown tokenizer name or model ID returns an error. A build knows only the models it can count, so a model whose tokenizer is not compiled in returns `Error::UnknownModel` too, without falling back to another tokenizer. Claude models have request estimates but no text tokenizer, so `TextTokenizer::from_model` returns `Error::UnsupportedTokenizer` for them.
 
 ## What can be counted
 
