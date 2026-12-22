@@ -79,8 +79,9 @@ impl ModelRegistry<ResolvedModel, Error> for HuggingFace<'_> {
             return Ok(None);
         }
         let checkpoint = match Checkpoint::fetch(repo) {
+            // Anonymous Hub requests also return 401 for nonexistent or private IDs.
             Err(Error::Fetch {
-                source: ureq::Error::StatusCode(404),
+                source: ureq::Error::StatusCode(401 | 404),
                 ..
             }) => return Ok(None),
             result => result?,
