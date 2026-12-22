@@ -4,9 +4,10 @@ import { Textarea } from '@stopdividingbyfour/ui/components/textarea';
 import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { Share2 } from 'lucide-react';
-import { useId, useRef, useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import {
   computeNaiveErrorPercent,
+  ESTIMATOR_TEXT_ID,
   findSample,
   formatNaiveDelta,
   getEstimatorDraft,
@@ -42,7 +43,6 @@ function computeLiveEstimate(text: string, model: string) {
 
 export function TryEstimator() {
   const draft = useSyncExternalStore(subscribeEstimatorDraft, getEstimatorDraft, getServerEstimatorDraft);
-  const textareaId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const estimate = computeLiveEstimate(draft.text, draft.model);
@@ -55,7 +55,7 @@ export function TryEstimator() {
     <Cell.Content data-slot="try-estimator" className="flex flex-col">
       <Cell.Header>
         <div className="flex flex-wrap items-center gap-1.5">
-          <label htmlFor={textareaId} className="mr-1 text-xs font-medium text-foreground">
+          <label htmlFor={ESTIMATOR_TEXT_ID} className="mr-1 text-xs font-medium text-foreground">
             Try your own text
           </label>
           <SampleSelect value={sample} onChange={(text) => setEstimatorText(text, true)} />
@@ -80,7 +80,7 @@ export function TryEstimator() {
 
       <Textarea
         ref={textareaRef}
-        id={textareaId}
+        id={ESTIMATOR_TEXT_ID}
         rows={4}
         value={draft.text}
         onChange={(event) => setEstimatorText(event.target.value, true)}
