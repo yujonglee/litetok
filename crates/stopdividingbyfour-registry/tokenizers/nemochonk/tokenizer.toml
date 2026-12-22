@@ -1,0 +1,8 @@
+family = "bpe"
+
+[source]
+type = "huggingface"
+repo = "mistralai/NemoChonk-Flash-422B-A24B-Preview"
+revision = "5941d164b2d55751022d52304750b9878eafac29"
+file = "tekken.json"
+sha256 = "27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c"

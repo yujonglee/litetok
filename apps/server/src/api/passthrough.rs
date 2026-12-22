@@ -4,6 +4,7 @@ use axum::{
     extract::State,
     http::{header, HeaderName, HeaderValue},
     response::{IntoResponse, Response},
+    Extension,
 };
 use axum_extra::TypedHeader;
 
@@ -14,22 +15,17 @@ use crate::{
     },
     error::{ApiError, ErrorFormat, FormattedError},
     upstream::{self, AnthropicHeaders, UpstreamReply},
-    App,
+    App, UpstreamConfig,
 };
 
 const HEADER_ENGINE: HeaderName = HeaderName::from_static("x-token-count-engine");
 
-pub async fn openai_handler(
-    State(app): State<Arc<App>>,
+pub async fn responses_handler(
+    Extension(upstream): Extension<Arc<UpstreamConfig>>,
     RequestPermit(permit, _): RequestPermit<OpenAiFormat>,
     TimedBytes(body, _): TimedBytes<OpenAiFormat>,
 ) -> Result<Response, FormattedError> {
-    let upstream = app
-        .openai_upstream
-        .as_ref()
-        .ok_or_else(|| ApiError::Unavailable.format(ErrorFormat::OpenAi))?;
-
-    let reply = upstream::openai(upstream, body, Arc::new(permit))
+    let reply = upstream::responses(&upstream, body, Arc::new(permit))
         .await
         .map_err(|err| err.format(ErrorFormat::OpenAi))?;
     Ok(passthrough_response(reply))

@@ -187,7 +187,7 @@ impl<'a> ApiCounter<'a> {
         let body = Bytes::from(body);
         let permit = self.permit.clone();
         let reply = match self.api.provider {
-            CountProvider::OpenAi => upstream::openai(self.upstream, body, permit).await,
+            CountProvider::OpenAi => upstream::responses(self.upstream, body, permit).await,
             CountProvider::Anthropic => {
                 upstream::anthropic(self.upstream, headers, body, permit).await
             }

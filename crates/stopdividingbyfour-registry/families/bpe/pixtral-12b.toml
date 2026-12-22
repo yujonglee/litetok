@@ -7,3 +7,9 @@ sha256 = "386b1f98fba69b38c3de512a4eb602dc69a95dae0e54e6ce048ea3e29a2627a8"
 
 [source.checkpoints]
 "mistralai/Pixtral-12B-2409" = "a5ca2b7a9421a35ea24411c46e970758b8d3c6a7"
+
+[estimator]
+id = "mistral-nemo"
+scope = "raw_text"
+train_on = "mistralai/Ministral-3-14B-Instruct-2512"
+reuse = "matching_raw_counts"

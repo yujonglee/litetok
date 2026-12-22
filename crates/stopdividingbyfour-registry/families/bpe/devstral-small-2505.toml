@@ -4,6 +4,21 @@ evidence = "file"
 kind = "huggingface"
 file = "tekken.json"
 sha256 = "c4b90a968dbc67ef3975129d0b78a2e3cbb6bea340ab9205f22e8a0308b1ffc5"
+reference = "https://docs.mistral.ai/llms/models/devstral-small-1-0-25-05/llms.txt"
+models = ["devstral-small-2505"]
 
 [source.checkpoints]
 "mistralai/Devstral-Small-2505" = "c2a9d81a2989af566682b4cecc828c84556076c5"
+
+[estimator]
+id = "mistral-nemo"
+scope = "raw_text"
+train_on = "mistralai/Ministral-3-14B-Instruct-2512"
+reuse = "matching_raw_counts"
+
+[[source]]
+kind = "tekken"
+url = "https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501/resolve/8f4e4ef338fcc155464a42e15580e27a3bc91dd9/tekken.json"
+sha256 = "c4b90a968dbc67ef3975129d0b78a2e3cbb6bea340ab9205f22e8a0308b1ffc5"
+reference = "https://docs.mistral.ai/llms/models/mistral-small-3-0-25-01/llms.txt"
+models = ["mistral-small-2501"]

@@ -1,10 +1,20 @@
-evidence = "file"
+evidence = "measured"
+label_source = "mistralai/NemoChonk-Flash-422B-A24B-Preview"
+text_counts_sha256 = "53f3d4c3560310d985e4c33e17931d00ef78fba2a0e28a550796059a0708a8ff"
 
 [[source]]
 kind = "huggingface"
 file = "tekken.json"
 sha256 = "27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c"
+controls_sha256 = "ec1be75bf53ce6cda3a138c165d06c572190489e595192082faacb970bfd6c71"
+reference = "https://docs.mistral.ai/llms/models/mistral-5-flash/llms.txt"
+models = ["mistral-5-flash", "mistral-5-0-flash", "mistral-5-nano", "mistral-5-0-nano"]
 
 [source.checkpoints]
 "mistralai/NemoChonk-Flash-422B-A24B-Preview" = "5941d164b2d55751022d52304750b9878eafac29"
 "mistralai/NemoChonk-Nano-95B-A7B-Preview" = "8b1fcd46eae2d962c3ccdab0d1dc929990ac2a07"
+
+[estimator]
+id = "nemochonk"
+scope = "raw_text"
+train_on = "mistralai/NemoChonk-Flash-422B-A24B-Preview"

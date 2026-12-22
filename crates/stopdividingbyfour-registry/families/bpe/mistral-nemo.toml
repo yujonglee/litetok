@@ -1,5 +1,67 @@
 evidence = "measured"
 label_source = "mistralai/Ministral-3-14B-Instruct-2512"
 text_counts_sha256 = "65d439c8848d918efb7b54bd9c1009d479fcc16a6424896ae35ed49872cf99e0"
-note = "These measurements use the Hugging Face exports. Native Tekken wrappers require separate verification."
+note = "Native Tekken pins and Hugging Face exports share the fit after full-corpus raw count verification."
 reference = "https://docs.mistral.ai/resources/cookbooks/concept-deep-dive-tokenization-templates"
+
+[estimator]
+id = "mistral-nemo"
+scope = "raw_text"
+train_on = "mistralai/Ministral-3-14B-Instruct-2512"
+reuse = "matching_raw_counts"
+
+[[source]]
+kind = "tekken"
+url = "https://huggingface.co/mistralai/Mistral-Medium-3.5-128B/resolve/ff62230e1c990bdf05bbf6efa1c73fefe094ebf4/tekken.json"
+sha256 = "b1272b956bd6edd2d2c674c76896c7661308c9e723997b0afb55ecb429cb5dc7"
+reference = "https://docs.mistral.ai/llms/models/mistral-medium-3-5-26-04/llms.txt"
+models = ["mistral-medium-3-5", "mistral-medium-latest"]
+
+[[source]]
+kind = "tekken"
+url = "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603/resolve/7ecb947bde3885a67436a956c76681660eb32456/tekken.json"
+sha256 = "b1272b956bd6edd2d2c674c76896c7661308c9e723997b0afb55ecb429cb5dc7"
+reference = "https://docs.mistral.ai/llms/models/mistral-small-4-0-26-03/llms.txt"
+models = ["mistral-small-2603", "mistral-small-latest"]
+
+[[source]]
+kind = "tekken"
+url = "https://huggingface.co/mistralai/Mistral-Large-3-675B-Instruct-2512/resolve/51330c9da67945183568346369a07be224e5e1b0/tekken.json"
+sha256 = "e29d19ea32eb7e26e6c0572d57cb7f9eca0f4420e0e0fe6ae1cf3be94da1c0d6"
+reference = "https://docs.mistral.ai/llms/models/mistral-large-3-25-12/llms.txt"
+models = ["mistral-large-2512"]
+
+[[source]]
+kind = "tekken"
+url = "https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512/resolve/9e1ea36ef022e0eeee598f0edbd27a54b8e09334/tekken.json"
+sha256 = "6ef8c9319fa10cc90fb7ccf646fba03e766400106c23bf67d2a18233e0f52ec8"
+reference = "https://docs.mistral.ai/llms/models/devstral-2-25-12/llms.txt"
+models = ["devstral-2512", "devstral-latest", "devstral-medium-latest"]
+
+[[source]]
+kind = "tekken"
+url = "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512/resolve/d5c22c88d8d86ab6a1eb7a0a804720a111810dee/tekken.json"
+sha256 = "600bb27946565481ecf51ba8aee252e49b9a68507866080ac9c30185bb312843"
+reference = "https://docs.mistral.ai/llms/models/ministral-3-14b-25-12/llms.txt"
+models = ["ministral-14b-2512", "ministral-14b-latest"]
+
+[[source]]
+kind = "tekken"
+url = "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512/resolve/d07744a1b69c36ce86636d90ac03c7ca710d40d4/tekken.json"
+sha256 = "600bb27946565481ecf51ba8aee252e49b9a68507866080ac9c30185bb312843"
+reference = "https://docs.mistral.ai/llms/models/ministral-3-3b-25-12/llms.txt"
+models = ["ministral-3b-2512", "ministral-3b-latest"]
+
+[[source]]
+kind = "tekken"
+url = "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512/resolve/d2ff65a33fc5f72d77a65a2bc366feefd44ca320/tekken.json"
+sha256 = "600bb27946565481ecf51ba8aee252e49b9a68507866080ac9c30185bb312843"
+reference = "https://docs.mistral.ai/llms/models/ministral-3-8b-25-12/llms.txt"
+models = ["ministral-8b-2512", "ministral-8b-latest"]
+
+[[source]]
+kind = "tekken"
+url = "https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503/resolve/6422280d08bb8453a133c022ef110d6fdef41559/tekken.json"
+sha256 = "c604f35d1035f534519622c0ec83fed6184978d4fdee92a5bd2a50bc05438094"
+reference = "https://docs.mistral.ai/llms/models/mistral-small-3-1-25-03/llms.txt"
+models = ["mistral-small-2503"]

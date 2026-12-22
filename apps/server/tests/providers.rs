@@ -17,6 +17,7 @@ use tempfile::TempDir;
 use tokio::net::TcpListener;
 
 const CHAT_COUNT: &str = "/v1/chat/completions/input_tokens";
+const MISTRAL_PASSTHROUGH: &str = "/v1/passthrough/mistral/responses/input_tokens";
 // One second of mono 8-bit PCM at 10 Hz.
 const WAV: &str = "UklGRi4AAABXQVZFZm10IBAAAAABAAEACgAAAAoAAAABAAgAZGF0YQoAAACAgICAgICAgICA";
 
@@ -500,5 +501,76 @@ async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured
     assert_eq!(headers["x-token-count-engine"], "passthrough");
     assert_eq!(body, json!({"input_tokens": 88}));
 
+    let (status, _, _) = post_json(&configured, MISTRAL_PASSTHROUGH, json!({}), &[]).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    task.abort();
+}
+
+#[rstest]
+#[tokio::test]
+async fn mistral_passthrough_uses_its_own_key_and_preserves_upstream_replies(
+    state: (Arc<App>, TempDir),
+) {
+    let (mut state, _dir) = state;
+    let upstream = Router::new().route(
+        "/v1/responses/input_tokens",
+        post(|headers: HeaderMap, Json(body): Json<Value>| async move {
+            assert_eq!(headers["authorization"], "Bearer test-mistral-key");
+            assert_eq!(body["model"], "mistral-large-4");
+            if body.get("input").is_none() {
+                return (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(json!({"detail": "missing input"})),
+                );
+            }
+            assert_eq!(body["input"], "Hello, Mistral");
+            assert_eq!(body["instructions"], "Be brief");
+            (StatusCode::OK, Json(json!({"input_tokens": 42})))
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move {
+        let _ = axum::serve(listener, upstream).await;
+    });
+    Arc::get_mut(&mut state).unwrap().mistral_upstream = Some(UpstreamConfig {
+        base_url: format!("http://{addr}/"),
+        api_key: "test-mistral-key".into(),
+        anthropic_version: None,
+    });
+    let app = router(state);
+    let body =
+        json!({"model": "mistral-large-4", "input": "Hello, Mistral", "instructions": "Be brief"});
+    let (status, _, _) = post_json(
+        &app,
+        "/v1/passthrough/responses/input_tokens",
+        body.clone(),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let (status, headers, result) = post_json(
+        &app,
+        MISTRAL_PASSTHROUGH,
+        body,
+        &[("authorization", "Bearer caller-key")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-token-count-engine"], "passthrough");
+    assert_eq!(result, json!({"input_tokens": 42}));
+
+    let (status, headers, result) = post_json(
+        &app,
+        MISTRAL_PASSTHROUGH,
+        json!({"model": "mistral-large-4"}),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(headers["content-type"], "application/json");
+    assert_eq!(result, json!({"detail": "missing input"}));
     task.abort();
 }

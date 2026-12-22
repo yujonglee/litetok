@@ -3,6 +3,8 @@
 pub mod hf;
 pub mod hub;
 pub mod resolver;
+mod tekken;
+pub use tekken::{tekken, Tekken};
 pub mod tiktoken;
 
 use std::{fs, io::Write, path::Path, time::Duration};
@@ -14,6 +16,8 @@ pub use tiktoken::{encoding as tiktoken, CoreBPE, Encoding};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("invalid Tekken vocabulary: {0}")]
+    Tekken(String),
     #[error("invalid Hugging Face repository or revision")]
     InvalidCheckpoint,
     #[error("Hugging Face discovery requires a public, ungated repository")]

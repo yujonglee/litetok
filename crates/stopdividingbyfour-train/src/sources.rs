@@ -249,23 +249,8 @@ fn measure_reuse(lock: &mut SourceLock, catalog: &ModelCatalog, cache: &Path) ->
         };
         measured.insert(key.to_owned(), digest.clone());
         if sha != key && lock.raw_counts.get(sha) != Some(&digest) {
-            let urls = pins
-                .iter()
-                .filter_map(|pin| match pin {
-                    LabelSource::HuggingFace {
-                        repo,
-                        revision,
-                        file,
-                        ..
-                    } => Some(format!(
-                        "https://huggingface.co/{repo}/resolve/{revision}/{file}"
-                    )),
-                    _ => None,
-                })
-                .collect::<Vec<_>>();
-            let bytes = stopdividingbyfour_tokenizers::fetch_from_mirrors(cache, &urls, sha)?;
-            let tokenizer = labels::raw_tokenizer(entry.id().as_str(), &bytes)?;
-            let counts = raw_counts(&corpus, &HuggingFace(tokenizer))?;
+            let counter = crate::counts::file_counter(pins, cache)?;
+            let counts = raw_counts(&corpus, counter.as_ref())?;
             if counts
                 .iter()
                 .any(|(split, counts)| reference.counts.get(*split) != Some(counts))

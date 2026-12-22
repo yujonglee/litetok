@@ -40,6 +40,10 @@ impl Fit {
                 source: encoding.clone(),
                 counts_sha256: catalog.raw_counts_digest(entry.id().as_str()),
             },
+            Source::SentencePiece { .. } => Training::RawText {
+                source: entry.id().to_string(),
+                counts_sha256: catalog.raw_counts_digest(entry.id().as_str()),
+            },
             Source::HuggingFace { repo, .. } => Training::RawText {
                 source: repo.clone(),
                 counts_sha256: catalog.raw_counts_digest(entry.id().as_str()),
@@ -73,7 +77,9 @@ fn exact(entry: &crate::CatalogEntry, sources: &[LabelSource], builtin: bool) ->
     });
     match source {
         Some(
-            LabelSource::HuggingFace { sha256, .. } | LabelSource::SentencePiece { sha256, .. },
+            LabelSource::HuggingFace { sha256, .. }
+            | LabelSource::Tekken { sha256, .. }
+            | LabelSource::SentencePiece { sha256, .. },
         ) => Exact::Checkpoint {
             sha256: sha256.clone(),
         },

@@ -43,6 +43,13 @@ pub enum Source {
         #[serde(deserialize_with = "sha256")]
         sha256: String,
     },
+    /// Native SentencePiece model with original text byte offsets.
+    SentencePiece {
+        #[serde(deserialize_with = "nonempty")]
+        url: String,
+        #[serde(deserialize_with = "sha256")]
+        sha256: String,
+    },
     /// A file in a Hugging Face repository, pinned to a commit.
     HuggingFace {
         /// The repository, as `owner/name`.
@@ -66,6 +73,7 @@ impl Source {
         match self {
             Self::RawTextCounts { sha256, .. }
             | Self::SingleUserCounts { sha256, .. }
+            | Self::SentencePiece { sha256, .. }
             | Self::Tiktoken { sha256, .. }
             | Self::HuggingFace { sha256, .. } => sha256,
         }

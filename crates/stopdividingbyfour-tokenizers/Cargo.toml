@@ -11,6 +11,9 @@ type = "type:data"
 runtime = "runtime:std"
 
 [dependencies]
+base64.workspace = true
+regex.workspace = true
+serde.workspace = true
 stopdividingbyfour-registry = { workspace = true, features = ["catalog"] }
 serde_json.workspace = true
 sha2 = { workspace = true }

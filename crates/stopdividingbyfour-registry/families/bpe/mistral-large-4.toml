@@ -1,3 +1,16 @@
 evidence = "measured"
 label_source = "mistralai/Mistral-Large-4-1T-A52B"
 text_counts_sha256 = "0b15bd344324081d273162b5d2e4a1fa7c339588c7f19a16b3300066f2868dbe"
+
+[estimator]
+id = "mistral-large-4"
+scope = "raw_text"
+train_on = "mistralai/Mistral-Large-4-1T-A52B"
+reuse = "matching_raw_counts"
+
+[[source]]
+kind = "tekken"
+url = "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/resolve/6c0166e17ab8a3d504ff1553804abec9fb0993dc/tekken.json"
+sha256 = "cc05cc0f7d8ef11e61151df069ffa99499b040e29309006f7bac5a470b8ddb67"
+reference = "https://docs.mistral.ai/llms/models/mistral-large-4-0/llms.txt"
+models = ["mistral-large-4", "mistral-large-4-0", "mistral-large-latest"]

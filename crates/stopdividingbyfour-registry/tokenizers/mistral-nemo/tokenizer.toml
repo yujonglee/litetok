@@ -1,0 +1,8 @@
+family = "bpe"
+
+[source]
+type = "huggingface"
+repo = "mistralai/Ministral-3-14B-Instruct-2512"
+revision = "d5c22c88d8d86ab6a1eb7a0a804720a111810dee"
+file = "tokenizer.json"
+sha256 = "99cf274236c60277fcfad861a5a1007518687ad06ba8938760f50b55ffa0b1ef"
