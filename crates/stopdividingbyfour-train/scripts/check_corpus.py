@@ -6,9 +6,9 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collect_corpus import FIELDS, PATH, document_line
+from collect_corpus import FIELDS, PATH, SPLIT_SIZES, document_line, text_key
 
-SPLITS = ("train", "validation", "calibration", "test")
+SPLITS = tuple(SPLIT_SIZES)
 FIXTURES_PATH = PATH.parent / "fixtures.jsonl"
 FIXTURE_FIELDS = ("split", "tag", "text")
 FIXTURE_SPLITS = SPLITS + ("legacy_short", "legacy_long")
@@ -78,18 +78,16 @@ def check(directory: Path, *, write=False):
     if not files:
         raise ValueError(f"{directory}: no .jsonl files")
     sources, samples = {}, {}
-    missing = set(SPLITS)
+    groups = {}
     changes = {}
     for path in files:
         formatted = bytearray()
         changed = False
         for location, doc, line, needs_format in documents(path):
             remember(sources, doc["source"], "source", location)
-            missing.discard(doc["split"])
+            groups.setdefault(doc["domain"], set()).add(doc["split"])
             for i, (_, text) in enumerate(doc["samples"]):
-                # Match stopdividingbyfour_dataset::key without changing the stored text.
-                key = " ".join(text.split()).lower()
-                remember(samples, key, "sample", f"{location} samples[{i}]")
+                remember(samples, text_key(text), "sample", f"{location} samples[{i}]")
             if needs_format and not write:
                 raise ValueError(
                     f"{location}: noncanonical JSONL. Run npx nx run stopdividingbyfour-train:fmt-corpus"
@@ -101,8 +99,9 @@ def check(directory: Path, *, write=False):
         if changed:
             changes[path] = formatted
 
-    if missing:
-        raise ValueError(f"{directory}: missing splits: {', '.join(sorted(missing))}")
+    for group, splits in sorted(groups.items()):
+        if missing := set(SPLITS) - splits:
+            raise ValueError(f"{directory}: {group}: missing splits: {', '.join(sorted(missing))}")
 
     # Validate the entire corpus before replacing any file.
     if changes:

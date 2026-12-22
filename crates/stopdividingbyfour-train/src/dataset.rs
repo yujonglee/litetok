@@ -15,6 +15,9 @@ use crate::error::{Error, Result};
 
 pub const FOLDS: usize = 3;
 
+/// Every corpus group has documents in each of these. The other splits hold only fixtures.
+const GROUP_SPLITS: [&str; 4] = ["train", "validation", "calibration", "test"];
+
 const LAYOUT: Layout = Layout {
     splits: &[
         "train",
@@ -47,6 +50,7 @@ pub fn source(location: Option<OsString>, default: &Path) -> Result<Box<dyn Sour
 
 pub fn load(source: &dyn Source, expected_digest: Option<&str>) -> Result<Corpus> {
     let mut corpus = Corpus::read(source, LAYOUT, expected_digest)?;
+    corpus.require_group_splits(&GROUP_SPLITS)?;
     // Supplemental fixtures keep their original folds, derived from each tag.
     for line in include_str!("../data/fixtures.jsonl").lines() {
         let Fixture { split, tag, text } = serde_json::from_str(line)?;

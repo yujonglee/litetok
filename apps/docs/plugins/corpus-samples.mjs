@@ -25,7 +25,8 @@ function describeSource(source) {
     return { name: `CPython ${python}, ${path}`, href: `https://github.com/python/cpython/blob/v${python}/${path}` };
   const npm = url.match(/\/npm-([\d.]+)\.tgz$/)?.[1];
   if (npm) return { name: `npm ${npm}, ${path}`, href: `https://github.com/npm/cli/blob/v${npm}/${path}` };
-  throw new Error(`No page to credit for corpus source ${source}`);
+  if (!url.startsWith('https://')) throw new Error(`No page to credit for corpus source ${source}`);
+  return { name: `${new URL(url).hostname}, ${path}`, href: url };
 }
 
 /** Picks one held-out sample per corpus file, with its exact token counts. */
