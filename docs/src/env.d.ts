@@ -10,22 +10,7 @@ declare const __NOTEBOOK_PROJECT__: {
   site: string;
 };
 
-declare module '*.tsx?artwork' {
-  const artwork: {
-    width: number;
-    height: number;
-    home: string;
-    shared: string;
-    heroGlyphWidth: number;
-    heroGlyphHeight: number;
-    heroGlyphs: Record<string, string>;
-    glyphWidth: number;
-    glyphHeight: number;
-    glyphs: Record<string, string>;
-    colors: number[];
-  };
-  export default artwork;
-}
+declare const __SOCIAL_CARD_COLORS__: typeof import('../theme-colors.mjs').socialCardColors;
 
 declare module '*.mdx?fences' {
   import type { prepareCodeFence } from '@stopdividingbyfour/notebook-markdown/code-fence';

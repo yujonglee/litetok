@@ -111,6 +111,21 @@ describe('docs Worker routes', () => {
     expectPng1200x630(Buffer.from(await res.arrayBuffer()));
   });
 
+  it('draws draft characters outside the bundled fonts as placeholders', async () => {
+    const [first, second] = await Promise.all(
+      ['Ꭰ', 'Ꭱ'].map(async (text) => {
+        const res = await fetch(`${preview}/api/shares/og.png`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, model: 'gpt-5', locale: 'en' }),
+        });
+        expect(res.status).toBe(200);
+        return Buffer.from(await res.arrayBuffer());
+      }),
+    );
+    expect(first!.equals(second!)).toBe(true);
+  });
+
   it('rejects cross-origin POST /api/shares and /api/shares/og.png requests', async () => {
     for (const path of ['/api/shares', '/api/shares/og.png']) {
       const res = await fetch(`${preview}${path}`, {

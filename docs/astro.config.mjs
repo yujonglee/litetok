@@ -9,10 +9,10 @@ import { math } from '@stopdividingbyfour/notebook-markdown/math';
 import tailwindcss from '@tailwindcss/vite';
 import { corpusSamples } from './plugins/corpus-samples.mjs';
 import { estimatorModels } from './plugins/estimator-models.mjs';
-import { socialCards } from './plugins/social-cards.mjs';
 import { notebookFences } from './plugins/notebook-fences.mjs';
 import { notebookSections } from './plugins/notebook-sections.mjs';
 import { packageName, repository, site } from './project.mjs';
+import { socialCardColors } from './theme-colors.mjs';
 
 const installed = fontProviders.npm({ remote: false });
 const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
@@ -66,9 +66,12 @@ export default defineConfig({
     },
   ],
   vite: {
-    // Read the package manifest at build time, outside the Workers runtime.
-    define: { __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site }) },
-    plugins: [tailwindcss(), notebookFences(), socialCards(), estimatorModels(), corpusSamples()],
+    // Read the package manifest and theme at build time, outside the Workers runtime.
+    define: {
+      __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site }),
+      __SOCIAL_CARD_COLORS__: JSON.stringify(socialCardColors),
+    },
+    plugins: [tailwindcss(), notebookFences(), estimatorModels(), corpusSamples()],
     ssr: {
       noExternal: [/^@base-ui\//],
       // Avoid reloading the Workers runtime mid-render on the first dev request.
