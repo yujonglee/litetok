@@ -1,6 +1,8 @@
 export const DEFAULT_MODEL = 'gpt-5';
 
-export type Estimator = { id: string; kind: 'text' } | { id: string; kind: 'single-user'; model: string };
+export type Estimator =
+  | { id: string; kind: 'text' | 'hosted-text' }
+  | { id: string; kind: 'single-user'; model: string };
 
 /** Names what applies to each model ID, or to every ID with a prefix. */
 export interface ModelMap {

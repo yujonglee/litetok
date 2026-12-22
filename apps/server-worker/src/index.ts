@@ -17,6 +17,7 @@ const tokenizerServer: ContainerSpec = {
       MAX_CONCURRENT_LOADS: '1',
       OPENAI_API_KEY: env.OPENAI_API_KEY,
       ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
+      GROK_API_KEY: env.GROK_API_KEY,
       HF_TOKEN: env.HF_TOKEN,
     },
   }),
@@ -55,6 +56,9 @@ export class TokenizerServer extends DurableObject implements TokenizerService {
     request: ExactCountRequest,
     { startupWaitMs }: { startupWaitMs: number },
   ): Promise<ExactCountResult> {
+    if ('passthrough' in request && request.passthrough === 'grok' && !env.GROK_API_KEY) {
+      return { status: 'unsupported' };
+    }
     const state = await this.#server.ready(startupWaitMs);
     if (state !== 'ready') return { status: state };
     return countExact(this.#server, request);

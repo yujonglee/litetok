@@ -23,6 +23,38 @@ test('a missing tokenizer is unsupported', async () => {
   }
 });
 
+test('Grok passthrough sends the alias and counts tokens even across a split UTF-8 character', async () => {
+  const grok = { model: 'grok-build-latest', text: '☕', passthrough: 'grok' as const };
+  const server = {
+    async fetch(sent: Request) {
+      assert.equal(new URL(sent.url).pathname, '/v1/passthrough/tokenize-text');
+      assert.deepEqual(await sent.json(), { model: grok.model, text: grok.text });
+      return Response.json({
+        token_ids: [
+          { token_id: 10, token_bytes: [226, 152] },
+          { token_id: 11, token_bytes: [149] },
+        ],
+      });
+    },
+  };
+  assert.deepEqual(await countExact(server, grok), { status: 'counted', tokens: 2 });
+});
+
+test('Grok replies must account for the entire input and missing keys are unsupported', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const grok = { model: 'grok-4.7', text: 'hi', passthrough: 'grok' as const };
+  const count = (response: Response) => countExact({ fetch: async () => response }, grok);
+  assert.deepEqual(await count(new Response(null, { status: 404 })), { status: 'unsupported' });
+  for (const response of [
+    new Response(null, { status: 429 }),
+    Response.json({ token_ids: [42] }),
+    Response.json({ token_ids: [{ token_id: 1, token_bytes: [104] }] }),
+    Response.json({ token_ids: [{ token_id: 1, token_bytes: [104, 104] }] }),
+  ]) {
+    assert.deepEqual(await count(response), { status: 'failed' });
+  }
+});
+
 test('an outage, a stopped server or an estimate is a failure', async (t) => {
   t.mock.method(console, 'error', () => {});
   for (const response of [

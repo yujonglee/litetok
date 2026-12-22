@@ -309,6 +309,21 @@ importers:
       '@fontsource/bricolage-grotesque':
         specifier: ^5.3.2
         version: 5.3.2
+      '@fontsource/noto-emoji':
+        specifier: 5.2.11
+        version: 5.2.11
+      '@fontsource/noto-sans-arabic':
+        specifier: 5.2.10
+        version: 5.2.10
+      '@fontsource/noto-sans-jp':
+        specifier: 5.2.9
+        version: 5.2.9
+      '@fontsource/noto-sans-kr':
+        specifier: 5.2.9
+        version: 5.2.9
+      '@fontsource/noto-sans-sc':
+        specifier: 5.2.9
+        version: 5.2.9
       '@stopdividingbyfour/doc-python':
         specifier: workspace:*
         version: link:../../packages/doc-python
@@ -1779,6 +1794,21 @@ packages:
 
   '@fontsource/bricolage-grotesque@5.3.2':
     resolution: {integrity: sha512-ia4eZsujU4HLVZ757OHCnggKmPxS2w1HBOqhen3EmSD32nzj7Wowteexg3yH4WJboK2pJhjDq8YXwVma5ao4iQ==}
+
+  '@fontsource/noto-emoji@5.2.11':
+    resolution: {integrity: sha512-3xG6tmjv1YgtwExUjqXQ3IgUhXT39V/k3UTbKuKUaRsqNaKzBtKweaZuWtOFUoUccjZEjepWAlLkLEQ4aonB7w==}
+
+  '@fontsource/noto-sans-arabic@5.2.10':
+    resolution: {integrity: sha512-Hgj3NwQJ0NquIADW3hFboFjsts4UvEOJQ8tOX0bhQZgpNKHsMawjv/1SZnq0QvRbP6efHTZM/A1k7tdy9S6sbA==}
+
+  '@fontsource/noto-sans-jp@5.2.9':
+    resolution: {integrity: sha512-6yVGiofnrnbiJjU8ch4JGSs2HqyozxMvsVyVmFwOnDH3u//qQKLqmKM4n0lqN0637uaJNzUW9nIJqbbMgHVQzw==}
+
+  '@fontsource/noto-sans-kr@5.2.9':
+    resolution: {integrity: sha512-pbF8F0rUzKkDmnk/KYGAbxjgW4TrIHdFKnV6OQ+kUC9ELCn5utrAURcEgMqq3J9SRX+FvjOz+aBCmfcC8/r7cw==}
+
+  '@fontsource/noto-sans-sc@5.2.9':
+    resolution: {integrity: sha512-bTUIWGBgJDpwi5qAr+x0/lcgv80IHTB9vl6s2f6EymZEa7qYV99yNRBZuKFT+SYDKVunZrjCEhWtpxqmbXWl5Q==}
 
   '@gerrit0/mini-shiki@3.23.0':
     resolution: {integrity: sha512-bEMORlG0cqdjVyCEuU0cDQbORWX+kYCeo0kV1lbxF5bt4r7SID2l9bqsxJEM0zndaxpOUT7riCyIVEuqq/Ynxg==}
@@ -8349,6 +8379,16 @@ snapshots:
   '@fontsource-variable/geist@5.3.1': {}
 
   '@fontsource/bricolage-grotesque@5.3.2': {}
+
+  '@fontsource/noto-emoji@5.2.11': {}
+
+  '@fontsource/noto-sans-arabic@5.2.10': {}
+
+  '@fontsource/noto-sans-jp@5.2.9': {}
+
+  '@fontsource/noto-sans-kr@5.2.9': {}
+
+  '@fontsource/noto-sans-sc@5.2.9': {}
 
   '@gerrit0/mini-shiki@3.23.0':
     dependencies:

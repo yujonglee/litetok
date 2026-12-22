@@ -4,6 +4,26 @@ import { z } from 'zod';
 const COUNT_TIMEOUT_MS = 25_000;
 
 const countResponse = z.object({ mode: z.literal('exact'), count: z.int().nonnegative() });
+const grokResponse = z.object({
+  token_ids: z.array(
+    z.object({ token_id: z.int().nonnegative(), token_bytes: z.array(z.int().min(0).max(255)).nonempty() }),
+  ),
+});
+
+// Tokens can split a UTF-8 character. Check the bytes before accepting a count for a saved share.
+function grokCount(body: unknown, text: string): ExactCountResult {
+  const result = grokResponse.safeParse(body);
+  if (!result.success) return { status: 'failed' };
+  const bytes = new TextEncoder().encode(text);
+  let offset = 0;
+  for (const token of result.data.token_ids) {
+    for (const byte of token.token_bytes) {
+      if (byte !== bytes[offset++]) return { status: 'failed' };
+    }
+  }
+  if (offset !== bytes.length) return { status: 'failed' };
+  return { status: 'counted', tokens: result.data.token_ids.length };
+}
 
 // The server answers these when it does not know the model or has no exact tokenizer for it.
 const UNSUPPORTED = new Set([404, 422]);
@@ -14,15 +34,22 @@ export async function countExact(
   request: ExactCountRequest,
 ): Promise<ExactCountResult> {
   try {
+    const grok = 'passthrough' in request && request.passthrough === 'grok';
+    const path = grok ? '/v1/passthrough/tokenize-text' : '/count';
+    const body = grok ? { model: request.model, text: request.text } : { ...request, mode: 'exact' };
     const response = await server.fetch(
-      new Request('http://container/count', {
+      new Request(`http://container${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...request, mode: 'exact' }),
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(COUNT_TIMEOUT_MS),
       }),
     );
-    if (response?.ok) return { status: 'counted', tokens: countResponse.parse(await response.json()).count };
+    if (response?.ok) {
+      const data: unknown = await response.json();
+      if (grok) return grokCount(data, request.text);
+      return { status: 'counted', tokens: countResponse.parse(data).count };
+    }
     await response?.body?.cancel();
     if (response && UNSUPPORTED.has(response.status)) return { status: 'unsupported' };
     console.error({ message: 'count failed', status: response?.status });
