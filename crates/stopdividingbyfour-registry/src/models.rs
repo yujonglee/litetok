@@ -595,7 +595,12 @@ impl ModelCatalog {
                 }
             }
         }
-        let single_file = manifest.evidence == "file" && manifest.source.len() == 1;
+        // Identical bytes at different paths still give an unambiguous default.
+        let single_file = manifest.evidence == "file"
+            && manifest.source.iter().skip(1).all(|source| {
+                source.sha256.is_some() && source.sha256 == manifest.source[0].sha256
+            });
+        let mut default_sources = Vec::new();
         let mut entry = CatalogEntry {
             default_sources: Arc::default(),
             name: id.as_str().to_owned(),
@@ -665,7 +670,7 @@ impl ModelCatalog {
                     .as_ref()
                     .is_some_and(|pin| pins.contains(pin))
             {
-                entry.default_sources = pins.clone();
+                default_sources.extend_from_slice(&pins);
             }
             for model in source.checkpoints.into_keys().chain(source.models) {
                 add(&mut self.models, model, pins.clone(), reason)?;
@@ -674,6 +679,7 @@ impl ModelCatalog {
                 add(&mut self.prefixes, prefix, pins.clone(), reason)?;
             }
         }
+        entry.default_sources = default_sources.into();
         for CountApiManifest {
             provider,
             models,

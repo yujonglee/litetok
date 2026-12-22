@@ -390,11 +390,14 @@ sha256 = "{}"
         let catalog = ModelCatalog::read(root).unwrap();
         assert_eq!(catalog.exact("org/mirror").unwrap().as_str(), "example");
         assert_eq!(catalog.exact("org/original"), catalog.exact("org/mirror"));
+        let defaults = &catalog.get("example").unwrap().default_sources;
+        assert_eq!(defaults.len(), 2);
         for (repo, path) in [("org/original", file), ("org/mirror", "tokenizer.json")] {
-            assert!(catalog.checkpoints(repo).iter().any(|pin| matches!(
-                pin, LabelSource::HuggingFace { repo: pinned, file, .. }
-                if pinned == repo && file == path
-            )));
+            let pin = catalog.checkpoints(repo).iter().find(|pin| {
+                matches!(pin, LabelSource::HuggingFace { repo: pinned, file, .. }
+                    if pinned == repo && file == path)
+            });
+            assert!(defaults.contains(pin.unwrap()));
         }
         update(root, &pins, |_| panic!("unexpected fetch")).unwrap();
         assert!(update(root, &["org/original=other".into()], |_| panic!(
