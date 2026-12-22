@@ -337,7 +337,7 @@ fn image_audio_and_sniff_ffi() {
                 img_idx,
                 1024,
                 1024,
-                StopDividingByFourImageDetail::High,
+                StopDividingByFourImageDetail::High as u8,
                 &mut tokens,
             )
         },
@@ -351,11 +351,16 @@ fn image_audio_and_sniff_ffi() {
                 img_idx,
                 0,
                 1024,
-                StopDividingByFourImageDetail::High,
+                StopDividingByFourImageDetail::High as u8,
                 &mut tokens,
             )
         },
         StopDividingByFourStatus::InvalidDimensions
+    );
+
+    assert_eq!(
+        unsafe { stopdividingbyfour_image_count(img_idx, 1024, 1024, 99, &mut tokens) },
+        StopDividingByFourStatus::InvalidDetail
     );
 
     let audio_model = b"gemini-2.5-flash";

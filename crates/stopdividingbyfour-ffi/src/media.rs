@@ -121,6 +121,10 @@ pub unsafe extern "C" fn stopdividingbyfour_image_spec_name(
 
 /// Counts tokens for an image of `(width, height, detail)` using the image spec at `spec_index`.
 ///
+/// `detail` must be one of the [`StopDividingByFourImageDetail`] discriminants
+/// (`0 = Auto`, `1 = Low`, `2 = High`); any other value returns
+/// [`StopDividingByFourStatus::InvalidDetail`].
+///
 /// # Safety
 ///
 /// `out_tokens` must be non-null and writable.
@@ -129,16 +133,22 @@ pub unsafe extern "C" fn stopdividingbyfour_image_count(
     spec_index: usize,
     width: u32,
     height: u32,
-    detail: StopDividingByFourImageDetail,
+    detail: u8,
     out_tokens: *mut usize,
 ) -> StopDividingByFourStatus {
     if out_tokens.is_null() {
         return StopDividingByFourStatus::NullPointer;
     }
+    let detail = match detail {
+        0 => ImageDetail::Auto,
+        1 => ImageDetail::Low,
+        2 => ImageDetail::High,
+        _ => return StopDividingByFourStatus::InvalidDetail,
+    };
     let Some(counter) = ImageCounter::by_index(spec_index) else {
         return StopDividingByFourStatus::UnknownImageSpec;
     };
-    match binding::count_image(counter, width, height, detail.into()) {
+    match binding::count_image(counter, width, height, detail) {
         Ok(tokens) => {
             *out_tokens = tokens;
             StopDividingByFourStatus::Ok

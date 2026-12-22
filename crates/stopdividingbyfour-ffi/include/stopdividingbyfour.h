@@ -84,26 +84,6 @@ typedef int32_t StopDividingByFourStatus;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
-/**
- * Image detail mode for C ABI image token counting.
- */
-enum StopDividingByFourImageDetail
-#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
-  : uint8_t
-#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
- {
-  STOP_DIVIDING_BY_FOUR_IMAGE_DETAIL_AUTO = 0,
-  STOP_DIVIDING_BY_FOUR_IMAGE_DETAIL_LOW = 1,
-  STOP_DIVIDING_BY_FOUR_IMAGE_DETAIL_HIGH = 2,
-};
-#ifndef __cplusplus
-#if __STDC_VERSION__ >= 202311L
-typedef enum StopDividingByFourImageDetail StopDividingByFourImageDetail;
-#else
-typedef uint8_t StopDividingByFourImageDetail;
-#endif // __STDC_VERSION__ >= 202311L
-#endif // __cplusplus
-
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
@@ -207,6 +187,10 @@ StopDividingByFourStatus stopdividingbyfour_image_spec_name(size_t index,
 /**
  * Counts tokens for an image of `(width, height, detail)` using the image spec at `spec_index`.
  *
+ * `detail` must be one of the [`StopDividingByFourImageDetail`] discriminants
+ * (`0 = Auto`, `1 = Low`, `2 = High`); any other value returns
+ * [`StopDividingByFourStatus::InvalidDetail`].
+ *
  * # Safety
  *
  * `out_tokens` must be non-null and writable.
@@ -214,7 +198,7 @@ StopDividingByFourStatus stopdividingbyfour_image_spec_name(size_t index,
 StopDividingByFourStatus stopdividingbyfour_image_count(size_t spec_index,
                                                         uint32_t width,
                                                         uint32_t height,
-                                                        StopDividingByFourImageDetail detail,
+                                                        uint8_t detail,
                                                         size_t *out_tokens);
 
 /**
