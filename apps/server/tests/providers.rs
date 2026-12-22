@@ -295,23 +295,26 @@ async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured
     let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
     let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
     let base_url = format!("http://{addr}");
-    let configured = router(Arc::new(App::new(
-        catalog,
-        cache,
-        32,
-        2 * 1024 * 1024,
-        Duration::from_secs(30),
-        Some(UpstreamConfig {
-            base_url: base_url.clone(),
-            api_key: "test-openai-key".into(),
-            anthropic_version: None,
-        }),
-        Some(UpstreamConfig {
-            base_url,
-            api_key: "test-anthropic-key".into(),
-            anthropic_version: Some("2023-06-01".into()),
-        }),
-    )));
+    let configured = router(Arc::new(
+        App::new(
+            catalog,
+            cache,
+            32,
+            2 * 1024 * 1024,
+            Duration::from_secs(30),
+            Some(UpstreamConfig {
+                base_url: base_url.clone(),
+                api_key: "test-openai-key".into(),
+                anthropic_version: None,
+            }),
+            Some(UpstreamConfig {
+                base_url,
+                api_key: "test-anthropic-key".into(),
+                anthropic_version: Some("2023-06-01".into()),
+            }),
+        )
+        .unwrap(),
+    ));
 
     let (status, headers, body) = post_json(
         &configured,

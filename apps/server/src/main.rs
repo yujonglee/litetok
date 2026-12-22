@@ -46,7 +46,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config.body_timeout,
         config.openai_upstream,
         config.anthropic_upstream,
-    );
+    )?;
     let state = Arc::new(app.with_count_api_fallback(config.count_api_fallback));
     let listener = TcpListener::bind(&config.bind_addr).await?;
     eprintln!("Listening on {}", listener.local_addr()?);

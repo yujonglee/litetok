@@ -154,6 +154,8 @@ impl Model {
         Ok(RequestEstimate {
             tokens,
             calibrated: self.custom_framing().is_none()
+                && self.id() == model.estimator.id.as_str()
+                && model.framing == model.trained_framing
                 && model.is_measured()
                 && shape.is_single_user_text(),
         })

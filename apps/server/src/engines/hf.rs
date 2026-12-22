@@ -1,14 +1,22 @@
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    path::PathBuf,
+    sync::{Arc, OnceLock},
+    time::{Duration, Instant},
+};
 
 use crate::error::ApiError;
+use backon::{BackoffBuilder, ExponentialBackoff, ExponentialBuilder};
 use moka::future::Cache;
 use stopdividingbyfour::Countable;
-use stopdividingbyfour_registry::{sources::repository, LabelSource, ModelCatalog, ModelRegistry};
+use stopdividingbyfour_registry::{
+    sources::{repository, tokenizer_json},
+    LabelSource, ModelCatalog, ModelRegistry,
+};
 use stopdividingbyfour_tokenizers::{
     fetch_from_mirrors,
     hf::{self, Error, Tokenizer},
     hub::HuggingFace,
-    resolver::{Local, ResolvedModel},
+    resolver::ResolvedModel,
 };
 use tokio::{sync::Semaphore, task::spawn_blocking};
 
@@ -48,8 +56,7 @@ impl<'a> HfPin<'a> {
         let LabelSource::HuggingFace { file, sha256, .. } = sources.first()? else {
             return None;
         };
-        // Mistral's tekken.json uses a different schema from Hugging Face tokenizer.json.
-        if !file.ends_with(".json") || file.rsplit('/').next() == Some("tekken.json") {
+        if !tokenizer_json(file) {
             return None;
         }
         let urls = sources
@@ -76,14 +83,107 @@ enum Loaded {
         tokenizer: Tokenizer,
         file_bytes: u32,
     },
-    Discovered(Arc<ResolvedModel>),
+    Discovered(Arc<Discovery>),
 }
 
 impl Loaded {
     fn weight(&self) -> u32 {
         match self {
             Self::Pinned { file_bytes, .. } => *file_bytes,
-            Self::Discovered(model) => model.file_bytes,
+            Self::Discovered(discovery) => discovery.initial.file_bytes,
+        }
+    }
+}
+
+/// Exact counts can continue using the checkpoint during a metadata retry.
+struct Discovery {
+    initial: Arc<ResolvedModel>,
+    verified: OnceLock<Arc<ResolvedModel>>,
+    retry: Option<Arc<tokio::sync::Mutex<VerificationRetry>>>,
+}
+
+/// Schedule retries across estimate requests without sleeping in the request path.
+struct VerificationRetry {
+    next: Instant,
+    delays: ExponentialBackoff,
+}
+
+impl VerificationRetry {
+    fn new(now: Instant) -> Self {
+        let mut delays = ExponentialBuilder::default()
+            .with_min_delay(Duration::from_secs(5))
+            // Backon adds up to one base delay of jitter after applying the cap.
+            .with_max_delay(Duration::from_secs(30))
+            .with_jitter()
+            .without_max_times()
+            .build();
+        let next = now + delays.next().expect("unbounded backoff");
+        Self { next, delays }
+    }
+
+    fn failed(&mut self, now: Instant) {
+        self.next = now + self.delays.next().expect("unbounded backoff");
+    }
+}
+
+impl Discovery {
+    async fn resolve(
+        self: &Arc<Self>,
+        catalog: &Arc<ModelCatalog>,
+        loads: &Arc<Semaphore>,
+        mode: super::Mode,
+    ) -> Result<Arc<ResolvedModel>, ApiError> {
+        if let Some(model) = self.verified.get() {
+            return Ok(model.clone());
+        }
+        let (super::Mode::Estimate, Some(retry)) = (mode, &self.retry) else {
+            return Ok(self.initial.clone());
+        };
+        // Coalesce retries for the same revision without blocking other repositories.
+        let mut retry = retry.clone().lock_owned().await;
+        if let Some(model) = self.verified.get() {
+            return Ok(model.clone());
+        }
+        if Instant::now() < retry.next {
+            return Err(ApiError::Unavailable);
+        }
+        let permit = loads
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(|_| ApiError::Internal)?;
+        let catalog = catalog.clone();
+        let discovery = self.clone();
+        // Finish updating the shared state even if the requesting client disconnects.
+        spawn_blocking(move || {
+            let _permit = permit;
+            let mut model = (*discovery.initial).clone();
+            if HuggingFace(&catalog)
+                .retry_verification(&mut model)
+                .is_err()
+            {
+                retry.failed(Instant::now());
+                return Err(ApiError::Unavailable);
+            }
+            Ok(discovery.verified.get_or_init(|| Arc::new(model)).clone())
+        })
+        .await
+        .map_err(|_| ApiError::Unavailable)?
+    }
+}
+
+struct DiscoveryExpiry;
+
+impl moka::Expiry<String, Loaded> for DiscoveryExpiry {
+    fn expire_after_create(
+        &self,
+        _: &String,
+        value: &Loaded,
+        _: std::time::Instant,
+    ) -> Option<Duration> {
+        match value {
+            Loaded::Pinned { .. } => None,
+            Loaded::Discovered(_) => Some(Duration::from_secs(3600)),
         }
     }
 }
@@ -102,6 +202,7 @@ impl HfCache {
             .max_capacity(capacity)
             .weigher(|_: &String, value: &Loaded| value.weight())
             .time_to_idle(idle)
+            .expire_after(DiscoveryExpiry)
             .build();
         Self {
             directory,
@@ -143,16 +244,13 @@ impl HfCache {
             })
     }
 
-    /// Local aliases, provider rules and pinned checkpoints take precedence. Only
-    /// public Hub lookups consume a download permit and run on a blocking thread.
+    /// Only a local miss consumes a discovery permit.
     pub(super) async fn resolve(
         &self,
         catalog: &Arc<ModelCatalog>,
         id: &str,
+        mode: super::Mode,
     ) -> Result<Arc<ResolvedModel>, ApiError> {
-        if let Some(model) = Local(catalog).lookup(id).map_err(|_| ApiError::Internal)? {
-            return Ok(Arc::new(model));
-        }
         if !repository(id) {
             return Err(ApiError::Unknown);
         }
@@ -173,7 +271,16 @@ impl HfCache {
                         .lookup(&repo)
                         .map_err(|_| ApiError::Unavailable)?
                         .ok_or(ApiError::Unknown)?;
-                    Ok::<_, ApiError>(Loaded::Discovered(Arc::new(model)))
+                    let retry = model.verification_pending().then(|| {
+                        Arc::new(tokio::sync::Mutex::new(VerificationRetry::new(
+                            Instant::now(),
+                        )))
+                    });
+                    Ok::<_, ApiError>(Loaded::Discovered(Arc::new(Discovery {
+                        initial: Arc::new(model),
+                        verified: OnceLock::new(),
+                        retry,
+                    })))
                 })
                 .await
                 .map_err(|_| ApiError::Unavailable)?
@@ -181,7 +288,7 @@ impl HfCache {
             .await
             .map_err(|error| (*error).clone())?;
         match loaded {
-            Loaded::Discovered(model) => Ok(model),
+            Loaded::Discovered(discovery) => discovery.resolve(catalog, &self.loads, mode).await,
             Loaded::Pinned { .. } => unreachable!("repository keys contain a slash"),
         }
     }
@@ -195,6 +302,23 @@ impl HfCache {
         loop {
             tokio::time::sleep(Duration::from_secs(60)).await;
             self.entries.run_pending_tasks().await;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verification_retries_back_off_from_each_failure_and_stay_bounded() {
+        let mut now = Instant::now();
+        let mut retry = VerificationRetry::new(now);
+        for base in [5, 10, 20, 30, 30, 30] {
+            let delay = retry.next.duration_since(now);
+            assert!((Duration::from_secs(base)..=Duration::from_secs(2 * base)).contains(&delay));
+            now = retry.next + Duration::from_secs(2);
+            retry.failed(now);
         }
     }
 }

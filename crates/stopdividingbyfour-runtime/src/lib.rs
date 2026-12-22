@@ -20,8 +20,8 @@ pub use stopdividingbyfour_core::{
 pub use stopdividingbyfour_core::{EstimateError, JointEstimate, SingleUserEstimator};
 pub use stopdividingbyfour_registry::{
     Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Framing, Image,
-    ImageFormula, ImageSpecId, Modality, ModelId, ModelRegistry, ModelResolver, PatchLimits,
-    SmallSide, Text, TokenizerFamily, TokenizerId, ToolFraming,
+    ImageFormula, ImageSpecId, Modality, ModelId, ModelRegistry, ModelResolver, ModelSpec,
+    PatchLimits, SmallSide, Text, TokenizerFamily, TokenizerId, ToolFraming,
 };
 
 // Compatibility for callers of the original low-level estimator API.
@@ -58,7 +58,7 @@ pub use countable::{
 pub use custom::{CustomModel, CustomModelError};
 pub use error::{Error, Result};
 pub use media::{AudioCounter, ImageCounter};
-pub use model_handle::{Model, TokenBreakdown};
+pub use model_handle::{Model, ResolveError, TokenBreakdown};
 #[cfg(feature = "estimate")]
 pub use request::{
     request_estimator, request_estimators, request_model, request_models, RequestEstimate,

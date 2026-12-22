@@ -16,7 +16,7 @@
         "{projectRoot}/build-wasm.js",
         "{projectRoot}/package.json"
       ],
-      "outputs": ["{projectRoot}/stopdividingbyfour.wasm", "{projectRoot}/wasm-bytes.js"]
+      "outputs": ["{projectRoot}/stopdividingbyfour.wasm", "{projectRoot}/wasm-bytes.js", "{projectRoot}/estimator-catalog.toml"]
     },
     "build:node": {
       "cache": false,

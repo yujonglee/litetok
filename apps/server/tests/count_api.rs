@@ -97,7 +97,8 @@ async fn start(fallback: bool, status: StatusCode, reply: Value) -> Server {
         Duration::from_secs(30),
         Some(config("openai-key")),
         Some(config("anthropic-key")),
-    );
+    )
+    .unwrap();
     Server {
         app: router(Arc::new(app.with_count_api_fallback(fallback))),
         requests,

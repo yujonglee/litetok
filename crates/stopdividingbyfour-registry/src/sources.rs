@@ -14,6 +14,12 @@ use crate::{
 
 pub const LOCK: &str = "sources.lock.toml";
 
+/// Files eligible for the Hub JSON tokenizer parser, including renamed files.
+/// Mistral's tekken.json uses a different format.
+pub fn tokenizer_json(file: &str) -> bool {
+    file.ends_with(".json") && file.rsplit('/').next() != Some("tekken.json")
+}
+
 pub fn repository(id: &str) -> bool {
     id.len() <= 193
         && id.split('/').count() == 2
@@ -94,6 +100,9 @@ pub struct SourceLock {
     pub artifact: Vec<Artifact>,
     #[serde(default)]
     pub probes: Probes,
+    /// Full-corpus count digests by tokenizer file SHA-256 or training encoding.
+    #[serde(default)]
+    pub raw_counts: BTreeMap<String, String>,
 }
 
 impl SourceLock {
@@ -132,6 +141,13 @@ impl SourceLock {
                     return Err(invalid("invalid or duplicate checkpoint in lock"));
                 }
             }
+        }
+        if self
+            .raw_counts
+            .iter()
+            .any(|(id, value)| TokenizerId::new(id).is_none() || !hex(value, 64))
+        {
+            return Err(invalid("invalid raw count evidence"));
         }
         if self.probes.counts.iter().any(|(id, counts)| {
             TokenizerId::new(id).is_none()

@@ -2,7 +2,7 @@
 use crate::{hf, hub::HuggingFace, Error};
 use stopdividingbyfour_registry::{
     sources::MatchReason, CountApi, EstimatorPolicy, Framing, LabelSource, ModelCatalog, ModelId,
-    ModelRegistry, TokenizerFamily,
+    ModelRegistry, ModelSpec, Scope, TokenizerFamily,
 };
 
 /// Query pinned and provider sources first, then public Hub repositories.
@@ -14,6 +14,9 @@ pub fn resolver(catalog: &ModelCatalog) -> impl ModelRegistry<ResolvedModel, Err
 /// Common result for local registries, caller-supplied layers and Hub lookups.
 #[derive(Clone)]
 pub struct ResolvedModel {
+    pub spec: ModelSpec,
+    /// The file is usable, but its metadata needs revalidation before estimating.
+    pub(crate) pending: Option<crate::hub::Pending>,
     pub tokenizer: String,
     pub family: TokenizerFamily,
     pub estimator: Option<EstimatorPolicy>,
@@ -26,13 +29,72 @@ pub struct ResolvedModel {
     pub file_bytes: u32,
 }
 
+impl ResolvedModel {
+    /// A transient config failure still permits exact counts from the parsed file.
+    pub fn verification_pending(&self) -> bool {
+        self.pending.is_some()
+    }
+}
+
 pub struct Local<'a>(pub &'a ModelCatalog);
+
+impl Local<'_> {
+    /// A raw alias has only the selected tokenizer's own capabilities. Request
+    /// overrides keep the chosen base's estimator but never inherit its API.
+    pub fn bind(&self, spec: ModelSpec) -> Option<ResolvedModel> {
+        let (entry, sources) = if let Some(name) = spec.tokenizer() {
+            let entry = self.0.get(name)?;
+            if entry
+                .estimator
+                .as_ref()
+                .is_some_and(|p| p.scope != Scope::RawText)
+            {
+                return None;
+            }
+            let sources = if spec.allows_exact() {
+                entry.default_sources.to_vec()
+            } else {
+                Vec::new()
+            };
+            (entry, sources)
+        } else {
+            let base = self.0.resolve_text(ModelId::new(spec.base()?)?)?;
+            if base.tokenizer.estimator.as_ref()?.scope != Scope::SingleUserRequest {
+                return None;
+            }
+            (base.tokenizer, Vec::new())
+        };
+        let estimator = entry
+            .estimator
+            .clone()
+            .filter(|p| spec.accepts_estimator(&p.id));
+        let spec = spec.with_assignment(
+            estimator
+                .as_ref()
+                .and_then(|p| stopdividingbyfour_registry::EstimatorId::new(&p.id)),
+        );
+        Some(ResolvedModel {
+            framing: spec.framing(),
+            spec,
+            tokenizer: entry.id().to_string(),
+            family: entry.family(),
+            estimator,
+            reason: MatchReason::Explicit,
+            sources,
+            api: None,
+            loaded: None,
+            pending: None,
+            file_bytes: 0,
+        })
+    }
+}
 
 impl ModelRegistry<ResolvedModel, Error> for Local<'_> {
     fn lookup(&self, id: &str) -> Result<Option<ResolvedModel>, Error> {
         Ok(ModelId::new(id)
             .and_then(|model| self.0.resolve_text(model))
             .map(|resolved| ResolvedModel {
+                spec: resolved.spec(id),
                 tokenizer: resolved.tokenizer.id().to_string(),
                 family: resolved.tokenizer.family(),
                 estimator: resolved.tokenizer.estimator.clone(),
@@ -41,6 +103,7 @@ impl ModelRegistry<ResolvedModel, Error> for Local<'_> {
                 framing: resolved.framing,
                 api: resolved.api,
                 loaded: None,
+                pending: None,
                 file_bytes: 0,
             }))
     }

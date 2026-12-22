@@ -32,7 +32,7 @@ function computeLiveEstimate(text: string, model: string) {
   const nonEmpty = text.trim().length > 0;
 
   const tokenizer = tokenizerForModel(model);
-  const tokens = nonEmpty && tokenizer ? estimateTokens(tokenizer, text) : 0;
+  const tokens = nonEmpty && tokenizer ? estimateTokens(model, tokenizer, text) : 0;
   const framed = tokenizer !== undefined && includesMessageFraming(tokenizer);
   const sample = findSample(text);
   const exact = tokenizer === undefined ? undefined : sample?.exact[tokenizer];

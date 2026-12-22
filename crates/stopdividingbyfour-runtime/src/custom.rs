@@ -54,7 +54,7 @@ pub enum CustomModelError {
 
 impl CustomModel {
     /// The largest value of each field of [`framing`](Self::framing).
-    pub const MAX_FRAMING: usize = 65_535;
+    pub const MAX_FRAMING: usize = Framing::MAX_FIELD;
 
     /// Defines the model `id`, which counts text and images as `base` does. `base` is one of
     /// [`request_models`](crate::request_models). To correct a built-in model, pass its ID twice.
@@ -84,6 +84,15 @@ impl CustomModel {
         })
     }
 
+    /// Resolve the base once and keep this definition's framing override.
+    pub fn spec(&self) -> crate::Result<crate::ModelSpec> {
+        crate::BundledCatalog::spec(self.base.id.as_str())
+            .and_then(|spec| spec.with_framing(self.framing))
+            .ok_or_else(|| crate::Error::UnknownModel {
+                name: self.id.clone(),
+            })
+    }
+
     /// The model ID.
     pub fn id(&self) -> &str {
         &self.id
@@ -96,38 +105,7 @@ impl CustomModel {
 
     /// Checks that no framing value is above [`MAX_FRAMING`](Self::MAX_FRAMING).
     pub fn validate(&self) -> Result<(), CustomModelError> {
-        let Framing {
-            per_message,
-            per_name,
-            reply,
-            system,
-            tools,
-        } = self.framing;
-        let crate::ToolFraming {
-            present,
-            present_serial,
-            choice_any,
-            choice_tool,
-            single_call,
-            parallel_turn,
-            parallel_call,
-            per_input,
-        } = tools;
-        let values = [
-            per_message,
-            per_name,
-            reply,
-            system,
-            present,
-            present_serial,
-            choice_any,
-            choice_tool,
-            single_call,
-            parallel_turn,
-            parallel_call,
-            per_input,
-        ];
-        if values.into_iter().any(|value| value > Self::MAX_FRAMING) {
+        if !self.framing.is_valid() {
             return Err(CustomModelError::FramingTooLarge {
                 id: self.id.clone(),
             });

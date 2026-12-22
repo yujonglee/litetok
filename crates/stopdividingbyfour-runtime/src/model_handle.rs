@@ -8,7 +8,7 @@ use stopdividingbyfour_core::ImageDetail;
 #[cfg(feature = "estimate")]
 use stopdividingbyfour_core::SingleUserEstimator;
 use stopdividingbyfour_core::{AudioInput, ImageInput};
-use stopdividingbyfour_registry::{Modality, ModelId, ModelResolver, Text};
+use stopdividingbyfour_registry::{Modality, ModelId, ModelSpec};
 
 #[cfg(any(feature = "estimate", feature = "exact"))]
 use crate::Countable;
@@ -43,6 +43,8 @@ impl TokenBreakdown {
 pub struct Model {
     id: String,
     text: Option<TextTokenizer>,
+    #[cfg(feature = "exact")]
+    exact_only: Option<crate::exact::Encoding>,
     image: Option<ImageCounter>,
     audio: Option<AudioCounter>,
     #[cfg(feature = "estimate")]
@@ -51,83 +53,157 @@ pub struct Model {
     custom_framing: Option<Framing>,
 }
 
-impl Model {
-    /// Resolves a provider or checkpoint model ID across every modality in [`BundledCatalog`].
-    ///
-    /// Returns [`Error::UnknownModel`] only when no modality recognizes `model`.
-    pub fn from_id(model: &str) -> Result<Self> {
-        let Some(model_id) = ModelId::new(model) else {
-            return Err(Error::UnknownModel {
-                name: model.to_string(),
-            });
-        };
+/// Keeps store failures distinct from unsupported or unknown models.
+#[derive(Debug, thiserror::Error)]
+pub enum ResolveError<E> {
+    /// A lookup layer failed. No fallback was attempted.
+    #[error("registry lookup failed: {0}")]
+    Lookup(E),
+    /// The requested model or one of its counters is unavailable.
+    #[error(transparent)]
+    Bind(#[from] Error),
+}
 
-        let text_known = ModelResolver::<Text>::resolve(&BundledCatalog, model_id).is_some();
-        let text = TextTokenizer::from_model(model).ok();
-        let image = ImageCounter::from_model(model).ok();
-        let audio = AudioCounter::from_model(model).ok();
-        #[cfg(feature = "estimate")]
-        let request = request_model(model);
-        #[cfg(not(feature = "estimate"))]
-        let request_known = false;
-        #[cfg(feature = "estimate")]
-        let request_known = request.is_some();
-
-        if !text_known && image.is_none() && audio.is_none() && !request_known {
-            return Err(Error::UnknownModel {
-                name: model.to_string(),
-            });
+impl From<ResolveError<core::convert::Infallible>> for Error {
+    fn from(error: ResolveError<core::convert::Infallible>) -> Self {
+        match error {
+            ResolveError::Lookup(never) => match never {},
+            ResolveError::Bind(error) => error,
         }
+    }
+}
 
-        Ok(Self {
-            id: model.to_string(),
-            text,
-            image,
-            audio,
-            #[cfg(feature = "estimate")]
-            request,
-            #[cfg(feature = "estimate")]
-            custom_framing: None,
-        })
+impl Model {
+    /// Resolve across all modalities in the offline catalog.
+    pub fn from_id(model: &str) -> Result<Self> {
+        Ok(Self::from_registry(model, &BundledCatalog)?)
     }
 
-    /// Resolve a model using caller-supplied layers. A registry can return any
-    /// compiled model under a private deployment ID.
+    /// Resolve a custom model, delegating only misses.
     ///
     /// ```
-    /// use stopdividingbyfour_runtime::{BundledCatalog, Model, ModelRegistry};
-    /// let aliases = |id: &str| match id {
-    ///     "internal/chat" => BundledCatalog.lookup("gpt-4o"),
-    ///     _ => Ok(None),
+    /// use stopdividingbyfour_runtime::{BundledCatalog, Model, ModelRegistry, ModelSpec};
+    /// let private = |id: &str| -> std::io::Result<Option<ModelSpec>> {
+    ///     Ok(if id == "internal/chat" { ModelSpec::text("cl100k_base") } else { None })
     /// };
-    /// let registry = aliases.or(BundledCatalog);
+    /// let registry = private.or(BundledCatalog.map_err(|never| match never {}));
     /// let model = Model::from_registry("internal/chat", &registry)?;
     /// assert_eq!(model.id(), "internal/chat");
-    /// # Ok::<(), stopdividingbyfour_runtime::Error>(())
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
-    pub fn from_registry(
+    pub fn from_registry<E>(
         id: &str,
-        registry: &impl crate::ModelRegistry<Self, Error>,
-    ) -> Result<Self> {
+        registry: &(impl crate::ModelRegistry<ModelSpec, E> + ?Sized),
+    ) -> Result<Self, ResolveError<E>> {
         let unknown = || Error::UnknownModel {
             name: id.to_string(),
         };
         ModelId::new(id).ok_or_else(unknown)?;
-        let mut model = registry.lookup(id)?.ok_or_else(unknown)?;
-        if model.id != id {
-            model.id = id.to_string();
-        }
-        Ok(model)
+        let spec = registry
+            .lookup(id)
+            .map_err(ResolveError::Lookup)?
+            .ok_or_else(unknown)?;
+        Ok(Self::from_spec(id, &spec)?)
     }
 
-    /// A handle for a custom model. It counts text, images and audio as the base model does.
+    /// Bind an already resolved description without consulting any fallback.
+    pub fn from_spec(id: &str, spec: &ModelSpec) -> Result<Self> {
+        let unknown = || Error::UnknownModel {
+            name: id.to_string(),
+        };
+        ModelId::new(id).ok_or_else(unknown)?;
+        let text: Result<Option<TextTokenizer>> = spec
+            .tokenizer()
+            .map(|name| {
+                let tokenizer = TextTokenizer::from_name(name)?;
+                #[cfg(feature = "estimate")]
+                if !spec.accepts_estimator(tokenizer.estimator().as_str()) {
+                    return Err(Error::UnsupportedTokenizer {
+                        model: id.to_string(),
+                        tokenizer: name.to_string(),
+                    });
+                }
+                Ok(tokenizer)
+            })
+            .transpose();
+        #[cfg(feature = "exact")]
+        let exact_only = crate::model::ENCODERS
+            .iter()
+            .find(|(name, _)| {
+                text.is_err() && spec.allows_exact() && spec.tokenizer() == Some(*name)
+            })
+            .map(|(_, encoding)| *encoding);
+        #[cfg(feature = "exact")]
+        let text = if exact_only.is_some() { None } else { text? };
+        #[cfg(not(feature = "exact"))]
+        let text = text?;
+        #[cfg(feature = "exact")]
+        let text = text.map(|mut tokenizer| {
+            if !spec.allows_exact() {
+                tokenizer.exact = None;
+            }
+            tokenizer
+        });
+        #[cfg(feature = "estimate")]
+        let request = spec
+            .base()
+            .map(|base| {
+                let request = request_model(base).ok_or_else(unknown)?;
+                let tokenizer =
+                    crate::ModelResolver::<crate::Text>::resolve(&BundledCatalog, request.id)
+                        .ok_or_else(unknown)?;
+                if !spec.accepts_estimator(tokenizer.as_str()) {
+                    return Err(Error::UnsupportedTokenizer {
+                        model: id.to_string(),
+                        tokenizer: tokenizer.to_string(),
+                    });
+                }
+                Ok(request)
+            })
+            .transpose()?;
+        #[cfg(not(feature = "estimate"))]
+        if spec.base().is_some() {
+            return Err(unknown());
+        }
+        if spec.tokenizer().is_none()
+            && spec.base().is_none()
+            && spec.image().is_none()
+            && spec.audio().is_none()
+        {
+            return Err(unknown());
+        }
+        Ok(Self {
+            id: id.to_string(),
+            text,
+            #[cfg(feature = "exact")]
+            exact_only,
+            image: spec.image().map(ImageCounter::from_name).transpose()?,
+            audio: spec.audio().map(AudioCounter::from_name).transpose()?,
+            #[cfg(feature = "estimate")]
+            request,
+            #[cfg(feature = "estimate")]
+            custom_framing: spec.framing(),
+        })
+    }
+
+    /// A handle for a custom model. It inherits the base's explicitly assigned media.
     #[cfg(feature = "estimate")]
     pub fn from_custom(model: &CustomModel) -> Result<Self> {
-        Ok(Self {
-            id: model.id().to_string(),
-            custom_framing: Some(model.framing),
-            ..Self::from_id(model.base().id.as_str())?
-        })
+        Self::from_spec(model.id(), &model.spec()?)
+    }
+
+    /// Estimate one message using this handle's effective request framing.
+    #[cfg(feature = "estimate")]
+    pub fn estimate_single_user(&self, text: &[u8]) -> crate::binding::Result<usize> {
+        let request = self
+            .request
+            .ok_or_else(|| crate::binding::Error::UnknownModel(self.id.clone()))?;
+        let tokens = request.estimator.try_estimate_bytes(text)?;
+        Ok(request.reframe_as(
+            self.custom_framing().unwrap_or(request.framing),
+            tokens,
+            &crate::FramedItems::default(),
+        ))
     }
 
     #[cfg(feature = "estimate")]
@@ -179,7 +255,13 @@ impl Model {
     #[inline]
     pub fn supports(&self, modality: Modality) -> bool {
         match modality {
-            Modality::Text => self.text.is_some(),
+            Modality::Text => {
+                #[cfg(feature = "exact")]
+                if self.exact_only.is_some() {
+                    return true;
+                }
+                self.text.is_some()
+            }
             Modality::Image => self.image.is_some(),
             Modality::Audio => self.audio.is_some(),
         }
@@ -260,6 +342,11 @@ impl Model {
 
         input.texts(&mut |text| {
             if err.is_some() {
+                return;
+            }
+            if let Some(encoding) = self.exact_only {
+                use crate::exact::ExactEncoder;
+                breakdown.text += encoding.encode(text).len();
                 return;
             }
             match self.text {

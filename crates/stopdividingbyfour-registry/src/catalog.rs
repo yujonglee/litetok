@@ -189,12 +189,34 @@ impl Registry {
             path: dir.to_owned(),
             source,
         };
-        let mut entries = Vec::new();
+        let mut manifests = Vec::new();
         for item in fs::read_dir(dir).map_err(io)? {
             let entry_dir = item.map_err(io)?.path();
             if !entry_dir.is_dir() {
                 continue;
             }
+            let path = entry_dir.join(MANIFEST);
+            let text = fs::read_to_string(&path).map_err(|source| Error::Io {
+                path: path.clone(),
+                source,
+            })?;
+            manifests.push((entry_dir, text));
+        }
+        Self::parse(manifests)
+    }
+
+    /// Validate the training pins embedded by the runtime without reading its build directory.
+    pub fn from_manifests(manifests: &[(&str, &str)]) -> Result<Self> {
+        Self::parse(
+            manifests
+                .iter()
+                .map(|(id, text)| (PathBuf::from(id), *text)),
+        )
+    }
+
+    fn parse(manifests: impl IntoIterator<Item = (PathBuf, impl AsRef<str>)>) -> Result<Self> {
+        let mut entries = Vec::new();
+        for (entry_dir, text) in manifests {
             let path = entry_dir.join(MANIFEST);
             let id = entry_dir
                 .file_name()
@@ -203,14 +225,11 @@ impl Registry {
                 .ok_or_else(|| Error::InvalidId {
                     path: entry_dir.clone(),
                 })?;
-            let text = fs::read_to_string(&path).map_err(|source| Error::Io {
-                path: path.clone(),
-                source,
-            })?;
-            let manifest: Manifest = toml::from_str(&text).map_err(|source| Error::Toml {
-                path: path.clone(),
-                source,
-            })?;
+            let manifest: Manifest =
+                toml::from_str(text.as_ref()).map_err(|source| Error::Toml {
+                    path: path.clone(),
+                    source,
+                })?;
             // The original specialized backend accepted byte-aligned BPE tokenizers only.
             let invalid = |reason| Error::Manifest {
                 path: path.clone(),

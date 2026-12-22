@@ -25,6 +25,7 @@ stopdividingbyfour-registry = { path = "crates/stopdividingbyfour-registry", ver
 
 axum = "0.8"
 axum-extra = { version = "0.10", features = ["typed-header"] }
+backon = { version = "1.7", default-features = false, features = ["std"] }
 base64 = "0.22"
 cbindgen = "0.29"
 cpu-time = "1"

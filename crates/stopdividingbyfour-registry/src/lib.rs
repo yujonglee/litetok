@@ -16,6 +16,8 @@ mod family;
 mod framing;
 mod id;
 mod media;
+mod spec;
+pub use spec::ModelSpec;
 #[cfg(feature = "catalog")]
 mod models;
 #[cfg(feature = "catalog")]

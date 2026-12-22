@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { estimateSingleUser, TextTokenizer } from 'stopdividingbyfour/wasm';
+import { estimateWith } from './estimate-with.ts';
+import { shareInputFrom } from './shares.ts';
 import { readEstimatorCatalog } from '../../plugins/vite/estimator-models.ts';
 import { DEFAULT_MODEL, groupModels, resolveModel } from './model-catalog.ts';
 
@@ -13,13 +16,16 @@ test('models resolve to the tokenizer family with a shipped estimator', () => {
     'ft:gpt-4o:acme': 'o200k_base',
     'ft:gpt-4:acme': 'cl100k_base',
     'meta-llama/Llama-3.1-8B-Instruct': 'llama3',
-    'meta-llama/Llama-3.3-70B-Instruct': 'llama3',
+    'meta-llama/Llama-3.3-70B-Instruct': 'llama3.3',
     'claude-opus-5': 'claude-4.7-5.x',
   };
   for (const [model, tokenizer] of Object.entries(expected)) {
     assert.equal(resolveModel(catalog, model), tokenizer, model);
   }
-  assert.deepEqual(catalog.estimators['claude-4.7-5.x'], { kind: 'single-user', model: 'claude-sonnet-5-5' });
+  assert.deepEqual(
+    { ...catalog.estimators['claude-4.7-5.x'] },
+    { id: 'claude-4.7-5.x', kind: 'single-user', model: 'claude-sonnet-5-5' },
+  );
 });
 
 test('models without a shipped estimator do not resolve', () => {
@@ -36,4 +42,22 @@ test('groups list every model once', () => {
     ['OpenAI', 'Anthropic', 'Open models'],
   );
   assert.deepEqual(groups.flatMap((group) => group.models).toSorted(), Object.keys(catalog.models).toSorted());
+});
+
+test('shares preserve the checkpoint tokenizer while reusing the measured estimator', () => {
+  const model = 'meta-llama/Llama-3.3-70B-Instruct';
+  const share = shareInputFrom({ model, text: 'hello' }, (name) => resolveModel(catalog, name));
+  assert.equal(share?.tokenizer, 'llama3.3');
+  assert.equal(catalog.estimators['llama3.3']?.id, 'llama3');
+});
+
+test('all model estimates use the selected WASM tokenizer or provider framing', () => {
+  const text = 'Hello, world!';
+  for (const [model, tokenizer] of Object.entries(catalog.models)) {
+    const expected =
+      catalog.estimators[tokenizer]?.kind === 'single-user'
+        ? estimateSingleUser(model, text)
+        : TextTokenizer.fromModel(model).countEstimate(text);
+    assert.equal(estimateWith(catalog, model, tokenizer, text), expected, model);
+  }
 });

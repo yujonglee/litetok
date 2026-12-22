@@ -13,10 +13,9 @@ const { href } = Astro.props;
   href={href}
   class={cn(
     buttonVariants({ variant: 'default' }),
-    'h-7 shrink-0 gap-1.5 rounded-full px-3 text-xs sm:h-10 sm:gap-2 sm:px-3.5 sm:text-sm md:px-4',
+    'h-7 w-full gap-1.5 rounded-full px-0 text-xs sm:h-10 sm:gap-2 sm:text-sm',
   )}
 >
   <SquarePen aria-hidden="true" className="size-3.5 shrink-0 sm:size-4" />
-  <span class="md:hidden">Notebook</span>
-  <span class="max-md:hidden">Open notebook</span>
+  <span class="max-[480px]:sr-only">Notebook</span>
 </a>

@@ -1,5 +1,5 @@
 import { estimateSingleUser, TextTokenizer, tokenizers } from 'stopdividingbyfour/wasm';
-import { estimateTokens, MEASURED_MODELS } from './model-estimates';
+import { estimateTokens, MEASURED_MODELS, tokenizerForModel } from './model-estimates';
 import type { Share } from './shares';
 
 export interface TokenizerEstimate {
@@ -51,10 +51,11 @@ export function estimateShare(share: Pick<Share, 'text' | 'model' | 'tokenizer'>
     };
   });
 
-  const tokens = estimateTokens(share.tokenizer, share.text);
+  const tokenizer = tokenizerForModel(share.model) ?? share.tokenizer;
+  const tokens = estimateTokens(share.model, tokenizer, share.text);
   const primary: PrimaryEstimate = {
     name: share.model,
-    tokenizer: share.tokenizer,
+    tokenizer,
     tokens,
     charsPerToken: tokens > 0 ? chars / tokens : 0,
   };

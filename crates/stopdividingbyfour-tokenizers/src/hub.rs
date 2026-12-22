@@ -5,20 +5,44 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use stopdividingbyfour_registry::{
     sources::{repository, MatchReason},
-    LabelSource, ModelCatalog, ModelRegistry,
+    LabelSource, ModelCatalog, ModelRegistry, ModelSpec,
 };
+use ureq::{http::HeaderValue, typestate::WithoutBody, RequestBuilder};
 
 use crate::{hf, resolver::ResolvedModel, Error};
 
 const METADATA_LIMIT: u64 = 4 << 20;
 const TOKENIZER_LIMIT: u64 = 64 << 20;
 
+pub(crate) fn get(url: &str) -> Result<RequestBuilder<WithoutBody>, Error> {
+    request(url, std::env::var("HF_TOKEN").ok().as_deref())
+}
+
+// Pinned sources can also be direct URLs outside the Hub. Keep ureq's default
+// policy of stripping Authorization on redirects, including CDN downloads.
+fn request(url: &str, token: Option<&str>) -> Result<RequestBuilder<WithoutBody>, Error> {
+    let request = ureq::get(url);
+    let hub = request.uri_ref().is_some_and(|uri| {
+        uri.scheme_str() == Some("https")
+            && uri
+                .authority()
+                .is_some_and(|a| a.as_str() == "huggingface.co")
+    });
+    let Some(token) = token.map(str::trim).filter(|t| hub && !t.is_empty()) else {
+        return Ok(request);
+    };
+    let mut header =
+        HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_| Error::InvalidHubToken)?;
+    header.set_sensitive(true);
+    Ok(request.header("Authorization", header))
+}
+
 fn download(url: &str, limit: u64) -> Result<Vec<u8>, Error> {
     let failure = |source| Error::Fetch {
         url: url.into(),
         source,
     };
-    ureq::get(url)
+    get(url)?
         .config()
         .timeout_global(Some(Duration::from_secs(30)))
         .build()
@@ -37,6 +61,20 @@ pub struct Checkpoint {
     bases: Vec<String>,
 }
 
+// A server credential must not expand which repositories callers can discover.
+fn public_revision(metadata: &Value) -> Result<&str, Error> {
+    if metadata["private"] == true || metadata["gated"].is_string() || metadata["gated"] == true {
+        return Err(Error::RestrictedCheckpoint);
+    }
+    if metadata["private"] != false || metadata["gated"] != false {
+        return Err(Error::InvalidCheckpoint);
+    }
+    metadata["sha"]
+        .as_str()
+        .filter(|s| s.len() == 40 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+        .ok_or(Error::InvalidCheckpoint)
+}
+
 impl Checkpoint {
     pub fn fetch(repo: &str) -> Result<Self, Error> {
         if !repository(repo) {
@@ -46,10 +84,7 @@ impl Checkpoint {
             &format!("https://huggingface.co/api/models/{repo}"),
             METADATA_LIMIT,
         )?)?;
-        let revision = metadata["sha"]
-            .as_str()
-            .filter(|s| s.len() == 40 && s.bytes().all(|c| c.is_ascii_hexdigit()))
-            .ok_or(Error::InvalidCheckpoint)?;
+        let revision = public_revision(&metadata)?;
         let bytes = download(
             &format!("https://huggingface.co/{repo}/resolve/{revision}/tokenizer.json"),
             TOKENIZER_LIMIT,
@@ -79,6 +114,7 @@ impl ModelRegistry<ResolvedModel, Error> for HuggingFace<'_> {
             return Ok(None);
         }
         let checkpoint = match Checkpoint::fetch(repo) {
+            Err(Error::RestrictedCheckpoint) => return Ok(None),
             // Anonymous Hub requests also return 401 for nonexistent or private IDs.
             Err(Error::Fetch {
                 source: ureq::Error::StatusCode(401 | 404),
@@ -86,27 +122,94 @@ impl ModelRegistry<ResolvedModel, Error> for HuggingFace<'_> {
             }) => return Ok(None),
             result => result?,
         };
-        self.resolve(repo, checkpoint, |revision| {
-            // The config is optional. Missing metadata still permits exact counting.
-            let url = format!("https://huggingface.co/{repo}/resolve/{revision}/config.json");
-            let config: Value =
-                serde_json::from_slice(&download(&url, METADATA_LIMIT).ok()?).ok()?;
-            let text = config.get("text_config").unwrap_or(&config);
-            Some((
-                text["model_type"].as_str()?.into(),
-                text["vocab_size"].as_u64()?.try_into().ok()?,
-            ))
-        })
-        .map(Some)
+        self.resolve(repo, checkpoint, |revision| fetch_config(repo, revision))
+            .map(Some)
     }
 }
 
+type Config = Option<(String, usize)>;
+
+fn parse_config(response: Result<Vec<u8>, Error>) -> Result<Config, Error> {
+    let bytes = match response {
+        Err(Error::Fetch {
+            source: ureq::Error::StatusCode(404),
+            ..
+        }) => return Ok(None),
+        result => result?,
+    };
+    let config: Value = serde_json::from_slice(&bytes)?;
+    let text = config.get("text_config").unwrap_or(&config);
+    let object = text.as_object().ok_or(Error::InvalidCheckpoint)?;
+    let kind = object
+        .get("model_type")
+        .map(|v| {
+            v.as_str()
+                .filter(|s| !s.is_empty())
+                .ok_or(Error::InvalidCheckpoint)
+        })
+        .transpose()?;
+    let size = object
+        .get("vocab_size")
+        .map(|v| {
+            v.as_u64()
+                .and_then(|v| usize::try_from(v).ok())
+                .filter(|n| *n > 0)
+                .ok_or(Error::InvalidCheckpoint)
+        })
+        .transpose()?;
+    Ok(kind.zip(size).map(|(name, size)| (name.to_owned(), size)))
+}
+
+fn fetch_config(repo: &str, revision: &str) -> Result<Config, Error> {
+    let url = format!("https://huggingface.co/{repo}/resolve/{revision}/config.json");
+    parse_config(download(&url, METADATA_LIMIT))
+}
+
+/// Retain the verified revision and probe results while config is unavailable.
+#[derive(Clone)]
+pub(crate) struct Pending {
+    bases: Vec<String>,
+    counts: Vec<usize>,
+}
+
 impl HuggingFace<'_> {
+    /// Retry only the optional config for the same parsed checkpoint.
+    pub fn retry_verification(&self, model: &mut ResolvedModel) -> Result<(), Error> {
+        let Some(LabelSource::HuggingFace { repo, revision, .. }) = model.sources.first() else {
+            return Err(Error::InvalidCheckpoint);
+        };
+        if model.verification_pending() {
+            let config = fetch_config(repo, revision)?;
+            self.verify(model, config);
+        }
+        Ok(())
+    }
+
+    fn verify(&self, model: &mut ResolvedModel, config: Config) {
+        let Some(pending) = model.pending.take() else {
+            return;
+        };
+        if let Some((entry, reason)) = self.0.match_checkpoint(
+            &pending.bases,
+            config.as_ref().map(|(kind, size)| (kind.as_str(), *size)),
+            model.family,
+            &pending.counts,
+        ) {
+            model.tokenizer = entry.id().to_string();
+            model.estimator = entry.estimator.clone();
+            model.reason = reason;
+            model.spec = ModelSpec::text(&model.tokenizer)
+                .expect("validated tokenizer")
+                .with_assignment(entry.estimator_id())
+                .checkpoint();
+        }
+    }
+
     fn resolve(
         &self,
         repo: &str,
         checkpoint: Checkpoint,
-        config: impl FnOnce(&str) -> Option<(String, usize)>,
+        config: impl FnOnce(&str) -> Result<Config, Error>,
     ) -> Result<ResolvedModel, Error> {
         let Checkpoint {
             bytes,
@@ -116,46 +219,53 @@ impl HuggingFace<'_> {
         let tokenizer = hf::from_bytes(&bytes)?;
         let family = hf::family(&tokenizer);
         let hash = format!("{:x}", Sha256::digest(&bytes));
-        let matched = if let Some(entry) = self.0.by_fingerprint(&hash) {
-            Some((entry, MatchReason::Fingerprint))
-        } else {
-            let config = config(&revision);
-            let counts = self
-                .0
-                .probe_texts()
-                .iter()
-                .map(|text| hf::count_raw(&tokenizer, text))
-                .collect::<hf::Result<Vec<_>>>();
-            // A tokenizer can reject individual probes and still encode the requested input.
-            counts.ok().and_then(|counts| {
-                self.0.match_checkpoint(
-                    &bases,
-                    config.as_ref().map(|(kind, size)| (kind.as_str(), *size)),
-                    family,
-                    &counts,
-                )
-            })
-        };
-        let (id, estimator, reason) = match matched {
-            Some((entry, reason)) => (entry.id().to_string(), entry.estimator.clone(), reason),
+        let known = self.0.by_fingerprint(&hash);
+        let (id, estimator, reason) = match known {
+            Some(entry) => (
+                entry.id().to_string(),
+                entry.estimator.clone(),
+                MatchReason::Fingerprint,
+            ),
             None => (format!("hf-{hash}"), None, MatchReason::ExactOnly),
         };
-        Ok(ResolvedModel {
+        let mut model = ResolvedModel {
+            spec: ModelSpec::text(&id)
+                .ok_or(Error::InvalidCheckpoint)?
+                .with_assignment(known.and_then(|entry| entry.estimator_id()))
+                .checkpoint(),
+            pending: None,
             tokenizer: id,
             family,
             estimator,
             reason,
             sources: vec![LabelSource::HuggingFace {
                 repo: repo.into(),
-                revision,
+                revision: revision.clone(),
                 file: "tokenizer.json".into(),
                 sha256: hash,
             }],
             framing: None,
             api: None,
-            loaded: Some(tokenizer),
+            loaded: None,
             file_bytes: bytes.len() as u32,
-        })
+        };
+        if known.is_none() {
+            // A tokenizer may reject a probe and still encode the requested input.
+            let counts = self
+                .0
+                .probe_texts()
+                .iter()
+                .map(|text| hf::count_raw(&tokenizer, text))
+                .collect::<hf::Result<Vec<_>>>();
+            if let Ok(counts) = counts {
+                model.pending = Some(Pending { bases, counts });
+                if let Ok(config) = config(&revision) {
+                    self.verify(&mut model, config);
+                }
+            }
+        }
+        model.loaded = Some(tokenizer);
+        Ok(model)
     }
 }
 
@@ -166,6 +276,57 @@ mod tests {
         sources::{Artifact, SourceLock},
         TokenizerFamily,
     };
+
+    #[test]
+    fn hub_token_is_optional_sensitive_and_scoped_to_the_hub() {
+        let hub = "https://huggingface.co/api/models/org/model";
+        for url in [
+            hub,
+            "https://huggingface.co/org/model/resolve/main/tokenizer.json",
+        ] {
+            let req = request(url, Some(" example ")).unwrap();
+            let auth = &req.headers_ref().unwrap()["authorization"];
+            assert_eq!(auth, "Bearer example");
+            assert!(auth.is_sensitive());
+        }
+        for (url, token) in [
+            (hub, None),
+            (hub, Some("  ")),
+            ("http://huggingface.co/file", Some("example")),
+            ("https://huggingface.co.example.org/file", Some("example")),
+            ("https://huggingface.co@example.org/file", Some("example")),
+            ("https://huggingface.co:8443/file", Some("example")),
+        ] {
+            let req = request(url, token).unwrap();
+            assert!(!req.headers_ref().unwrap().contains_key("authorization"));
+        }
+        assert!(matches!(
+            request(hub, Some("a\nb")),
+            Err(Error::InvalidHubToken)
+        ));
+    }
+
+    #[test]
+    fn discovery_rejects_restricted_repositories_before_downloading_files() {
+        assert!(matches!(
+            public_revision(&serde_json::json!({})),
+            Err(Error::InvalidCheckpoint)
+        ));
+        let mut metadata =
+            serde_json::json!({"private": false, "gated": false, "sha": "a".repeat(40)});
+        assert!(public_revision(&metadata).is_ok());
+        metadata["private"] = true.into();
+        assert!(matches!(
+            public_revision(&metadata),
+            Err(Error::RestrictedCheckpoint)
+        ));
+        metadata["private"] = false.into();
+        metadata["gated"] = "manual".into();
+        assert!(matches!(
+            public_revision(&metadata),
+            Err(Error::RestrictedCheckpoint)
+        ));
+    }
 
     #[test]
     fn discovery_keeps_the_requested_file_and_skips_config_for_known_bytes() {
@@ -204,9 +365,45 @@ mod tests {
             .resolve(
                 "org/new",
                 checkpoint([bytes.as_slice(), b" "].concat()),
-                |_| None,
+                |_| Ok(None),
             )
             .unwrap();
+        assert!(!changed.verification_pending());
+        let mut transient = hub
+            .resolve(
+                "org/new",
+                checkpoint([bytes.as_slice(), b" "].concat()),
+                |_| {
+                    parse_config(Err(Error::Fetch {
+                        url: "config.json".into(),
+                        source: ureq::Error::StatusCode(503),
+                    }))
+                },
+            )
+            .unwrap();
+        assert!(transient.verification_pending());
+        assert!(transient.estimator.is_none());
+        assert_eq!(
+            hf::count_raw(transient.loaded.as_ref().unwrap(), "hello").unwrap(),
+            1
+        );
+        hub.verify(&mut transient, Some(("unrecognized".into(), 123)));
+        assert!(!transient.verification_pending());
+        assert!(transient.estimator.is_none());
+        assert_eq!(
+            hf::count_raw(transient.loaded.as_ref().unwrap(), "hello").unwrap(),
+            1
+        );
+        assert!(parse_config(Ok(b"broken".to_vec())).is_err());
+        assert!(parse_config(Ok(br#"{"vocab_size":"invalid"}"#.to_vec())).is_err());
+        assert_eq!(
+            parse_config(Err(Error::Fetch {
+                url: "config.json".into(),
+                source: ureq::Error::StatusCode(404)
+            }))
+            .unwrap(),
+            None
+        );
         assert_eq!(changed.reason, MatchReason::ExactOnly);
         assert_ne!(changed.tokenizer, tokenizer);
         assert!(changed.estimator.is_none());

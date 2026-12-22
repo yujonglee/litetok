@@ -8,6 +8,7 @@ import OpenNotebook from '../components/OpenNotebook.astro';
 import Plausible from '../components/Plausible.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import ThemeManager from '../components/ThemeManager.astro';
+import sections from '../pages/_notebook.mdx?sections';
 
 interface Props {
   title: string;
@@ -43,7 +44,10 @@ const pageTitle = `${title} | ${packageName}`;
 </head>
 <body>
   <Notebook.Root>
-    <SiteHeader title={packageName} home="/">
+    <SiteHeader title={packageName} home="/" sectionMenu>
+      <Notebook.Menu slot="toolbar" aria-label="Notebook sections" className="sm:hidden">
+        {sections.map(({ id, label }) => <a href={`/#${encodeURIComponent(id)}`}>{label}</a>)}
+      </Notebook.Menu>
       <OpenNotebook slot="cta" href="/" />
     </SiteHeader>
     <Notebook.Body className="lg:flex-row">
