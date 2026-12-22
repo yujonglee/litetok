@@ -47,23 +47,23 @@
   --radius-4xl: calc(var(--radius) * 3.5);
 }
 
-/* Status, chart, and code colors are IBM Carbon palette steps: https://carbondesignsystem.com/elements/color/overview/ */
+/* All colors are IBM Carbon palette steps: https://carbondesignsystem.com/elements/color/overview/ */
 :root {
   color-scheme: light;
 
-  --background: #f8fafd;
+  --background: #f4f4f4;
   --card: #ffffff;
   --popover: #ffffff;
-  --muted: #edf0f5;
+  --muted: #e8e8e8;
 
-  --foreground: #1f1f1f;
-  --muted-foreground: #444746;
+  --foreground: #161616;
+  --muted-foreground: #525252;
   --primary-foreground: #ffffff;
 
-  --border: #dadce0;
-  --input: #747775;
+  --border: #e0e0e0;
+  --input: #8d8d8d;
 
-  --primary: #0117be;
+  --primary: #0f62fe;
   --destructive: #da1e28;
   --success: #198038;
   --warning: #8e6a00;
@@ -86,24 +86,24 @@
 .dark {
   color-scheme: dark;
 
-  --background: #131314;
-  --card: #28292a;
-  --popover: #303134;
-  --muted: #37383a;
+  --background: #161616;
+  --card: #262626;
+  --popover: #262626;
+  --muted: #393939;
 
-  --foreground: #e3e3e3;
-  --muted-foreground: #c4c7c5;
-  --primary-foreground: #131314;
+  --foreground: #f4f4f4;
+  --muted-foreground: #c6c6c6;
+  --primary-foreground: #161616;
 
-  --border: #444746;
-  --input: oklch(1 0 0 / 35%);
+  --border: #525252;
+  --input: #8d8d8d;
 
-  --primary: #9fabff;
+  --primary: #78a9ff;
   --destructive: #ff8389;
   --success: #42be65;
   --warning: #f1c21b;
 
-  --chart-2: #08bdba;
+  --chart-2: #3ddbd9;
   --chart-3: #ff832b;
   --chart-4: #ff7eb6;
   --chart-5: #f1c21b;
