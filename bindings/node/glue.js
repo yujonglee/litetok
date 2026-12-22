@@ -251,11 +251,6 @@ class Arena {
     return this.checked(this.#wasm.count_estimate(tokenizerIndex, this.#textPtr, len))
   }
 
-  estimateSingleUser(modelIndex, text) {
-    const len = this.writeText(text)
-    return this.checked(this.#wasm.estimate_single_user(modelIndex, this.#textPtr, len))
-  }
-
   // Scores the texts of one request together and adds the model's framing of its items. `framing`
   // replaces values of the model's, as `parseModels` lists them.
   estimateJoint(modelIndex, items, texts, framing = []) {
@@ -626,12 +621,6 @@ export function create(instance) {
     return { count: arena.countEstimate(index, text), estimator: rows[index][2], fallback: fallbackReasons[result & 3] }
   }
 
-  function estimateSingleUser(model, text) {
-    const index = modelIndex.get(string(model))
-    if (index === undefined) throw invalid(`unknown single-user-message model ${debug(model)}`)
-    return arena.estimateSingleUser(index, text)
-  }
-
   class Estimator {
     #models
     #registryVersion
@@ -669,15 +658,6 @@ export function create(instance) {
     estimateResponses(body) {
       return estimateWith(responses, this.#models)(body)
     }
-
-    estimateSingleUser(model, text) {
-      const custom = this.#models.get(string(model))
-      if (custom === undefined) return estimateSingleUser(model, text)
-      // The base rejects an empty text, or one of the wrong type.
-      if (!text?.length) return arena.estimateSingleUser(custom.index, text)
-      const estimate = arena.estimateJoint(custom.index, [], [text], custom.values)
-      return estimate.text + estimate.overhead
-    }
   }
 
   return {
@@ -691,7 +671,6 @@ export function create(instance) {
     estimateChatCompletions: estimateWith(chatCompletions),
     estimateMessages: estimateWith(messages),
     estimateResponses: estimateWith(responses),
-    estimateSingleUser,
     estimateText,
     imageDimensions: (bytes) => arena.imageDimensions(bytes),
     imageSpecs: () => [...imgSpecs],

@@ -127,16 +127,19 @@ def test_literal_aliases_match_stub():
     assert aliases == {name: getattr(stopdividingbyfour, name) for name in ("ImageDetail", "ImageFormat")}
 
 
+def user_message(model, content="Hi"):
+    return {"model": model, "messages": [{"role": "user", "content": content}]}
+
+
 @pytest.mark.parametrize("model", stopdividingbyfour.request_models())
 def test_single_user_messages(model):
     for text in cases():
-        if text:
-            count = stopdividingbyfour.estimate_single_user(model, text)
-            assert isinstance(count, int)
-            assert count > 0, text
-        else:
-            with pytest.raises(ValueError, match="nonempty user message"):
-                stopdividingbyfour.estimate_single_user(model, text)
+        estimate = stopdividingbyfour.estimate_messages(user_message(model, text))
+        assert estimate.total == estimate.text + estimate.overhead
+        assert estimate.total > 0
+        if not text:
+            assert estimate.text == 0
+            assert not estimate.calibrated
 
 
 def test_error_paths():
@@ -151,7 +154,7 @@ def test_error_paths():
     with pytest.raises(ValueError):
         stopdividingbyfour.image_dimensions(b"nope")
     with pytest.raises(ValueError):
-        stopdividingbyfour.estimate_single_user("not-a-real-model", "hello")
+        stopdividingbyfour.estimate_messages(user_message("not-a-real-model"))
     with pytest.raises(TypeError):
         stopdividingbyfour.PrefixEstimate()
 
@@ -168,7 +171,7 @@ def test_provider_bodies():
     content = [{"type": "text", "text": "Hello, Claude"}]
     messages = {"model": claude, "max_tokens": 1024, "messages": [{"role": "user", "content": content}]}
     estimate = stopdividingbyfour.estimate_messages(messages)
-    assert estimate.total == stopdividingbyfour.estimate_single_user(claude, "Hello, Claude")
+    assert estimate.total == stopdividingbyfour.estimate_messages(user_message(claude, "Hello, Claude")).total
     assert estimate.calibrated
     assert repr(estimate).endswith(f", total={estimate.total}, calibrated=True)")
 
@@ -176,7 +179,7 @@ def test_provider_bodies():
     for model in stopdividingbyfour.request_models():
         sibling = stopdividingbyfour.estimate_messages({**messages, "model": model})
         assert sibling.text == estimate.text
-        assert sibling.total == stopdividingbyfour.estimate_single_user(model, "Hello, Claude")
+        assert sibling.total == stopdividingbyfour.estimate_messages(user_message(model, "Hello, Claude")).total
         assert sibling.calibrated == (model == claude)
 
     chat = {"model": "gpt-4o", "messages": [{"role": "user", "content": "안녕 🐾"}]}
@@ -228,16 +231,15 @@ def test_custom_models():
     claude = "claude-sonnet-5-5"
     model: stopdividingbyfour.CustomModel = {"id": "claude-next", "base": claude, "framing": {"reply": 106}}
     estimator = stopdividingbyfour.Estimator(models=(MappingProxyType(model),))
-    expected = stopdividingbyfour.estimate_single_user(claude, "Hi")
-    assert estimator.estimate_single_user("claude-next", "Hi") == expected + 100
+    expected = stopdividingbyfour.estimate_messages(user_message(claude)).total
+    assert estimator.estimate_messages(user_message("claude-next")).total == expected + 100
     from_user_list = stopdividingbyfour.Estimator(models=UserList([model]))
-    assert from_user_list.estimate_single_user("claude-next", "Hi") == expected + 100
-    assert estimator.estimate_single_user(claude, "Hi") == expected
-    assert stopdividingbyfour.Estimator().estimate_single_user(claude, "Hi") == expected
-    with pytest.raises(ValueError, match="nonempty user message"):
-        estimator.estimate_single_user("claude-next", "")
+    assert from_user_list.estimate_messages(user_message("claude-next")).total == expected + 100
+    assert estimator.estimate_messages(user_message(claude)).total == expected
+    assert stopdividingbyfour.Estimator().estimate_messages(user_message(claude)).total == expected
+    assert not estimator.estimate_messages(user_message("claude-next", "")).calibrated
     with pytest.raises(ValueError):
-        stopdividingbyfour.estimate_single_user("claude-next", "Hi")
+        stopdividingbyfour.estimate_messages(user_message("claude-next"))
     with pytest.raises(ValueError):
         stopdividingbyfour.Estimator(models=[{**model, "framing": {"reply": float("nan")}}])
     with pytest.raises(TypeError):
@@ -267,27 +269,27 @@ def registry_url():
 def test_fetch(registry_url):
     fetch = stopdividingbyfour.Estimator.fetch
     claude, mythos = "claude-sonnet-5-5", "claude-mythos-5"
-    expected = stopdividingbyfour.estimate_single_user(claude, "Hi")
+    expected = stopdividingbyfour.estimate_messages(user_message(claude)).total
     url = registry_url + "/v1"
 
     fetched = fetch(url=url)
     assert (fetched.registry_version, fetched.registry_error) == (7, None)
-    assert fetched.estimate_single_user(mythos, "Hi") == expected + 100
-    assert fetched.estimate_single_user("claude-next", "Hi") == expected + 200
+    assert fetched.estimate_messages(user_message(mythos)).total == expected + 100
+    assert fetched.estimate_messages(user_message("claude-next")).total == expected + 200
 
     models: list[stopdividingbyfour.CustomModel] = [
         {"id": mythos, "base": claude, "framing": {"reply": 7}},
         {"id": "mine", "base": "claude-next", "framing": {"per_message": 3}},
     ]
     custom = fetch(url=url, models=models, version=7)
-    assert custom.estimate_single_user(mythos, "Hi") == expected + 1
-    assert custom.estimate_single_user("mine", "Hi") == expected + 201
+    assert custom.estimate_messages(user_message(mythos)).total == expected + 1
+    assert custom.estimate_messages(user_message("mine")).total == expected + 201
 
     for path, reason in [("/error", "500"), ("/html", "invalid registry: ")]:
         fallback = fetch(url=registry_url + path)
         assert fallback.registry_version is None
         assert fallback.registry_error is not None and reason in fallback.registry_error
-        assert fallback.estimate_single_user(claude, "Hi") == expected
+        assert fallback.estimate_messages(user_message(claude)).total == expected
 
     with pytest.raises(RuntimeError, match="expected version 6, not 7"):
         fetch(url=url, version=6)
@@ -305,9 +307,9 @@ def test_registry_from_json():
     registry = stopdividingbyfour.Registry.from_json(json)
     assert (registry.version, registry.json, repr(registry)) == (7, json, "Registry(version=7)")
     estimator = stopdividingbyfour.Estimator(registry=registry, models=[{"id": "mine", "base": "claude-next"}])
-    expected = stopdividingbyfour.estimate_single_user("claude-sonnet-5-5", "Hi")
+    expected = stopdividingbyfour.estimate_messages(user_message("claude-sonnet-5-5")).total
     assert estimator.registry_version == 7
-    assert estimator.estimate_single_user("mine", "Hi") == expected + 200
+    assert estimator.estimate_messages(user_message("mine")).total == expected + 200
     with pytest.raises(ValueError, match="^invalid registry: "):
         stopdividingbyfour.Registry.from_json("<html>")
 

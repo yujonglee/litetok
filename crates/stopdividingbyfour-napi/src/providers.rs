@@ -1,8 +1,7 @@
-use napi::{Env, JsString};
 use napi_derive::napi;
 use stopdividingbyfour_providers::{self as providers, FieldCase};
 
-use crate::error::{count, js, slice_bytes, with_js_str};
+use crate::error::{count, js};
 
 /// Estimated input tokens of a provider request body.
 #[napi(object)]
@@ -147,20 +146,5 @@ impl Estimator {
     )]
     pub fn estimate_responses(&self, json: String) -> napi::Result<RequestEstimate> {
         convert(self.0.estimate_responses(&json))
-    }
-
-    /// Estimated input tokens of one nonempty user message.
-    #[napi(ts_args_type = "model: string, text: Utf8Text")]
-    pub fn estimate_single_user(
-        &self,
-        env: Env,
-        model: JsString<'_>,
-        text: &[u8],
-        len: Option<u32>,
-    ) -> napi::Result<u32> {
-        let slice = slice_bytes(text, len)?;
-        with_js_str(env, model, |model| {
-            js(self.0.estimate_single_user(model, slice)).map(count)
-        })
     }
 }

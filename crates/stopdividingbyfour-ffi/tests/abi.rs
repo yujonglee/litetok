@@ -39,7 +39,8 @@ fn status_messages_are_nonempty(
         StopDividingByFourStatus::InvalidDimensions,
         StopDividingByFourStatus::InvalidImage,
         StopDividingByFourStatus::InvalidDetail,
-        StopDividingByFourStatus::TruncatedImage
+        StopDividingByFourStatus::TruncatedImage,
+        StopDividingByFourStatus::InvalidRequest
     )]
     status: StopDividingByFourStatus,
 ) {
@@ -214,7 +215,7 @@ fn estimate_and_prefix_match_runtime(o200k_index: usize) {
 
 #[cfg(feature = "estimate")]
 #[rstest]
-fn request_models_and_single_user() {
+fn request_model_names_round_trip() {
     let count = stopdividingbyfour_request_model_count();
     assert_eq!(count, request_models().len());
     if count == 0 {
@@ -235,36 +236,114 @@ fn request_models_and_single_user() {
         StopDividingByFourStatus::Ok
     );
     assert_eq!(found, 0);
+}
 
-    let text = b"Explain FFI in one sentence.";
-    let mut by_idx = 0;
-    let mut by_name = 0;
-    assert_eq!(
-        unsafe {
-            stopdividingbyfour_estimate_single_user(0, text.as_ptr(), text.len(), &mut by_idx)
-        },
-        StopDividingByFourStatus::Ok
-    );
-    assert_eq!(
-        unsafe {
-            stopdividingbyfour_estimate_single_user_by_name(
-                name.as_ptr(),
-                name.len(),
-                text.as_ptr(),
-                text.len(),
-                &mut by_name,
-            )
-        },
-        StopDividingByFourStatus::Ok
-    );
-    assert_eq!(by_idx, by_name);
-    assert!(by_idx > 0);
+#[cfg(all(feature = "estimate", feature = "all-tokenizers"))]
+#[rstest]
+#[case("gpt-6-astra", StopDividingByFourTextFallback::None)]
+#[case("Qwen/Qwen3-8B", StopDividingByFourTextFallback::NoEstimator)]
+#[case("gemini-3.8-flash", StopDividingByFourTextFallback::UnknownModel)]
+fn best_effort_text(#[case] model: &str, #[case] fallback: StopDividingByFourTextFallback) {
+    let text = "Hello, 세계!";
+    let expected = stopdividingbyfour_runtime::estimate_text(model, text).unwrap();
+    let mut out = core::mem::MaybeUninit::uninit();
+    let status = unsafe {
+        stopdividingbyfour_estimate_text(
+            model.as_ptr(),
+            model.len(),
+            text.as_ptr(),
+            text.len(),
+            out.as_mut_ptr(),
+        )
+    };
+    assert_eq!(status, StopDividingByFourStatus::Ok);
+    let result = unsafe { out.assume_init() };
+    let id = unsafe { core::slice::from_raw_parts(result.estimator, result.estimator_len) };
+    assert_eq!(result.count, expected.count);
+    assert_eq!(id, expected.estimator.as_bytes());
+    assert_eq!(result.fallback, fallback);
+}
 
-    // Empty message returns EmptyMessage.
-    assert_eq!(
-        unsafe { stopdividingbyfour_estimate_single_user(0, ptr::null(), 0, &mut by_idx) },
-        StopDividingByFourStatus::EmptyMessage
-    );
+#[cfg(all(feature = "estimate", feature = "all-tokenizers"))]
+#[test]
+fn shared_request_cases() {
+    use serde_json::{json, value::RawValue, Value};
+
+    #[derive(serde::Deserialize)]
+    struct Case {
+        api: String,
+        name: String,
+        body: Box<RawValue>,
+        estimate: Option<Value>,
+    }
+
+    let cases: Vec<Case> = serde_json::from_str(include_str!(
+        "../../stopdividingbyfour-providers/tests/requests.json"
+    ))
+    .unwrap();
+    assert!(!cases.is_empty());
+    for case in cases {
+        let estimate = match case.api.as_str() {
+            "messages" => stopdividingbyfour_estimate_messages,
+            "chat_completions" => stopdividingbyfour_estimate_chat_completions,
+            "responses" => stopdividingbyfour_estimate_responses,
+            api => panic!("unknown API {api}"),
+        };
+        let body = case.body.get();
+        let mut result = StopDividingByFourRequestEstimate::default();
+        let status = unsafe { estimate(body.as_ptr(), body.len(), &mut result) };
+        let Some(expected) = case.estimate else {
+            assert_ne!(status, StopDividingByFourStatus::Ok, "{}", case.name);
+            assert_eq!(result, StopDividingByFourRequestEstimate::default());
+            continue;
+        };
+        assert_eq!(status, StopDividingByFourStatus::Ok, "{}", case.name);
+        assert_eq!(
+            result.total,
+            result.text + result.image + result.audio + result.overhead
+        );
+        assert_eq!(
+            json!({
+                "text": result.text,
+                "image": result.image,
+                "audio": result.audio,
+                "overhead": result.overhead,
+                "calibrated": result.calibrated,
+            }),
+            expected,
+            "{}",
+            case.name
+        );
+    }
+}
+
+#[cfg(feature = "estimate")]
+#[test]
+fn invalid_messages_leave_output_untouched() {
+    use StopDividingByFourStatus as Status;
+    let mut out = StopDividingByFourRequestEstimate {
+        total: 42,
+        ..Default::default()
+    };
+    unsafe {
+        assert_eq!(
+            stopdividingbyfour_estimate_messages(ptr::null(), 1, &mut out),
+            Status::NullPointer
+        );
+        assert_eq!(
+            stopdividingbyfour_estimate_messages(ptr::null(), 0, ptr::null_mut()),
+            Status::NullPointer
+        );
+        assert_eq!(
+            stopdividingbyfour_estimate_messages(ptr::null(), 0, &mut out),
+            Status::InvalidRequest
+        );
+        assert_eq!(
+            stopdividingbyfour_estimate_messages([0xff].as_ptr(), 1, &mut out),
+            Status::InvalidUtf8
+        );
+    }
+    assert_eq!(out.total, 42);
 }
 
 #[cfg(feature = "exact")]

@@ -183,18 +183,7 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
       b.append(text)
       assert.equal(a.estimate(), b.estimate())
     }
-    const [model] = stopdividingbyfour.requestModels()
-    assert.equal(
-      stopdividingbyfour.estimateSingleUser(model, encoder.encode('Summarize this.')),
-      stopdividingbyfour.estimateSingleUser(model, 'Summarize this.'),
-    )
     assert.ok(tokenizer.countEstimate(new Uint8Array([0xff, 0xfe, 0x41, 0xc3])) > 0)
-    assert.throws(() => stopdividingbyfour.estimateSingleUser(model, new Uint8Array()), invalid)
-  })
-
-  test(`${entry}: single user message`, () => {
-    const [model] = stopdividingbyfour.requestModels()
-    assert.ok(stopdividingbyfour.estimateSingleUser(model, 'Summarize this paragraph.') > 0)
   })
 
   test(`${entry}: errors carry InvalidArg`, () => {
@@ -204,8 +193,6 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
     assert.throws(() => new stopdividingbyfour.AudioCounter('nope'), invalid)
     assert.throws(() => new stopdividingbyfour.Model('gpt-4o').countImage(0, 100), invalid)
     assert.throws(() => stopdividingbyfour.imageDimensions(new Uint8Array([1, 2, 3])), invalid)
-    assert.throws(() => stopdividingbyfour.estimateSingleUser('nope', 'x'), invalid)
-    assert.throws(() => stopdividingbyfour.estimateSingleUser(stopdividingbyfour.requestModels()[0], ''), invalid)
   })
 }
 
@@ -215,7 +202,7 @@ test('the addon takes text as bytes only', () => {
   const declarations = readFileSync(new URL('native.d.ts', import.meta.url), 'utf8')
   const strings = new Set([...declarations.matchAll(/(\w+)\??: string\b/g)].map((match) => match[1]))
   assert.ok(!strings.has('text'), `native addon should not accept text as string: ${[...strings]}`)
-  assert.throws(() => native.estimateSingleUser(native.requestModels()[0], 'a string'))
+  assert.throws(() => native.estimateText('gpt-4o', 'a string'))
 })
 
 test('node and native surfaces do not leak internal *_len or *_slice helpers', () => {
@@ -274,7 +261,8 @@ test('wasm and node agree', () => {
   }
   for (const model of node.requestModels()) {
     for (const text of texts.slice(1)) {
-      assert.equal(wasm.estimateSingleUser(model, text), node.estimateSingleUser(model, text))
+      const body = { model, messages: [{ role: 'user', content: text }] }
+      assert.deepEqual(wasm.estimateMessages(body), node.estimateMessages(body))
     }
   }
   const message = (call) => {
@@ -290,8 +278,8 @@ test('wasm and node agree', () => {
       message(() => new node.TextTokenizer(name)),
     )
     assert.equal(
-      message(() => wasm.estimateSingleUser(name, 'x')),
-      message(() => node.estimateSingleUser(name, 'x')),
+      message(() => wasm.estimateText(name, 'x')),
+      message(() => node.estimateText(name, 'x')),
     )
   }
   for (const spec of node.imageSpecs()) {
@@ -313,11 +301,6 @@ test('wasm and node agree', () => {
       assert.equal(wasmMessage, nodeMessage)
     }
   }
-  const [model] = node.requestModels()
-  assert.equal(
-    message(() => wasm.estimateSingleUser(model, '')),
-    message(() => node.estimateSingleUser(model, '')),
-  )
 })
 
 test('wasm and node sniff every prefix of a header alike', () => {

@@ -1,4 +1,5 @@
-import { estimateSingleUser, TextTokenizer, tokenizers } from 'stopdividingbyfour/wasm';
+import { TextTokenizer, tokenizers } from 'stopdividingbyfour/wasm';
+import { messageTokens } from './estimate-with.ts';
 import { estimateTokens, MEASURED_MODELS, tokenizerForModel } from './model-estimates';
 import type { Share } from './shares';
 
@@ -63,7 +64,7 @@ export function estimateShare(share: Pick<Share, 'text' | 'model' | 'tokenizer'>
 
   const models: ModelRequestEstimate[] = MEASURED_MODELS.map((model) => ({
     model,
-    tokens: estimateSingleUser(model, share.text),
+    tokens: messageTokens(model, share.text),
   }));
 
   return {

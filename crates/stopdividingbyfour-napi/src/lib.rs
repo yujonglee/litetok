@@ -24,7 +24,7 @@ pub use error::{Error, Result};
 pub use functions::image_dimensions;
 pub use functions::{audio_specs, image_specs, tokenizers};
 #[cfg(feature = "estimate")]
-pub use functions::{estimate_single_user, estimate_text, request_models, TextEstimate};
+pub use functions::{estimate_text, request_models, TextEstimate};
 #[cfg(feature = "sniff")]
 pub use media::ImageDimensions;
 pub use media::{AudioCounter, ImageCounter, Model};

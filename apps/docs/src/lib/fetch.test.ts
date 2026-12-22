@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { estimateSingleUser, requestModels, TextTokenizer } from 'stopdividingbyfour/wasm';
+import { estimateMessages, requestModels, TextTokenizer } from 'stopdividingbyfour/wasm';
 import { fetch } from './fetch.ts';
 
 const claude = 'https://api.anthropic.com/v1/messages/count_tokens';
@@ -19,7 +19,7 @@ async function post(url: string, body: unknown): Promise<{ readonly status: numb
 test("the Claude endpoint answers with stopdividingbyfour's request estimate for the model", async () => {
   assert.deepEqual(await post(claude, { model, messages: lone }), {
     status: 200,
-    body: { input_tokens: estimateSingleUser(model, text) },
+    body: { input_tokens: estimateMessages({ model, messages: lone }).total },
   });
 });
 

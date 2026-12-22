@@ -35,8 +35,6 @@ export declare class Estimator {
   estimateChatCompletions(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
   /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
   estimateResponses(body: { model?: string; input?: string | ReadonlyArray<object> | null }): RequestEstimate
-  /** Estimated input tokens of one nonempty user message. */
-  estimateSingleUser(model: string, text: Utf8Text): number
 }
 
 /** A supported image token counter, looked up by spec name or model ID. */
@@ -131,9 +129,6 @@ export declare function estimateMessages(body: { model: string; messages: Readon
 
 /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
 export declare function estimateResponses(body: { model?: string; input?: string | ReadonlyArray<object> | null }): RequestEstimate
-
-/** Estimated input tokens of one nonempty user message for a provider model in `requestModels()`. */
-export declare function estimateSingleUser(model: string, text: Utf8Text): number
 
 /** Estimate raw text using the model's assigned weights or a local substitute. */
 export declare function estimateText(model: string, text: Utf8Text): TextEstimate

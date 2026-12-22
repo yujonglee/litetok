@@ -66,7 +66,8 @@ def test_prefix_8(benchmark) -> None:
     assert benchmark(run) > 0
 
 
-def test_estimate_single_user(benchmark) -> None:
+def test_estimate_messages(benchmark) -> None:
     text = _TEXTS[("ascii", 1024)]
-    result = benchmark(stopdividingbyfour.estimate_single_user, "claude-sonnet-5-5", text)
-    assert result > 0
+    body = {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": text}]}
+    result = benchmark(stopdividingbyfour.estimate_messages, body)
+    assert result.total > 0

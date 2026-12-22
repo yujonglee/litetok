@@ -22,7 +22,14 @@ fn models_this_release_cannot_estimate_are_left_out() {
 
 #[test]
 fn custom_models_override_the_registry_and_it_overrides_built_in_models() {
-    let hi = |estimator: &Estimator, id| estimator.estimate_single_user(id, "Hi").unwrap();
+    let hi = |estimator: &Estimator, id: &str| {
+        let body =
+            serde_json::json!({"model": id, "messages": [{"role": "user", "content": "Hi"}]});
+        estimator
+            .estimate_messages(&body.to_string())
+            .unwrap()
+            .total()
+    };
     let expected = hi(&Estimator::default(), BASE);
 
     let fetched = estimator("[]");

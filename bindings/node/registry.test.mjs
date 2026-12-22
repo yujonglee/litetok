@@ -29,8 +29,9 @@ after(() => {
   server.close()
 })
 
-for (const [target, { Estimator, Registry, estimateSingleUser }] of Object.entries({ wasm, native })) {
-  const expected = estimateSingleUser(base, 'Hi')
+for (const [target, { Estimator, Registry, estimateMessages }] of Object.entries({ wasm, native })) {
+  const hi = (model) => ({ model, messages: [{ role: 'user', content: 'Hi' }] })
+  const expected = estimateMessages(hi(base)).total
   const mythos = 'claude-mythos-5'
 
   test(`${target}: fetched models override built-in ones, and custom models override both`, async () => {
@@ -40,10 +41,10 @@ for (const [target, { Estimator, Registry, estimateSingleUser }] of Object.entri
     assert.equal(requested.at(-1), '/v1/latest.json')
     assert.equal(fetched.registryVersion, 7)
     assert.equal(fetched.registryError, null)
-    assert.equal(fetched.estimateSingleUser(mythos, 'Hi'), expected + 100)
-    assert.equal(fetched.estimateSingleUser('claude-next', 'Hi'), expected + 200)
+    assert.equal(fetched.estimateMessages(hi(mythos)).total, expected + 100)
+    assert.equal(fetched.estimateMessages(hi('claude-next')).total, expected + 200)
     for (const id of ['new-base', 'new-field', 'camel-case', 'too-large']) {
-      assert.throws(() => fetched.estimateSingleUser(id, 'Hi'), { code: 'InvalidArg' })
+      assert.throws(() => fetched.estimateMessages(hi(id)), { code: 'InvalidArg' })
     }
     const body = { model: base, messages: [{ role: 'user', content: 'Hi' }] }
     assert.equal(fetched.estimateMessages(body).calibrated, true)
@@ -54,8 +55,8 @@ for (const [target, { Estimator, Registry, estimateSingleUser }] of Object.entri
     ]
     const custom = await Estimator.fetch({ url, models, version: 7 })
     assert.equal(requested.at(-1), '/v1/7.json')
-    assert.equal(custom.estimateSingleUser(mythos, 'Hi'), expected + 1)
-    assert.equal(custom.estimateSingleUser('mine', 'Hi'), expected + 201)
+    assert.equal(custom.estimateMessages(hi(mythos)).total, expected + 1)
+    assert.equal(custom.estimateMessages(hi('mine')).total, expected + 201)
   })
 
   test(`${target}: a failed download leaves the built-in data in use`, async () => {
@@ -67,7 +68,7 @@ for (const [target, { Estimator, Registry, estimateSingleUser }] of Object.entri
       const estimator = await Estimator.fetch({ url: `${origin}/${path}` })
       assert.equal(estimator.registryVersion, null)
       assert.match(estimator.registryError, reason)
-      assert.equal(estimator.estimateSingleUser(base, 'Hi'), expected)
+      assert.equal(estimator.estimateMessages(hi(base)).total, expected)
     }
   })
 
@@ -96,7 +97,7 @@ for (const [target, { Estimator, Registry, estimateSingleUser }] of Object.entri
     const models = [{ id: 'mine', base: 'claude-next' }]
     const estimator = new Estimator({ registry: Registry.fromJson(saved), models })
     assert.equal(estimator.registryVersion, 7)
-    assert.equal(estimator.estimateSingleUser('mine', 'Hi'), expected + 200)
+    assert.equal(estimator.estimateMessages(hi('mine')).total, expected + 200)
     assert.equal(requested.length, count)
     for (const bad of ['<html>', '[]', '{"version":0,"models":[]}', undefined]) {
       assert.throws(() => Registry.fromJson(bad), { code: 'InvalidArg', message: /^invalid registry: / })
@@ -148,7 +149,7 @@ for (const [target, { Estimator, Registry, estimateSingleUser }] of Object.entri
     await assert.rejects(Estimator.fetch({ version: 7 }), /STOPDIVIDINGBYFOUR_OFFLINE is set/)
     const estimator = await Estimator.fetch()
     assert.match(estimator.registryError, /STOPDIVIDINGBYFOUR_OFFLINE is set/)
-    assert.equal(estimator.estimateSingleUser(base, 'Hi'), expected)
+    assert.equal(estimator.estimateMessages(hi(base)).total, expected)
     assert.equal(requested.length, count)
   })
 }

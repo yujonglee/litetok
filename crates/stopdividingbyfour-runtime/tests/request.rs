@@ -252,13 +252,21 @@ fn private_aliases_are_uncalibrated_and_lookup_errors_stop_resolution() {
     assert!(!estimate.calibrated);
     assert_eq!(
         estimate.total(),
-        alias.estimate_single_user(b"hello").unwrap()
+        request_model(CLAUDE)
+            .unwrap()
+            .try_estimate_bytes(b"hello")
+            .unwrap()
     );
     assert!(
         matches!(Model::from_registry("gpt-4o", &registry), Err(ResolveError::Lookup(err)) if err.kind() == std::io::ErrorKind::TimedOut)
     );
     let opus = Model::from_registry("claude-opus-4-7", &registry).unwrap();
-    assert_eq!(opus.estimate_single_user(b"hello").unwrap(), 13);
+    assert_eq!(
+        opus.estimate_request(Items(&[USER, text("hello")]))
+            .unwrap()
+            .total(),
+        13
+    );
 }
 
 #[test]

@@ -1,5 +1,6 @@
 import { mockFetch, type Handler } from '@stopdividingbyfour/notebook-core';
-import { estimateSingleUser, TextTokenizer } from 'stopdividingbyfour/wasm';
+import { TextTokenizer } from 'stopdividingbyfour/wasm';
+import { messageTokens } from './estimate-with.ts';
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -53,7 +54,7 @@ export const fetch = mockFetch({
   'POST https://api.anthropic.com/v1/messages/count_tokens': countTokens({
     field: 'messages',
     text: loneUserText,
-    count: estimateSingleUser,
+    count: messageTokens,
     counted: (inputTokens) => ({ input_tokens: inputTokens }),
     failed: (message) => ({ type: 'error', error: { type: 'invalid_request_error', message } }),
   }),

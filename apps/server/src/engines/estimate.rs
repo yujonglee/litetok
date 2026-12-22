@@ -1,4 +1,7 @@
-use stopdividingbyfour::{Countable, Flattened, Item, Model, ModelSpec, Request, TextTokenizer};
+use stopdividingbyfour::{
+    Countable, Flattened, Framing, Item, Message, Messages, Model, ModelSpec, Request,
+    TextTokenizer,
+};
 
 use crate::error::ApiError;
 use stopdividingbyfour_registry::{EstimatorPolicy, Scope};
@@ -32,11 +35,27 @@ impl EstimateCounter {
         match self {
             Self::Tokenizer(tokenizer) => Ok(tokenizer.count_estimate(Flattened(input))),
             Self::Request(model) if is_loose_texts(input) => {
-                let mut tokens = 0;
+                let mut tokens = Ok(0);
                 Flattened(input).texts(&mut |text| {
-                    tokens += model.estimate_single_user(text.as_bytes()).unwrap_or(0)
+                    let Ok(total) = tokens else { return };
+                    if text.is_empty() {
+                        return;
+                    }
+                    let message = Message {
+                        role: "user",
+                        name: None,
+                        content: text,
+                    };
+                    let request = Messages {
+                        messages: &[message],
+                        framing: Framing::NONE,
+                    };
+                    tokens = model
+                        .estimate_request(request)
+                        .map(|estimate| total + estimate.total())
+                        .map_err(|_| ApiError::Internal);
                 });
-                Ok(tokens)
+                tokens
             }
             Self::Request(model) => model
                 .estimate_request(input)

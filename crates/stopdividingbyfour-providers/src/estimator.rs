@@ -1,7 +1,6 @@
 use serde::de::DeserializeOwned;
 use stopdividingbyfour_runtime::{
-    binding, BundledCatalog, CustomModel, CustomModelError, Model, ModelRegistry, ModelSpec,
-    RequestEstimate,
+    BundledCatalog, CustomModel, CustomModelError, Model, ModelRegistry, ModelSpec, RequestEstimate,
 };
 
 use crate::definition::{self, FieldCase};
@@ -132,18 +131,6 @@ impl Estimator {
     /// Estimates the input tokens of an OpenAI Responses body (`POST /v1/responses`).
     pub fn estimate_responses(&self, json: &str) -> Result<RequestEstimate> {
         self.estimate::<Responses>(json)
-    }
-
-    /// Estimates the input tokens of one nonempty user message. Invalid UTF-8 is counted byte by
-    /// byte.
-    pub fn estimate_single_user(
-        &self,
-        model: &str,
-        text: impl AsRef<[u8]>,
-    ) -> binding::Result<usize> {
-        self.resolve(model)
-            .map_err(|_| binding::Error::UnknownModel(model.into()))?
-            .estimate_single_user(text.as_ref())
     }
 
     fn resolve(&self, id: &str) -> stopdividingbyfour_runtime::Result<Model> {

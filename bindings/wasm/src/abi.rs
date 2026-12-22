@@ -1,9 +1,9 @@
 use stopdividingbyfour_runtime::{
     binding::{self, messages},
-    request_models as models, sniff_step, Audio, AudioCounter, BundledCatalog, EstimateError,
-    FramedItems, Framing, Image, ImageCounter, ImageDetail, ImageFormat, Item, JointEstimate,
-    ModelId, ModelResolver, PrefixEstimate, RequestModel, SniffError, SniffStep, Text,
-    TextTokenizer, ToolChoice, SNIFF_WINDOW,
+    request_models as models, sniff_step, Audio, AudioCounter, BundledCatalog, FramedItems,
+    Framing, Image, ImageCounter, ImageDetail, ImageFormat, Item, JointEstimate, ModelId,
+    ModelResolver, PrefixEstimate, RequestModel, SniffError, SniffStep, Text, TextTokenizer,
+    ToolChoice, SNIFF_WINDOW,
 };
 
 macro_rules! statuses {
@@ -26,8 +26,6 @@ macro_rules! statuses {
 statuses! {
     /// A text longer than `i32::MAX` bytes.
     TooLong = -1 => messages::TEXT_TOO_LONG,
-    /// The user message to estimate was empty.
-    Empty = -2 => messages::EMPTY_MESSAGE,
     /// Model does not support the requested modality or is unknown.
     Unsupported = -3 => "",
     /// Image width or height was not an integer from 1 to `u32::MAX`.
@@ -378,23 +376,6 @@ pub unsafe extern "C" fn count_estimate(tokenizer: usize, ptr: *const u8, len: u
         // Estimates are capped at `i32::MAX`.
         Ok(tokens) => tokens as i32,
         Err(_) => Status::TooLong as i32,
-    }
-}
-
-/// Estimated input tokens of one nonempty user message, or [`Status::TooLong`] or [`Status::Empty`].
-///
-/// # Safety
-///
-/// See [`bytes`].
-#[no_mangle]
-pub unsafe extern "C" fn estimate_single_user(model: usize, ptr: *const u8, len: usize) -> i32 {
-    if len > i32::MAX as usize {
-        return Status::TooLong as i32;
-    }
-    match models()[model].try_estimate_bytes(bytes(ptr, len)) {
-        Ok(tokens) => tokens as i32,
-        Err(EstimateError::TextTooLong) => Status::TooLong as i32,
-        Err(EstimateError::EmptyMessage) => Status::Empty as i32,
     }
 }
 
