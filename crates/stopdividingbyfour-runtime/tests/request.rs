@@ -37,6 +37,21 @@ fn an_alias_of_a_custom_handle_inherits_its_effective_frame() {
     assert_eq!(bound.estimate_single_user(b"Hello world").unwrap(), 22);
 }
 
+#[test]
+fn custom_spec_preserves_explicit_media_independently_of_the_request_fit() {
+    use stopdividingbyfour_runtime::{CustomModel, ModelSpec};
+    let text_only = ModelSpec::request(CLAUDE).unwrap();
+    let other = Model::from_id("gpt-4o").unwrap().image().unwrap();
+    let with_image = text_only.clone().with_image(other.id());
+    for spec in [text_only, with_image] {
+        let base = Model::from_spec("local", &spec).unwrap();
+        let custom = CustomModel::from_base("alias", base).unwrap();
+        let rebound = Model::from_spec(custom.id(), &custom.spec().unwrap()).unwrap();
+        assert_eq!(rebound.image().map(|image| image.name()), spec.image());
+        assert!(rebound.audio().is_none());
+    }
+}
+
 fn text(text: &str) -> Item<'_> {
     Item::Part(ContentPart::Text(text))
 }

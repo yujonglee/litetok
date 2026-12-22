@@ -108,11 +108,22 @@ impl CustomModel {
                 name: self.id.clone(),
             });
         }
-        crate::BundledCatalog::spec(self.base().id.as_str())
+        let request = self.base().id;
+        let tokenizer =
+            crate::ModelResolver::<crate::Text>::resolve(&crate::BundledCatalog, request);
+        let mut spec = crate::ModelSpec::request(request.as_str())
             .and_then(|spec| spec.with_framing(self.framing))
             .ok_or_else(|| crate::Error::UnknownModel {
                 name: self.id.clone(),
-            })
+            })?
+            .with_assignment(tokenizer.and_then(|id| crate::EstimatorId::new(id.as_str())));
+        if let Some(counter) = self.base.image() {
+            spec = spec.with_image(counter.id());
+        }
+        if let Some(counter) = self.base.audio() {
+            spec = spec.with_audio(counter.id());
+        }
+        Ok(spec)
     }
 
     /// The model ID.
