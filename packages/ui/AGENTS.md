@@ -1,7 +1,13 @@
 # ui
 
 - Pure React + CSS design-system tokens and domain-agnostic components (`scope:ui`, `type:ui`, `lang:ts`, `runtime:react`, `release:private`).
-- Owns all semantic CSS design tokens (`--background`, `--toolbar`, `--surface`, `--card`, `--card-foreground`, `--popover`, `--popover-foreground`, `--muted`, `--foreground`, `--muted-foreground`, `--primary-foreground`, `--secondary`, `--secondary-foreground`, `--accent`, `--accent-foreground`, `--divider`, `--border`, `--border-strong`, `--input`, `--ring`, `--primary`, `--destructive`, `--success`, `--warning`, `--chart-1..5`, `--code-string..special`, `--radius`) in `src/styles/globals.css`.
+- Owns all semantic CSS design tokens in `src/styles/globals.css`, named by role and never by component:
+  - Surfaces: `--background` (page), `--card` (content), `--popover` (floating), `--muted` (recessed fills, hover). For a softer strip use `bg-muted/50`; do not add `dark:` overrides.
+  - Text: `--foreground`, `--muted-foreground`, `--primary-foreground`.
+  - Lines: `--border` (separators, frames), `--input` (form-control edges), `--ring` (focus; never use `primary` for focus).
+  - Intent: `--primary`, `--destructive`, `--success`, `--warning`. Data: `--chart-1..5`, `--code-string..special`. Shape: `--radius`.
+  - Aliases that exist only for shadcn output (`--secondary`, `--accent`, `--*-foreground` for card/popover/secondary/accent) are declared once; do not use them in hand-written code.
+  - Add a token only for a role none of these cover, with a value that differs from the existing tokens in at least one theme.
 - May only depend on `scope:ui` projects; no imports from `scope:notebook`, `scope:docs`, or `scope:bindings` (enforced by `nx.json`).
 - Export public entrypoints explicitly in `package.json#exports`; avoid importing internal paths from consumers.
 - Typecheck and lint are inferred by `@nx/js/typescript` and `@nx/oxlint`: verify with `mise exec -- pnpm nx run-many -t lint typecheck -p @stopdividingbyfour/ui`.

@@ -8,8 +8,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@stopdividingbyfour/ui/components/dialog';
+import { Textarea } from '@stopdividingbyfour/ui/components/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
-import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { useForm } from '@tanstack/react-form';
 import { ArrowUpRight, Check, Copy, Link2, Pencil, Share2, X } from 'lucide-react';
@@ -223,7 +223,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
       <DialogContent
         data-slot="notebook-share-modal"
         showCloseButton={false}
-        className="max-h-[calc(100dvh-2rem)] gap-4 overflow-x-hidden overflow-y-auto rounded-2xl border border-border-strong bg-card p-5 shadow-xl ring-0 sm:max-w-[520px] sm:p-6"
+        className="gap-4 overflow-x-hidden p-5 sm:max-w-[520px] sm:p-6"
       >
         <div className="flex items-start justify-between gap-3">
           <DialogHeader className="gap-1">
@@ -271,7 +271,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
 
             <div
               data-slot="notebook-share-og-preview"
-              className="relative aspect-[1200/630] w-full overflow-hidden rounded-xl border border-border-strong bg-surface"
+              className="relative aspect-[1200/630] w-full overflow-hidden rounded-xl border border-border bg-card"
             >
               {activeOgUrl ? (
                 <img
@@ -288,14 +288,14 @@ export function Share({ worker, className }: { worker: string; className?: strin
                 </div>
               )}
               {ogLoading && activeOgUrl && (
-                <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-card/90 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground shadow-xs">
+                <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-popover/90 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground shadow-xs">
                   Updating…
                 </span>
               )}
             </div>
 
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface/60 px-3 py-2">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2">
                 <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
                   <span className="min-w-0 flex-1 truncate font-mono text-foreground">
                     {draft.text.trim() ? draft.text.replace(/\s+/g, ' ').trim() : 'No text entered'}
@@ -311,7 +311,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
                   aria-expanded={showEditor}
                   aria-controls={textId}
                   onClick={() => setEditingText((prev) => !prev)}
-                  className="shrink-0 text-muted-foreground hover:bg-card hover:text-foreground"
+                  className="shrink-0 text-muted-foreground hover:text-foreground"
                 >
                   <Pencil aria-hidden="true" className="size-3" />
                   <span>{showEditor ? 'Done' : 'Edit'}</span>
@@ -332,7 +332,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
                         <label htmlFor={textId} className="sr-only">
                           Text to estimate and share
                         </label>
-                        <textarea
+                        <Textarea
                           id={textId}
                           name={field.name}
                           rows={4}
@@ -342,10 +342,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
                           aria-invalid={Boolean(fieldError)}
                           aria-describedby={fieldError ? errorId : undefined}
                           placeholder="Paste text or code to estimate and share…"
-                          className={cn(
-                            'w-full resize-y rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 font-mono text-xs leading-5 text-foreground placeholder:text-muted-foreground/70 focus:border-primary aria-invalid:border-destructive',
-                            focusRing,
-                          )}
+                          className="field-sizing-fixed resize-y rounded-xl px-3.5 py-2.5 font-mono text-xs leading-5 md:text-xs"
                         />
                         {fieldError && (
                           <p id={errorId} role="alert" className="text-xs text-destructive">
@@ -367,7 +364,7 @@ export function Share({ worker, className }: { worker: string; className?: strin
           )}
 
           {activeShareUrl ? (
-            <div className="flex min-w-0 items-center gap-1.5 overflow-hidden rounded-xl border border-border-strong bg-surface p-1.5 pl-3">
+            <div className="flex min-w-0 items-center gap-1.5 overflow-hidden rounded-xl border border-border bg-card p-1.5 pl-3">
               <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">{activeShareUrl}</span>
               <Button
                 type="button"

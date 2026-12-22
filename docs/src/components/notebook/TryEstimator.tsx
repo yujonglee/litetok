@@ -1,4 +1,5 @@
 import { Button } from '@stopdividingbyfour/ui/components/button';
+import { Textarea } from '@stopdividingbyfour/ui/components/textarea';
 import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { Share2 } from 'lucide-react';
@@ -51,59 +52,56 @@ export function TryEstimator() {
 
   return (
     <div data-slot="try-estimator" className="flex min-w-0 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider bg-toolbar/55 px-3.5 py-2.5 dark:bg-toolbar/85">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <label htmlFor={textareaId} className="mr-1 text-xs font-medium text-foreground">
             Try your own text
           </label>
           <SampleSelect value={sample} onChange={(text) => setEstimatorText(text, true)} />
           {draft.text.length > 0 && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="xs"
               onClick={() => {
                 setEstimatorText('', true);
                 textareaRef.current?.focus();
               }}
-              className={cn(
-                'cursor-pointer rounded-full border border-transparent px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground',
-                focusRing,
-              )}
+              className="rounded-full font-normal focus-visible:outline-hidden text-muted-foreground"
             >
               Clear
-            </button>
+            </Button>
           )}
         </div>
 
         <ModelSelect value={draft.model} onChange={setEstimatorModel} />
       </div>
 
-      <div className="bg-surface/40 dark:bg-surface/30">
-        <textarea
-          ref={textareaRef}
-          id={textareaId}
-          rows={4}
-          value={draft.text}
-          onChange={(event) => setEstimatorText(event.target.value, true)}
-          aria-invalid={estimate.bytes > MAX_TEXT_BYTES}
-          placeholder="Paste a prompt, code snippet, JSON, or non-ASCII text…"
-          className="block w-full resize-y bg-transparent px-3.5 py-3 font-mono text-xs leading-5.5 text-foreground placeholder:text-muted-foreground/70 focus:outline-none sm:text-[13px]"
-        />
-        {sample && (
-          <p data-slot="try-estimator-source" className="px-3.5 pt-1.5 pb-2.5 text-[11px] text-muted-foreground">
-            From our held-out test set, not used for training. Source:{' '}
-            <a
-              href={sample.source.href}
-              target="_blank"
-              rel="noreferrer"
-              className={cn('break-words rounded-sm underline underline-offset-2 hover:text-foreground', focusRing)}
-            >
-              {sample.source.name}
-            </a>
-          </p>
-        )}
-      </div>
+      <Textarea
+        ref={textareaRef}
+        id={textareaId}
+        rows={4}
+        value={draft.text}
+        onChange={(event) => setEstimatorText(event.target.value, true)}
+        aria-invalid={estimate.bytes > MAX_TEXT_BYTES}
+        placeholder="Paste a prompt, code snippet, JSON, or non-ASCII text…"
+        className="field-sizing-fixed resize-y rounded-none border-0 px-3.5 py-3 font-mono text-xs leading-5.5 focus-visible:ring-inset sm:text-[13px] md:text-[13px] dark:bg-transparent"
+      />
+      {sample && (
+        <p data-slot="try-estimator-source" className="px-3.5 pt-1.5 pb-2.5 text-[11px] text-muted-foreground">
+          From our held-out test set, not used for training. Source:{' '}
+          <a
+            href={sample.source.href}
+            target="_blank"
+            rel="noreferrer"
+            className={cn('break-words rounded-sm underline underline-offset-2 hover:text-foreground', focusRing)}
+          >
+            {sample.source.name}
+          </a>
+        </p>
+      )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider bg-card px-3.5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-3.5 py-3">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 tabular-nums">
             <span
@@ -163,7 +161,7 @@ export function TryEstimator() {
           onClick={() => setShareDialogOpen(true)}
           className={cn(
             'h-9 shrink-0 gap-1.5 rounded-full px-4 text-xs font-medium sm:text-sm',
-            !draft.touched && 'border-border-strong text-foreground hover:border-primary/60 hover:text-primary',
+            !draft.touched && 'border-input text-foreground hover:border-primary/60 hover:text-primary',
           )}
         >
           <Share2 aria-hidden="true" className="size-3.5" />

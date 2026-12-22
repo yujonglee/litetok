@@ -1,5 +1,5 @@
 export const focusRing =
-  "outline-hidden focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/50"
+  "outline-hidden focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
 
 export const disabledState =
   "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50"

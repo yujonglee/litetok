@@ -86,7 +86,7 @@ export function RunnableCode({
         className={cn('min-w-0', className)}
         {...props}
       >
-        <div className="relative flex flex-col gap-3 bg-toolbar/55 py-2.5 pr-3 pl-4 transition-[background-color,box-shadow] before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary/45 before:transition-colors hover:before:bg-primary/80 focus-within:bg-toolbar/80 focus-within:ring-2 focus-within:ring-primary/35 focus-within:ring-inset focus-within:before:bg-primary dark:bg-toolbar/85 dark:focus-within:bg-toolbar sm:flex-row sm:items-start sm:py-3 sm:pr-4 sm:pl-5">
+        <div className="relative flex flex-col gap-3 bg-muted/50 py-2.5 pr-3 pl-4 transition-[background-color,box-shadow] before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary/45 before:transition-colors hover:before:bg-primary/80 focus-within:bg-muted focus-within:ring-2 focus-within:ring-ring/35 focus-within:ring-inset focus-within:before:bg-primary sm:flex-row sm:items-start sm:py-3 sm:pr-4 sm:pl-5">
           <CodeEditor
             value={source}
             onChange={setSource}
@@ -110,7 +110,7 @@ export function RunnableCode({
           outputs={outputs}
           revision={revision}
           registry={registry}
-          className="border-t border-divider px-3 py-2.5 sm:px-4 sm:py-3"
+          className="border-t border-border px-3 py-2.5 sm:px-4 sm:py-3"
         />
       </div>
     </MotionProvider>

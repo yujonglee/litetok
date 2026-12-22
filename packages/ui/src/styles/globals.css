@@ -9,8 +9,6 @@
   --font-heading: var(--font-sans);
 
   --color-background: var(--background);
-  --color-toolbar: var(--toolbar);
-  --color-surface: var(--surface);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -25,9 +23,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
 
-  --color-divider: var(--divider);
   --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
 
@@ -55,34 +51,22 @@
   color-scheme: light;
 
   --background: #f8fafd;
-  --toolbar: #e9eef6;
-  --surface: #ffffff;
   --card: #ffffff;
-  --card-foreground: var(--foreground);
-  --popover: var(--card);
-  --popover-foreground: var(--foreground);
+  --popover: #ffffff;
   --muted: #edf0f5;
 
   --foreground: #1f1f1f;
   --muted-foreground: #444746;
   --primary-foreground: #ffffff;
-  --secondary: var(--muted);
-  --secondary-foreground: var(--foreground);
-  --accent: var(--muted);
-  --accent-foreground: var(--foreground);
 
-  --divider: #e7e8eb;
-  --border: #c4c7c5;
-  --border-strong: #747775;
-  --input: var(--border-strong);
-  --ring: var(--primary);
+  --border: #dadce0;
+  --input: #747775;
 
   --primary: #0117be;
   --destructive: oklch(0.577 0.245 27.325);
   --success: oklch(0.52 0.15 152);
   --warning: oklch(0.70 0.16 70);
 
-  --chart-1: var(--primary);
   --chart-2: oklch(0.55 0.14 175);
   --chart-3: oklch(0.60 0.17 50);
   --chart-4: oklch(0.54 0.16 310);
@@ -102,34 +86,22 @@
   color-scheme: dark;
 
   --background: #131314;
-  --toolbar: #1e1f20;
-  --surface: #28292a;
-  --card: #303134;
-  --card-foreground: var(--foreground);
-  --popover: var(--card);
-  --popover-foreground: var(--foreground);
+  --card: #28292a;
+  --popover: #303134;
   --muted: #37383a;
 
   --foreground: #e3e3e3;
   --muted-foreground: #c4c7c5;
   --primary-foreground: #131314;
-  --secondary: var(--muted);
-  --secondary-foreground: var(--foreground);
-  --accent: color-mix(in oklab, var(--foreground) 12%, transparent);
-  --accent-foreground: var(--foreground);
 
-  --divider: #37383a;
   --border: #444746;
-  --border-strong: #8e918f;
-  --input: oklch(1 0 0 / 15%);
-  --ring: var(--primary);
+  --input: oklch(1 0 0 / 35%);
 
   --primary: #9fabff;
   --destructive: oklch(0.704 0.191 22.216);
   --success: oklch(0.74 0.15 152);
   --warning: oklch(0.80 0.15 75);
 
-  --chart-1: var(--primary);
   --chart-2: oklch(0.74 0.13 175);
   --chart-3: oklch(0.78 0.15 65);
   --chart-4: oklch(0.74 0.15 310);
@@ -141,6 +113,19 @@
   --code-type: oklch(0.79 0.11 212);
   --code-property: oklch(0.85 0.05 255);
   --code-special: oklch(0.76 0.13 18);
+}
+
+/* Role names shadcn components and charts expect. Set the source token, not these. */
+:root,
+.dark {
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --ring: var(--primary);
+  --chart-1: var(--primary);
 }
 
 @layer base {
