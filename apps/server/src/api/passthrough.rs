@@ -1,15 +1,17 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::State,
-    http::{header, HeaderName, HeaderValue},
+    extract::{Path, State},
+    http::{header, HeaderName, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
+    Extension,
 };
 use axum_extra::TypedHeader;
 
 use crate::{
     api::extract::{
-        AnthropicBeta, AnthropicFormat, AnthropicVersion, OpenAiFormat, RequestPermit, TimedBytes,
+        AnthropicBeta, AnthropicFormat, AnthropicVersion, GeminiFormat, OpenAiFormat,
+        RequestPermit, TimedBytes,
     },
     error::{ApiError, ErrorFormat, FormattedError},
     upstream::{self, AnthropicHeaders, UpstreamReply},
@@ -53,6 +55,37 @@ pub async fn anthropic_handler(
     let reply = upstream::anthropic(upstream, headers, body, Arc::new(permit))
         .await
         .map_err(|err| err.format(ErrorFormat::Anthropic))?;
+    Ok(passthrough_response(reply))
+}
+
+pub async fn gemini_handler(
+    State(app): State<Arc<App>>,
+    Extension(version): Extension<&'static str>,
+    Path(operation): Path<String>,
+    RequestPermit(permit, _): RequestPermit<GeminiFormat>,
+    TimedBytes(body, _): TimedBytes<GeminiFormat>,
+) -> Result<Response, FormattedError> {
+    // Axum captures the whole segment. Only allow the count operation and a single
+    // model ID after percent decoding, since the upstream uses the server's key.
+    let Some(model) = operation.strip_suffix(":countTokens") else {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    };
+    if model.is_empty()
+        || !model
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    {
+        return Err(
+            ApiError::InvalidRequest("invalid Gemini model ID".into()).format(ErrorFormat::Gemini)
+        );
+    }
+    let upstream = app
+        .gemini_upstream
+        .as_ref()
+        .ok_or_else(|| ApiError::ProviderUnavailable.format(ErrorFormat::Gemini))?;
+    let reply = upstream::gemini(upstream, version, model, body, Arc::new(permit))
+        .await
+        .map_err(|_| ApiError::ProviderUnavailable.format(ErrorFormat::Gemini))?;
     Ok(passthrough_response(reply))
 }
 

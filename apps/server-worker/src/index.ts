@@ -17,6 +17,7 @@ const tokenizerServer: ContainerSpec = {
       MAX_CONCURRENT_LOADS: '1',
       OPENAI_API_KEY: env.OPENAI_API_KEY,
       ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
+      GEMINI_API_KEY: env.GEMINI_API_KEY,
       HF_TOKEN: env.HF_TOKEN,
     },
   }),

@@ -12,6 +12,7 @@ pub enum ErrorFormat {
     Native,
     OpenAi,
     Anthropic,
+    Gemini,
 }
 
 #[derive(Clone)]
@@ -142,6 +143,19 @@ impl IntoResponse for FormattedError {
                     }),
                 )
                     .into_response()
+            }
+            ErrorFormat::Gemini => {
+                let reason = match status {
+                    StatusCode::BAD_REQUEST => "INVALID_ARGUMENT",
+                    StatusCode::PAYLOAD_TOO_LARGE => "RESOURCE_EXHAUSTED",
+                    StatusCode::REQUEST_TIMEOUT => "DEADLINE_EXCEEDED",
+                    StatusCode::SERVICE_UNAVAILABLE => "UNAVAILABLE",
+                    _ => "INTERNAL",
+                };
+                let body = serde_json::json!({
+                    "error": {"code": status.as_u16(), "message": message, "status": reason}
+                });
+                (status, Json(body)).into_response()
             }
             ErrorFormat::Anthropic => {
                 #[derive(Serialize)]

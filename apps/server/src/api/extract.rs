@@ -36,6 +36,11 @@ impl Format for AnthropicFormat {
     const FORMAT: ErrorFormat = ErrorFormat::Anthropic;
 }
 
+pub struct GeminiFormat;
+impl Format for GeminiFormat {
+    const FORMAT: ErrorFormat = ErrorFormat::Gemini;
+}
+
 static ANTHROPIC_VERSION_HEADER: HeaderName = HeaderName::from_static("anthropic-version");
 static ANTHROPIC_BETA_HEADER: HeaderName = HeaderName::from_static("anthropic-beta");
 static TOKEN_COUNT_MODE_HEADER: HeaderName = HeaderName::from_static("x-token-count-mode");

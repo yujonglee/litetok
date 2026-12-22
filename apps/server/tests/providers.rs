@@ -446,3 +446,96 @@ async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured
 
     task.abort();
 }
+
+#[rstest]
+#[tokio::test]
+async fn gemini_passthrough_only_forwards_count_tokens(state: (Arc<App>, TempDir)) {
+    let (app, _dir) = state;
+    let unconfigured = router(app.clone());
+    let path = "/v1beta/passthrough/models/gemini-2.5-flash:countTokens";
+    let request = json!({"contents": [{"parts": [
+        {"text": "Describe this."},
+        {"fileData": {"mimeType": "video/mp4", "fileUri": "files/example"}}
+    ]}]});
+    let (status, _, _) = post_json(&unconfigured, path, request.clone(), &[]).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    drop(unconfigured);
+
+    let expected = request.to_string();
+    let mock = Router::new()
+        .route(
+            "/v1beta/models/gemini-2.5-flash:countTokens",
+            post(
+                move |headers: HeaderMap, uri: axum::http::Uri, body: String| async move {
+                    assert_eq!(headers["x-goog-api-key"], "test-gemini-key");
+                    assert!(!headers.contains_key("authorization"));
+                    assert!(uri.query().is_none());
+                    assert_eq!(body, expected);
+                    Json(json!({"totalTokens": 42, "promptTokensDetails": [
+                        {"modality": "VIDEO", "tokenCount": 38}
+                    ]}))
+                },
+            ),
+        )
+        .route(
+            "/v1/models/other-model:countTokens",
+            post(|| async {
+                (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    [("content-type", "application/json; charset=utf-8")],
+                    r#"{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}"#,
+                )
+            }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move { axum::serve(listener, mock).await.unwrap() });
+    let configured = router(Arc::new(
+        Arc::into_inner(app)
+            .unwrap()
+            .with_gemini_upstream(Some(UpstreamConfig {
+                base_url: format!("http://{addr}/"),
+                api_key: "test-gemini-key".into(),
+                anthropic_version: None,
+            })),
+    ));
+    let (status, headers, body) = post_json(
+        &configured,
+        &format!("{path}?key=caller"),
+        request,
+        &[
+            ("x-goog-api-key", "caller"),
+            ("authorization", "Bearer caller"),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-token-count-engine"], "passthrough");
+    assert_eq!(body["totalTokens"], 42);
+    assert_eq!(body["promptTokensDetails"][0]["tokenCount"], 38);
+
+    let (status, headers, body) = post_json(
+        &configured,
+        "/v1/passthrough/models/other-model:countTokens",
+        json!({"generateContentRequest": {"contents": []}}),
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(headers["content-type"], "application/json; charset=utf-8");
+    assert_eq!(body["error"]["status"], "RESOURCE_EXHAUSTED");
+
+    for operation in [
+        "gemini:generateContent",
+        ":countTokens",
+        "a%2Fb:countTokens",
+        "a%3Fb:countTokens",
+        "a%3AgenerateContent:countTokens",
+    ] {
+        let uri = format!("/v1beta/passthrough/models/{operation}");
+        let (status, headers, _) = post_json(&configured, &uri, json!({}), &[]).await;
+        assert!(status.is_client_error());
+        assert!(!headers.contains_key("x-token-count-engine"));
+    }
+    task.abort();
+}

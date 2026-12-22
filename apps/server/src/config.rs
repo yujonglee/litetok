@@ -22,6 +22,7 @@ pub struct Config {
     pub body_timeout: Duration,
     pub openai_upstream: Option<UpstreamConfig>,
     pub anthropic_upstream: Option<UpstreamConfig>,
+    pub gemini_upstream: Option<UpstreamConfig>,
     pub count_api_fallback: bool,
 }
 
@@ -54,6 +55,9 @@ struct EnvConfig {
     anthropic_base_url: String,
     #[serde(default = "default_anthropic_version")]
     anthropic_version: String,
+    gemini_api_key: Option<String>,
+    #[serde(default = "default_gemini_base_url")]
+    gemini_base_url: String,
     #[serde(default)]
     count_api_fallback: bool,
 }
@@ -106,6 +110,10 @@ fn default_anthropic_version() -> String {
     "2023-06-01".into()
 }
 
+fn default_gemini_base_url() -> String {
+    "https://generativelanguage.googleapis.com".into()
+}
+
 fn non_empty(value: Option<String>) -> Option<String> {
     value.filter(|s| !s.trim().is_empty())
 }
@@ -123,6 +131,11 @@ impl Config {
             api_key,
             anthropic_version: Some(env.anthropic_version),
         });
+        let gemini_upstream = non_empty(env.gemini_api_key).map(|api_key| UpstreamConfig {
+            base_url: env.gemini_base_url,
+            api_key,
+            anthropic_version: None,
+        });
         Ok(Self {
             bind_addr: env.bind_addr,
             catalog_dir: env.tokenizer_catalog_dir,
@@ -136,6 +149,7 @@ impl Config {
             body_timeout: Duration::from_secs(env.body_timeout_secs),
             openai_upstream,
             anthropic_upstream,
+            gemini_upstream,
             count_api_fallback: env.count_api_fallback,
         })
     }
