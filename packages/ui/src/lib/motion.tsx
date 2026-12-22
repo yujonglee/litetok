@@ -1,8 +1,5 @@
-import { LazyMotion, MotionConfig } from "motion/react"
+import { domLayout, LazyMotion, MotionConfig } from "motion/react"
 import { useSyncExternalStore, type ComponentProps } from "react"
-
-const loadFeatures = () =>
-  import("./motion-features").then((mod) => mod.default)
 
 const subscribe = () => () => {}
 
@@ -31,7 +28,7 @@ export function MotionProvider({
   ...props
 }: MotionProviderProps) {
   return (
-    <LazyMotion features={loadFeatures} strict>
+    <LazyMotion features={domLayout} strict>
       <MotionConfig reducedMotion={reducedMotion} {...props}>
         {children}
       </MotionConfig>

@@ -1,0 +1,17 @@
+---
+// Opens the section menu when the reader scrolls, or lands on a #hash, before `SectionMenu` hydrates.
+---
+<script is:inline>
+  document.addEventListener(
+    'scroll',
+    ({ target: canvas }) => {
+      if (canvas.dataset?.slot !== 'notebook-canvas') return;
+      const menu = document.querySelector('[data-slot="notebook-menu-dock"]:not([data-live])');
+      const link = canvas.querySelector('[data-toc-section]');
+      if (!menu || !link?.offsetParent) return;
+      const passed = link.getBoundingClientRect().bottom < canvas.getBoundingClientRect().top;
+      menu.toggleAttribute('data-docked', passed);
+    },
+    { capture: true, passive: true },
+  );
+</script>

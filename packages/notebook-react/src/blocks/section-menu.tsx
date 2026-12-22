@@ -2,6 +2,8 @@ import * as ScrollNav from '@stopdividingbyfour/ui/components/scroll-nav';
 import { MotionProvider } from '@stopdividingbyfour/ui/lib/motion';
 import { cn, mergeRefs } from '@stopdividingbyfour/ui/lib/utils';
 import {
+  cancelFrame,
+  frame,
   mix,
   useMotionValue,
   useMotionValueEvent,
@@ -67,7 +69,16 @@ function useDockMotion(menuRef: RefObject<HTMLElement | null>, navRef: RefObject
     for (const element of [navRef.current, contents, canvas.querySelector('[data-slot="notebook-content"]')]) {
       if (element) observer.observe(element);
     }
-    return () => observer.disconnect();
+    // From here the motion values own the menu, once their first render is on the page.
+    const takeOver = () => {
+      menu.dataset.live = '';
+      delete menu.dataset.docked;
+    };
+    frame.postRender(takeOver);
+    return () => {
+      cancelFrame(takeOver);
+      observer.disconnect();
+    };
   }, []);
 
   return { contentsRef, dock, open, scroll };
@@ -109,8 +120,10 @@ function Slot({ id, motion: { contentsRef, dock, open, scroll }, children }: Slo
   const pointerEvents = useMotionValue('none');
 
   const sync = () => {
-    const visible = reduced ? open.get() > 0 : flight.get().away < 1 || away.get() < 0.999;
-    const docked = reduced ? open.get() === 1 : flight.get().y === 0;
+    // Read directly: `flight` is a frame behind when `dock` changes.
+    const target = flightAt(dock.get(), id, scroll.get());
+    const visible = reduced ? open.get() > 0 : target.away < 1 || away.get() < 0.999;
+    const docked = reduced ? open.get() === 1 : target.y === 0;
     visibility.set(visible ? 'visible' : 'hidden');
     // A link in flight must not take the wheel from the canvas under it.
     pointerEvents.set(docked ? 'auto' : 'none');
@@ -135,7 +148,7 @@ function Slot({ id, motion: { contentsRef, dock, open, scroll }, children }: Slo
   return (
     <span data-section-slot={id} className="flex shrink-0">
       <m.span
-        className="flex origin-[0.75rem_50%] md:pointer-events-(--slot-events) md:[visibility:var(--slot-visibility)]"
+        className="flex origin-[0.75rem_50%] md:pointer-events-(--slot-events) md:[visibility:var(--slot-visibility)] group-data-docked/dock:[--slot-events:auto]! group-data-docked/dock:[--slot-visibility:visible]!"
         style={{ x, y, scale, '--slot-visibility': visibility, '--slot-events': pointerEvents } as MotionStyle}
       >
         {children}
@@ -151,6 +164,7 @@ export type SectionMenuProps = Omit<ScrollNav.RootProps, 'value' | 'defaultValue
 /**
  * Section links in the notebook header. On desktop, when the canvas holds a
  * `Notebook.Contents`, the menu stays closed until those links scroll up into it.
+ * Before hydration, a page script can set `data-docked` to show the open menu.
  */
 export function SectionMenu({ sections, className, ref, ...props }: SectionMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
@@ -168,7 +182,7 @@ export function SectionMenu({ sections, className, ref, ...props }: SectionMenuP
       <m.div
         ref={menuRef}
         data-slot="notebook-menu-dock"
-        className="relative col-span-full row-start-2 min-w-0 md:h-[calc(var(--menu-open)*3rem)]"
+        className="group/dock relative col-span-full row-start-2 min-w-0 data-docked:[--menu-open:1]! md:h-[calc(var(--menu-open)*3rem)]"
         style={{ '--menu-open': motion.open } as MotionStyle}
       >
         <div
