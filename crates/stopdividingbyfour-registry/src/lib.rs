@@ -21,7 +21,7 @@ mod models;
 
 pub use boundary::{Audio, EstimatorAssignment, Image, ModalityTarget, ModelResolver, Text};
 #[cfg(feature = "catalog")]
-pub use catalog::{Entry, Registry, Source, GENERATED, GENERATED_DIR, MANIFEST};
+pub use catalog::{Entry, GeneratedFile, Registry, Source, GENERATED_DIR, MANIFEST};
 pub use error::{Error, Result};
 pub use family::TokenizerFamily;
 pub use framing::{Framing, ToolFraming};

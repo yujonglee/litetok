@@ -16,12 +16,13 @@ runtime = "runtime:nostd"
 default = ["std", "sniff"]
 # Off for `no_std` targets. With it, x86 picks its SIMD level at run time.
 std = ["stopdividingbyfour-registry/std", "fearless_simd/std"]
-# Zero-dep, `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
+# `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
 sniff = []
 
 [dependencies]
 stopdividingbyfour-registry.workspace = true
 stopdividingbyfour-text.workspace = true
+strum.workspace = true
 
 [target.'cfg(any(target_feature = "neon", target_feature = "sse2", target_feature = "simd128"))'.dependencies]
 fearless_simd.workspace = true

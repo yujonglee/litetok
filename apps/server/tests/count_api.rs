@@ -175,8 +175,9 @@ async fn provider_bodies_are_forwarded_without_generation_fields(#[future(awt)] 
         "tool_choice": {"type": "auto"},
     });
     let mut body = counted.clone();
-    body["max_tokens"] = 1024.into();
-    body["stream"] = true.into();
+    for field in ["max_tokens", "stop_sequences", "stream", "top_k", "top_p"] {
+        body[field] = Value::Null;
+    }
     let headers = [("anthropic-version", "2024-01-01"), ("anthropic-beta", "b")];
     let (status, reply_headers, reply) =
         post_json(&server.app, "/v1/messages/count_tokens", body, &headers).await;

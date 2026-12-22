@@ -4,6 +4,7 @@ use axum::body::Bytes;
 use serde::Deserialize;
 use serde_json::{json, value::RawValue};
 use stopdividingbyfour_registry::{CountApi, CountProvider, ModelId};
+use strum::{IntoStaticStr, VariantArray};
 use tokio::sync::OwnedSemaphorePermit;
 
 use super::{has_local_counter, CountResult, EngineKind, Mode, ResolvedMode};
@@ -18,28 +19,36 @@ const MAX_TEXTS: usize = 32;
 
 /// Fields that change how a reply is generated and not what is counted. The counting endpoints
 /// accept a subset of the fields of the generation endpoints.
-const GENERATION_FIELDS: [&str; 20] = [
-    "background",
-    "include",
-    "inference_geo",
-    "max_output_tokens",
-    "max_tokens",
-    "max_tool_calls",
-    "metadata",
-    "prompt_cache_key",
-    "prompt_cache_retention",
-    "safety_identifier",
-    "service_tier",
-    "stop_sequences",
-    "store",
-    "stream",
-    "stream_options",
-    "temperature",
-    "top_k",
-    "top_logprobs",
-    "top_p",
-    "user",
-];
+#[derive(Clone, Copy, IntoStaticStr, VariantArray)]
+#[strum(serialize_all = "snake_case", const_into_str)]
+enum GenerationField {
+    Background,
+    Include,
+    InferenceGeo,
+    MaxOutputTokens,
+    MaxTokens,
+    MaxToolCalls,
+    Metadata,
+    PromptCacheKey,
+    PromptCacheRetention,
+    SafetyIdentifier,
+    ServiceTier,
+    StopSequences,
+    Store,
+    Stream,
+    StreamOptions,
+    Temperature,
+    TopK,
+    TopLogprobs,
+    TopP,
+    User,
+}
+
+impl GenerationField {
+    fn contains(name: &str) -> bool {
+        Self::VARIANTS.iter().any(|field| field.into_str() == name)
+    }
+}
 
 pub struct Message<'a> {
     pub role: &'a str,
@@ -96,7 +105,7 @@ impl<'a> ApiCounter<'a> {
     ) -> Result<CountResult, ApiError> {
         let mut fields: BTreeMap<&str, &RawValue> =
             serde_json::from_slice(body).map_err(|_| ApiError::Internal)?;
-        fields.retain(|name, _| !GENERATION_FIELDS.contains(name));
+        fields.retain(|name, _| !GenerationField::contains(name));
         let body = serde_json::to_vec(&fields).map_err(|_| ApiError::Internal)?;
         let count = self.send(body, headers).await?;
         Ok(self.result(count))

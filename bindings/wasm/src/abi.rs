@@ -180,7 +180,7 @@ pub unsafe extern "C" fn image_formats(ptr: *mut u8, cap: usize) -> usize {
     push_lines(
         ptr,
         cap,
-        ImageFormat::ALL.into_iter().map(ImageFormat::as_str),
+        ImageFormat::ALL.iter().copied().map(ImageFormat::as_str),
     )
 }
 
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn image_details(ptr: *mut u8, cap: usize) -> usize {
     push_lines(
         ptr,
         cap,
-        ImageDetail::ALL.into_iter().map(ImageDetail::as_str),
+        ImageDetail::ALL.iter().copied().map(ImageDetail::as_str),
     )
 }
 
