@@ -79,7 +79,12 @@ class ProviderRequest {
 
   tools(tools, path) {
     if (tools == null) return
-    for (const tool of array(tools, path)) this.items.push({ kind: 'tool', text: JSON.stringify(tool) })
+    for (const [i, tool] of array(tools, path).entries()) {
+      if (tool?.type === 'mcp' || tool?.type === 'mcp_toolset') {
+        throw unsupported(`${path}[${i}]`, 'the tools of an MCP server are not in the request')
+      }
+      this.items.push({ kind: 'tool', text: JSON.stringify(tool) })
+    }
   }
 
   imageBase64(data, detail, path) {

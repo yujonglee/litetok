@@ -114,6 +114,11 @@ const rejected = {
     /detail/,
   ],
   'stored response': ['estimateResponses', { model: gpt, previous_response_id: 'r' }, /^previous_response_id: /],
+  'mcp server': [
+    'estimateResponses',
+    { model: gpt, input: 'Hi', tools: [{ type: 'mcp', server_label: 's' }] },
+    /^tools\[0\]: /,
+  ],
   'unknown item': ['estimateResponses', { model: gpt, input: [{ type: 'reasoning' }] }, /^input\[0\]: /],
   'unknown model': ['estimateResponses', { model: 'nope', input: 'Hi' }, /^unknown model/],
   'model without a tokenizer': ['estimateResponses', { model: 'Qwen/Qwen3-8B', input: 'Hi' }, /text token counting$/],
