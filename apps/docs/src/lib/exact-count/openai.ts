@@ -14,6 +14,6 @@ export const openAiCounter: CounterBackend = {
   async count({ text, tokenizer }) {
     const { countTokens } = await encodings[tokenizer]!();
     // Shared text is user input, so special token markers count as ordinary text.
-    return countTokens(text, { disallowedSpecial: new Set() });
+    return { status: 'counted', tokens: countTokens(text, { disallowedSpecial: new Set() }) };
   },
 };

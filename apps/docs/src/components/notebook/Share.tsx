@@ -32,6 +32,7 @@ import {
   subscribeEstimatorDraft,
   validateShareText,
 } from '../../lib/estimator-draft';
+import { countNotice, type CountNotice } from '../../lib/count-notice';
 import { shareQueries } from '../../lib/share-queries';
 
 // Draft previews only use the bundled Latin fonts. See `socialImage`.
@@ -104,6 +105,24 @@ function CardSkeleton() {
   );
 }
 
+function CountStatus({ notice, onRetry }: { notice: CountNotice; onRetry: () => void }) {
+  return (
+    <div data-slot="share-count-status" className="flex min-h-7 items-center gap-2 text-sm text-muted-foreground">
+      {notice.busy && (
+        <LoaderCircle aria-hidden="true" className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
+      )}
+      <span role="status" className="tabular-nums">
+        {notice.text}
+      </span>
+      {notice.retry && (
+        <Button type="button" variant="ghost" size="xs" onClick={onRetry} className="rounded-full text-foreground">
+          Retry
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function ShareDialog({ worker, className }: { worker: string; className?: string }) {
   const draft = useSyncExternalStore(subscribeEstimatorDraft, getEstimatorDraft, getServerEstimatorDraft);
   const { text, model, shareDialogOpen: open } = draft;
@@ -118,8 +137,8 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const validationError = validateShareText(text);
   const previewing = open && !validationError;
   const exact = useQuery({ ...queries.exactCount(draft), enabled: previewing });
-  // The card shows the exact count, so it renders once that settles, with or without a number.
-  const card = useQuery({ ...queries.card(draft, exact.data ?? null), enabled: previewing && !exact.isPending });
+  const exactTokens = exact.data?.status === 'counted' ? exact.data.tokens : null;
+  const card = useQuery({ ...queries.card(draft, exactTokens), enabled: previewing });
   const create = useMutation(queries.create());
 
   useEffect(() => {
@@ -131,8 +150,9 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const isCurrent = create.variables?.text === text && create.variables.model === model;
   const shareUrl = isCurrent ? create.data : undefined;
   const creating = isCurrent && create.isPending;
-  const cardUrl = shareUrl ? `${shareUrl}/og.png` : exact.isPending ? undefined : card.data;
-  const cardLoading = previewing && !cardUrl && (exact.isPending || card.isFetching);
+  const savedCard = useQuery(queries.savedCard(shareUrl, exactTokens));
+  const cardUrl = savedCard.data ?? card.data;
+  const cardLoading = previewing && !cardUrl && (card.isFetching || savedCard.isFetching);
 
   const handleCopy = async () => {
     setCopyState('idle');
@@ -236,7 +256,13 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
             )}
           </div>
 
-          {!shareUrl && NEEDS_FALLBACK_FONT.test(text) && (
+          {previewing && <CountStatus notice={countNotice(exact, model)} onRetry={() => void exact.refetch()} />}
+
+          {savedCard.error && (
+            <p className="text-xs text-muted-foreground">{savedCard.error.message} Your link still works.</p>
+          )}
+
+          {!savedCard.data && NEEDS_FALLBACK_FONT.test(text) && (
             <p className="text-xs text-muted-foreground">
               Emoji and non-Latin characters may show as boxes until you copy the link.
             </p>

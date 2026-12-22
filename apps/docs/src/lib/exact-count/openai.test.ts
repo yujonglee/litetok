@@ -5,17 +5,21 @@ import { openAiCounter } from './openai.ts';
 
 const { samples } = await readCorpusSamples();
 
+const limits = { startupWaitMs: 0, timeoutMs: 1000 };
+
 test('exact counts match the labeled corpus', async () => {
   for (const { id, text, exact } of samples) {
     for (const tokenizer of ['cl100k_base', 'o200k_base']) {
-      assert.equal(await openAiCounter.count({ text, model: null, tokenizer }), exact[tokenizer], `${id} ${tokenizer}`);
+      const result = await openAiCounter.count({ text, model: null, tokenizer }, limits);
+      assert.deepEqual(result, { status: 'counted', tokens: exact[tokenizer] }, `${id} ${tokenizer}`);
     }
   }
 });
 
 test('special token markers in shared text count as ordinary text', async () => {
-  const tokens = await openAiCounter.count({ text: '<|endoftext|>', model: 'gpt-5', tokenizer: 'o200k_base' });
-  assert.ok(tokens! > 1);
+  const input = { text: '<|endoftext|>', model: 'gpt-5', tokenizer: 'o200k_base' };
+  const result = await openAiCounter.count(input, limits);
+  assert.ok(result.status === 'counted' && result.tokens > 1);
 });
 
 test('only OpenAI models are supported', () => {

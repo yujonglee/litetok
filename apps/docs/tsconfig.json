@@ -23,6 +23,9 @@
     },
     {
       "path": "../../packages/notebook-react"
+    },
+    {
+      "path": "../../packages/tokenizer-contract"
     }
   ]
 }

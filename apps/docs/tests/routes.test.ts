@@ -127,9 +127,9 @@ describe('docs Worker routes', () => {
   });
 
   it('counts exactly where a public tokenizer exists', async () => {
-    for (const [model, tokens] of [
-      ['gpt-5', 4],
-      ['claude-sonnet-5-5', null],
+    for (const [model, result] of [
+      ['gpt-5', { status: 'counted', tokens: 4 }],
+      ['claude-sonnet-5-5', { status: 'unsupported' }],
     ] as const) {
       const res = await fetch(`${preview}/api/exact-count`, {
         method: 'POST',
@@ -138,7 +138,7 @@ describe('docs Worker routes', () => {
       });
       expect(res.status).toBe(200);
       expect(res.headers.get('cache-control')).toBe('no-store');
-      expect(await res.json()).toEqual({ tokens });
+      expect(await res.json()).toEqual(result);
     }
   });
 

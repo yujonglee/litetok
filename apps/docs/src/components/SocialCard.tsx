@@ -4,7 +4,8 @@ export interface SocialCardShare {
   model: string;
   naive: number;
   estimate: number;
-  exact: number;
+  /** Null when there is no exact count to compare with. */
+  exact: number | null;
 }
 
 const colors = __SOCIAL_CARD_COLORS__;
@@ -65,6 +66,31 @@ function ErrorBars({ naive, estimate, exact }: { naive: number; estimate: number
   );
 }
 
+/** Bars show the counts themselves. */
+function CountBars({ naive, estimate }: { naive: number; estimate: number }) {
+  const rows = [
+    { label: 'length ÷ 4', count: naive, prefix: '', color: MUTED },
+    { label: 'our estimate', count: estimate, prefix: '~', color: PRIMARY },
+  ];
+  const max = Math.max(...rows.map(({ count }) => count));
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 'auto' }}>
+      {rows.map(({ label, count, prefix, color }) => (
+        <div
+          key={label}
+          style={{ display: 'flex', alignItems: 'center', gap: 20, height: 68, whiteSpace: 'nowrap', color }}
+        >
+          <div style={LABEL}>{label}</div>
+          <Bar value={count} max={max} width={520} color={color} />
+          <div style={{ marginLeft: 'auto', fontSize: 44 }}>{`${prefix}${count.toLocaleString('en-US')}`}</div>
+        </div>
+      ))}
+      <div style={{ alignSelf: 'flex-end', marginTop: -8, fontSize: 24, color: MUTED }}>tokens</div>
+    </div>
+  );
+}
+
 function ShareCard({ excerpt, chars, model, naive, estimate, exact }: SocialCardShare) {
   return (
     <>
@@ -90,7 +116,11 @@ function ShareCard({ excerpt, chars, model, naive, estimate, exact }: SocialCard
           {excerpt}
         </div>
       </div>
-      <ErrorBars naive={naive} estimate={estimate} exact={exact} />
+      {exact === null ? (
+        <CountBars naive={naive} estimate={estimate} />
+      ) : (
+        <ErrorBars naive={naive} estimate={estimate} exact={exact} />
+      )}
     </>
   );
 }

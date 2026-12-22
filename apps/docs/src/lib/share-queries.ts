@@ -1,4 +1,5 @@
-import { mutationOptions, queryOptions } from '@tanstack/react-query';
+import { exactCountResult } from '@stopdividingbyfour/tokenizer-contract';
+import { mutationOptions, queryOptions, skipToken } from '@tanstack/react-query';
 import { z } from 'zod';
 
 export interface ShareDraft {
@@ -6,12 +7,10 @@ export interface ShareDraft {
   model: string;
 }
 
-const exactCountResponse = z.object({ tokens: z.int().nonnegative().nullable() });
-export type ExactCountResponse = z.infer<typeof exactCountResponse>;
-
 const createShareResponse = z.object({ id: z.string() });
 
 const TYPING_PAUSE_MS = 250;
+const STARTING_POLL_MS = 500;
 
 class ApiError extends Error {
   readonly status: number;
@@ -63,7 +62,7 @@ async function dataUrl(blob: Blob): Promise<string> {
 export function shareQueries(worker: string) {
   const base = () => new URL(worker, window.location.href);
   return {
-    /** The exact count, or `null` when the model has no public tokenizer. */
+    /** Asks again while the server is starting. */
     exactCount: ({ text, model }: ShareDraft) =>
       queryOptions({
         queryKey: ['exact-count', worker, model, text],
@@ -72,11 +71,13 @@ export function shareQueries(worker: string) {
           const response = await post(
             new URL('api/exact-count', base()),
             { text, model },
-            'Count unavailable.',
+            'Exact count unavailable right now.',
             signal,
           );
-          return exactCountResponse.parse(await response.json()).tokens;
+          return exactCountResult.parse(await response.json());
         },
+        refetchInterval: ({ state }) =>
+          state.status === 'success' && state.data?.status === 'starting' && STARTING_POLL_MS,
         staleTime: Infinity,
         retry,
       }),
@@ -85,6 +86,7 @@ export function shareQueries(worker: string) {
       queryOptions({
         queryKey: ['share-card', worker, model, text, exactTokens],
         queryFn: async ({ signal }) => {
+          await typingPause(signal);
           const response = await post(
             new URL('api/shares/og.png', base()),
             { text, model, exactTokens },
@@ -93,6 +95,25 @@ export function shareQueries(worker: string) {
           );
           return dataUrl(await response.blob());
         },
+        // Keeps the estimate-only card up while the one with the exact count renders.
+        placeholderData: (previous, query) =>
+          query?.queryKey[2] === model && query.queryKey[3] === text ? previous : undefined,
+        staleTime: Infinity,
+        retry,
+      }),
+    /** The public card of a created share, drawn with every font the draft card leaves out. */
+    /** Drawn again once the exact count arrives, since an image drawn without it is not cached. */
+    savedCard: (shareUrl: string | undefined, exactTokens: number | null) =>
+      queryOptions({
+        queryKey: ['saved-card', shareUrl, exactTokens],
+        queryFn: shareUrl
+          ? async ({ signal }) => {
+              const response = await fetch(`${shareUrl}/og.png`, { signal });
+              if (!response.ok) throw new ApiError(response.status, 'Could not load the final image.');
+              return dataUrl(await response.blob());
+            }
+          : skipToken,
+        placeholderData: (previous, query) => (query?.queryKey[1] === shareUrl ? previous : undefined),
         staleTime: Infinity,
         retry,
       }),
