@@ -1,6 +1,6 @@
 ---
 name: add-model
-description: Add a model to the stopdividingbyfour registry, or change how one is counted. Use when a new model is released, a model ID is unknown or unsupported, checking whether a model shares a known tokenizer, or measuring provider framing for OpenAI and Anthropic models.
+description: Add a model to the stopdividingbyfour registry, or change how one is counted. Use when a new model is released, a model ID is unknown or unsupported, checking whether a model shares a known tokenizer, or measuring provider overhead for OpenAI and Anthropic models.
 ---
 
 Run commands from the repository root. The [model catalog guide](../../../crates/stopdividingbyfour-registry/families/README.md) defines every field in `families/`. Read it before editing a family file.
@@ -14,25 +14,25 @@ Run commands from the repository root. The [model catalog guide](../../../crates
   |---|---|
   | A public tokenizer file | Follow [Adding a model](../../../crates/stopdividingbyfour-registry/families/README.md#adding-a-model). Compare the file hash first. |
   | Provider documentation naming a known tokenizer | Add a `[[mapping]]` with that `reference` to the tokenizer's family file. |
-  | Only an OpenAI or Anthropic counting endpoint | Match it against the local tokenizers, then measure framing, as below. |
+  | Only an OpenAI or Anthropic counting endpoint | Match it against the local tokenizers, then measure its overhead, as below. |
   | None of these | Add a `[[mapping]]` under `families/unknown/` with a `note` saying why. It is then known but unsupported. |
 
 - **Match against the local tokenizers**
-  - This sends public corpus samples to the provider, subtracts the framing, and ranks every tokenizer in `data/labels` by how many counts agree.
+  - This sends public corpus samples to the provider, subtracts the overhead, and ranks every tokenizer in `data/labels` by how many counts agree.
 
     ```sh
     mise exec -- python crates/stopdividingbyfour-train/scripts/match_tokenizer.py openai <model-id>
     ```
   - Treat anything short of a full match as a different tokenizer. Unrelated tokenizers still agree on many short texts.
   - A full match is evidence, not documentation. Report the sample count and get the maintainer's approval before mapping the model to that tokenizer. If approved, record the measurement in a comment above the `[[mapping]]`.
-  - A model can be mapped in only one file. Move its `[[count_api]]` entry and framing along with its `[[mapping]]`.
-- **Measure framing**
-  - Add the `[[mapping]]` and `[[count_api]]` tables without framing. Then run this, which fills in every model that has none.
+  - A model can be mapped in only one file. Move its `[[count_api]]` entry and `single_message_overhead` along with its `[[mapping]]`.
+- **Measure `single_message_overhead`**
+  - Add the `[[mapping]]` and `[[count_api]]` tables without it. Then run this, which fills in every model that has none.
 
     ```sh
-    mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_framing.py --write
+    mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_overhead.py --write
     ```
-  - Never copy framing from a sibling model or type it by hand. If the probes disagree, leave it out: message requests still work, and text-only requests return an error.
+  - Never copy it from a sibling model or type it by hand. If the probes disagree, leave it out: message requests still work, and text-only requests return an error.
   - Update the expected values in the `count_support` tests in `crates/stopdividingbyfour-registry/src/models.rs` if they cover the model.
 - **Handle keys**
   - The scripts read `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` from the environment. Inject them for the one command from your secret manager. Never print them or write them to a file.

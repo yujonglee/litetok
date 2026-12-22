@@ -1,6 +1,6 @@
 """Find the local tokenizers whose counts agree with a provider's counting endpoint.
 
-Sends corpus samples from the test split, subtracts the measured framing, and compares the rest with
+Sends corpus samples from the test split, subtracts the measured overhead, and compares the rest with
 every file in data/labels. Reads OPENAI_API_KEY or ANTHROPIC_API_KEY. A full match is evidence that
 the model uses that tokenizer, not proof.
 """
@@ -13,7 +13,7 @@ import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from calibrate_framing import count, measure
+from calibrate_overhead import count, measure
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 SPLIT = "test"
@@ -59,14 +59,14 @@ def main():
 
     texts = split_texts(line for path in sorted(DATA.glob("corpus/*.jsonl")) for line in path.open(encoding="utf-8"))
     labels = {path.stem: json.loads(path.read_text())["counts"][SPLIT] for path in DATA.glob("labels/*.json")}
-    framing = measure(lambda text: count_with_retry(args.provider, args.model, text))
+    overhead = measure(lambda text: count_with_retry(args.provider, args.model, text))
     chosen = spread(len(texts), args.samples)
     with ThreadPoolExecutor(4) as pool:
         totals = pool.map(lambda i: count_with_retry(args.provider, args.model, texts[i]), chosen)
-        counts = {i: total - framing for i, total in zip(chosen, totals)}
+        counts = {i: total - overhead for i, total in zip(chosen, totals)}
 
     ranked = rank(counts, labels)
-    print(f"{args.model}: framing {framing}, {len(counts)} samples")
+    print(f"{args.model}: overhead {overhead}, {len(counts)} samples")
     for matches, name in ranked[:5]:
         print(f"{matches}/{len(counts)}  {name}")
     best = ranked[0][1]
