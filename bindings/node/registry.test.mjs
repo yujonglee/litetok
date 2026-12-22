@@ -29,7 +29,7 @@ after(() => {
   server.close()
 })
 
-for (const [target, { Estimator, estimateSingleUser }] of Object.entries({ wasm, native })) {
+for (const [target, { Estimator, Registry, estimateSingleUser }] of Object.entries({ wasm, native })) {
   const expected = estimateSingleUser(base, 'Hi')
   const mythos = 'claude-mythos-5'
 
@@ -61,10 +61,10 @@ for (const [target, { Estimator, estimateSingleUser }] of Object.entries({ wasm,
   test(`${target}: a failed download leaves the built-in data in use`, async () => {
     for (const [path, reason] of [
       ['error', /status 500/],
-      ['html', /^invalid registry: /],
+      ['html', /invalid registry: /],
       ['slow', /timeout/],
     ]) {
-      const estimator = await Estimator.fetch({ url: `${origin}/${path}`, timeoutMs: 500 })
+      const estimator = await Estimator.fetch({ url: `${origin}/${path}` })
       assert.equal(estimator.registryVersion, null)
       assert.match(estimator.registryError, reason)
       assert.equal(estimator.estimateSingleUser(base, 'Hi'), expected)
@@ -72,7 +72,7 @@ for (const [target, { Estimator, estimateSingleUser }] of Object.entries({ wasm,
   })
 
   test(`${target}: a pinned version is never replaced by other data`, async () => {
-    await assert.rejects(Estimator.fetch({ url: `${origin}/v1`, version: 6 }), /another version/)
+    await assert.rejects(Estimator.fetch({ url: `${origin}/v1`, version: 6 }), /expected version 6, not 7/)
     await assert.rejects(Estimator.fetch({ url: `${origin}/error`, version: 7 }), /status 500/)
     await assert.rejects(Estimator.fetch({ version: 0 }), { code: 'InvalidArg' })
   })
@@ -86,5 +86,63 @@ for (const [target, { Estimator, estimateSingleUser }] of Object.entries({ wasm,
     const estimator = new Estimator()
     assert.equal(estimator.registryVersion, null)
     assert.equal(estimator.registryError, null)
+  })
+
+  test(`${target}: a registry can be saved and used again without the network`, async () => {
+    const { json: saved, version } = await Registry.fetch({ url: `${origin}/v1/` })
+    assert.equal(requested.at(-1), '/v1/latest.json')
+    assert.deepEqual([saved, version], [json, 7])
+    const count = requested.length
+    const models = [{ id: 'mine', base: 'claude-next' }]
+    const estimator = new Estimator({ registry: Registry.fromJson(saved), models })
+    assert.equal(estimator.registryVersion, 7)
+    assert.equal(estimator.estimateSingleUser('mine', 'Hi'), expected + 200)
+    assert.equal(requested.length, count)
+    for (const bad of ['<html>', '[]', '{"version":0,"models":[]}', undefined]) {
+      assert.throws(() => Registry.fromJson(bad), { code: 'InvalidArg', message: /^invalid registry: / })
+    }
+    assert.throws(() => new Estimator({ registry: json }), { code: 'InvalidArg' })
+  })
+
+  test(`${target}: a given fetch is the only one used`, async () => {
+    const urls = []
+    const get = async (...args) => {
+      urls.push(args)
+      return new Response(json)
+    }
+    const url = 'https://models.internal/v1'
+    assert.equal((await Registry.fetch({ url, version: 7, fetch: get })).version, 7)
+    assert.equal((await Estimator.fetch({ url, fetch: get })).registryVersion, 7)
+    assert.deepEqual(urls, [[`${url}/7.json`], [`${url}/latest.json`]])
+
+    const cause = new Error('no route')
+    const failing = { fetch: () => Promise.reject(cause) }
+    await assert.rejects(Registry.fetch(failing), { message: 'cannot fetch the registry: no route', cause })
+    assert.match((await Estimator.fetch(failing)).registryError, /no route/)
+    for (const options of [{ fetch: 1 }, { url: 1 }, { timeoutMs: 1 }]) {
+      await assert.rejects(Registry.fetch(options), { code: 'InvalidArg' })
+      await assert.rejects(Estimator.fetch(options), { code: 'InvalidArg' })
+    }
+  })
+
+  test(`${target}: variables change the URL and stop downloads`, async (t) => {
+    t.after(() => {
+      delete process.env.STOPDIVIDINGBYFOUR_REGISTRY_URL
+      delete process.env.STOPDIVIDINGBYFOUR_OFFLINE
+    })
+    process.env.STOPDIVIDINGBYFOUR_REGISTRY_URL = `${origin}/v1`
+    process.env.STOPDIVIDINGBYFOUR_OFFLINE = '0'
+    assert.equal((await Registry.fetch()).version, 7)
+    await assert.rejects(Registry.fetch({ url: `${origin}/error` }), /status 500/)
+
+    process.env.STOPDIVIDINGBYFOUR_OFFLINE = '1'
+    const count = requested.length
+    const get = () => assert.fail('fetched')
+    await assert.rejects(Registry.fetch({ fetch: get }), /STOPDIVIDINGBYFOUR_OFFLINE is set/)
+    await assert.rejects(Estimator.fetch({ version: 7 }), /STOPDIVIDINGBYFOUR_OFFLINE is set/)
+    const estimator = await Estimator.fetch()
+    assert.match(estimator.registryError, /STOPDIVIDINGBYFOUR_OFFLINE is set/)
+    assert.equal(estimator.estimateSingleUser(base, 'Hi'), expected)
+    assert.equal(requested.length, count)
   })
 }

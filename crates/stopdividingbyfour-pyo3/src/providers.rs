@@ -1,4 +1,4 @@
-use pyo3::exceptions::{PyException, PyRuntimeError, PyValueError};
+use pyo3::exceptions::{PyException, PyRuntimeError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{IntoPyDict, PyDict, PySequence};
 use stopdividingbyfour_providers::{self as providers, FieldCase};
@@ -93,74 +93,166 @@ fn build(
     Ok(result?)
 }
 
-/// `urllib` keeps an HTTP client out of the wheel.
-fn download(py: Python<'_>, url: &str, timeout: f64) -> PyResult<String> {
-    let urllib = py.import("urllib.request")?;
-    let headers = [("User-Agent", "stopdividingbyfour")].into_py_dict(py)?;
-    let request = urllib
-        .getattr("Request")?
-        .call((url,), Some(&[("headers", headers)].into_py_dict(py)?))?;
-    let response = urllib.call_method(
-        "urlopen",
-        (request,),
-        Some(&[("timeout", timeout)].into_py_dict(py)?),
-    )?;
-    let body = response.call_method0("read");
-    response.call_method0("close")?;
-    body?.call_method1("decode", ("utf-8",))?.extract()
+/// An `httpx.Client`, a `requests.Session` or the like. `None` is `urllib`, which keeps an HTTP
+/// client out of the wheel.
+struct HttpClient<'a, 'py> {
+    py: Python<'py>,
+    client: Option<&'a Bound<'py, PyAny>>,
+}
+
+impl HttpClient<'_, '_> {
+    fn download(&self, url: &str) -> PyResult<String> {
+        let py = self.py;
+        let body = if let Some(client) = self.client {
+            let response = client.call_method1("get", (url,))?;
+            if !response.hasattr("raise_for_status")? {
+                return Err(PyTypeError::new_err(
+                    "http_client.get(url) must return a response like that of httpx.Client or \
+                     requests.Session; for an async client, use Registry.from_json",
+                ));
+            }
+            response.call_method0("raise_for_status")?;
+            response.getattr("content")?
+        } else {
+            let urllib = py.import("urllib.request")?;
+            let headers = [("User-Agent", "stopdividingbyfour")].into_py_dict(py)?;
+            let request = urllib
+                .getattr("Request")?
+                .call((url,), Some(&[("headers", headers)].into_py_dict(py)?))?;
+            let options = [("timeout", 3.0)].into_py_dict(py)?;
+            let response = urllib.call_method("urlopen", (request,), Some(&options))?;
+            let body = response.call_method0("read");
+            response.call_method0("close")?;
+            body?
+        };
+        body.call_method1("decode", ("utf-8",))?.extract()
+    }
+}
+
+impl providers::HttpClient for HttpClient<'_, '_> {
+    fn get(
+        &self,
+        url: &str,
+    ) -> std::result::Result<String, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(self.download(url)?)
+    }
+}
+
+/// Raises a `RuntimeError` when the download fails, and only then.
+fn fetch(
+    py: Python<'_>,
+    url: Option<&str>,
+    version: Option<u32>,
+    client: Option<&Bound<'_, PyAny>>,
+) -> PyResult<providers::Registry> {
+    let mut request = providers::Registry::request();
+    if let Some(url) = url {
+        request = request.url(url);
+    }
+    if let Some(version) = version {
+        if version == 0 {
+            return Err(PyValueError::new_err("version must be a positive integer"));
+        }
+        request = request.version(version);
+    }
+    request
+        .fetch_with(&HttpClient { py, client })
+        .map_err(|error| {
+            let message = error.to_string();
+            let providers::Error::Fetch(source) = error else {
+                return PyRuntimeError::new_err(message);
+            };
+            match source.downcast::<PyErr>() {
+                // An interrupt, or a client of the wrong type.
+                Ok(cause)
+                    if !cause.is_instance_of::<PyException>(py)
+                        || cause.is_instance_of::<PyTypeError>(py) =>
+                {
+                    *cause
+                }
+                Ok(cause) => {
+                    let error = PyRuntimeError::new_err(message);
+                    error.set_cause(py, Some(*cause));
+                    error
+                }
+                Err(_) => PyRuntimeError::new_err(message),
+            }
+        })
+}
+
+/// Model data newer than the data in this release, for an `Estimator`.
+#[pyclass(frozen)]
+pub struct Registry(providers::Registry);
+
+#[pymethods]
+impl Registry {
+    /// Reads a registry file, without using the network.
+    #[staticmethod]
+    fn from_json(json: &str) -> Result<Self> {
+        Ok(Self(providers::Registry::from_json(json)?))
+    }
+
+    /// Downloads a registry. Always raises when `STOPDIVIDINGBYFOUR_OFFLINE` is set.
+    #[staticmethod]
+    #[pyo3(signature = (*, url=None, version=None, http_client=None))]
+    fn fetch(
+        py: Python<'_>,
+        url: Option<&str>,
+        version: Option<u32>,
+        http_client: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Self> {
+        fetch(py, url, version, http_client).map(Self)
+    }
+
+    /// The version of the data. It goes up with every change.
+    #[getter]
+    fn version(&self) -> u32 {
+        self.0.version()
+    }
+
+    /// The file it was read from, to save and pass to `from_json` later.
+    #[getter]
+    fn json(&self) -> &str {
+        self.0.json()
+    }
+
+    fn __repr__(&self) -> String {
+        format!("Registry(version={})", self.0.version())
+    }
 }
 
 #[pymethods]
 impl Estimator {
     /// A custom model takes precedence over a built-in one with the same ID.
     #[new]
-    #[pyo3(signature = (*, models=None))]
-    fn new(models: Option<&Bound<'_, PyAny>>) -> PyResult<Self> {
+    #[pyo3(signature = (*, models=None, registry=None))]
+    fn new(
+        models: Option<&Bound<'_, PyAny>>,
+        registry: Option<PyRef<'_, Registry>>,
+    ) -> PyResult<Self> {
         Ok(Self {
-            estimator: build(models, None)?,
+            estimator: build(models, registry.map(|registry| registry.0.clone()))?,
             registry_error: None,
         })
     }
 
-    /// Downloads current model data, then adds the custom models. Without a `version`, a failed
-    /// download leaves the built-in data in use and sets `registry_error`. With one, it raises.
+    /// Downloads a registry, then adds the custom models. Without a `version`, a failed download
+    /// leaves the built-in data in use and sets `registry_error`. With one, it raises.
     #[staticmethod]
-    #[pyo3(
-        signature = (*, models=None, version=None, url=providers::REGISTRY_URL, timeout=3.0),
-        text_signature = "(*, models=None, version=None, url='https://registry.stopdividingbyfour.com/v1', timeout=3.0)"
-    )]
+    #[pyo3(signature = (*, models=None, url=None, version=None, http_client=None))]
     fn fetch(
         py: Python<'_>,
         models: Option<&Bound<'_, PyAny>>,
+        url: Option<&str>,
         version: Option<u32>,
-        url: &str,
-        timeout: f64,
+        http_client: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
-        if version == Some(0) {
-            return Err(PyValueError::new_err("version must be a positive integer"));
-        }
-        let name = version.map_or("latest".to_string(), |version| version.to_string());
-        let registry = match download(py, &format!("{url}/{name}.json"), timeout) {
-            Ok(json) => providers::Registry::from_json(&json).map_err(|error| error.to_string()),
-            // Not an interrupt.
-            Err(error) if error.is_instance_of::<PyException>(py) => Err(error.to_string()),
-            Err(error) => return Err(error),
-        };
-        if let Some(version) = version {
-            let reason = match &registry {
-                Ok(registry) if registry.version() == version => None,
-                Ok(_) => Some("the file has another version"),
-                Err(error) => Some(error.as_str()),
-            };
-            if let Some(reason) = reason {
-                return Err(PyRuntimeError::new_err(format!(
-                    "cannot use registry version {version}: {reason}"
-                )));
-            }
-        }
-        let (registry, registry_error) = match registry {
+        let (registry, registry_error) = match fetch(py, url, version, http_client) {
             Ok(registry) => (Some(registry), None),
-            Err(error) => (None, Some(error)),
+            Err(error) if version.is_none() && error.is_instance_of::<PyRuntimeError>(py) => {
+                (None, Some(error.value(py).to_string()))
+            }
+            Err(error) => return Err(error),
         };
         Ok(Self {
             estimator: build(models, registry)?,
@@ -168,7 +260,7 @@ impl Estimator {
         })
     }
 
-    /// The version of the fetched data, or `None` when only the built-in data is in use.
+    /// The version of the registry, or `None` when only the built-in data is in use.
     #[getter]
     fn registry_version(&self) -> Option<u32> {
         self.estimator.registry_version()

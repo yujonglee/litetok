@@ -4,6 +4,7 @@ import type {
   ImageCounter,
   Model,
   PrefixEstimate,
+  Registry,
   TextTokenizer,
   imageDimensions,
 } from 'stopdividingbyfour'
@@ -42,3 +43,9 @@ export const _fetched: Promise<Estimator> = EstimatorClass.fetch({ models: [_cus
 export const _registryVersion: Promise<number | null> = _fetched.then((estimator) => estimator.registryVersion)
 // @ts-expect-error A custom model needs an ID.
 new EstimatorClass({ models: [{ base: 'claude-sonnet-5-5' }] })
+
+declare const RegistryClass: typeof Registry
+export const _registry: Promise<Registry> = RegistryClass.fetch({ url: 'https://models.internal/v1', fetch })
+export const _fromRegistry: Estimator = new EstimatorClass({ registry: RegistryClass.fromJson('') })
+// @ts-expect-error A registry is made by `fromJson` or `fetch`.
+new RegistryClass()

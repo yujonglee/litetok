@@ -68,11 +68,35 @@ estimator.registryVersion // null if the download failed
 
 - Your own models take precedence over fetched ones, and fetched ones over built-in ones. A `base` can also be a fetched model.
 - `registryVersion` is the version of the data. Pass it as `version` to keep the counts the same. That file never changes, and the promise rejects if it cannot be downloaded.
-- Without a `version`, a failed download leaves the built-in data in use, and `registryError` says why. The default timeout is 3 seconds.
+- Without a `version`, a failed download leaves the built-in data in use, and `registryError` says why.
 - Models that need a later release are left out.
-- Pass `url` to use a copy you serve yourself.
+- Pass `url` to use a copy you serve yourself. The files are `<url>/latest.json` and `<url>/<version>.json`.
+- Pass `fetch` to control the request: headers, a proxy, a retry or an `AbortSignal`. It is called with the URL only. Without it, the global `fetch` is used with a timeout of 3 seconds.
 
-Nothing else in the package uses the network. Fetched data covers model IDs and `framing`. Text weights and image rules still need a release.
+`Registry` is the data on its own. `Registry.fetch` takes the same `url`, `version` and `fetch`, and always rejects on a failure. `Registry.fromJson` uses no network, for a file you bundle or save:
+
+```js
+import { Estimator, Registry } from 'stopdividingbyfour'
+
+const registry = await Registry.fetch({
+  url: 'https://models.internal/v1',
+  fetch: (url) => fetch(url, { headers: { authorization }, signal }),
+})
+await writeFile('registry.json', registry.json)
+
+const estimator = new Estimator({
+  registry: Registry.fromJson(await readFile('registry.json', 'utf8')),
+})
+```
+
+Set these variables to control every download in the process, including those of your dependencies:
+
+| Variable | Effect |
+|---|---|
+| `STOPDIVIDINGBYFOUR_REGISTRY_URL` | The base URL when the code gives none |
+| `STOPDIVIDINGBYFOUR_OFFLINE` | `1` stops every download, even with your own HTTP client |
+
+Browsers have no environment variables. The constructors and the rest of the package never use the network. Fetched data covers model IDs and `framing`. Text weights and image rules still need a release.
 
 ### Text and errors
 

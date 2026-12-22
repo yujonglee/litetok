@@ -1,6 +1,6 @@
 // The stopdividingbyfour API over an instance of the WebAssembly module built from `bindings/wasm`.
 
-import { FRAMING_FIELDS, modelsJson, parseModels, parseRegistry } from './models.js'
+import { FRAMING_FIELDS, modelsJson, parseModels, registryModels } from './models.js'
 import { fetchEstimator } from './registry.js'
 import { chatCompletions, invalid, messages, responses, toJson } from './requests.js'
 
@@ -626,22 +626,16 @@ export function create(instance) {
 
   class Estimator {
     #models
-    #registryVersion = null
+    #registryVersion
     #registryError
 
-    constructor(options, registry, fetchError = null) {
+    constructor(options, fetchError = null) {
+      const json = modelsJson(options)
+      const registry = options?.registry
+      const known = registry && registryModels(registry, modelIndex, debug, (index) => arena.framing(index))
+      this.#models = new Map([...(known ?? []), ...parseModels(json, modelIndex, debug, known)])
+      this.#registryVersion = registry?.version ?? null
       this.#registryError = fetchError
-      let fetched = new Map()
-      if (registry !== undefined) {
-        try {
-          const { version, models } = parseRegistry(registry, modelIndex, debug, (index) => arena.framing(index))
-          this.#registryVersion = version
-          fetched = models
-        } catch (error) {
-          this.#registryError = error.message
-        }
-      }
-      this.#models = new Map([...fetched, ...parseModels(modelsJson(options), modelIndex, debug, fetched)])
     }
 
     static fetch(options) {
