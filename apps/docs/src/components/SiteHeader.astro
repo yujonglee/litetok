@@ -76,7 +76,9 @@ const hidden = {
           >
             <List aria-hidden="true" className="size-4" /> TOC
           </button>
-          <div class:list={[contents, hidden.links, 'max-sm:w-[calc(100cqw-var(--sdk)-0.5rem)]']}><slot name="toolbar" /></div>
+          <div class:list={[contents, hidden.links, 'mobile-toc max-sm:@container max-sm:w-[calc(100cqw-var(--sdk)-0.5rem)] max-sm:px-2']}>
+            <slot name="toolbar" />
+          </div>
         </div>
       )}
       <div class:list={[panel, 'max-sm:basis-(--sdk) max-sm:group-data-[open=links]/menus:grow max-sm:justify-end sm:hidden']}>

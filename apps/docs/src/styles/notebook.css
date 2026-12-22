@@ -5,6 +5,20 @@
 
 @source "../";
 
+/* Keep whole links inside the padded TOC, including after a horizontal swipe. */
+@variant max-sm {
+  .mobile-toc [data-slot="notebook-menu"] {
+    @apply grid auto-cols-[50%] grid-flow-col snap-x snap-mandatory scroll-px-0 gap-0 rounded-none px-0;
+
+    @container (width >= 17.25rem) { grid-auto-columns: calc(100% / 3); }
+    @container (width >= 23rem) { grid-auto-columns: 25%; }
+    @container (width >= 28.75rem) { grid-auto-columns: 20%; }
+
+    > * { @apply flex snap-start justify-center; }
+    a { @apply px-1; }
+  }
+}
+
 /* Sized so the page title wraps the same before and after Bricolage Grotesque loads. */
 @font-face {
   font-family: "Heading Fallback";
