@@ -1,4 +1,6 @@
-use stopdividingbyfour_runtime::{binding, AudioCounter, ImageCounter, ImageDetail};
+use stopdividingbyfour_runtime::{
+    binding, AudioCounter, ImageCounter, ImageDetail, VideoCounter, VideoInput, VideoResolution,
+};
 
 use crate::status::{map_error, slice_from_raw, StopDividingByFourStatus};
 
@@ -272,6 +274,136 @@ pub unsafe extern "C" fn stopdividingbyfour_audio_count(
         return StopDividingByFourStatus::UnknownAudioSpec;
     };
     *out_tokens = binding::count_audio(counter, duration_ms);
+    StopDividingByFourStatus::Ok
+}
+
+/// Number of compiled-in video specs. Valid indices are `0..stopdividingbyfour_video_spec_count()`.
+#[no_mangle]
+pub extern "C" fn stopdividingbyfour_video_spec_count() -> usize {
+    VideoCounter::all().len()
+}
+
+/// Looks up a video spec by registry name and writes its index to `out_index`.
+///
+/// # Safety
+///
+/// - `name` must be valid for `name_len` bytes when `name_len > 0`.
+/// - `out_index` must be non-null and writable.
+#[no_mangle]
+pub unsafe extern "C" fn stopdividingbyfour_video_spec_find(
+    name: *const u8,
+    name_len: usize,
+    out_index: *mut usize,
+) -> StopDividingByFourStatus {
+    if out_index.is_null() {
+        return StopDividingByFourStatus::NullPointer;
+    }
+    let bytes = match slice_from_raw(name, name_len) {
+        Ok(b) => b,
+        Err(status) => return status,
+    };
+    let Ok(name_str) = core::str::from_utf8(bytes) else {
+        return StopDividingByFourStatus::UnknownVideoSpec;
+    };
+    match VideoCounter::index_of(name_str) {
+        Some(index) => {
+            *out_index = index;
+            StopDividingByFourStatus::Ok
+        }
+        None => StopDividingByFourStatus::UnknownVideoSpec,
+    }
+}
+
+/// Resolves a video spec index for a provider model ID.
+///
+/// # Safety
+///
+/// - `model` must be valid for `model_len` bytes when `model_len > 0`.
+/// - `out_index` must be non-null and writable.
+#[no_mangle]
+pub unsafe extern "C" fn stopdividingbyfour_video_spec_find_for_model(
+    model: *const u8,
+    model_len: usize,
+    out_index: *mut usize,
+) -> StopDividingByFourStatus {
+    if out_index.is_null() {
+        return StopDividingByFourStatus::NullPointer;
+    }
+    let bytes = match slice_from_raw(model, model_len) {
+        Ok(b) => b,
+        Err(status) => return status,
+    };
+    let Ok(model_str) = core::str::from_utf8(bytes) else {
+        return StopDividingByFourStatus::UnsupportedModality;
+    };
+    match VideoCounter::from_model(model_str).and_then(|c| {
+        VideoCounter::index_of(c.name()).ok_or_else(|| {
+            stopdividingbyfour_runtime::Error::UnknownVideoSpec {
+                name: c.name().into(),
+            }
+        })
+    }) {
+        Ok(index) => {
+            *out_index = index;
+            StopDividingByFourStatus::Ok
+        }
+        Err(err) => map_error(binding::Error::Runtime(err)),
+    }
+}
+
+/// Writes a static UTF-8 slice `(out_ptr, out_len)` for the video spec name at `index`.
+///
+/// # Safety
+///
+/// `out_ptr` and `out_len` must be non-null and writable.
+#[no_mangle]
+pub unsafe extern "C" fn stopdividingbyfour_video_spec_name(
+    index: usize,
+    out_ptr: *mut *const u8,
+    out_len: *mut usize,
+) -> StopDividingByFourStatus {
+    if out_ptr.is_null() || out_len.is_null() {
+        return StopDividingByFourStatus::NullPointer;
+    }
+    let Some(counter) = VideoCounter::by_index(index) else {
+        return StopDividingByFourStatus::UnknownVideoSpec;
+    };
+    let name = counter.name();
+    *out_ptr = name.as_ptr();
+    *out_len = name.len();
+    StopDividingByFourStatus::Ok
+}
+
+/// Estimates static video tokens for the clipped duration in milliseconds.
+/// Resolution codes are 0 default, 1 low, 2 medium, 3 high. Pass 1.0 FPS and
+/// include_audio=true for standard sampling. Supported FPS is 0.001 to 24
+/// in steps of 0.001.
+///
+/// # Safety
+///
+/// `out_tokens` must be non-null and writable.
+#[no_mangle]
+pub unsafe extern "C" fn stopdividingbyfour_video_count(
+    spec_index: usize,
+    duration_ms: u64,
+    resolution: u8,
+    fps: f64,
+    include_audio: bool,
+    out_tokens: *mut usize,
+) -> StopDividingByFourStatus {
+    if out_tokens.is_null() {
+        return StopDividingByFourStatus::NullPointer;
+    }
+    let Some(counter) = VideoCounter::by_index(spec_index) else {
+        return StopDividingByFourStatus::UnknownVideoSpec;
+    };
+    let Some(resolution) = VideoResolution::from_u8(resolution) else {
+        return StopDividingByFourStatus::InvalidVideo;
+    };
+    let Some(input) = VideoInput::from_ms(duration_ms).with_fps(fps) else {
+        return StopDividingByFourStatus::InvalidVideo;
+    };
+    *out_tokens = counter.count(input.with_resolution(resolution).with_audio(include_audio));
     StopDividingByFourStatus::Ok
 }
 

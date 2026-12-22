@@ -200,6 +200,32 @@ impl fmt::Display for AudioSpecId<'_> {
     }
 }
 
+/// A video token-counting specification name, such as `"gemini-video-2"`.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct VideoSpecId<'a>(pub(crate) &'a str);
+
+impl<'a> VideoSpecId<'a> {
+    /// Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.
+    pub const fn new(name: &'a str) -> Option<Self> {
+        if is_safe_stem(name) {
+            Some(Self(name))
+        } else {
+            None
+        }
+    }
+
+    /// The video spec name.
+    pub const fn as_str(self) -> &'a str {
+        self.0
+    }
+}
+
+impl fmt::Display for VideoSpecId<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
 /// Input modality supported by a model.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum Modality {
@@ -209,6 +235,8 @@ pub enum Modality {
     Image,
     /// Audio tokens.
     Audio,
+    /// Static video tokens.
+    Video,
 }
 
 impl Modality {
@@ -218,6 +246,7 @@ impl Modality {
             Self::Text => "text",
             Self::Image => "image",
             Self::Audio => "audio",
+            Self::Video => "video",
         }
     }
 }

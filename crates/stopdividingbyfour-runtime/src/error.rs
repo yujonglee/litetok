@@ -5,7 +5,7 @@ use stopdividingbyfour_core::MediaError;
 use stopdividingbyfour_core::SniffError;
 use stopdividingbyfour_registry::Modality;
 
-use crate::{AudioCounter, ImageCounter, TextTokenizer};
+use crate::{AudioCounter, ImageCounter, TextTokenizer, VideoCounter};
 
 /// A result that fails with [`Error`].
 pub type Result<T, E = Error> = core::result::Result<T, E>;
@@ -28,6 +28,12 @@ pub enum Error {
     /// Returned by [`AudioCounter::from_name`] for an audio spec name that is not in the registry.
     #[error("unknown audio spec {name:?}; supported: {}", supported_audio())]
     UnknownAudioSpec {
+        /// The spec name that was asked for.
+        name: String,
+    },
+    /// Returned by [`VideoCounter::from_name`] for a video spec name that is not in the registry.
+    #[error("unknown video spec {name:?}; supported: {}", supported_video())]
+    UnknownVideoSpec {
         /// The spec name that was asked for.
         name: String,
     },
@@ -101,6 +107,7 @@ impl Error {
             Self::UnknownTokenizer { name }
             | Self::UnknownImageSpec { name }
             | Self::UnknownAudioSpec { name }
+            | Self::UnknownVideoSpec { name }
             | Self::UnknownModel { name } => name,
             Self::UnsupportedTokenizer { model, .. } | Self::UnsupportedModality { model, .. } => {
                 model
@@ -134,6 +141,13 @@ fn supported_images() -> String {
 fn supported_audio() -> String {
     AudioCounter::all()
         .map(AudioCounter::name)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn supported_video() -> String {
+    VideoCounter::all()
+        .map(VideoCounter::name)
         .collect::<Vec<_>>()
         .join(", ")
 }

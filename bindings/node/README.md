@@ -38,6 +38,26 @@ In Chat Completions, send `{ type: 'input_audio', input_audio: { format: 'wav', 
 
 Use `requestModels()` to list provider models. For a single Claude message, pass one user entry in `messages`. The result includes message overhead in `.total`.
 
+### Static Gemini video
+
+```js
+import { Model, VideoCounter } from 'stopdividingbyfour'
+
+const model = Model.fromId('gemini-3.5-flash')
+model.countVideo(60_000) // 6,000 tokens
+const video = VideoCounter.fromModel(model.id)
+video.count(60_000, 'high', 0.5, false) // 8,550 tokens for 30 frames
+```
+
+Pass the duration in milliseconds after clipping. Static sampling defaults to one frame per
+second and includes the soundtrack once. For silent video or separately counted audio, set
+`includeAudio` to `false`. The sampling rate accepts 0.001 to 24 FPS in steps of 0.001.
+
+These estimates use the model's per-frame budget and about five tokens per timestamp.
+Long clips and subsecond timestamps can cost more. Auto routing, agentic sampling and
+transcripts require information beyond the clip duration.
+[Google's video processing guide](https://ai.google.dev/gemini-api/docs/video-understanding)
+
 ### Custom models
 
 To use a model that is not built in, or to correct one that is, make an estimator with your own values. The numbers here are made up:

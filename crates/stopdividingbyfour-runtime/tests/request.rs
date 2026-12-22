@@ -312,3 +312,20 @@ fn registry_specs_keep_assignments_separate_from_tokenizer_names() {
     let disabled = ModelSpec::text("llama3").unwrap().with_assignment(None);
     assert!(Model::from_spec("private/disabled", &disabled).is_err());
 }
+
+#[test]
+fn static_video_survives_request_flattening_and_custom_model_binding() {
+    use stopdividingbyfour_runtime::{CustomModel, ModelSpec, VideoCounter, VideoInput};
+    let counter = VideoCounter::from_model("gemini-3.5-flash").unwrap();
+    let spec = ModelSpec::request(CLAUDE).unwrap().with_video(counter.id());
+    let custom =
+        CustomModel::from_base("alias", Model::from_spec("local", &spec).unwrap()).unwrap();
+    let model = Model::from_spec(custom.id(), &custom.spec().unwrap()).unwrap();
+    let video = Item::Part(ContentPart::Video(VideoInput::from_secs(2)));
+    let result = model
+        .estimate_request(Items(&[USER, text("Describe"), video]))
+        .unwrap();
+    assert_eq!(result.tokens.video, 200);
+    assert_eq!(result.tokens.audio, 0);
+    assert!(!result.calibrated);
+}

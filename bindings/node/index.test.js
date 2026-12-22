@@ -90,6 +90,29 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
     assert.ok(stopdividingbyfour.tokenizers().includes('o200k_base'))
   })
 
+  test(`${entry}: static video counter and model`, () => {
+    const model = stopdividingbyfour.Model.fromId('gemini-3.5-flash')
+    const counter = stopdividingbyfour.VideoCounter.fromModel(model.id)
+    assert.equal(counter.name, model.video.name)
+    assert.ok(stopdividingbyfour.videoSpecs().includes(counter.name))
+    assert.equal(stopdividingbyfour.VideoCounter.fromName(counter.name).count(1000), 100)
+    assert.equal(model.countVideo(2000, 'high', 0.5, false), 285)
+    assert.equal(counter.count(1500, 'medium'), 188)
+    assert.equal(counter.count(Number.MAX_SAFE_INTEGER, 'high', 24), 2147483647)
+    const unsupported = new stopdividingbyfour.Model('gpt-4o')
+    assert.equal(unsupported.video, null)
+    assert.throws(() => unsupported.countVideo(1000), invalid)
+    assert.throws(() => stopdividingbyfour.VideoCounter.fromModel('unknown'), invalid)
+    assert.throws(() => new stopdividingbyfour.VideoCounter('unknown'), invalid)
+    assert.throws(() => counter.count(1000, 'ultra_high'), invalid)
+    for (const fps of [0, -1, 24.001, Infinity, NaN]) {
+      assert.throws(() => model.countVideo(1000, 'default', fps), invalid)
+    }
+    for (const ms of [-1, 0.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      assert.throws(() => counter.count(ms), invalid)
+    }
+  })
+
   test(`${entry}: multimodal model, image, audio, and header sniffing`, () => {
     assert.ok(stopdividingbyfour.imageSpecs().includes('openai-tile-85-170'))
     assert.ok(stopdividingbyfour.audioSpecs().includes('gemini-audio-32tps'))
@@ -235,6 +258,7 @@ test('wasm and node agree', () => {
   assert.deepEqual(wasm.tokenizers(), node.tokenizers())
   assert.deepEqual(wasm.imageSpecs(), node.imageSpecs())
   assert.deepEqual(wasm.audioSpecs(), node.audioSpecs())
+  assert.deepEqual(wasm.videoSpecs(), node.videoSpecs())
   assert.deepEqual(wasm.requestModels(), node.requestModels())
   for (const name of node.tokenizers()) {
     const [a, b] = [new wasm.TextTokenizer(name), new node.TextTokenizer(name)]

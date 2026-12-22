@@ -12,7 +12,10 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "catalog")]
-use crate::{Audio, AudioSpecId, Error, Image, ImageSpecId, ModelId, ModelResolver, Result};
+use crate::{
+    Audio, AudioSpecId, Error, Image, ImageSpecId, ModelId, ModelResolver, Result, Video,
+    VideoSpecId,
+};
 
 /// Deterministic analytical formula for image token counts.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -180,6 +183,19 @@ pub struct PatchLimits {
     pub max_patches: Option<NonZeroU32>,
 }
 
+/// Static video frame budgets and soundtrack rate. Bundled SDK data only.
+/// The v1 wire format has no video capability.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[cfg_attr(feature = "catalog", derive(Deserialize), serde(deny_unknown_fields))]
+pub struct VideoFormula {
+    pub default_tokens: u32,
+    pub low_tokens: u32,
+    pub medium_tokens: u32,
+    pub high_tokens: u32,
+    pub timestamp_tokens: u32,
+    pub audio_tokens_per_second: u32,
+}
+
 /// Deterministic analytical formula for audio token counts.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[cfg_attr(feature = "wire", derive(Deserialize, Serialize))]
@@ -210,12 +226,12 @@ pub enum AudioFormula {
 #[cfg(feature = "catalog")]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ImageManifest {
+struct MediaManifest<F> {
     #[allow(dead_code)]
     reference: Option<String>,
     #[allow(dead_code)]
     note: Option<String>,
-    formula: ImageFormula,
+    formula: F,
     #[serde(default)]
     models: Vec<String>,
     #[serde(default)]
@@ -223,18 +239,42 @@ struct ImageManifest {
 }
 
 #[cfg(feature = "catalog")]
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AudioManifest {
-    #[allow(dead_code)]
-    reference: Option<String>,
-    #[allow(dead_code)]
-    note: Option<String>,
-    formula: AudioFormula,
-    #[serde(default)]
-    models: Vec<String>,
-    #[serde(default)]
-    prefixes: Vec<String>,
+impl<F: serde::de::DeserializeOwned> MediaManifest<F> {
+    fn read(path: &Path) -> Result<Self> {
+        let text = fs::read_to_string(path).map_err(|source| Error::Io {
+            path: path.to_owned(),
+            source,
+        })?;
+        toml::from_str(&text).map_err(|source| Error::Toml {
+            path: path.to_owned(),
+            source,
+        })
+    }
+}
+
+#[cfg(feature = "catalog")]
+fn insert_rules(
+    path: &Path,
+    rules: &mut BTreeMap<String, String>,
+    keys: Vec<String>,
+    spec: &str,
+    invalid: &'static str,
+    duplicate: &'static str,
+) -> Result<()> {
+    for key in keys {
+        let reason = if ModelId::new(&key).is_none() {
+            invalid
+        } else if rules.insert(key, spec.to_owned()).is_some() {
+            duplicate
+        } else {
+            continue;
+        };
+        return Err(Error::Manifest {
+            path: path.to_owned(),
+            reason,
+        });
+    }
+    Ok(())
 }
 
 /// One registered image specification read from `media/image/<id>.toml`.
@@ -284,44 +324,32 @@ impl ImageCatalog {
             .ok_or_else(|| Error::InvalidId {
                 path: path.to_owned(),
             })?;
-        let text = fs::read_to_string(path).map_err(|source| Error::Io {
-            path: path.to_owned(),
-            source,
-        })?;
-        let manifest: ImageManifest = toml::from_str(&text).map_err(|source| Error::Toml {
-            path: path.to_owned(),
-            source,
-        })?;
-        let invalid = |reason| Error::Manifest {
-            path: path.to_owned(),
-            reason,
-        };
-        for model in manifest.models {
-            if ModelId::new(&model).is_none() {
-                return Err(invalid("invalid model ID"));
-            }
-            if self.models.insert(model, id.as_str().to_owned()).is_some() {
-                return Err(invalid("duplicate model ID in image catalog"));
-            }
-        }
-        for prefix in manifest.prefixes {
-            if ModelId::new(&prefix).is_none() {
-                return Err(invalid("invalid model prefix"));
-            }
-            if self
-                .prefixes
-                .insert(prefix, id.as_str().to_owned())
-                .is_some()
-            {
-                return Err(invalid("duplicate model prefix in image catalog"));
-            }
-        }
+        let manifest = MediaManifest::read(path)?;
+        insert_rules(
+            path,
+            &mut self.models,
+            manifest.models,
+            id.as_str(),
+            "invalid model ID",
+            "duplicate model ID in image catalog",
+        )?;
+        insert_rules(
+            path,
+            &mut self.prefixes,
+            manifest.prefixes,
+            id.as_str(),
+            "invalid model prefix",
+            "duplicate model prefix in image catalog",
+        )?;
         let entry = ImageCatalogEntry {
             name: id.as_str().to_owned(),
             formula: manifest.formula,
         };
         if self.entries.insert(entry.name.clone(), entry).is_some() {
-            return Err(invalid("duplicate image spec ID"));
+            return Err(Error::Manifest {
+                path: path.to_owned(),
+                reason: "duplicate image spec ID",
+            });
         }
         Ok(())
     }
@@ -407,44 +435,32 @@ impl AudioCatalog {
             .ok_or_else(|| Error::InvalidId {
                 path: path.to_owned(),
             })?;
-        let text = fs::read_to_string(path).map_err(|source| Error::Io {
-            path: path.to_owned(),
-            source,
-        })?;
-        let manifest: AudioManifest = toml::from_str(&text).map_err(|source| Error::Toml {
-            path: path.to_owned(),
-            source,
-        })?;
-        let invalid = |reason| Error::Manifest {
-            path: path.to_owned(),
-            reason,
-        };
-        for model in manifest.models {
-            if ModelId::new(&model).is_none() {
-                return Err(invalid("invalid model ID"));
-            }
-            if self.models.insert(model, id.as_str().to_owned()).is_some() {
-                return Err(invalid("duplicate model ID in audio catalog"));
-            }
-        }
-        for prefix in manifest.prefixes {
-            if ModelId::new(&prefix).is_none() {
-                return Err(invalid("invalid model prefix"));
-            }
-            if self
-                .prefixes
-                .insert(prefix, id.as_str().to_owned())
-                .is_some()
-            {
-                return Err(invalid("duplicate model prefix in audio catalog"));
-            }
-        }
+        let manifest = MediaManifest::read(path)?;
+        insert_rules(
+            path,
+            &mut self.models,
+            manifest.models,
+            id.as_str(),
+            "invalid model ID",
+            "duplicate model ID in audio catalog",
+        )?;
+        insert_rules(
+            path,
+            &mut self.prefixes,
+            manifest.prefixes,
+            id.as_str(),
+            "invalid model prefix",
+            "duplicate model prefix in audio catalog",
+        )?;
         let entry = AudioCatalogEntry {
             name: id.as_str().to_owned(),
             formula: manifest.formula,
         };
         if self.entries.insert(entry.name.clone(), entry).is_some() {
-            return Err(invalid("duplicate audio spec ID"));
+            return Err(Error::Manifest {
+                path: path.to_owned(),
+                reason: "duplicate audio spec ID",
+            });
         }
         Ok(())
     }
@@ -480,6 +496,117 @@ impl ModelResolver<Audio> for AudioCatalog {
         self.prefixes
             .iter()
             .map(|(prefix, spec)| (prefix.as_str(), AudioSpecId(spec)))
+    }
+}
+
+/// One registered video specification read from `media/video/<id>.toml`.
+#[cfg(feature = "catalog")]
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct VideoCatalogEntry {
+    name: String,
+    pub formula: VideoFormula,
+}
+
+#[cfg(feature = "catalog")]
+impl VideoCatalogEntry {
+    pub fn id(&self) -> VideoSpecId<'_> {
+        VideoSpecId(&self.name)
+    }
+}
+
+/// All video specifications and model-to-spec rules read from `media/video/*.toml`.
+#[cfg(feature = "catalog")]
+#[derive(Debug, Default)]
+pub struct VideoCatalog {
+    entries: BTreeMap<String, VideoCatalogEntry>,
+    models: BTreeMap<String, String>,
+    prefixes: BTreeMap<String, String>,
+}
+
+#[cfg(feature = "catalog")]
+impl VideoCatalog {
+    /// The video spec directory shipped with this crate: `media/video/`.
+    pub fn bundled_dir() -> &'static Path {
+        Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/media/video"))
+    }
+
+    pub fn read(dir: &Path) -> Result<Self> {
+        let mut catalog = Self::default();
+        for path in toml_files(dir)? {
+            catalog.insert(&path)?;
+        }
+        Ok(catalog)
+    }
+
+    fn insert(&mut self, path: &Path) -> Result<()> {
+        let id = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .and_then(VideoSpecId::new)
+            .ok_or_else(|| Error::InvalidId {
+                path: path.to_owned(),
+            })?;
+        let manifest = MediaManifest::read(path)?;
+        insert_rules(
+            path,
+            &mut self.models,
+            manifest.models,
+            id.as_str(),
+            "invalid model ID",
+            "duplicate model ID in video catalog",
+        )?;
+        insert_rules(
+            path,
+            &mut self.prefixes,
+            manifest.prefixes,
+            id.as_str(),
+            "invalid model prefix",
+            "duplicate model prefix in video catalog",
+        )?;
+        let entry = VideoCatalogEntry {
+            name: id.as_str().to_owned(),
+            formula: manifest.formula,
+        };
+        if self.entries.insert(entry.name.clone(), entry).is_some() {
+            return Err(Error::Manifest {
+                path: path.to_owned(),
+                reason: "duplicate video spec ID",
+            });
+        }
+        Ok(())
+    }
+
+    pub fn get(&self, id: &str) -> Option<&VideoCatalogEntry> {
+        self.entries.get(id)
+    }
+
+    pub fn entries(&self) -> impl Iterator<Item = &VideoCatalogEntry> {
+        self.entries.values()
+    }
+
+    pub fn models(&self) -> impl Iterator<Item = (&str, VideoSpecId<'_>)> {
+        self.models
+            .iter()
+            .map(|(model, spec)| (model.as_str(), VideoSpecId(spec)))
+    }
+
+    pub fn prefixes(&self) -> impl Iterator<Item = (&str, VideoSpecId<'_>)> {
+        self.prefixes
+            .iter()
+            .map(|(prefix, spec)| (prefix.as_str(), VideoSpecId(spec)))
+    }
+}
+
+#[cfg(feature = "catalog")]
+impl ModelResolver<Video> for VideoCatalog {
+    fn exact(&self, model: &str) -> Option<VideoSpecId<'_>> {
+        self.models.get(model).map(|spec| VideoSpecId(spec))
+    }
+
+    fn prefixes(&self) -> impl Iterator<Item = (&str, VideoSpecId<'_>)> {
+        self.prefixes
+            .iter()
+            .map(|(prefix, spec)| (prefix.as_str(), VideoSpecId(spec)))
     }
 }
 

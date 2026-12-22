@@ -6,6 +6,7 @@ import type {
   PrefixEstimate,
   Registry,
   TextTokenizer,
+  VideoCounter,
   imageDimensions,
 } from 'stopdividingbyfour'
 
@@ -17,6 +18,12 @@ export const _prefix: PrefixEstimate = tokenizer.prefix()
 declare const model: Model
 export const _imgTokens: number = model.countImage(1024, 1024, 'high')
 export const _audTokens: number = model.countAudio(1000)
+
+export const _videoTokens: number = model.countVideo(2000, 'high', 0.5, false)
+declare const video: VideoCounter
+export const _static: number = video.count(1000)
+// @ts-expect-error Video has no ultra-high resolution.
+video.count(1000, 'ultra_high')
 
 declare const image: ImageCounter
 declare const sniff: typeof imageDimensions

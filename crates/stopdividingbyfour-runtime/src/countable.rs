@@ -5,7 +5,7 @@ use alloc::{string::String, vec::Vec};
 #[cfg(feature = "estimate")]
 use core::convert::Infallible;
 
-use stopdividingbyfour_core::{AudioInput, ImageInput};
+use stopdividingbyfour_core::{AudioInput, ImageInput, VideoInput};
 use stopdividingbyfour_registry::Framing;
 
 /// Something that counts tokens in any [`Countable`] input, abstracting over estimated counts,
@@ -53,7 +53,7 @@ impl TokenCounter for Exact {
     }
 }
 
-/// Something whose tokens can be counted: texts, optional images and audio clips, plus a fixed
+/// Something whose tokens can be counted: texts, optional images, audio and video clips, plus a fixed
 /// number of framing overhead tokens.
 ///
 /// Each text is counted on its own and the counts are added. Implement it on a request type to
@@ -69,6 +69,10 @@ pub trait Countable {
     /// Calls `each` with every audio part to count. Defaults to no audio.
     #[inline]
     fn audio(&self, _each: &mut dyn FnMut(AudioInput)) {}
+
+    /// Calls `each` with every video part to count. Defaults to no video.
+    #[inline]
+    fn video(&self, _each: &mut dyn FnMut(VideoInput)) {}
 
     /// Tokens added on top of the parts, such as chat message framing.
     #[inline]
@@ -111,7 +115,17 @@ impl Countable for AudioInput {
     }
 }
 
-/// One multimodal content part: text, image, or audio.
+impl Countable for VideoInput {
+    #[inline]
+    fn texts(&self, _each: &mut dyn FnMut(&str)) {}
+
+    #[inline]
+    fn video(&self, each: &mut dyn FnMut(VideoInput)) {
+        each(*self)
+    }
+}
+
+/// One multimodal content part: text, image, audio or video.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ContentPart<'a> {
     /// A plain text segment.
@@ -120,6 +134,8 @@ pub enum ContentPart<'a> {
     Image(ImageInput),
     /// An audio clip described by its duration.
     Audio(AudioInput),
+    /// Statically sampled video, optionally including its soundtrack.
+    Video(VideoInput),
 }
 
 impl Countable for ContentPart<'_> {
@@ -143,6 +159,13 @@ impl Countable for ContentPart<'_> {
             each(audio);
         }
     }
+
+    #[inline]
+    fn video(&self, each: &mut dyn FnMut(VideoInput)) {
+        if let Self::Video(video) = *self {
+            each(video);
+        }
+    }
 }
 
 impl<T: Countable + ?Sized> Countable for &T {
@@ -159,6 +182,11 @@ impl<T: Countable + ?Sized> Countable for &T {
     #[inline]
     fn audio(&self, each: &mut dyn FnMut(AudioInput)) {
         (**self).audio(each)
+    }
+
+    #[inline]
+    fn video(&self, each: &mut dyn FnMut(VideoInput)) {
+        (**self).video(each)
     }
 
     #[inline]
@@ -184,6 +212,11 @@ impl<T: Countable> Countable for [T] {
     }
 
     #[inline]
+    fn video(&self, each: &mut dyn FnMut(VideoInput)) {
+        self.iter().for_each(|item| item.video(each))
+    }
+
+    #[inline]
     fn overhead(&self) -> usize {
         self.iter().map(Countable::overhead).sum()
     }
@@ -206,6 +239,11 @@ impl<T: Countable, const N: usize> Countable for [T; N] {
     }
 
     #[inline]
+    fn video(&self, each: &mut dyn FnMut(VideoInput)) {
+        self.as_slice().video(each)
+    }
+
+    #[inline]
     fn overhead(&self) -> usize {
         self.as_slice().overhead()
     }
@@ -225,6 +263,11 @@ impl<T: Countable> Countable for Vec<T> {
     #[inline]
     fn audio(&self, each: &mut dyn FnMut(AudioInput)) {
         self.as_slice().audio(each)
+    }
+
+    #[inline]
+    fn video(&self, each: &mut dyn FnMut(VideoInput)) {
+        self.as_slice().video(each)
     }
 
     #[inline]
@@ -459,6 +502,14 @@ impl<R: Request> Countable for Flattened<R> {
         self.0.visit(&mut |item| {
             if let Item::Part(ContentPart::Audio(audio)) = item {
                 each(audio);
+            }
+        });
+    }
+
+    fn video(&self, each: &mut dyn FnMut(VideoInput)) {
+        self.0.visit(&mut |item| {
+            if let Item::Part(ContentPart::Video(video)) = item {
+                each(video);
             }
         });
     }

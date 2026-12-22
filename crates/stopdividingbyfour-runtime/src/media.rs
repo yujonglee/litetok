@@ -1,4 +1,4 @@
-//! Resolved image and audio token counters.
+//! Resolved image, audio and video token counters.
 
 use alloc::string::ToString;
 use core::fmt;
@@ -6,10 +6,12 @@ use core::str::FromStr;
 
 #[cfg(feature = "sniff")]
 use stopdividingbyfour_core::image_dimensions;
-use stopdividingbyfour_core::{AudioInput, AudioSpec, ImageDetail, ImageInput, ImageSpec};
+use stopdividingbyfour_core::{
+    AudioInput, AudioSpec, ImageDetail, ImageInput, ImageSpec, VideoInput, VideoSpec,
+};
 use stopdividingbyfour_registry::{
     Audio, AudioFormula, AudioSpecId, Image, ImageFormula, ImageSpecId, Modality, ModelId,
-    ModelResolver,
+    ModelResolver, Video, VideoFormula, VideoSpecId,
 };
 
 use crate::{model, BundledCatalog, Error, Result};
@@ -243,6 +245,120 @@ impl fmt::Display for AudioCounter {
 }
 
 impl FromStr for AudioCounter {
+    type Err = Error;
+
+    fn from_str(name: &str) -> Result<Self> {
+        Self::from_name(name)
+    }
+}
+
+/// A supported video token counter. Cheap to copy.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct VideoCounter {
+    spec: &'static VideoSpec<'static>,
+}
+
+impl VideoCounter {
+    /// Looks up a video counter by its registry spec name, such as `"gemini-video-2"`.
+    #[inline]
+    pub fn from_name(name: &str) -> Result<Self> {
+        Self::index_of(name)
+            .map(|i| Self {
+                spec: &model::VIDEO_SPECS[i],
+            })
+            .ok_or_else(|| Error::UnknownVideoSpec {
+                name: name.to_string(),
+            })
+    }
+
+    /// Looks up a video counter by its spec ID.
+    #[inline]
+    pub fn from_id(id: VideoSpecId<'_>) -> Result<Self> {
+        Self::from_name(id.as_str())
+    }
+
+    /// Looks up a video counter by provider or checkpoint model ID, such as `"gemini-2.5-flash"`.
+    #[inline]
+    pub fn from_model(model_id: &str) -> Result<Self> {
+        Self::from_model_with(model_id, &BundledCatalog)
+    }
+
+    /// Looks up a video counter by model ID using a caller-supplied [`ModelResolver<Video>`].
+    #[inline]
+    pub fn from_model_with(model_id: &str, resolver: &impl ModelResolver<Video>) -> Result<Self> {
+        let id = ModelId::new(model_id)
+            .and_then(|id| resolver.resolve(id))
+            .ok_or_else(|| Error::UnsupportedModality {
+                model: model_id.to_string(),
+                modality: Modality::Video,
+            })?;
+        Self::from_id(id)
+    }
+
+    /// Returns the video counter at `index` in [`VideoCounter::all`], or `None` if out of bounds.
+    #[inline]
+    pub fn by_index(index: usize) -> Option<Self> {
+        model::VIDEO_SPECS.get(index).map(|spec| Self { spec })
+    }
+
+    /// Returns the index of the spec named `name` in [`VideoCounter::all`], or `None` if unknown.
+    #[inline]
+    pub fn index_of(name: &str) -> Option<usize> {
+        model::VIDEO_SPECS
+            .binary_search_by(|spec| spec.id.as_str().cmp(name))
+            .ok()
+    }
+
+    /// Every compiled-in video counter, sorted by spec name.
+    #[inline]
+    pub fn all() -> impl ExactSizeIterator<Item = Self> {
+        model::VIDEO_SPECS.iter().map(|spec| Self { spec })
+    }
+
+    /// The spec ID.
+    #[inline]
+    pub fn id(self) -> VideoSpecId<'static> {
+        self.spec.id
+    }
+
+    /// The spec name, such as `"gemini-video-2"`.
+    #[inline]
+    pub fn name(self) -> &'static str {
+        self.spec.id.as_str()
+    }
+
+    /// The analytical formula used by this counter.
+    #[inline]
+    pub fn formula(self) -> VideoFormula {
+        self.spec.formula
+    }
+
+    /// Estimates static video tokens for a [`VideoInput`].
+    #[inline]
+    pub fn count(self, input: VideoInput) -> usize {
+        self.spec.count(input)
+    }
+
+    /// Estimates static video tokens for a duration in milliseconds.
+    #[inline]
+    pub fn count_ms(self, duration_ms: u64) -> usize {
+        self.count(VideoInput::from_ms(duration_ms))
+    }
+}
+
+impl fmt::Debug for VideoCounter {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("VideoCounter").field(&self.name()).finish()
+    }
+}
+
+impl fmt::Display for VideoCounter {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl FromStr for VideoCounter {
     type Err = Error;
 
     fn from_str(name: &str) -> Result<Self> {

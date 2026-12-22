@@ -62,6 +62,46 @@ impl stopdividingbyfour::Countable for MyRequest {
 
 `encode` takes one text only.
 
+## Static Gemini video
+
+```rust
+use stopdividingbyfour::{ContentPart, Model, VideoInput, VideoResolution};
+
+let model = Model::from_id("gemini-3.5-flash").unwrap();
+let clip = VideoInput::from_secs(60);
+assert_eq!(model.count_video(clip).unwrap(), 6000);
+let parts = [ContentPart::Text("Summarize"), ContentPart::Video(clip)];
+let tokens = model.count_estimate(parts).unwrap();
+assert_eq!((tokens.video, tokens.audio), (6000, 0));
+
+let frames = clip.with_resolution(VideoResolution::High)
+    .with_audio(false).with_fps(0.5).unwrap();
+assert_eq!(model.count_video(frames).unwrap(), 8550);
+```
+
+Use `VideoInput::from_ms` for the duration in milliseconds after clipping. Static sampling
+defaults to one frame per second and includes the soundtrack once. For silent video or
+separately counted audio, use `.with_audio(false)`. The sampling rate accepts 0.001 to 24 FPS
+in steps of 0.001.
+
+These estimates use the model's per-frame budget and about five tokens per timestamp.
+Long clips and subsecond timestamps can cost more. Auto routing, agentic sampling and
+transcripts require information beyond the clip duration.
+[Google's video processing guide](https://ai.google.dev/gemini-api/docs/video-understanding)
+
+`VideoCounter::from_model` resolves supported IDs in the bundled SDK. The v1 downloadable
+registry has no video field. A custom `ModelSpec` can opt into a counter with `with_video`.
+Partial frames and fractional audio tokens round up independently.
+
+| Gemini | Default | Low | Medium | High | Soundtrack per second |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2.0 / 2.5 | 258 | 66 | 258 | 258 | 32 |
+| 3 / 4 | 70 | 70 | 70 | 280 | 25 |
+
+Frame budgets exclude the timestamp allowance. See Google's
+[model-specific frame and timestamp rules](https://docs.cloud.google.com/gemini/platform/models/capabilities/video-understanding)
+and [media resolution table](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts).
+
 ## Provider request bodies
 
 With the `providers` feature, pass the exact JSON body of an OpenAI or Anthropic request:

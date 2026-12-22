@@ -126,7 +126,7 @@ def test_literal_aliases_match_stub():
         for node in ast.parse(stub.read_text(encoding="utf-8")).body
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Subscript)
     }
-    assert aliases == {name: getattr(stopdividingbyfour, name) for name in ("ImageDetail", "ImageFormat")}
+    assert aliases == {name: getattr(stopdividingbyfour, name) for name in ("ImageDetail", "ImageFormat", "VideoResolution")}
 
 
 def user_message(model, content="Hi"):
@@ -412,3 +412,22 @@ def test_golden_parity(name):
     expected = tomllib.loads(golden_path.read_text(encoding="utf-8"))["estimates"]
     tokenizer = stopdividingbyfour.TextTokenizer(name)
     assert [tokenizer.count_estimate(text) for text in texts] == expected
+
+
+def test_static_video() -> None:
+    model = stopdividingbyfour.Model.from_id("gemini-3.5-flash")
+    counter = stopdividingbyfour.VideoCounter.from_model(model.id)
+    assert counter == model.video
+    assert counter.name in stopdividingbyfour.video_specs()
+    assert stopdividingbyfour.VideoCounter.from_name(counter.name).count(1000) == 100
+    assert model.count_video(2000, "high", fps=0.5, include_audio=False) == 285
+    assert counter.count(1500, "medium") == 188
+    assert stopdividingbyfour.Model("gpt-4o").video is None
+    with pytest.raises(ValueError, match="video"):
+        stopdividingbyfour.Model("gpt-4o").count_video(1000)
+    with pytest.raises(ValueError, match="resolution"):
+        counter.count(1000, "ultra_high")
+    with pytest.raises(ValueError, match="fps"):
+        model.count_video(1000, fps=0)
+    with pytest.raises(OverflowError):
+        counter.count(-1)

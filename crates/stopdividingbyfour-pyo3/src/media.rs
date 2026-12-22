@@ -48,6 +48,9 @@ pub struct TokenBreakdown {
     /// Tokens for audio.
     #[pyo3(get)]
     pub audio: usize,
+    /// Video tokens, including any selected soundtrack.
+    #[pyo3(get)]
+    pub video: usize,
     /// Tokens the provider adds around the content.
     #[pyo3(get)]
     pub overhead: usize,
@@ -59,6 +62,7 @@ impl From<stopdividingbyfour_runtime::TokenBreakdown> for TokenBreakdown {
             text: b.text,
             image: b.image,
             audio: b.audio,
+            video: b.video,
             overhead: b.overhead,
         }
     }
@@ -69,15 +73,20 @@ impl TokenBreakdown {
     /// Total tokens across all modalities plus overhead.
     #[getter]
     fn total(&self) -> usize {
-        self.text + self.image + self.audio + self.overhead
+        self.text
+            .saturating_add(self.image)
+            .saturating_add(self.audio)
+            .saturating_add(self.video)
+            .saturating_add(self.overhead)
     }
 
     fn __repr__(&self) -> String {
         format!(
-            "TokenBreakdown(text={}, image={}, audio={}, overhead={}, total={})",
+            "TokenBreakdown(text={}, image={}, audio={}, video={}, overhead={}, total={})",
             self.text,
             self.image,
             self.audio,
+            self.video,
             self.overhead,
             self.total()
         )
@@ -204,6 +213,69 @@ impl AudioCounter {
     }
 }
 
+/// A supported video token counter, looked up by spec name or model ID.
+#[pyclass(frozen, eq, hash, from_py_object)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct VideoCounter {
+    inner: stopdividingbyfour_runtime::VideoCounter,
+}
+
+impl VideoCounter {
+    pub fn inner(&self) -> stopdividingbyfour_runtime::VideoCounter {
+        self.inner
+    }
+}
+
+impl From<stopdividingbyfour_runtime::VideoCounter> for VideoCounter {
+    fn from(inner: stopdividingbyfour_runtime::VideoCounter) -> Self {
+        Self { inner }
+    }
+}
+
+#[pymethods]
+impl VideoCounter {
+    /// Looks up a video counter by its spec name.
+    #[new]
+    fn new(name: &str) -> Result<Self> {
+        Ok(stopdividingbyfour_runtime::VideoCounter::from_name(name)?.into())
+    }
+
+    /// Looks up a video counter by its spec name. Same as VideoCounter(name).
+    #[staticmethod]
+    fn from_name(name: &str) -> Result<Self> {
+        Self::new(name)
+    }
+
+    /// Looks up a video counter by provider model ID.
+    #[staticmethod]
+    fn from_model(model: &str) -> Result<Self> {
+        Ok(stopdividingbyfour_runtime::VideoCounter::from_model(model)?.into())
+    }
+
+    /// The spec name.
+    #[getter]
+    fn name(&self) -> &'static str {
+        self.inner.name()
+    }
+
+    /// Estimate static frames and timestamps, with the soundtrack included by default.
+    #[pyo3(signature = (duration_ms, resolution = "default", fps = 1.0, include_audio = true))]
+    fn count(
+        &self,
+        duration_ms: u64,
+        resolution: &str,
+        fps: f64,
+        include_audio: bool,
+    ) -> Result<usize> {
+        let input = binding::video_input(duration_ms, resolution, fps, include_audio)?;
+        Ok(self.inner.count(input))
+    }
+
+    fn __repr__(&self) -> String {
+        binding::video_repr(self.inner)
+    }
+}
+
 /// A resolved multimodal model handle.
 #[pyclass(frozen)]
 pub struct Model {
@@ -256,6 +328,12 @@ impl Model {
         self.inner.audio().map(AudioCounter::from)
     }
 
+    /// The video counter, or `None` when the model has none.
+    #[getter]
+    fn video(&self) -> Option<VideoCounter> {
+        self.inner.video().map(VideoCounter::from)
+    }
+
     /// Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high".
     #[pyo3(signature = (width, height, detail = "auto"))]
     fn count_image(&self, width: u32, height: u32, detail: &str) -> Result<usize> {
@@ -272,6 +350,19 @@ impl Model {
     fn count_image_bytes(&self, data: &[u8], detail: &str) -> Result<usize> {
         let detail = parse_detail(detail)?;
         Ok(self.inner.count_image_bytes(data, detail)?)
+    }
+
+    /// Estimate static frames and timestamps, with the soundtrack included by default.
+    #[pyo3(signature = (duration_ms, resolution = "default", fps = 1.0, include_audio = true))]
+    fn count_video(
+        &self,
+        duration_ms: u64,
+        resolution: &str,
+        fps: f64,
+        include_audio: bool,
+    ) -> Result<usize> {
+        let input = binding::video_input(duration_ms, resolution, fps, include_audio)?;
+        Ok(self.inner.count_video(input)?)
     }
 
     /// Tokens for `duration_ms` milliseconds of audio.

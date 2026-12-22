@@ -3,12 +3,14 @@
 
 import {
   AudioCounter,
+  VideoCounter,
   Estimator as NativeEstimator,
   ImageCounter,
   Model,
   PrefixEstimate,
   TextTokenizer,
   audioSpecs,
+  videoSpecs,
   estimateChatCompletions as chatCompletions,
   estimateMessages as messages,
   estimateResponses as responses,
@@ -133,12 +135,14 @@ export const estimateResponses = (body) => responses(toJson(body))
 
 export {
   AudioCounter,
+  VideoCounter,
   ImageCounter,
   Model,
   PrefixEstimate,
   Registry,
   TextTokenizer,
   audioSpecs,
+  videoSpecs,
   imageDimensions,
   imageSpecs,
   requestModels,

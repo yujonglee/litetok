@@ -21,6 +21,7 @@ from stopdividingbyfour._stopdividingbyfour import (
     TextEstimate,
     TextTokenizer,
     TokenBreakdown,
+    VideoCounter,
     audio_specs,
     estimate_chat_completions,
     estimate_messages,
@@ -30,7 +31,11 @@ from stopdividingbyfour._stopdividingbyfour import (
     image_specs,
     request_models,
     tokenizers,
+    video_specs,
 )
+
+VideoResolution = Literal["default", "low", "medium", "high"]
+"""Frame resolution for static video. "default" uses the model's standard token budget per frame."""
 
 ImageDetail = Literal["auto", "low", "high"]
 """How closely a model looks at an image. "auto" is the default of the model, which can cost more than "high"."""
@@ -110,6 +115,8 @@ __all__ = [
     "TextTokenizer",
     "TokenBreakdown",
     "ToolFraming",
+    "VideoCounter",
+    "VideoResolution",
     "audio_specs",
     "estimate_chat_completions",
     "estimate_messages",
@@ -119,4 +126,5 @@ __all__ = [
     "image_specs",
     "request_models",
     "tokenizers",
+    "video_specs",
 ]

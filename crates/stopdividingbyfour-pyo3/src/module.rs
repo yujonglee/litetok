@@ -3,12 +3,12 @@ use pyo3::types::PyModule;
 
 #[cfg(feature = "sniff")]
 use crate::functions::image_dimensions;
-use crate::functions::{audio_specs, image_specs, tokenizers};
+use crate::functions::{audio_specs, image_specs, tokenizers, video_specs};
 #[cfg(feature = "estimate")]
 use crate::functions::{estimate_text, request_models, TextEstimate};
 #[cfg(feature = "sniff")]
 use crate::media::ImageDimensions;
-use crate::media::{AudioCounter, ImageCounter, Model, TokenBreakdown};
+use crate::media::{AudioCounter, ImageCounter, Model, TokenBreakdown, VideoCounter};
 #[cfg(feature = "estimate")]
 use crate::prefix::PrefixEstimate;
 #[cfg(feature = "providers")]
@@ -33,7 +33,9 @@ pub fn register_as(m: &Bound<'_, PyModule>, module: &str) -> PyResult<()> {
     m.add_class::<ImageCounter>()?;
     m.getattr("ImageCounter")?.setattr("__module__", module)?;
     m.add_class::<AudioCounter>()?;
+    m.add_class::<VideoCounter>()?;
     m.getattr("AudioCounter")?.setattr("__module__", module)?;
+    m.getattr("VideoCounter")?.setattr("__module__", module)?;
     m.add_class::<Model>()?;
     m.getattr("Model")?.setattr("__module__", module)?;
     m.add_class::<TokenBreakdown>()?;
@@ -70,6 +72,7 @@ pub fn register_as(m: &Bound<'_, PyModule>, module: &str) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(tokenizers, m)?)?;
     m.add_function(wrap_pyfunction!(image_specs, m)?)?;
     m.add_function(wrap_pyfunction!(audio_specs, m)?)?;
+    m.add_function(wrap_pyfunction!(video_specs, m)?)?;
     Ok(())
 }
 
