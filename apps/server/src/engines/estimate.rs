@@ -1,4 +1,4 @@
-use stopdividingbyfour::{Countable, Flattened, Item, Model, Request, TextTokenizer};
+use stopdividingbyfour::{Countable, Flattened, Item, Model, ModelSpec, Request, TextTokenizer};
 
 use crate::error::ApiError;
 use stopdividingbyfour_registry::{EstimatorPolicy, Scope};
@@ -11,14 +11,17 @@ pub enum EstimateCounter {
 }
 
 impl EstimateCounter {
-    pub fn resolve(policy: &EstimatorPolicy, model: Option<&str>) -> Option<Self> {
+    pub fn resolve(policy: &EstimatorPolicy, model: Option<(&str, &ModelSpec)>) -> Option<Self> {
         match policy.scope {
-            Scope::RawText => TextTokenizer::from_name(&policy.id)
-                .ok()
+            Scope::RawText => TextTokenizer::all()
+                .find(|t| t.estimator().as_str() == policy.id)
                 .map(Self::Tokenizer),
             Scope::SingleUserRequest => {
-                let model = Model::from_id(model?).ok()?;
-                model.request_model()?;
+                let (id, spec) = model?;
+                let model = Model::from_spec(id, spec).ok()?;
+                if model.request_model()?.estimator.id.as_str() != policy.train_on {
+                    return None;
+                }
                 Some(Self::Request(model))
             }
         }
@@ -29,10 +32,9 @@ impl EstimateCounter {
         match self {
             Self::Tokenizer(tokenizer) => Ok(tokenizer.count_estimate(Flattened(input))),
             Self::Request(model) if is_loose_texts(input) => {
-                let model = model.request_model().ok_or(ApiError::Internal)?;
                 let mut tokens = 0;
                 Flattened(input).texts(&mut |text| {
-                    tokens += model.try_estimate_bytes(text.as_bytes()).unwrap_or(0)
+                    tokens += model.estimate_single_user(text.as_bytes()).unwrap_or(0)
                 });
                 Ok(tokens)
             }

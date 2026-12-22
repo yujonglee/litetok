@@ -52,7 +52,7 @@ impl ProviderRequest {
     }
 
     /// [`estimate`](Self::estimate), with `resolve` finding the model by its ID.
-    pub(crate) fn estimate_with(
+    pub fn estimate_with(
         &self,
         resolve: impl FnOnce(&str) -> stopdividingbyfour_runtime::Result<Model>,
     ) -> Result<RequestEstimate> {

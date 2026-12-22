@@ -233,3 +233,44 @@ fn unsupported_media_is_an_error() {
         }
     );
 }
+
+#[test]
+fn private_aliases_are_uncalibrated_and_lookup_errors_stop_resolution() {
+    use stopdividingbyfour_runtime::{BundledCatalog, ModelRegistry, ModelSpec, ResolveError};
+    let private = |id: &str| -> std::io::Result<Option<ModelSpec>> {
+        match id {
+            "internal/chat" => Ok(ModelSpec::request(CLAUDE)),
+            "gpt-4o" => Err(std::io::ErrorKind::TimedOut.into()),
+            _ => Ok(None),
+        }
+    };
+    let registry = private.or(BundledCatalog.map_err(|never| match never {}));
+    let alias = Model::from_registry("internal/chat", &registry).unwrap();
+    let estimate = alias
+        .estimate_request(Items(&[USER, text("hello")]))
+        .unwrap();
+    assert!(!estimate.calibrated);
+    assert_eq!(
+        estimate.total(),
+        alias.estimate_single_user(b"hello").unwrap()
+    );
+    assert!(
+        matches!(Model::from_registry("gpt-4o", &registry), Err(ResolveError::Lookup(err)) if err.kind() == std::io::ErrorKind::TimedOut)
+    );
+    let opus = Model::from_registry("claude-opus-4-7", &registry).unwrap();
+    assert_eq!(opus.estimate_single_user(b"hello").unwrap(), 13);
+}
+
+#[test]
+fn registry_specs_keep_assignments_separate_from_tokenizer_names() {
+    use stopdividingbyfour_runtime::{BundledCatalog, ModelRegistry, ModelSpec};
+    let spec = BundledCatalog
+        .lookup("meta-llama/Llama-3.3-70B-Instruct")
+        .unwrap()
+        .unwrap();
+    assert_eq!(spec.tokenizer(), Some("llama3.3"));
+    assert_eq!(spec.estimator(), Some("llama3"));
+    assert!(!spec.allows_exact());
+    let disabled = ModelSpec::text("llama3").unwrap().with_assignment(None);
+    assert!(Model::from_spec("private/disabled", &disabled).is_err());
+}

@@ -1,6 +1,7 @@
 use serde::de::DeserializeOwned;
 use stopdividingbyfour_runtime::{
-    binding, BundledCatalog, CustomModel, CustomModelError, Model, ModelRegistry, RequestEstimate,
+    binding, BundledCatalog, CustomModel, CustomModelError, Model, ModelRegistry, ModelSpec,
+    RequestEstimate,
 };
 
 use crate::definition::{self, FieldCase};
@@ -29,20 +30,22 @@ pub struct Estimator {
     registry: Option<Registry>,
 }
 
-impl ModelRegistry<Model, stopdividingbyfour_runtime::Error> for Registry {
-    fn lookup(&self, id: &str) -> stopdividingbyfour_runtime::Result<Option<Model>> {
+impl ModelRegistry<ModelSpec, stopdividingbyfour_runtime::Error> for Registry {
+    fn lookup(&self, id: &str) -> stopdividingbyfour_runtime::Result<Option<ModelSpec>> {
         self.models()
             .iter()
             .find(|model| model.id() == id)
-            .map(Model::from_custom)
+            .map(CustomModel::spec)
             .transpose()
     }
 }
 
-impl ModelRegistry<Model, stopdividingbyfour_runtime::Error> for Estimator {
-    fn lookup(&self, id: &str) -> stopdividingbyfour_runtime::Result<Option<Model>> {
-        let overrides = |id: &str| self.custom(id).map(Model::from_custom).transpose();
-        overrides.or(BundledCatalog).lookup(id)
+impl ModelRegistry<ModelSpec, stopdividingbyfour_runtime::Error> for Estimator {
+    fn lookup(&self, id: &str) -> stopdividingbyfour_runtime::Result<Option<ModelSpec>> {
+        let overrides = |id: &str| self.custom(id).map(CustomModel::spec).transpose();
+        overrides
+            .or(BundledCatalog.map_err(|never| match never {}))
+            .lookup(id)
     }
 }
 
@@ -138,10 +141,16 @@ impl Estimator {
         model: &str,
         text: impl AsRef<[u8]>,
     ) -> binding::Result<usize> {
-        match self.custom(model) {
-            Some(custom) => Ok(custom.try_estimate_bytes(text.as_ref())?),
-            None => binding::estimate_single_user(model, text),
-        }
+        self.resolve(model)
+            .map_err(|_| binding::Error::UnknownModel(model.into()))?
+            .estimate_single_user(text.as_ref())
+    }
+
+    fn resolve(&self, id: &str) -> stopdividingbyfour_runtime::Result<Model> {
+        use stopdividingbyfour_runtime::ResolveError;
+        Model::from_registry(id, self).map_err(|err| match err {
+            ResolveError::Lookup(err) | ResolveError::Bind(err) => err,
+        })
     }
 
     fn custom(&self, id: &str) -> Option<&CustomModel> {
@@ -156,6 +165,6 @@ impl Estimator {
     where
         T: DeserializeOwned + TryInto<ProviderRequest, Error = Error>,
     {
-        parse::<T>(json)?.estimate_with(|id| Model::from_registry(id, self))
+        parse::<T>(json)?.estimate_with(|id| self.resolve(id))
     }
 }

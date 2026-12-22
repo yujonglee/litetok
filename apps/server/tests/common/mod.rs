@@ -55,15 +55,18 @@ pub fn state() -> (Arc<App>, TempDir) {
     let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
     let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
     (
-        Arc::new(App::new(
-            catalog,
-            cache,
-            32,
-            2 * 1024 * 1024,
-            Duration::from_secs(30),
-            None,
-            None,
-        )),
+        Arc::new(
+            App::new(
+                catalog,
+                cache,
+                32,
+                2 * 1024 * 1024,
+                Duration::from_secs(30),
+                None,
+                None,
+            )
+            .unwrap(),
+        ),
         dir,
     )
 }

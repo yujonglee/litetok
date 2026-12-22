@@ -16,6 +16,10 @@ pub use tiktoken::{encoding as tiktoken, CoreBPE, Encoding};
 pub enum Error {
     #[error("invalid Hugging Face repository or revision")]
     InvalidCheckpoint,
+    #[error("Hugging Face discovery requires a public, ungated repository")]
+    RestrictedCheckpoint,
+    #[error("invalid HF_TOKEN header value")]
+    InvalidHubToken,
     #[error(transparent)]
     Json(#[from] serde_json::Error),
     #[error("invalid tokenizer: {0}")]
@@ -61,7 +65,7 @@ pub fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>, Error> {
         url: url.to_owned(),
         source,
     };
-    let data = ureq::get(url)
+    let data = hub::get(url)?
         .header("User-Agent", "stopdividingbyfour")
         .config()
         .timeout_global(Some(Duration::from_secs(120)))

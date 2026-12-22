@@ -7,10 +7,13 @@ export const env = createEnv({
     // The server leaves a provider's passthrough route off when its key is empty.
     OPENAI_API_KEY: z.string().trim().default(''),
     ANTHROPIC_API_KEY: z.string().trim().default(''),
+    HF_TOKEN: z.string().trim().default(''),
   },
   runtimeEnvStrict: {
     OPENAI_API_KEY: workerEnv.OPENAI_API_KEY,
     ANTHROPIC_API_KEY: workerEnv.ANTHROPIC_API_KEY,
+    // bindings.secret() would make this optional deployment secret mandatory.
+    HF_TOKEN: 'HF_TOKEN' in workerEnv && typeof workerEnv.HF_TOKEN === 'string' ? workerEnv.HF_TOKEN : undefined,
   },
   emptyStringAsUndefined: true,
 });

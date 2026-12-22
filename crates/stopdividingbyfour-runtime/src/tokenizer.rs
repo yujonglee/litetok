@@ -71,8 +71,11 @@ impl TextTokenizer {
         resolver: &impl ModelResolver<Text>,
         assignment: &impl EstimatorAssignment,
     ) -> Result<Self> {
-        let id = ModelId::new(model)
-            .and_then(|model| resolver.resolve(model))
+        let model_id = ModelId::new(model).ok_or_else(|| Error::UnknownModel {
+            name: model.to_string(),
+        })?;
+        let id = resolver
+            .resolve(model_id)
             .ok_or_else(|| Error::UnknownModel {
                 name: model.to_string(),
             })?;
@@ -85,8 +88,12 @@ impl TextTokenizer {
             })?;
         match Self::from_id(id) {
             Ok(tokenizer) => {
-                #[cfg(feature = "estimate")]
+                #[cfg(any(feature = "estimate", feature = "exact"))]
                 let mut tokenizer = tokenizer;
+                #[cfg(feature = "exact")]
+                if !resolver.allows_exact(model_id) {
+                    tokenizer.exact = None;
+                }
                 #[cfg(feature = "estimate")]
                 {
                     tokenizer.model = estimator.model;

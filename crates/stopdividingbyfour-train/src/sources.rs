@@ -1,9 +1,10 @@
 //! Extend the reviewed source lock. Network access is confined to new pins.
 use std::{collections::BTreeMap, fs, io::Write, path::Path};
 
+use fs2::FileExt;
 use serde::Deserialize;
 use stopdividingbyfour_registry::{
-    sources::{repository, Artifact, MatchReason, Probes, SourceLock, LOCK},
+    sources::{repository, tokenizer_json, Artifact, MatchReason, Probes, SourceLock, LOCK},
     LabelSource, ModelCatalog, ModelResolver,
 };
 
@@ -172,14 +173,87 @@ fn classify(root: &Path, name: &str, bytes: &[u8], choice: Option<&str>) -> Resu
     })
 }
 
+// Only newly assigned files require downloads. A changed corpus, reference or
+// counting convention invalidates the previous comparison.
+fn measure_reuse(lock: &mut SourceLock, catalog: &ModelCatalog, cache: &Path) -> Result<()> {
+    use stopdividingbyfour_registry::{EstimatorAssignment, Registry};
+    let corpus = corpus()?;
+    let weights = Registry::read(Registry::bundled_dir())?;
+    let references = references(&corpus)?;
+    let mut measured = BTreeMap::new();
+    for (sha, entry, pins) in catalog.tokenizer_files() {
+        let Some(id) = catalog.estimator(entry.id()) else {
+            continue;
+        };
+        let id = id.as_str();
+        let missing = || Error::Discovery(format!("missing reference for {id}"));
+        let source = &weights.get(id).ok_or_else(missing)?.source;
+        let reference = references
+            .iter()
+            .find(|r| r.tokenizer_id == id)
+            .ok_or_else(missing)?;
+        let digest = sha256_hex(&serde_json::to_vec(&(
+            "raw-v1",
+            source.sha256(),
+            &reference.corpus_sha256,
+            &reference.fixtures_sha256,
+            &reference.counts,
+        ))?);
+        let key = match source {
+            stopdividingbyfour_registry::Source::Tiktoken { encoding, .. } => encoding,
+            _ => source.sha256(),
+        };
+        measured.insert(key.to_owned(), digest.clone());
+        if sha != key && lock.raw_counts.get(sha) != Some(&digest) {
+            let urls = pins
+                .iter()
+                .filter_map(|pin| match pin {
+                    LabelSource::HuggingFace {
+                        repo,
+                        revision,
+                        file,
+                        ..
+                    } => Some(format!(
+                        "https://huggingface.co/{repo}/resolve/{revision}/{file}"
+                    )),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            let bytes = stopdividingbyfour_tokenizers::fetch_from_mirrors(cache, &urls, sha)?;
+            let tokenizer = labels::raw_tokenizer(entry.id().as_str(), &bytes)?;
+            let counts = raw_counts(&corpus, &HuggingFace(tokenizer))?;
+            if counts
+                .iter()
+                .any(|(split, counts)| reference.counts.get(*split) != Some(counts))
+            {
+                return Err(Error::Discovery(format!(
+                    "{sha}: counts disagree with {id}"
+                )));
+            }
+            println!("verified {sha} against {id}");
+        }
+        measured.insert(sha.to_owned(), digest);
+    }
+    lock.raw_counts = measured;
+    Ok(())
+}
+
 fn update(
     root: &Path,
     pins: &[String],
     fetch: impl Fn(&str) -> Result<(String, Vec<u8>)>,
 ) -> Result<()> {
+    let cache = Path::new(env!("CARGO_MANIFEST_DIR")).join("cache");
+    fs::create_dir_all(&cache)?;
+    let guard = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(cache.join("sources.lock"))?;
+    guard.lock_exclusive()?;
     let mut lock = SourceLock::read(root)?;
     lock.probes = probes()?;
-    let catalog = ModelCatalog::from_lock(root, lock.clone())?;
+    let catalog = ModelCatalog::for_measurement(root, lock.clone())?;
     for pin in pins {
         let (repo, choice) = pin
             .split_once('=')
@@ -193,7 +267,7 @@ fn update(
         if existing.is_some()
             && !catalog.checkpoints(repo).iter().any(|pin| {
                 matches!(pin, LabelSource::HuggingFace { repo: pinned, file, .. }
-                if pinned == repo && Path::new(file).ends_with("tokenizer.json"))
+                if pinned == repo && tokenizer_json(file))
             })
         {
             return Err(Error::Discovery(format!(
@@ -216,6 +290,11 @@ fn update(
         }
         let (revision, bytes) = fetch(repo)?;
         let hash = sha256_hex(&bytes);
+        if catalog.by_fingerprint(&hash).is_none()
+            && !lock.artifact.iter().any(|a| a.sha256 == hash)
+        {
+            fs::write(cache.join(&hash), &bytes)?;
+        }
         let artifact = match lock.artifact.iter_mut().find(|a| a.sha256 == hash) {
             Some(known) => known,
             None => {
@@ -243,8 +322,15 @@ fn update(
         artifact.checkpoints.insert(repo.to_owned(), revision);
     }
     lock.artifact.sort_by(|a, b| a.sha256.cmp(&b.sha256));
+    // Resolve new pins together with inline sources before comparing their bytes.
+    let merged = ModelCatalog::for_measurement(root, lock.clone())?;
+    measure_reuse(&mut lock, &merged, &cache)?;
     let content = toml::to_string(&lock)?;
-    ModelCatalog::from_lock(root, lock)?;
+    ModelCatalog::from_lock(root, lock)?.validate_estimators(
+        &stopdividingbyfour_registry::Registry::read(
+            stopdividingbyfour_registry::Registry::bundled_dir(),
+        )?,
+    )?;
     let mut tmp = tempfile::NamedTempFile::new_in(root)?;
     tmp.write_all(content.as_bytes())?;
     tmp.persist(root.join(LOCK)).map_err(|e| e.error)?;
@@ -355,9 +441,46 @@ models = ["google/byt5-small"]
     }
 
     #[test]
+    fn inline_pins_keep_their_full_corpus_evidence() {
+        let bundled = ModelCatalog::bundled_dir();
+        let mut lock = SourceLock::read(bundled).unwrap();
+        let file = lock
+            .artifact
+            .iter()
+            .find(|a| a.tokenizer == "cl100k_base")
+            .unwrap();
+        let sha = file.sha256.clone();
+        let expected = lock.raw_counts[&sha].clone();
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("bpe")).unwrap();
+        let family = "bpe/cl100k_base.toml";
+        let mut manifest = fs::read_to_string(bundled.join(family)).unwrap();
+        manifest.push_str(&format!(
+            r#"
+[[source]]
+kind = "huggingface"
+file = "custom/v2.json"
+sha256 = "{sha}"
+[source.checkpoints]
+"org/inline" = "{}"
+"#,
+            "a".repeat(40)
+        ));
+        fs::write(root.join(family), manifest).unwrap();
+        lock.artifact.clear();
+        fs::write(root.join(LOCK), toml::to_string(&lock).unwrap()).unwrap();
+        update(root, &[], |_| panic!("unexpected download")).unwrap();
+        let updated = SourceLock::read(root).unwrap();
+        assert_eq!(updated.raw_counts[&sha], expected);
+        assert!(updated.artifact.is_empty());
+    }
+
+    #[test]
     fn inline_pins_and_their_mirrors_share_a_fingerprint() {
         check_inline_mirror("tokenizer.json");
         check_inline_mirror("tokenizer-compat/tokenizer.json");
+        check_inline_mirror("custom/v2.json");
     }
 
     fn check_inline_mirror(file: &str) {
@@ -412,7 +535,16 @@ sha256 = "{}"
         let root = dir.path();
         let pins = ["org/a".into(), "org/b".into()];
         let bytes = br#"{"version":"1.0","pre_tokenizer":{"type":"WhitespaceSplit"},"model":{"type":"WordLevel","vocab":{"[UNK]":0,"hello":1},"unk_token":"[UNK]"}}"#;
-        update(root, &pins, |_| Ok(("a".repeat(40), bytes.to_vec()))).unwrap();
+        std::thread::scope(|scope| {
+            for pin in &pins {
+                scope.spawn(move || {
+                    update(root, std::slice::from_ref(pin), |_| {
+                        Ok(("a".repeat(40), bytes.to_vec()))
+                    })
+                    .unwrap();
+                });
+            }
+        });
         let catalog = ModelCatalog::read(root).unwrap();
         let entry = catalog.identify(bytes).unwrap();
         assert_eq!(entry.kind, "wordlevel");

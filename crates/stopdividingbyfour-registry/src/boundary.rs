@@ -6,15 +6,42 @@ pub trait ModelRegistry<T, E> {
     /// Returns a model, a miss, or an error from the selected registry.
     fn lookup(&self, id: &str) -> Result<Option<T>, E>;
 
+    /// Adapt an external store's error type without turning failures into misses.
+    fn map_err<F, U>(self, convert: F) -> MapErr<Self, F, E>
+    where
+        Self: Sized,
+        F: Fn(E) -> U,
+    {
+        MapErr(self, convert, core::marker::PhantomData)
+    }
+
     /// Try this registry first and consult the fallback only on a miss.
-    fn or<R: ModelRegistry<T, E>>(self, fallback: R) -> impl ModelRegistry<T, E>
+    fn or<R: ModelRegistry<T, E>>(self, fallback: R) -> Or<Self, R>
     where
         Self: Sized,
     {
-        move |id: &str| match self.lookup(id)? {
+        Or(self, fallback)
+    }
+}
+
+/// A composed lookup keeps the thread-safety of both stores.
+pub struct Or<A, B>(A, B);
+
+impl<T, E, A: ModelRegistry<T, E>, B: ModelRegistry<T, E>> ModelRegistry<T, E> for Or<A, B> {
+    fn lookup(&self, id: &str) -> Result<Option<T>, E> {
+        match self.0.lookup(id)? {
             Some(entry) => Ok(Some(entry)),
-            None => fallback.lookup(id),
+            None => self.1.lookup(id),
         }
+    }
+}
+
+/// A lookup with a converted error type.
+pub struct MapErr<R, F, E>(R, F, core::marker::PhantomData<fn(E)>);
+
+impl<T, E, U, R: ModelRegistry<T, E>, F: Fn(E) -> U> ModelRegistry<T, U> for MapErr<R, F, E> {
+    fn lookup(&self, id: &str) -> Result<Option<T>, U> {
+        self.0.lookup(id).map_err(&self.1)
     }
 }
 
@@ -72,15 +99,22 @@ pub trait ModelResolver<M: ModalityTarget = Text> {
     /// All `(prefix, target)` rules used when no exact model ID matches.
     fn prefixes(&self) -> impl Iterator<Item = (&str, M::Id<'_>)>;
 
-    /// Exact ID first, then the longest matching prefix. The one place this rule lives.
+    /// Whether the resolved tokenizer's built-in encoder applies to this ID.
+    fn allows_exact(&self, _model: ModelId<'_>) -> bool {
+        true
+    }
+
+    /// Keep the matched rule available for source-specific capabilities.
+    fn matching_prefix(&self, model: ModelId<'_>) -> Option<(&str, M::Id<'_>)> {
+        self.prefixes()
+            .filter(|(prefix, _)| prefix_matches(model.as_str(), prefix))
+            .max_by_key(|(prefix, _)| prefix.len())
+    }
+
+    /// Exact ID first, then the longest matching prefix.
     fn resolve(&self, model: ModelId<'_>) -> Option<M::Id<'_>> {
-        let model = model.as_str();
-        self.exact(model).or_else(|| {
-            self.prefixes()
-                .filter(|(prefix, _)| prefix_matches(model, prefix))
-                .max_by_key(|(prefix, _)| prefix.len())
-                .map(|(_, target)| target)
-        })
+        self.exact(model.as_str())
+            .or_else(|| self.matching_prefix(model).map(|(_, target)| target))
     }
 }
 

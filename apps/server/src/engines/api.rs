@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use axum::body::Bytes;
 use serde::Deserialize;
 use serde_json::{json, value::RawValue};
-use stopdividingbyfour_registry::{CountApi, CountProvider, ModelId};
+use stopdividingbyfour_registry::{CountApi, CountProvider};
 use strum::{IntoStaticStr, VariantArray};
 use tokio::sync::OwnedSemaphorePermit;
 
@@ -68,6 +68,7 @@ impl<'a> ApiCounter<'a> {
     /// Returns the permit when the request must be counted locally or rejected.
     pub fn resolve(
         app: &'a App,
+        resolved: &super::ResolvedModel,
         model: &'a str,
         mode: Mode,
         permit: OwnedSemaphorePermit,
@@ -76,15 +77,13 @@ impl<'a> ApiCounter<'a> {
             return Err(permit);
         }
         let target = || {
-            let resolved = app.catalog.resolve_text(ModelId::new(model)?)?;
             let api = resolved.api?;
-            let tokenizer = resolved.tokenizer.id();
+            let tokenizer = &resolved.tokenizer;
             let upstream = match api.provider {
                 CountProvider::OpenAi => app.openai_upstream.as_ref(),
                 CountProvider::Anthropic => app.anthropic_upstream.as_ref(),
             }?;
-            (!has_local_counter(&app.catalog, model))
-                .then(|| (api, tokenizer.to_string(), upstream))
+            (!has_local_counter(resolved, model)).then(|| (api, tokenizer.to_string(), upstream))
         };
         match target() {
             Some((api, tokenizer, upstream)) => Ok(Self {

@@ -23,7 +23,8 @@ test('every corpus file contributes one sample from the test split', async () =>
 
 test('exact counts belong to the sample they are shown with', () => {
   for (const { id, text, exact } of samples) {
-    assert.deepEqual(Object.keys(exact).toSorted(), ['cl100k_base', 'llama3', 'o200k_base']);
+    assert.deepEqual(Object.keys(exact).toSorted(), ['cl100k_base', 'llama3', 'llama3.3', 'o200k_base']);
+    assert.equal(exact['llama3.3'], exact.llama3);
     for (const [tokenizer, count] of Object.entries(exact)) {
       const error = Math.abs(new TextTokenizer(tokenizer).countEstimate(text) - count) / count;
       assert(error < 0.35, `${id} ${tokenizer}: ${error}`);
