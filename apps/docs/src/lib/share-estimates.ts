@@ -11,7 +11,6 @@ export interface TokenizerEstimate {
 }
 
 export interface PrimaryEstimate {
-  /** The selected model, or the tokenizer for shares created before model selection. */
   name: string;
   tokenizer: string;
   tokens: number;
@@ -54,7 +53,7 @@ export function estimateShare(share: Pick<Share, 'text' | 'model' | 'tokenizer'>
 
   const tokens = estimateTokens(share.tokenizer, share.text);
   const primary: PrimaryEstimate = {
-    name: share.model ?? share.tokenizer,
+    name: share.model,
     tokenizer: share.tokenizer,
     tokens,
     charsPerToken: tokens > 0 ? chars / tokens : 0,

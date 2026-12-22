@@ -2,8 +2,7 @@ export const MAX_TEXT_BYTES = 32768;
 
 export type TextShareInput = {
   text: string;
-  /** Null for shares created before model selection. */
-  model: string | null;
+  model: string;
   tokenizer: string;
   locale: string;
 };
@@ -16,7 +15,7 @@ export type NewShare = TextShareInput & {
 export type Share = NewShare & { id: string; createdAt: string };
 
 export interface ShareStore {
-  create(input: NewShare): Promise<string>;
+  create(input: NewShare): Promise<{ id: string; created: boolean }>;
   get(id: string): Promise<Share | null>;
   setExactTokens(id: string, exactTokens: number): Promise<void>;
 }

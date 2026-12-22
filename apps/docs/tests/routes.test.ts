@@ -125,16 +125,20 @@ describe('docs Worker routes', () => {
     expectPng1200x630(Buffer.from(await res.arrayBuffer()));
   });
 
-  it('creates and serves a share page and its Open Graph PNG', async () => {
-    const createRes = await fetch(`${preview}/api/shares`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: '<script>example</script>', model: 'gpt-5', locale: 'en' }),
-    });
-    expect(createRes.status).toBe(201);
-    const { id } = (await createRes.json()) as { id: string };
-    expect(typeof id).toBe('string');
-    expect(id.length).toBeGreaterThan(0);
+  it('deduplicates concurrent shares and serves the shared page and Open Graph PNG', async () => {
+    const text = `<script>example</script> ${crypto.randomUUID()}`;
+    const create = (locale?: string) =>
+      fetch(`${preview}/api/shares`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, model: 'gpt-5', locale }),
+      });
+    const responses = await Promise.all([create(), create('en')]);
+    expect(responses.map((res) => res.status).sort()).toEqual([200, 201]);
+    const [first, second] = await Promise.all(responses.map((res) => res.json() as Promise<{ id: string }>));
+    const { id } = first!;
+    expect(id).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(second).toEqual({ id });
 
     const shareRes = await fetch(`${preview}/s/${id}`);
     expect(shareRes.status).toBe(200);
