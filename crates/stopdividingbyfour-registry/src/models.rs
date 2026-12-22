@@ -610,8 +610,8 @@ reference = 'https://example.com'
     #[case::tokenizer("Qwen/Qwen3-8B", true, false, None)]
     #[case::ranks_only("moonshotai/Kimi-K2-Instruct", false, false, None)]
     #[case::estimator_and_api("claude-sonnet-5-5", false, true, Some((CountProvider::Anthropic, Some(8))))]
-    #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, None)))]
-    #[case::openai_api("gpt-6.3-astra", false, false, Some((CountProvider::OpenAi, None)))]
+    #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, Some(7))))]
+    #[case::openai_api("gpt-6.3-astra", false, false, Some((CountProvider::OpenAi, Some(6))))]
     #[case::nothing("amazon.nova-2-lite-v1:0", false, false, None)]
     fn count_support_of_bundled_models(
         #[case] model: &str,
