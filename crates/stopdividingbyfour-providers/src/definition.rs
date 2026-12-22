@@ -32,7 +32,12 @@ impl FieldCase {
     }
 }
 
-pub(crate) fn parse(json: &str, case: FieldCase) -> Result<Vec<CustomModel>> {
+/// A base is looked up in `known` before the built-in models.
+pub(crate) fn parse(
+    json: &str,
+    case: FieldCase,
+    known: &[CustomModel],
+) -> Result<Vec<CustomModel>> {
     let models: Value =
         serde_json::from_str(json).map_err(|error| Error::Definition(error.to_string()))?;
     let Value::Array(models) = models else {
@@ -41,11 +46,16 @@ pub(crate) fn parse(json: &str, case: FieldCase) -> Result<Vec<CustomModel>> {
     models
         .iter()
         .enumerate()
-        .map(|(i, model)| parse_model(model, &format!("models[{i}]"), case))
+        .map(|(i, model)| parse_model(model, &format!("models[{i}]"), case, known))
         .collect()
 }
 
-fn parse_model(value: &Value, path: &str, case: FieldCase) -> Result<CustomModel> {
+pub(crate) fn parse_model(
+    value: &Value,
+    path: &str,
+    case: FieldCase,
+    known: &[CustomModel],
+) -> Result<CustomModel> {
     let fields = object(value, path)?;
     for field in fields.keys() {
         if !matches!(field.as_str(), "id" | "base" | "framing") {
@@ -62,7 +72,11 @@ fn parse_model(value: &Value, path: &str, case: FieldCase) -> Result<CustomModel
     } else {
         id
     };
-    let mut model = CustomModel::new(id, base).map_err(|error| match error {
+    let model = match known.iter().find(|model| model.id() == base) {
+        Some(model) => model.renamed(id),
+        None => CustomModel::new(id, base),
+    };
+    let mut model = model.map_err(|error| match error {
         CustomModelError::UnknownBase { .. } if !fields.contains_key("base") => Error::Definition(
             format!("{path}.base is required, because {path}.id is not one of the request models"),
         ),

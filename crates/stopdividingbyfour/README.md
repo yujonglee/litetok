@@ -86,16 +86,36 @@ The second ID is the base, one of `request_models()`. It supplies the text and i
 starting `framing`. To correct a built-in model, pass its ID twice. `calibrated` is always `false` for
 a custom model.
 
+A release has the model data of its day. With the `fetch` feature, `Registry::fetch` downloads the
+newest data, so fixes and new models arrive without an upgrade:
+
+```rust
+use stopdividingbyfour::providers::{Estimator, Registry};
+
+let mut builder = Estimator::builder();
+match Registry::fetch() {
+    Ok(registry) => builder = builder.registry(registry),
+    Err(error) => eprintln!("using the built-in model data: {error}"),
+}
+let estimator = builder.build()?;
+```
+
+Models added with `model` take precedence over it. `Registry::fetch_version` downloads one version,
+which never changes. `Registry::fetch` blocks for up to 3 seconds; to use your own HTTP client, pass
+the file to `Registry::from_json`. Fetched data covers model IDs and `framing`. Text weights and
+image rules still need a release.
+
 ## Features
 
 | Feature | Adds |
 |---|---|
-| `std` (default) | The standard library. Without it the crate is `no_std` and needs `alloc`; `exact`, `providers`, `pyo3` and `napi` turn it on |
+| `std` (default) | The standard library. Without it the crate is `no_std` and needs `alloc`; `exact`, `providers`, `fetch`, `pyo3` and `napi` turn it on |
 | `estimate` (default) | `count_estimate`, `prefix` and the estimator weights, 104 bytes per tokenizer |
 | `exact` | `encode` and `count_exact`, through `tiktoken-rs` for now |
 | `all-tokenizers` (default) | every tokenizer in the registry |
 | `cl100k_base`, `o200k_base`, `llama3`, `claude-4.7-5.x` | that tokenizer alone, when `all-tokenizers` is off |
 | `providers` | `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies |
+| `fetch` | `providers::Registry::fetch`, with `ureq` |
 | `pyo3` | `stopdividingbyfour::pyo3`: the Python classes, to register in your own PyO3 extension |
 | `napi` | `stopdividingbyfour::napi`: the JavaScript classes, to export from your own napi-rs addon |
 

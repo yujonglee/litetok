@@ -53,6 +53,23 @@ estimator.estimate_messages({**body, "model": "claude-next"})
 
 To measure a Claude model you have access to, send pairs of requests that differ in one thing to Anthropic's `/v1/messages/count_tokens`, and use the difference in `input_tokens`. For example, adding one tool gives `tools.present` plus the tokens of the tool itself, so subtract the `text` we estimate for it. A second one-word message gives `per_message` plus the tokens of the word. For `reply`, take `per_message` and the text from the total of a request with one message.
 
+### Current model data
+
+A release has the model data of its day. `Estimator.fetch` downloads the newest data, so fixes and new models arrive without an upgrade:
+
+```python
+estimator = stopdividingbyfour.Estimator.fetch(models=[])
+estimator.registry_version  # None if the download failed
+```
+
+- Your own models take precedence over fetched ones, and fetched ones over built-in ones. A `base` can also be a fetched model.
+- `registry_version` is the version of the data. Pass it as `version` to keep the counts the same. That file never changes, and `fetch` raises if it cannot be downloaded.
+- Without a `version`, a failed download leaves the built-in data in use, and `registry_error` says why. The default timeout is 3 seconds.
+- Models that need a later release are left out.
+- Pass `url` to use a copy you serve yourself.
+
+Nothing else in the package uses the network. Fetched data covers model IDs and `framing`. Text weights and image rules still need a release.
+
 ## Growing conversations
 
 For a growing conversation, `tokenizer.prefix()` returns a checkpoint with `append(text)`, `estimate()` and `fork()`.

@@ -1,0 +1,15 @@
+{
+  "version": 7,
+  "note": "A field from a later release.",
+  "models": [
+    { "id": "claude-sonnet-5-5", "base": "claude-sonnet-5-5", "framing": {} },
+    { "id": "claude-mythos-5", "base": "claude-sonnet-5-5", "framing": { "reply": 106, "tools": { "present": 300 } } },
+    { "id": "claude-next", "base": "claude-sonnet-5-5", "framing": { "reply": 206, "system": 9 } },
+    { "id": "claude-next", "base": "claude-sonnet-5-5", "framing": { "reply": 1 } },
+    { "id": "new-base", "base": "claude-from-a-later-release", "framing": { "reply": 1 } },
+    { "id": "new-field", "base": "claude-sonnet-5-5", "framing": { "video": 1 } },
+    { "id": "camel-case", "base": "claude-sonnet-5-5", "framing": { "perName": 1 } },
+    { "id": "too-large", "base": "claude-sonnet-5-5", "framing": { "reply": 65536 } },
+    null
+  ]
+}

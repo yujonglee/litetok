@@ -1,0 +1,38 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "@stopdividingbyfour/registry-worker",
+  "projectType": "application",
+  "tags": ["scope:registry", "type:app", "lang:ts", "runtime:node", "release:private"],
+  "implicitDependencies": ["stopdividingbyfour-registry"],
+  "targets": {
+    "build": {
+      "command": "cf build",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": true,
+      "inputs": ["production", "jsRuntime"],
+      "outputs": ["{projectRoot}/.cloudflare/output"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck", "cf-types"],
+      "inputs": [
+        "default",
+        "jsRuntime",
+        { "externalDependencies": ["typescript"] },
+        { "dependentTasksOutputFiles": "**/*" }
+      ]
+    },
+    "test": {
+      "inputs": ["default", "^production", "jsRuntime"]
+    },
+    "snapshot": {
+      "command": "node scripts/snapshot.ts",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": false
+    },
+    "dev": {
+      "command": "cf dev",
+      "options": { "cwd": "{projectRoot}" },
+      "continuous": true
+    }
+  }
+}

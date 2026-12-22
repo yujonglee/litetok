@@ -6,6 +6,20 @@ import { readFileSync, writeFileSync } from 'node:fs'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const blocks = read('native.d.ts').split('\n\n')
+const FETCH = `  /**
+   * Downloads current model data, then adds the custom models. Without a \`version\`, a failed
+   * download leaves the built-in data in use and sets \`registryError\`. With one, it rejects.
+   */
+  static fetch(options?: {
+    models?: ReadonlyArray<CustomModel>
+    /** A version of the data, which never changes. The newest when left out. */
+    version?: number
+    /** Where to download from, for a copy you serve yourself. */
+    url?: string
+    /** How long to wait. 3000 when left out. */
+    timeoutMs?: number
+  }): Promise<Estimator>
+`
 const isAlias = (block) => block.includes('export type Utf8Text = Uint8Array')
 if (!blocks.some(isAlias)) throw new Error('native.d.ts does not declare Utf8Text')
 const declarations = blocks
@@ -13,6 +27,9 @@ const declarations = blocks
   .join('\n\n')
   .replaceAll(/\bUtf8Text\b/g, 'string | Uint8Array')
   .trimEnd()
+  // `registry.js` implements `fetch`, for both entries.
+  .replace(/constructor\(options\?: \{ models.*\n/, (constructor) => constructor + FETCH)
+if (!declarations.includes(FETCH)) throw new Error('native.d.ts does not declare Estimator')
 
 writeFileSync(
   new URL('index.d.ts', import.meta.url),

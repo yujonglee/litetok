@@ -1,6 +1,7 @@
 // The stopdividingbyfour API over an instance of the WebAssembly module built from `bindings/wasm`.
 
-import { modelsJson, parseModels } from './models.js'
+import { FRAMING_FIELDS, modelsJson, parseModels, parseRegistry } from './models.js'
+import { fetchEstimator } from './registry.js'
 import { chatCompletions, invalid, messages, responses, toJson } from './requests.js'
 
 const PAGE = 1 << 16
@@ -270,6 +271,12 @@ class Arena {
       if (code >= 0) this.#wasm.joint_item(code, inputs)
     }
     return { text: this.#wasm.joint_text(), overhead: this.#wasm.joint_overhead() }
+  }
+
+  framing(modelIndex) {
+    this.#wasm.joint_new(modelIndex)
+    const fields = this.#wasm.joint_framing() >>> 2
+    return this.#u32View.slice(fields, fields + FRAMING_FIELDS)
   }
 
   resolveModel(fn, model) {
@@ -619,9 +626,34 @@ export function create(instance) {
 
   class Estimator {
     #models
+    #registryVersion = null
+    #registryError
 
-    constructor(options) {
-      this.#models = parseModels(modelsJson(options), modelIndex, debug)
+    constructor(options, registry, fetchError = null) {
+      this.#registryError = fetchError
+      let fetched = new Map()
+      if (registry !== undefined) {
+        try {
+          const { version, models } = parseRegistry(registry, modelIndex, debug, (index) => arena.framing(index))
+          this.#registryVersion = version
+          fetched = models
+        } catch (error) {
+          this.#registryError = error.message
+        }
+      }
+      this.#models = new Map([...fetched, ...parseModels(modelsJson(options), modelIndex, debug, fetched)])
+    }
+
+    static fetch(options) {
+      return fetchEstimator(Estimator, options)
+    }
+
+    get registryVersion() {
+      return this.#registryVersion
+    }
+
+    get registryError() {
+      return this.#registryError
     }
 
     estimateMessages(body) {

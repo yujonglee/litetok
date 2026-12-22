@@ -13,6 +13,23 @@ export declare class AudioCounter {
 export declare class Estimator {
   /** A custom model takes precedence over a built-in one with the same ID. */
   constructor(options?: { models?: ReadonlyArray<CustomModel> })
+  /**
+   * Downloads current model data, then adds the custom models. Without a `version`, a failed
+   * download leaves the built-in data in use and sets `registryError`. With one, it rejects.
+   */
+  static fetch(options?: {
+    models?: ReadonlyArray<CustomModel>
+    /** A version of the data, which never changes. The newest when left out. */
+    version?: number
+    /** Where to download from, for a copy you serve yourself. */
+    url?: string
+    /** How long to wait. 3000 when left out. */
+    timeoutMs?: number
+  }): Promise<Estimator>
+  /** The version of the fetched data, or `null` when only the built-in data is in use. */
+  get registryVersion(): number | null
+  /** Why `fetch` fell back to the built-in data, or `null`. */
+  get registryError(): string | null
   /** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
   estimateMessages(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
   /** Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`). */

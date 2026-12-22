@@ -3,14 +3,27 @@
   "version": "0.0.1",
   "description": "Fast token count estimates by tokenizer name",
   "keywords": [
-    "tokenizer",
-    "tokens",
+    "estimate",
     "llm",
     "tiktoken",
-    "estimate"
+    "tokenizer",
+    "tokens"
   ],
   "license": "MIT",
   "repository": "github:yujonglee/stopdividingbyfour",
+  "files": [
+    "glue.js",
+    "models.js",
+    "registry.js",
+    "requests.js",
+    "index.d.ts",
+    "stopdividingbyfour.wasm",
+    "native.js",
+    "addon.js",
+    "wasm-bytes.js",
+    "wasm.js",
+    "wasm.workerd.js"
+  ],
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -29,31 +42,6 @@
       "default": "./addon.js"
     }
   },
-  "files": [
-    "glue.js",
-    "models.js",
-    "requests.js",
-    "index.d.ts",
-    "stopdividingbyfour.wasm",
-    "native.js",
-    "addon.js",
-    "wasm-bytes.js",
-    "wasm.js",
-    "wasm.workerd.js"
-  ],
-  "napi": {
-    "binaryName": "stopdividingbyfour",
-    "targets": [
-      "aarch64-apple-darwin",
-      "x86_64-apple-darwin",
-      "x86_64-unknown-linux-gnu",
-      "aarch64-unknown-linux-gnu",
-      "x86_64-pc-windows-msvc"
-    ]
-  },
-  "engines": {
-    "node": ">=18"
-  },
   "scripts": {
     "build": "pnpm run build:wasm && pnpm run build:node",
     "build:node": "node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --esm --js native.js --dts native.d.ts && node build-types.js",
@@ -68,5 +56,18 @@
     "binaryen": "132.0.0",
     "tinybench": "6.2.5",
     "typescript": "catalog:"
+  },
+  "napi": {
+    "binaryName": "stopdividingbyfour",
+    "targets": [
+      "aarch64-apple-darwin",
+      "x86_64-apple-darwin",
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-gnu",
+      "x86_64-pc-windows-msvc"
+    ]
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

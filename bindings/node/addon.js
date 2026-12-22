@@ -19,6 +19,7 @@ import {
   tokenizers,
 } from './native.js'
 import { modelsJson } from './models.js'
+import { fetchEstimator } from './registry.js'
 import { toJson } from './requests.js'
 
 // Maximum UTF-8 byte capacity (4 MiB) kept in the reusable scratch buffer; longer strings encode
@@ -85,8 +86,23 @@ export function estimateSingleUser(model, text) {
 }
 
 export class Estimator extends NativeEstimator {
-  constructor(options) {
-    super(modelsJson(options))
+  #fetchError
+
+  constructor(options, registry, fetchError = null) {
+    super(modelsJson(options), registry)
+    this.#fetchError = fetchError
+  }
+
+  static fetch(options) {
+    return fetchEstimator(Estimator, options)
+  }
+
+  get registryVersion() {
+    return super.registryVersion
+  }
+
+  get registryError() {
+    return this.#fetchError ?? super.registryError
   }
 
   estimateMessages(body) {

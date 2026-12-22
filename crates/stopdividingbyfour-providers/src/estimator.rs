@@ -2,7 +2,9 @@ use serde::de::DeserializeOwned;
 use stopdividingbyfour_runtime::{binding, CustomModel, CustomModelError, Model, RequestEstimate};
 
 use crate::definition::{self, FieldCase};
-use crate::{parse, ChatCompletions, Error, Messages, ProviderRequest, Responses, Result};
+use crate::{
+    parse, ChatCompletions, Error, Messages, ProviderRequest, Registry, Responses, Result,
+};
 
 /// The request estimates of this crate, with custom models added to the built-in ones.
 ///
@@ -22,12 +24,14 @@ use crate::{parse, ChatCompletions, Error, Messages, ProviderRequest, Responses,
 #[derive(Clone, Debug, Default)]
 pub struct Estimator {
     models: Vec<CustomModel>,
+    registry: Option<Registry>,
 }
 
 /// Collects the custom models of an [`Estimator`].
 #[derive(Clone, Debug, Default)]
 pub struct EstimatorBuilder {
     models: Vec<CustomModel>,
+    registry: Option<Registry>,
 }
 
 impl EstimatorBuilder {
@@ -35,6 +39,14 @@ impl EstimatorBuilder {
     #[must_use]
     pub fn model(mut self, model: CustomModel) -> Self {
         self.models.push(model);
+        self
+    }
+
+    /// Adds the models of a registry. They take precedence over built-in models, and models added
+    /// with [`model`](Self::model) take precedence over them.
+    #[must_use]
+    pub fn registry(mut self, registry: Registry) -> Self {
+        self.registry = Some(registry);
         self
     }
 
@@ -53,6 +65,7 @@ impl EstimatorBuilder {
         }
         Ok(Estimator {
             models: self.models,
+            registry: self.registry,
         })
     }
 }
@@ -64,14 +77,24 @@ impl Estimator {
     }
 
     /// Reads the custom models from a JSON array of `{ id, base, framing }`, as the language
-    /// bindings take them. A missing `base` is the built-in model `id`, and a missing framing value
-    /// is the base's.
-    pub fn from_json(models: &str, case: FieldCase) -> Result<Self> {
-        let mut builder = Self::builder();
-        for model in definition::parse(models, case)? {
+    /// bindings take them. A missing `base` is the model `id`, and a missing framing value is the
+    /// base's. A base is looked up in `registry` before the built-in models.
+    pub fn from_json(models: &str, case: FieldCase, registry: Option<Registry>) -> Result<Self> {
+        let known = registry.as_ref().map_or(&[][..], Registry::models);
+        let models = definition::parse(models, case, known)?;
+        let mut builder = EstimatorBuilder {
+            registry,
+            ..Self::builder()
+        };
+        for model in models {
             builder = builder.model(model);
         }
         Ok(builder.build()?)
+    }
+
+    /// The version of the [`Registry`] in use, if there is one.
+    pub fn registry_version(&self) -> Option<u32> {
+        self.registry.as_ref().map(Registry::version)
     }
 
     /// Estimates the input tokens of an Anthropic Messages body (`POST /v1/messages`).
@@ -103,7 +126,11 @@ impl Estimator {
     }
 
     fn custom(&self, id: &str) -> Option<&CustomModel> {
-        self.models.iter().find(|model| model.id() == id)
+        let registry = self.registry.iter().flat_map(Registry::models);
+        self.models
+            .iter()
+            .chain(registry)
+            .find(|model| model.id() == id)
     }
 
     fn estimate<T>(&self, json: &str) -> Result<RequestEstimate>
