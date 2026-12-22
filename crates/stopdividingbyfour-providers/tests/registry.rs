@@ -1,7 +1,7 @@
 //! `tests/registry.json`: a registry file, also read by the Python and Node.js tests.
 
 use stopdividingbyfour_providers::{
-    Estimator, FieldCase, Registry, RegistryRequest, OFFLINE_VARIABLE, URL_VARIABLE,
+    Estimator, FieldCase, Registry, OFFLINE_VARIABLE, URL_VARIABLE,
 };
 
 const FILE: &str = include_str!("registry.json");
@@ -95,8 +95,6 @@ fn a_request_uses_the_given_url_version_and_client() {
 #[test]
 fn variables_change_the_url_and_stop_downloads() {
     const CASE: &str = "REGISTRY_TEST_CASE";
-    let get = |url: &str| Err::<String, _>(url.to_string());
-    let fetch = |request: RegistryRequest| request.fetch_with(&get).unwrap_err().to_string();
     match std::env::var(CASE).as_deref() {
         Ok("url") => {
             assert_eq!(
@@ -105,26 +103,44 @@ fn variables_change_the_url_and_stop_downloads() {
             );
             let request = Registry::request().url("http://code");
             assert_eq!(request.target().unwrap(), "http://code/latest.json");
-            assert!(fetch(request).ends_with("http://code/latest.json"));
+            let get = |url: &str| {
+                assert_eq!(url, "http://code/latest.json");
+                Ok::<_, String>(FILE.to_string())
+            };
+            assert_eq!(request.fetch_with(&get).unwrap().version(), 7);
         }
         Ok("offline") => {
             assert!(Registry::request().target().is_err());
-            let error = fetch(Registry::request().url("http://code"));
+            let error = Registry::request()
+                .url("http://code")
+                .fetch_with(&|_: &str| -> Result<String, String> { panic!("fetched") })
+                .unwrap_err()
+                .to_string();
             assert!(
                 error.ends_with("STOPDIVIDINGBYFOUR_OFFLINE is set"),
                 "{error}"
             );
         }
         _ => {
-            for (case, offline) in [("url", "0"), ("offline", "1")] {
-                let status = std::process::Command::new(std::env::current_exe().unwrap())
+            for (case, offline) in [
+                ("url", None),
+                ("url", Some("")),
+                ("url", Some("0")),
+                ("offline", Some("1")),
+                ("offline", Some("false")),
+            ] {
+                let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+                command.env_remove(OFFLINE_VARIABLE);
+                if let Some(value) = offline {
+                    command.env(OFFLINE_VARIABLE, value);
+                }
+                let status = command
                     .args(["--exact", "variables_change_the_url_and_stop_downloads"])
                     .env(CASE, case)
                     .env(URL_VARIABLE, "http://mirror")
-                    .env(OFFLINE_VARIABLE, offline)
                     .status()
                     .unwrap();
-                assert!(status.success(), "{case}");
+                assert!(status.success(), "{case}: {offline:?}");
             }
         }
     }

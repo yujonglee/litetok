@@ -198,7 +198,8 @@ impl Registry {
         Ok(Self(providers::Registry::from_json(json)?))
     }
 
-    /// Downloads a registry. Always raises when `STOPDIVIDINGBYFOUR_OFFLINE` is set.
+    /// Downloads the requested registry version or the latest by default.
+    /// A nonempty `STOPDIVIDINGBYFOUR_OFFLINE` value other than `0` blocks downloads.
     #[staticmethod]
     #[pyo3(signature = (*, url=None, version=None, http_client=None))]
     fn fetch(

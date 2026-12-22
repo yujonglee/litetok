@@ -9,7 +9,7 @@ type HttpResult = std::result::Result<String, Box<dyn std::error::Error + Send +
 
 /// Set to a base URL, it replaces [`REGISTRY_URL`] for requests that give none.
 pub const URL_VARIABLE: &str = "STOPDIVIDINGBYFOUR_REGISTRY_URL";
-/// Set to anything but `0`, it stops every download.
+#[doc = include_str!("offline.md")]
 pub const OFFLINE_VARIABLE: &str = "STOPDIVIDINGBYFOUR_OFFLINE";
 
 /// Where `apps/registry` serves the model data of this repository's main branch.
@@ -69,6 +69,7 @@ impl Registry {
     }
 
     /// Downloads the current registry. Short for `Registry::request().fetch()`.
+    #[doc = include_str!("offline.md")]
     #[cfg(feature = "fetch")]
     pub fn fetch() -> Result<Self> {
         Self::request().fetch()
@@ -151,7 +152,8 @@ impl RegistryRequest {
     }
 
     /// The URL of the file, for a client that cannot implement [`HttpClient`], such as an async
-    /// one. Pass the response body to [`read`](Self::read). Fails if [`OFFLINE_VARIABLE`] is set.
+    /// one. Pass the response body to [`read`](Self::read). Fails when [`OFFLINE_VARIABLE`]
+    /// blocks downloads.
     pub fn target(&self) -> Result<String> {
         if std::env::var_os(OFFLINE_VARIABLE).is_some_and(|value| !value.is_empty() && value != "0")
         {
@@ -182,12 +184,14 @@ impl RegistryRequest {
         }
     }
 
-    /// Downloads with `client`, unless [`OFFLINE_VARIABLE`] is set.
+    /// Downloads with `client`, unless [`OFFLINE_VARIABLE`] blocks downloads.
     pub fn fetch_with(&self, client: &impl HttpClient) -> Result<Registry> {
         self.read(&client.get(&self.target()?).map_err(Error::Fetch)?)
     }
 
-    /// Downloads with `ureq`, waiting at most 3 seconds, unless [`OFFLINE_VARIABLE`] is set.
+    /// Downloads the requested registry version or the latest by default, using `ureq`
+    /// with a 3-second timeout.
+    #[doc = include_str!("offline.md")]
     #[cfg(feature = "fetch")]
     pub fn fetch(&self) -> Result<Registry> {
         let config = ureq::Agent::config_builder()

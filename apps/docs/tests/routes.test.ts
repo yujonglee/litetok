@@ -82,6 +82,17 @@ describe('docs Worker routes', () => {
     expect((await fetch(`${preview}/api/ruby.md`)).status).toBe(404);
   });
 
+  it.each(['python', 'typescript'])('keeps %s Registry.fetch in sync with Rust offline mode', async (language) => {
+    const rule = await readFile(join(docsDir, '../../crates/stopdividingbyfour-providers/src/offline.md'), 'utf8');
+    const markdown = await (await fetch(`${preview}/api/${language}.md`)).text();
+    const entry = markdown.split('#### Registry.fetch\n')[1]?.split('\n#')[0];
+    expect(entry).toContain(rule.trim());
+
+    const html = await (await fetch(`${preview}/api/${language}`)).text();
+    const section = html.split('id="Registry.fetch"')[1]?.split('<h4')[0];
+    expect(section?.replace(/<[^>]+>/g, '')).toContain(rule.trim().replaceAll('`', ''));
+  });
+
   it('serves one prerendered API page per language', async () => {
     const page = async (path: string) => {
       const res = await fetch(`${preview}${path}`);
