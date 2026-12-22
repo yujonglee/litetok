@@ -29,14 +29,12 @@ export function CodeCell({
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [editing, setEditing] = useState(false);
   const [pendingFocus, setPendingFocus] = useState(false);
-  const [resetKey, setResetKey] = useState(0);
 
-  const { source, setSource, outputs, revision, reset, control } = useRunnable({ code, output, loadKernel });
+  const { source, setSource, outputs, revision, epoch, reset, control } = useRunnable({ code, output, loadKernel });
   const modified = source !== code;
 
   const handleReset = () => {
     reset();
-    setResetKey((key) => key + 1);
     setCollapsed(defaultCollapsed);
   };
 
@@ -133,7 +131,7 @@ export function CodeCell({
               onBlur={handleEditorBlur}
             >
               <CodeEditor
-                key={resetKey}
+                key={epoch}
                 value={source}
                 onChange={setSource}
                 lang={lang}
@@ -145,7 +143,7 @@ export function CodeCell({
           </Cell.Source>
           {outputs.length > 0 && (
             <Cell.Output>
-              <Outputs key={resetKey} outputs={outputs} revision={revision} registry={registry} />
+              <Outputs outputs={outputs} revision={revision} registry={registry} />
             </Cell.Output>
           )}
         </Cell.Body>
