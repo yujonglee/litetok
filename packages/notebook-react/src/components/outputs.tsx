@@ -2,8 +2,9 @@ import type { Output } from '@stopdividingbyfour/notebook-core';
 import { MotionProvider } from '@stopdividingbyfour/ui/lib/motion';
 import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 import * as m from 'motion/react-m';
-import type { ComponentProps } from 'react';
-import { DisplayRenderer, type AnyDisplayRegistry } from './registry.tsx';
+import { dequal } from 'dequal/lite';
+import { memo, type ComponentProps } from 'react';
+import { DisplayRenderer, type AnyDisplayRegistry, type DisplayRendererProps } from './registry.tsx';
 
 export const outputLineVariants = cva('whitespace-pre-wrap', {
   variants: {
@@ -24,7 +25,18 @@ export type OutputsProps = Omit<ComponentProps<'div'>, 'children'> & {
   registry?: AnyDisplayRegistry;
 };
 
-export function Outputs({ outputs, revision = 0, registry, className, ...props }: OutputsProps) {
+// Keep an equivalent plot mounted across runs. New data starts with fresh legend and scale state.
+const DisplayOutput = memo(
+  function DisplayOutput({ revision, ...props }: DisplayRendererProps & { revision: number }) {
+    return <DisplayRenderer key={revision} {...props} />;
+  },
+  (previous, next) =>
+    previous.registry === next.registry &&
+    (next.display.type === 'line-chart' || next.display.type === 'bar-chart') &&
+    dequal(previous.display, next.display),
+);
+
+export const Outputs = memo(function Outputs({ outputs, revision = 0, registry, className, ...props }: OutputsProps) {
   if (outputs.length === 0) return null;
   return (
     <div
@@ -46,8 +58,8 @@ export function Outputs({ outputs, revision = 0, registry, className, ...props }
       )}
       {outputs.map((output, index) =>
         output.kind === 'display' ? (
-          <div key={`${revision}-${index}`} className="py-2 first:pt-0 last:pb-0">
-            <DisplayRenderer display={output.display} registry={registry} />
+          <div key={index} className="py-2 first:pt-0 last:pb-0">
+            <DisplayOutput display={output.display} registry={registry} revision={revision} />
           </div>
         ) : (
           <div key={index} className={outputLineVariants({ kind: output.kind })}>
@@ -57,4 +69,4 @@ export function Outputs({ outputs, revision = 0, registry, className, ...props }
       )}
     </div>
   );
-}
+});

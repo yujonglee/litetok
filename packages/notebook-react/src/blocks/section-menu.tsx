@@ -122,8 +122,8 @@ function Slot({ id, motion: { contentsRef, dock, open, scroll }, children }: Slo
   const sync = () => {
     // Read directly: `flight` is a frame behind when `dock` changes.
     const target = flightAt(dock.get(), id, scroll.get());
-    const visible = reduced ? open.get() > 0 : target.away < 1 || away.get() < 0.999;
     const docked = reduced ? open.get() === 1 : target.y === 0;
+    const visible = reduced ? docked : target.away < 1 || away.get() < 0.999;
     visibility.set(visible ? 'visible' : 'hidden');
     // A link in flight must not take the wheel from the canvas under it.
     pointerEvents.set(docked ? 'auto' : 'none');
@@ -148,7 +148,7 @@ function Slot({ id, motion: { contentsRef, dock, open, scroll }, children }: Slo
   return (
     <span data-section-slot={id} className="flex shrink-0">
       <m.span
-        className="flex origin-[0.75rem_50%] md:pointer-events-(--slot-events) md:[visibility:var(--slot-visibility)] group-data-docked/dock:[--slot-events:auto]! group-data-docked/dock:[--slot-visibility:visible]!"
+        className="flex origin-[0.75rem_50%] md:[pointer-events:var(--slot-events)] md:[visibility:var(--slot-visibility)] group-data-docked/dock:[--slot-events:auto]! group-data-docked/dock:[--slot-visibility:visible]!"
         style={{ x, y, scale, '--slot-visibility': visibility, '--slot-events': pointerEvents } as MotionStyle}
       >
         {children}
@@ -182,14 +182,14 @@ export function SectionMenu({ sections, className, ref, ...props }: SectionMenuP
       <m.div
         ref={menuRef}
         data-slot="notebook-menu-dock"
-        className="group/dock relative col-span-full row-start-2 min-w-0 data-docked:[--menu-open:1]! md:h-[calc(var(--menu-open)*3rem)]"
+        className="group/dock relative col-span-full row-start-2 min-w-0 data-docked:[--menu-open:1]! md:pointer-events-none md:h-0"
         style={{ '--menu-open': motion.open } as MotionStyle}
       >
         <div
           aria-hidden="true"
           className={cn(
             frameRadius,
-            'absolute inset-x-0 top-2 bottom-0 hidden bg-muted opacity-(--menu-open) md:block',
+            'absolute inset-x-0 top-2 hidden h-10 bg-muted opacity-(--menu-open) ring-8 ring-background md:block',
           )}
         />
         <div data-slot="notebook-menu-row" className="md:absolute md:inset-x-0 md:top-0 md:h-12 md:pt-2">

@@ -4,3 +4,27 @@
 @import "./theme.css";
 
 @source "../";
+
+/* Keep the dimming layer cheap even over a long notebook. */
+[data-slot="dialog-overlay"], [data-slot="drawer-overlay"] {
+  @apply bg-black/20 backdrop-filter-none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="dialog-overlay"], [data-slot="drawer-overlay"], [data-slot="drawer-content"],
+  [data-slot="notebook-share-modal"], [data-slot="notebook-shortcuts-modal"], [data-slot="select-content"] {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Only animate color feedback on the controls being interacted with. */
+[data-slot="notebook-canvas"] {
+  :is(.transition-colors, [data-slot="cell-body"]):not(:hover, :focus-within),
+  [data-slot="cell-body"]:not(:hover, :focus-within)::before {
+    transition-property: none;
+  }
+  .transition-all:not(:hover, :focus-within) {
+    transition-property: opacity, transform, translate, scale, rotate;
+  }
+}

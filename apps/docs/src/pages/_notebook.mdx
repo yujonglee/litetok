@@ -139,7 +139,7 @@ $$
 </ProseCell>
 
 <ContentCell id="how-diagram" body={{ className: 'p-3 sm:p-6' }}>
-  <EstimateDiagram client:visible={{ rootMargin: '200px' }} />
+  <EstimateDiagram />
 </ContentCell>
 
 <ProseCell id="features">
@@ -151,7 +151,7 @@ Characters alone miss how text splits into tokens, so the scan also counts patte
 </ProseCell>
 
 <ContentCell id="features-diagram" body={{ className: 'p-3 sm:p-6' }}>
-  <ScanDiagram client:visible={{ rootMargin: '200px' }} />
+  <ScanDiagram />
 </ContentCell>
 
 <ProseCell id="training">
@@ -163,7 +163,7 @@ The exact tokenizer is only needed offline. Its counts train the weights, and on
 </ProseCell>
 
 <ContentCell id="training-diagram" body={{ className: 'p-3 sm:p-6' }}>
-  <TrainingDiagram client:visible={{ rootMargin: '200px' }} />
+  <TrainingDiagram />
 </ContentCell>
 
 <ProseCell id="training-math">
@@ -204,7 +204,7 @@ where $\sigma_j^{(t)} = \sqrt{\sum_i \alpha_i^{(t)} x_{ij}^2 \big/ \sum_i \alpha
 </ProseCell>
 
 <ContentCell id="accuracy-diagram" body={{ className: 'p-3 sm:p-6' }}>
-  <AccuracyDiagram client:visible={{ rootMargin: '200px' }} tokenizer={bench.tokenizer} domains={accuracyDomains} />
+  <AccuracyDiagram tokenizer={bench.tokenizer} domains={accuracyDomains} />
 </ContentCell>
 
 <DocsExcerpt

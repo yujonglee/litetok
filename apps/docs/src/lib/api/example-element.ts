@@ -46,6 +46,8 @@ async function select(choices: Choices, source?: ApiExample) {
     example.querySelector<HTMLElement>('[role="alert"]')!.hidden = true;
     example.removeAttribute('aria-busy');
   }
+  // Selecting the current variant also cancels a pending switch without replacing the code.
+  if (isVisible(choices, displayed)) return;
   source?.setAttribute('aria-busy', 'true');
   let snippets: Snippets | undefined;
   try {
