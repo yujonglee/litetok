@@ -103,7 +103,13 @@ impl<'a> Trainer<'a> {
             f64::from(self.features[i][j])
         });
         let ys = Array1::from_iter(train.iter().map(|s| s.count as f64));
-        let coeffs = fit::fit(&xs, &ys);
+        let importance = self
+            .corpus
+            .split("train")
+            .iter()
+            .map(|row| importance(&row.domain))
+            .collect();
+        let coeffs = fit::fit_weighted(&xs, &ys, &importance);
         let spec = Spec {
             id: EstimatorId::new(id.as_str()).unwrap(),
             weights: std::array::from_fn(|j| coeffs[j] as f32),
@@ -141,6 +147,16 @@ impl<'a> Trainer<'a> {
             source: &entry.source,
             artifact: TrainedArtifact::Tokenizer { spec, report },
         }))
+    }
+}
+
+/// How many times a training row's error counts. Most groups are Wikipedia in other languages, which
+/// would otherwise outweigh English, code and prompts.
+fn importance(domain: &str) -> f64 {
+    match domain {
+        "prompt" => 10.0,
+        "wiki-en" | "python" | "javascript" | "json" => 3.0,
+        _ => 1.0,
     }
 }
 

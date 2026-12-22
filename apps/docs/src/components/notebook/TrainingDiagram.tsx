@@ -9,7 +9,7 @@ const samples = [
 
 export function TrainingDiagram() {
   return (
-    <Diagram.Root label="Offline, an exact tokenizer counts the tokens in each training text, and a fit finds the 26 weights that best reproduce those counts. Only the 104 bytes of weights ship; the corpus and vocabulary do not.">
+    <Diagram.Root label="Offline, an exact tokenizer counts the tokens in each training text, and a fit finds the 23 weights that best reproduce those counts. Only the 92 bytes of weights ship; the corpus and vocabulary do not.">
       <Diagram.Node id="corpus" tone="dashed" title="corpus" note="prose, code, JSON">
         <Diagram.TextStack>
           {samples.map(({ text, tone }) => (
@@ -38,7 +38,7 @@ export function TrainingDiagram() {
       </Diagram.Node>
 
       <Diagram.Node id="ship" tone="accent" title="what ships" note="no vocabulary">
-        <Diagram.Stat value="104 B" caption="26 f32 weights" />
+        <Diagram.Stat value="92 B" caption="23 f32 weights" />
       </Diagram.Node>
 
       <Diagram.Flow />

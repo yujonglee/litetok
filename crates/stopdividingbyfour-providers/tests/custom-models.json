@@ -4,7 +4,7 @@
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
     "api": "messages",
     "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 30, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 30, "calibrated": false}
   },
   {
     "name": "system",
@@ -18,42 +18,42 @@
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
     "api": "messages",
     "body": {"model": "claude-next", "tools": [{"name": "f", "input_schema": {"type": "object"}}], "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 430, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 430, "calibrated": false}
   },
   {
     "name": "tools, one call at a time",
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
     "api": "messages",
     "body": {"model": "claude-next", "tools": [{"name": "f", "input_schema": {"type": "object"}}], "tool_choice": {"type": "auto", "disable_parallel_tool_use": true}, "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 530, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 530, "calibrated": false}
   },
   {
     "name": "any tool",
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
     "api": "messages",
     "body": {"model": "claude-next", "tools": [{"name": "f", "input_schema": {"type": "object"}}], "tool_choice": {"type": "any"}, "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 490, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 490, "calibrated": false}
   },
   {
     "name": "a named tool",
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
     "api": "messages",
     "body": {"model": "claude-next", "tools": [{"name": "f", "input_schema": {"type": "object"}}], "tool_choice": {"type": "tool", "name": "f"}, "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 500, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 500, "calibrated": false}
   },
   {
     "name": "one tool call",
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
     "api": "messages",
     "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "f", "input": {"0": 1, "1": 1}}]}]},
-    "estimate": {"text": 14, "image": 0, "audio": 0, "overhead": 143, "calibrated": false}
+    "estimate": {"text": 12, "image": 0, "audio": 0, "overhead": 143, "calibrated": false}
   },
   {
     "name": "parallel tool calls",
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
     "api": "messages",
     "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "f", "input": {"0": 1}}, {"type": "tool_use", "id": "t", "name": "f", "input": {"0": 1}}, {"type": "tool_use", "id": "t", "name": "f", "input": {"0": 1}}]}]},
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 474, "calibrated": false}
+    "estimate": {"text": 20, "image": 0, "audio": 0, "overhead": 474, "calibrated": false}
   },
   {
     "name": "names, through chat completions",
@@ -67,84 +67,84 @@
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
     "api": "responses",
     "body": {"model": "claude-next", "input": "Hi"},
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 30, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 30, "calibrated": false}
   },
   {
     "name": "image",
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
     "api": "messages",
     "body": {"model": "claude-next", "messages": [{"role": "user", "content": [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"}}, {"type": "text", "text": "Hi"}]}]},
-    "estimate": {"text": 2, "image": 1, "audio": 0, "overhead": 30, "calibrated": false}
+    "estimate": {"text": 1, "image": 1, "audio": 0, "overhead": 30, "calibrated": false}
   },
   {
     "name": "framing left out comes from the base",
     "models": [{"id": "claude-next", "base": "claude-opus-4-7"}],
     "api": "messages",
     "body": {"model": "claude-next", "tools": [{"name": "f", "input_schema": {"type": "object"}}], "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 686, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 686, "calibrated": false}
   },
   {
     "name": "one tool value replaced",
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"tools": {"present": 310}}}],
     "api": "messages",
     "body": {"model": "claude-next", "tools": [{"name": "f", "input_schema": {"type": "object"}}], "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 318, "calibrated": false}
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 318, "calibrated": false}
   },
   {
     "name": "no framing",
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 0, "reply": 0}}],
     "api": "messages",
     "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 0, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 0, "calibrated": false}
   },
   {
     "name": "largest framing",
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 65535, "reply": 65535}}],
     "api": "messages",
     "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 131070, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 131070, "calibrated": false}
   },
   {
     "name": "a built-in model corrected, base left out",
     "models": [{"id": "claude-mythos-5", "framing": {"reply": 9}}],
     "api": "messages",
     "body": {"model": "claude-mythos-5", "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 11, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 11, "calibrated": false}
   },
   {
     "name": "the trained model corrected is not calibrated",
     "models": [{"id": "claude-sonnet-5-5"}],
     "api": "messages",
     "body": {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
   },
   {
     "name": "the base is always the built-in model",
     "models": [{"id": "claude-sonnet-5-5", "framing": {"reply": 50}}, {"id": "claude-next", "base": "claude-sonnet-5-5"}],
     "api": "messages",
     "body": {"model": "claude-next", "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
   },
   {
     "name": "a built-in OpenAI model replaced",
     "models": [{"id": "gpt-4o", "base": "claude-sonnet-5-5"}],
     "api": "messages",
     "body": {"model": "gpt-4o", "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
   },
   {
     "name": "other built-in models are unchanged",
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
     "api": "messages",
     "body": {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": true}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": true}
   },
   {
     "name": "no custom models",
     "models": [],
     "api": "messages",
     "body": {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": "Hi"}]},
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 8, "calibrated": true}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": true}
   },
   {
     "name": "an unregistered model",

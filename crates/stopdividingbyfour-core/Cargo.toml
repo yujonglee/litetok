@@ -21,6 +21,7 @@ sniff = []
 
 [dependencies]
 stopdividingbyfour-registry.workspace = true
+stopdividingbyfour-text.workspace = true
 
 [target.'cfg(any(target_feature = "neon", target_feature = "sse2", target_feature = "simd128"))'.dependencies]
 fearless_simd.workspace = true

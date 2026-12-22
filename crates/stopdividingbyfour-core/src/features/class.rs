@@ -1,32 +1,42 @@
 //! Character classes and the feature indices they share.
 
-// Feature indices. Character classes come first so a class doubles as its count's index.
+use stopdividingbyfour_text::Script;
+
+// Feature indices. A character class that is a feature doubles as its count's index.
 pub(super) const BIAS: u8 = 0;
 pub(super) const LOWER: u8 = 1;
-pub(super) const UPPER: u8 = 2;
-pub(super) const LATIN_OTHER: u8 = 3;
-pub(super) const SPACES: u8 = 4;
-pub(super) const TABS: u8 = 5;
-pub(super) const NEWLINES: u8 = 6;
-pub(super) const BRACKETS: u8 = 7;
-pub(super) const QUOTES: u8 = 8;
-pub(super) const PUNCT: u8 = 9;
-pub(super) const HAN: u8 = 10;
-pub(super) const HIRAGANA: u8 = 11;
-pub(super) const KATAKANA: u8 = 12;
-pub(super) const HANGUL: u8 = 13;
-pub(super) const CYRILLIC: u8 = 14;
-pub(super) const ARABIC: u8 = 15;
-pub(super) const EMOJI: u8 = 16;
-pub(super) const OTHER_BYTES: u8 = 17;
-pub(super) const WORD_RUNS: usize = 18;
-pub(super) const WORD_TAIL: usize = 19;
-pub(super) const CASE_CHANGES: usize = 20;
-pub(super) const SPACE_RUNS: usize = 21;
-pub(super) const PUNCT_RUNS: usize = 22;
-pub(super) const REPEATS: usize = 23;
-pub(super) const SCRIPT_RUNS: usize = 24;
-pub(super) const DIGIT_GROUPS: u8 = 25;
+pub(super) const NEWLINES: u8 = 2;
+pub(super) const CASE_CHANGES: usize = 3;
+pub(super) const SPACE_RUNS: usize = 4;
+pub(super) const PUNCT_RUNS: usize = 5;
+pub(super) const DIGIT_GROUPS: u8 = 6;
+pub(super) const PAIR_SURPRISE: usize = 7;
+// Scripts, in the order of `Script`.
+pub(super) const LATIN_OTHER: u8 = script_class(Script::Latin);
+pub(super) const HAN: u8 = script_class(Script::Han);
+pub(super) const HIRAGANA: u8 = script_class(Script::Hiragana);
+pub(super) const KATAKANA: u8 = script_class(Script::Katakana);
+pub(super) const HANGUL: u8 = script_class(Script::Hangul);
+pub(super) const CYRILLIC: u8 = script_class(Script::Cyrillic);
+pub(super) const ARABIC: u8 = script_class(Script::Arabic);
+pub(super) const EMOJI: u8 = script_class(Script::Emoji);
+pub(super) const GREEK: u8 = script_class(Script::Greek);
+pub(super) const HEBREW: u8 = script_class(Script::Hebrew);
+pub(super) const DEVANAGARI: u8 = script_class(Script::Devanagari);
+pub(super) const BENGALI: u8 = script_class(Script::Bengali);
+pub(super) const TAMIL: u8 = script_class(Script::Tamil);
+pub(super) const THAI: u8 = script_class(Script::Thai);
+pub(super) const OTHER_BYTES: u8 = script_class(Script::Other);
+// Classes that only shape runs and case changes. Their counts are not features.
+pub(super) const UPPER: u8 = 23;
+pub(super) const SPACES: u8 = 24;
+pub(super) const PUNCT: u8 = 25;
+
+/// Class of a character outside ASCII.
+#[inline(always)]
+pub(super) const fn script_class(script: Script) -> u8 {
+    PAIR_SURPRISE as u8 + 1 + script as u8
+}
 
 /// Each feature's name at its index, as model data spells it. Assigned by index so a renumbered
 /// feature keeps its name; the build rejects model data whose names differ.
@@ -34,14 +44,13 @@ pub const FEATURE_NAMES: [&str; super::FEATURE_COUNT] = {
     let mut names = [""; super::FEATURE_COUNT];
     names[BIAS as usize] = "bias";
     names[LOWER as usize] = "lower";
-    names[UPPER as usize] = "upper";
-    names[LATIN_OTHER as usize] = "latin_other";
-    names[SPACES as usize] = "spaces";
-    names[TABS as usize] = "tabs";
     names[NEWLINES as usize] = "newlines";
-    names[BRACKETS as usize] = "brackets";
-    names[QUOTES as usize] = "quotes";
-    names[PUNCT as usize] = "punct";
+    names[CASE_CHANGES] = "case_changes";
+    names[SPACE_RUNS] = "space_runs";
+    names[PUNCT_RUNS] = "punct_runs";
+    names[DIGIT_GROUPS as usize] = "digit_groups";
+    names[PAIR_SURPRISE] = "pair_surprise";
+    names[LATIN_OTHER as usize] = "latin_other";
     names[HAN as usize] = "han";
     names[HIRAGANA as usize] = "hiragana";
     names[KATAKANA as usize] = "katakana";
@@ -49,15 +58,13 @@ pub const FEATURE_NAMES: [&str; super::FEATURE_COUNT] = {
     names[CYRILLIC as usize] = "cyrillic";
     names[ARABIC as usize] = "arabic";
     names[EMOJI as usize] = "emoji";
+    names[GREEK as usize] = "greek";
+    names[HEBREW as usize] = "hebrew";
+    names[DEVANAGARI as usize] = "devanagari";
+    names[BENGALI as usize] = "bengali";
+    names[TAMIL as usize] = "tamil";
+    names[THAI as usize] = "thai";
     names[OTHER_BYTES as usize] = "other_bytes";
-    names[WORD_RUNS] = "word_runs";
-    names[WORD_TAIL] = "word_tail";
-    names[CASE_CHANGES] = "case_changes";
-    names[SPACE_RUNS] = "space_runs";
-    names[PUNCT_RUNS] = "punct_runs";
-    names[REPEATS] = "repeats";
-    names[SCRIPT_RUNS] = "script_runs";
-    names[DIGIT_GROUPS as usize] = "digit_groups";
     names
 };
 
@@ -71,11 +78,8 @@ pub(super) const ASCII_CLASS: [u8; 128] = {
             b'a'..=b'z' => LOWER,
             b'A'..=b'Z' => UPPER,
             b'0'..=b'9' => DIGIT_GROUPS,
-            b' ' => SPACES,
-            b'\t' => TABS,
+            b' ' | b'\t' => SPACES,
             b'\n' | b'\r' => NEWLINES,
-            b'{' | b'}' | b'[' | b']' | b'(' | b')' => BRACKETS,
-            b'"' | b'\'' => QUOTES,
             _ => PUNCT,
         };
         c += 1;
@@ -83,125 +87,9 @@ pub(super) const ASCII_CLASS: [u8; 128] = {
     t
 };
 
-/// What one character of a class adds to the class's own count.
+/// Whether a class is counted in UTF-8 bytes. Each such script also adds to `OTHER_BYTES`, so
+/// a model trained without a script still counts it like the other unfamiliar ones.
 #[inline(always)]
-pub(super) const fn class_weight(class: u8, size: usize) -> i32 {
-    match class {
-        // Digits are counted in groups, by the run table.
-        DIGIT_GROUPS => 0,
-        // A script without its own class is counted in UTF-8 bytes.
-        OTHER_BYTES => size as i32,
-        _ => 1,
-    }
-}
-
-/// Canonical character class for any Unicode scalar value.
-///
-/// This is the single source of truth for non-ASCII script classification: compile-time lookup
-/// tables (`BMP_CLASS_32`) and fast per-width classifiers derive from it.
-#[inline(always)]
-pub(super) const fn unicode_class(cp: u32) -> u8 {
-    match cp {
-        0..0x80 => ASCII_CLASS[cp as usize],
-        0x0080..=0x02AF | 0x1E00..=0x1EFF => LATIN_OTHER,
-        0x0400..=0x052F | 0x2DE0..=0x2DFF | 0xA640..=0xA69F => CYRILLIC,
-        0x0600..=0x06FF => ARABIC,
-        0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7FF => HANGUL,
-        0x2600..=0x27BF | 0x1F1E6..=0x1F1FF | 0x1F300..=0x1FAFF => EMOJI,
-        0x3040..=0x309F => HIRAGANA,
-        0x30A0..=0x30FF | 0xFF66..=0xFF9F => KATAKANA,
-        0x3400..=0x4DBF
-        | 0x4E00..=0x9FFF
-        | 0xF900..=0xFAFF
-        | 0x20000..=0x2A6DF
-        | 0x2A700..=0x2EBEF => HAN,
-        _ => OTHER_BYTES,
-    }
-}
-
-const BMP_SPLIT: u8 = u8::MAX;
-
-/// Class of every 32-code-point BMP block `(cp >> 5)` for `0x0800..=0xFFFF` when the whole block
-/// shares one class, or [`BMP_SPLIT`] for any block that straddles a class boundary.
-///
-/// Generated at compile time from [`unicode_class`] so table drift is impossible.
-const BMP_CLASS_32: [u8; 2048] = {
-    let mut t = [OTHER_BYTES; 2048];
-    let mut block = 0x0800usize >> 5;
-    while block < 2048 {
-        let base = (block as u32) << 5;
-        let first = unicode_class(base);
-        let mut class = first;
-        let mut offset = 1u32;
-        while offset < 32 {
-            if unicode_class(base + offset) != first {
-                class = BMP_SPLIT;
-                break;
-            }
-            offset += 1;
-        }
-        t[block] = class;
-        block += 1;
-    }
-    t
-};
-
-/// Class of a valid 2-byte UTF-8 scalar value (`0x0080..=0x07FF`).
-#[inline(always)]
-pub(super) const fn feature_class_2byte(cp: u32) -> u8 {
-    unicode_class(cp)
-}
-
-/// Class of a valid 3-byte UTF-8 scalar value (`0x0800..=0xFFFF`).
-#[inline(always)]
-pub(super) fn feature_class_3byte(cp: u32) -> u8 {
-    let c = BMP_CLASS_32[(cp >> 5) as usize & 2047];
-    if c != BMP_SPLIT {
-        return c;
-    }
-    feature_class_bmp_split(cp)
-}
-
-#[cold]
-#[inline(never)]
-fn feature_class_bmp_split(cp: u32) -> u8 {
-    unicode_class(cp)
-}
-
-/// Class of a valid 4-byte UTF-8 scalar value (`0x10000..=0x10FFFF`).
-#[inline(always)]
-pub(super) const fn feature_class_4byte(cp: u32) -> u8 {
-    unicode_class(cp)
-}
-
-#[cfg(test)]
-mod tests {
-    use core::ops::RangeInclusive;
-
-    use rstest::rstest;
-
-    use super::*;
-
-    #[rstest]
-    #[case::two_byte(0x0080..=0x07FF, feature_class_2byte)]
-    #[case::three_byte(0x0800..=0xFFFF, feature_class_3byte)]
-    #[case::four_byte(0x10000..=0x10FFFF, feature_class_4byte)]
-    fn fast_feature_classes_match_canonical(
-        #[case] range: RangeInclusive<u32>,
-        #[case] classify: fn(u32) -> u8,
-    ) {
-        for cp in range {
-            assert_eq!(classify(cp), unicode_class(cp), "cp=0x{cp:X}");
-        }
-    }
-
-    #[rstest]
-    fn bmp_split_blocks_match_expected_boundaries() {
-        let splits: Vec<usize> = BMP_CLASS_32
-            .iter()
-            .enumerate()
-            .filter_map(|(block, &class)| (class == BMP_SPLIT).then_some(block << 5))
-            .collect();
-        assert_eq!(splits, vec![0x3120, 0x3180, 0xFF60]);
-    }
+pub(super) const fn counts_bytes(class: u8) -> bool {
+    class >= GREEK && class <= OTHER_BYTES
 }

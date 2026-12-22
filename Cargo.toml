@@ -18,6 +18,7 @@ stopdividingbyfour-napi = { path = "crates/stopdividingbyfour-napi", version = "
 stopdividingbyfour-providers = { path = "crates/stopdividingbyfour-providers", version = "=0.0.1", default-features = false }
 stopdividingbyfour-runtime = { path = "crates/stopdividingbyfour-runtime", version = "=0.0.1", default-features = false }
 stopdividingbyfour-core = { path = "crates/stopdividingbyfour-core", version = "=0.0.1", default-features = false }
+stopdividingbyfour-text = { path = "crates/stopdividingbyfour-text", version = "=0.0.1" }
 stopdividingbyfour-dataset = { path = "crates/stopdividingbyfour-dataset" }
 stopdividingbyfour-tokenizers = { path = "crates/stopdividingbyfour-tokenizers" }
 stopdividingbyfour-registry = { path = "crates/stopdividingbyfour-registry", version = "=0.0.1", default-features = false }

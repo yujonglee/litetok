@@ -1,0 +1,16 @@
+[package]
+name = "stopdividingbyfour-text"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Internal text scanning helpers: UTF-8 decoding, script detection, letter-pair scores and run patterns. Depend on `stopdividingbyfour` instead."
+
+[package.metadata.nx]
+scope = "scope:core"
+type = "type:core"
+runtime = "runtime:nostd"
+
+[dev-dependencies]
+rstest.workspace = true

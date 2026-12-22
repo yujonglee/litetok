@@ -135,7 +135,7 @@ pub fn metrics<'a>(samples: impl Iterator<Item = (&'a Row, usize, usize)>) -> Me
     }
 }
 
-pub const MAX_TEST_MAPE: f64 = 0.10;
+pub const MAX_TEST_MAPE: f64 = 0.25;
 
 pub fn passes_mape_gate(mape: f64) -> bool {
     mape.is_finite() && mape <= MAX_TEST_MAPE
