@@ -20,6 +20,12 @@ declare module '*.mdx?fences' {
   export default fences;
 }
 
+declare module '*.mdx?sections' {
+  import type { NotebookSection } from '@stopdividingbyfour/notebook-react/notebook';
+  const sections: readonly NotebookSection[];
+  export default sections;
+}
+
 declare module '*.ts?samples' {
   const samples: readonly import('./lib/corpus-samples').CorpusSample[];
   export default samples;

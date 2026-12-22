@@ -1,6 +1,6 @@
 ---
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
-import { ArrowUpRight, Code, List, Star } from 'lucide-react';
+import { ArrowUpRight, List, Star } from 'lucide-react';
 import { spring } from 'motion';
 import { siGithub, siPython, siRust, siTypescript } from 'simple-icons';
 import Logo from '../assets/logo.svg';
@@ -33,14 +33,12 @@ const links = [
 ];
 const isCurrent = (href: string) => (href === path ? 'page' : undefined);
 const panel =
-  'contents max-sm:relative max-sm:flex max-sm:min-w-0 max-sm:shrink-0 max-sm:grow-0 max-sm:basis-8 max-sm:overflow-clip max-sm:rounded-2xl max-sm:bg-muted max-sm:transition-[flex-grow] max-sm:[transition-duration:inherit] max-sm:[transition-timing-function:inherit] motion-reduce:transition-none';
+  'contents max-sm:relative max-sm:flex max-sm:min-w-0 max-sm:shrink-0 max-sm:grow-0 max-sm:overflow-clip max-sm:rounded-2xl max-sm:bg-muted max-sm:transition-[flex-grow] max-sm:[transition-duration:inherit] max-sm:[transition-timing-function:inherit] motion-reduce:transition-none';
 // The contents keep their open width, so the pill uncovers them instead of squeezing them.
-const contents = [
-  'contents max-sm:block max-sm:shrink-0 max-sm:transition-opacity max-sm:duration-200 motion-reduce:transition-none',
-  sectionMenu ? 'max-sm:w-[calc(100cqw-2.5rem)]' : 'max-sm:w-full',
-];
+const contents =
+  'contents max-sm:block max-sm:shrink-0 max-sm:transition-opacity max-sm:duration-200 motion-reduce:transition-none';
 const toggle =
-  'absolute inset-0 z-10 flex cursor-pointer items-center justify-center text-muted-foreground transition-opacity duration-200 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:hidden';
+  'absolute inset-0 z-10 flex cursor-pointer items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-opacity duration-200 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:hidden';
 // Fades out before it hides. Showing is immediate, so the focus can move in.
 const hidden = {
   sections: 'max-sm:group-data-[open=sections]/menus:invisible max-sm:group-data-[open=sections]/menus:opacity-0 motion-safe:max-sm:group-data-[open=sections]/menus:transition-[opacity,visibility]',
@@ -64,38 +62,38 @@ const hidden = {
       <slot name="badge" />
     </Notebook.Title>
     <header-menus
-      data-open={sectionMenu ? 'sections' : 'links'}
-      class="group/menus contents max-sm:col-span-full max-sm:row-start-2 max-sm:flex max-sm:gap-2 max-sm:[container-type:inline-size]"
+      data-open={isHome && sectionMenu ? 'sections' : 'links'}
+      class="group/menus contents max-sm:col-span-full max-sm:row-start-2 max-sm:flex max-sm:gap-2 max-sm:[container-type:inline-size] [--toc:4.5rem] [--sdk:3rem]"
       style={`transition: none ${spring(0.35, 0)}`}
     >
       {sectionMenu && (
-        <div class:list={[panel, 'max-sm:group-data-[open=sections]/menus:grow']}>
+        <div class:list={[panel, 'max-sm:basis-(--toc) max-sm:group-data-[open=sections]/menus:grow']}>
           <button
             type="button"
             data-opens="sections"
-            aria-label="Show notebook sections"
+            aria-label="Show notebook TOC"
             class:list={[toggle, hidden.sections]}
           >
-            <List aria-hidden="true" className="size-4" />
+            <List aria-hidden="true" className="size-4" /> TOC
           </button>
-          <div class:list={[contents, hidden.links]}><slot name="toolbar" /></div>
+          <div class:list={[contents, hidden.links, 'max-sm:w-[calc(100cqw-var(--sdk)-0.5rem)]']}><slot name="toolbar" /></div>
         </div>
       )}
-      <div class:list={[panel, 'max-sm:group-data-[open=links]/menus:grow max-sm:justify-end sm:hidden']}>
+      <div class:list={[panel, 'max-sm:basis-(--sdk) max-sm:group-data-[open=links]/menus:grow max-sm:justify-end sm:hidden']}>
         <button
           type="button"
           data-opens="links"
-          aria-label="Show API links"
+          aria-label="Show SDK links"
           class:list={[toggle, hidden.links]}
         >
-          <Code aria-hidden="true" className="size-4" />
+          SDK
         </button>
-        <div class:list={[contents, hidden.sections]}>
-          <Notebook.Menu aria-label="API and source" className="justify-around">
+        <div class:list={[contents, hidden.sections, sectionMenu ? 'max-sm:w-[calc(100cqw-var(--toc)-0.5rem)]' : 'max-sm:w-full']}>
+          <Notebook.Menu aria-label="API and source" className="justify-around [&_a]:px-1">
             {links.map(({ name, href, external }) => (
               <a href={href} aria-current={isCurrent(href)} class="inline-flex items-center gap-0.5 aria-[current=page]:text-primary">
                 {name}
-                {external && <ArrowUpRight aria-hidden="true" className="size-3 opacity-60" />}
+                {external && <ArrowUpRight aria-hidden="true" className="size-3 opacity-60 max-[360px]:hidden" />}
               </a>
             ))}
           </Notebook.Menu>
