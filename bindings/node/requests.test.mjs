@@ -46,12 +46,15 @@ for (const [target, api] of Object.entries({ wasm, native })) {
     assert.equal(total, api.estimateSingleUser(model, 'Hello, Claude'))
   })
 
-  test(`${target}: Claude models that share a tokenizer share the estimate, uncalibrated`, () => {
+  test(`${target}: Claude models that share a tokenizer share the text estimate, uncalibrated`, () => {
     const estimate = (model) => api.estimateMessages({ model, messages: [{ role: 'user', content: 'Hello, Claude' }] })
     const trained = 'claude-sonnet-5-5'
     assert.ok(api.requestModels().includes('claude-opus-5-5'))
     for (const model of api.requestModels()) {
-      assert.deepEqual(estimate(model), { ...estimate(trained), calibrated: model === trained }, model)
+      const { total, text, calibrated } = estimate(model)
+      assert.equal(text, estimate(trained).text, model)
+      assert.equal(total, api.estimateSingleUser(model, 'Hello, Claude'), model)
+      assert.equal(calibrated, model === trained, model)
     }
   })
 }

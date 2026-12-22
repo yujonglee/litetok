@@ -15,7 +15,7 @@ impl EstimateCounter {
             return Some(Self::Tokenizer(tokenizer));
         }
         let model = Model::from_id(model?).ok()?;
-        model.single_user()?;
+        model.request_model()?;
         Some(Self::Request(model))
     }
 
@@ -24,9 +24,11 @@ impl EstimateCounter {
         match self {
             Self::Tokenizer(tokenizer) => Ok(tokenizer.count_estimate(Flattened(input))),
             Self::Request(model) if is_loose_texts(input) => {
-                let estimator = model.single_user().ok_or(ApiError::Internal)?;
+                let model = model.request_model().ok_or(ApiError::Internal)?;
                 let mut tokens = 0;
-                Flattened(input).texts(&mut |text| tokens += estimator.estimate(text).unwrap_or(0));
+                Flattened(input).texts(&mut |text| {
+                    tokens += model.try_estimate_bytes(text.as_bytes()).unwrap_or(0)
+                });
                 Ok(tokens)
             }
             Self::Request(model) => model

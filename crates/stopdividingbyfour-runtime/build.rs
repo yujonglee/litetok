@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use stopdividingbyfour_core::FEATURE_NAMES;
 use stopdividingbyfour_registry::{
-    AudioCatalog, AudioFormula, ImageCatalog, ImageFormula, ModelCatalog, ModelResolver,
+    AudioCatalog, AudioFormula, Framing, ImageCatalog, ImageFormula, ModelCatalog, ModelResolver,
     PatchLimits, Registry, Source,
 };
 use toml::{Table, Value};
@@ -193,12 +193,34 @@ fn generate(target: &Path, options: &Options) {
                 models.insert(model, i);
             }
         }
+        // Models share one static per distinct framing.
+        let mut framings: Vec<Framing> = Vec::new();
+        let mut framing = |model: &str| {
+            let framing = catalog.framing(model).unwrap_or(Framing::NONE);
+            let i = framings.iter().position(|f| *f == framing);
+            i.unwrap_or_else(|| {
+                framings.push(framing);
+                framings.len() - 1
+            })
+        };
         let models: Vec<String> = models
             .iter()
             .map(|(model, i)| {
-                format!("crate::RequestModel {{ id: crate::ModelId::new({model:?}).unwrap(), estimator: &REQUESTS[{i}] }}")
+                format!(
+                    "crate::RequestModel {{ id: crate::ModelId::new({model:?}).unwrap(), estimator: &REQUESTS[{i}], framing: &FRAMINGS[{}], trained_framing: &FRAMINGS[{}] }}",
+                    framing(model),
+                    framing(requests[*i].1),
+                )
             })
             .collect();
+        let framings: Vec<String> = framings.into_iter().map(format_framing).collect();
+        writeln!(
+            out,
+            "static FRAMINGS: [crate::Framing; {}] = [{}];",
+            framings.len(),
+            framings.join(", ")
+        )
+        .unwrap();
         writeln!(
             out,
             "pub static REQUEST_MODELS: [crate::RequestModel; {}] = [{}];",
@@ -385,6 +407,13 @@ fn format_image_formula(formula: ImageFormula) -> String {
             "crate::ImageFormula::Fixed {{ tokens: {tokens}, low_tokens: {low_tokens} }}"
         ),
     }
+}
+
+fn format_framing(framing: Framing) -> String {
+    // `Debug` prints the struct literals, without their paths.
+    format!("{framing:?}")
+        .replace("ToolFraming {", "crate::ToolFraming {")
+        .replacen("Framing {", "crate::Framing {", 1)
 }
 
 fn format_patch_limits(limits: PatchLimits) -> String {

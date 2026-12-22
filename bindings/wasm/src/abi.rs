@@ -1,8 +1,9 @@
 use stopdividingbyfour_runtime::{
     binding::{self, messages},
     request_models as models, sniff_step, Audio, AudioCounter, BundledCatalog, EstimateError,
-    Image, ImageCounter, ImageDetail, ImageFormat, JointEstimate, ModelId, ModelResolver,
-    PrefixEstimate, SniffError, SniffStep, Text, TextTokenizer, SNIFF_WINDOW,
+    FramedItems, Image, ImageCounter, ImageDetail, ImageFormat, Item, JointEstimate, ModelId,
+    ModelResolver, PrefixEstimate, RequestModel, SniffError, SniffStep, Text, TextTokenizer,
+    ToolChoice, SNIFF_WINDOW,
 };
 
 macro_rules! statuses {
@@ -365,20 +366,23 @@ pub unsafe extern "C" fn estimate_single_user(model: usize, ptr: *const u8, len:
     if len > i32::MAX as usize {
         return Status::TooLong as i32;
     }
-    match models()[model]
-        .estimator
-        .try_estimate_bytes(bytes(ptr, len))
-    {
+    match models()[model].try_estimate_bytes(bytes(ptr, len)) {
         Ok(tokens) => tokens as i32,
         Err(EstimateError::TextTooLong) => Status::TooLong as i32,
         Err(EstimateError::EmptyMessage) => Status::Empty as i32,
     }
 }
 
-/// The request [`joint_add`] adds to. Safe without a lock for the same reason as [`SNIFF_RESULT`].
-static mut JOINT: Option<JointEstimate<'static>> = None;
+struct Joint {
+    model: &'static RequestModel,
+    texts: JointEstimate<'static>,
+    items: FramedItems,
+}
 
-fn joint() -> &'static mut JointEstimate<'static> {
+/// The request [`joint_add`] adds to. Safe without a lock for the same reason as [`SNIFF_RESULT`].
+static mut JOINT: Option<Joint> = None;
+
+fn joint() -> &'static mut Joint {
     let joint = &raw mut JOINT;
     // SAFETY: one thread, and no caller keeps the reference past its return.
     unsafe { (*joint).as_mut().unwrap() }
@@ -387,9 +391,35 @@ fn joint() -> &'static mut JointEstimate<'static> {
 /// Starts a request whose texts the request model at `model` scores together.
 #[no_mangle]
 pub extern "C" fn joint_new(model: usize) {
+    let model = &models()[model];
     let joint = &raw mut JOINT;
     // SAFETY: as in `joint`.
-    unsafe { *joint = Some(models()[model].estimator.joint()) };
+    unsafe {
+        *joint = Some(Joint {
+            model,
+            texts: model.estimator.joint(),
+            items: FramedItems::default(),
+        });
+    }
+}
+
+/// Records an item that adds framing: the system prompt, a message, a tool, a tool call, or a
+/// serial, any or named tool choice, numbered from 0. `n` is whether a message has a name, or how
+/// many inputs a call has.
+#[no_mangle]
+pub extern "C" fn joint_item(kind: usize, n: usize) {
+    joint().items.see(match kind {
+        0 => Item::System,
+        1 => Item::Message {
+            role: "",
+            name: (n > 0).then_some(""),
+        },
+        2 => Item::Tool(""),
+        3 => Item::ToolCall { inputs: n },
+        4 => Item::ToolChoice(ToolChoice::Serial),
+        5 => Item::ToolChoice(ToolChoice::Any),
+        _ => Item::ToolChoice(ToolChoice::Tool),
+    });
 }
 
 /// Adds one text to the request. Returns 0, or [`Status::TooLong`] with the request unchanged.
@@ -399,22 +429,25 @@ pub extern "C" fn joint_new(model: usize) {
 /// See [`bytes`].
 #[no_mangle]
 pub unsafe extern "C" fn joint_add(ptr: *const u8, len: usize) -> i32 {
-    match joint().try_add_bytes(bytes(ptr, len)) {
+    match joint().texts.try_add_bytes(bytes(ptr, len)) {
         Ok(()) => 0,
         Err(_) => Status::TooLong as i32,
     }
 }
 
-/// Estimated input tokens of the request, framing included.
+/// Estimated tokens of the request's texts.
 #[no_mangle]
-pub extern "C" fn joint_total() -> i32 {
-    binding::js_count(joint().total())
+pub extern "C" fn joint_text() -> i32 {
+    let texts = &joint().texts;
+    binding::js_count(texts.total().saturating_sub(texts.framing()))
 }
 
-/// The part of [`joint_total`] that is framing.
+/// Tokens the model adds around the texts.
 #[no_mangle]
-pub extern "C" fn joint_framing() -> i32 {
-    binding::js_count(joint().framing())
+pub extern "C" fn joint_overhead() -> i32 {
+    let joint = joint();
+    let trained = joint.texts.framing().min(joint.texts.total());
+    binding::js_count(joint.model.reframe(trained, &joint.items))
 }
 
 /// How many bytes a prefix checkpoint takes.

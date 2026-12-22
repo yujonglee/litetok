@@ -4,7 +4,7 @@ use rstest::rstest;
 use stopdividingbyfour_registry::ModelCatalog;
 use stopdividingbyfour_runtime::{
     request_estimator, request_model, request_models, ContentPart, Error, Framing, ImageInput,
-    Item, Message, Messages, Modality, Model, Request,
+    Item, Message, Messages, Modality, Model, Request, ToolChoice,
 };
 
 const CLAUDE: &str = "claude-sonnet-5-5";
@@ -70,8 +70,59 @@ fn the_tokenizer_family_shares_one_estimator() {
             .unwrap()
             .estimate_request(items)
             .unwrap();
-        assert_eq!(estimate.tokens, measured.tokens, "{model}");
+        assert_eq!(estimate.tokens.text, measured.tokens.text, "{model}");
         assert_eq!(estimate.calibrated, model == CLAUDE, "{model}");
+    }
+}
+
+#[rstest]
+#[case::sonnet_5_5("claude-sonnet-5-5", 8, 10, 286, 286)]
+#[case::opus_5("claude-opus-5", 6, 8, 286, 286)]
+#[case::sonnet_5("claude-sonnet-5", 6, 8, 354, 354)]
+#[case::opus_4_7("claude-opus-4-7", 11, 16, 675, 404)]
+fn each_model_adds_its_own_framing(
+    #[case] model: &str,
+    #[case] one_message: usize,
+    #[case] two_messages: usize,
+    #[case] tools: usize,
+    #[case] serial_tools: usize,
+) {
+    let model = Model::from_id(model).unwrap();
+    let overhead = |items: &[Item<'_>]| {
+        let estimate = model.estimate_request(Items(items)).unwrap();
+        estimate.tokens.overhead
+    };
+    let serial = Item::ToolChoice(ToolChoice::Serial);
+    assert_eq!(overhead(&[USER, text("Hi")]), one_message);
+    assert_eq!(overhead(&[USER, text("Hi"), USER]), two_messages);
+    assert_eq!(overhead(&[Item::System, USER, text("Hi")]), one_message + 1);
+    assert_eq!(
+        overhead(&[Item::Tool("{}"), Item::Tool("{}"), USER]),
+        one_message + tools
+    );
+    assert_eq!(
+        overhead(&[Item::Tool("{}"), serial, USER]),
+        one_message + serial_tools
+    );
+    assert_eq!(overhead(&[serial, USER]), one_message);
+}
+
+#[rstest]
+#[case::one(&[2], 24 + 2 * 15)]
+#[case::several(&[0, 1, 3], 7 + 3 * 42 + 4 * 15)]
+fn tool_calls_in_one_message_share_a_turn(#[case] calls: &[usize], #[case] expected: usize) {
+    let model = Model::from_id(CLAUDE).unwrap();
+    let mut items = vec![USER];
+    let plain = model.estimate_request(Items(&items)).unwrap();
+    items.extend(calls.iter().map(|&inputs| Item::ToolCall { inputs }));
+    let estimate = model.estimate_request(Items(&items)).unwrap();
+    assert_eq!(estimate.total(), plain.total() + expected);
+}
+
+#[rstest]
+fn every_request_model_has_measured_or_assumed_framing() {
+    for model in request_models() {
+        assert_ne!(*model.framing, Framing::NONE, "{}", model.id.as_str());
     }
 }
 

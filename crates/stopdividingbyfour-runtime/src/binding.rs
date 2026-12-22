@@ -15,7 +15,7 @@ use stopdividingbyfour_core::{
 use stopdividingbyfour_core::{AudioInput, ImageDetail, ImageInput};
 
 #[cfg(feature = "estimate")]
-use crate::{request_estimator, EstimateError, PrefixEstimate, SingleUserEstimator};
+use crate::{request_model, EstimateError, PrefixEstimate, RequestModel};
 use crate::{AudioCounter, ImageCounter, TextTokenizer};
 
 /// A result that fails with a binding [`Error`].
@@ -268,23 +268,19 @@ pub fn append(prefix: &mut PrefixEstimate, suffix: impl AsRef<[u8]>) -> Result<(
     Ok(prefix.try_append_bytes(suffix.as_ref())?)
 }
 
-/// Estimated input tokens of one nonempty user message for a resolved single-user estimator.
+/// Estimated input tokens of one nonempty user message for a resolved provider model.
 #[cfg(feature = "estimate")]
 #[inline]
-pub fn estimate_single_user_with(
-    estimator: &SingleUserEstimator<'_>,
-    text: impl AsRef<[u8]>,
-) -> Result<usize> {
-    Ok(estimator.try_estimate_bytes(text.as_ref())?)
+pub fn estimate_single_user_with(model: &RequestModel, text: impl AsRef<[u8]>) -> Result<usize> {
+    Ok(model.try_estimate_bytes(text.as_ref())?)
 }
 
 /// Estimated input tokens of one nonempty user message for a calibrated provider model.
 #[cfg(feature = "estimate")]
 #[inline]
 pub fn estimate_single_user(model: &str, text: impl AsRef<[u8]>) -> Result<usize> {
-    let estimator =
-        request_estimator(model).ok_or_else(|| Error::UnknownModel(String::from(model)))?;
-    estimate_single_user_with(estimator, text)
+    let model = request_model(model).ok_or_else(|| Error::UnknownModel(String::from(model)))?;
+    estimate_single_user_with(model, text)
 }
 
 /// Provider model IDs with single-user-message estimates.

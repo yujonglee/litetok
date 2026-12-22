@@ -122,7 +122,7 @@ pub unsafe extern "C" fn stopdividingbyfour_estimate_single_user(
         Ok(b) => b,
         Err(status) => return status,
     };
-    match binding::estimate_single_user_with(model.estimator, bytes) {
+    match binding::estimate_single_user_with(model, bytes) {
         Ok(tokens) => {
             *out_tokens = tokens;
             StopDividingByFourStatus::Ok

@@ -49,7 +49,7 @@
       "system": "Be brief.",
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 5, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+    "estimate": {"text": 5, "image": 0, "audio": 0, "overhead": 9, "calibrated": false}
   },
   {
     "api": "messages",
@@ -59,7 +59,132 @@
       "tools": [{"name": "f", "input_schema": {"type": "object"}}],
       "messages": [{"role": "user", "content": "Hi"}]
     },
-    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 294, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "system, two messages, claude-opus-4-7",
+    "body": {
+      "model": "claude-opus-4-7",
+      "system": "Be brief.",
+      "messages": [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}]
+    },
+    "estimate": {"text": 7, "image": 0, "audio": 0, "overhead": 17, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "system, two messages, claude-sonnet-5",
+    "body": {
+      "model": "claude-sonnet-5",
+      "system": "Be brief.",
+      "messages": [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}]
+    },
+    "estimate": {"text": 7, "image": 0, "audio": 0, "overhead": 9, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "tool choice: any",
+    "body": {
+      "model": "claude-opus-4-7",
+      "tools": [{"name": "f", "input_schema": {"type": "object"}}],
+      "tool_choice": {"type": "any"},
+      "messages": [{"role": "user", "content": "Hi"}]
+    },
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 815, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "tool choice: one tool",
+    "body": {
+      "model": "claude-opus-4-7",
+      "tools": [{"name": "f", "input_schema": {"type": "object"}}],
+      "tool_choice": {"type": "tool", "name": "f"},
+      "messages": [{"role": "user", "content": "Hi"}]
+    },
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 817, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "tool choice: none",
+    "body": {
+      "model": "claude-opus-4-7",
+      "tools": [{"name": "f", "input_schema": {"type": "object"}}],
+      "tool_choice": {"type": "none"},
+      "messages": [{"role": "user", "content": "Hi"}]
+    },
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 686, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "tool choice: auto, serial",
+    "body": {
+      "model": "claude-opus-4-7",
+      "tools": [{"name": "f", "input_schema": {"type": "object"}}],
+      "tool_choice": {"type": "auto", "disable_parallel_tool_use": true},
+      "messages": [{"role": "user", "content": "Hi"}]
+    },
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 415, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "tool choice: any, serial",
+    "body": {
+      "model": "claude-opus-4-7",
+      "tools": [{"name": "f", "input_schema": {"type": "object"}}],
+      "tool_choice": {"type": "any", "disable_parallel_tool_use": true},
+      "messages": [{"role": "user", "content": "Hi"}]
+    },
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 815, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "tool choice: not an object",
+    "body": {
+      "model": "claude-opus-4-7",
+      "tools": [{"name": "f", "input_schema": {"type": "object"}}],
+      "tool_choice": "any",
+      "messages": [{"role": "user", "content": "Hi"}]
+    },
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 686, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "tool choice without tools",
+    "body": {
+      "model": "claude-opus-4-7",
+      "tool_choice": {"type": "any"},
+      "messages": [{"role": "user", "content": "Hi"}]
+    },
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 11, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "no tools in the list",
+    "body": {
+      "model": "claude-opus-4-7",
+      "tools": [],
+      "messages": [{"role": "user", "content": "Hi"}]
+    },
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 11, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "one call per message, then several",
+    "body": {
+      "model": "claude-opus-4-7",
+      "tools": [{"name": "f", "input_schema": {"type": "object"}}],
+      "messages": [
+        {"role": "assistant", "content": [{"type": "tool_use", "name": "f", "input": {"a": 1, "b": {"c": 2, "d": 3}}}]},
+        {"role": "user", "content": [{"type": "tool_result", "content": "x"}]},
+        {"role": "assistant", "content": [
+          {"type": "tool_use", "name": "f", "input": {}},
+          {"type": "text", "text": "and"},
+          {"type": "tool_use", "name": "f", "input": [1, 2]},
+          {"type": "tool_use", "name": "f", "input": {"a": 1}}
+        ]}
+      ]
+    },
+    "estimate": {"text": 56, "image": 0, "audio": 0, "overhead": 934, "calibrated": false}
   },
   {
     "api": "messages",
@@ -154,7 +279,7 @@
         }
       ]
     },
-    "estimate": {"text": 90, "image": 2, "audio": 0, "overhead": 14, "calibrated": false}
+    "estimate": {"text": 90, "image": 2, "audio": 0, "overhead": 353, "calibrated": false}
   },
   {
     "api": "messages",
@@ -166,7 +291,7 @@
         {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t"}]}
       ]
     },
-    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 11, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 34, "calibrated": false}
   },
   {
     "api": "messages",
@@ -925,7 +1050,7 @@
       "model": "claude-sonnet-5-5",
       "messages": [{"role": "assistant", "content": [{"type": "tool_use", "name": "f", "input": {"n": [0.000001, 0.0000015, 1e-7, 1e16, 123456789012345680000, 1e20, 1e21, 1.0, -0.0]}}]}]
     },
-    "estimate": {"text": 43, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+    "estimate": {"text": 43, "image": 0, "audio": 0, "overhead": 47, "calibrated": false}
   },
   {
     "api": "responses",

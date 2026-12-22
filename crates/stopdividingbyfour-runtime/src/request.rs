@@ -1,7 +1,9 @@
-use stopdividingbyfour_core::SingleUserEstimator;
-use stopdividingbyfour_registry::ModelId;
+use stopdividingbyfour_core::{EstimateError, SingleUserEstimator};
+use stopdividingbyfour_registry::{Framing, ModelId};
 
-use crate::{model, ContentPart, Flattened, Item, Model, Request, Result, TokenBreakdown};
+use crate::{
+    model, ContentPart, Flattened, FramedItems, Item, Model, Request, Result, TokenBreakdown,
+};
 
 /// A provider model and the single-user-message estimator that covers it.
 #[derive(Debug)]
@@ -11,6 +13,10 @@ pub struct RequestModel {
     /// Trained on the counts of [`SingleUserEstimator::id`], which may be another model that uses
     /// the same tokenizer.
     pub estimator: &'static SingleUserEstimator<'static>,
+    /// The fixed tokens this model adds around a request.
+    pub framing: &'static Framing,
+    /// The framing of the model the estimator was trained on. The estimator's totals include it.
+    pub trained_framing: &'static Framing,
 }
 
 impl RequestModel {
@@ -18,6 +24,25 @@ impl RequestModel {
     #[inline]
     pub fn is_measured(&self) -> bool {
         self.id == self.estimator.id
+    }
+
+    /// Estimated input tokens of one nonempty user message, as UTF-8 bytes. Invalid sequences are
+    /// counted byte by byte.
+    pub fn try_estimate_bytes(&self, text: &[u8]) -> Result<usize, EstimateError> {
+        let tokens = self.estimator.try_estimate_bytes(text)?;
+        Ok(self.reframe(tokens, &FramedItems::default()))
+    }
+
+    /// Replaces the framing of one message of the model the estimator was trained on, which
+    /// `tokens` includes, with this model's framing of `items`. At least one token remains, since
+    /// the estimator can score unusual text below its own framing.
+    pub fn reframe(&self, tokens: usize, items: &FramedItems) -> usize {
+        let mut items = *items;
+        items.messages = items.messages.max(1);
+        let trained = self.trained_framing.per_message + self.trained_framing.reply;
+        (tokens + items.overhead(self.framing))
+            .saturating_sub(trained)
+            .max(1)
     }
 }
 
@@ -72,16 +97,15 @@ impl Model {
     /// Estimates the input tokens of a whole request.
     ///
     /// A model with a [`single_user`](Self::single_user) estimator scores all the texts together,
-    /// since that estimator already includes the framing of one message; each further message adds
-    /// [`Framing::per_message`](crate::Framing::per_message). Any other model counts each text with
-    /// its tokenizer and adds [`Request::framing`].
+    /// and adds the model's own [`RequestModel::framing`]. Any other model counts each text with its
+    /// tokenizer and adds [`Request::framing`].
     ///
     /// # Panics
     ///
     /// If the texts are longer than `i32::MAX` bytes.
     pub fn estimate_request(&self, request: impl Request) -> Result<RequestEstimate> {
-        match self.single_user() {
-            Some(estimator) => self.estimate_joint(estimator, request),
+        match self.request_model() {
+            Some(model) => self.estimate_joint(model, request),
             None => Ok(RequestEstimate {
                 tokens: self.count_estimate(Flattened(request))?,
                 calibrated: false,
@@ -91,10 +115,10 @@ impl Model {
 
     fn estimate_joint(
         &self,
-        estimator: &SingleUserEstimator<'_>,
+        model: &RequestModel,
         request: impl Request,
     ) -> Result<RequestEstimate> {
-        let mut joint = estimator.joint();
+        let mut joint = model.estimator.joint();
         let mut shape = Shape::default();
         request.visit(&mut |item| {
             shape.see(item);
@@ -114,13 +138,13 @@ impl Model {
         let base = joint.framing().min(total);
         let mut tokens = TokenBreakdown {
             text: total - base,
-            overhead: base + request.framing().per_message * shape.messages.saturating_sub(1),
+            overhead: model.reframe(base, &shape.framed),
             ..TokenBreakdown::default()
         };
         self.add_media(&Flattened(request), &mut tokens)?;
         Ok(RequestEstimate {
             tokens,
-            calibrated: estimator.id.as_str() == self.id() && shape.is_single_user_text(),
+            calibrated: model.is_measured() && shape.is_single_user_text(),
         })
     }
 }
@@ -128,28 +152,25 @@ impl Model {
 /// What a request contains, to compare with what an estimator was trained on.
 #[derive(Default)]
 struct Shape {
-    messages: usize,
+    framed: FramedItems,
     texts: usize,
     other: bool,
 }
 
 impl Shape {
     fn see(&mut self, item: Item<'_>) {
+        self.framed.see(item);
         match item {
             Item::Message {
                 role: "user",
                 name: None,
-            } => self.messages += 1,
-            Item::Message { .. } => {
-                self.messages += 1;
-                self.other = true;
-            }
+            } => {}
             Item::Part(ContentPart::Text(text)) if !text.is_empty() => self.texts += 1,
             _ => self.other = true,
         }
     }
 
     fn is_single_user_text(&self) -> bool {
-        self.messages == 1 && self.texts == 1 && !self.other
+        self.framed.messages == 1 && self.texts == 1 && !self.other
     }
 }

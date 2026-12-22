@@ -147,7 +147,8 @@ def test_provider_bodies():
     assert "claude-opus-5-5" in stopdividingbyfour.request_models()
     for model in stopdividingbyfour.request_models():
         sibling = stopdividingbyfour.estimate_messages({**messages, "model": model})
-        assert sibling.total == estimate.total
+        assert sibling.text == estimate.text
+        assert sibling.total == stopdividingbyfour.estimate_single_user(model, "Hello, Claude")
         assert sibling.calibrated == (model == claude)
 
     chat = {"model": "gpt-4o", "messages": [{"role": "user", "content": "안녕 🐾"}]}

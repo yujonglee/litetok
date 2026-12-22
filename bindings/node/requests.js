@@ -114,6 +114,13 @@ class ProviderRequest {
     }
   }
 
+  // Kinds of `FRAMED` in glue.js.
+  toolChoice(choice) {
+    const serial = choice?.type === 'auto' && choice.disable_parallel_tool_use === true
+    const kind = serial ? 'serial' : { __proto__: null, any: 'any', tool: 'named' }[choice?.type]
+    if (kind !== undefined) this.push({ kind })
+  }
+
   imageBase64(data, detail, path) {
     const binary = decodeBase64(data)
     if (binary === undefined) return this.unsupported(path, 'image data is not valid base64')
@@ -154,6 +161,7 @@ export function messages(body) {
     request.content(body.system, 'system', messagesBlock)
   }
   request.tools(body.tools, 'tools')
+  request.toolChoice(body.tool_choice)
   for (const [message, at] of objects(body.messages, 'messages')) {
     request.message(required(message, 'role', at))
     request.content(message.content, `${at}.content`, messagesBlock)
@@ -168,6 +176,7 @@ function messagesBlock(request, block, path) {
     case 'thinking':
       return request.text(required(block, 'thinking', path))
     case 'tool_use':
+      request.push({ kind: 'call', inputs: isObject(block.input) ? Object.keys(block.input).length : 0 })
       request.text(required(block, 'name', path))
       if (block.input != null) request.text(JSON.stringify(block.input))
       return
