@@ -182,6 +182,9 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
           TASK: ${{ matrix.task }}
         run: pnpm nx run-many -t "$TASK" --projects=tag:release:npm --skip-nx-cache --output-style=static
+      - name: Check that the committed declarations match the build
+        if: matrix.task == 'pack'
+        run: git diff --exit-code -- bindings/node/native.d.ts bindings/node/index.d.ts
       - uses: actions/upload-artifact@v4
         with:
           name: packed-${{ matrix.target }}

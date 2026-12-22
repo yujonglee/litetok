@@ -110,6 +110,14 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
     assert.equal(qwen.audio, null)
   })
 
+  test(`${entry}: image data is bytes only`, () => {
+    const image = stopdividingbyfour.ImageCounter.fromModel('gpt-4o')
+    const model = new stopdividingbyfour.Model('gpt-4o')
+    assert.throws(() => stopdividingbyfour.imageDimensions('image'))
+    assert.throws(() => image.countBytes('image'))
+    assert.throws(() => model.countImageBytes('image'))
+  })
+
   test(`${entry}: prefix matches a full rescan`, () => {
     const tokenizer = new stopdividingbyfour.TextTokenizer('llama3')
     const prefix = tokenizer.prefix()
