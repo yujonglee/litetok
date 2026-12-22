@@ -1,0 +1,56 @@
+reference = "https://firebase.google.com/docs/ai-logic/input-file-requirements"
+note = "Gemini 1.5 and 2.0 historical estimate with 258 tokens per crop. Round down to whole pixels."
+models = [
+    "gemini-1.5-flash",
+    "gemini-1.5-flash-001",
+    "gemini-1.5-flash-002",
+    "gemini-1.5-flash-latest",
+    "gemini-1.5-pro",
+    "gemini-1.5-pro-001",
+    "gemini-1.5-pro-002",
+    "gemini-1.5-pro-latest",
+    "gemini-2.0-flash",
+    "gemini-2.0-flash-001",
+    "gemini-2.0-flash-lite",
+    "gemini-2.0-flash-lite-001",
+    "google/gemini-1.5-flash",
+    "google/gemini-1.5-flash-001",
+    "google/gemini-1.5-flash-002",
+    "google/gemini-1.5-pro",
+    "google/gemini-1.5-pro-001",
+    "google/gemini-1.5-pro-002",
+    "google/gemini-2.0-flash",
+    "google/gemini-2.0-flash-001",
+    "google/gemini-2.0-flash-lite",
+    "google/gemini-2.0-flash-lite-001",
+    "models/gemini-1.5-flash",
+    "models/gemini-1.5-flash-001",
+    "models/gemini-1.5-flash-002",
+    "models/gemini-1.5-flash-latest",
+    "models/gemini-1.5-pro",
+    "models/gemini-1.5-pro-001",
+    "models/gemini-1.5-pro-002",
+    "models/gemini-1.5-pro-latest",
+    "models/gemini-2.0-flash",
+    "models/gemini-2.0-flash-001",
+    "models/gemini-2.0-flash-lite",
+    "models/gemini-2.0-flash-lite-001",
+    "publishers/google/models/gemini-1.5-flash",
+    "publishers/google/models/gemini-1.5-flash-001",
+    "publishers/google/models/gemini-1.5-flash-002",
+    "publishers/google/models/gemini-1.5-pro",
+    "publishers/google/models/gemini-1.5-pro-001",
+    "publishers/google/models/gemini-1.5-pro-002",
+    "publishers/google/models/gemini-2.0-flash",
+    "publishers/google/models/gemini-2.0-flash-001",
+    "publishers/google/models/gemini-2.0-flash-lite",
+    "publishers/google/models/gemini-2.0-flash-lite-001",
+]
+
+[formula]
+type = "gemini_crop"
+max_dim = 3072
+small_threshold = 384
+min_crop = 256
+max_crop = 768
+crop_tokens = 258

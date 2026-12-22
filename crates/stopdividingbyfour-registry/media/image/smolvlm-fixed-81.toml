@@ -1,0 +1,10 @@
+reference = "https://huggingface.co/HuggingFaceTB/SmolVLM-Instruct-DPO/raw/main/preprocessor_config.json"
+note = "SmolVLM DPO uses one view."
+models = [
+    "HuggingFaceTB/SmolVLM-Instruct-DPO",
+]
+
+[formula]
+type = "fixed"
+tokens = 81
+low_tokens = 81

@@ -1,0 +1,16 @@
+reference = "https://docs.aws.amazon.com/nova/latest/nova2-userguide/using-multimodal-models.html#image-token-estimation"
+note = "Nova 2 Lite billed input tokens per image. Actual processed tokens vary with resolution."
+models = [
+    "amazon.nova-2-lite-v1:0",
+    "amazon.nova-2-lite-v1:0:256k",
+    "amazon/nova-2-lite-v1",
+    "eu.amazon.nova-2-lite-v1:0",
+    "global.amazon.nova-2-lite-v1:0",
+    "jp.amazon.nova-2-lite-v1:0",
+    "us.amazon.nova-2-lite-v1:0",
+]
+
+[formula]
+type = "fixed"
+tokens = 230
+low_tokens = 230

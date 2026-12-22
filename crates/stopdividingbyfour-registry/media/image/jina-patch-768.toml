@@ -1,0 +1,13 @@
+reference = "https://huggingface.co/jinaai/jina-embeddings-v4/blob/main/preprocessor_config.json"
+note = "Jina embeddings v4 uses Qwen2 VL resizing with a 768-token default maximum."
+models = [
+    "jinaai/jina-embeddings-v4",
+    "jinaai/jina-reranker-m0",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 28
+min_patches = 4
+max_patches = 768
+small_side = "round"

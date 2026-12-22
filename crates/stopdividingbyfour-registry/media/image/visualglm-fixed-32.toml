@@ -1,0 +1,10 @@
+reference = "https://huggingface.co/zai-org/visualglm-6b/blob/main/config.json"
+note = "VisualGLM uses 32 queries."
+models = [
+    "zai-org/visualglm-6b",
+]
+
+[formula]
+type = "fixed"
+tokens = 32
+low_tokens = 32

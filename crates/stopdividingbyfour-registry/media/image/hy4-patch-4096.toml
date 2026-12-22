@@ -1,0 +1,18 @@
+reference = "https://huggingface.co/tencent/Hy4/raw/main/processor_config.json"
+note = "Hy4 includes a learned newline embedding for each row of merged patches."
+models = [
+    "tencent/Hy4",
+    "tencent/Hy4-FP8",
+    "tencent/Hy4-base",
+    "tencent/Hy4-flash",
+    "tencent/Hy4-flash-FP8",
+    "tencent/Hy4-flash-base",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 32
+min_patches = 4
+max_patches = 4096
+small_side = "round"
+row_tokens = 1

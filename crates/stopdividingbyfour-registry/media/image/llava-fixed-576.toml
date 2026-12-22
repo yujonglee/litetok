@@ -1,0 +1,13 @@
+reference = "https://huggingface.co/llava-hf/llava-1.5-7b-hf/raw/main/preprocessor_config.json"
+note = "LLaVA 1.5 uses a 336px image divided into 14px patches."
+models = [
+    "liuhaotian/llava-v1.5-13b",
+    "liuhaotian/llava-v1.5-7b",
+    "llava-hf/llava-1.5-13b-hf",
+    "llava-hf/llava-1.5-7b-hf",
+]
+
+[formula]
+type = "fixed"
+tokens = 576
+low_tokens = 576

@@ -1,0 +1,13 @@
+reference = "https://huggingface.co/zai-org/cogvlm-chat-hf/blob/main/config.json"
+note = "35x35 grid plus two vision slots."
+models = [
+    "zai-org/cogvlm-base-490-hf",
+    "zai-org/cogvlm-chat-hf",
+    "zai-org/cogvlm-grounding-base-hf",
+    "zai-org/cogvlm-grounding-generalist-hf",
+]
+
+[formula]
+type = "fixed"
+tokens = 1227
+low_tokens = 1227

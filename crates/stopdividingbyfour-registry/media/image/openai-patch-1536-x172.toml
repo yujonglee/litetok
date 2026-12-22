@@ -1,6 +1,12 @@
 reference = "https://developers.openai.com/api/docs/guides/images-vision#model-sizing-behavior"
 note = "OpenAI 32x32 patches, 1.72x multiplier. The docs still list the multiplier of these deprecated models but not their limits; 1,536 patches is the limit they last documented."
-models = ["o4-mini"]
+models = [
+    "o4-mini",
+    "openai/o4-mini",
+    "openai/o4-mini-2025-04-16",
+    "openai/o4-mini-high",
+    "openai/o4-mini-high-2025-04-16",
+]
 prefixes = ["o4-mini-"]
 
 [formula]

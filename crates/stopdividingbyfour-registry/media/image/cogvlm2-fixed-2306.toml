@@ -1,0 +1,13 @@
+reference = "https://huggingface.co/zai-org/cogvlm2-llama3-chat-19B/blob/main/config.json"
+note = "48x48 grid plus two vision slots."
+models = [
+    "zai-org/cogvlm2-llama3-chat-19B",
+    "zai-org/cogvlm2-llama3-chat-19B-int4",
+    "zai-org/cogvlm2-llama3-chinese-chat-19B",
+    "zai-org/cogvlm2-llama3-chinese-chat-19B-int4",
+]
+
+[formula]
+type = "fixed"
+tokens = 2306
+low_tokens = 2306

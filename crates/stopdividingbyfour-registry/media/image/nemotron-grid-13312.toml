@@ -1,0 +1,22 @@
+reference = "https://huggingface.co/nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16/blob/main/image_processing.py"
+note = "Default single-image patch budget before 2x2 pixel shuffle. Nano Omni FP8 and NVFP4 use a different processor."
+models = [
+    "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB",
+    "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16",
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Base-BF16",
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4",
+    "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning-20260428",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "nvidia/nemotron-3.5-super-vl",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "nvidia/nemotron-3.5-super-vl-20261015",
+    "nvidia/nemotron-3.5-super-vl:free",
+]
+
+[formula]
+type = "nemotron_grid"
+patch_size = 16
+min_patches = 1024
+max_patches = 13312

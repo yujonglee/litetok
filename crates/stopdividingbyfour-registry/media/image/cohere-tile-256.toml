@@ -1,0 +1,16 @@
+reference = "https://docs.cohere.com/docs/image-inputs"
+note = "Cohere Chat counts a preview plus 512px tiles. Auto uses preview alone through 768px. Fractional resized pixels round down."
+models = [
+    "c4ai-aya-vision-32b",
+    "c4ai-aya-vision-8b",
+    "command-a-plus-05-2026",
+    "command-a-vision-07-2025",
+]
+
+[formula]
+type = "cohere_tile"
+auto_threshold = 768
+max_dim = 2048
+short_side = 1536
+tile_size = 512
+tile_tokens = 256

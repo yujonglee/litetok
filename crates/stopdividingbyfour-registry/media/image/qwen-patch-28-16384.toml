@@ -1,0 +1,47 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen2_vl/image_processing_qwen2_vl.py"
+note = "Qwen2 VL and compatible checkpoint defaults of 3136 to 12845056 pixels with 2x2 patch merging."
+models = [
+    "ByteDance-Seed/UI-TARS-1.5-7B",
+    "Qwen/QVQ-72B-Preview",
+    "Qwen/Qwen2-VL-2B",
+    "Qwen/Qwen2-VL-2B-Instruct",
+    "Qwen/Qwen2-VL-72B",
+    "Qwen/Qwen2-VL-72B-Instruct",
+    "Qwen/Qwen2-VL-7B",
+    "Qwen/Qwen2-VL-7B-Instruct",
+    "Qwen/Qwen2-VL-7B-Instruct-AWQ",
+    "Qwen/Qwen2-VL-7B-Instruct-GPTQ-Int4",
+    "Qwen/Qwen2-VL-7B-Instruct-GPTQ-Int8",
+    "Qwen/Qwen2.5-Omni-3B",
+    "Qwen/Qwen2.5-Omni-7B",
+    "Qwen/Qwen2.5-Omni-7B-AWQ",
+    "Qwen/Qwen2.5-Omni-7B-GPTQ-Int4",
+    "Qwen/Qwen2.5-VL-32B-Instruct",
+    "Qwen/Qwen2.5-VL-32B-Instruct-AWQ",
+    "Qwen/Qwen2.5-VL-3B-Instruct",
+    "Qwen/Qwen2.5-VL-3B-Instruct-AWQ",
+    "Qwen/Qwen2.5-VL-72B-Instruct",
+    "Qwen/Qwen2.5-VL-72B-Instruct-AWQ",
+    "Qwen/Qwen2.5-VL-7B-Instruct",
+    "Qwen/Qwen2.5-VL-7B-Instruct-AWQ",
+    "XiaomiMiMo/MiMo-Embodied-7B",
+    "XiaomiMiMo/MiMo-VL-7B-RL",
+    "XiaomiMiMo/MiMo-VL-7B-RL-2508",
+    "XiaomiMiMo/MiMo-VL-7B-SFT",
+    "XiaomiMiMo/MiMo-VL-7B-SFT-2508",
+    "inclusionAI/UI-Venus-Ground-72B",
+    "inclusionAI/UI-Venus-Ground-7B",
+    "inclusionAI/UI-Venus-Navi-72B",
+    "jinaai/jina-embeddings-v4-vllm-code",
+    "jinaai/jina-embeddings-v4-vllm-retrieval",
+    "jinaai/jina-embeddings-v4-vllm-text-matching",
+    "microsoft/Fara-7B",
+    "nvidia/Cosmos-Reason1-7B",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 28
+min_patches = 4
+max_patches = 16384
+small_side = "round"

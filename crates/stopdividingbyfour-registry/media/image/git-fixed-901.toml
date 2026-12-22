@@ -1,0 +1,13 @@
+reference = "https://huggingface.co/microsoft/git-base-vqav2/resolve/main/preprocessor_config.json"
+note = "GIT 30x30 grid plus CLS."
+models = [
+    "microsoft/git-base-textvqa",
+    "microsoft/git-base-vqav2",
+    "microsoft/git-large-textvqa",
+    "microsoft/git-large-vqav2",
+]
+
+[formula]
+type = "fixed"
+tokens = 901
+low_tokens = 901

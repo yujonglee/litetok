@@ -1,6 +1,10 @@
 reference = "https://developers.openai.com/api/docs/guides/images-vision#model-sizing-behavior"
 note = "OpenAI 32x32 patches, 1.5x multiplier. The docs still list the multiplier of these deprecated models but not their limits; 1,536 patches is the limit they last documented."
-models = ["gpt-5-nano"]
+models = [
+    "gpt-5-nano",
+    "openai/gpt-5-nano",
+    "openai/gpt-5-nano-2025-08-07",
+]
 prefixes = ["gpt-5-nano-"]
 
 [formula]

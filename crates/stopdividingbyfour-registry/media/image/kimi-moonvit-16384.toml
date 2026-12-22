@@ -1,0 +1,19 @@
+reference = "https://huggingface.co/moonshotai/Kimi-K2.5/blob/main/media_utils.py"
+note = "MoonViT limits each side to 512 encoder patches before merging 2x2 blocks. Uses the checkpoint preprocessor_config.json defaults."
+models = [
+    "kimi-k2.5",
+    "kimi-k2.6",
+    "kimi-k2.7-code",
+    "moonshotai/Kimi-K2.5",
+    "moonshotai/Kimi-K2.6",
+    "moonshotai/Kimi-K2.7-Code",
+    "moonshotai/kimi-k2.5",
+    "moonshotai/kimi-k2.6",
+    "moonshotai/kimi-k2.7-code",
+]
+
+[formula]
+type = "moon_vit"
+patch_size = 14
+max_edge = 7168
+max_patches = 16384

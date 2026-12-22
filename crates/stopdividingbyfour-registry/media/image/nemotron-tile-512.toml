@@ -1,0 +1,16 @@
+reference = "https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-12B-v2-VL-BF16/resolve/main/image_processing.py"
+note = "Nemotron Nano VL and selected quantized Omni checkpoints use 512px tiles plus a thumbnail for multiple tiles."
+models = [
+    "nvidia/NVIDIA-Nemotron-Nano-12B-v2-VL-BF16",
+    "nvidia/NVIDIA-Nemotron-Nano-12B-v2-VL-FP8",
+    "nvidia/NVIDIA-Nemotron-Nano-12B-v2-VL-NVFP4-QAD",
+    "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-FP8",
+    "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-NVFP4",
+    "nvidia/nemotron-nano-12b-v2-vl",
+]
+
+[formula]
+type = "aspect_tile"
+tile_size = 512
+max_tiles = 12
+tile_tokens = 256

@@ -1,0 +1,19 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/paligemma/convert_paligemma_weights_to_hf.py"
+note = "PaliGemma and PaliGemma 2 resize to 896x896 and use 14px patches."
+models = [
+    "google/paligemma-3b-ft-docvqa-896",
+    "google/paligemma-3b-ft-infovqa-896",
+    "google/paligemma-3b-ft-ocrvqa-896",
+    "google/paligemma-3b-ft-refcoco-seg-896",
+    "google/paligemma-3b-ft-stvqa-896",
+    "google/paligemma-3b-ft-textvqa-896",
+    "google/paligemma-3b-pt-896",
+    "google/paligemma2-10b-pt-896",
+    "google/paligemma2-28b-pt-896",
+    "google/paligemma2-3b-pt-896",
+]
+
+[formula]
+type = "fixed"
+tokens = 4096
+low_tokens = 4096

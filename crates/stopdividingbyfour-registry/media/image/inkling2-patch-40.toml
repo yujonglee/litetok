@@ -1,0 +1,17 @@
+reference = "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/processor_config.json"
+note = "Inkling 2 counts the 40px patches covering each image."
+models = [
+    "thinkingmachines/Inkling-2-Mini",
+    "thinkingmachines/Inkling-2-Mini-Base",
+    "thinkingmachines/Inkling-2-Small",
+    "thinkingmachines/Inkling-2-Small-MXFP8",
+]
+
+[formula]
+type = "patch"
+patch_size = 40
+multiplier_num = 1
+multiplier_den = 1
+low = {}
+high = {}
+auto = {}

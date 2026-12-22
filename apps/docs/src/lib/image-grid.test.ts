@@ -8,17 +8,22 @@ const { rules } = await readImageRules();
 const sides = [1, 28, 29, 384, 385, 513, 768, 819, 1080, 1520, 1920, 2047, 2048, 2577, 3840, 6001, 20_000];
 const screen = { width: 1920, height: 1080 };
 
-test('every registry rule draws a grid that adds up to the package count', () => {
+test('every model and prefix resolves to the same rule in the notebook and package', () => {
   const models = [...Object.keys(rules.models), ...Object.keys(rules.prefixes).map((prefix) => prefix + 'x')];
   for (const model of models) {
-    const counter = ImageCounter.fromModel(model);
-    const formula = imageFormula(rules, model);
+    assert.equal(imageFormula(rules, model), rules.formulas[ImageCounter.fromModel(model).name], model);
+  }
+});
+
+test('every registry rule draws a grid that adds up to the package count', () => {
+  for (const [spec, formula] of Object.entries(rules.formulas)) {
+    const counter = ImageCounter.fromName(spec);
     for (const width of sides) {
       for (const height of sides) {
         for (const detail of DETAILS) {
           const grid = imageGrid(formula, { width, height }, detail);
           const expected = counter.count(width, height, detail);
-          assert.equal(grid.tokens, expected, `${model} ${width}x${height} ${detail}: ${gridSum(grid)}`);
+          assert.equal(grid.tokens, expected, `${spec} ${width}x${height} ${detail}: ${gridSum(grid)}`);
         }
       }
     }

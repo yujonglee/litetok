@@ -1,0 +1,16 @@
+reference = "https://docs.cloud.google.com/gemini/platform/models/embeddings/get-multimodal-embeddings"
+note = "Gemini Embedding 2 counts each input image once."
+models = [
+    "gemini-embedding-2",
+    "gemini-embedding-2-preview",
+    "google/gemini-embedding-2",
+    "google/gemini-embedding-2-preview",
+    "models/gemini-embedding-2",
+    "models/gemini-embedding-2-preview",
+    "publishers/google/models/gemini-embedding-2",
+]
+
+[formula]
+type = "fixed"
+tokens = 258
+low_tokens = 258

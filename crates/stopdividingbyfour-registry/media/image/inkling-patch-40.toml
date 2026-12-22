@@ -1,0 +1,12 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/inkling/image_processing_inkling.py"
+note = "Inkling includes a trailing column even for exact width multiples of 40."
+models = [
+    "thinkingmachines/Inkling",
+    "thinkingmachines/Inkling-NVFP4",
+    "thinkingmachines/Inkling-Small",
+    "thinkingmachines/Inkling-Small-NVFP4",
+]
+
+[formula]
+type = "inkling"
+patch_size = 40

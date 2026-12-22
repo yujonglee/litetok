@@ -1,0 +1,14 @@
+reference = "https://github.com/voyage-ai/voyageai-python/blob/main/voyageai/_base.py#L263-L292"
+note = "Voyage count_usage floors the per-image pixel count divided by 560 after clipping the area."
+models = [
+    "MongoDB/voyage-multimodal-3",
+    "MongoDB/voyage-multimodal-3.5",
+    "voyage-multimodal-3",
+    "voyage-multimodal-3.5",
+]
+
+[formula]
+type = "pixel_area"
+min_pixels = 50000
+max_pixels = 2000000
+pixels_per_token = 560

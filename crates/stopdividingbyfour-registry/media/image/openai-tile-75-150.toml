@@ -1,6 +1,14 @@
 reference = "https://developers.openai.com/api/docs/guides/images-vision#tile-based-image-tokenization"
 note = "OpenAI 512x512 tiles: 75 base/low tokens, 150 per tile."
-models = ["o1", "o3"]
+models = [
+    "o1",
+    "o3",
+    "openai/o1",
+    "openai/o1-2024-12-17",
+    "openai/o1-pro",
+    "openai/o3",
+    "openai/o3-2025-04-16",
+]
 prefixes = ["o1-", "o3-"]
 
 [formula]

@@ -1,0 +1,11 @@
+reference = "https://huggingface.co/01-ai/Yi-VL-6B/raw/main/config.json"
+note = "Padded 448px input, with a 32x32 patch grid."
+models = [
+    "01-ai/Yi-VL-34B",
+    "01-ai/Yi-VL-6B",
+]
+
+[formula]
+type = "fixed"
+tokens = 1024
+low_tokens = 1024

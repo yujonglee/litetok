@@ -1,6 +1,11 @@
 reference = "https://developers.openai.com/api/docs/guides/images-vision#model-sizing-behavior"
 note = "OpenAI 32x32 patches, 1.62x multiplier, the same limits at every detail level."
-models = ["gpt-4.1-mini"]
+models = [
+    "gpt-4.1-mini",
+    "openai/gpt-4.1-mini",
+    "openai/gpt-4.1-mini-2025-04-14",
+    "openai/gpt-4.1-mini:batch",
+]
 prefixes = ["gpt-4.1-mini-"]
 
 [formula]

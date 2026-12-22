@@ -338,6 +338,51 @@ fn format_image_formula(formula: ImageFormula) -> String {
         } => format!(
             "crate::ImageFormula::AnthropicPatch {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), max_edge: core::num::NonZeroU32::new({max_edge}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap() }}"
         ),
+        ImageFormula::SmartResize {
+            patch_size,
+            min_patches,
+            max_patches,
+            small_side,
+            row_tokens,
+            boundary_tokens,
+        } => format!(
+            "crate::ImageFormula::SmartResize {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), min_patches: core::num::NonZeroU32::new({min_patches}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap(), small_side: crate::SmallSide::{small_side:?}, row_tokens: {row_tokens}, boundary_tokens: {boundary_tokens} }}"
+        ),
+        ImageFormula::Inkling { patch_size } => format!(
+            "crate::ImageFormula::Inkling {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap() }}"
+        ),
+        ImageFormula::DeepSeekV41 { min_pixels, low_max_dim } => format!(
+            "crate::ImageFormula::DeepSeekV41 {{ min_pixels: core::num::NonZeroU32::new({min_pixels}).unwrap(), low_max_dim: {} }}",
+            format_limit(low_max_dim)
+        ),
+        ImageFormula::NemotronGrid { patch_size, min_patches, max_patches } => format!(
+            "crate::ImageFormula::NemotronGrid {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), min_patches: core::num::NonZeroU32::new({min_patches}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap() }}"
+        ),
+        ImageFormula::Phi4Tile { tile_size, max_tiles, patch_size } => format!(
+            "crate::ImageFormula::Phi4Tile {{ tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), max_tiles: core::num::NonZeroU8::new({max_tiles}).unwrap(), patch_size: core::num::NonZeroU32::new({patch_size}).unwrap() }}"
+        ),
+        ImageFormula::AspectTile { tile_size, max_tiles, tile_tokens } => format!(
+            "crate::ImageFormula::AspectTile {{ tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), max_tiles: core::num::NonZeroU8::new({max_tiles}).unwrap(), tile_tokens: core::num::NonZeroU32::new({tile_tokens}).unwrap() }}"
+        ),
+        ImageFormula::LiquidTile { patch_size, min_patches, max_patches, tile_size, max_tiles } => format!(
+            "crate::ImageFormula::LiquidTile {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), min_patches: core::num::NonZeroU32::new({min_patches}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap(), tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), max_tiles: core::num::NonZeroU8::new({max_tiles}).unwrap() }}"
+        ),
+        ImageFormula::GeminiCrop { max_dim, small_threshold, min_crop, max_crop, crop_tokens } => format!(
+            "crate::ImageFormula::GeminiCrop {{ max_dim: core::num::NonZeroU32::new({max_dim}).unwrap(), small_threshold: core::num::NonZeroU32::new({small_threshold}).unwrap(), min_crop: core::num::NonZeroU32::new({min_crop}).unwrap(), max_crop: core::num::NonZeroU32::new({max_crop}).unwrap(), crop_tokens: core::num::NonZeroU32::new({crop_tokens}).unwrap() }}"
+        ),
+        ImageFormula::MoonVit {
+            patch_size,
+            max_edge,
+            max_patches,
+        } => format!(
+            "crate::ImageFormula::MoonVit {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), max_edge: core::num::NonZeroU32::new({max_edge}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap() }}"
+        ),
+        ImageFormula::BudgetGrid {
+            patch_size,
+            max_patches,
+        } => format!(
+            "crate::ImageFormula::BudgetGrid {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap() }}"
+        ),
         ImageFormula::GeminiTile {
             small_threshold,
             small_tokens,
@@ -346,21 +391,33 @@ fn format_image_formula(formula: ImageFormula) -> String {
         } => format!(
             "crate::ImageFormula::GeminiTile {{ small_threshold: {small_threshold}, small_tokens: {small_tokens}, tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), tile_tokens: {tile_tokens} }}"
         ),
+        ImageFormula::CohereTile { auto_threshold, max_dim, short_side, tile_size, tile_tokens } => format!(
+            "crate::ImageFormula::CohereTile {{ auto_threshold: core::num::NonZeroU32::new({auto_threshold}).unwrap(), max_dim: core::num::NonZeroU32::new({max_dim}).unwrap(), short_side: core::num::NonZeroU32::new({short_side}).unwrap(), tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), tile_tokens: core::num::NonZeroU32::new({tile_tokens}).unwrap() }}"
+        ),
+        ImageFormula::BestFitTile { tile_size, max_tiles, tile_tokens } => format!(
+            "crate::ImageFormula::BestFitTile {{ tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), max_tiles: core::num::NonZeroU8::new({max_tiles}).unwrap(), tile_tokens: core::num::NonZeroU32::new({tile_tokens}).unwrap() }}"
+        ),
+        ImageFormula::PixelArea { min_pixels, max_pixels, pixels_per_token } => format!(
+            "crate::ImageFormula::PixelArea {{ min_pixels: core::num::NonZeroU32::new({min_pixels}).unwrap(), max_pixels: core::num::NonZeroU32::new({max_pixels}).unwrap(), pixels_per_token: core::num::NonZeroU32::new({pixels_per_token}).unwrap() }}"
+        ),
         ImageFormula::Fixed { tokens, low_tokens } => format!(
             "crate::ImageFormula::Fixed {{ tokens: {tokens}, low_tokens: {low_tokens} }}"
         ),
     }
 }
 
-fn format_patch_limits(limits: PatchLimits) -> String {
-    let limit = |value: Option<NonZeroU32>| match value {
+fn format_limit(value: Option<NonZeroU32>) -> String {
+    match value {
         Some(value) => format!("core::num::NonZeroU32::new({value})"),
         None => "None".to_owned(),
-    };
+    }
+}
+
+fn format_patch_limits(limits: PatchLimits) -> String {
     format!(
         "crate::PatchLimits {{ max_dim: {}, max_patches: {} }}",
-        limit(limits.max_dim),
-        limit(limits.max_patches)
+        format_limit(limits.max_dim),
+        format_limit(limits.max_patches)
     )
 }
 

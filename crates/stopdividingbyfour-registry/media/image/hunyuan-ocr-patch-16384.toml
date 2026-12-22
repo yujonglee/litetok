@@ -1,0 +1,14 @@
+reference = "https://huggingface.co/tencent/HunyuanOCR/raw/main/preprocessor_config.json"
+note = "HunyuanOCR includes newline embeddings and two visual boundary embeddings."
+models = [
+    "tencent/HunyuanOCR",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 32
+min_patches = 256
+max_patches = 16384
+small_side = "round"
+row_tokens = 1
+boundary_tokens = 2

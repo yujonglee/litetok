@@ -1,0 +1,11 @@
+reference = "https://huggingface.co/zai-org/glm-edge-v-2b/blob/main/siglip.py"
+note = "GLM Edge uses a 24x24 grid plus two learned boundaries."
+models = [
+    "zai-org/glm-edge-v-2b",
+    "zai-org/glm-edge-v-5b",
+]
+
+[formula]
+type = "fixed"
+tokens = 578
+low_tokens = 578

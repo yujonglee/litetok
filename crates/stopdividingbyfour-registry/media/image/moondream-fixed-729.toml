@@ -1,0 +1,11 @@
+reference = "https://huggingface.co/vikhyatk/moondream2/raw/main/vision.py"
+note = "Local views are pooled into a 27x27 grid."
+models = [
+    "moondream/moondream3-preview",
+    "vikhyatk/moondream2",
+]
+
+[formula]
+type = "fixed"
+tokens = 729
+low_tokens = 729

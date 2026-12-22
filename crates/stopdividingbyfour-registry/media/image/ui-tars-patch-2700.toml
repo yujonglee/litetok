@@ -1,0 +1,16 @@
+reference = "https://huggingface.co/ByteDance-Seed/UI-TARS-7B-SFT/raw/main/preprocessor_config.json"
+note = "UI-TARS Qwen2 VL processors cap input at 2116800 pixels."
+models = [
+    "ByteDance-Seed/UI-TARS-2B-SFT",
+    "ByteDance-Seed/UI-TARS-72B-DPO",
+    "ByteDance-Seed/UI-TARS-72B-SFT",
+    "ByteDance-Seed/UI-TARS-7B-DPO",
+    "ByteDance-Seed/UI-TARS-7B-SFT",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 28
+min_patches = 4
+max_patches = 2700
+small_side = "round"

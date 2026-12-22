@@ -1,0 +1,13 @@
+reference = "https://huggingface.co/microsoft/Florence-2-base/resolve/main/preprocessor_config.json"
+note = "Florence 2 resizes to 768px."
+models = [
+    "microsoft/Florence-2-base",
+    "microsoft/Florence-2-base-ft",
+    "microsoft/Florence-2-large",
+    "microsoft/Florence-2-large-ft",
+]
+
+[formula]
+type = "fixed"
+tokens = 577
+low_tokens = 577

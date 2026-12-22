@@ -1,0 +1,13 @@
+reference = "https://github.com/QwenLM/Qwen3-VL/blob/main/qwen-vl-utils/src/qwen_vl_utils/vision_process.py"
+note = "Qwen3 VL embedding inference script defaults of 4096 to 1843200 pixels."
+models = [
+    "Qwen/Qwen3-VL-Embedding-2B",
+    "Qwen/Qwen3-VL-Embedding-8B",
+]
+
+[formula]
+type = "smart_resize"
+patch_size = 32
+min_patches = 4
+max_patches = 1800
+small_side = "clamp"

@@ -1,0 +1,43 @@
+reference = "https://github.com/huggingface/transformers/blob/main/src/transformers/models/paligemma/convert_paligemma_weights_to_hf.py"
+note = "PaliGemma and PaliGemma 2 resize to 448x448 and use 14px patches."
+models = [
+    "google/paligemma-3b-ft-ai2d-448",
+    "google/paligemma-3b-ft-aokvqa-da-448",
+    "google/paligemma-3b-ft-aokvqa-mc-448",
+    "google/paligemma-3b-ft-coco35l-448",
+    "google/paligemma-3b-ft-cococap-448",
+    "google/paligemma-3b-ft-docvqa-448",
+    "google/paligemma-3b-ft-gqa-448",
+    "google/paligemma-3b-ft-infovqa-448",
+    "google/paligemma-3b-ft-nlvr2-448",
+    "google/paligemma-3b-ft-ocrvqa-448",
+    "google/paligemma-3b-ft-okvqa-448",
+    "google/paligemma-3b-ft-refcoco-seg-448",
+    "google/paligemma-3b-ft-rsvqa-hr-448",
+    "google/paligemma-3b-ft-rsvqa-lr-448",
+    "google/paligemma-3b-ft-scicap-448",
+    "google/paligemma-3b-ft-science-qa-448",
+    "google/paligemma-3b-ft-screen2words-448",
+    "google/paligemma-3b-ft-stvqa-448",
+    "google/paligemma-3b-ft-tallyqa-448",
+    "google/paligemma-3b-ft-textcaps-448",
+    "google/paligemma-3b-ft-textvqa-448",
+    "google/paligemma-3b-ft-vizwizvqa-448",
+    "google/paligemma-3b-ft-vqav2-448",
+    "google/paligemma-3b-ft-widgetcap-448",
+    "google/paligemma-3b-mix-448",
+    "google/paligemma-3b-pt-448",
+    "google/paligemma2-10b-ft-docci-448",
+    "google/paligemma2-10b-mix-448",
+    "google/paligemma2-10b-pt-448",
+    "google/paligemma2-28b-mix-448",
+    "google/paligemma2-28b-pt-448",
+    "google/paligemma2-3b-ft-docci-448",
+    "google/paligemma2-3b-mix-448",
+    "google/paligemma2-3b-pt-448",
+]
+
+[formula]
+type = "fixed"
+tokens = 1024
+low_tokens = 1024

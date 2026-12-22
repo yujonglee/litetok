@@ -1,0 +1,26 @@
+reference = "https://cloud.google.com/model-garden/pricing"
+note = "Flat reference image charge for Gemini Flash Image and Nano Banana 2.1."
+models = [
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-nano-banana-2.1",
+    "google/gemini-3.1-flash-image",
+    "google/gemini-3.1-flash-image-20260528",
+    "google/gemini-3.1-flash-lite-image",
+    "google/gemini-3.1-flash-lite-image-20260630",
+    "google/gemini-3.1-flash-lite-image:batch",
+    "google/gemini-nano-banana-2.1",
+    "google/gemini-nano-banana-2.1-20261006",
+    "google/gemini-nano-banana-2.1:batch",
+    "models/gemini-3.1-flash-image",
+    "models/gemini-3.1-flash-lite-image",
+    "models/gemini-nano-banana-2.1",
+    "publishers/google/models/gemini-3.1-flash-image",
+    "publishers/google/models/gemini-3.1-flash-lite-image",
+    "publishers/google/models/gemini-nano-banana-2.1",
+]
+
+[formula]
+type = "fixed"
+tokens = 1120
+low_tokens = 1120
