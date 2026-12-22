@@ -541,7 +541,19 @@ impl ModelCatalog {
             if artifact.family.as_str() != kind {
                 return Err(invalid("locked tokenizer algorithm disagrees with family"));
             }
-            manifest.source.push(SourceSpec::locked(artifact));
+            // A new mirror may match a file declared inline with provider aliases.
+            if let Some(source) = manifest.source.iter_mut().find(|source| {
+                source.file.as_deref() == Some("tokenizer.json")
+                    && source.sha256.as_ref() == Some(&artifact.sha256)
+            }) {
+                for (repo, revision) in artifact.checkpoints {
+                    if source.checkpoints.insert(repo, revision).is_some() {
+                        return Err(invalid("duplicate checkpoint in inline source and lock"));
+                    }
+                }
+            } else {
+                manifest.source.push(SourceSpec::locked(artifact));
+            }
         }
         if manifest.source.is_empty() || !manifest.source.iter().all(SourceSpec::valid) {
             return Err(invalid("expected valid sources for the declared kind"));

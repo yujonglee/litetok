@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, fs, io::Write, path::Path};
 use serde::Deserialize;
 use stopdividingbyfour_registry::{
     sources::{repository, Artifact, MatchReason, Probes, SourceLock, LOCK},
-    ModelCatalog,
+    ModelCatalog, ModelResolver,
 };
 
 use crate::{
@@ -179,6 +179,7 @@ fn update(
 ) -> Result<()> {
     let mut lock = SourceLock::read(root)?;
     lock.probes = probes()?;
+    let catalog = ModelCatalog::read(root)?;
     for pin in pins {
         let (repo, choice) = pin
             .split_once('=')
@@ -186,15 +187,18 @@ fn update(
         if !repository(repo) {
             return Err(Error::Discovery(format!("invalid Hub repository {repo}")));
         }
-        if let Some(known) = lock
-            .artifact
-            .iter()
-            .find(|a| a.checkpoints.contains_key(repo))
-        {
-            if choice.is_some_and(|id| id != known.tokenizer) {
+        // The catalog includes inline sources. The in-progress lock also includes
+        // repositories pinned earlier in this invocation.
+        let existing = catalog.exact(repo).map(|id| id.as_str()).or_else(|| {
+            lock.artifact
+                .iter()
+                .find(|a| a.checkpoints.contains_key(repo))
+                .map(|a| a.tokenizer.as_str())
+        });
+        if let Some(known) = existing {
+            if choice.is_some_and(|id| id != known) {
                 return Err(Error::Discovery(format!(
-                    "{repo} already pinned to {}",
-                    known.tokenizer
+                    "{repo} already pinned to {known}"
                 )));
             }
             continue;
@@ -202,19 +206,29 @@ fn update(
         let (revision, bytes) = fetch(repo)?;
         let hash = sha256_hex(&bytes);
         let artifact = match lock.artifact.iter_mut().find(|a| a.sha256 == hash) {
-            Some(known) if choice.is_some_and(|id| id != known.tokenizer) => {
-                return Err(Error::Discovery(format!(
-                    "{repo} already matches {}",
-                    known.tokenizer
-                )))
-            }
             Some(known) => known,
             None => {
-                let new = classify(root, repo, &bytes, choice)?;
+                let new = match catalog.by_fingerprint(&hash) {
+                    Some(entry) => Artifact {
+                        tokenizer: entry.id().to_string(),
+                        family: entry.family(),
+                        sha256: hash,
+                        reason: MatchReason::Fingerprint,
+                        controls_sha256: None,
+                        checkpoints: BTreeMap::new(),
+                    },
+                    None => classify(root, repo, &bytes, choice)?,
+                };
                 lock.artifact.push(new);
                 lock.artifact.last_mut().unwrap()
             }
         };
+        if choice.is_some_and(|id| id != artifact.tokenizer) {
+            return Err(Error::Discovery(format!(
+                "{repo} already matches {}",
+                artifact.tokenizer
+            )));
+        }
         artifact.checkpoints.insert(repo.to_owned(), revision);
     }
     lock.artifact.sort_by(|a, b| a.sha256.cmp(&b.sha256));
@@ -274,6 +288,44 @@ mod tests {
             select("org/model", "sha", &ids[..1], None).unwrap(),
             ("one".into(), MatchReason::MatchingRawCounts)
         );
+    }
+
+    #[test]
+    fn inline_pins_and_their_mirrors_share_a_fingerprint() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("bpe")).unwrap();
+        let bytes = b"existing file";
+        fs::write(
+            root.join("bpe/example.toml"),
+            format!(
+                r#"evidence = "file"
+[[source]]
+kind = "huggingface"
+file = "tokenizer.json"
+sha256 = "{}"
+[source.checkpoints]
+"org/original" = "{}"
+"#,
+                sha256_hex(bytes),
+                "a".repeat(40)
+            ),
+        )
+        .unwrap();
+        let pins = ["org/original".into(), "org/mirror".into()];
+        update(root, &pins, |repo| {
+            assert_eq!(repo, "org/mirror");
+            Ok(("b".repeat(40), bytes.to_vec()))
+        })
+        .unwrap();
+        let catalog = ModelCatalog::read(root).unwrap();
+        assert_eq!(catalog.exact("org/mirror").unwrap().as_str(), "example");
+        assert_eq!(catalog.exact("org/original"), catalog.exact("org/mirror"));
+        update(root, &pins, |_| panic!("unexpected fetch")).unwrap();
+        assert!(update(root, &["org/original=other".into()], |_| panic!(
+            "unexpected fetch"
+        ))
+        .is_err());
     }
 
     #[test]
