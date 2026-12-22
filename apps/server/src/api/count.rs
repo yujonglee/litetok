@@ -77,7 +77,7 @@ struct CountResponse {
     #[serde(flatten)]
     result: CountResult,
     #[serde(skip_serializing_if = "Option::is_none")]
-    estimator: Option<&'static str>,
+    estimator: Option<Cow<'static, str>>,
     fallback: Option<&'static str>,
 }
 
@@ -90,7 +90,7 @@ async fn substitute(
     let counter = Counter::Estimate(EstimateCounter::Tokenizer(weights));
     Ok(CountResponse {
         result: run_count(weights.name().to_owned(), counter, input, permit).await?,
-        estimator: Some(weights.estimator().as_str()),
+        estimator: Some(Cow::Borrowed(weights.estimator().as_str())),
         fallback: Some(reason.as_str()),
     })
 }
@@ -130,10 +130,12 @@ async fn count(
         result => result?,
     };
     let estimator = match &counter {
-        Counter::Estimate(EstimateCounter::Tokenizer(t)) => Some(t.estimator().as_str()),
-        Counter::Estimate(EstimateCounter::Request(model)) => {
-            model.request_model().map(|m| m.estimator.id.as_str())
+        Counter::Estimate(EstimateCounter::Tokenizer(t)) => {
+            Some(Cow::Borrowed(t.estimator().as_str()))
         }
+        Counter::Estimate(EstimateCounter::Request(model)) => model
+            .request_model()
+            .map(|m| Cow::Owned(m.estimator.id.as_str().to_owned())),
         _ => None,
     };
     Ok(CountResponse {
