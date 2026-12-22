@@ -11,15 +11,27 @@
     view-transition-name: notebook-body;
   }
 
-  [data-slot="notebook-content"] {
+  /* The scroll container, not its content, so a scrolled page stays inside the sheet. */
+  [data-slot="notebook-canvas"] {
     view-transition-name: notebook-content;
+  }
+
+  /* Its own name, so the notebook and the narrower API page fade instead of resizing. */
+  [data-slot="notebook-canvas"]:has(> [data-slot="docs-content"]) {
+    view-transition-name: docs-content;
+  }
+
+  [data-slot="docs-sidebar"] {
+    view-transition-name: docs-sidebar;
   }
 }
 
 ::view-transition-group(notebook-header),
 ::view-transition-group(notebook-body),
 ::view-transition-group(notebook-cta),
-::view-transition-group(notebook-content) {
+::view-transition-group(notebook-content),
+::view-transition-group(docs-content),
+::view-transition-group(docs-sidebar) {
   animation-duration: 180ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -32,11 +44,15 @@
   mix-blend-mode: normal;
 }
 
-::view-transition-old(notebook-content) {
+::view-transition-old(notebook-content),
+::view-transition-old(docs-content),
+::view-transition-old(docs-sidebar) {
   animation: 140ms cubic-bezier(0.22, 1, 0.36, 1) both astroFadeOut;
 }
 
-::view-transition-new(notebook-content) {
+::view-transition-new(notebook-content),
+::view-transition-new(docs-content),
+::view-transition-new(docs-sidebar) {
   animation: 180ms cubic-bezier(0.22, 1, 0.36, 1) both astroFadeIn;
 }
 
