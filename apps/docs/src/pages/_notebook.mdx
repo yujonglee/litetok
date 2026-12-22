@@ -10,6 +10,7 @@ import CodeFence from '../components/notebook/CodeFence.astro';
 import ContentCell from '../components/notebook/ContentCell.astro';
 import DocsExcerpt from '../components/notebook/DocsExcerpt.astro';
 import { EstimateDiagram } from '../components/notebook/EstimateDiagram';
+import { ImageTokens } from '../components/notebook/ImageTokens';
 import ProseCell from '../components/notebook/ProseCell.astro';
 import { Quickstart } from '../components/notebook/Quickstart';
 import { ScanDiagram } from '../components/notebook/ScanDiagram';
@@ -231,6 +232,47 @@ table({
     { label: 'long', value: r => r.test.long.mape, format: fmt.percent(2) },
     { label: 'all', value: r => r.test.all.mape, format: fmt.percent(2), tone: 'primary' },
     { label: 'chars ÷ 4', value: r => r.test_chars_per_4.all.mape, format: fmt.percent(2), tone: 'subtle' },
+  ],
+});
+```
+
+<ProseCell id="beyond-text" data-nav>
+
+## Beyond text
+
+### Text is estimated. Images and audio are calculated.
+
+Media has no text to scan, so the 26 features and `len / 4` do not apply. Providers publish a rule for each model, and stopdividingbyfour runs it locally from the image size or audio length.
+
+- **Images**: pixels and detail level set the cost, not file size. [OpenAI](https://developers.openai.com/api/docs/guides/images-vision#calculating-costs) and [Claude](https://platform.claude.com/docs/en/build-with-claude/vision#evaluate-image-size) count tiles or patches. [Gemini 3](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts) charges about the same for any size.
+- **Limits**: these counts follow the published rules and are not checked against billed usage. OpenAI says rounding can move a bill by one token.
+
+</ProseCell>
+
+<ContentCell id="image-tokens" body={{ variant: 'editable' }}>
+  <ImageTokens client:visible={{ rootMargin: '200px' }} />
+</ContentCell>
+
+<ProseCell id="audio-tokens">
+
+### Audio is duration × rate
+
+[Gemini 2.5](https://ai.google.dev/gemini-api/docs/audio#technical-details) uses 32 tokens per second, [Gemini 3](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts) uses 25, and [OpenAI](https://developers.openai.com/api/docs/guides/realtime-costs) uses 10 for user audio.
+
+</ProseCell>
+
+```ts cell id=audio-tokens-table
+import { fmt, table } from 'notebook';
+import { Model } from 'stopdividingbyfour';
+
+const seconds = 60;
+
+table({
+  caption: `Input tokens for ${seconds} seconds of audio`,
+  data: ['gemini-2.5-flash', 'gemini-3.8-flash', 'gpt-realtime'],
+  columns: [
+    { label: 'model', value: model => model },
+    { label: 'tokens', value: model => new Model(model).countAudio(seconds * 1000), format: fmt.number(0) },
   ],
 });
 ```

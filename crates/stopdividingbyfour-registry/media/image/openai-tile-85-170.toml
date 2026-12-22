@@ -1,16 +1,7 @@
-reference = "https://platform.openai.com/docs/guides/images-vision#calculating-costs"
-note = "OpenAI 512x512 tile pricing: 85 base/low tokens, 170 per tile."
-models = ["gpt-4o", "gpt-4.1", "gpt-4.5", "gpt-5", "o1", "o3"]
-prefixes = [
-    "chatgpt-4o-",
-    "ft:gpt-4o",
-    "gpt-4o-",
-    "gpt-4.1-",
-    "gpt-4.5-",
-    "gpt-5-",
-    "o1-",
-    "o3-",
-]
+reference = "https://developers.openai.com/api/docs/guides/images-vision#tile-based-image-tokenization"
+note = "OpenAI 512x512 tiles: 85 base/low tokens, 170 per tile."
+models = ["gpt-4o", "gpt-4.1", "gpt-4.5"]
+prefixes = ["chatgpt-4o-", "ft:gpt-4o", "gpt-4o-", "gpt-4.1-", "gpt-4.5-"]
 
 [formula]
 type = "open_ai_tile"

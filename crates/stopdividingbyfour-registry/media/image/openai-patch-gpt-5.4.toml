@@ -1,0 +1,22 @@
+reference = "https://developers.openai.com/api/docs/guides/images-vision#model-sizing-behavior"
+note = "OpenAI 32x32 patches, 1.2x multiplier. Low detail has a larger budget than high; auto is high."
+models = ["gpt-5.4"]
+prefixes = ["gpt-5.4-"]
+
+[formula]
+type = "patch"
+patch_size = 32
+multiplier_num = 120
+multiplier_den = 100
+
+[formula.low]
+max_dim = 2048
+max_patches = 6144
+
+[formula.high]
+max_dim = 2048
+max_patches = 2500
+
+[formula.auto]
+max_dim = 2048
+max_patches = 2500

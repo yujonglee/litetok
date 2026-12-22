@@ -26,6 +26,6 @@ pub use family::TokenizerFamily;
 pub use id::{AudioSpecId, EstimatorId, ImageSpecId, Modality, ModelId, TokenizerId};
 #[cfg(feature = "catalog")]
 pub use media::{AudioCatalog, AudioCatalogEntry, ImageCatalog, ImageCatalogEntry};
-pub use media::{AudioFormula, ImageFormula};
+pub use media::{AudioFormula, ImageFormula, PatchLimits};
 #[cfg(feature = "catalog")]
 pub use models::{CatalogEntry, LabelSource, ModelCatalog};

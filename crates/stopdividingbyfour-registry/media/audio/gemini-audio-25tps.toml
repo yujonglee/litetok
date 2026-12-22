@@ -1,0 +1,10 @@
+reference = "https://ai.google.dev/gemini-api/docs/media-resolution#token-counts"
+note = "Gemini 3 and 4 audio input: 25 tokens/second."
+prefixes = ["gemini-3-", "gemini-3.", "gemini-4-", "gemini-4."]
+
+[formula]
+type = "linear_rate"
+tokens_num = 25
+tokens_den_ms = 1000
+min_tokens = 1
+overhead = 0

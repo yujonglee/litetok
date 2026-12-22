@@ -9,12 +9,12 @@ use stopdividingbyfour_registry::{AudioFormula, AudioSpecId, ImageFormula, Image
 /// Image detail level requested from the provider.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum ImageDetail {
-    /// Let the provider choose (for pricing, treated as high detail where applicable).
+    /// The model's default, which can cost more than high detail.
     #[default]
     Auto,
-    /// Low-resolution preview mode.
+    /// Coarse mode. Some models spend as many tokens on it as on high detail, or more.
     Low,
-    /// Full tiled/patched high-resolution mode.
+    /// Standard high-fidelity mode.
     High,
 }
 
@@ -207,10 +207,6 @@ impl Size {
         self.w.min(self.h)
     }
 
-    fn area(self) -> u64 {
-        self.w * self.h
-    }
-
     /// How many `side`-by-`side` cells cover the image.
     fn cells(self, side: NonZeroU32) -> u64 {
         let side = u64::from(side.get());
@@ -235,24 +231,67 @@ impl Size {
         }
     }
 
-    /// The largest proportional downscale that satisfies `fits`, which must hold for a single
-    /// pixel and for every size smaller than one it holds for.
+    /// Scales down so that the long side is at most `max`, rounding to the nearest pixel.
+    fn fit_long_side(self, max: NonZeroU32) -> Self {
+        let (max, long) = (u64::from(max.get()), self.long());
+        if long <= max {
+            return self;
+        }
+        let round = |side: u64| ((side * max + long / 2) / long).max(1);
+        Self {
+            w: round(self.w),
+            h: round(self.h),
+        }
+    }
+
+    /// OpenAI's downscale to a patch budget: fill the budget at the image's aspect ratio, then
+    /// shrink until one side is a whole number of patches.
+    ///
+    /// The documented `shrink_factor * min(floor(x) / x, floor(y) / y)`, where `x` and `y` are the
+    /// scaled sides in patches, equals `min(patch * floor(x) / w, patch * floor(y) / h)`, and
+    /// `x = sqrt(budget * w / h)`.
+    fn fit_patches(self, patch: NonZeroU32, budget: NonZeroU32) -> Self {
+        let budget = u64::from(budget.get());
+        if self.cells(patch) <= budget {
+            return self;
+        }
+        let patch = u64::from(patch.get());
+        let columns = (budget * self.w / self.h).isqrt().clamp(1, budget);
+        let rows = (budget * self.h / self.w).isqrt().clamp(1, budget);
+        if u128::from(columns) * u128::from(self.h) <= u128::from(rows) * u128::from(self.w) {
+            self.scaled(patch * columns, self.w)
+        } else {
+            self.scaled(patch * rows, self.h)
+        }
+    }
+
+    /// The largest proportional downscale that satisfies `fits`, by whole pixels of the long side
+    /// with the short side rounded half to even, as Anthropic's reference implementation does.
     fn shrink_until(self, fits: impl Fn(Self) -> bool) -> Self {
         if fits(self) {
             return self;
         }
-        // At least one step per pixel of the long side, so the smallest step is a single pixel.
-        let den = self.long().next_power_of_two().max(1 << 16);
-        let (mut fitting, mut too_large) = (1, den);
+        let (long, short) = (self.long(), self.short());
+        let at = |side: u64| {
+            let (quotient, twice) = (side * short / long, side * short % long * 2);
+            let up = twice > long || (twice == long && quotient % 2 == 1);
+            let other = (quotient + u64::from(up)).max(1);
+            if self.w >= self.h {
+                Self { w: side, h: other }
+            } else {
+                Self { w: other, h: side }
+            }
+        };
+        let (mut fitting, mut too_large) = (1, long);
         while too_large - fitting > 1 {
             let mid = fitting + (too_large - fitting) / 2;
-            if fits(self.scaled(mid, den)) {
+            if fits(at(mid)) {
                 fitting = mid;
             } else {
                 too_large = mid;
             }
         }
-        self.scaled(fitting, den)
+        at(fitting)
     }
 }
 
@@ -286,35 +325,36 @@ pub fn count_image_formula(formula: ImageFormula, input: ImageInput) -> usize {
             u128::from(base_tokens) + u128::from(size.cells(tile_size)) * u128::from(tile_tokens)
         }
         ImageFormula::Patch {
-            low_tokens: Some(low_tokens),
-            ..
-        } if low => u128::from(low_tokens),
-        ImageFormula::Patch {
             patch_size,
-            max_patches,
             multiplier_num,
             multiplier_den,
-            overhead,
-            ..
+            low,
+            high,
+            auto,
         } => {
-            let max_patches = u64::from(max_patches.get());
-            let patches = size
-                .shrink_until(|size| size.cells(patch_size) <= max_patches)
-                .cells(patch_size);
-            (u128::from(patches) * u128::from(multiplier_num))
+            let limits = match input.detail {
+                ImageDetail::Low => low,
+                ImageDetail::High => high,
+                ImageDetail::Auto => auto,
+            };
+            let size = limits.max_dim.map_or(size, |max| size.fit_long_side(max));
+            let size = limits
+                .max_patches
+                .map_or(size, |budget| size.fit_patches(patch_size, budget));
+            (u128::from(size.cells(patch_size)) * u128::from(multiplier_num))
                 .div_ceil(u128::from(multiplier_den.get()))
-                + u128::from(overhead)
         }
-        ImageFormula::Anthropic {
-            max_long_edge,
-            max_pixels,
-            divisor,
+        ImageFormula::AnthropicPatch {
+            patch_size,
+            max_edge,
+            max_patches,
         } => {
-            let area = size
-                .shrink_side_to(size.long(), max_long_edge)
-                .shrink_until(|size| size.area() <= max_pixels.get())
-                .area();
-            u128::from(area.div_ceil(u64::from(divisor.get())))
+            let patch = u64::from(patch_size.get());
+            let size = size.shrink_until(|size| {
+                size.long().div_ceil(patch) * patch <= u64::from(max_edge.get())
+                    && size.cells(patch_size) <= u64::from(max_patches.get())
+            });
+            u128::from(size.cells(patch_size))
         }
         ImageFormula::GeminiTile {
             small_threshold,
@@ -326,7 +366,8 @@ pub fn count_image_formula(formula: ImageFormula, input: ImageInput) -> usize {
             tile_tokens,
             ..
         } => u128::from(size.cells(tile_size)) * u128::from(tile_tokens),
-        ImageFormula::Fixed { tokens } => u128::from(tokens),
+        ImageFormula::Fixed { low_tokens, .. } if low => u128::from(low_tokens),
+        ImageFormula::Fixed { tokens, .. } => u128::from(tokens),
     })
 }
 
@@ -363,6 +404,8 @@ mod tests {
     use rstest::rstest;
 
     use core::num::NonZeroU64;
+
+    use stopdividingbyfour_registry::PatchLimits;
 
     use super::*;
 
@@ -405,19 +448,50 @@ mod tests {
         tile_size: nz32(512),
     };
 
-    const OPENAI_PATCH_12: ImageFormula = ImageFormula::Patch {
+    const fn limits(max_dim: u32, max_patches: u32) -> PatchLimits {
+        PatchLimits {
+            max_dim: NonZeroU32::new(max_dim),
+            max_patches: NonZeroU32::new(max_patches),
+        }
+    }
+
+    const GPT_5_4: ImageFormula = ImageFormula::Patch {
         patch_size: nz32(32),
-        max_patches: nz32(1536),
-        multiplier_num: 6,
-        multiplier_den: nz32(5),
-        overhead: 0,
-        low_tokens: None,
+        multiplier_num: 120,
+        multiplier_den: nz32(100),
+        low: limits(2048, 6144),
+        high: limits(2048, 2500),
+        auto: limits(2048, 2500),
     };
 
-    const ANTHROPIC: ImageFormula = ImageFormula::Anthropic {
-        max_long_edge: nz32(1568),
-        max_pixels: nz64(1_150_000),
-        divisor: nz32(750),
+    const GPT_6: ImageFormula = ImageFormula::Patch {
+        patch_size: nz32(32),
+        multiplier_num: 120,
+        multiplier_den: nz32(100),
+        low: limits(512, 0),
+        high: limits(65_535, 2500),
+        auto: limits(65_535, 0),
+    };
+
+    const PATCHES_1536: ImageFormula = ImageFormula::Patch {
+        patch_size: nz32(32),
+        multiplier_num: 1,
+        multiplier_den: nz32(1),
+        low: limits(0, 1536),
+        high: limits(0, 1536),
+        auto: limits(0, 1536),
+    };
+
+    const ANTHROPIC_STANDARD: ImageFormula = ImageFormula::AnthropicPatch {
+        patch_size: nz32(28),
+        max_edge: nz32(1568),
+        max_patches: nz32(1568),
+    };
+
+    const ANTHROPIC_HIGH: ImageFormula = ImageFormula::AnthropicPatch {
+        patch_size: nz32(28),
+        max_edge: nz32(2576),
+        max_patches: nz32(4784),
     };
 
     const GEMINI: ImageFormula = ImageFormula::GeminiTile {
@@ -455,22 +529,60 @@ mod tests {
         assert_eq!(got, expected);
     }
 
+    // The first three high-detail GPT-6 cases are the worked examples in OpenAI's docs.
     #[rstest]
-    #[case(320, 320, 120)]
-    #[case(1024, 1024, 1229)]
-    #[case(4096, 4096, 1826)]
-    fn openai_patch_32_x12(#[case] width: u32, #[case] height: u32, #[case] expected: usize) {
-        let got = count_image_formula(OPENAI_PATCH_12, image(width, height));
+    #[case(GPT_6, 1024, 1024, ImageDetail::High, 1229)]
+    #[case(GPT_6, 2048, 2048, ImageDetail::High, 3000)]
+    #[case(GPT_6, 4096, 512, ImageDetail::High, 2458)]
+    #[case(GPT_6, 1024, 1024, ImageDetail::Low, 308)]
+    #[case(GPT_6, 3840, 2160, ImageDetail::Auto, 9792)]
+    #[case(GPT_5_4, 1920, 1080, ImageDetail::High, 2448)]
+    #[case(GPT_5_4, 2048, 2048, ImageDetail::High, 3000)]
+    #[case(GPT_5_4, 2048, 2048, ImageDetail::Low, 4916)]
+    fn openai_patches(
+        #[case] formula: ImageFormula,
+        #[case] width: u32,
+        #[case] height: u32,
+        #[case] detail: ImageDetail,
+        #[case] expected: usize,
+    ) {
+        let got = count_image_formula(formula, image(width, height).with_detail(detail));
         assert_eq!(got, expected);
     }
 
+    // The table and the A4 example in Anthropic's docs.
     #[rstest]
-    #[case(1000, 1000, 1334)]
-    #[case(200, 200, 54)]
-    #[case(3000, 3000, 1533)]
-    fn anthropic_image(#[case] width: u32, #[case] height: u32, #[case] expected: usize) {
-        let got = count_image_formula(ANTHROPIC, image(width, height));
-        assert_eq!(got, expected);
+    #[case(200, 200, 64, 64)]
+    #[case(1000, 1000, 1296, 1296)]
+    #[case(1092, 1092, 1521, 1521)]
+    #[case(1920, 1080, 1560, 2691)]
+    #[case(2000, 1500, 1564, 3888)]
+    #[case(3840, 2160, 1560, 4784)]
+    #[case(1075, 1520, 33 * 47, 2145)]
+    fn anthropic_tiers(
+        #[case] width: u32,
+        #[case] height: u32,
+        #[case] standard: usize,
+        #[case] high: usize,
+    ) {
+        for (w, h) in [(width, height), (height, width)] {
+            assert_eq!(
+                count_image_formula(ANTHROPIC_STANDARD, image(w, h)),
+                standard
+            );
+            assert_eq!(count_image_formula(ANTHROPIC_HIGH, image(w, h)), high);
+        }
+    }
+
+    #[rstest]
+    fn fixed_cost_depends_only_on_detail() {
+        let formula = ImageFormula::Fixed {
+            tokens: 1120,
+            low_tokens: 280,
+        };
+        assert_eq!(count_image_formula(formula, image(4096, 1)), 1120);
+        let low = image(4096, 1).with_detail(ImageDetail::Low);
+        assert_eq!(count_image_formula(formula, low), 280);
     }
 
     #[rstest]
@@ -542,11 +654,14 @@ mod tests {
     #[case(1 << 24, 1 << 24)]
     #[case(u32::MAX, u32::MAX)]
     fn huge_squares_shrink_to_the_limit(#[case] width: u32, #[case] height: u32) {
-        // 39 * 39 patches * 1.2 and 1072 * 1072 pixels / 750.
-        let patches = count_image_formula(OPENAI_PATCH_12, image(width, height));
-        assert_eq!(patches, 1826);
-        let pixels = count_image_formula(ANTHROPIC, image(width, height));
-        assert!((1530..=1534).contains(&pixels), "{pixels}");
+        assert_eq!(
+            count_image_formula(PATCHES_1536, image(width, height)),
+            39 * 39
+        );
+        assert_eq!(
+            count_image_formula(ANTHROPIC_STANDARD, image(width, height)),
+            39 * 39
+        );
     }
 
     #[rstest]
@@ -555,8 +670,8 @@ mod tests {
     #[case(u32::MAX, u32::MAX)]
     fn extreme_sizes_stay_in_range(#[case] width: u32, #[case] height: u32) {
         let input = image(width, height);
-        assert!((1..=1844).contains(&count_image_formula(OPENAI_PATCH_12, input)));
-        assert!((1..=1534).contains(&count_image_formula(ANTHROPIC, input)));
+        assert!((1..=1536).contains(&count_image_formula(PATCHES_1536, input)));
+        assert!((1..=1568).contains(&count_image_formula(ANTHROPIC_STANDARD, input)));
         assert!(count_image_formula(OPENAI_85_170, input) >= 255);
     }
 

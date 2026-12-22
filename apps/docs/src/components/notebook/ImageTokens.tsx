@@ -1,0 +1,234 @@
+import * as Cell from '@stopdividingbyfour/notebook-react/cell';
+import { Button } from '@stopdividingbyfour/ui/components/button';
+import { Input } from '@stopdividingbyfour/ui/components/input';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
+import { ImageUp } from 'lucide-react';
+import { type DragEvent, useEffect, useId, useRef, useState } from 'react';
+import { ImageCounter, imageDimensions } from 'stopdividingbyfour/wasm';
+import { type Detail, DETAILS, IMAGE_MODELS, type ImageGrid, imageGrid, type Size } from '../../lib/image-grid';
+
+const MAX_SIDE = 20_000;
+const COUNTERS = IMAGE_MODELS.map((model) => ({ model, counter: ImageCounter.fromModel(model) }));
+
+function validSide(side: string): number | undefined {
+  const value = Number(side);
+  return Number.isInteger(value) && value >= 1 && value <= MAX_SIDE ? value : undefined;
+}
+
+export function ImageTokens() {
+  const id = useId();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [width, setWidth] = useState('1920');
+  const [height, setHeight] = useState('1080');
+  const [detail, setDetail] = useState<Detail>('high');
+  const [model, setModel] = useState(IMAGE_MODELS[0]!);
+  const [preview, setPreview] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [lastSize, setLastSize] = useState<Size>({ width: 1920, height: 1080 });
+
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+
+  const parsed = { width: validSide(width), height: validSide(height) };
+  const invalid = parsed.width === undefined || parsed.height === undefined;
+
+  function resize(nextWidth: string, nextHeight: string) {
+    setWidth(nextWidth);
+    setHeight(nextHeight);
+    setPreview(undefined);
+    setError(undefined);
+    const next = { width: validSide(nextWidth), height: validSide(nextHeight) };
+    if (next.width !== undefined && next.height !== undefined) {
+      setLastSize({ width: next.width, height: next.height });
+    }
+  }
+
+  async function open(file: File | undefined) {
+    if (!file) return;
+    try {
+      const size = imageDimensions(new Uint8Array(await file.arrayBuffer()));
+      if (size.width > MAX_SIDE || size.height > MAX_SIDE) {
+        setError(`Use an image up to ${MAX_SIDE.toLocaleString('en-US')} pixels per side.`);
+        return;
+      }
+      resize(String(size.width), String(size.height));
+      setPreview(URL.createObjectURL(file));
+    } catch {
+      setError('Could not read the size. Use a PNG, JPEG, WebP, or GIF.');
+    }
+  }
+
+  const grid = imageGrid(model, lastSize, detail);
+  const counts = COUNTERS.map(({ model, counter }) => ({
+    model,
+    tokens: counter.count(lastSize.width, lastSize.height, detail),
+  }));
+  const largest = Math.max(...counts.map(({ tokens }) => tokens));
+  const resized = grid.size.width !== lastSize.width || grid.size.height !== lastSize.height;
+
+  return (
+    <Cell.Content
+      data-slot="image-tokens"
+      className="flex flex-col"
+      onDragOver={(event: DragEvent) => event.preventDefault()}
+      onDrop={(event: DragEvent) => {
+        event.preventDefault();
+        void open(event.dataTransfer.files[0]);
+      }}
+    >
+      <Cell.Header>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="xs" onClick={() => fileRef.current?.click()}>
+            <ImageUp aria-hidden="true" className="size-3.5" />
+            Choose or drop an image
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            aria-label="Image file"
+            className="hidden"
+            onChange={(event) => {
+              void open(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Input
+              aria-label="Width in pixels"
+              inputMode="numeric"
+              value={width}
+              aria-invalid={parsed.width === undefined}
+              onChange={(event) => resize(event.target.value, height)}
+              className="h-7 w-18 bg-card px-2 font-mono text-xs md:text-xs"
+            />
+            ×
+            <Input
+              aria-label="Height in pixels"
+              inputMode="numeric"
+              value={height}
+              aria-invalid={parsed.height === undefined}
+              onChange={(event) => resize(width, event.target.value)}
+              className="h-7 w-18 bg-card px-2 font-mono text-xs md:text-xs"
+            />
+            px
+          </div>
+        </div>
+        <fieldset className="flex items-center gap-1 text-xs">
+          <legend className="sr-only">Detail level</legend>
+          {DETAILS.map((value) => (
+            <label
+              key={value}
+              className="cursor-pointer rounded-full px-2.5 py-1 text-muted-foreground has-checked:bg-muted has-checked:font-medium has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
+            >
+              <input
+                type="radio"
+                name={`${id}-detail`}
+                checked={detail === value}
+                onChange={() => setDetail(value)}
+                className="sr-only"
+              />
+              {value}
+            </label>
+          ))}
+        </fieldset>
+      </Cell.Header>
+
+      {(invalid || error) && (
+        <p role="alert" className="px-3.5 pt-3 text-xs text-destructive">
+          {error ?? `Enter whole pixels from 1 to ${MAX_SIDE.toLocaleString('en-US')}.`}
+        </p>
+      )}
+
+      <div className="grid gap-4 p-3.5 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <GridPreview grid={grid} preview={preview} />
+          <div aria-live="polite" className="text-xs tabular-nums">
+            <p data-slot="image-tokens-formula" className="font-mono text-foreground">
+              {grid.formula}
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              {grid.rejected
+                ? 'The API rejects images above 30,000 patches.'
+                : resized
+                  ? `Resized to ${grid.size.width} × ${grid.size.height} first`
+                  : 'Counted at full size'}
+            </p>
+          </div>
+        </div>
+
+        <fieldset className="flex min-w-0 flex-col gap-0.5">
+          <legend className="sr-only">Model</legend>
+          {counts.map(({ model: name, tokens }) => (
+            <label
+              key={name}
+              className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs has-checked:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring"
+            >
+              <input
+                type="radio"
+                name={`${id}-model`}
+                checked={model === name}
+                onChange={() => setModel(name)}
+                className="sr-only"
+              />
+              <span className="flex justify-between gap-3 font-mono">
+                <span className="truncate">{name}</span>
+                <span className="tabular-nums">{tokens.toLocaleString('en-US')}</span>
+              </span>
+              <span aria-hidden="true" className="mt-1.5 block h-1.5 rounded-full bg-border">
+                <span
+                  className={cn('block h-full rounded-full', model === name ? 'bg-primary' : 'bg-muted-foreground/50')}
+                  style={{ width: `${(100 * tokens) / largest}%` }}
+                />
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      </div>
+
+      <p className="border-t border-border px-3.5 py-2.5 text-[11px] text-muted-foreground">
+        Your image stays in this browser. Claude has no detail setting, so its counts do not change with it.
+      </p>
+    </Cell.Content>
+  );
+}
+
+function GridPreview({ grid, preview }: { grid: ImageGrid; preview: string | undefined }) {
+  const pattern = useId();
+  const { width, height } = grid.size;
+  return (
+    <div className="flex h-56 items-center justify-center rounded-md bg-muted/50 p-2">
+      <svg
+        role="img"
+        aria-label={
+          grid.cell ? `Image divided into ${grid.columns} by ${grid.rows} cells` : 'Image counted at a flat cost'
+        }
+        viewBox={`0 0 ${width} ${height}`}
+        className="size-full"
+      >
+        <rect width={width} height={height} className="fill-primary/10" />
+        {preview && <image href={preview} width={width} height={height} preserveAspectRatio="none" />}
+        {grid.cell && (
+          <>
+            <defs>
+              <pattern id={pattern} width={grid.cell} height={grid.cell} patternUnits="userSpaceOnUse">
+                <path
+                  d={`M ${grid.cell} 0 H 0 V ${grid.cell}`}
+                  className="fill-none stroke-primary/70"
+                  strokeWidth={Math.max(width, height) / 500}
+                />
+              </pattern>
+            </defs>
+            <rect width={width} height={height} fill={`url(#${pattern})`} />
+          </>
+        )}
+        <rect
+          width={width}
+          height={height}
+          className="fill-none stroke-primary"
+          strokeWidth="1.5"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    </div>
+  );
+}

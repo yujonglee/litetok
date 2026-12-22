@@ -1,0 +1,20 @@
+reference = "https://developers.openai.com/api/docs/guides/images-vision#model-sizing-behavior"
+note = "OpenAI 32x32 patches, 1.2x multiplier. Auto is original detail, which the API rejects above 30,000 patches."
+models = ["gpt-6-astra"]
+prefixes = ["gpt-6-astra-"]
+
+[formula]
+type = "patch"
+patch_size = 32
+multiplier_num = 120
+multiplier_den = 100
+
+[formula.low]
+max_dim = 512
+
+[formula.high]
+max_dim = 65535
+max_patches = 2500
+
+[formula.auto]
+max_dim = 65535

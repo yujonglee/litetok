@@ -1,0 +1,19 @@
+reference = "https://developers.openai.com/api/docs/guides/images-vision#model-sizing-behavior"
+note = "OpenAI 32x32 patches, 1.72x multiplier. The docs still list the multiplier of these deprecated models but not their limits; 1,536 patches is the limit they last documented."
+models = ["o4-mini"]
+prefixes = ["o4-mini-"]
+
+[formula]
+type = "patch"
+patch_size = 32
+multiplier_num = 172
+multiplier_den = 100
+
+[formula.low]
+max_patches = 1536
+
+[formula.high]
+max_patches = 1536
+
+[formula.auto]
+max_patches = 1536

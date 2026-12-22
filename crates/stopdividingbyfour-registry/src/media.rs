@@ -22,7 +22,7 @@ use crate::{Audio, AudioSpecId, Error, Image, ImageSpecId, ModelId, ModelResolve
     serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)
 )]
 pub enum ImageFormula {
-    /// OpenAI tile-based pricing (e.g. GPT-4o 85/170, GPT-5.1 70/140).
+    /// OpenAI tile-based pricing (e.g. GPT-4o 85/170, GPT-5 70/140).
     ///
     /// Low detail returns `low_tokens`. High/auto detail scales to fit `max_dim`, then scales the
     /// shortest side to at most `short_side`, tiles into `tile_size × tile_size` crops, and returns
@@ -35,26 +35,25 @@ pub enum ImageFormula {
         short_side: NonZeroU32,
         tile_size: NonZeroU32,
     },
-    /// Patch-based pricing (e.g. GPT-5.4 32×32 × 1.2, GPT-4.1-mini/nano).
+    /// OpenAI patch-based pricing.
     ///
-    /// Counts `patch_size × patch_size` patches, scaling down proportionally if the grid exceeds
-    /// `max_patches`, then multiplies by the exact rational `multiplier_num / multiplier_den`
-    /// (ceiling) and adds `overhead`.
+    /// Resizes to the limits of the requested detail level, counts the `patch_size × patch_size`
+    /// patches that cover the image, then multiplies by `multiplier_num / multiplier_den`
+    /// (ceiling).
     Patch {
         patch_size: NonZeroU32,
-        max_patches: NonZeroU32,
         multiplier_num: u32,
         multiplier_den: NonZeroU32,
-        #[cfg_attr(feature = "catalog", serde(default))]
-        overhead: u32,
-        #[cfg_attr(feature = "catalog", serde(default))]
-        low_tokens: Option<u32>,
+        low: PatchLimits,
+        high: PatchLimits,
+        auto: PatchLimits,
     },
-    /// Anthropic pricing: scale to fit `max_long_edge` and `max_pixels`, then `ceil(w * h / divisor)`.
-    Anthropic {
-        max_long_edge: NonZeroU32,
-        max_pixels: NonZeroU64,
-        divisor: NonZeroU32,
+    /// Anthropic pricing: one token per `patch_size × patch_size` patch, after resizing to the
+    /// largest size whose patches fit both `max_edge` pixels per side and `max_patches` in total.
+    AnthropicPatch {
+        patch_size: NonZeroU32,
+        max_edge: NonZeroU32,
+        max_patches: NonZeroU32,
     },
     /// Gemini tile-based pricing: `small_tokens` if both edges `<= small_threshold`, otherwise
     /// `ceil(w / tile_size) * ceil(h / tile_size) * tile_tokens`.
@@ -64,8 +63,19 @@ pub enum ImageFormula {
         tile_size: NonZeroU32,
         tile_tokens: u32,
     },
-    /// Constant token cost regardless of dimensions.
-    Fixed { tokens: u32 },
+    /// Constant token cost regardless of dimensions. Low detail returns `low_tokens`.
+    Fixed { tokens: u32, low_tokens: u32 },
+}
+
+/// Resizing limits of one detail level in [`ImageFormula::Patch`]. An absent limit does not apply.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[cfg_attr(feature = "catalog", derive(Deserialize, Serialize))]
+#[cfg_attr(feature = "catalog", serde(deny_unknown_fields))]
+pub struct PatchLimits {
+    /// Longest side in pixels.
+    pub max_dim: Option<NonZeroU32>,
+    /// Patches that cover the image, before the multiplier.
+    pub max_patches: Option<NonZeroU32>,
 }
 
 /// Deterministic analytical formula for audio token counts.
@@ -397,36 +407,32 @@ mod tests {
     #[rstest]
     fn bundled_image_and_audio_catalogs_load_and_resolve() {
         let images = ImageCatalog::read(ImageCatalog::bundled_dir()).unwrap();
-        assert_eq!(
-            images
-                .resolve(ModelId::new("gpt-4o").unwrap())
-                .map(|id| id.as_str()),
-            Some("openai-tile-85-170")
-        );
-        assert_eq!(
-            images
-                .resolve(ModelId::new("gpt-5.1").unwrap())
-                .map(|id| id.as_str()),
-            Some("openai-tile-70-140")
-        );
-        assert_eq!(
-            images
-                .resolve(ModelId::new("gpt-5.4").unwrap())
-                .map(|id| id.as_str()),
-            Some("openai-patch-32-x12")
-        );
-        assert_eq!(
-            images
-                .resolve(ModelId::new("claude-sonnet-5-5").unwrap())
-                .map(|id| id.as_str()),
-            Some("anthropic-image")
-        );
-        assert_eq!(
-            images
-                .resolve(ModelId::new("gemini-2.5-flash").unwrap())
-                .map(|id| id.as_str()),
-            Some("gemini-tile-258")
-        );
+        for (model, spec) in [
+            ("gpt-4o", "openai-tile-85-170"),
+            ("gpt-4o-mini", "openai-tile-2833-5667"),
+            ("ft:gpt-4o-mini:acme", "openai-tile-2833-5667"),
+            ("o3", "openai-tile-75-150"),
+            ("gpt-5", "openai-tile-70-140"),
+            ("gpt-5.1", "openai-tile-70-140"),
+            ("gpt-5-mini", "openai-patch-1536-x120"),
+            ("gpt-5.2", "openai-patch-6144-x120"),
+            ("gpt-4.1-mini", "openai-patch-6144-x162"),
+            ("gpt-5.4-nano", "openai-patch-gpt-5.4"),
+            ("gpt-5.5", "openai-patch-gpt-5.5"),
+            ("gpt-5.6-sol", "openai-patch-gpt-5.6"),
+            ("gpt-6-astra", "openai-patch-gpt-6"),
+            ("claude-3-7-sonnet-20250219", "anthropic-patch-1568"),
+            ("claude-haiku-4-5-20251001", "anthropic-patch-1568"),
+            ("claude-opus-4-20250514", "anthropic-patch-1568"),
+            ("claude-opus-4-6", "anthropic-patch-1568"),
+            ("claude-opus-4-7", "anthropic-patch-4784"),
+            ("claude-sonnet-5-5", "anthropic-patch-4784"),
+            ("gemini-2.5-flash", "gemini-tile-258"),
+            ("gemini-3.1-pro-preview", "gemini-fixed-1120"),
+        ] {
+            let resolved = images.resolve(ModelId::new(model).unwrap());
+            assert_eq!(resolved.map(|id| id.as_str()), Some(spec), "{model}");
+        }
 
         let audio = AudioCatalog::read(AudioCatalog::bundled_dir()).unwrap();
         assert_eq!(
@@ -441,10 +447,16 @@ mod tests {
                 .map(|id| id.as_str()),
             Some("gemini-audio-32tps")
         );
+        assert_eq!(
+            audio
+                .resolve(ModelId::new("gemini-3-flash-preview").unwrap())
+                .map(|id| id.as_str()),
+            Some("gemini-audio-25tps")
+        );
     }
     #[rstest]
     #[case("type = \"gemini_tile\"\nsmall_threshold = 384\nsmall_tokens = 258\ntile_size = 0\ntile_tokens = 258")]
-    #[case("type = \"anthropic\"\nmax_long_edge = 1568\nmax_pixels = 0\ndivisor = 750")]
+    #[case("type = \"anthropic_patch\"\npatch_size = 28\nmax_edge = 1568\nmax_patches = 0")]
     fn zero_limits_and_divisors_do_not_parse(#[case] manifest: &str) {
         let error = toml::from_str::<ImageFormula>(manifest).unwrap_err();
         assert!(error.to_string().contains("nonzero"), "{error}");

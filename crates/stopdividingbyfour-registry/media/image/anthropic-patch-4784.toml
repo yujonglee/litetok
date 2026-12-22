@@ -1,0 +1,9 @@
+reference = "https://platform.claude.com/docs/en/build-with-claude/vision#evaluate-image-size"
+note = "Anthropic high-resolution tier: Claude 4.7 and later, so any model the standard tier does not list."
+prefixes = ["claude-"]
+
+[formula]
+type = "anthropic_patch"
+patch_size = 28
+max_edge = 2576
+max_patches = 4784

@@ -1,0 +1,13 @@
+reference = "https://developers.openai.com/api/docs/guides/images-vision#tile-based-image-tokenization"
+note = "OpenAI 512x512 tiles: 2833 base/low tokens, 5667 per tile."
+models = ["gpt-4o-mini"]
+prefixes = ["ft:gpt-4o-mini", "gpt-4o-mini-"]
+
+[formula]
+type = "open_ai_tile"
+low_tokens = 2833
+base_tokens = 2833
+tile_tokens = 5667
+max_dim = 2048
+short_side = 768
+tile_size = 512

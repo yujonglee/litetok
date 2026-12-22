@@ -10,13 +10,14 @@
 
 use std::fmt::Write as _;
 use std::fs;
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use stopdividingbyfour_core::FEATURE_NAMES;
 use stopdividingbyfour_registry::{
-    AudioCatalog, AudioFormula, ImageCatalog, ImageFormula, ModelCatalog, ModelResolver, Registry,
-    Source,
+    AudioCatalog, AudioFormula, ImageCatalog, ImageFormula, ModelCatalog, ModelResolver,
+    PatchLimits, Registry, Source,
 };
 use toml::{Table, Value};
 
@@ -319,20 +320,23 @@ fn format_image_formula(formula: ImageFormula) -> String {
         ),
         ImageFormula::Patch {
             patch_size,
-            max_patches,
             multiplier_num,
             multiplier_den,
-            overhead,
-            low_tokens,
+            low,
+            high,
+            auto,
         } => format!(
-            "crate::ImageFormula::Patch {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap(), multiplier_num: {multiplier_num}, multiplier_den: core::num::NonZeroU32::new({multiplier_den}).unwrap(), overhead: {overhead}, low_tokens: {low_tokens:?} }}"
+            "crate::ImageFormula::Patch {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), multiplier_num: {multiplier_num}, multiplier_den: core::num::NonZeroU32::new({multiplier_den}).unwrap(), low: {}, high: {}, auto: {} }}",
+            format_patch_limits(low),
+            format_patch_limits(high),
+            format_patch_limits(auto),
         ),
-        ImageFormula::Anthropic {
-            max_long_edge,
-            max_pixels,
-            divisor,
+        ImageFormula::AnthropicPatch {
+            patch_size,
+            max_edge,
+            max_patches,
         } => format!(
-            "crate::ImageFormula::Anthropic {{ max_long_edge: core::num::NonZeroU32::new({max_long_edge}).unwrap(), max_pixels: core::num::NonZeroU64::new({max_pixels}).unwrap(), divisor: core::num::NonZeroU32::new({divisor}).unwrap() }}"
+            "crate::ImageFormula::AnthropicPatch {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), max_edge: core::num::NonZeroU32::new({max_edge}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap() }}"
         ),
         ImageFormula::GeminiTile {
             small_threshold,
@@ -342,8 +346,22 @@ fn format_image_formula(formula: ImageFormula) -> String {
         } => format!(
             "crate::ImageFormula::GeminiTile {{ small_threshold: {small_threshold}, small_tokens: {small_tokens}, tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), tile_tokens: {tile_tokens} }}"
         ),
-        ImageFormula::Fixed { tokens } => format!("crate::ImageFormula::Fixed {{ tokens: {tokens} }}"),
+        ImageFormula::Fixed { tokens, low_tokens } => format!(
+            "crate::ImageFormula::Fixed {{ tokens: {tokens}, low_tokens: {low_tokens} }}"
+        ),
     }
+}
+
+fn format_patch_limits(limits: PatchLimits) -> String {
+    let limit = |value: Option<NonZeroU32>| match value {
+        Some(value) => format!("core::num::NonZeroU32::new({value})"),
+        None => "None".to_owned(),
+    };
+    format!(
+        "crate::PatchLimits {{ max_dim: {}, max_patches: {} }}",
+        limit(limits.max_dim),
+        limit(limits.max_patches)
+    )
 }
 
 fn format_audio_formula(formula: AudioFormula) -> String {

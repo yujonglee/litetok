@@ -62,7 +62,7 @@ class EstimateTests(unittest.TestCase):
         self.assertEqual(gpt54.text.name, "o200k_base")
         self.assertEqual(gpt4o.image.name, "openai-tile-85-170")
         self.assertEqual(gpt51.image.name, "openai-tile-70-140")
-        self.assertEqual(gpt54.image.name, "openai-patch-32-x12")
+        self.assertEqual(gpt54.image.name, "openai-patch-gpt-5.4")
         self.assertEqual(gpt4o.count_image(1024, 1024, "high"), 765)
         self.assertEqual(gpt4o.count_image(1024, 1024, "low"), 85)
         self.assertEqual(gpt51.count_image(1024, 1024, "high"), 630)

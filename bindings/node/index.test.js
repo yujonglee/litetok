@@ -84,7 +84,7 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
     assert.equal(gpt54.text.name, 'o200k_base')
     assert.equal(gpt4o.image.name, 'openai-tile-85-170')
     assert.equal(gpt51.image.name, 'openai-tile-70-140')
-    assert.equal(gpt54.image.name, 'openai-patch-32-x12')
+    assert.equal(gpt54.image.name, 'openai-patch-gpt-5.4')
     assert.equal(gpt4o.countImage(1024, 1024, 'high'), 765)
     assert.equal(gpt4o.countImage(1024, 1024, 'low'), 85)
     assert.equal(gpt51.countImage(1024, 1024, 'high'), 630)

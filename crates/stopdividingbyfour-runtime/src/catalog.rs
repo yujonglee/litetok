@@ -153,7 +153,7 @@ mod tests {
         }
         assert_eq!(gpt4o.image().unwrap().name(), "openai-tile-85-170");
         assert_eq!(gpt51.image().unwrap().name(), "openai-tile-70-140");
-        assert_eq!(gpt54.image().unwrap().name(), "openai-patch-32-x12");
+        assert_eq!(gpt54.image().unwrap().name(), "openai-patch-gpt-5.4");
 
         let img = ImageInput::new(1024, 1024)
             .unwrap()
@@ -241,7 +241,7 @@ mod tests {
             ImageCounter::from_model("claude-sonnet-5-5")
                 .unwrap()
                 .name(),
-            "anthropic-image"
+            "anthropic-patch-4784"
         );
         assert_eq!(
             AudioCounter::from_model("gemini-2.5-flash").unwrap().name(),

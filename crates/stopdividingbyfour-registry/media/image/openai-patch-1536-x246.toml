@@ -1,0 +1,19 @@
+reference = "https://developers.openai.com/api/docs/guides/images-vision#model-sizing-behavior"
+note = "OpenAI 32x32 patches, 2.46x multiplier. The docs still list the multiplier of these deprecated models but not their limits; 1,536 patches is the limit they last documented."
+models = ["gpt-4.1-nano"]
+prefixes = ["gpt-4.1-nano-"]
+
+[formula]
+type = "patch"
+patch_size = 32
+multiplier_num = 246
+multiplier_den = 100
+
+[formula.low]
+max_patches = 1536
+
+[formula.high]
+max_patches = 1536
+
+[formula.auto]
+max_patches = 1536
