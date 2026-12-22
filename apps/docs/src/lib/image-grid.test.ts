@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ImageCounter } from 'stopdividingbyfour/wasm';
-import { readImageRules } from '../../plugins/image-rules.mjs';
+import { readImageRules } from '../../plugins/vite/image-rules.ts';
 import { DETAILS, gridSum, imageFormula, imageGrid } from './image-grid.ts';
 
 const { rules } = await readImageRules();

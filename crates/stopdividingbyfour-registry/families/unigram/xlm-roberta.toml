@@ -2,43 +2,11 @@ evidence = "measured"
 label_source = "FacebookAI/xlm-roberta-base"
 text_counts_sha256 = "742f41c75ecaad83e74f7ee5478223086b974f4675037dfdd3291bee99e450ce"
 
-[[variant]]
-file = "tokenizer.json"
-sha256 = "a898ea75433890f6610f4e470b8ebeb0c21dce5c8dd61f892eb09eb5919d2e2c"
-controls_sha256 = "c1beab2882922560f8d810d65c7101de479cdf286f26b632f456f40fd151eac3"
-
-[variant.checkpoints]
-"FacebookAI/xlm-roberta-base" = "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089"
-"FacebookAI/xlm-roberta-large" = "c23d21b0620b635a76227c604d44e43a9f0ee389"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "69564b696052886ed0ac63fa393e928384e0f8caada38c1f4864a9bfbf379c15"
-controls_sha256 = "c1beab2882922560f8d810d65c7101de479cdf286f26b632f456f40fd151eac3"
-
-[variant.checkpoints]
-"BAAI/bge-reranker-v2-m3" = "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "f59925fcb90c92b894cb93e51bb9b4a6105c5c249fe54ce1c704420ac39b81af"
-controls_sha256 = "c1beab2882922560f8d810d65c7101de479cdf286f26b632f456f40fd151eac3"
-
-[variant.checkpoints]
-"jinaai/jina-embeddings-v3" = "ab036b023d30b4d1138c4c3bfa9f0c445ab455d6"
-
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "sentencepiece.bpe.model"
 sha256 = "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865"
 controls_sha256 = "1f9dd5163bbe372be597a13f2c5cd80f17e39ef7c9e8561341ef1f23792e98a1"
 
-[variant.checkpoints]
+[source.checkpoints]
 "facebook/mbart-large-50-many-to-many-mmt" = "e30b6cb8eb0d43a0b73cab73c7676b9863223a30"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626"
-controls_sha256 = "c1beab2882922560f8d810d65c7101de479cdf286f26b632f456f40fd151eac3"
-
-[variant.checkpoints]
-"intfloat/multilingual-e5-large" = "3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3"

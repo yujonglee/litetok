@@ -1,5 +1,6 @@
 evidence = "documented"
 
-[[mapping]]
+[[source]]
+kind = "provider"
 reference = "https://github.com/mistralai/mistral-common/blob/v1.11.2/src/mistral_common/tokens/tokenizers/mistral.py#L406-L423"
 models = ["mistral-medium-2312"]

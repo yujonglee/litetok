@@ -1,6 +1,8 @@
 //! `tests/registry.json`: a registry file, also read by the Python and Node.js tests.
 
-use stopdividingbyfour_providers::{Estimator, FieldCase, Registry};
+use stopdividingbyfour_providers::{
+    Estimator, FieldCase, Registry, RegistryRequest, OFFLINE_VARIABLE, URL_VARIABLE,
+};
 
 const FILE: &str = include_str!("registry.json");
 const BASE: &str = "claude-sonnet-5-5";
@@ -63,6 +65,67 @@ fn the_published_registry_matches_the_built_in_models() {
         match registry.models().iter().find(|model| model.id() == id) {
             Some(published) => assert_eq!(published.framing, expected, "{id}"),
             None => assert_eq!(id, BASE),
+        }
+    }
+}
+
+#[test]
+fn a_request_uses_the_given_url_version_and_client() {
+    let request = Registry::request().url("http://localhost/v1/");
+    assert_eq!(request.target().unwrap(), "http://localhost/v1/latest.json");
+    let pinned = request.clone().version(7);
+    let registry = pinned
+        .fetch_with(&|url: &str| {
+            assert_eq!(url, "http://localhost/v1/7.json");
+            Ok::<_, std::io::Error>(FILE.to_string())
+        })
+        .unwrap();
+    assert_eq!(registry.json(), FILE);
+
+    let error = request.version(6).read(FILE).unwrap_err().to_string();
+    assert_eq!(error, "invalid registry: expected version 6, not 7");
+    let error = pinned.fetch_with(&|_: &str| Err::<String, _>("no route"));
+    assert_eq!(
+        error.unwrap_err().to_string(),
+        "cannot fetch the registry: no route"
+    );
+}
+
+/// Variables are per process, so each case runs this test binary again.
+#[test]
+fn variables_change_the_url_and_stop_downloads() {
+    const CASE: &str = "REGISTRY_TEST_CASE";
+    let get = |url: &str| Err::<String, _>(url.to_string());
+    let fetch = |request: RegistryRequest| request.fetch_with(&get).unwrap_err().to_string();
+    match std::env::var(CASE).as_deref() {
+        Ok("url") => {
+            assert_eq!(
+                Registry::request().target().unwrap(),
+                "http://mirror/latest.json"
+            );
+            let request = Registry::request().url("http://code");
+            assert_eq!(request.target().unwrap(), "http://code/latest.json");
+            assert!(fetch(request).ends_with("http://code/latest.json"));
+        }
+        Ok("offline") => {
+            assert!(Registry::request().target().is_err());
+            let error = fetch(Registry::request().url("http://code"));
+            assert!(
+                error.ends_with("STOPDIVIDINGBYFOUR_OFFLINE is set"),
+                "{error}"
+            );
+        }
+        _ => {
+            for (case, offline) in [("url", "0"), ("offline", "1")] {
+                let status = std::process::Command::new(std::env::current_exe().unwrap())
+                    .args(["--exact", "variables_change_the_url_and_stop_downloads"])
+                    .env(CASE, case)
+                    .env(URL_VARIABLE, "http://mirror")
+                    .env(OFFLINE_VARIABLE, offline)
+                    .status()
+                    .unwrap();
+                assert!(status.success(), "{case}");
+            }
         }
     }
 }

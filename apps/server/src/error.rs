@@ -14,6 +14,7 @@ pub enum ErrorFormat {
     Anthropic,
 }
 
+#[derive(Clone)]
 pub enum ApiError {
     Json(StatusCode),
     InvalidRequest(Cow<'static, str>),
@@ -80,7 +81,7 @@ impl ApiError {
             Self::Uncalibrated => (
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "invalid_request_error",
-                "framing_unknown",
+                "overhead_unknown",
                 Cow::Borrowed("text alone cannot be counted for this model, only messages"),
             ),
             Self::Busy => (

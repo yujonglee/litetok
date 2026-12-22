@@ -22,7 +22,9 @@ pub use definition::FieldCase;
 pub use error::{Error, Result};
 pub use estimator::{Estimator, EstimatorBuilder};
 pub use messages::Messages;
-pub use registry::{Registry, REGISTRY_URL};
+pub use registry::{
+    HttpClient, Registry, RegistryRequest, OFFLINE_VARIABLE, REGISTRY_URL, URL_VARIABLE,
+};
 pub use request::ProviderRequest;
 pub use responses::Responses;
 use serde::de::DeserializeOwned;

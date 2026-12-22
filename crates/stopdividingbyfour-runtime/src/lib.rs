@@ -20,8 +20,8 @@ pub use stopdividingbyfour_core::{
 pub use stopdividingbyfour_core::{EstimateError, JointEstimate, SingleUserEstimator};
 pub use stopdividingbyfour_registry::{
     Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Framing, Image,
-    ImageFormula, ImageSpecId, Modality, ModelId, ModelResolver, PatchLimits, SmallSide, Text,
-    TokenizerFamily, TokenizerId, ToolFraming,
+    ImageFormula, ImageSpecId, Modality, ModelId, ModelRegistry, ModelResolver, PatchLimits,
+    SmallSide, Text, TokenizerFamily, TokenizerId, ToolFraming,
 };
 
 // Compatibility for callers of the original low-level estimator API.

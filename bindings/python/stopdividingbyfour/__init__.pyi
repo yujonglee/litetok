@@ -1,5 +1,5 @@
 from collections.abc import Mapping, Sequence
-from typing import Any, Literal, TypedDict, final
+from typing import Any, Literal, Protocol, TypedDict, final, type_check_only
 
 __all__ = [
     "AudioCounter",
@@ -12,6 +12,7 @@ __all__ = [
     "ImageFormat",
     "Model",
     "PrefixEstimate",
+    "Registry",
     "RequestEstimate",
     "TextTokenizer",
     "TokenBreakdown",
@@ -105,16 +106,47 @@ class CustomModel(_CustomModelId, total=False):
     base: str
     framing: Framing
 
+@type_check_only
+class _Response(Protocol):
+    @property
+    def content(self) -> bytes: ...
+    def raise_for_status(self) -> object: ...
+
+@type_check_only
+class _HttpClient(Protocol):
+    def get(self, url: str, /) -> _Response: ...
+
+@final
+class Registry:
+    @staticmethod
+    def from_json(json: str) -> Registry: ...
+    @staticmethod
+    def fetch(
+        *,
+        url: str | None = None,
+        version: int | None = None,
+        http_client: _HttpClient | None = None,
+    ) -> Registry: ...
+    @property
+    def version(self) -> int: ...
+    @property
+    def json(self) -> str: ...
+
 @final
 class Estimator:
-    def __new__(cls, *, models: Sequence[CustomModel] | None = None) -> Estimator: ...
+    def __new__(
+        cls,
+        *,
+        models: Sequence[CustomModel] | None = None,
+        registry: Registry | None = None,
+    ) -> Estimator: ...
     @staticmethod
     def fetch(
         *,
         models: Sequence[CustomModel] | None = None,
+        url: str | None = None,
         version: int | None = None,
-        url: str = "https://registry.stopdividingbyfour.com/v1",
-        timeout: float = 3.0,
+        http_client: _HttpClient | None = None,
     ) -> Estimator: ...
     @property
     def registry_version(self) -> int | None: ...

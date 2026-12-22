@@ -5,7 +5,8 @@ note = "Only claude-sonnet-5-5 supplied the single-user-message labels for the s
 # The endpoint returns only totals, so each value is a difference between two requests.
 
 # Only claude-haiku-5-5 accepts a forced tool choice.
-[[mapping]]
+[[source]]
+kind = "provider"
 reference = "https://platform.claude.com/docs/en/about-claude/pricing"
 models = [
     "claude-fable-5-1",
@@ -15,13 +16,13 @@ models = [
     "claude-sonnet-5-5",
 ]
 
-[mapping.framing]
+[source.framing]
 per_message = 2
 per_name = 0
 reply = 6
 system = 1
 
-[mapping.framing.tools]
+[source.framing.tools]
 present = 286
 present_serial = 286
 choice_any = 120
@@ -32,7 +33,8 @@ parallel_call = 42
 per_input = 15
 
 # Not measured: the API key had no access. The values are those of claude-sonnet-5-5.
-[[mapping]]
+[[source]]
+kind = "provider"
 reference = "https://platform.claude.com/docs/en/about-claude/pricing"
 models = [
     "claude-mythos-5",
@@ -41,13 +43,13 @@ models = [
     "claude-mythos-preview",
 ]
 
-[mapping.framing]
+[source.framing]
 per_message = 2
 per_name = 0
 reply = 6
 system = 1
 
-[mapping.framing.tools]
+[source.framing.tools]
 present = 286
 present_serial = 286
 choice_any = 120
@@ -57,20 +59,21 @@ parallel_turn = 7
 parallel_call = 42
 per_input = 15
 
-[[mapping]]
+[[source]]
+kind = "provider"
 reference = "https://platform.claude.com/docs/en/about-claude/pricing"
 models = [
     "claude-fable-5",
     "claude-opus-4-8",
 ]
 
-[mapping.framing]
+[source.framing]
 per_message = 2
 per_name = 0
 reply = 4
 system = 1
 
-[mapping.framing.tools]
+[source.framing.tools]
 present = 290
 present_serial = 290
 choice_any = 120
@@ -80,19 +83,20 @@ parallel_turn = 7
 parallel_call = 42
 per_input = 15
 
-[[mapping]]
+[[source]]
+kind = "provider"
 reference = "https://platform.claude.com/docs/en/about-claude/pricing"
 models = [
     "claude-opus-5",
 ]
 
-[mapping.framing]
+[source.framing]
 per_message = 2
 per_name = 0
 reply = 4
 system = 1
 
-[mapping.framing.tools]
+[source.framing.tools]
 present = 286
 present_serial = 286
 choice_any = 120
@@ -102,19 +106,20 @@ parallel_turn = 7
 parallel_call = 42
 per_input = 15
 
-[[mapping]]
+[[source]]
+kind = "provider"
 reference = "https://platform.claude.com/docs/en/about-claude/pricing"
 models = [
     "claude-sonnet-5",
 ]
 
-[mapping.framing]
+[source.framing]
 per_message = 2
 per_name = 0
 reply = 4
 system = 1
 
-[mapping.framing.tools]
+[source.framing.tools]
 present = 354
 present_serial = 354
 choice_any = 120
@@ -124,19 +129,20 @@ parallel_turn = 7
 parallel_call = 42
 per_input = 15
 
-[[mapping]]
+[[source]]
+kind = "provider"
 reference = "https://platform.claude.com/docs/en/about-claude/pricing"
 models = [
     "claude-opus-4-7",
 ]
 
-[mapping.framing]
+[source.framing]
 per_message = 5
 per_name = 0
 reply = 6
 system = 1
 
-[mapping.framing.tools]
+[source.framing.tools]
 present = 675
 present_serial = 404
 choice_any = 129
@@ -165,3 +171,8 @@ models = [
     "claude-sonnet-5",
     "claude-sonnet-5-5",
 ]
+
+[estimator]
+id = "claude-4.7-5.x"
+scope = "single_user_request"
+train_on = "claude-sonnet-5-5"

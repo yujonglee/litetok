@@ -1,8 +1,9 @@
 evidence = "file"
 
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "tokenizer.tok.json"
 git_blob = "e7b48bde186413ecb80cc8cf74a9eb88e5774e81"
 
-[variant.checkpoints]
+[source.checkpoints]
 "xai-org/grok-2" = "daf4395a80ad177386cfe39641b64fc12b1d70ed"

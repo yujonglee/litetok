@@ -1,0 +1,30 @@
+---
+import type { Runtime, Syntax } from '@stopdividingbyfour/doc-typescript/examples';
+import { CodeBlock } from '@stopdividingbyfour/notebook-react/code-block';
+import { examples } from '../../data/api';
+import { defaults, isVisible } from '../../lib/api/choices';
+import Switch from './Switch.astro';
+
+interface Props {
+  name: string;
+}
+
+const { name } = Astro.props;
+const example = examples[name]?.javascript.find((panel) => isVisible(panel, defaults));
+if (!example) throw new Error(`There is no example ${name}`);
+
+const syntaxes: Record<Syntax, string> = { ts: 'TypeScript', js: 'JavaScript' };
+const runtimes: Record<Runtime, string> = { wasm: 'WASM', node: 'Node.js native' };
+---
+<api-example data-name={name} class="block rounded-lg border border-border bg-card">
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border p-2">
+    <Switch group="syntax" label="Syntax" options={syntaxes} selected={defaults.syntax} />
+    <Switch group="runtime" label="Runtime" options={runtimes} selected={defaults.runtime} />
+  </div>
+  <CodeBlock html={example.html} className="px-4 py-3" />
+  <p role="alert" hidden class="px-4 pb-3 text-sm text-destructive">Couldn’t load this example. Try again.</p>
+</api-example>
+
+<script>
+  import '../../lib/api/example-element';
+</script>

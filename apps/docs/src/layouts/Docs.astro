@@ -1,0 +1,69 @@
+---
+import '../styles/reference.css';
+import { Font } from 'astro:assets';
+import { SEO } from 'astro-seo';
+import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
+import DocsNav, { type NavGroup } from '../components/reference/DocsNav.astro';
+import OpenNotebook from '../components/OpenNotebook.astro';
+import Plausible from '../components/Plausible.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import ThemeManager from '../components/ThemeManager.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  nav: NavGroup[];
+}
+
+const { title, description, nav } = Astro.props;
+const { packageName } = __NOTEBOOK_PROJECT__;
+const path = Astro.url.pathname.replace(/\/$/, '');
+const canonical = new URL(`${path}/`, Astro.site).href;
+const image = new URL('/og.png', Astro.site).href;
+const pageTitle = `${title} | ${packageName}`;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <SEO
+    charset="utf-8"
+    canonical={canonical}
+    title={pageTitle}
+    description={description}
+    openGraph={{ basic: { title: pageTitle, type: 'article', url: canonical, image }, optional: { description } }}
+  />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/png" sizes="256x256" href="/favicon-256.png" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <ThemeManager />
+  <Plausible />
+  <Font cssVariable="--font-geist" preload />
+  <Font cssVariable="--font-bricolage-grotesque" preload />
+  <Font cssVariable="--font-geist-mono" preload />
+</head>
+<body>
+  <Notebook.Root>
+    <SiteHeader title={packageName} home="/">
+      <OpenNotebook slot="cta" href="/" />
+    </SiteHeader>
+    <Notebook.Body className="lg:flex-row">
+      <details data-slot="docs-nav" class="border-b border-border lg:hidden">
+        <summary class="cursor-pointer px-4 py-3 text-sm font-medium sm:px-6">Menu</summary>
+        <nav aria-label={title} class="max-h-[50vh] overflow-y-auto px-4 pb-4 text-sm/5 sm:px-6"><DocsNav nav={nav} /></nav>
+      </details>
+      <nav
+        aria-label={title}
+        data-slot="docs-sidebar"
+        class="hidden w-72 shrink-0 overflow-y-auto border-r border-border px-6 py-6 text-sm/5 lg:block"
+      >
+        <DocsNav nav={nav} />
+      </nav>
+      <Notebook.Canvas tabIndex={0}>
+        <div data-slot="docs-content" class="mx-auto max-w-5xl pb-16 sm:pb-24">
+          <slot />
+        </div>
+      </Notebook.Canvas>
+    </Notebook.Body>
+  </Notebook.Root>
+</body>
+</html>

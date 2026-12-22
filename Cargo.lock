@@ -2674,6 +2674,7 @@ version = "0.0.1"
 dependencies = [
  "rstest",
  "serde",
+ "sha2",
  "strum",
  "tempfile",
  "thiserror",
@@ -2728,7 +2729,9 @@ dependencies = [
 name = "stopdividingbyfour-tokenizers"
 version = "0.0.0"
 dependencies = [
+ "serde_json",
  "sha2",
+ "stopdividingbyfour-registry",
  "strum",
  "tempfile",
  "thiserror",

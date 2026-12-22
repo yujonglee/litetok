@@ -1,6 +1,7 @@
 evidence = "file"
 
-[[mapping]]
+[[source]]
+kind = "provider"
 reference = "https://docs.voyageai.com/docs/tokenization"
 models = [
     "rerank-lite-1",
@@ -15,9 +16,10 @@ models = [
     "voyage-lite-02-instruct",
 ]
 
-[[variant]]
+[[source]]
+kind = "huggingface"
 file = "tokenizer.json"
 git_blob = "a6e931b92caff4c79c5c56282f1e89569a0ae558"
 
-[variant.checkpoints]
+[source.checkpoints]
 "meta-llama/Llama-2-7b-hf" = "01c7f73d771dfac7d292323805ebc428287df4f9"

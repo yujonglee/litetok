@@ -12,9 +12,9 @@
   },
   "targets": {
     "build": {
-      "command": "astro build",
+      "command": "astro build && node scripts/api-links.mjs",
       "options": { "cwd": "{projectRoot}" },
-      "dependsOn": ["^build:wasm", "cf-types"],
+      "dependsOn": ["^generate", "^build:wasm", "cf-types"],
       "cache": true,
       "inputs": [
         "production",
@@ -29,7 +29,22 @@
       "outputs": ["{projectRoot}/.cloudflare/output", "{projectRoot}/dist"]
     },
     "typecheck": {
-      "dependsOn": ["^typecheck", "^build:wasm", "cf-types"],
+      "dependsOn": [
+        {
+          "projects": [
+            "@stopdividingbyfour/doc-typescript",
+            "@stopdividingbyfour/notebook-core",
+            "@stopdividingbyfour/notebook-markdown",
+            "@stopdividingbyfour/notebook-react",
+            "@stopdividingbyfour/tokenizer-contract",
+            "@stopdividingbyfour/ui",
+            "stopdividingbyfour-node"
+          ],
+          "target": "typecheck"
+        },
+        "^build:wasm",
+        "cf-types"
+      ],
       "inputs": [
         "default",
         "^production",
@@ -45,7 +60,7 @@
     "dev": {
       "command": "astro dev",
       "options": { "cwd": "{projectRoot}" },
-      "dependsOn": ["^build:wasm", "cf-types", "migrate-local"],
+      "dependsOn": ["^generate", "^build:wasm", "cf-types", "migrate-local"],
       "continuous": true
     },
     "preview": {

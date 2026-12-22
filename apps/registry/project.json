@@ -29,6 +29,11 @@
       "options": { "cwd": "{projectRoot}" },
       "cache": false
     },
+    "apply-waf": {
+      "command": "node scripts/apply-waf.ts",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": false
+    },
     "dev": {
       "command": "cf dev",
       "options": { "cwd": "{projectRoot}" },

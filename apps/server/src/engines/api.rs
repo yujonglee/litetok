@@ -76,8 +76,9 @@ impl<'a> ApiCounter<'a> {
             return Err(permit);
         }
         let target = || {
-            let api = app.catalog.count_api(model)?;
-            let (tokenizer, _) = app.catalog.resolve_target(ModelId::new(model)?)?;
+            let resolved = app.catalog.resolve_text(ModelId::new(model)?)?;
+            let api = resolved.api?;
+            let tokenizer = resolved.tokenizer.id();
             let upstream = match api.provider {
                 CountProvider::OpenAi => app.openai_upstream.as_ref(),
                 CountProvider::Anthropic => app.anthropic_upstream.as_ref(),
@@ -113,7 +114,10 @@ impl<'a> ApiCounter<'a> {
 
     /// Counts independent texts, without the framing of a message.
     pub async fn count_texts(self, texts: &[String]) -> Result<CountResult, ApiError> {
-        let framing = self.api.framing.ok_or(ApiError::Uncalibrated)?;
+        let overhead = self
+            .api
+            .single_message_overhead
+            .ok_or(ApiError::Uncalibrated)?;
         if texts.len() > MAX_TEXTS {
             return Err(ApiError::InvalidRequest(
                 format!("provider counting accepts at most {MAX_TEXTS} texts").into(),
@@ -127,7 +131,7 @@ impl<'a> ApiCounter<'a> {
             };
             let body = self.body(&[message]);
             let count = self.send(body, AnthropicHeaders::default()).await?;
-            total += count.saturating_sub(framing);
+            total += count.saturating_sub(overhead);
         }
         Ok(self.result(total))
     }

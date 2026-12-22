@@ -7,13 +7,14 @@ import react from '@astrojs/react';
 import { codeFences } from '@stopdividingbyfour/notebook-markdown/code-fences';
 import { math } from '@stopdividingbyfour/notebook-markdown/math';
 import tailwindcss from '@tailwindcss/vite';
-import { clientParsed } from './plugins/client-parsed.mjs';
-import { corpusSamples } from './plugins/corpus-samples.mjs';
-import { estimatorModels } from './plugins/estimator-models.mjs';
-import { imageRules } from './plugins/image-rules.mjs';
-import { notebookFences } from './plugins/notebook-fences.mjs';
-import { notebookSections } from './plugins/notebook-sections.mjs';
-import { packageName, repository, site } from './project.mjs';
+import { apiDocs } from './plugins/vite/api-docs.ts';
+import { clientParsed } from './plugins/astro/client-parsed.ts';
+import { corpusSamples } from './plugins/vite/corpus-samples.ts';
+import { estimatorModels } from './plugins/vite/estimator-models.ts';
+import { imageRules } from './plugins/vite/image-rules.ts';
+import { notebookFences } from './plugins/vite/notebook-fences.ts';
+import { notebookSections } from './plugins/markdown/notebook-sections.ts';
+import { packageName, repository, rustDocsLive, site } from './project.mjs';
 import { socialCardColors } from './theme-colors.mjs';
 
 const installed = fontProviders.npm({ remote: false });
@@ -65,7 +66,7 @@ export default defineConfig({
       name: 'Bricolage Grotesque Variable',
       cssVariable: '--font-bricolage-grotesque',
       weights: ['200 800'],
-      // Astro matches regular Arial, but headings are semibold. See `Heading Fallback` in notebook.css.
+      // Astro matches regular Arial, but headings are semibold. See `Heading Fallback` in theme.css.
       fallbacks: ['Heading Fallback', 'sans-serif'],
       optimizedFallbacks: false,
       options: { package: '@fontsource-variable/bricolage-grotesque', file: 'opsz.css' },
@@ -74,16 +75,21 @@ export default defineConfig({
   vite: {
     // Read the package manifest and theme at build time, outside the Workers runtime.
     define: {
-      __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site }),
+      __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, rustDocsLive, site }),
       __SOCIAL_CARD_COLORS__: JSON.stringify(socialCardColors),
     },
-    plugins: [tailwindcss(), notebookFences(), estimatorModels(), imageRules(), corpusSamples()],
+    plugins: [tailwindcss(), notebookFences(), estimatorModels(), imageRules(), corpusSamples(), apiDocs()],
+    // Scan the notebook islands and lazy editors before the first client render.
+    optimizeDeps: {
+      entries: ['src/components/**/*.tsx', '../../packages/notebook-react/src/blocks/*.tsx'],
+    },
     ssr: {
       noExternal: [/^@base-ui\//],
       // Avoid reloading the Workers runtime mid-render on the first dev request.
       optimizeDeps: {
         include: [
           'astro-seo',
+          'motion',
           '@stopdividingbyfour/ui > @base-ui/react/dialog',
           '@stopdividingbyfour/notebook-react > @tanstack/react-hotkeys',
         ],

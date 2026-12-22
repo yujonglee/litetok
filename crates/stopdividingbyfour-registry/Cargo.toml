@@ -9,6 +9,7 @@ description = "Internal registry of tokenizer identities, pinned sources and tra
 include = [
     "src/**",
     "families/*/*.toml",
+    "families/sources*.toml",
     "media/*/*.toml",
     "tokenizers/generated/**",
     "tokenizers/*/tokenizer.toml",
@@ -26,9 +27,10 @@ runtime = "runtime:nostd"
 default = ["std"]
 # Off for `no_std` targets, which still need `alloc`.
 std = ["thiserror/std"]
-catalog = ["std", "dep:serde", "dep:strum", "dep:toml"]
+catalog = ["std", "dep:sha2", "dep:serde", "dep:strum", "dep:toml"]
 
 [dependencies]
+sha2 = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 strum = { workspace = true, optional = true }
 toml = { workspace = true, optional = true }

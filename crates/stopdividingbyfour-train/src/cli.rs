@@ -4,6 +4,8 @@ use pico_args::Arguments;
 use stopdividingbyfour_registry::TokenizerFamily;
 
 pub const USAGE: &str = "usage:
+  stopdividingbyfour-train sources [OWNER/REPO[=TOKENIZER]...]
+  stopdividingbyfour-train identify TOKENIZER_JSON
   stopdividingbyfour-train resolve MODEL_ID...
   stopdividingbyfour-train labels --out DIR (TOKENIZER_ID... | --model MODEL_ID... | --all)
   stopdividingbyfour-train tokenizer (NAME... | --all | --family FAMILY)
@@ -12,6 +14,8 @@ pub const USAGE: &str = "usage:
 pub enum Command {
     Train(Selection),
     Evaluate(Selection),
+    Sources(Vec<String>),
+    Identify(PathBuf),
     Resolve(Vec<String>),
     Labels { targets: Targets, out: PathBuf },
 }
@@ -55,6 +59,8 @@ impl Command {
             .map(|s| s.into_string().ok())
             .collect::<Option<Vec<_>>>()?;
         match (command.as_str(), args.as_slice()) {
+            ("sources", pins) if pins.is_empty() || valid_names(pins) => Some(Self::Sources(args)),
+            ("identify", [path]) if valid_names(&args) => Some(Self::Identify(path.into())),
             ("resolve", models) if valid_names(models) => Some(Self::Resolve(args)),
             ("labels", [flag, out, names @ ..])
                 if flag == "--out" && !out.is_empty() && !out.starts_with('-') =>

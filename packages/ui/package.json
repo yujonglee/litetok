@@ -7,6 +7,8 @@
   },
   "exports": {
     "./globals.css": "./src/styles/globals.css",
+    "./styles.css": "./src/styles/index.css",
+    "./frame.css": "./src/styles/frame.css",
     "./lib/motion": "./src/lib/motion.tsx",
     "./lib/styles": "./src/lib/styles.ts",
     "./lib/utils": "./src/lib/utils.ts",

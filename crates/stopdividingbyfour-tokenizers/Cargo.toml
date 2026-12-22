@@ -11,6 +11,8 @@ type = "type:data"
 runtime = "runtime:std"
 
 [dependencies]
+stopdividingbyfour-registry = { workspace = true, features = ["catalog"] }
+serde_json.workspace = true
 sha2 = { workspace = true }
 strum = { workspace = true, features = ["std"] }
 tempfile = { workspace = true }

@@ -7,7 +7,14 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Framing, ModelId, ModelResolver, Result, TokenizerId};
+use crate::{
+    sources::{
+        read_toml, repository, Artifact, Declarations, MatchReason, Probes, Rule, SourceLock,
+    },
+    Error, EstimatorAssignment, EstimatorId, Framing, ModelId, ModelResolver, Result,
+    TokenizerFamily, TokenizerId,
+};
+use sha2::{Digest, Sha256};
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
@@ -31,12 +38,57 @@ pub enum LabelSource {
 pub struct CatalogEntry {
     name: String,
     pub label_source: Option<LabelSource>,
+    /// Mirrors for the training pin or the sole file of an unmeasured tokenizer.
+    /// Kept independently of model IDs so an alias cannot redirect another lookup.
+    pub default_sources: Arc<[LabelSource]>,
     pub kind: String,
+    pub estimator: Option<EstimatorPolicy>,
     /// The whole tokenizer is pinned, not only its ranks or vocabulary.
     complete: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Scope {
+    RawText,
+    SingleUserRequest,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Reuse {
+    MatchingRawCounts,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct EstimatorPolicy {
+    pub id: String,
+    pub scope: Scope,
+    pub train_on: String,
+    pub reuse: Option<Reuse>,
+}
+
+#[derive(Debug)]
+pub struct ResolvedText<'a> {
+    pub tokenizer: &'a CatalogEntry,
+    pub sources: &'a [LabelSource],
+    pub reason: MatchReason,
+    pub framing: Option<Framing>,
+    pub api: Option<CountApi>,
+}
+
 impl CatalogEntry {
+    pub fn family(&self) -> TokenizerFamily {
+        self.kind.parse().unwrap_or(TokenizerFamily::Unknown)
+    }
+
+    pub fn matches_raw_counts(&self) -> bool {
+        self.estimator
+            .as_ref()
+            .is_none_or(|policy| policy.reuse == Some(Reuse::MatchingRawCounts))
+    }
+
     pub fn id(&self) -> TokenizerId<'_> {
         TokenizerId(&self.name)
     }
@@ -54,9 +106,10 @@ pub enum CountProvider {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct CountApi {
     pub provider: CountProvider,
-    /// The tokens the endpoint adds to the text of one user message. `None` until measured, and
-    /// then the endpoint can count whole requests but not text alone.
-    pub framing: Option<usize>,
+    /// The tokens the endpoint adds to a request with one user message and nothing else. It includes
+    /// what is added once per request, so it does not scale with the number of messages. `None`
+    /// until measured, and then the endpoint can count whole requests but not text alone.
+    pub single_message_overhead: Option<usize>,
 }
 
 /// The ways to count a known model's text tokens. All can be missing.
@@ -72,6 +125,9 @@ pub struct CountSupport {
 #[derive(Debug, Default)]
 pub struct ModelCatalog {
     entries: BTreeMap<String, CatalogEntry>,
+    config_rules: BTreeMap<(String, usize), String>,
+    probes: Probes,
+    fingerprints: BTreeMap<String, String>,
     models: BTreeMap<String, ModelTarget>,
     prefixes: BTreeMap<String, ModelTarget>,
     framings: BTreeMap<String, Framing>,
@@ -82,6 +138,7 @@ pub struct ModelCatalog {
 struct ModelTarget {
     tokenizer: String,
     checkpoints: Arc<[LabelSource]>,
+    reason: MatchReason,
 }
 
 // `_` fields are for readers of the file. Listing them lets a misspelled field be an error.
@@ -96,20 +153,10 @@ struct Manifest {
     text_counts_sha256: Option<String>,
     label_source: Option<String>,
     #[serde(default)]
-    variant: Vec<Variant>,
-    #[serde(default)]
-    mapping: Vec<Mapping>,
+    source: Vec<SourceSpec>,
+    estimator: Option<EstimatorPolicy>,
     #[serde(default)]
     count_api: Vec<CountApiManifest>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Mapping {
-    #[serde(rename = "reference")]
-    _reference: String,
-    models: Vec<String>,
-    framing: Option<Framing>,
 }
 
 #[derive(Deserialize)]
@@ -120,28 +167,94 @@ struct CountApiManifest {
     _reference: String,
     models: Vec<String>,
     #[serde(default)]
-    framing: BTreeMap<String, usize>,
+    single_message_overhead: BTreeMap<String, usize>,
 }
 
-#[derive(Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-struct Variant {
-    #[serde(rename = "reference")]
-    _reference: Option<String>,
-    #[serde(rename = "git_blob")]
-    _git_blob: Option<String>,
-    #[serde(rename = "controls_sha256")]
-    _controls_sha256: Option<String>,
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum SourceKind {
+    HuggingFace,
+    Tiktoken,
+    SentencePiece,
+    Provider,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SourceSpec {
+    kind: SourceKind,
+    reference: Option<String>,
+    git_blob: Option<String>,
+    controls_sha256: Option<String>,
     file: Option<String>,
     sha256: Option<String>,
     url: Option<String>,
     encoding: Option<String>,
+    #[serde(default)]
     checkpoints: BTreeMap<String, String>,
+    #[serde(default)]
     models: Vec<String>,
+    #[serde(default)]
     prefixes: Vec<String>,
+    framing: Option<Framing>,
+    #[serde(skip)]
+    reason: Option<MatchReason>,
 }
 
-impl Variant {
+impl SourceSpec {
+    fn locked(a: Artifact) -> Self {
+        Self {
+            kind: SourceKind::HuggingFace,
+            file: Some("tokenizer.json".into()),
+            sha256: Some(a.sha256),
+            checkpoints: a.checkpoints,
+            controls_sha256: a.controls_sha256,
+            reason: Some(a.reason),
+            reference: None,
+            git_blob: None,
+            url: None,
+            encoding: None,
+            models: vec![],
+            prefixes: vec![],
+            framing: None,
+        }
+    }
+
+    fn valid(&self) -> bool {
+        if self.controls_sha256.as_ref().is_some_and(|s| !hex(s, 64))
+            || self.sha256.as_ref().is_some_and(|s| !hex(s, 64))
+            || (self.kind != SourceKind::Provider && self.framing.is_some())
+        {
+            return false;
+        }
+        match (&self.kind, &self.file, &self.encoding, &self.url) {
+            (SourceKind::HuggingFace, Some(file), None, None) => {
+                valid_path(file)
+                    && !self.checkpoints.is_empty()
+                    && matches!(
+                        (&self.sha256, &self.git_blob),
+                        (Some(_), None) | (None, Some(_))
+                    )
+                    && self.git_blob.as_ref().is_none_or(|s| hex(s, 40))
+            }
+            _ if !self.checkpoints.is_empty() || self.git_blob.is_some() => false,
+            (SourceKind::SentencePiece, None, None, Some(url)) => {
+                self.sha256.is_some() && url.starts_with("https://")
+            }
+            (SourceKind::Tiktoken, None, Some(encoding), None) => {
+                self.sha256.is_none() && TokenizerId::new(encoding).is_some()
+            }
+            (SourceKind::Provider, None, None, None) => {
+                self.sha256.is_none()
+                    && self.reference.is_some()
+                    && !self.models.is_empty()
+                    && self.prefixes.is_empty()
+                    && self.controls_sha256.is_none()
+            }
+            _ => false,
+        }
+    }
+
     fn checkpoint(&self, repo: &str) -> Option<LabelSource> {
         let file = self.file.as_ref().filter(|file| valid_path(file))?;
         let sha256 = self.sha256.as_ref().filter(|sha| hex(sha, 64))?;
@@ -154,14 +267,14 @@ impl Variant {
     }
 }
 
-fn hex(value: &str, length: usize) -> bool {
+pub(crate) fn hex(value: &str, length: usize) -> bool {
     value.len() == length
         && value
             .bytes()
             .all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-fn valid_path(value: &str) -> bool {
+pub(crate) fn valid_path(value: &str) -> bool {
     value.split('/').all(|s| {
         !matches!(s, "" | "." | "..")
             && s.bytes()
@@ -188,13 +301,13 @@ impl Manifest {
                 ))
             }
         };
-        let mut matches = self.variant.iter().filter(|v| {
+        let mut matches = self.source.iter().filter(|v| {
             v.encoding.as_ref() == Some(pin)
                 || v.url.as_ref() == Some(pin)
                 || v.checkpoints.contains_key(pin)
         });
         let Some(v) = matches.next() else {
-            return Err(invalid("label_source does not identify a variant"));
+            return Err(invalid("label_source does not identify a source"));
         };
         if matches.next().is_some() {
             return Err(invalid("ambiguous label_source"));
@@ -243,18 +356,171 @@ impl ModelCatalog {
     }
 
     pub fn read(root: &Path) -> Result<Self> {
+        Self::from_lock(root, SourceLock::read(root)?)
+    }
+
+    pub fn from_lock(root: &Path, lock: SourceLock) -> Result<Self> {
+        lock.validate(root)?;
+        let mut locked: BTreeMap<String, Vec<Artifact>> = BTreeMap::new();
+        for artifact in lock.artifact {
+            locked
+                .entry(artifact.tokenizer.clone())
+                .or_default()
+                .push(artifact);
+        }
         let mut catalog = Self::default();
         for kind in paths(root)?.into_iter().filter(|p| p.is_dir()) {
             for path in paths(&kind)? {
                 if path.extension().is_some_and(|ext| ext == "toml") {
-                    catalog.insert(&path)?;
+                    let name = path
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or_default();
+                    let manifest = read_toml(&path)?;
+                    catalog.insert(&path, manifest, locked.remove(name).unwrap_or_default())?;
                 }
             }
+        }
+        // Brand new tokenizers have an exact source but no measured family yet.
+        for (id, artifacts) in locked {
+            let first = &artifacts[0];
+            if first.reason != MatchReason::ExactOnly
+                || id != format!("hf-{}", first.sha256)
+                || artifacts.len() != 1
+            {
+                return Err(Error::Manifest {
+                    path: root.join(crate::sources::LOCK),
+                    reason: "missing tokenizer family for locked artifact",
+                });
+            }
+            let path = root.join(first.family.as_str()).join(format!("{id}.toml"));
+            let manifest = Manifest {
+                evidence: "file".into(),
+                label_source: None,
+                text_counts_sha256: None,
+                _note: None,
+                _reference: None,
+                source: vec![],
+                estimator: None,
+                count_api: vec![],
+            };
+            catalog.insert(&path, manifest, artifacts)?;
+        }
+        catalog.probes = lock.probes;
+        let declarations = root.join("sources.toml");
+        if declarations.try_exists().map_err(|source| Error::Io {
+            path: declarations.clone(),
+            source,
+        })? {
+            catalog = catalog.with_sources(&declarations)?;
         }
         Ok(catalog)
     }
 
-    fn insert(&mut self, path: &Path) -> Result<()> {
+    /// Overlay a private source file without copying the bundled registry.
+    pub fn with_sources(mut self, path: &Path) -> Result<Self> {
+        let declarations: Declarations = read_toml(path)?;
+        let invalid = |reason| Error::Manifest {
+            path: path.into(),
+            reason,
+        };
+        let mut aliases = std::collections::BTreeSet::new();
+        let mut configs = std::collections::BTreeSet::new();
+        for rule in declarations.source {
+            match rule {
+                Rule::Alias { models, tokenizer } => {
+                    let entry = self
+                        .get(&tokenizer)
+                        .ok_or_else(|| invalid("unknown alias tokenizer"))?;
+                    if models.is_empty()
+                        || entry
+                            .estimator
+                            .as_ref()
+                            .is_some_and(|p| p.scope == Scope::SingleUserRequest)
+                    {
+                        return Err(invalid("expected raw text aliases"));
+                    }
+                    for model in models {
+                        if ModelId::new(&model).is_none() || !aliases.insert(model.clone()) {
+                            return Err(invalid("invalid or duplicate alias"));
+                        }
+                        self.framings.remove(&model);
+                        self.count_apis.remove(&model);
+                        self.models.insert(
+                            model,
+                            ModelTarget {
+                                tokenizer: tokenizer.clone(),
+                                checkpoints: Arc::default(),
+                                reason: MatchReason::Explicit,
+                            },
+                        );
+                    }
+                }
+                Rule::HuggingFace {
+                    model_type,
+                    vocab_size,
+                    tokenizer,
+                } => {
+                    if model_type.is_empty()
+                        || vocab_size == 0
+                        || !self.probes.counts.contains_key(&tokenizer)
+                        || self.get(&tokenizer).is_none()
+                        || !configs.insert((model_type.clone(), vocab_size))
+                    {
+                        return Err(invalid(
+                            "expected a unique model config and a measured tokenizer",
+                        ));
+                    }
+                    self.config_rules
+                        .insert((model_type, vocab_size), tokenizer);
+                }
+            }
+        }
+        Ok(self)
+    }
+
+    /// A known base repository or a matching architecture and vocabulary can nominate
+    /// a tokenizer. Require agreement on raw text and reject conflicting nominations.
+    pub fn match_checkpoint(
+        &self,
+        bases: &[String],
+        config: Option<(&str, usize)>,
+        family: TokenizerFamily,
+        counts: &[usize],
+    ) -> Option<(&CatalogEntry, MatchReason)> {
+        let mut candidates = bases
+            .iter()
+            .filter(|repo| repository(repo))
+            .filter_map(|repo| self.models.get(repo))
+            .filter(|target| !target.checkpoints.is_empty())
+            .map(|target| (target.tokenizer.as_str(), MatchReason::BaseModel))
+            .chain(
+                config
+                    .and_then(|(kind, size)| self.config_rules.get(&(kind.to_owned(), size)))
+                    .map(|id| (id.as_str(), MatchReason::ModelConfig)),
+            );
+        let (id, reason) = candidates.next()?;
+        let entry = self.get(id)?;
+        if candidates.any(|(other, _)| other != id)
+            || entry.family() != family
+            || !entry.matches_raw_counts()
+            || self.probes.counts.get(id)? != counts
+        {
+            return None;
+        }
+        Some((entry, reason))
+    }
+
+    pub fn probe_texts(&self) -> &[String] {
+        &self.probes.texts
+    }
+
+    fn insert(
+        &mut self,
+        path: &Path,
+        mut manifest: Manifest,
+        artifacts: Vec<Artifact>,
+    ) -> Result<()> {
         let id = path
             .file_stem()
             .and_then(|s| s.to_str())
@@ -262,83 +528,162 @@ impl ModelCatalog {
             .ok_or_else(|| Error::InvalidId {
                 path: path.to_owned(),
             })?;
-        let text = fs::read_to_string(path).map_err(|source| Error::Io {
-            path: path.to_owned(),
-            source,
-        })?;
-        let manifest: Manifest = toml::from_str(&text).map_err(|source| Error::Toml {
-            path: path.to_owned(),
-            source,
-        })?;
         let invalid = |reason| Error::Manifest {
             path: path.to_owned(),
             reason,
         };
-        let entry = CatalogEntry {
+        let kind = path
+            .parent()
+            .and_then(Path::file_name)
+            .and_then(|s| s.to_str())
+            .ok_or_else(|| invalid("invalid kind"))?;
+        for artifact in artifacts {
+            if artifact.family.as_str() != kind {
+                return Err(invalid("locked tokenizer algorithm disagrees with family"));
+            }
+            // A new mirror may match a file declared inline with provider aliases.
+            if let Some(source) = manifest.source.iter_mut().find(|source| {
+                source.file.as_deref() == Some("tokenizer.json")
+                    && source.sha256.as_ref() == Some(&artifact.sha256)
+            }) {
+                for (repo, revision) in artifact.checkpoints {
+                    if source.checkpoints.insert(repo, revision).is_some() {
+                        return Err(invalid("duplicate checkpoint in inline source and lock"));
+                    }
+                }
+            } else {
+                manifest.source.push(SourceSpec::locked(artifact));
+            }
+        }
+        if manifest.source.is_empty() || !manifest.source.iter().all(SourceSpec::valid) {
+            return Err(invalid("expected valid sources for the declared kind"));
+        }
+        if let Some(policy) = &manifest.estimator {
+            if EstimatorId::new(&policy.id).is_none() || ModelId::new(&policy.train_on).is_none() {
+                return Err(invalid("invalid estimator ID or training source"));
+            }
+            match policy.scope {
+                Scope::RawText => {
+                    if policy.reuse.is_none()
+                        && manifest.source.iter().any(|s| {
+                            matches!(
+                                s.reason,
+                                Some(MatchReason::MatchingRawCounts | MatchReason::Explicit)
+                            )
+                        })
+                    {
+                        return Err(invalid("estimator does not allow matching raw counts"));
+                    }
+                    // A family training its own weights declares the source once.
+                    if policy.id == id.as_str() {
+                        if manifest.label_source.is_some() {
+                            return Err(invalid("use estimator.train_on for the label source"));
+                        }
+                        manifest.label_source = Some(policy.train_on.clone());
+                    }
+                }
+                Scope::SingleUserRequest => {
+                    if policy.reuse.is_some()
+                        || !manifest.source.iter().any(|s| {
+                            s.kind == SourceKind::Provider && s.models.contains(&policy.train_on)
+                        })
+                    {
+                        return Err(invalid(
+                            "request estimator requires an explicit provider model",
+                        ));
+                    }
+                }
+            }
+        }
+        // Identical bytes at different paths still give an unambiguous default.
+        let single_file = manifest.evidence == "file"
+            && manifest.source.iter().skip(1).all(|source| {
+                source.sha256.is_some() && source.sha256 == manifest.source[0].sha256
+            });
+        let mut default_sources = Vec::new();
+        let mut entry = CatalogEntry {
+            default_sources: Arc::default(),
             name: id.as_str().to_owned(),
             label_source: manifest.source(path)?,
-            kind: path
-                .parent()
-                .and_then(Path::file_name)
-                .and_then(|s| s.to_str())
-                .ok_or_else(|| invalid("invalid kind"))?
-                .to_owned(),
+            kind: kind.to_owned(),
+            estimator: manifest.estimator,
             complete: matches!(&*manifest.evidence, "measured" | "file"),
         };
-        if manifest.variant.is_empty() && manifest.mapping.is_empty() {
-            return Err(invalid("expected a variant or model mapping"));
-        }
-        let add = |index: &mut BTreeMap<String, ModelTarget>, key: String, checkpoints| {
+        let add = |index: &mut BTreeMap<String, ModelTarget>, key: String, checkpoints, reason| {
             if ModelId::new(&key).is_none() {
                 return Err(invalid("invalid model ID or prefix"));
             }
             let target = ModelTarget {
                 tokenizer: id.as_str().to_owned(),
                 checkpoints,
+                reason,
             };
             if index.insert(key, target).is_some() {
                 return Err(invalid("duplicate model ID or prefix"));
             }
             Ok(())
         };
-        for mapping in manifest.mapping {
-            for model in mapping.models {
-                if let Some(framing) = mapping.framing {
+        for source in manifest.source {
+            let reason = source.reason.unwrap_or(MatchReason::Explicit);
+            if let Some(framing) = source.framing {
+                for model in &source.models {
                     self.framings.insert(model.clone(), framing);
                 }
-                add(&mut self.models, model, Arc::default())?;
             }
-        }
-        for variant in manifest.variant {
-            // All checkpoints in one variant pin the same bytes. Keep their download
-            // locations together because some repositories require authentication.
+            if source
+                .file
+                .as_ref()
+                .is_some_and(|file| Path::new(file).ends_with("tokenizer.json"))
+            {
+                if let Some(hash) = &source.sha256 {
+                    // A mirror can serve identical bytes at a different path.
+                    // Keep the per-repository paths but require one tokenizer ID.
+                    if self
+                        .fingerprints
+                        .insert(hash.clone(), entry.name.clone())
+                        .is_some_and(|known| known != entry.name)
+                    {
+                        return Err(invalid("duplicate tokenizer fingerprint"));
+                    }
+                }
+            }
+            // All checkpoints in one source pin the same bytes.
             let mut pins = Vec::new();
-            for (repo, revision) in &variant.checkpoints {
+            for (repo, revision) in &source.checkpoints {
                 if !valid_path(repo) || repo.split('/').count() != 2 || !hex(revision, 40) {
                     return Err(invalid("expected owner/repository and a pinned revision"));
                 }
-                if let Some(pin) = variant.checkpoint(repo) {
+                if let Some(pin) = source.checkpoint(repo) {
                     pins.push(pin);
                 }
             }
-            if let Some(encoding) = &variant.encoding {
+            if let Some(encoding) = &source.encoding {
                 pins.push(LabelSource::Tiktoken {
                     encoding: encoding.clone(),
                 });
             }
             pins.sort_by_key(|pin| Some(pin) != entry.label_source.as_ref());
             let pins: Arc<[LabelSource]> = pins.into();
-            for model in variant.checkpoints.into_keys().chain(variant.models) {
-                add(&mut self.models, model, pins.clone())?;
+            if single_file
+                || entry
+                    .label_source
+                    .as_ref()
+                    .is_some_and(|pin| pins.contains(pin))
+            {
+                default_sources.extend_from_slice(&pins);
             }
-            for prefix in variant.prefixes {
-                add(&mut self.prefixes, prefix, pins.clone())?;
+            for model in source.checkpoints.into_keys().chain(source.models) {
+                add(&mut self.models, model, pins.clone(), reason)?;
+            }
+            for prefix in source.prefixes {
+                add(&mut self.prefixes, prefix, pins.clone(), reason)?;
             }
         }
+        entry.default_sources = default_sources.into();
         for CountApiManifest {
             provider,
             models,
-            mut framing,
+            mut single_message_overhead,
             ..
         } in manifest.count_api
         {
@@ -351,20 +696,24 @@ impl ModelCatalog {
                     return Err(invalid("count_api lists a model this file does not map"));
                 }
                 let mapped = self.framings.get(&model).map(|f| f.per_message + f.reply);
-                let measured = framing.remove(&model);
+                let measured = single_message_overhead.remove(&model);
                 if mapped.is_some() && measured.is_some() {
-                    return Err(invalid("a model has both mapping and count_api framing"));
+                    return Err(invalid(
+                        "a model has both mapping framing and single_message_overhead",
+                    ));
                 }
                 let api = CountApi {
                     provider,
-                    framing: measured.or(mapped),
+                    single_message_overhead: measured.or(mapped),
                 };
                 if self.count_apis.insert(model, api).is_some() {
                     return Err(invalid("duplicate count_api model"));
                 }
             }
-            if !framing.is_empty() {
-                return Err(invalid("count_api framing for a model it does not list"));
+            if !single_message_overhead.is_empty() {
+                return Err(invalid(
+                    "single_message_overhead for a model count_api does not list",
+                ));
             }
         }
         if self.entries.insert(entry.name.clone(), entry).is_some() {
@@ -373,31 +722,98 @@ impl ModelCatalog {
         Ok(())
     }
 
+    /// Check each declared assignment against the independently pinned training data.
+    pub fn validate_estimators(&self, registry: &crate::Registry) -> Result<()> {
+        for entry in self.entries() {
+            let Some(policy) = &entry.estimator else {
+                continue;
+            };
+            let Some(weights) = registry.get(&policy.id) else {
+                return Err(Error::Manifest {
+                    path: Self::bundled_dir()
+                        .join(&entry.kind)
+                        .join(format!("{}.toml", entry.name)),
+                    reason: "unknown estimator",
+                });
+            };
+            let matches = match (&weights.source, policy.scope) {
+                (crate::Source::SingleUserCounts { .. }, Scope::SingleUserRequest) => weights
+                    .request_model()
+                    .is_some_and(|id| id.as_str() == policy.train_on),
+                (crate::Source::Tiktoken { encoding, .. }, Scope::RawText) => {
+                    encoding == &policy.train_on
+                }
+                (
+                    crate::Source::HuggingFace {
+                        repo,
+                        revision,
+                        file,
+                        sha256,
+                    },
+                    Scope::RawText,
+                ) => {
+                    let training_pin = LabelSource::HuggingFace {
+                        repo: repo.clone(),
+                        revision: revision.clone(),
+                        file: file.clone(),
+                        sha256: sha256.clone(),
+                    };
+                    repo == &policy.train_on && self.checkpoints(repo).contains(&training_pin)
+                }
+                _ => false,
+            };
+            if !matches || weights.family != entry.family() && policy.scope == Scope::RawText {
+                return Err(Error::Manifest {
+                    path: weights.manifest_path(),
+                    reason: "estimator scope or training source disagrees with catalog",
+                });
+            }
+        }
+        Ok(())
+    }
+
     pub fn get(&self, id: &str) -> Option<&CatalogEntry> {
         self.entries.get(id)
     }
 
-    /// Resolves a model ID to its tokenizer ID and variant-specific label sources,
-    /// checking exact matches first and then the longest matching prefix.
-    pub fn resolve_target(&self, model: ModelId<'_>) -> Option<(TokenizerId<'_>, &[LabelSource])> {
+    /// Match a local tokenizer file without inferring provider-specific rules.
+    pub fn identify(&self, bytes: &[u8]) -> Option<&CatalogEntry> {
+        let digest = format!("{:x}", Sha256::digest(bytes));
+        self.by_fingerprint(&digest)
+    }
+
+    pub fn by_fingerprint(&self, digest: &str) -> Option<&CatalogEntry> {
+        self.get(self.fingerprints.get(digest)?)
+    }
+
+    pub fn resolve_text(&self, model: ModelId<'_>) -> Option<ResolvedText<'_>> {
         let model = model.as_str();
-        self.models
-            .get(model)
-            .or_else(|| {
-                self.prefixes
-                    .iter()
-                    .filter(|(prefix, _)| model.starts_with(prefix.as_str()))
-                    .max_by_key(|(prefix, _)| prefix.len())
-                    .map(|(_, target)| target)
-            })
-            .map(|target| (TokenizerId(&target.tokenizer), target.checkpoints.as_ref()))
+        let target = self.models.get(model).or_else(|| {
+            self.prefixes
+                .iter()
+                .filter(|(prefix, _)| crate::boundary::prefix_matches(model, prefix))
+                .max_by_key(|(prefix, _)| prefix.len())
+                .map(|(_, target)| target)
+        })?;
+        let tokenizer = self.get(&target.tokenizer)?;
+        Some(ResolvedText {
+            tokenizer,
+            sources: if target.checkpoints.is_empty() {
+                &tokenizer.default_sources
+            } else {
+                &target.checkpoints
+            },
+            reason: target.reason,
+            framing: self.framing(model),
+            api: self.count_api(model),
+        })
     }
 
     /// Byte-identical download locations or encoding sources for a model or checkpoint ID.
     pub fn checkpoints(&self, model: &str) -> &[LabelSource] {
         ModelId::new(model)
-            .and_then(|id| self.resolve_target(id))
-            .map_or(&[], |(_, sources)| sources)
+            .and_then(|id| self.resolve_text(id))
+            .map_or(&[], |target| target.sources)
     }
 
     /// The framing measured for an exact model ID, if any.
@@ -417,12 +833,15 @@ impl ModelCatalog {
         model: ModelId<'_>,
         estimators: &crate::Registry,
     ) -> Option<CountSupport> {
-        let (tokenizer, pins) = self.resolve_target(model)?;
-        let entry = self.get(tokenizer.as_str())?;
+        let resolved = self.resolve_text(model)?;
+        let entry = resolved.tokenizer;
         Some(CountSupport {
-            exact: entry.complete && (!pins.is_empty() || entry.label_source.is_some()),
-            estimate: estimators.get(tokenizer.as_str()).is_some(),
-            api: self.count_api(model.as_str()),
+            exact: entry.complete && (!resolved.sources.is_empty() || entry.label_source.is_some()),
+            estimate: entry
+                .estimator
+                .as_ref()
+                .is_some_and(|policy| estimators.get(&policy.id).is_some()),
+            api: resolved.api,
         })
     }
 
@@ -434,6 +853,13 @@ impl ModelCatalog {
 
     pub fn entries(&self) -> impl Iterator<Item = &CatalogEntry> {
         self.entries.values()
+    }
+}
+
+impl EstimatorAssignment for ModelCatalog {
+    fn estimator(&self, tokenizer: TokenizerId<'_>) -> Option<EstimatorId<'_>> {
+        let policy = self.get(tokenizer.as_str())?.estimator.as_ref()?;
+        (policy.scope == Scope::RawText).then_some(EstimatorId(&policy.id))
     }
 }
 
@@ -456,6 +882,79 @@ mod tests {
     use rstest::{fixture, rstest};
 
     use super::*;
+
+    #[test]
+    fn checkpoint_rules_require_consistent_metadata_and_raw_counts() {
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        let counts = &catalog.probes.counts["llama3"];
+        let config = Some(("llama", 128256));
+        let bases = ["meta-llama/Llama-3.1-8B".to_owned()];
+        let identify = |bases: &[String], config: Option<(&str, usize)>| {
+            catalog.match_checkpoint(bases, config, TokenizerFamily::Bpe, counts)
+        };
+        let (entry, reason) = identify(&bases, None).unwrap();
+        assert_eq!(reason, MatchReason::BaseModel);
+        assert_eq!(entry.estimator.as_ref().unwrap().id, "llama3");
+        assert_eq!(identify(&[], config).unwrap().1, MatchReason::ModelConfig);
+        assert!(identify(&[], Some(("llama", 32000))).is_none());
+        assert!(identify(&bases, Some(("bert", 30522))).is_none());
+        assert!(identify(&[bases[0].clone(), "Qwen/Qwen3-8B".into()], None).is_none());
+        assert!(catalog
+            .match_checkpoint(&bases, config, TokenizerFamily::Unigram, counts)
+            .is_none());
+        let mut changed = counts.clone();
+        changed[0] += 1;
+        assert!(catalog
+            .match_checkpoint(&bases, config, TokenizerFamily::Bpe, &changed)
+            .is_none());
+    }
+
+    #[test]
+    fn aliases_override_local_and_remote_ids_without_copying_provider_metadata() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("private.toml");
+        fs::write(
+            &path,
+            r#"[[source]]
+kind="alias"
+models=["claude-sonnet-5-5","acme/chat","NousResearch/Meta-Llama-3.1-8B"]
+tokenizer="cl100k_base"
+
+[[source]]
+kind="alias"
+models=["acme/llama"]
+tokenizer="llama3.3"
+"#,
+        )
+        .unwrap();
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir())
+            .unwrap()
+            .with_sources(&path)
+            .unwrap();
+        for id in ["claude-sonnet-5-5", "acme/chat"] {
+            let result = catalog.resolve_text(ModelId::new(id).unwrap()).unwrap();
+            assert_eq!(result.tokenizer.id().as_str(), "cl100k_base");
+            assert!(result.framing.is_none() && result.api.is_none());
+        }
+        assert_eq!(
+            catalog.checkpoints("acme/llama"),
+            catalog.checkpoints("meta-llama/Llama-3.3-70B-Instruct")
+        );
+        assert!(matches!(
+            catalog.checkpoints("acme/llama").first(),
+            Some(LabelSource::HuggingFace { .. })
+        ));
+        assert!(matches!(
+            catalog.get("llama3").unwrap().default_sources.first(),
+            Some(LabelSource::HuggingFace { .. })
+        ));
+        assert!(catalog
+            .resolve_text(ModelId::new("gpt-5-labs/chat").unwrap())
+            .is_none());
+        assert!(catalog
+            .resolve_text(ModelId::new("gpt-4o").unwrap())
+            .is_some());
+    }
 
     #[fixture]
     fn bpe_dir() -> (tempfile::TempDir, PathBuf) {
@@ -482,7 +981,8 @@ mod tests {
 evidence = "measured"
 label_source = "{id}"
 text_counts_sha256 = "{}"
-[[variant]]
+[[source]]
+kind = 'tiktoken'
 encoding = "{id}"
 prefixes = ["{prefix}"]
 "#,
@@ -492,7 +992,7 @@ prefixes = ["{prefix}"]
         }
         fs::write(
             kind.join("known.toml"),
-            "evidence = 'documented'\n[[mapping]]\nreference = 'https://example.com'\nmodels = ['test-v2-special']",
+            "evidence = 'documented'\n[[source]]\nkind = 'provider'\nreference = 'https://example.com'\nmodels = ['test-v2-special']",
         )
         .unwrap();
         let catalog = ModelCatalog::read(dir.path()).unwrap();
@@ -512,10 +1012,11 @@ prefixes = ["{prefix}"]
         );
         let pin = format!(
             r#"
-[[variant]]
+[[source]]
+kind = 'huggingface'
 file = "tokenizer.json"
 sha256 = "{}"
-[variant.checkpoints]
+[source.checkpoints]
 "org/model" = "{}"
 "#,
             "b".repeat(64),
@@ -542,12 +1043,12 @@ sha256 = "{}"
     #[rstest]
     fn a_checkpoint_cannot_resolve_to_two_tokenizers(bpe_dir: (tempfile::TempDir, PathBuf)) {
         let (dir, bpe) = bpe_dir;
-        let mapping = "evidence = 'documented'\n[[mapping]]\nreference = 'https://example.com'\nmodels = ['org/name']";
+        let mapping = "evidence = 'documented'\n[[source]]\nkind = 'provider'\nreference = 'https://example.com'\nmodels = ['org/name']";
         fs::write(bpe.join("a.toml"), mapping).unwrap();
         fs::write(
             bpe.join("b.toml"),
             format!(
-                "evidence = 'file'\n[[variant]]\n[variant.checkpoints]\n'org/name' = '{}'",
+                "evidence = 'file'\n[[source]]\nkind = 'huggingface'\n[source.checkpoints]\n'org/name' = '{}'",
                 "a".repeat(40)
             ),
         )
@@ -556,7 +1057,8 @@ sha256 = "{}"
     }
 
     const API: &str = "evidence = 'documented'
-[[mapping]]
+[[source]]
+kind = 'provider'
 reference = 'https://example.com'
 models = ['m']
 [[count_api]]
@@ -566,32 +1068,38 @@ reference = 'https://example.com'
 
     #[rstest]
     #[case::uncalibrated("models = ['m']", Some(None))]
-    #[case::calibrated("models = ['m']\n[count_api.framing]\nm = 7", Some(Some(7)))]
+    #[case::calibrated(
+        "models = ['m']\n[count_api.single_message_overhead]\nm = 7",
+        Some(Some(7))
+    )]
     #[case::unmapped_model("models = ['m', 'other']", None)]
     #[case::repeated_model("models = ['m', 'm']", None)]
-    #[case::framing_of_unlisted_model("models = ['m']\n[count_api.framing]\nother = 7", None)]
+    #[case::overhead_of_unlisted_model(
+        "models = ['m']\n[count_api.single_message_overhead]\nother = 7",
+        None
+    )]
     #[case::misspelled_field("models = ['m']\nmodel = 'm'", None)]
     fn count_api_lists_models_of_its_file(
         bpe_dir: (tempfile::TempDir, PathBuf),
         #[case] fields: &str,
-        #[case] framing: Option<Option<usize>>,
+        #[case] overhead: Option<Option<usize>>,
     ) {
         let (dir, bpe) = bpe_dir;
         fs::write(bpe.join("a.toml"), format!("{API}{fields}")).unwrap();
         let api = ModelCatalog::read(dir.path())
             .ok()
             .map(|catalog| catalog.count_api("m").unwrap());
-        let expected = framing.map(|framing| CountApi {
+        let expected = overhead.map(|single_message_overhead| CountApi {
             provider: CountProvider::OpenAi,
-            framing,
+            single_message_overhead,
         });
         assert_eq!(api, expected);
     }
 
     #[rstest]
-    #[case::manifest("evidense = 'file'\n[[variant]]\nprefixes = ['a-']")]
-    #[case::variant("[[variant]]\nprefixs = ['a-']")]
-    #[case::mapping("[[mapping]]\nreference = 'https://example.com'\nmodels = ['a']\nnotes = ''")]
+    #[case::manifest("evidense = 'file'\n[[source]]\nkind = 'tiktoken'\nprefixes = ['a-']")]
+    #[case::variant("[[source]]\nkind = 'tiktoken'\nprefixs = ['a-']")]
+    #[case::mapping("[[source]]\nkind = 'provider'\nreference = 'https://example.com'\nmodels = ['a']\nnotes = ''")]
     fn misspelled_fields_are_errors(bpe_dir: (tempfile::TempDir, PathBuf), #[case] fields: &str) {
         let (dir, bpe) = bpe_dir;
         fs::write(
@@ -610,8 +1118,8 @@ reference = 'https://example.com'
     #[case::tokenizer("Qwen/Qwen3-8B", true, false, None)]
     #[case::ranks_only("moonshotai/Kimi-K2-Instruct", false, false, None)]
     #[case::estimator_and_api("claude-sonnet-5-5", false, true, Some((CountProvider::Anthropic, Some(8))))]
-    #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, None)))]
-    #[case::openai_api("gpt-6.3-astra", false, false, Some((CountProvider::OpenAi, None)))]
+    #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, Some(7))))]
+    #[case::openai_api("gpt-6.3-astra", false, false, Some((CountProvider::OpenAi, Some(6))))]
     #[case::nothing("amazon.nova-2-lite-v1:0", false, false, None)]
     fn count_support_of_bundled_models(
         #[case] model: &str,
@@ -622,7 +1130,10 @@ reference = 'https://example.com'
         let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
         let estimators = crate::Registry::read(crate::Registry::bundled_dir()).unwrap();
         let support = |model| catalog.count_support(ModelId::new(model).unwrap(), &estimators);
-        let api = api.map(|(provider, framing)| CountApi { provider, framing });
+        let api = api.map(|(provider, single_message_overhead)| CountApi {
+            provider,
+            single_message_overhead,
+        });
         let expected = CountSupport {
             exact,
             estimate,

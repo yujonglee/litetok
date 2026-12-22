@@ -1,6 +1,7 @@
 use stopdividingbyfour::{Countable, Flattened, Item, Model, Request, TextTokenizer};
 
 use crate::error::ApiError;
+use stopdividingbyfour_registry::{EstimatorPolicy, Scope};
 
 #[derive(Clone)]
 pub enum EstimateCounter {
@@ -10,13 +11,17 @@ pub enum EstimateCounter {
 }
 
 impl EstimateCounter {
-    pub fn resolve(compiled: Option<TextTokenizer>, model: Option<&str>) -> Option<Self> {
-        if let Some(tokenizer) = compiled {
-            return Some(Self::Tokenizer(tokenizer));
+    pub fn resolve(policy: &EstimatorPolicy, model: Option<&str>) -> Option<Self> {
+        match policy.scope {
+            Scope::RawText => TextTokenizer::from_name(&policy.id)
+                .ok()
+                .map(Self::Tokenizer),
+            Scope::SingleUserRequest => {
+                let model = Model::from_id(model?).ok()?;
+                model.request_model()?;
+                Some(Self::Request(model))
+            }
         }
-        let model = Model::from_id(model?).ok()?;
-        model.request_model()?;
-        Some(Self::Request(model))
     }
 
     /// Text and framing tokens. Images are counted the same way for every engine.

@@ -1,11 +1,12 @@
 import tomllib
 import unittest
 
-from calibrate_framing import PROBES, add_framing, measure, uncalibrated
+from calibrate_overhead import PROBES, add_overhead, measure, uncalibrated
 
 MANIFEST = """evidence = "documented"
 
-[[mapping]]
+[[source]]
+kind = 'provider'
 reference = "https://example.com"
 models = ["a", "b"]
 
@@ -21,8 +22,8 @@ models = ["c"]
 """
 
 
-class CalibrateFramingTest(unittest.TestCase):
-    def test_framing_is_what_does_not_grow_with_the_text(self):
+class CalibrateOverheadTest(unittest.TestCase):
+    def test_overhead_is_what_does_not_grow_with_the_text(self):
         self.assertEqual(measure(lambda text: 7 + len(text)), 7)
 
     def test_a_probe_whose_copies_merge_is_rejected(self):
@@ -31,12 +32,12 @@ class CalibrateFramingTest(unittest.TestCase):
             measure(lambda text: 7 + len(text) - (text == merged))
 
     def test_results_are_saved_beside_earlier_ones(self):
-        text = add_framing(MANIFEST, "openai", {"b": 7})
+        text = add_overhead(MANIFEST, "openai", {"b": 7})
         self.assertEqual(list(uncalibrated(tomllib.loads(text))), [("openai", "a"), ("anthropic", "c")])
-        text = add_framing(text, "openai", {"a": 6})
-        text = add_framing(text, "anthropic", {"c": 8})
+        text = add_overhead(text, "openai", {"a": 6})
+        text = add_overhead(text, "anthropic", {"c": 8})
         manifest = tomllib.loads(text)
-        self.assertEqual([api["framing"] for api in manifest["count_api"]], [{"a": 6, "b": 7}, {"c": 8}])
+        self.assertEqual([api["single_message_overhead"] for api in manifest["count_api"]], [{"a": 6, "b": 7}, {"c": 8}])
         self.assertEqual(list(uncalibrated(manifest)), [])
 
     def test_mapping_framing_is_enough(self):

@@ -16,6 +16,7 @@ from stopdividingbyfour._stopdividingbyfour import (
     ImageDimensions,
     Model,
     PrefixEstimate,
+    Registry,
     RequestEstimate,
     TextTokenizer,
     TokenBreakdown,
@@ -31,34 +32,51 @@ from stopdividingbyfour._stopdividingbyfour import (
 )
 
 ImageDetail = Literal["auto", "low", "high"]
+"""How closely a model looks at an image. "auto" is the default of the model, which can cost more than "high"."""
+
 ImageFormat = Literal["png", "jpeg", "webp", "gif"]
+"""An image format whose header can be read."""
 
 
 class ToolFraming(TypedDict, total=False):
     """Fixed tokens a model adds for tools, without the texts of the tools and calls."""
 
     present: int
+    """Added once when the request has any tool."""
     present_serial: int
+    """Added in place of `present` when `tool_choice` is `auto` without parallel calls."""
     choice_any: int
+    """Added when the model must call some tool."""
     choice_tool: int
+    """Added when the model must call one named tool."""
     single_call: int
+    """Added for every message with exactly one tool call."""
     parallel_turn: int
+    """Added for every message with several tool calls."""
     parallel_call: int
+    """Added for every tool call in a message with several."""
     per_input: int
+    """Added for every top-level input of a tool call."""
 
 
 class Framing(TypedDict, total=False):
     """Fixed tokens a model adds around a request. A missing value is the base model's."""
 
     per_message: int
+    """Added for every message."""
     per_name: int
+    """Added for every message that has a name."""
     reply: int
+    """Added once, for the start of the reply."""
     system: int
+    """Added when the request has a system prompt outside its messages."""
     tools: ToolFraming
+    """Added around tools and tool calls."""
 
 
 class _CustomModelId(TypedDict):
     id: str
+    """The `model` of the request bodies."""
 
 
 class CustomModel(_CustomModelId, total=False):
@@ -69,7 +87,9 @@ class CustomModel(_CustomModelId, total=False):
     """
 
     base: str
+    """The model in `request_models()` that supplies the text and image counts."""
     framing: Framing
+    """The fixed tokens that differ from the base model."""
 
 
 __all__ = [
@@ -83,6 +103,7 @@ __all__ = [
     "ImageFormat",
     "Model",
     "PrefixEstimate",
+    "Registry",
     "RequestEstimate",
     "TextTokenizer",
     "TokenBreakdown",

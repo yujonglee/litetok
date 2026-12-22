@@ -1,0 +1,145 @@
+//! Source adapters and the offline snapshot. Discovery does not require a pin.
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
+
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+
+use crate::{
+    models::{hex, valid_path},
+    Error, Result, TokenizerFamily, TokenizerId,
+};
+
+pub const LOCK: &str = "sources.lock.toml";
+
+pub fn repository(id: &str) -> bool {
+    id.len() <= 193
+        && id.split('/').count() == 2
+        && valid_path(id)
+        && id.split('/').all(|part| {
+            part.len() <= 96
+                && !part.starts_with(['.', '-'])
+                && !part.ends_with(['.', '-'])
+                && !part.contains("..")
+                && !part.contains("--")
+        })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Declarations {
+    pub source: Vec<Rule>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+pub(crate) enum Rule {
+    HuggingFace {
+        model_type: String,
+        vocab_size: usize,
+        tokenizer: String,
+    },
+    Alias {
+        models: Vec<String>,
+        tokenizer: String,
+    },
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Probes {
+    pub texts: Vec<String>,
+    pub counts: BTreeMap<String, Vec<usize>>,
+}
+
+pub(crate) fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<T> {
+    let text = fs::read_to_string(path).map_err(|source| Error::Io {
+        path: path.into(),
+        source,
+    })?;
+    toml::from_str(&text).map_err(|source| Error::Toml {
+        path: path.into(),
+        source,
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MatchReason {
+    Imported,
+    Fingerprint,
+    BaseModel,
+    ModelConfig,
+    MatchingRawCounts,
+    ExactOnly,
+    Explicit,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Artifact {
+    pub tokenizer: String,
+    pub family: TokenizerFamily,
+    pub sha256: String,
+    pub reason: MatchReason,
+    pub controls_sha256: Option<String>,
+    pub checkpoints: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceLock {
+    pub artifact: Vec<Artifact>,
+    #[serde(default)]
+    pub probes: Probes,
+}
+
+impl SourceLock {
+    pub fn read(root: &Path) -> Result<Self> {
+        let path = root.join(LOCK);
+        if !path.try_exists().map_err(|source| Error::Io {
+            path: path.clone(),
+            source,
+        })? {
+            return Ok(Self::default());
+        }
+        read_toml(&path)
+    }
+
+    pub fn validate(&self, root: &Path) -> Result<()> {
+        let mut seen = BTreeSet::new();
+        let mut hashes = BTreeSet::new();
+        let invalid = |reason| Error::Manifest {
+            path: root.join(LOCK),
+            reason,
+        };
+        for artifact in &self.artifact {
+            if !hex(&artifact.sha256, 64)
+                || !hashes.insert(&artifact.sha256)
+                || artifact.checkpoints.is_empty()
+                || TokenizerId::new(&artifact.tokenizer).is_none()
+                || artifact
+                    .controls_sha256
+                    .as_ref()
+                    .is_some_and(|digest| !hex(digest, 64))
+            {
+                return Err(invalid("invalid or duplicate tokenizer artifact"));
+            }
+            for (repo, revision) in &artifact.checkpoints {
+                if !repository(repo) || !seen.insert(repo) || !hex(revision, 40) {
+                    return Err(invalid("invalid or duplicate checkpoint in lock"));
+                }
+            }
+        }
+        if self.probes.counts.iter().any(|(id, counts)| {
+            TokenizerId::new(id).is_none()
+                || counts.is_empty()
+                || counts.len() != self.probes.texts.len()
+        }) {
+            return Err(invalid("invalid tokenizer probe counts"));
+        }
+        Ok(())
+    }
+}

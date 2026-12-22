@@ -2,23 +2,3 @@ evidence = "measured"
 label_source = "zai-org/GLM-4.5-Air"
 text_counts_sha256 = "1064d72a95c088c89651243243c7ae22dfc7ca2c26d1770a7439e7e9f23091a8"
 note = "GLM 4.7 Flash uses the glm-5 export. The two groups differ on 18 corpus samples."
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "9340665016419c825c4bdabbcc9acc43b7ca2c68ce142724afa829abb1be5efd"
-controls_sha256 = "16f200f59406266e7508b4bd2c13bf1f26f0f63be386a1954e12d2c6c5fef252"
-
-[variant.checkpoints]
-"zai-org/GLM-4.5" = "cbb2c7cfb52fa128a9660cb1a7a78e017899e115"
-"zai-org/GLM-4.5-Air" = "a24ceef6ce4f3536971efe9b778bdaa1bab18daa"
-"zai-org/GLM-4.6" = "be72194883d968d7923a07e2f61681ea9a2826d1"
-"zai-org/GLM-4.6V" = "4e2d47eb0b41c5280d8294b17cef9e94fdcfff46"
-"zai-org/GLM-4.7" = "602d01efcdd332c5238ca4bcede555defbe83eb7"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "76ebeac0d8bd7879ead7b43c16b44981f277e47225de2bd7de9ae1a6cc664a8c"
-controls_sha256 = "7fb9146b622359c89cb3762ccc2196806439e35c509657dc6342240258255d22"
-
-[variant.checkpoints]
-"zai-org/GLM-4-32B-0414" = "077b5c2f5c43bd3239fd605a0600229e8facbd4a"

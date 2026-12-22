@@ -13,11 +13,11 @@ Qwen/Qwen2.5-7B    qwen3
 Qwen/Qwen3-8B      qwen3
 ```
 
-`ModelResolver::resolve` (implemented by `ModelCatalog` and the runtime's `BundledCatalog`) looks up full, case-sensitive model IDs before trying the longest SDK prefix. Unknown IDs fail. `ModelCatalog::get` looks up a tokenizer ID directly. The two namespaces can overlap. For example, the SDK model ID `mistral-large-2411` maps to [mistral-sp-v7](bpe/mistral-sp-v7.toml), while [mistral-large-2411](bpe/mistral-large-2411.toml) names the Hugging Face export.
+`ModelResolver::resolve` (implemented by `ModelCatalog` and the runtime's `BundledCatalog`) looks up full, case-sensitive model IDs before trying the longest SDK prefix. An explicit namespace prefix such as `acme/ft-` can match a repository ID. An ordinary provider prefix cannot. `ModelCatalog::get` looks up a tokenizer ID directly. The two namespaces can overlap. For example, the SDK model ID `mistral-large-2411` maps to [mistral-sp-v7](bpe/mistral-sp-v7.toml), while [mistral-large-2411](bpe/mistral-large-2411.toml) names the Hugging Face export.
 
 ## Generating raw counts
 
-Measured IDs have one explicit `label_source` naming a pinned checkpoint, tiktoken encoding, or SentencePiece URL from the file. A second model using this tokenizer needs only a mapping. The source stays fixed when new aliases are added.
+A raw-text family training its own weights uses `[estimator].train_on`. Other measured families use `label_source`. These select a pinned checkpoint, tiktoken encoding, or SentencePiece URL from the file. A second model using this tokenizer needs only a mapping. The source stays fixed when new aliases are added.
 
 ```sh
 cargo run --locked --release -p stopdividingbyfour-train -- labels --out target/labels --model Qwen/Qwen2.5-7B Qwen/Qwen3-8B
@@ -26,7 +26,7 @@ cargo run --locked --release -p stopdividingbyfour-train -- labels --out target/
 
 Both commands write `target/labels/qwen3.json` once per invocation. The [training data guide](../../stopdividingbyfour-train/data/README.md) covers the full export and split order. Entries without a measured source can resolve to an ID but cannot produce raw counts. Request counts stay keyed to the specific provider model and message shape that produced them.
 
-This catalog drives runtime model-to-tokenizer lookup (`Tokenizer::from_model`), but stays separate from the [shipped registry](../tokenizers). The runtime embeds only the models its build can count. It still selects no weights; which tokenizers have compiled-in estimators is determined separately by `EstimatorAssignment`.
+This catalog drives runtime model-to-tokenizer lookup (`Tokenizer::from_model`), but stays separate from the [shipped registry](../tokenizers). The runtime embeds only the models its build can count. The build validates each `[estimator]` against its training source and generates the offline `EstimatorAssignment`. Multiple tokenizer IDs can share one estimator.
 
 ## Findings from 20 December 2026
 
@@ -45,7 +45,25 @@ The survey allows literal strings to match special tokens already in Hugging Fac
 
 ## Adding a model
 
-Look for its tokenizer file hash first. If it matches a variant, add the full Hugging Face repository ID and full revision under `[variant.checkpoints]`. A checkpoint's source is `https://huggingface.co/<repository>/blob/<revision>/<file>`. A different file gets its own `[[variant]]`, even if the measured counts match. Keep different text counts in separate files. Before labeling a new tokenizer ID, verify its counts and select the pinned source with `label_source`.
+The server and trainer resolve public Hugging Face IDs on demand. The adapter reads the Hub revision, then fetches that revision’s `tokenizer.json`. A known SHA-256 selects its tokenizer immediately. For new bytes, `cardData.base_model` or a `model_type` and `vocab_size` rule in [sources.toml](sources.toml) can nominate a family. Candidates must agree, use the same algorithm, and match every generated raw count probe. Probes distinguish known count patterns but cannot guarantee identical behavior on unseen text. Exact counting always uses the requested checkpoint’s bytes.
+
+To make a checkpoint available for training or offline lookup, run the following from the repository root.
+
+```sh
+mise exec -- cargo run --locked --release -p stopdividingbyfour-train -- sources Xenova/bert-base-uncased
+```
+
+The generator deduplicates identical files and checks new files against the full frozen corpus. For ties, use `OWNER/REPO=TOKENIZER` to select a matching tokenizer. Unmatched files get an exact-only ID. Running `sources` without arguments refreshes probes and preserves existing pins in [sources.lock.toml](sources.lock.toml). Use `identify PATH` to check a local tokenizer file.
+
+For example, [Llama 3.3](bpe/llama3.3.toml) shares the Llama 3 estimator through this declaration.
+
+```toml
+[estimator]
+id = "llama3"
+scope = "raw_text"
+train_on = "NousResearch/Meta-Llama-3.1-8B"
+reuse = "matching_raw_counts"
+```
 
 | `evidence` | What membership means |
 |---|---|
@@ -54,9 +72,9 @@ Look for its tokenizer file hash first. If it matches a variant, add the full Hu
 | `ranks`, `vocabulary` | Only part of the tokenizer is pinned. [Kimi](bpe/kimi-k2.toml) illustrates why its wrapper matters. |
 | `documented` | A provider or SDK identifies a tokenizer. Check the linked reference for its scope. |
 
-A variant identifies a tiktoken `encoding`, a direct `url`, or a repository `file`. `sha256` hashes the file bytes. `git_blob` is the Git object ID when only metadata was used. Models under `[[mapping]]` rely on the linked documentation independently of any measured variants. A variant's `models` and `prefixes` record the SDK's local selection rules. For tiktoken, match exact IDs first, then the most specific listed prefix. These rules say nothing about whether a model is available.
+Each `[[source]]` declares a `kind`. Use `tiktoken` for an encoding, `sentencepiece` for a direct URL, `huggingface` for repository files, and `provider` for documented model IDs. `sha256` hashes file bytes. `git_blob` is the Git object ID for metadata-only evidence.
 
-A `[[mapping]]` can have a `[mapping.framing]` table with the fixed tokens its models add around a request. Give models with different framing separate mappings. The runtime uses it for models with a request estimator.
+Declare provider `models`, `prefixes`, and `reference` with their source. Group models with the same request overhead under one `[source.framing]`. A `single_user_request` estimator trains on an explicit provider model and keeps each model’s framing separate.
 
 Unknown fields are errors, so a misspelled one fails the build.
 
@@ -70,14 +88,14 @@ provider = "anthropic"
 reference = "https://platform.claude.com/docs/en/build-with-claude/token-counting"
 models = ["claude-sonnet-4-6"]
 
-[count_api.framing]
-"claude-sonnet-4-6" = 8 # example value: tokens added to the text of one user message
+[count_api.single_message_overhead]
+"claude-sonnet-4-6" = 8 # example value: for a request with one user message
 ```
 
-The endpoint returns only totals. Framing is what to subtract to count text alone. A model with `[mapping.framing]` uses its `per_message + reply` instead. To measure the models that have neither, set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` and run this from the repository root. It sends four fixed sentences, each once and then doubled, and saves a value only if all four agree.
+The endpoint returns only totals. `single_message_overhead` is what it adds to a request with one user message and nothing else, so subtracting it counts the text alone. It includes tokens added once per request, so it cannot be multiplied by the number of messages, and it says nothing about system prompts or tools. Requests with those use the total as it is. A model with `[source.framing]` uses its `per_message + reply` instead. To measure the models that have neither, set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` and run this from the repository root. It sends four fixed sentences, each once and then doubled, and saves a value only if all four agree.
 
 ```sh
-mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_framing.py --write
+mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_overhead.py --write
 ```
 
 `ModelCatalog::count_support` reports whether a model has a pinned tokenizer, an estimator, or an endpoint. A model with none of them is known but unsupported, such as [Amazon Nova 2 Lite](unknown/nova-2-lite.toml).

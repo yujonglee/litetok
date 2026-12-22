@@ -1,0 +1,5 @@
+@import "./globals.css";
+
+/* Static pages use only the header button and shared style utilities. */
+@source "../generated/button.tsx";
+@source "../lib/styles.ts";

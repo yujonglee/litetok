@@ -64,11 +64,34 @@ estimator.registry_version  # None if the download failed
 
 - Your own models take precedence over fetched ones, and fetched ones over built-in ones. A `base` can also be a fetched model.
 - `registry_version` is the version of the data. Pass it as `version` to keep the counts the same. That file never changes, and `fetch` raises if it cannot be downloaded.
-- Without a `version`, a failed download leaves the built-in data in use, and `registry_error` says why. The default timeout is 3 seconds.
+- Without a `version`, a failed download leaves the built-in data in use, and `registry_error` says why.
 - Models that need a later release are left out.
-- Pass `url` to use a copy you serve yourself.
+- Pass `url` to use a copy you serve yourself. The files are `<url>/latest.json` and `<url>/<version>.json`.
+- Pass `http_client` to control the request: headers, a proxy, a timeout or retries. It is an `httpx.Client`, a `requests.Session`, or any object with a similar `get(url)`. Without it, `urllib` is used with a timeout of 3 seconds.
 
-Nothing else in the package uses the network. Fetched data covers model IDs and `framing`. Text weights and image rules still need a release.
+`Registry` is the data on its own. `Registry.fetch` takes the same `url`, `version` and `http_client`, and always raises on a failure. `Registry.from_json` uses no network, for a file you bundle, save, or download with an async client:
+
+```python
+from pathlib import Path
+from stopdividingbyfour import Estimator, Registry
+
+registry = Registry.fetch(
+    url="https://models.internal/v1",
+    http_client=httpx.Client(headers={"Authorization": token}, timeout=10),
+)
+Path("registry.json").write_text(registry.json, encoding="utf-8")
+
+estimator = Estimator(registry=Registry.from_json(Path("registry.json").read_text(encoding="utf-8")))
+```
+
+Set these variables to control every download in the process, including those of your dependencies:
+
+| Variable | Effect |
+|---|---|
+| `STOPDIVIDINGBYFOUR_REGISTRY_URL` | The base URL when the code gives none |
+| `STOPDIVIDINGBYFOUR_OFFLINE` | `1` stops every download, even with your own HTTP client |
+
+The constructors and the rest of the package never use the network. Fetched data covers model IDs and `framing`. Text weights and image rules still need a release.
 
 ## Growing conversations
 

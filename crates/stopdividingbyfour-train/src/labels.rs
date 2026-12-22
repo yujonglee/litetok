@@ -14,7 +14,7 @@ use base64::Engine as _;
 use stopdividingbyfour_registry::{Entry, Source, TokenizerFamily, TokenizerId};
 use stopdividingbyfour_tokenizers::{count_raw, fetch, raw_options};
 use tiktoken_rs::CoreBPE;
-use tokenizers::{decoders::Decoder, pipeline::Model};
+use tokenizers::decoders::Decoder;
 
 use crate::dataset::{Corpus, Row};
 use crate::error::{EligibilityError, Error, Result};
@@ -220,6 +220,8 @@ fn parse_tiktoken_ranks<S: std::hash::BuildHasher + Default>(
     Ok((ranks, pieces))
 }
 
+pub(crate) use stopdividingbyfour_tokenizers::hf::family;
+
 pub(crate) fn raw_tokenizer(name: &str, data: &[u8]) -> Result<tokenizers::Tokenizer> {
     tokenizers::from_bytes(data).map_err(|source| {
         EligibilityError::InvalidTokenizerFile {
@@ -281,13 +283,7 @@ fn load_labeler(entry: &Entry, cache: &Path) -> Result<Box<dyn TokenLabeler>> {
             let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");
             let data = fetch(cache, &url, sha256)?;
             let tokenizer = raw_tokenizer(&name, &data)?;
-            let actual = match tokenizer.get_model() {
-                Model::BPE(_) => TokenizerFamily::Bpe,
-                Model::WordPiece(_) => TokenizerFamily::WordPiece,
-                Model::Unigram(_) => TokenizerFamily::Unigram,
-                Model::WordLevel(_) => TokenizerFamily::WordLevel,
-                _ => TokenizerFamily::Unknown,
-            };
+            let actual = family(&tokenizer);
             if actual != entry.family {
                 return Err(EligibilityError::FamilyMismatch {
                     name,

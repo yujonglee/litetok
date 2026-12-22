@@ -23,6 +23,9 @@
     },
     {
       "path": "./packages/tokenizer-contract"
+    },
+    {
+      "path": "./packages/doc-typescript"
     }
   ]
 }

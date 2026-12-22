@@ -28,7 +28,10 @@ async fn shutdown_signal() {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
-    let catalog = ModelCatalog::read(&config.catalog_dir)?;
+    let mut catalog = ModelCatalog::read(&config.catalog_dir)?;
+    if let Some(path) = &config.sources {
+        catalog = catalog.with_sources(path)?;
+    }
     let hf_cache = HfCache::new(
         config.cache_dir,
         config.cache_bytes,

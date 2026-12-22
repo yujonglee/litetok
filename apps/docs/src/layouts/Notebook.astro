@@ -1,22 +1,18 @@
 ---
 import '../styles/notebook.css';
 import { Font } from 'astro:assets';
-import { ClientRouter } from 'astro:transitions';
 import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@stopdividingbyfour/notebook-react/hotkeys';
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
 import type { NotebookSection } from '@stopdividingbyfour/notebook-react/notebook';
 import { SectionMenu } from '@stopdividingbyfour/notebook-react/section-menu';
-import { buttonVariants } from '@stopdividingbyfour/ui/components/button';
-import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { Share } from '../components/notebook/Share';
-import { siGithub, siNpm, siPypi, siRust } from 'simple-icons';
-import { Share2, SquarePen, Star } from 'lucide-react';
-import Logo from '../assets/logo.svg';
+import { Share2 } from 'lucide-react';
+import OpenNotebook from '../components/OpenNotebook.astro';
 import Plausible from '../components/Plausible.astro';
 import SectionMenuPreload from '../components/SectionMenuPreload.astro';
+import SiteHeader from '../components/SiteHeader.astro';
 import ThemeManager from '../components/ThemeManager.astro';
-import ThemeToggle from '../components/ThemeToggle.astro';
 
 interface Props {
   frontmatter: {
@@ -40,15 +36,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const faviconSvg = `${base}favicon.svg`;
 const canonical = Astro.props.canonical ?? new URL(base, Astro.site ?? Astro.url).href;
 const ogImageUrl = Astro.props.ogImage ?? new URL('og.png', canonical).href;
-const { packageName, repository } = __NOTEBOOK_PROJECT__;
 const worker = base;
-const githubUrl = `https://github.com/${repository}`;
-const projectLinks = [
-  { name: 'crates.io', href: `https://crates.io/crates/${packageName}`, icon: siRust },
-  { name: 'PyPI', href: `https://pypi.org/project/${packageName}/`, icon: siPypi },
-  { name: 'npm', href: `https://www.npmjs.com/package/${packageName}`, icon: siNpm },
-  { name: 'GitHub', href: githubUrl, icon: siGithub },
-];
 ---
 <!doctype html>
 <html lang="en">
@@ -90,7 +78,6 @@ const projectLinks = [
     }}
   />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <ClientRouter />
   <link rel="icon" type="image/png" sizes="256x256" href={`${base}favicon-256.png`} />
   <link rel="icon" type="image/svg+xml" href={faviconSvg} />
   <ThemeManager />
@@ -101,60 +88,20 @@ const projectLinks = [
 </head>
 <body>
   <Notebook.Root>
-    <Notebook.Header>
-      <a href={shareMode ? base : '#top'} aria-label={notebookTitle} data-slot="notebook-logo" class="px-0.5">
-        <Logo aria-hidden="true" class="block size-6 overflow-visible text-primary sm:size-8" />
-      </a>
-      <Notebook.Heading>
-        <Notebook.Title>
-          <span>{notebookTitle}<span class="max-[480px]:sr-only">.ipynb</span></span>
-          <a
-            href={githubUrl}
-            aria-label={`Star ${packageName} on GitHub`}
-            class="-m-1 flex rounded-full p-1 transition hover:bg-warning/10 motion-safe:hover:scale-110"
-          >
-            <Star aria-hidden="true" className="size-4.5 fill-current text-warning" />
-          </a>
-          {shareMode && (
-            <span class="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground lg:inline-flex">
-              <Share2 aria-hidden="true" className="size-3" />
-              Shared
-            </span>
-          )}
-        </Notebook.Title>
-        <slot name="toolbar">
-          {sections.length > 0 && <SectionMenu client:parsed sections={sections} />}
-        </slot>
-      </Notebook.Heading>
-      <Notebook.Actions className="gap-2 sm:gap-2.5 md:gap-4">
-        <nav aria-label="Project links" class="hidden items-center gap-0.5 sm:flex lg:gap-4">
-          {projectLinks.map(({ name, href, icon }) => (
-            <a href={href} class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground sm:size-8 lg:h-10 lg:w-auto">
-              <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current"><path d={icon.path} /></svg>
-              <span class="max-lg:sr-only">{name}</span>
-            </a>
-          ))}
-        </nav>
-        <ThemeToggle />
-        <div data-slot="notebook-cta" class="inline-flex shrink-0">
-          {shareMode
-            ? (
-              <a
-                href={base}
-                class={cn(
-                  buttonVariants({ variant: 'default' }),
-                  'h-7 shrink-0 gap-1.5 rounded-full px-3 text-xs sm:h-10 sm:gap-2 sm:px-3.5 sm:text-sm md:px-4',
-                )}
-              >
-                <SquarePen aria-hidden="true" className="size-3.5 shrink-0 sm:size-4" />
-                <span class="md:hidden">Notebook</span>
-                <span class="max-md:hidden">Open notebook</span>
-              </a>
-            )
-            : <Share client:load worker={worker} />}
-        </div>
-      </Notebook.Actions>
-    </Notebook.Header>
+    <SiteHeader title={notebookTitle} home={base} isHome={!shareMode} logoHref={shareMode ? base : '#top'} sectionMenu={sections.length > 0}>
+      {shareMode && (
+        <span slot="badge" class="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground lg:inline-flex">
+          <Share2 aria-hidden="true" className="size-3" />
+          Shared
+        </span>
+      )}
+      <slot name="toolbar" slot="toolbar">
+        {sections.length > 0 && <SectionMenu client:parsed sections={sections} />}
+      </slot>
+      <Fragment slot="cta">
+        {shareMode ? <OpenNotebook href={base} /> : <Share client:load worker={worker} />}
+      </Fragment>
+    </SiteHeader>
 
     {sections.length > 0 && <SectionMenuPreload />}
 

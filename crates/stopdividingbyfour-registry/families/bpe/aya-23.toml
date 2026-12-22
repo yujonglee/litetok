@@ -1,8 +1,1 @@
 evidence = "file"
-
-[[variant]]
-file = "tokenizer.json"
-sha256 = "9619890aebac311d644236f49462d7f8618ebef7c7020c52645ccb597434a3c9"
-
-[variant.checkpoints]
-"CohereLabs/aya-23-8B" = "89da1a0ed02d6130f93ae0ffdbedb63b760c0471"

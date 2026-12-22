@@ -19,7 +19,7 @@ test('firstSupported picks the first match and is unsupported without one', asyn
   assert.deepEqual(await firstSupported(backend(false, 1)).count(llama, limits), { status: 'unsupported' });
 });
 
-test('the token server is asked by model, or by tokenizer for older shares', async () => {
+test('the token server is asked by model', async () => {
   const requests: ExactCountRequest[] = [];
   const counter = counterFor(async (request, { startupWaitMs }) => {
     assert.equal(startupWaitMs, limits.startupWaitMs);
@@ -27,11 +27,7 @@ test('the token server is asked by model, or by tokenizer for older shares', asy
     return { status: 'starting' };
   });
   assert.deepEqual(await counter.count(llama, limits), { status: 'starting' });
-  await counter.count({ ...llama, model: null }, limits);
-  assert.deepEqual(requests, [
-    { model: 'meta-llama/Llama-3.1-8B', text: 'hello' },
-    { tokenizer: 'llama3', text: 'hello' },
-  ]);
+  assert.deepEqual(requests, [{ model: 'meta-llama/Llama-3.1-8B', text: 'hello' }]);
 });
 
 test('an unreachable or slow token server is a failure', async (t) => {

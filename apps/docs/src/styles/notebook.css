@@ -1,24 +1,6 @@
-@import "@stopdividingbyfour/ui/globals.css";
+@import "@stopdividingbyfour/ui/styles.css";
 @import "@stopdividingbyfour/notebook-react/styles.css";
 @import "./math.css";
-@import "./logo.css";
-@import "./view-transitions.css";
+@import "./theme.css";
 
 @source "../";
-
-/* Sized so the page title wraps the same before and after Bricolage Grotesque loads. */
-@font-face {
-  font-family: "Heading Fallback";
-  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
-  font-weight: 200 800;
-  size-adjust: 97%;
-  ascent-override: 95.9%;
-  descent-override: 27.8%;
-  line-gap-override: 0%;
-}
-
-@theme inline {
-  --font-sans: var(--font-geist);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-bricolage-grotesque);
-}

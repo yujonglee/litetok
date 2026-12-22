@@ -1,13 +1,18 @@
 // Custom models. `parseModels` mirrors `definition.rs` in `crates/stopdividingbyfour-providers`, which the
 // native addon uses. Both must pass that crate's `tests/custom-models.json`.
 
+import { Registry } from './registry.js'
 import { invalid, isObject, toJson } from './requests.js'
 
-/** The `models` of `new Estimator(options)`, as JSON. */
+/** Checks the `options` of `new Estimator(options)`, and returns the `models` as JSON. */
 export function modelsJson(options = {}) {
   if (!isObject(options)) throw invalid('invalid custom models: options must be an object')
   for (const key of Object.keys(options)) {
-    if (key !== 'models') throw invalid(`invalid custom models: options.${key} is not a known field`)
+    if (key !== 'models' && key !== 'registry')
+      throw invalid(`invalid custom models: options.${key} is not a known field`)
+  }
+  if (options.registry !== undefined && !(options.registry instanceof Registry)) {
+    throw invalid('registry must be a Registry')
   }
   return options.models === undefined ? '[]' : toJson(options.models)
 }
@@ -100,22 +105,12 @@ function camelCase(value) {
 }
 
 /**
- * The version and the models of a registry file, as `Registry::from_json` reads them. `framing`
- * takes the index of a built-in model and returns its values, in the order of the fields.
+ * The models of a registry, as `Registry::from_json` reads them. `framing` takes the index of a
+ * built-in model and returns its values, in the order of the fields.
  */
-export function parseRegistry(json, modelIndex, debug, framing) {
-  let file
-  try {
-    file = JSON.parse(json)
-  } catch (error) {
-    throw invalid(`invalid registry: ${error.message}`)
-  }
-  const { version, models: given } = isObject(file) ? file : {}
-  if (!Number.isInteger(version) || version < 1 || version > 0xffff_ffff || !Array.isArray(given)) {
-    throw invalid('invalid registry: expected a version and a list of models')
-  }
+export function registryModels(registry, modelIndex, debug, framing) {
   const models = new Map()
-  for (const model of given) {
+  for (const model of JSON.parse(registry.json).models) {
     let parsed
     try {
       parsed = parseModels(JSON.stringify([camelCase(model)]), modelIndex, debug)
@@ -130,7 +125,7 @@ export function parseRegistry(json, modelIndex, debug, framing) {
       if (!unchanged && !models.has(id)) models.set(id, custom)
     }
   }
-  return { version, models }
+  return models
 }
 
 export const FRAMING_FIELDS = FRAMING.length + TOOLS.length

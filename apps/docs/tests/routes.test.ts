@@ -57,6 +57,67 @@ describe('docs Worker routes', () => {
     }
   });
 
+  it('serves the API references as Markdown and MDX', async () => {
+    const source = async (path: string) => {
+      const res = await fetch(`${preview}/api/${path}`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
+      return res.text();
+    };
+    const python = await source('python.md');
+    expect(python).toContain('# Python API');
+    expect(python).toContain('#### TextTokenizer.count_estimate');
+    expect(python).toContain('```python\ndef count_estimate(');
+    expect(python).toContain('Estimated token count for text');
+    expect(await source('python.mdx')).toBe(python);
+
+    const typescript = await source('typescript.md');
+    expect(typescript).toContain('# JavaScript and TypeScript API');
+    expect(typescript).toContain('#### TextTokenizer.countEstimate');
+    expect(typescript).toContain('```typescript\ncountEstimate(');
+    expect(typescript.match(/const byName = new TextTokenizer/g)).toHaveLength(1);
+    for (const path of ['typescript.mdx', 'ts.md', 'ts.mdx']) {
+      expect(await source(path)).toBe(typescript);
+    }
+    expect((await fetch(`${preview}/api/ruby.md`)).status).toBe(404);
+  });
+
+  it('serves one prerendered API page per language', async () => {
+    const page = async (path: string) => {
+      const res = await fetch(`${preview}${path}`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
+      return res.text();
+    };
+    expect(await page('/api/python')).toContain('href="/api/typescript/#TextTokenizer.countEstimate"');
+    const typescript = await page('/api/typescript');
+    expect(typescript).toContain('href="/api/python/#TextTokenizer.count_estimate"');
+    expect(typescript).toContain('twoslash-popup-container');
+
+    const unknown = await fetch(`${preview}/api/ruby`);
+    expect(unknown.status).toBe(404);
+    expect(unknown.headers.get('cloudflare-cdn-cache-control') ?? '').not.toContain('max-age=300');
+  });
+
+  it('serves the alternative SDK examples in one static file per selection', async () => {
+    const page = await fetch(`${preview}/api/typescript/`);
+    const html = await page.text();
+    const names = [...html.matchAll(/<api-example [^>]*data-name="([^"]+)"/g)].map((match) => match[1]);
+    expect(names.length).toBeGreaterThan(0);
+    expect(html.match(/<pre class="shiki notebook twoslash/g)).toHaveLength(names.length);
+    for (const variant of ['ts-node', 'js-wasm', 'js-node']) {
+      const response = await fetch(`${preview}/api/examples/${variant}.json`);
+      expect(response.status).toBe(200);
+      const snippets = (await response.json()) as Record<string, string>;
+      expect(Object.keys(snippets).sort()).toEqual(names.toSorted());
+      for (const snippet of Object.values(snippets)) {
+        expect(snippet).toContain('twoslash-popup-container');
+        expect(snippet.includes('stopdividingbyfour/node')).toBe(variant.endsWith('-node'));
+      }
+    }
+  });
+
   it('serves a 1200x630 Open Graph PNG with edge caching', async () => {
     const res = await fetch(`${preview}/og.png`);
     expect(res.status).toBe(200);
@@ -64,16 +125,20 @@ describe('docs Worker routes', () => {
     expectPng1200x630(Buffer.from(await res.arrayBuffer()));
   });
 
-  it('creates and serves a share page and its Open Graph PNG', async () => {
-    const createRes = await fetch(`${preview}/api/shares`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: '<script>example</script>', model: 'gpt-5', locale: 'en' }),
-    });
-    expect(createRes.status).toBe(201);
-    const { id } = (await createRes.json()) as { id: string };
-    expect(typeof id).toBe('string');
-    expect(id.length).toBeGreaterThan(0);
+  it('deduplicates concurrent shares and serves the shared page and Open Graph PNG', async () => {
+    const text = `<script>example</script> ${crypto.randomUUID()}`;
+    const create = (locale?: string) =>
+      fetch(`${preview}/api/shares`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, model: 'gpt-5', locale }),
+      });
+    const [first, second] = await Promise.all([create(), create('en')]);
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(first.status);
+    const { id } = (await first.json()) as { id: string };
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(await second.json()).toEqual({ id });
 
     const shareRes = await fetch(`${preview}/s/${id}`);
     expect(shareRes.status).toBe(200);
@@ -83,6 +148,7 @@ describe('docs Worker routes', () => {
     const shareHtml = await shareRes.text();
     expect(shareHtml).toContain('&lt;script&gt;example&lt;/script&gt;');
     expect(shareHtml).toContain('o200k_base');
+    expect(shareHtml).not.toContain('Saved ');
     expect(shareHtml).not.toContain('data-slot="cell-run-button"');
     expect(shareHtml).toContain(`property="og:image" content="${site}/s/${id}/og.png"`);
 

@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_MODEL } from './model-catalog.ts';
+import { shareHash } from './share-hash.ts';
 import { MAX_TEXT_BYTES, readBoundedJson, shareInputFrom } from './shares.ts';
+
+test('share identity includes the exact text and settings and excludes the computed count', () => {
+  const draft = { text: 'Hello, 世界!', model: DEFAULT_MODEL, tokenizer: 'o200k_base', locale: 'en' };
+  const hash = shareHash(draft);
+  const counted = { ...draft, exactTokens: 5 };
+  assert.equal(shareHash(counted), hash);
+  assert.notEqual(shareHash({ ...draft, text: draft.text + ' ' }), hash);
+  assert.notEqual(shareHash({ ...draft, model: 'gpt-4o' }), hash);
+  assert.notEqual(shareHash({ ...draft, tokenizer: 'cl100k_base' }), hash);
+  assert.notEqual(shareHash({ ...draft, locale: 'ko' }), hash);
+});
 
 test('readBoundedJson accepts valid JSON without Content-Length', async () => {
   const req = new Request('https://example.com/api/shares', {

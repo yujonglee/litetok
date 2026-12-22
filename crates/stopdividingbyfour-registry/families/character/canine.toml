@@ -1,5 +1,6 @@
 evidence = "documented"
 
-[[mapping]]
+[[source]]
+kind = "provider"
 reference = "https://huggingface.co/docs/transformers/model_doc/canine"
 models = ["google/canine-c", "google/canine-s"]

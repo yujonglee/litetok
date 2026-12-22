@@ -5,14 +5,13 @@ import type { CounterBackend, CountInput } from './counter.ts';
 export function tokenServerCounter(server: TokenizerService, supports: (input: CountInput) => boolean): CounterBackend {
   return {
     supports,
-    async count({ text, model, tokenizer }, { startupWaitMs, timeoutMs }) {
-      const request = { text, ...(model === null ? { tokenizer } : { model }) };
+    async count({ text, model }, { startupWaitMs, timeoutMs }) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const timeout = new Promise<ExactCountResult>((resolve) => {
         timer = setTimeout(resolve, timeoutMs, { status: 'failed' });
       });
       try {
-        return await Promise.race([server.countExact(request, { startupWaitMs }), timeout]);
+        return await Promise.race([server.countExact({ text, model }, { startupWaitMs }), timeout]);
       } catch (error) {
         console.error(error);
         return { status: 'failed' };

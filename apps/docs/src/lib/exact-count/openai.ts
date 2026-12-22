@@ -8,7 +8,7 @@ const encodings: Record<string, () => Promise<{ countTokens: typeof import('gpt-
 /** Counts OpenAI models in process. Open models can share an estimator without sharing a vocabulary. */
 export const openAiCounter: CounterBackend = {
   supports({ model, tokenizer }) {
-    if (model?.includes('/') && !model.startsWith('openai/')) return false;
+    if (model.includes('/') && !model.startsWith('openai/')) return false;
     return Object.hasOwn(encodings, tokenizer);
   },
   async count({ text, tokenizer }) {
