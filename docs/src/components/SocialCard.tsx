@@ -1,5 +1,6 @@
 export interface SocialCardShare {
   excerpt: string;
+  chars: number;
   model: string;
   naive: number;
   estimate: number;
@@ -38,7 +39,7 @@ function Logo({ size }: { size: number }) {
   );
 }
 
-function ShareCard({ excerpt, model, naive, estimate, exact }: SocialCardShare) {
+function ShareCard({ excerpt, chars, model, naive, estimate, exact }: SocialCardShare) {
   const reference = exact ?? estimate;
   const rows = [
     {
@@ -65,17 +66,23 @@ function ShareCard({ excerpt, model, naive, estimate, exact }: SocialCardShare) 
         <Logo size={40} />
         <div style={{ display: 'block', lineClamp: 1, maxWidth: 560, fontSize: 30, color: MUTED }}>{model}</div>
       </div>
-      <div
-        style={{
-          display: 'block',
-          lineClamp: 3,
-          wordBreak: 'break-word',
-          fontSize: excerpt.length > 40 ? 42 : 64,
-          lineHeight: 1.25,
-          marginTop: 36,
-        }}
-      >
-        {excerpt}
+      <div style={{ display: 'flex', gap: 20, marginTop: 40 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: 200, paddingTop: 6, color: MUTED }}>
+          <div style={{ fontSize: 32 }}>input</div>
+          <div style={{ fontSize: 24 }}>{`${chars.toLocaleString('en-US')} ${chars === 1 ? 'char' : 'chars'}`}</div>
+        </div>
+        <div
+          style={{
+            display: 'block',
+            lineClamp: 3,
+            wordBreak: 'break-word',
+            width: 836,
+            fontSize: excerpt.length > 40 ? 42 : 64,
+            lineHeight: 1.25,
+          }}
+        >
+          {excerpt}
+        </div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 'auto' }}>
         {rows.map(({ label, count, prefix, note, color }) => (

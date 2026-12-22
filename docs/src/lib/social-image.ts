@@ -21,9 +21,10 @@ function excerpt(text: string) {
 }
 
 async function cardShare(share: SocialImageShare): Promise<SocialCardShare> {
-  const { primary, naiveDiv4 } = estimateShare(share);
+  const { chars, primary, naiveDiv4 } = estimateShare(share);
   return {
     excerpt: excerpt(share.text),
+    chars,
     model: primary.name,
     naive: naiveDiv4,
     estimate: primary.tokens,
