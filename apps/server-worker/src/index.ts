@@ -28,6 +28,10 @@ export class TokenizerServer extends DurableObject {
   }
 
   async #start(container: Container): Promise<void> {
+    // Deploys leave the running container on its old image. The image is empty while it is still starting.
+    const running = await container.inspect();
+    if (running?.image && running.image !== container.images.server) await container.destroy();
+
     if (!container.running) {
       container.start({
         image: container.images.server!,
