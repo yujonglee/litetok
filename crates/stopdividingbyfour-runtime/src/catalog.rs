@@ -149,6 +149,7 @@ mod tests {
     #[case("google/gemma-4-31B-it", 2048, 1, ImageDetail::Auto, 280)]
     #[case("pixtral-12b-2409", 2048, 33, ImageDetail::Auto, 64)]
     #[case("mistral-small-2506", 3080, 58, ImageDetail::Low, 110)]
+    #[case("mistral-medium-2508", 1540, 1540, ImageDetail::Auto, 3025)]
     #[case("Qwen/Qwen3-VL-8B-Instruct", 1040, 1024, ImageDetail::Auto, 1024)]
     #[case("Qwen/Qwen3-VL-8B-Instruct", 64, 64, ImageDetail::Auto, 64)]
     #[case("Qwen/Qwen3-VL-8B-Instruct", 2048, 2048, ImageDetail::Auto, 4096)]
