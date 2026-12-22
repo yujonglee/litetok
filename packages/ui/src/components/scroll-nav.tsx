@@ -206,7 +206,7 @@ export function useScrollSpy({
 }: ScrollSpyOptions) {
   const [value, setValue] = useState<string>()
   const containerRef = useRef<HTMLElement | null>(null)
-  const lockedRef = useRef<string | null>(null)
+  const lockedRef = useRef<{ target: HTMLElement; height: number } | null>(null)
   const unlockTimerRef = useRef<number | undefined>(undefined)
 
   const idsKey = ids.join("\0")
@@ -236,16 +236,13 @@ export function useScrollSpy({
       const reduced = window.matchMedia(
         "(prefers-reduced-motion: reduce)"
       ).matches
-      if (reduced) {
-        clearLock()
-        target.scrollIntoView({ behavior: "auto", block: "start" })
-        return
-      }
-
       clearLock()
-      lockedRef.current = id
+      lockedRef.current = { target, height: container.scrollHeight }
       unlockTimerRef.current = window.setTimeout(clearLock, 800)
-      target.scrollIntoView({ behavior: "smooth", block: "start" })
+      target.scrollIntoView({
+        behavior: reduced ? "instant" : "smooth",
+        block: "start",
+      })
     },
     [clearLock]
   )
@@ -277,21 +274,25 @@ export function useScrollSpy({
       return currentIds[0]
     }
 
+    // Lazy content can resize even on the frame after native scrollend.
+    // Once scrolling settles, realign only if the layout changed during the jump.
+    const settle = () => {
+      const lock = lockedRef.current
+      clearLock()
+      if (lock && container.scrollHeight !== lock.height) {
+        lock.target.scrollIntoView({ behavior: "instant", block: "start" })
+      }
+    }
+
     const onScroll = () => {
       if (lockedRef.current !== null) {
         if (unlockTimerRef.current !== undefined) {
           window.clearTimeout(unlockTimerRef.current)
         }
-        unlockTimerRef.current = window.setTimeout(clearLock, 150)
+        unlockTimerRef.current = window.setTimeout(settle, 150)
         return
       }
       setValue(resolveActive())
-    }
-
-    const onScrollEnd = () => {
-      if (lockedRef.current !== null) {
-        clearLock()
-      }
     }
 
     const onUserInterrupt = () => {
@@ -336,7 +337,7 @@ export function useScrollSpy({
     else window.addEventListener("pageshow", onPageShow, { once: true })
 
     container.addEventListener("scroll", onScroll, { passive: true })
-    container.addEventListener("scrollend", onScrollEnd)
+    window.addEventListener("keydown", onUserInterrupt)
     container.addEventListener("wheel", onUserInterrupt, { passive: true })
     container.addEventListener("touchstart", onUserInterrupt, { passive: true })
     container.addEventListener("pointerdown", onUserInterrupt, {
@@ -355,7 +356,7 @@ export function useScrollSpy({
     return () => {
       clearLock()
       container.removeEventListener("scroll", onScroll)
-      container.removeEventListener("scrollend", onScrollEnd)
+      window.removeEventListener("keydown", onUserInterrupt)
       container.removeEventListener("wheel", onUserInterrupt)
       container.removeEventListener("touchstart", onUserInterrupt)
       container.removeEventListener("pointerdown", onUserInterrupt)

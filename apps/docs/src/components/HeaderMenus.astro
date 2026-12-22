@@ -1,0 +1,54 @@
+---
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
+import type { HTMLAttributes } from 'astro/types';
+import { spring } from 'motion';
+
+export type Props = HTMLAttributes<'div'>;
+const { class: className, ...props } = Astro.props;
+---
+<header-menus
+  data-slot="header-menus"
+  class={cn('contents max-sm:col-span-full max-sm:row-start-2 max-sm:flex max-sm:gap-2 max-sm:[container-type:inline-size]', className)}
+  style={`transition: none ${spring(0.35, 0)}`}
+  {...props}
+>
+  <slot />
+</header-menus>
+
+<script>
+  class HeaderMenus extends HTMLElement {
+    private initial = this.querySelector<HTMLButtonElement>('[data-slot="header-menu-trigger"][aria-expanded="true"]');
+
+    connectedCallback() {
+      this.addEventListener('click', this.onClick);
+      window.addEventListener('pageshow', this.onPageShow);
+    }
+
+    disconnectedCallback() {
+      this.removeEventListener('click', this.onClick);
+      window.removeEventListener('pageshow', this.onPageShow);
+    }
+
+    private expand(trigger: HTMLButtonElement) {
+      for (const button of this.querySelectorAll('[data-slot="header-menu-trigger"]')) {
+        button.setAttribute('aria-expanded', String(button === trigger));
+      }
+    }
+
+    // Back may restore the menu the reader used to leave the page.
+    private onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && this.initial) this.expand(this.initial);
+    };
+
+    private onClick = (event: Event) => {
+      const trigger = (event.target as Element).closest<HTMLButtonElement>('[data-slot="header-menu-trigger"]');
+      if (!trigger) return;
+      this.expand(trigger);
+      // The trigger disappears, so move focus into the newly visible menu.
+      const content = document.getElementById(trigger.getAttribute('aria-controls')!);
+      content?.querySelector('a')?.focus({ preventScroll: true });
+    };
+  }
+
+  if (!customElements.get('header-menus')) customElements.define('header-menus', HeaderMenus);
+</script>
