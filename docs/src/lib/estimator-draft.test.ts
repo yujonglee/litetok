@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import { beforeEach, test } from 'node:test';
-import {
+import { readCorpusSamples } from '../../plugins/corpus-samples.mjs';
+import { DEFAULT_MODEL } from './model-catalog.ts';
+import { MAX_TEXT_BYTES } from './shares.ts';
+
+const { samples } = await readCorpusSamples();
+registerHooks({
+  load: (url, context, next) =>
+    url.endsWith('?samples')
+      ? { format: 'module', source: 'export default ' + JSON.stringify(samples), shortCircuit: true }
+      : next(url, context),
+});
+
+const {
   computeNaiveErrorPercent,
   DEFAULT_SAMPLE_TEXT,
   formatNaiveDelta,
@@ -11,9 +24,7 @@ import {
   setShareDialogOpen,
   subscribeEstimatorDraft,
   validateShareText,
-} from './estimator-draft.ts';
-import { DEFAULT_MODEL } from './model-catalog.ts';
-import { MAX_TEXT_BYTES } from './shares.ts';
+} = await import('./estimator-draft.ts');
 
 beforeEach(() => {
   resetEstimatorDraft();

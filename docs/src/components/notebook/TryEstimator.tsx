@@ -5,7 +5,7 @@ import { Share2 } from 'lucide-react';
 import { useId, useRef, useSyncExternalStore } from 'react';
 import {
   computeNaiveErrorPercent,
-  ESTIMATOR_PRESETS,
+  findSample,
   formatNaiveDelta,
   getEstimatorDraft,
   getServerEstimatorDraft,
@@ -18,6 +18,7 @@ import {
 import { estimateTokens, includesMessageFraming, tokenizerForModel } from '../../lib/model-estimates';
 import { MAX_TEXT_BYTES } from '../../lib/shares';
 import { ModelSelect } from './ModelSelect';
+import { SampleSelect } from './SampleSelect';
 
 const ENCODER = new TextEncoder();
 
@@ -30,9 +31,11 @@ function computeLiveEstimate(text: string, model: string) {
   const tokenizer = tokenizerForModel(model);
   const tokens = nonEmpty && tokenizer ? estimateTokens(tokenizer, text) : 0;
   const framed = tokenizer !== undefined && includesMessageFraming(tokenizer);
-  const deltaPercent = nonEmpty ? computeNaiveErrorPercent(tokens, naive) : 0;
+  const sample = findSample(text);
+  const exact = tokenizer === undefined ? undefined : sample?.exact[tokenizer];
+  const deltaPercent = nonEmpty ? computeNaiveErrorPercent(exact ?? tokens, naive) : 0;
 
-  return { bytes, chars, naive, tokens, framed, deltaPercent, nonEmpty };
+  return { bytes, chars, naive, tokens, framed, sample, exact, deltaPercent, nonEmpty };
 }
 
 export function TryEstimator() {
@@ -41,6 +44,7 @@ export function TryEstimator() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const estimate = computeLiveEstimate(draft.text, draft.model);
+  const { sample, exact } = estimate;
   const validationError = validateShareText(draft.text);
   const canShare = !validationError;
   const significantDrift = estimate.nonEmpty && Math.abs(estimate.deltaPercent) >= 15;
@@ -52,25 +56,7 @@ export function TryEstimator() {
           <label htmlFor={textareaId} className="mr-1 text-xs font-medium text-foreground">
             Try your own text
           </label>
-          {ESTIMATOR_PRESETS.map((preset) => {
-            const active = draft.text === preset.text;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => setEstimatorText(preset.text, true)}
-                className={cn(
-                  'cursor-pointer rounded-full border border-transparent px-2.5 py-0.5 text-xs transition-colors',
-                  focusRing,
-                  active
-                    ? 'bg-card font-medium text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
-                )}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
+          <SampleSelect value={sample} onChange={(text) => setEstimatorText(text, true)} />
           {draft.text.length > 0 && (
             <button
               type="button"
@@ -102,6 +88,19 @@ export function TryEstimator() {
           placeholder="Paste a prompt, code snippet, JSON, or non-ASCII text…"
           className="block w-full resize-y bg-transparent px-3.5 py-3 font-mono text-xs leading-5.5 text-foreground placeholder:text-muted-foreground/70 focus:outline-none sm:text-[13px]"
         />
+        {sample && (
+          <p data-slot="try-estimator-source" className="px-3.5 pt-1.5 pb-2.5 text-[11px] text-muted-foreground">
+            From our held-out test set, not used for training. Source:{' '}
+            <a
+              href={sample.source.href}
+              target="_blank"
+              rel="noreferrer"
+              className={cn('break-words rounded-sm underline underline-offset-2 hover:text-foreground', focusRing)}
+            >
+              {sample.source.name}
+            </a>
+          </p>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider bg-card px-3.5 py-3">
@@ -114,6 +113,11 @@ export function TryEstimator() {
               ~{estimate.tokens.toLocaleString('en-US')}{' '}
               <span className="text-sm font-medium sm:text-base">{estimate.tokens === 1 ? 'token' : 'tokens'}</span>
             </span>
+            {exact !== undefined && (
+              <span data-slot="try-estimator-exact" className="text-xs text-muted-foreground">
+                exact: <span className="font-mono font-medium text-foreground">{exact.toLocaleString('en-US')}</span>
+              </span>
+            )}
             <span className="text-xs text-muted-foreground">
               vs <code className="font-mono text-[11px] text-foreground">len/4</code>:{' '}
               <span className="font-mono font-medium text-foreground">{estimate.naive.toLocaleString('en-US')}</span>

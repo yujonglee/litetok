@@ -64,6 +64,11 @@ test('the docs and both bindings consume registry data', () => {
     assert(projects.includes(name), name)
 })
 
+test('the docs consume the training corpus and its labels', () => {
+  for (const file of ['corpus/json.jsonl', 'labels/llama3.json'])
+    assert(affected('crates/stopdividingbyfour-train/data/' + file).includes('@stopdividingbyfour/docs'), file)
+})
+
 test('a shared Cargo.lock change reaches Rust crate tests and both bindings', () => {
   const projects = affected('Cargo.lock')
   assert(projects.includes('stopdividingbyfour-node'))

@@ -1,33 +1,12 @@
+import samples from './corpus-samples.ts?samples';
 import { DEFAULT_MODEL } from './model-catalog.ts';
 import { MAX_TEXT_BYTES } from './shares.ts';
 
-export interface EstimatorPreset {
-  readonly id: string;
-  readonly label: string;
-  readonly text: string;
+export const DEFAULT_SAMPLE_TEXT = samples.find((sample) => sample.id === 'json')!.text;
+
+export function findSample(text: string) {
+  return samples.find((sample) => sample.text === text);
 }
-
-export const ESTIMATOR_PRESETS: readonly EstimatorPreset[] = [
-  {
-    id: 'code',
-    label: 'Code',
-    text: `function estimateBudget(prompt: string, maxTokens = 4096) {
-  return prompt.length / 4 <= maxTokens; // drifts on code & non-ASCII
-}`,
-  },
-  {
-    id: 'japanese',
-    label: 'Japanese',
-    text: 'こんにちは世界！トークン数の見積もりは文字数を4で割るだけでは大きくずれます。',
-  },
-  {
-    id: 'json',
-    label: 'JSON',
-    text: '{"tool":"count_tokens","model":"gpt-5","usage":{"prompt":128,"cached":64,"cost_usd":0.00042}}',
-  },
-];
-
-export const DEFAULT_SAMPLE_TEXT = ESTIMATOR_PRESETS[0]!.text;
 
 export interface EstimatorDraft {
   readonly text: string;
