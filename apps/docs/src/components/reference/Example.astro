@@ -22,7 +22,7 @@ const rustLinks = rust?.map((label) => {
   return { label, href: rustDocsLive ? href : undefined };
 });
 
-const languages = { python: 'Python', js: 'JavaScript', ts: 'TypeScript', rust: 'Rust' };
+const languages = { rust: 'Rust', python: 'Python', js: 'JavaScript', ts: 'TypeScript' };
 const syntaxes = { ts: 'TypeScript', js: 'JavaScript' };
 const runtimes: Record<Runtime, string> = { wasm: 'WASM', node: 'Node.js native' };
 
@@ -39,7 +39,7 @@ const apiLinks = rustLinks && [
   { codes: 'rust', links: rustLinks },
 ];
 ---
-<api-example class="block scroll-mt-20 rounded-lg border border-border bg-card">
+<api-example class="block rounded-lg border border-border bg-card">
   <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border p-2">
     <Switch group={group} label={rust ? 'Language' : 'Syntax'} options={rust ? languages : syntaxes} selected={initial} />
     <div data-codes="js ts" hidden={initial !== 'ts'}>

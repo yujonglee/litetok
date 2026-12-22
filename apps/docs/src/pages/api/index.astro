@@ -10,18 +10,18 @@ export const prerender = true;
 const { packageName, rustDocsLive } = __NOTEBOOK_PROJECT__;
 const installs = { python: `pip install ${packageName}`, typescript: `npm install ${packageName}` };
 const cards = [
-  ...languages.map((language) => ({
-    name: languageNames[language],
-    href: `/api/${language}`,
-    install: installs[language],
-    note: '',
-  })),
   {
     name: 'Rust',
     href: rustDocsLive ? `https://docs.rs/${packageName}` : undefined,
     install: `cargo add ${packageName}`,
     note: rustDocsLive ? 'On docs.rs' : 'On docs.rs once the crate is published',
   },
+  ...languages.map((language) => ({
+    name: languageNames[language],
+    href: `/api/${language}`,
+    install: installs[language],
+    note: '',
+  })),
 ];
 const nav = [
   { title: 'Reference', links: languages.map((language) => ({ label: languageNames[language], href: `/api/${language}` })) },
@@ -33,7 +33,7 @@ const nav = [
   <p class="mt-3">Pick a language for its full reference, or read the <a href="#guides">guides</a> below, one task at a time.</p>
   <ul class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
     {cards.map(({ name, href, install, note }) => (
-      <li class="relative rounded-lg border border-border bg-card p-5 has-[a:hover]:border-primary">
+      <li class="relative rounded-lg border border-border bg-background p-5 has-[a:hover]:border-primary">
         <p class="mb-3 font-heading text-lg font-semibold">
           {href ? <a href={href} class="after:absolute after:inset-0">{name}</a> : name}
         </p>

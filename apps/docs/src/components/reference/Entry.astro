@@ -22,6 +22,6 @@ const other = entry.counterpart?.href.startsWith('/api/python') ? 'python' : 'ty
       </a>
     )}
   </div>
-  <CodeBlock html={entry.signature} className="mt-2 rounded-md bg-card px-3 py-2" />
+  <CodeBlock html={entry.signature} className="mt-2 rounded-md bg-background px-3 py-2" />
   {entry.doc && <div class="mt-2 space-y-2" set:html={entry.doc} />}
 </div>

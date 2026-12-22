@@ -1,9 +1,13 @@
 @reference "./notebook.css";
 
 @layer components {
-  html:has([data-slot="docs-content"]) { @apply scroll-pt-20; }
+  [data-slot="docs-content"] :is(h1, h2, h3, h4) { @apply scroll-mt-3; }
+  [data-slot="docs-content"] :is(h1, h2)::before, [data-slot="docs-guide"] > h3::before { @apply mr-[0.3em] font-mono text-[0.85em] font-normal text-muted-foreground/50 select-none; }
+  [data-slot="docs-content"] h1::before { content: "#"; }
+  [data-slot="docs-content"] h2::before { content: "##"; }
+  [data-slot="docs-guide"] > h3::before { content: "###"; }
   [data-slot="docs-content"] h1 { @apply font-heading text-3xl font-semibold tracking-tight sm:text-4xl; }
-  [data-slot="docs-content"] h2 { @apply mt-12 mb-4 font-heading text-2xl font-semibold tracking-tight; }
+  [data-slot="docs-content"] h2 { @apply mt-12 mb-4 font-heading text-2xl leading-tight font-semibold tracking-tight sm:text-3xl; }
   [data-slot="docs-content"] h3 { @apply font-mono text-lg font-semibold; }
   [data-slot="docs-content"] h4 { @apply font-mono text-sm font-semibold; }
   [data-slot="docs-content"] :is(p, li) { @apply max-w-[80ch] leading-relaxed; }

@@ -19,7 +19,7 @@ const path = Astro.url.pathname.replace(/\/$/, '');
         <li>
           <a href={link.href} aria-current={link.href === path ? 'page' : undefined}>{link.label}</a>
           {link.children && link.children.length > 0 && (
-            <ul class="my-1 ml-1 space-y-1 border-l border-border pl-3">
+            <ul class="my-1 ml-1.5 space-y-1 border-l border-border pl-4">
               {link.children.map((child) => <li><a href={child.href}>{child.label}</a></li>)}
             </ul>
           )}

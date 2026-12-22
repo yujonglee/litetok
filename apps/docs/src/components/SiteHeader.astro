@@ -1,0 +1,59 @@
+---
+import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
+import { Star } from 'lucide-react';
+import { siGithub, siPython, siRust, siTypescript } from 'simple-icons';
+import Logo from '../assets/logo.svg';
+import ThemeToggle from './ThemeToggle.astro';
+
+interface Props {
+  title: string;
+  home: string;
+  logoHref?: string;
+}
+
+const { title, home, logoHref = home } = Astro.props;
+const { packageName, repository, rustDocsLive } = __NOTEBOOK_PROJECT__;
+const githubUrl = `https://github.com/${repository}`;
+const path = Astro.url.pathname.replace(/\/$/, '');
+const links = [
+  { name: 'Rust', href: rustDocsLive ? `https://docs.rs/${packageName}` : '/api', icon: siRust },
+  { name: 'Python', href: '/api/python', icon: siPython },
+  { name: 'JS / TS', href: '/api/typescript', icon: siTypescript },
+  { name: 'GitHub', href: githubUrl, icon: siGithub },
+];
+---
+<Notebook.Header>
+  <a href={logoHref} aria-label={title} data-slot="notebook-logo" class="px-0.5">
+    <Logo aria-hidden="true" class="block size-6 overflow-visible text-primary sm:size-8" />
+  </a>
+  <Notebook.Heading>
+    <Notebook.Title>
+      <span><a href={home} class="underline-offset-4 hover:underline">{title}<span class="max-[480px]:sr-only">.ipynb</span></a></span>
+      <a
+        href={githubUrl}
+        aria-label={`Star ${packageName} on GitHub`}
+        class="-m-1 flex rounded-full p-1 transition hover:bg-warning/10 motion-safe:hover:scale-110"
+      >
+        <Star aria-hidden="true" className="size-4.5 fill-current text-warning" />
+      </a>
+      <slot name="badge" />
+    </Notebook.Title>
+    <slot name="toolbar" />
+  </Notebook.Heading>
+  <Notebook.Actions className="gap-2 sm:gap-2.5 md:gap-4">
+    <nav aria-label="API and source" class="hidden items-center gap-0.5 sm:flex lg:gap-4">
+      {links.map(({ name, href, icon }) => (
+        <a
+          href={href}
+          aria-current={href === path && name !== 'Rust' ? 'page' : undefined}
+          class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground aria-[current=page]:text-primary sm:size-8 lg:h-10 lg:w-auto"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current"><path d={icon.path} /></svg>
+          <span class="max-lg:sr-only">{name}</span>
+        </a>
+      ))}
+    </nav>
+    <ThemeToggle />
+    <div data-slot="notebook-cta" class="inline-flex shrink-0"><slot name="cta" /></div>
+  </Notebook.Actions>
+</Notebook.Header>

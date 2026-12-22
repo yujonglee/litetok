@@ -3,11 +3,12 @@ import '../styles/notebook.css';
 import '../styles/reference.css';
 import { Font } from 'astro:assets';
 import { SEO } from 'astro-seo';
-import Logo from '../assets/logo.svg';
+import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
 import DocsNav, { type NavGroup } from '../components/reference/DocsNav.astro';
+import OpenNotebook from '../components/OpenNotebook.astro';
 import Plausible from '../components/Plausible.astro';
+import SiteHeader from '../components/SiteHeader.astro';
 import ThemeManager from '../components/ThemeManager.astro';
-import ThemeToggle from '../components/ThemeToggle.astro';
 
 interface Props {
   title: string;
@@ -42,29 +43,28 @@ const pageTitle = `${title} | ${packageName}`;
   <Font cssVariable="--font-geist-mono" />
 </head>
 <body>
-  <header class="sticky top-0 z-20 flex h-14 items-center gap-5 border-b border-border bg-background px-4 sm:px-6">
-    <a href="/" class="flex items-center gap-2 font-heading font-semibold">
-      <Logo aria-hidden="true" class="size-6 overflow-visible text-primary" />
-      <span class="max-sm:sr-only">{packageName}</span>
-    </a>
-    <a href="/api" class="text-sm text-muted-foreground hover:text-foreground">API</a>
-    <div class="ml-auto"><ThemeToggle /></div>
-  </header>
-  <div class="mx-auto max-w-7xl lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-    <details data-slot="docs-nav" class="border-b border-border lg:hidden">
-      <summary class="cursor-pointer px-4 py-3 text-sm font-medium sm:px-6">Menu</summary>
-      <nav aria-label={title} class="max-h-[60vh] overflow-y-auto px-4 pb-4 text-sm sm:px-6"><DocsNav nav={nav} /></nav>
-    </details>
-    <nav
-      aria-label={title}
-      data-slot="docs-sidebar"
-      class="hidden overflow-y-auto border-r border-border px-6 py-8 text-sm lg:sticky lg:top-14 lg:block lg:h-[calc(100vh-3.5rem)]"
-    >
-      <DocsNav nav={nav} />
-    </nav>
-    <main data-slot="docs-content" class="min-w-0 px-4 py-8 sm:px-6 lg:px-10">
-      <slot />
-    </main>
-  </div>
+  <Notebook.Root>
+    <SiteHeader title={packageName} home="/">
+      <OpenNotebook slot="cta" href="/" />
+    </SiteHeader>
+    <Notebook.Body className="lg:flex-row">
+      <details data-slot="docs-nav" class="border-b border-border lg:hidden">
+        <summary class="cursor-pointer px-4 py-3 text-sm font-medium sm:px-6">Menu</summary>
+        <nav aria-label={title} class="max-h-[50vh] overflow-y-auto px-4 pb-4 text-sm/5 sm:px-6"><DocsNav nav={nav} /></nav>
+      </details>
+      <nav
+        aria-label={title}
+        data-slot="docs-sidebar"
+        class="hidden w-64 shrink-0 overflow-y-auto border-r border-border px-6 py-6 text-sm/5 lg:block"
+      >
+        <DocsNav nav={nav} />
+      </nav>
+      <Notebook.Canvas tabIndex={0}>
+        <div data-slot="docs-content" class="mx-auto max-w-5xl pb-16 sm:pb-24">
+          <slot />
+        </div>
+      </Notebook.Canvas>
+    </Notebook.Body>
+  </Notebook.Root>
 </body>
 </html>
