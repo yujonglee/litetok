@@ -4,6 +4,8 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
+    routing::post,
+    Router,
 };
 use serde_json::json;
 use stopdividingbyfour::providers::GenerateContent;
@@ -18,7 +20,13 @@ use crate::{
     App,
 };
 
-pub async fn handler(
+pub(super) fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/v1/models/{operation}", post(handler))
+        .route("/v1beta/models/{operation}", post(handler))
+}
+
+async fn handler(
     State(app): State<Arc<App>>,
     Path(operation): Path<String>,
     RequestPermit(permit, _): RequestPermit<GeminiFormat>,

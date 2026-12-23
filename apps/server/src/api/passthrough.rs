@@ -5,7 +5,8 @@ use axum::{
     extract::Path,
     http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
-    Extension,
+    routing::post,
+    Extension, Router,
 };
 
 use super::HEADER_ENGINE;
@@ -15,10 +16,54 @@ use crate::{
     },
     error::{ApiError, ErrorFormat, FormattedError},
     upstream::{self, AnthropicHeaders, UpstreamReply},
-    UpstreamConfig,
+    App, UpstreamConfig, Upstreams,
 };
 
-pub async fn responses_handler(
+pub(super) fn routes(upstreams: &Upstreams) -> Router<Arc<App>> {
+    let mut routes = Router::new();
+    for (path, upstream) in [
+        ("/v1/passthrough/responses/input_tokens", &upstreams.openai),
+        (
+            "/v1/passthrough/mistral/responses/input_tokens",
+            &upstreams.mistral,
+        ),
+    ] {
+        if let Some(upstream) = upstream {
+            routes = routes.route(
+                path,
+                post(responses_handler).layer(Extension(Arc::new(upstream.clone()))),
+            );
+        }
+    }
+    if let Some(upstream) = &upstreams.grok {
+        routes = routes.route(
+            "/v1/passthrough/tokenize-text",
+            post(grok_handler).layer(Extension(Arc::new(upstream.clone()))),
+        );
+    }
+    if let Some(upstream) = &upstreams.anthropic {
+        routes = routes.route(
+            "/v1/passthrough/messages/count_tokens",
+            post(anthropic_handler).layer(Extension(Arc::new(upstream.clone()))),
+        );
+    }
+
+    if let Some(upstream) = &upstreams.gemini {
+        let upstream = Arc::new(upstream.clone());
+        for version in ["v1", "v1beta"] {
+            routes = routes.route(
+                &format!("/{version}/passthrough/models/{{operation}}"),
+                post(gemini_handler)
+                    .route_layer(Extension(version))
+                    .layer(Extension(upstream.clone())),
+            );
+        }
+    }
+
+    routes
+}
+
+async fn responses_handler(
     Extension(upstream): Extension<Arc<UpstreamConfig>>,
     RequestPermit(permit, _): RequestPermit<OpenAiFormat>,
     TimedBytes(body, _): TimedBytes<OpenAiFormat>,
@@ -27,7 +72,7 @@ pub async fn responses_handler(
     passthrough_response(reply, ErrorFormat::OpenAi).await
 }
 
-pub async fn grok_handler(
+async fn grok_handler(
     Extension(upstream): Extension<Arc<UpstreamConfig>>,
     RequestPermit(permit, _): RequestPermit<NativeFormat>,
     TimedBytes(body, _): TimedBytes<NativeFormat>,
@@ -36,7 +81,7 @@ pub async fn grok_handler(
     passthrough_response(reply, ErrorFormat::Native).await
 }
 
-pub async fn anthropic_handler(
+async fn anthropic_handler(
     Extension(upstream): Extension<Arc<UpstreamConfig>>,
     RequestPermit(permit, _): RequestPermit<AnthropicFormat>,
     headers: AnthropicHeaders,
@@ -46,7 +91,7 @@ pub async fn anthropic_handler(
     passthrough_response(reply, ErrorFormat::Anthropic).await
 }
 
-pub async fn gemini_handler(
+async fn gemini_handler(
     Extension(upstream): Extension<Arc<UpstreamConfig>>,
     Extension(version): Extension<&'static str>,
     Path(operation): Path<String>,

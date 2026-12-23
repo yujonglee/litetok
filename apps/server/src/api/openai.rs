@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use axum::{extract::State, response::Response};
+use axum::{extract::State, response::Response, routing::post, Router};
 use serde::Serialize;
 use stopdividingbyfour::providers::{ChatCompletions, Responses};
 
@@ -19,7 +19,13 @@ struct OpenAiCountResponse {
     input_tokens: usize,
 }
 
-pub async fn chat_completions(
+pub(super) fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/v1/chat/completions/input_tokens", post(chat_completions))
+        .route("/v1/responses/input_tokens", post(responses))
+}
+
+async fn chat_completions(
     State(app): State<Arc<App>>,
     RequestPermit(permit, _): RequestPermit<OpenAiFormat>,
     _: EstimateOnly<OpenAiFormat>,
@@ -35,7 +41,7 @@ pub async fn chat_completions(
     Ok(json_with_metadata(response, Some(&tokenizer)))
 }
 
-pub async fn handler(
+async fn responses(
     State(app): State<Arc<App>>,
     RequestPermit(permit, _): RequestPermit<OpenAiFormat>,
     _: EstimateOnly<OpenAiFormat>,
