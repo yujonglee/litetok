@@ -27,6 +27,8 @@ export default defineConfig({
   site,
   output: 'server',
   trailingSlash: 'never',
+  // Astro 7 drops line breaks next to inline elements by default, which joins words in wrapped prose.
+  compressHTML: true,
   redirects: {
     '/inference': '/docs/inference',
     '/api': '/docs',

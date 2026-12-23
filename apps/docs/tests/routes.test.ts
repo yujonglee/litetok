@@ -168,6 +168,8 @@ describe('docs Worker routes', () => {
       expect(menu).toContain(`href="#${id}"`);
     }
     expect(html).not.toContain('>On this page</p>');
+    // `compressHTML` must keep the space when prose wraps right after a link or inline code.
+    expect(html).not.toMatch(/<\/(?:a|code)>[a-z]/i);
     const redirect = await fetch(`${preview}${href}/?ref=test`, { redirect: 'manual' });
     expect(redirect.status).toBe(307);
     expect(new URL(redirect.headers.get('location')!, preview).href).toBe(`${preview}${href}?ref=test`);
