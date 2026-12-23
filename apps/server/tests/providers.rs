@@ -270,13 +270,18 @@ async fn anthropic_messages_shape_counts_blocks_and_returns_anthropic_errors(
 }
 
 #[rstest]
+#[case::training("claude-sonnet-5-5")]
+#[case::shorter_framing("claude-opus-5")]
+#[case::longer_framing("claude-opus-4-7")]
 #[tokio::test]
-async fn one_claude_message_counts_the_same_in_every_shape(server: (Router, TempDir)) {
+async fn one_claude_message_counts_the_same_in_every_shape(
+    server: (Router, TempDir),
+    #[case] model: &str,
+) {
     let (app, _dir) = server;
-    let model = "claude-sonnet-5-5";
-    let expected = stopdividingbyfour::request_estimator(model)
+    let expected = stopdividingbyfour::request_model(model)
         .unwrap()
-        .estimate("Hello, Claude")
+        .try_estimate_bytes(b"Hello, Claude")
         .unwrap();
 
     for content in [
