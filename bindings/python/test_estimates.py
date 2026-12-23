@@ -88,6 +88,21 @@ def test_prefixes_match_full_scans(name):
         assert prefix.estimate() == tokenizer.count_estimate(text[:split]), text
 
 
+def test_token_counter_reprs():
+    counters = (
+        stopdividingbyfour.TextTokenizer("o200k_base"),
+        stopdividingbyfour.ImageCounter("openai-tile-85-170"),
+        stopdividingbyfour.AudioCounter("gemini-audio-32tps"),
+        stopdividingbyfour.VideoCounter("gemini-video-2"),
+    )
+    assert [repr(counter) for counter in counters] == [
+        'TextTokenizer("o200k_base")',
+        'ImageCounter("openai-tile-85-170")',
+        'AudioCounter("gemini-audio-32tps")',
+        'VideoCounter("gemini-video-2")',
+    ]
+
+
 def test_multimodal_models_and_media():
     assert "llama3" in stopdividingbyfour.tokenizers()
     assert "openai-tile-85-170" in stopdividingbyfour.image_specs()

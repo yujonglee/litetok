@@ -61,16 +61,9 @@ impl fmt::Display for ImageDetail {
 }
 
 /// Invalid [`ImageDetail`] string.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+#[error("invalid image detail; expected \"auto\", \"low\", or \"high\"")]
 pub struct ParseImageDetailError;
-
-impl fmt::Display for ParseImageDetailError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("invalid image detail; expected \"auto\", \"low\", or \"high\"")
-    }
-}
-
-impl core::error::Error for ParseImageDetailError {}
 
 impl FromStr for ImageDetail {
     type Err = ParseImageDetailError;
@@ -253,26 +246,15 @@ impl VideoInput {
 }
 
 /// Why a media input is not countable.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum MediaError {
     /// The selected rule requires different input metadata or processing options.
+    #[error("{0}")]
     InvalidVideo(&'static str),
     /// Width or height was zero.
+    #[error("image dimensions must be positive, got {width}x{height}")]
     InvalidDimensions { width: u32, height: u32 },
 }
-
-impl fmt::Display for MediaError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match *self {
-            Self::InvalidVideo(reason) => f.write_str(reason),
-            Self::InvalidDimensions { width, height } => {
-                write!(f, "image dimensions must be positive, got {width}x{height}")
-            }
-        }
-    }
-}
-
-impl core::error::Error for MediaError {}
 
 /// A named image token-counting specification.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]

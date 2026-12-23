@@ -183,22 +183,22 @@ pub fn video_specs() -> Vec<&'static str> {
 
 /// How a binding prints a text tokenizer: `TextTokenizer("o200k_base")`.
 pub fn repr(tokenizer: TextTokenizer) -> String {
-    format!("TextTokenizer({:?})", tokenizer.name())
+    format!("{tokenizer:?}")
 }
 
 /// How a binding prints an image counter: `ImageCounter("openai-tile-85-170")`.
 pub fn image_repr(counter: ImageCounter) -> String {
-    format!("ImageCounter({:?})", counter.name())
+    format!("{counter:?}")
 }
 
 /// How a binding prints an audio counter: `AudioCounter("gemini-audio-32tps")`.
 pub fn audio_repr(counter: AudioCounter) -> String {
-    format!("AudioCounter({:?})", counter.name())
+    format!("{counter:?}")
 }
 
 /// How a binding prints a video counter: `VideoCounter("gemini-video-2")`.
 pub fn video_repr(counter: VideoCounter) -> String {
-    format!("VideoCounter({:?})", counter.name())
+    format!("{counter:?}")
 }
 
 /// Parses an image detail string (`"auto"`, `"low"`, `"high"`).
@@ -344,7 +344,7 @@ pub fn append(prefix: &mut PrefixEstimate, suffix: impl AsRef<[u8]>) -> Result<(
 #[cfg(feature = "estimate")]
 pub use crate::estimate::text_estimator_index;
 
-/// Provider model IDs with single-user-message estimates.
+/// Provider model IDs with their own request estimator. A custom model can use one as its base.
 #[cfg(feature = "estimate")]
 pub fn request_models() -> Vec<&'static str> {
     crate::request_models()
@@ -386,5 +386,14 @@ mod tests {
     fn durations_are_safe_integers(#[case] ms: f64, #[case] expected: Option<u64>) {
         let input = audio_input_from_f64(ms).ok();
         assert_eq!(input.map(|input| input.duration_ms), expected);
+    }
+
+    #[cfg(feature = "estimate")]
+    #[rstest]
+    #[case(EstimateError::TextTooLong, messages::TEXT_TOO_LONG)]
+    #[case(EstimateError::EmptyMessage, messages::EMPTY_MESSAGE)]
+    fn estimate_error_messages_match(#[case] error: EstimateError, #[case] message: &str) {
+        assert_eq!(format!("{error}"), message);
+        assert_eq!(format!("{}", Error::from(error)), message);
     }
 }

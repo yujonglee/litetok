@@ -2601,6 +2601,7 @@ dependencies = [
  "stopdividingbyfour-registry",
  "stopdividingbyfour-text",
  "strum",
+ "thiserror",
 ]
 
 [[package]]

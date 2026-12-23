@@ -200,7 +200,7 @@ export interface RequestEstimate {
   calibrated: boolean
 }
 
-/** Provider model IDs with single-user-message estimates. */
+/** Provider model IDs with their own request estimator. A custom model can use one as its base. */
 export declare function requestModels(): Array<string>
 
 /** Estimated raw-text count, estimator ID and optional fallback reason. */
