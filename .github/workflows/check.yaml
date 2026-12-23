@@ -153,7 +153,7 @@ jobs:
       - name: Check the type stub against the built wheel
         run: |
           python -m pip install --group bindings/python/pyproject.toml:typecheck
-          python -m mypy.stubtest stopdividingbyfour --allowlist bindings/python/stubtest-allowlist.txt
+          python -m mypy.stubtest stopdividingbyfour._stopdividingbyfour
 
   pack:
     needs: plan

@@ -38,7 +38,9 @@ fn request(c: &mut Criterion) {
     let mut group = c.benchmark_group("request");
     let text = synthetic(0, 1024);
     group.throughput(Throughput::Bytes(text.len() as u64));
-    let estimator = stopdividingbyfour::request_estimator("claude-sonnet-5-5").unwrap();
+    let estimator = &stopdividingbyfour::request_model("claude-sonnet-5-5")
+        .unwrap()
+        .estimator;
     group.bench_with_input(
         BenchmarkId::new(estimator.id.as_str(), 1024),
         text.as_str(),

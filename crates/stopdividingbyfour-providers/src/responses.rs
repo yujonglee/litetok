@@ -3,14 +3,25 @@ use serde_json::{Map, Value};
 use stopdividingbyfour_runtime::Framing;
 
 use crate::{
-    json::{tagged, Tagged},
+    json::{tagged, Object, Tagged},
     request::Path,
-    Error, ProviderRequest, Result,
+    Error, ProviderRequest, RequestBody, Result,
 };
 
 /// An OpenAI Responses body (`POST /v1/responses` or `/v1/responses/input_tokens`).
 #[derive(Clone, Debug, Deserialize)]
-pub struct Responses {
+#[serde(transparent)]
+pub struct Responses(Object<Body>);
+
+impl RequestBody for Responses {
+    fn model(&self) -> &str {
+        let Self(Object(body)) = self;
+        &body.model
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct Body {
     model: String,
     input: Option<Input>,
     instructions: Option<String>,
@@ -96,7 +107,7 @@ enum Part {
 impl TryFrom<Responses> for ProviderRequest {
     type Error = Error;
 
-    fn try_from(body: Responses) -> Result<Self> {
+    fn try_from(Responses(Object(body)): Responses) -> Result<Self> {
         for (path, present) in [
             ("previous_response_id", body.previous_response_id.is_some()),
             ("conversation", body.conversation.is_some()),

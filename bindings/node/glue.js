@@ -343,6 +343,8 @@ export function create(instance, loadRegistry) {
 
   const videoSpecs = arena.readLines(wasm.video_specs, decoder)
   const videoSpecIndex = new Map(videoSpecs.map((name, i) => [name, i]))
+  const videoResolutions = arena.readLines(wasm.video_resolutions, decoder)
+  const invalidVideo = arena.status('InvalidVideo')
 
   const detailIndex = new Map(arena.readLines(wasm.image_details, decoder).map((name, i) => [name, i]))
   const textUncompiled = arena.status('TextUncompiled')
@@ -398,6 +400,10 @@ export function create(instance, loadRegistry) {
 
     static fromModel(model) {
       const index = arena.resolveModel(wasm.text_tokenizer_for_model, model)
+      if (index === textUncompiled) {
+        const [tokenizer] = arena.readLines(wasm.error_detail, decoder)
+        throw invalid(`model ${debug(model)} uses tokenizer ${debug(tokenizer)}, which this build does not include`)
+      }
       if (index < 0) throw invalid(`unknown model ${debug(model)}`)
       return TextTokenizer.#fromIndex(index)
     }
@@ -538,24 +544,24 @@ export function create(instance, loadRegistry) {
     }
 
     count(durationMs, resolution, fps, includeAudio, metadata) {
-      const code = ['default', 'low', 'medium', 'high'].indexOf(resolution ?? 'default')
+      const code = videoResolutions.indexOf(resolution ?? 'default')
       const audio = includeAudio ?? true
       if (typeof audio !== 'boolean') throw invalid('expected a boolean')
-      if (fps === 0) throw invalid('fps must be between 0.001 and 24 in steps of 0.001')
+      if (fps === 0) arena.checked(arena.status('InvalidVideoFps'))
       if (metadata != null && typeof metadata !== 'object') throw invalid('expected video metadata')
-      return arena.checked(
-        wasm.count_video(
-          this.#index,
-          number(durationMs),
-          code,
-          number(fps ?? 0),
-          audio,
-          videoField(metadata?.width),
-          videoField(metadata?.height),
-          videoField(metadata?.sourceFrames),
-          videoField(metadata?.sampledFrames),
-        ),
+      const result = wasm.count_video(
+        this.#index,
+        number(durationMs),
+        code,
+        number(fps ?? 0),
+        audio,
+        videoField(metadata?.width),
+        videoField(metadata?.height),
+        videoField(metadata?.sourceFrames),
+        videoField(metadata?.sampledFrames),
       )
+      if (result === invalidVideo) throw invalid(arena.readLines(wasm.error_detail, decoder)[0])
+      return arena.checked(result)
     }
   }
 

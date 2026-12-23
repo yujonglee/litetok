@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const rootDir = fileURLToPath(new URL('../../..', import.meta.url));
 const assetsDir = join(rootDir, 'assets');
-const manifestPath = new URL('../dist/charts.json', import.meta.url);
+const manifestPath = join(assetsDir, 'charts.json');
 
 const CHROME_CANDIDATES = [
   process.env.CHROME,
@@ -287,7 +287,6 @@ async function generateCharts() {
       light: `assets/${id}-light.png`,
       dark: `assets/${id}-dark.png`,
     }));
-    await mkdir(new URL('.', manifestPath), { recursive: true });
     await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     console.log(`Generated ${charts.length * 2} chart assets in assets/`);
   } finally {
