@@ -245,7 +245,7 @@ fn generate(target: &Path, options: &Options) {
     )
     .unwrap();
 
-    writeln!(out, "pub static MISTRAL_FRAMINGS: &[(&str, usize)] = &[").unwrap();
+    writeln!(out, "pub static MISTRAL_FRAMINGS: &[(&str, u16)] = &[").unwrap();
     for (model, _) in catalog.models() {
         if let Some(api) = catalog.count_api(model) {
             if api.provider == stopdividingbyfour_registry::CountProvider::Mistral {

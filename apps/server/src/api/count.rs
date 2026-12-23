@@ -69,20 +69,14 @@ async fn count(
     // and exact requests keep their strict resolution semantics.
     let best_effort = mode != Mode::Exact
         && matches!(selector, Selector::Model(id) if ModelId::new(id).is_some());
-    let frame = match (selector, &input) {
-        (Selector::Model(id), Input::Messages(_)) => {
-            stopdividingbyfour::RequestFrame::for_model(id)
-        }
-        _ => Default::default(),
-    };
     let resolved = match app.resolve(selector, mode).await {
         Err(ApiError::Unknown) if best_effort => {
-            return substitute(None, frame, input, permit).await
+            return substitute(None, Default::default(), input, permit).await
         }
         Err(ApiError::Unsupported) if best_effort => {
             // The registry knows the model, but binding produced no tokenizer name.
             // Some("") selects the generic substitute and reports no_estimator.
-            return substitute(Some(""), frame, input, permit).await;
+            return substitute(Some(""), Default::default(), input, permit).await;
         }
         result => result?,
     };
@@ -104,6 +98,10 @@ async fn count(
             });
         }
     }
+    let frame = match &input {
+        Input::Messages(_) => stopdividingbyfour::RequestFrame::from_spec(&resolved.spec),
+        Input::Texts(_) => Default::default(),
+    };
     let (tokenizer, counter) = match resolve_counter(&resolved, &app.hf_cache, selector, mode).await
     {
         Err(ApiError::Unsupported) if best_effort => {

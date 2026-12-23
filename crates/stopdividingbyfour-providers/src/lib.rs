@@ -1,4 +1,4 @@
-//! Token estimates for OpenAI, Anthropic and Gemini request bodies.
+//! Token estimates for OpenAI, Mistral, Anthropic and Gemini request bodies.
 //!
 //! This crate is an implementation detail. Run `cargo add stopdividingbyfour --features providers`
 //! to use it as `stopdividingbyfour::providers`.
@@ -38,6 +38,14 @@ use stopdividingbyfour_runtime::RequestEstimate;
 /// A provider body whose model can be resolved before validating content for local counting.
 pub trait RequestBody: TryInto<ProviderRequest, Error = Error> {
     fn model(&self) -> &str;
+
+    /// Render tools with the same resolved framing used to count the request.
+    fn into_request(
+        self,
+        _frame: stopdividingbyfour_runtime::RequestFrame,
+    ) -> Result<ProviderRequest> {
+        self.try_into()
+    }
 }
 
 /// Estimates the input tokens of an Anthropic Messages body (`POST /v1/messages`).

@@ -142,6 +142,16 @@ impl ResolvedText<'_> {
         let spec = crate::ModelSpec::text(self.tokenizer.id().as_str())
             .expect("validated tokenizer")
             .with_assignment(self.tokenizer.estimator_id());
+        let spec = match self.api {
+            Some(CountApi {
+                provider: CountProvider::Mistral,
+                single_message_overhead: Some(cost),
+                ..
+            }) => {
+                spec.with_mistral_framing(u16::try_from(cost).expect("validated provider overhead"))
+            }
+            _ => spec,
+        };
         if self.allows_exact() {
             spec
         } else {

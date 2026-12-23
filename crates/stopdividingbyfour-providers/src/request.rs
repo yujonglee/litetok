@@ -30,6 +30,7 @@ pub(crate) enum Content<P> {
 pub struct ProviderRequest {
     model: String,
     framing: Framing,
+    frame: RequestFrame,
     items: Vec<Entry>,
     default_settings: bool,
 }
@@ -50,11 +51,24 @@ enum Entry {
 impl ProviderRequest {
     pub(crate) fn new(model: String, framing: Framing) -> Self {
         Self {
+            frame: RequestFrame::default(),
             model,
             framing,
             items: Vec::new(),
             default_settings: true,
         }
+    }
+
+    pub(crate) fn chat(model: String, frame: RequestFrame) -> Self {
+        Self {
+            frame,
+            ..Self::new(model, Framing::OPENAI)
+        }
+    }
+
+    /// Use the same role format for counting as for tool rendering.
+    pub fn frame(&self) -> RequestFrame {
+        self.frame
     }
 
     /// The body's `model`.
@@ -67,18 +81,13 @@ impl ProviderRequest {
         self.estimate_with(Model::from_id)
     }
 
-    // Chat Completions and Responses share the OpenAI-compatible request format.
-    fn is_mistral_chat(&self) -> bool {
-        self.framing == Framing::OPENAI && RequestFrame::for_model(&self.model).is_mistral()
-    }
-
     /// Substitute raw weights for a request with known Mistral framing but no
     /// local tokenizer (Codestral). Call only after normal resolution misses.
-    pub fn substitute_estimator(&self) -> Option<TextTokenizer> {
-        if !self.is_mistral_chat() {
+    pub fn substitute_estimator(&self, tokenizer: &str) -> Option<TextTokenizer> {
+        if !self.frame.is_mistral() {
             return None;
         }
-        stopdividingbyfour_runtime::fallback_text_estimator(Some(&self.model))
+        stopdividingbyfour_runtime::fallback_text_estimator(Some(tokenizer))
             .map(|(weights, _)| weights)
     }
 
@@ -91,14 +100,14 @@ impl ProviderRequest {
         let model = match resolve(&self.model) {
             Err(error @ stopdividingbyfour_runtime::Error::UnknownModel { .. }) => {
                 let spec = self
-                    .substitute_estimator()
+                    .substitute_estimator(&self.model)
                     .and_then(|weights| ModelSpec::text(weights.name()))
                     .ok_or(error)?;
                 Model::from_spec(&self.model, &spec)?
             }
             result => result?,
         };
-        let mut estimate = model.estimate_request(self)?;
+        let mut estimate = model.estimate_request_with_frame(self, self.frame)?;
         estimate.calibrated &= self.default_settings;
         Ok(estimate)
     }
@@ -174,7 +183,7 @@ impl ProviderRequest {
                     .unsupported("the tools of an MCP server are not in the request"));
             }
         }
-        if self.is_mistral_chat() {
+        if self.frame.is_mistral() {
             self.items.push(Entry::Tool(json::mistral_tools(tools)));
         } else {
             for tool in tools {

@@ -237,8 +237,10 @@ pub(crate) async fn count_chat_completions(
     mode: Mode,
     permit: OwnedSemaphorePermit,
 ) -> Result<CountResult, ApiError> {
-    let request = ProviderRequest::try_from(body).map_err(provider_error)?;
-    let resolved = app.resolve(Selector::Model(request.model()), mode).await?;
+    let resolved = app.resolve(Selector::Model(body.model()), mode).await?;
+    let request = body
+        .into_request(RequestFrame::from_spec(&resolved.spec))
+        .map_err(provider_error)?;
     count_local(app, request, &resolved, mode, permit).await
 }
 
@@ -264,7 +266,9 @@ where
             return counter.count_body(&raw, headers, permit).await;
         }
     }
-    let request = body.try_into().map_err(provider_error)?;
+    let request = body
+        .into_request(RequestFrame::from_spec(&resolved.spec))
+        .map_err(provider_error)?;
     count_local(app, request, &resolved, mode, permit).await
 }
 
@@ -287,7 +291,7 @@ async fn count_local(
     {
         Err(ApiError::Unsupported) if mode != Mode::Exact => {
             let weights = request
-                .substitute_estimator()
+                .substitute_estimator(&resolved.tokenizer)
                 .ok_or(ApiError::Unsupported)?;
             (
                 weights.name().to_owned(),
@@ -298,7 +302,7 @@ async fn count_local(
     };
     let media = media_tokens(&request, &resolved.spec)
         .map_err(|reason| ApiError::UnsupportedContent(reason.into()))?;
-    let frame = RequestFrame::for_model(request.model());
+    let frame = request.frame();
     let mut result = run_count(tokenizer, counter, frame, request, permit).await?;
     result.count = result.count.saturating_add(media);
     Ok(result)

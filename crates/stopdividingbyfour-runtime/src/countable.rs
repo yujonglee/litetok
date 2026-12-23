@@ -532,9 +532,9 @@ fn visit_texts(request: &impl Request, roles: bool, each: &mut dyn FnMut(&str)) 
 
 /// Model-specific request rendering for a raw-text counter. The default uses
 /// the request format's framing and counts role labels as text.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct RequestFrame {
-    mistral_first_user: Option<usize>,
+    pub(crate) mistral_first_user: Option<u16>,
 }
 
 impl RequestFrame {
@@ -546,6 +546,13 @@ impl RequestFrame {
             .ok()
             .map(|i| frames[i].1);
         Self { mistral_first_user }
+    }
+
+    /// Preserve an explicit catalog selection, including aliases with no provider.
+    pub fn from_spec(spec: &crate::ModelSpec) -> Self {
+        Self {
+            mistral_first_user: spec.mistral_first_user(),
+        }
     }
 
     /// Mistral renders roles as controls and wraps function definitions in an array.
@@ -596,7 +603,7 @@ impl<R: Request> Countable for FramedRequest<R> {
         self.request.visit(&mut |item| match item {
             Item::Message { role: "user", .. } => {
                 total += if !seen_user {
-                    first_user
+                    usize::from(first_user)
                 } else if previous_user {
                     1
                 } else {

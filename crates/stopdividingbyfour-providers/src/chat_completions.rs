@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use serde_json::Value;
-use stopdividingbyfour_runtime::Framing;
+use stopdividingbyfour_runtime::RequestFrame;
 
 use crate::{
     json::{Object, Tagged},
@@ -17,6 +17,19 @@ impl RequestBody for ChatCompletions {
     fn model(&self) -> &str {
         let Self(Object(body)) = self;
         &body.model
+    }
+
+    fn into_request(self, frame: RequestFrame) -> Result<ProviderRequest> {
+        let Self(Object(body)) = self;
+        let mut request = ProviderRequest::chat(body.model, frame);
+        request.tools(body.tools, "tools")?;
+        request.tools(body.functions, "functions")?;
+        request.openai_choice(body.tool_choice, body.parallel_tool_calls);
+        request.openai_settings(body.response_format.as_ref(), body.reasoning_effort);
+        for (i, Object(message)) in body.messages.into_iter().enumerate() {
+            push(&mut request, message, &Path::new(None, "messages", i))?;
+        }
+        Ok(request)
     }
 }
 
@@ -104,16 +117,9 @@ struct Custom {
 impl TryFrom<ChatCompletions> for ProviderRequest {
     type Error = Error;
 
-    fn try_from(ChatCompletions(Object(body)): ChatCompletions) -> Result<Self> {
-        let mut request = Self::new(body.model, Framing::OPENAI);
-        request.tools(body.tools, "tools")?;
-        request.tools(body.functions, "functions")?;
-        request.openai_choice(body.tool_choice, body.parallel_tool_calls);
-        request.openai_settings(body.response_format.as_ref(), body.reasoning_effort);
-        for (i, Object(message)) in body.messages.into_iter().enumerate() {
-            push(&mut request, message, &Path::new(None, "messages", i))?;
-        }
-        Ok(request)
+    fn try_from(body: ChatCompletions) -> Result<Self> {
+        let frame = RequestFrame::for_model(body.model());
+        body.into_request(frame)
     }
 }
 

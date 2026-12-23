@@ -289,6 +289,72 @@ async fn chat_rejects_uncountable_audio(
     }
 }
 
+#[tokio::test]
+async fn raw_aliases_replace_bundled_role_and_tool_framing() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("sources.toml");
+    std::fs::write(
+        &source,
+        r#"
+        [[source]]
+        kind = "alias"
+        models = ["acme/test", "mistral-large-4", "codestral-2508", "gemini-4-carbon"]
+        tokenizer = "cl100k_base"
+    "#,
+    )
+    .unwrap();
+    let catalog = ModelCatalog::read(ModelCatalog::bundled_dir())
+        .unwrap()
+        .with_sources(&source)
+        .unwrap();
+    let app = router(Arc::new(common::app(catalog, &dir)));
+    let user = json!({"role":"user","content":"x"});
+    let tool = json!({"type":"function","name":"a","parameters":{"type":"object"}});
+    for mode in ["estimate", "exact"] {
+        for model in [
+            "acme/test",
+            "mistral-large-4",
+            "codestral-2508",
+            "gemini-4-carbon",
+        ] {
+            for (path, body, field, expected) in [
+                (
+                    "/count",
+                    json!({"model":model,"mode":mode,"text":"x"}),
+                    "count",
+                    1,
+                ),
+                (
+                    "/count",
+                    json!({"model":model,"mode":mode,"messages":[user]}),
+                    "count",
+                    8,
+                ),
+                (
+                    CHAT_COUNT,
+                    json!({"model":model,"messages":[user]}),
+                    "input_tokens",
+                    8,
+                ),
+                (
+                    "/v1/responses/input_tokens",
+                    json!({"model":model,"input":"x","tools":[tool]}),
+                    "input_tokens",
+                    23,
+                ),
+            ] {
+                let (status, _, reply) =
+                    post_json(&app, path, body, &[("x-token-count-mode", mode)]).await;
+                assert_eq!(status, StatusCode::OK, "{reply}");
+                assert_eq!(reply[field], expected, "{model} {path} {mode}");
+            }
+        }
+    }
+    let body = json!({"contents":[{"parts":[{"text":"Hello"}]}]});
+    let (status, _, _) = post_json(&app, "/v1/models/gemini-4-carbon:countTokens", body, &[]).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
 #[rstest]
 #[case("mistral-medium-3.5", 16)]
 #[case("codestral-latest", 4)]

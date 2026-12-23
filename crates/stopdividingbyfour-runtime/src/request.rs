@@ -122,11 +122,20 @@ impl Model {
     ///
     /// If the texts are longer than `i32::MAX` bytes.
     pub fn estimate_request(&self, request: impl Request) -> Result<RequestEstimate> {
+        self.estimate_request_with_frame(request, self.request_frame)
+    }
+
+    /// Estimate with the caller's resolved catalog frame. Joint fits retain
+    /// their own calibrated training and target framing.
+    pub fn estimate_request_with_frame(
+        &self,
+        request: impl Request,
+        frame: crate::RequestFrame,
+    ) -> Result<RequestEstimate> {
         match self.request_model() {
             Some(model) => self.estimate_joint(&model, request),
             None => Ok(RequestEstimate {
-                tokens: self
-                    .count_estimate(crate::RequestFrame::for_model(self.id()).flatten(request))?,
+                tokens: self.count_estimate(frame.flatten(request))?,
                 calibrated: false,
             }),
         }
