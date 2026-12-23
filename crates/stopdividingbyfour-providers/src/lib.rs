@@ -32,7 +32,6 @@ pub use registry::{
 };
 pub use request::ProviderRequest;
 pub use responses::Responses;
-use serde::de::DeserializeOwned;
 use stopdividingbyfour_runtime::RequestEstimate;
 
 /// A provider body whose model can be resolved before validating content for local counting.
@@ -50,31 +49,15 @@ pub trait RequestBody: TryInto<ProviderRequest, Error = Error> {
 
 /// Estimates the input tokens of an Anthropic Messages body (`POST /v1/messages`).
 pub fn estimate_messages(json: &str) -> Result<RequestEstimate> {
-    estimate::<Messages>(json)
+    Estimator::default().estimate_messages(json)
 }
 
 /// Estimates the input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`).
 pub fn estimate_chat_completions(json: &str) -> Result<RequestEstimate> {
-    estimate::<ChatCompletions>(json)
+    Estimator::default().estimate_chat_completions(json)
 }
 
 /// Estimates the input tokens of an OpenAI or Mistral Responses body (`POST /v1/responses`).
 pub fn estimate_responses(json: &str) -> Result<RequestEstimate> {
-    estimate::<Responses>(json)
-}
-
-fn estimate<T>(json: &str) -> Result<RequestEstimate>
-where
-    T: DeserializeOwned + TryInto<ProviderRequest, Error = Error>,
-{
-    parse::<T>(json)?.estimate()
-}
-
-fn parse<T>(json: &str) -> Result<ProviderRequest>
-where
-    T: DeserializeOwned + TryInto<ProviderRequest, Error = Error>,
-{
-    // Through a `Value`, serde_json's nesting limit of 127 also covers the fields `T` ignores.
-    let body = serde_json::from_value::<T>(serde_json::from_str(json)?)?;
-    body.try_into()
+    Estimator::default().estimate_responses(json)
 }

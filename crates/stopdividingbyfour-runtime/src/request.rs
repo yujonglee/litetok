@@ -112,6 +112,11 @@ impl RequestEstimate {
 }
 
 impl Model {
+    /// Local role and tool formatting for the resolved raw-text model.
+    pub fn request_frame(&self) -> crate::RequestFrame {
+        self.request_frame
+    }
+
     /// Estimates the input tokens of a whole request.
     ///
     /// A model with a [`single_user`](Self::single_user) estimator scores all the texts together,

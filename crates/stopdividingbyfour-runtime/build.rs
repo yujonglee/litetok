@@ -245,12 +245,16 @@ fn generate(target: &Path, options: &Options) {
     )
     .unwrap();
 
-    writeln!(out, "pub static MISTRAL_FRAMINGS: &[(&str, u16)] = &[").unwrap();
-    for (model, _) in catalog.models() {
+    writeln!(
+        out,
+        "pub static MISTRAL_FRAMINGS: &[(&str, &str, u16)] = &["
+    )
+    .unwrap();
+    for (model, tokenizer) in catalog.models() {
         if let Some(api) = catalog.count_api(model) {
             if api.provider == stopdividingbyfour_registry::CountProvider::Mistral {
                 if let Some(first_user) = api.single_message_overhead {
-                    writeln!(out, "({model:?}, {first_user}),").unwrap();
+                    writeln!(out, "({model:?}, {:?}, {first_user}),", tokenizer.as_str()).unwrap();
                 }
             }
         }

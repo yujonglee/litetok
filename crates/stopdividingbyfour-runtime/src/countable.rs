@@ -540,11 +540,18 @@ pub struct RequestFrame {
 impl RequestFrame {
     /// Select the measured framing of a bundled model, if available.
     pub fn for_model(model: &str) -> Self {
+        Self::for_selection(model, None)
+    }
+
+    // Schema v1 has no Mistral frame field. Only reuse the measured template
+    // when the downloaded model still selects the same tokenizer.
+    pub(crate) fn for_selection(model: &str, tokenizer: Option<&str>) -> Self {
         let frames = crate::model::MISTRAL_FRAMINGS;
         let mistral_first_user = frames
-            .binary_search_by_key(&model, |&(id, _)| id)
+            .binary_search_by_key(&model, |&(id, _, _)| id)
             .ok()
-            .map(|i| frames[i].1);
+            .filter(|&i| tokenizer.is_none_or(|name| name == frames[i].1))
+            .map(|i| frames[i].2);
         Self { mistral_first_user }
     }
 

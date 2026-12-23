@@ -1,10 +1,10 @@
 use serde::de::DeserializeOwned;
-use stopdividingbyfour_runtime::{binding, CustomModel, CustomModelError, Model, RequestEstimate};
+use stopdividingbyfour_runtime::{
+    binding, CustomModel, CustomModelError, Model, RequestEstimate, RequestFrame,
+};
 
 use crate::definition::{self, FieldCase};
-use crate::{
-    parse, ChatCompletions, Error, Messages, ProviderRequest, Registry, Responses, Result,
-};
+use crate::{ChatCompletions, Messages, Registry, RequestBody, Responses, Result};
 
 /// The request estimates of this crate, with custom models added to the built-in ones.
 ///
@@ -137,8 +137,15 @@ impl Estimator {
 
     fn estimate<T>(&self, json: &str) -> Result<RequestEstimate>
     where
-        T: DeserializeOwned + TryInto<ProviderRequest, Error = Error>,
+        T: DeserializeOwned + RequestBody,
     {
-        parse::<T>(json)?.estimate_with(|id| self.model(id))
+        // Parsing through Value also bounds nesting in ignored fields.
+        let body = serde_json::from_value::<T>(serde_json::from_str(json)?)?;
+        let model = self.model(body.model());
+        let frame = match &model {
+            Ok(model) => model.request_frame(),
+            Err(_) => RequestFrame::for_model(body.model()),
+        };
+        body.into_request(frame)?.estimate_with(|_| model)
     }
 }

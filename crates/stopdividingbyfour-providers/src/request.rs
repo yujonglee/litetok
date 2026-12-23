@@ -91,6 +91,11 @@ impl ProviderRequest {
             .map(|(weights, _)| weights)
     }
 
+    fn substitute_model(&self, tokenizer: &str) -> Option<Model> {
+        let weights = self.substitute_estimator(tokenizer)?;
+        Model::from_spec(&self.model, &ModelSpec::text(weights.name())?).ok()
+    }
+
     /// [`estimate`](Self::estimate), with `resolve` finding the model by its ID.
     pub fn estimate_with(
         &self,
@@ -99,11 +104,19 @@ impl ProviderRequest {
         self.check_text_size(i32::MAX as usize)?;
         let model = match resolve(&self.model) {
             Err(error @ stopdividingbyfour_runtime::Error::UnknownModel { .. }) => {
-                let spec = self
-                    .substitute_estimator(&self.model)
-                    .and_then(|weights| ModelSpec::text(weights.name()))
-                    .ok_or(error)?;
-                Model::from_spec(&self.model, &spec)?
+                self.substitute_model(&self.model).ok_or(error)?
+            }
+            Ok(model)
+                if self.frame.is_mistral()
+                    && !model.estimation_disabled()
+                    && model.raw_spec().is_none()
+                    && model.request_model().is_none() =>
+            {
+                // An API-only Codestral entry exists in the v1 snapshot, but has no fit.
+                model
+                    .tokenizer_id()
+                    .and_then(|id| self.substitute_model(id))
+                    .unwrap_or(model)
             }
             result => result?,
         };
