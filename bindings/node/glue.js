@@ -1,7 +1,6 @@
 // The stopdividingbyfour API over an instance of the WebAssembly module built from `bindings/wasm`.
 
-import { parseModels } from './models.js'
-import { chatCompletions, invalid, messages, responses, toJson } from './requests.js'
+import { invalid } from './requests.js'
 import { ENCODE_INTO_MAX, SHORT_UTF8_MAX, encodeShortUtf8 } from './utf8.js'
 
 const PAGE = 1 << 16
@@ -71,9 +70,6 @@ class Statuses {
     throw invalid(this.#messages.get(n) || `unexpected status ${n}`)
   }
 }
-
-// Items a model's framing adds tokens for, by their code in the module's `joint_item`.
-const FRAMED = ['system', 'message', 'tool', 'call', 'serial', 'any', 'named']
 
 // Module-private slot storing an inactive `PrefixEstimate`'s serialized checkpoint bytes.
 const STATE = Symbol('state')
@@ -233,38 +229,9 @@ class Arena {
     return this.checked(this.#wasm.count_estimate(tokenizerIndex, this.#textPtr, len))
   }
 
-  // Scores the texts of one request together and adds the model's framing of its items. `framing`
-  // replaces values of the model's, as `parseModels` lists them.
-  estimateJoint(modelIndex, items, texts, framing = []) {
-    this.#wasm.joint_new(modelIndex)
-    const fields = this.#wasm.joint_framing() >>> 2
-    for (const [field, value] of framing) this.#u32View[fields + field] = value
-    for (const text of texts) {
-      const len = this.writeText(text)
-      this.checked(this.#wasm.joint_add(this.#textPtr, len))
-    }
-    // Consecutive Responses calls form one turn only for whole-request estimators.
-    let inCalls = false
-    for (const { kind, name, responseCall, inputs = Number(name !== undefined) } of items) {
-      if (kind === 'message') {
-        if (inCalls && responseCall) continue
-        inCalls = responseCall
-      }
-      const code = FRAMED.indexOf(kind)
-      if (code >= 0) this.#wasm.joint_item(code, inputs)
-    }
-    return { text: this.#wasm.joint_text(), overhead: this.#wasm.joint_overhead() }
-  }
-
   resolveModel(fn, model) {
     const len = this.writeText(string(model))
     return fn(this.#textPtr, len)
-  }
-
-  audioDuration(bytes, format) {
-    this.#ensureSlot()
-    const len = this.writeText(bytes)
-    return this.checked(this.#wasm.sniff_audio(format === 'mp3', this.#textPtr, len))
   }
 
   imageDimensions(bytes) {
@@ -315,7 +282,6 @@ export function create(instance) {
   const nameIndex = new Map(names.map((name, i) => [name, i]))
   const modelRows = arena.readLines(wasm.request_models, decoder).map((line) => line.split(' '))
   const models = modelRows.map(([model]) => model)
-  const modelIndex = new Map(models.map((model, i) => [model, i]))
   const imgSpecs = arena.readLines(wasm.image_specs, decoder)
   const imgSpecIndex = new Map(imgSpecs.map((name, i) => [name, i]))
   const audSpecs = arena.readLines(wasm.audio_specs, decoder)
@@ -621,71 +587,6 @@ export function create(instance) {
     }
   }
 
-  function estimateTexts(model, custom, { items, framing, defaultSettings }) {
-    const sent = items.filter((item) => item.kind === 'message')
-    const texts = items.flatMap(({ kind, text, name }) => (kind === 'message' ? (name ?? []) : (text ?? [])))
-    const index = custom?.index ?? modelIndex.get(model.id)
-    if (index !== undefined) {
-      const [message] = sent
-      const rest = items.filter((item) => item.kind !== 'message' && item.text !== '')
-      return {
-        ...arena.estimateJoint(index, items, texts, custom?.values),
-        // The one model and request shape the estimator was trained on.
-        calibrated:
-          custom === undefined &&
-          Boolean(wasm.matches_training(index)) &&
-          defaultSettings &&
-          sent.length === 1 &&
-          message.role === 'user' &&
-          message.name === undefined &&
-          items.length === 2 &&
-          rest.length === 1 &&
-          rest[0].kind === 'text',
-      }
-    }
-    texts.push(...sent.map((message) => message.role))
-    if (model.text === null && texts.length > 0) {
-      throw invalid(`model ${debug(model.id)} does not support text token counting`)
-    }
-    const names = sent.filter((message) => message.name !== undefined).length
-    return {
-      text: texts.reduce((sum, text) => sum + model.text.countEstimate(text), 0),
-      overhead: framing.perMessage * sent.length + framing.perName * names + framing.reply,
-      calibrated: false,
-    }
-  }
-
-  function estimateWith(read, json, customModels) {
-    const parsed = JSON.parse(json)
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw invalid('invalid request body: expected an object')
-    }
-    const request = read(parsed)
-    const images = []
-    const durations = []
-    for (const item of request.items) {
-      try {
-        if (item.kind === 'image') images.push([arena.imageDimensions(item.bytes), item.detail])
-        if (item.kind === 'audio') durations.push(arena.audioDuration(item.bytes, item.format))
-      } catch (error) {
-        throw invalid(`${item.path}: ${error.message}`)
-      }
-    }
-    if (request.error !== undefined) throw request.error
-    const custom = customModels?.get(request.model)
-    const model = new Model(custom === undefined ? request.model : models[custom.index])
-    const { text, overhead, calibrated } = estimateTexts(model, custom, request)
-    if (images.length > 0 && model.image === null) {
-      throw invalid(`model ${debug(request.model)} does not support image token counting`)
-    }
-    const image = images.reduce((sum, [{ width, height }, detail]) => sum + model.image.count(width, height, detail), 0)
-    if (durations.length > 0 && model.audio === null) {
-      throw invalid(`model ${debug(request.model)} does not support audio token counting`)
-    }
-    const audio = durations.reduce((sum, ms) => sum + model.audio.count(ms), 0)
-    return { total: text + image + audio + overhead, text, image, audio, overhead, calibrated }
-  }
-
   const fallbackReasons = [null, 'no_estimator', 'unknown_model']
   function estimateText(model, text) {
     const result = arena.resolveModel(wasm.text_estimator_for_model, model)
@@ -694,37 +595,15 @@ export function create(instance) {
     return { count: arena.countEstimate(index, text), estimator: rows[index][2], fallback: fallbackReasons[result & 3] }
   }
 
-  function openOffline(modelsJson) {
-    const customModels = parseModels(modelsJson, modelIndex, debug)
-    return {
-      registryVersion: null,
-      countEstimate(model, text) {
-        const custom = customModels.get(string(model))
-        const resolved = new Model(custom === undefined ? model : models[custom.index])
-        if (resolved.text === null) {
-          throw invalid(`model ${debug(model)} does not support text token counting`)
-        }
-        return resolved.text.countEstimate(text)
-      },
-      estimateChatCompletions: (json) => estimateWith(chatCompletions, json, customModels),
-      estimateMessages: (json) => estimateWith(messages, json, customModels),
-      estimateResponses: (json) => estimateWith(responses, json, customModels),
-    }
-  }
-
   return {
     AudioCounter,
     VideoCounter,
-    openOffline,
     ImageCounter,
     Model,
     PrefixEstimate,
     TextTokenizer,
     audioSpecs: () => [...audSpecs],
     videoSpecs: () => [...videoSpecs],
-    estimateChatCompletions: (body) => estimateWith(chatCompletions, toJson(body)),
-    estimateMessages: (body) => estimateWith(messages, toJson(body)),
-    estimateResponses: (body) => estimateWith(responses, toJson(body)),
     estimateText,
     imageDimensions: (bytes) => arena.imageDimensions(bytes),
     imageSpecs: () => [...imgSpecs],

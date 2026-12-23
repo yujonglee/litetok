@@ -1,11 +1,11 @@
-//! A separate, allocation-capable module for fetched catalogs. Each JS estimator
+//! A separate, allocation-capable module for provider requests. Each JS estimator
 //! owns one instance. Its two input buffers are writable until the next call,
 //! and its result buffer is readable until the next operation.
 use std::cell::RefCell;
 
 use serde_json::{json, Value};
 use stopdividingbyfour_providers::{Estimator, FieldCase, Registry};
-use stopdividingbyfour_runtime::TokenBreakdown;
+use stopdividingbyfour_runtime::{binding::js_count, TokenBreakdown};
 
 #[derive(Default)]
 struct Session {
@@ -59,7 +59,14 @@ impl Session {
                 self.estimator = Estimator::from_json(second()?, FieldCase::Camel, Some(registry))?;
                 return Ok(json!(version));
             }
-            1 => return Ok(json!(self.estimator.count_estimate(first, &self.second)?)),
+            1 => {
+                let count = self.estimator.count_estimate(first, &self.second)?;
+                return Ok(json!(js_count(count)));
+            }
+            2 => {
+                self.estimator = Estimator::from_json(first, FieldCase::Camel, None)?;
+                return Ok(Value::Null);
+            }
             3 => self.estimator.estimate_messages(first)?,
             4 => self.estimator.estimate_chat_completions(first)?,
             5 => self.estimator.estimate_responses(first)?,
@@ -75,8 +82,8 @@ impl Session {
         // Provider request bodies do not support video yet.
         debug_assert_eq!(video, 0);
         Ok(json!({
-            "total": result.total(), "text": text, "image": image,
-            "audio": audio, "overhead": overhead, "calibrated": result.calibrated
+            "total": js_count(result.total()), "text": js_count(text), "image": js_count(image),
+            "audio": js_count(audio), "overhead": js_count(overhead), "calibrated": result.calibrated
         }))
     }
 }
