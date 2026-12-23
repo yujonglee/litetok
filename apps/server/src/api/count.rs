@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use axum::{extract::State, response::Response};
+use axum::{extract::State, response::Response, routing::post, Router};
 use serde::{Deserialize, Serialize};
 use stopdividingbyfour::{
     binding, providers::JsonObject, AudioCounter, ImageCounter, VideoCounter,
@@ -77,7 +77,7 @@ struct Video {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct CountRequest {
+struct CountRequest {
     model: String,
     #[serde(default)]
     text: Input<String>,
@@ -176,7 +176,11 @@ impl CountRequest {
     }
 }
 
-pub async fn handler(
+pub(super) fn routes() -> Router<Arc<App>> {
+    Router::new().route("/count", post(handler))
+}
+
+async fn handler(
     State(app): State<Arc<App>>,
     RequestPermit(permit, _): RequestPermit<NativeFormat>,
     _: EstimateOnly<NativeFormat>,

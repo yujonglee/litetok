@@ -6,11 +6,7 @@ mod upstream;
 
 use std::{sync::Arc, time::Duration};
 
-use axum::{
-    extract::DefaultBodyLimit,
-    routing::{get, post},
-    Extension, Json, Router,
-};
+use axum::{extract::DefaultBodyLimit, routing::get, Json, Router};
 use serde::Serialize;
 use stopdividingbyfour::{BundledCatalog, Model, ModelRegistry, ModelSpec};
 use stopdividingbyfour_registry::{Error, ModelCatalog, ModelId, Registry, Scope};
@@ -73,63 +69,10 @@ impl App {
 }
 
 pub fn router(state: Arc<App>) -> Router {
-    let body_limit = state.body_limit_bytes;
-    let mut app = Router::new()
+    Router::new()
         .route("/healthz", get(healthz))
-        .route("/count", post(api::count::handler))
-        .route("/v1/models/{operation}", post(api::gemini::handler))
-        .route("/v1beta/models/{operation}", post(api::gemini::handler))
-        .route(
-            "/v1/chat/completions/input_tokens",
-            post(api::openai::chat_completions),
-        )
-        .route("/v1/responses/input_tokens", post(api::openai::handler))
-        .route("/v1/messages/count_tokens", post(api::anthropic::handler));
-
-    for (path, upstream) in [
-        (
-            "/v1/passthrough/responses/input_tokens",
-            &state.upstreams.openai,
-        ),
-        (
-            "/v1/passthrough/mistral/responses/input_tokens",
-            &state.upstreams.mistral,
-        ),
-    ] {
-        if let Some(upstream) = upstream {
-            app = app.route(
-                path,
-                post(api::passthrough::responses_handler)
-                    .layer(Extension(Arc::new(upstream.clone()))),
-            );
-        }
-    }
-    if let Some(upstream) = &state.upstreams.grok {
-        app = app.route(
-            "/v1/passthrough/tokenize-text",
-            post(api::passthrough::grok_handler).layer(Extension(Arc::new(upstream.clone()))),
-        );
-    }
-    if let Some(upstream) = &state.upstreams.anthropic {
-        app = app.route(
-            "/v1/passthrough/messages/count_tokens",
-            post(api::passthrough::anthropic_handler).layer(Extension(Arc::new(upstream.clone()))),
-        );
-    }
-
-    if let Some(upstream) = &state.upstreams.gemini {
-        let upstream = Arc::new(upstream.clone());
-        for version in ["v1", "v1beta"] {
-            app = app.route(
-                &format!("/{version}/passthrough/models/{{operation}}"),
-                post(api::passthrough::gemini_handler)
-                    .route_layer(Extension(version))
-                    .layer(Extension(upstream.clone())),
-            );
-        }
-    }
-
-    app.layer(DefaultBodyLimit::max(body_limit))
+        .merge(api::routes(&state.upstreams))
+        .layer(DefaultBodyLimit::max(state.body_limit_bytes))
         .with_state(state)
 }
 
