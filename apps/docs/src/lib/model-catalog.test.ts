@@ -47,11 +47,20 @@ test('groups list every model once', () => {
   const groups = groupModels(catalog);
   assert.deepEqual(
     groups.map((group) => group.label),
-    ['OpenAI', 'Anthropic', 'Google', 'xAI', 'Open models'],
+    ['OpenAI', 'Anthropic', 'Google', 'xAI', 'Mistral', 'Open models'],
   );
   assert(groups.find((group) => group.label === 'Google')?.models.includes('gemini-3.5-flash'));
   assert(groups.find((group) => group.label === 'xAI')?.models.includes('grok-4.7'));
+  assert(groups.find((group) => group.label === 'Mistral')?.models.includes('mistral-large-latest'));
   assert.deepEqual(groups.flatMap((group) => group.models).toSorted(), Object.keys(catalog.models).toSorted());
+});
+
+test('namespaced IDs take priority over provider prefixes and unknown providers fall back to Other', () => {
+  const models = { 'gpt-labs/checkpoint': 'o200k_base', 'new-provider': 'o200k_base' };
+  assert.deepEqual(groupModels({ ...catalog, models }), [
+    { label: 'Open models', models: ['gpt-labs/checkpoint'] },
+    { label: 'Other', models: ['new-provider'] },
+  ]);
 });
 
 test('Grok aliases resolve to hosted text fits and public checkpoints use the tokenizer server', () => {

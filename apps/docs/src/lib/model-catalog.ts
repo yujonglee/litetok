@@ -48,21 +48,25 @@ function lookup(catalog: ModelMap, model: string) {
   if (prefix) return { tokenizer: catalog.prefixes[prefix]!, prefix };
 }
 
+const providers: [string, RegExp][] = [
+  ['OpenAI', /^(gpt-|o\d|text-embedding-|babbage-|davinci-)/],
+  ['Anthropic', /^claude-/],
+  ['Google', /^gemini-/],
+  ['xAI', /^grok-/],
+  ['Mistral', /^(open-)?(mistral|mixtral|ministral|magistral|codestral|devstral|pixtral|voxtral)-/],
+];
+
 export function groupModels(catalog: EstimatorCatalog): ModelGroup[] {
-  const openAI: ModelGroup = { label: 'OpenAI', models: [] };
-  const anthropic: ModelGroup = { label: 'Anthropic', models: [] };
-  const google: ModelGroup = { label: 'Google', models: [] };
-  const xai: ModelGroup = { label: 'xAI', models: [] };
-  const open: ModelGroup = { label: 'Open models', models: [] };
+  const labels = [...providers.map(([label]) => label), 'Open models', 'Other'];
+  const groups = new Map<string, ModelGroup>(labels.map((label) => [label, { label, models: [] }]));
   for (const model of Object.keys(catalog.models)) {
     if (!resolveModel(catalog, model)) continue;
-    if (model.includes('/')) open.models.push(model);
-    else if (model.startsWith('claude-')) anthropic.models.push(model);
-    else if (model.startsWith('gemini-')) google.models.push(model);
-    else if (model.startsWith('grok-')) xai.models.push(model);
-    else openAI.models.push(model);
+    const label = model.includes('/')
+      ? 'Open models'
+      : (providers.find(([, pattern]) => pattern.test(model))?.[0] ?? 'Other');
+    groups.get(label)!.models.push(model);
   }
-  const groups = [openAI, anthropic, google, xai, open];
-  for (const group of groups) group.models.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
-  return groups.filter((group) => group.models.length > 0);
+  const populated = [...groups.values()].filter((group) => group.models.length > 0);
+  for (const group of populated) group.models.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  return populated;
 }
