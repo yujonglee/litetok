@@ -1,5 +1,6 @@
 use pyo3::prelude::*;
 use pyo3::types::PyModule;
+use pyo3::PyClass;
 
 #[cfg(feature = "sniff")]
 use crate::functions::image_dimensions;
@@ -18,6 +19,11 @@ use crate::providers::{
 };
 use crate::tokenizer::TextTokenizer;
 
+fn add_class<T: PyClass>(m: &Bound<'_, PyModule>, module: &str) -> PyResult<()> {
+    m.add_class::<T>()?;
+    m.py().get_type::<T>().setattr("__module__", module)
+}
+
 /// Adds every class and function compiled in to `m`, with classes reporting `m`'s name as their `__module__`.
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let name = m.name()?;
@@ -28,43 +34,29 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
 /// `__module__`: the package users import them from, when `m` is a private module re-exported
 /// by Python code. The class objects are shared per process, so the last registration names them.
 pub fn register_as(m: &Bound<'_, PyModule>, module: &str) -> PyResult<()> {
-    m.add_class::<TextTokenizer>()?;
-    m.getattr("TextTokenizer")?.setattr("__module__", module)?;
-    m.add_class::<ImageCounter>()?;
-    m.getattr("ImageCounter")?.setattr("__module__", module)?;
-    m.add_class::<AudioCounter>()?;
-    m.add_class::<VideoCounter>()?;
-    m.getattr("AudioCounter")?.setattr("__module__", module)?;
-    m.getattr("VideoCounter")?.setattr("__module__", module)?;
-    m.add_class::<Model>()?;
-    m.getattr("Model")?.setattr("__module__", module)?;
-    m.add_class::<TokenBreakdown>()?;
-    m.getattr("TokenBreakdown")?.setattr("__module__", module)?;
+    add_class::<TextTokenizer>(m, module)?;
+    add_class::<ImageCounter>(m, module)?;
+    add_class::<AudioCounter>(m, module)?;
+    add_class::<VideoCounter>(m, module)?;
+    add_class::<Model>(m, module)?;
+    add_class::<TokenBreakdown>(m, module)?;
     #[cfg(feature = "sniff")]
     {
-        m.add_class::<ImageDimensions>()?;
-        m.getattr("ImageDimensions")?
-            .setattr("__module__", module)?;
+        add_class::<ImageDimensions>(m, module)?;
         m.add_function(wrap_pyfunction!(image_dimensions, m)?)?;
     }
     #[cfg(feature = "estimate")]
     {
-        m.add_class::<PrefixEstimate>()?;
-        m.getattr("PrefixEstimate")?.setattr("__module__", module)?;
-        m.add_class::<TextEstimate>()?;
-        m.getattr("TextEstimate")?.setattr("__module__", module)?;
+        add_class::<PrefixEstimate>(m, module)?;
+        add_class::<TextEstimate>(m, module)?;
         m.add_function(wrap_pyfunction!(estimate_text, m)?)?;
         m.add_function(wrap_pyfunction!(request_models, m)?)?;
     }
     #[cfg(feature = "providers")]
     {
-        m.add_class::<RequestEstimate>()?;
-        m.getattr("RequestEstimate")?
-            .setattr("__module__", module)?;
-        m.add_class::<Estimator>()?;
-        m.getattr("Estimator")?.setattr("__module__", module)?;
-        m.add_class::<Registry>()?;
-        m.getattr("Registry")?.setattr("__module__", module)?;
+        add_class::<RequestEstimate>(m, module)?;
+        add_class::<Estimator>(m, module)?;
+        add_class::<Registry>(m, module)?;
         m.add_function(wrap_pyfunction!(estimate_messages, m)?)?;
         m.add_function(wrap_pyfunction!(estimate_chat_completions, m)?)?;
         m.add_function(wrap_pyfunction!(estimate_responses, m)?)?;

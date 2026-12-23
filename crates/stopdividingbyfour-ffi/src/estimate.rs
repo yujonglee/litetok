@@ -1,6 +1,6 @@
 use stopdividingbyfour_providers as providers;
 use stopdividingbyfour_runtime::{
-    binding, estimate_text, request_models, RequestEstimate, TextFallback,
+    binding, estimate_text, request_models, RequestEstimate, TextFallback, TokenBreakdown,
 };
 
 use crate::status::{map_error, slice_from_raw, write_index, write_str, StopDividingByFourStatus};
@@ -191,12 +191,21 @@ unsafe fn estimate_request(
         Err(providers::Error::TextTooLong) => return StopDividingByFourStatus::TextTooLong,
         Err(_) => return StopDividingByFourStatus::InvalidRequest,
     };
+    let TokenBreakdown {
+        text,
+        image,
+        audio,
+        video,
+        overhead,
+    } = result.tokens;
+    // Provider request bodies do not support video yet.
+    debug_assert_eq!(video, 0);
     out.write(StopDividingByFourRequestEstimate {
         total: result.total(),
-        text: result.tokens.text,
-        image: result.tokens.image,
-        audio: result.tokens.audio,
-        overhead: result.tokens.overhead,
+        text,
+        image,
+        audio,
+        overhead,
         calibrated: result.calibrated,
     });
     StopDividingByFourStatus::Ok

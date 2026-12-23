@@ -1,5 +1,5 @@
-// The model data `apps/registry` serves. `REGISTRY_URL` and the variables are also in `registry.rs`
-// in `crates/stopdividingbyfour-providers`.
+// The model data `apps/registry` serves. The URL, environment variables, timeout and byte limit
+// mirror `crates/stopdividingbyfour-providers/src/registry.rs`.
 
 import { invalid, isObject } from './requests.js'
 

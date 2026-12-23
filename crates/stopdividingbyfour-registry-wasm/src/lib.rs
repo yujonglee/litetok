@@ -5,6 +5,7 @@ use std::cell::RefCell;
 
 use serde_json::{json, Value};
 use stopdividingbyfour_providers::{Estimator, FieldCase, Registry};
+use stopdividingbyfour_runtime::TokenBreakdown;
 
 #[derive(Default)]
 struct Session {
@@ -64,9 +65,18 @@ impl Session {
             5 => self.estimator.estimate_responses(first)?,
             _ => return Err("unknown registry operation".into()),
         };
+        let TokenBreakdown {
+            text,
+            image,
+            audio,
+            video,
+            overhead,
+        } = result.tokens;
+        // Provider request bodies do not support video yet.
+        debug_assert_eq!(video, 0);
         Ok(json!({
-            "total":result.total(), "text":result.tokens.text, "image":result.tokens.image,
-            "audio":result.tokens.audio, "overhead":result.tokens.overhead, "calibrated":result.calibrated
+            "total": result.total(), "text": text, "image": image,
+            "audio": audio, "overhead": overhead, "calibrated": result.calibrated
         }))
     }
 }

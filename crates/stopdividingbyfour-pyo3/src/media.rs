@@ -10,17 +10,14 @@ fn parse_detail(detail: &str) -> Result<ImageDetail> {
 
 /// Dimensions and format sniffed from an image header.
 #[cfg(feature = "sniff")]
-#[pyclass(frozen, eq, hash, from_py_object)]
+#[pyclass(frozen, eq, hash, from_py_object, get_all)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ImageDimensions {
     /// Width in pixels.
-    #[pyo3(get)]
     pub width: u32,
     /// Height in pixels.
-    #[pyo3(get)]
     pub height: u32,
     /// "png", "jpeg", "webp" or "gif".
-    #[pyo3(get)]
     pub format: &'static str,
 }
 
@@ -36,23 +33,18 @@ impl ImageDimensions {
 }
 
 /// Per-modality token count breakdown.
-#[pyclass(frozen, eq, hash, from_py_object)]
+#[pyclass(frozen, eq, hash, from_py_object, get_all)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TokenBreakdown {
     /// Tokens for text.
-    #[pyo3(get)]
     pub text: usize,
     /// Tokens for images.
-    #[pyo3(get)]
     pub image: usize,
     /// Tokens for audio.
-    #[pyo3(get)]
     pub audio: usize,
     /// Video tokens, including any selected soundtrack.
-    #[pyo3(get)]
     pub video: usize,
     /// Tokens the provider adds around the content.
-    #[pyo3(get)]
     pub overhead: usize,
 }
 
