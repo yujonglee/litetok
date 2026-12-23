@@ -11,6 +11,7 @@ use crate::{
 /// An OpenAI or Mistral Responses body (`POST /v1/responses` or `/v1/responses/input_tokens`).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(transparent)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Responses(Object<Body>);
 
 impl RequestBody for Responses {
@@ -63,28 +64,38 @@ impl RequestBody for Responses {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type), specta(inline))]
 struct Body {
     model: String,
     input: Option<Input>,
     instructions: Option<String>,
     tools: Option<Vec<Value>>,
+    #[cfg_attr(feature = "specta", specta(inline, type = crate::types::Choice))]
     tool_choice: Option<Value>,
+    #[cfg_attr(feature = "specta", specta(type = crate::types::Parallel))]
     parallel_tool_calls: Option<Value>,
+    #[cfg_attr(feature = "specta", specta(type = crate::types::Settings))]
     text: Option<Value>,
+    #[cfg_attr(feature = "specta", specta(type = crate::types::Settings))]
     reasoning: Option<Value>,
+    #[cfg_attr(feature = "specta", specta(optional, type = crate::types::Stored))]
     previous_response_id: Option<String>,
+    #[cfg_attr(feature = "specta", specta(optional, type = crate::types::Stored))]
     conversation: Option<Value>,
+    #[cfg_attr(feature = "specta", specta(optional, type = crate::types::Stored))]
     prompt: Option<Value>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(untagged)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 enum Input {
     Text(String),
     Items(Vec<InputItem>),
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "specta", derive(specta::Type), specta(inline))]
 struct InputItem(TypedItem);
 
 impl<'de> Deserialize<'de> for InputItem {
@@ -97,31 +108,44 @@ impl<'de> Deserialize<'de> for InputItem {
     }
 }
 
+/// A message, tool call or tool result in the input to Responses.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(
+    feature = "specta",
+    derive(specta::Type),
+    specta(rename = "ResponseItem")
+)]
 enum TypedItem {
     Message(Message),
     FunctionCall {
         name: String,
         arguments: String,
     },
+    #[cfg_attr(feature = "specta", specta(inline))]
     FunctionCallOutput {
+        #[cfg_attr(feature = "specta", specta(type = crate::types::Content))]
         output: Content,
     },
     CustomToolCall {
         name: String,
         input: String,
     },
+    #[cfg_attr(feature = "specta", specta(inline))]
     CustomToolCallOutput {
+        #[cfg_attr(feature = "specta", specta(type = crate::types::Content))]
         output: Content,
     },
     #[serde(other)]
+    #[cfg_attr(feature = "specta", specta(skip))]
     Unsupported,
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type), specta(inline))]
 struct Message {
     role: String,
+    #[cfg_attr(feature = "specta", specta(inline, type = crate::types::OptionalContent))]
     content: Option<Content>,
 }
 

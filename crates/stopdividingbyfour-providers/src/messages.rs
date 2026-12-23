@@ -17,6 +17,7 @@ const FRAMING: Framing = Framing {
 /// An Anthropic Messages body (`POST /v1/messages` or `/v1/messages/count_tokens`).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(transparent)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Messages(Object<Body>);
 
 impl RequestBody for Messages {
@@ -27,19 +28,26 @@ impl RequestBody for Messages {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type), specta(inline))]
 struct Body {
     model: String,
+    #[cfg_attr(feature = "specta", specta(inline, type = crate::types::OptionalContent))]
     system: Option<Content>,
     messages: Vec<Object<Message>>,
     tools: Option<Vec<Value>>,
+    #[cfg_attr(feature = "specta", specta(inline, type = crate::types::Choice))]
     tool_choice: Option<Value>,
+    #[cfg_attr(feature = "specta", specta(type = crate::types::Settings))]
     thinking: Option<Value>,
+    #[cfg_attr(feature = "specta", specta(type = crate::types::Settings))]
     output_config: Option<Value>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type), specta(inline))]
 struct Message {
     role: String,
+    #[cfg_attr(feature = "specta", specta(inline, type = crate::types::Content))]
     content: Content,
 }
 

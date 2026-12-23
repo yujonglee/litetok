@@ -21,3 +21,7 @@ napi-derive.workspace = true
 
 [build-dependencies]
 napi-build.workspace = true
+
+[dev-dependencies]
+specta.workspace = true
+stopdividingbyfour = { workspace = true, features = ["provider-types"] }

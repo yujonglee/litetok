@@ -2,48 +2,58 @@
 // Both package entries encode strings for Utf8Text and accept provider bodies as objects.
 // Other Uint8Array parameters are binary data.
 
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
+import ts from 'typescript'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const blocks = read('native.d.ts').split('\n\n')
-// Both wrappers take provider bodies. The addon uses MessagesJson for two different APIs.
-const tools = ['tools?: ReadonlyArray<unknown> | null', 'tool_choice?: string | object | null']
-const openaiTools = [...tools, 'parallel_tool_calls?: boolean | null']
-const bodies = {
-  estimateMessages: [
-    'model: string',
-    'messages: ReadonlyArray<object>',
-    'system?: string | ReadonlyArray<object> | null',
-    'max_tokens?: number',
-    ...tools,
-    'thinking?: object | null',
-    'output_config?: object | null',
-  ],
-  estimateChatCompletions: [
-    'model: string',
-    'messages: ReadonlyArray<object>',
-    ...openaiTools,
-    'functions?: ReadonlyArray<unknown> | null',
-    'response_format?: object | null',
-    'reasoning_effort?: string | null',
-  ],
-  estimateResponses: [
-    'model: string',
-    'input?: string | ReadonlyArray<object> | null',
-    'instructions?: string | null',
-    ...openaiTools,
-    'text?: object | null',
-    'reasoning?: object | null',
-    // Content stored by OpenAI cannot be counted.
-    'previous_response_id?: null',
-    'conversation?: null',
-    'prompt?: null',
-  ],
+const source = execFileSync(
+  'cargo',
+  ['run', '--locked', '--quiet', '-p', 'stopdividingbyfour-node', '--example', 'request-types'],
+  {
+    cwd: new URL('.', import.meta.url),
+    encoding: 'utf8',
+  },
+)
+const providers = ts.createSourceFile('providers.d.ts', source, ts.ScriptTarget.Latest, true)
+const definitions = new Map(providers.statements.map(({ name, type }) => [name.text, type]))
+
+// Specta models serialized Rust values. Inputs can omit Option fields, use readonly
+// arrays, and pass arbitrary JSON for fields that Rust stores as serde_json::Value.
+function inputType(type) {
+  if (ts.isTypeReferenceNode(type)) {
+    const name = type.typeName.text
+    const definition = definitions.get(name)
+    if (!definition) throw new Error(`Missing Specta definition for ${name}`)
+    // The provider ignores IDs when counting the text of tool calls.
+    if (name === 'ChatMessage') return `{ ${definition.members.map(inputField).join('; ')}; tool_call_id?: string }`
+    if (name === 'ResponseItem') return `(${inputType(definition)}) & { call_id?: string }`
+    if (name === 'ToolCall') return `(${inputType(definition)}) & { id?: string }`
+    return inputType(definition)
+  }
+  if (ts.isArrayTypeNode(type)) return `ReadonlyArray<${inputType(type.elementType)}>`
+  if (ts.isUnionTypeNode(type)) return type.types.map(inputType).join(' | ')
+  if (ts.isIntersectionTypeNode(type)) return type.types.map(inputType).join(' & ')
+  if (ts.isParenthesizedTypeNode(type)) return `(${inputType(type.type)})`
+  if (ts.isTypeLiteralNode(type)) return `{ ${type.members.map(inputField).join('; ')} }`
+  if (type.kind === ts.SyntaxKind.AnyKeyword) return 'unknown'
+  return type.getText()
 }
 
-function requestSignature(_, indent = '', method) {
-  const fields = bodies[method].map((field) => `${indent}  ${field}`).join('\n')
-  return `${indent}${method}(body: {\n${fields}\n${indent}})`
+function inputField({ name, type, questionToken }) {
+  // The Responses deserializer treats a missing or null type as a message.
+  if (name.text === 'type' && type.literal?.text === 'message') return 'type?: "message" | null'
+  const optional =
+    questionToken || (ts.isUnionTypeNode(type) && type.types.some((t) => t.literal?.kind === ts.SyntaxKind.NullKeyword))
+  return `${name.getText()}${optional ? '?' : ''}: ${inputType(type)}`
+}
+
+function requestSignature(_, indent = '', name) {
+  const fields = definitions.get(name).members.map(inputField)
+  // This output limit is accepted by Anthropic but ignored when counting input.
+  if (name === 'Messages') fields.push('max_tokens?: number')
+  return `${indent}estimate${name}(body: {\n${fields.map((field) => indent + '  ' + field).join('\n')}\n${indent}})`
 }
 
 // `registry.js` and the two `Estimator` classes implement these.
@@ -101,12 +111,12 @@ const declarations = blocks
   .filter((block) => !isAlias(block) && !block.includes('__napiBindingTarget') && !block.includes('auto-generated'))
   .join('\n\n')
   .replaceAll(/\bUtf8Text\b/g, 'string | Uint8Array')
-  .replaceAll(/(^  )?(estimate\w+)\(json: (?:Messages|Responses)Json\)/gm, requestSignature)
+  .replaceAll(/(^  )?estimate(\w+)\(json: (?:Messages|Responses)Json\)/gm, requestSignature)
   .trimEnd()
   .replace('  constructor(models: string, registry?: string)\n', ESTIMATOR)
 if (!declarations.includes(ESTIMATOR)) throw new Error('native.d.ts does not declare Estimator')
 
 writeFileSync(
   new URL('index.d.ts', import.meta.url),
-  `// Generated by build-types.js from native.d.ts.\n\n${declarations}\n\n${REGISTRY}\n\n${REQUEST}\n`,
+  `// Generated by build-types.js from native.d.ts and Rust provider types.\n\n${declarations}\n\n${REGISTRY}\n\n${REQUEST}\n`,
 )

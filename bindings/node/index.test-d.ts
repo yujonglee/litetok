@@ -73,6 +73,24 @@ requests.estimateChatCompletions({
 estimator.estimateChatCompletions({ model: 'gpt-4o', messages, functions: [{ name: 'look' }] })
 requests.estimateResponses({ model: 'gpt-4o', input: 'Hi', instructions: 'Be brief' })
 estimator.estimateResponses({ model: 'gpt-4o', input: messages, instructions: 'Be brief' })
+estimator.estimateResponses({ model: 'gpt-4o', input: [{ type: null, role: 'user' }], parallel_tool_calls: false })
+// @ts-expect-error An Anthropic message requires content.
+requests.estimateMessages({ model: 'claude-next', messages: [{ role: 'user' }] })
+// @ts-expect-error Chat messages require a role even when they have content.
+estimator.estimateChatCompletions({ model: 'gpt-4o', messages: [{ content: 'Hi' }] })
+// @ts-expect-error A Responses function call requires arguments.
+requests.estimateResponses({ model: 'gpt-4o', input: [{ type: 'function_call', name: 'look' }] })
+// @ts-expect-error Responses accepts input items in an array.
+estimator.estimateResponses({ model: 'gpt-4o', input: { role: 'user', content: 'Hi' } })
+requests.estimateChatCompletions({
+  model: 'gpt-4o',
+  // @ts-expect-error A call needs a function or custom tool payload.
+  messages: [{ role: 'assistant', tool_calls: [{ type: 'function' }] }],
+})
+// @ts-expect-error Parallel tool calls is a boolean option.
+requests.estimateChatCompletions({ model: 'gpt-4o', messages, parallel_tool_calls: 'false' })
+// @ts-expect-error Stored prompts cannot be counted.
+estimator.estimateResponses({ model: 'gpt-4o', prompt: { id: 'stored' } })
 // @ts-expect-error Responses requires a model even for plain text.
 requests.estimateResponses({ input: 'Hi' })
 // @ts-expect-error An Estimator also needs a model in the request.
