@@ -2,6 +2,8 @@
 import '../styles/reference.css';
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
 import { SectionNav } from '@stopdividingbyfour/notebook-react/section-nav';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
+import { ChevronDown } from 'lucide-react';
 import DocsNav from '../components/reference/DocsNav.astro';
 import OpenNotebook from '../components/OpenNotebook.astro';
 import PageHead from '../components/PageHead.astro';
@@ -30,16 +32,37 @@ const pageTitle = `${title} | ${packageName}`;
 <body>
   <Notebook.Root>
     <SiteHeader title={packageName} home="/">
-      {sections.length > 0 && (
-        <SectionNav slot="sections" client:parsed sections={sections} className="col-span-full row-start-2 min-w-0" />
-      )}
+      <div
+        slot="sections"
+        data-slot="docs-bar"
+        class={cn(
+          Notebook.frameRadius,
+          'group/bar col-span-full row-start-2 flex min-w-0 overflow-hidden bg-muted [anchor-name:--docs-bar]',
+          sections.length === 0 && 'lg:hidden',
+        )}
+      >
+        {sections.length > 0 && <SectionNav client:parsed sections={sections} className="min-w-0 flex-1" />}
+        <button
+          type="button"
+          popovertarget="docs-menu"
+          class="ml-auto flex shrink-0 cursor-pointer items-center gap-1 rounded-r-[inherit] border-l border-border py-2 pr-3 pl-2.5 text-[13px]/4 font-medium text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset sm:pr-4 sm:pl-3 sm:text-sm lg:hidden"
+        >
+          Menu
+          <ChevronDown aria-hidden="true" className="size-4 transition-transform group-has-[:popover-open]/bar:rotate-180 motion-reduce:transition-none" />
+        </button>
+        <nav
+          id="docs-menu"
+          popover
+          aria-label="Documentation"
+          data-slot="docs-nav"
+          class="inset-auto top-[anchor(bottom)] right-[anchor(right)] m-0 mt-2 max-h-[70dvh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover px-5 pt-5 text-sm/5 text-popover-foreground shadow-md [position-anchor:--docs-bar] lg:hidden"
+        >
+          <DocsNav nav={nav} />
+        </nav>
+      </div>
       <OpenNotebook slot="cta" href="/" />
     </SiteHeader>
     <Notebook.Body className="lg:flex-row">
-      <details data-slot="docs-nav" class="border-b border-border lg:hidden">
-        <summary class="cursor-pointer px-4 py-3 text-sm font-medium sm:px-6">Menu</summary>
-        <nav aria-label={title} class="max-h-[50vh] overflow-y-auto px-4 pb-4 text-sm/5 sm:px-6"><DocsNav nav={nav} /></nav>
-      </details>
       <nav
         aria-label={title}
         data-slot="docs-sidebar"
@@ -54,5 +77,12 @@ const pageTitle = `${title} | ${packageName}`;
       </Notebook.Canvas>
     </Notebook.Body>
   </Notebook.Root>
+  <script>
+    // Links to a heading on this page do not navigate away, so they must close the menu themselves.
+    const menu = document.getElementById('docs-menu');
+    menu?.addEventListener('click', (event) => {
+      if ((event.target as Element).closest('a')) menu.hidePopover();
+    });
+  </script>
 </body>
 </html>

@@ -1,12 +1,8 @@
 ---
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
-import { pillNavLink } from '@stopdividingbyfour/ui/lib/styles';
-import { cn } from '@stopdividingbyfour/ui/lib/utils';
-import { ArrowUpRight, BookOpen, List, Star } from 'lucide-react';
+import { BookOpen, Star } from 'lucide-react';
 import { siGithub } from 'simple-icons';
 import Logo from '../assets/logo.svg';
-import HeaderMenu from './HeaderMenu.astro';
-import HeaderMenus from './HeaderMenus.astro';
 import ThemeToggle from './ThemeToggle.astro';
 
 interface Props {
@@ -21,13 +17,7 @@ const { title, home, isHome = false, logoHref = home } = Astro.props;
 const { packageName, repository } = __NOTEBOOK_PROJECT__;
 const githubUrl = `https://github.com/${repository}`;
 const path = Astro.url.pathname;
-const links = [
-  { name: 'Docs', href: '/docs' },
-  { name: 'GitHub', href: githubUrl, icon: siGithub, external: true },
-];
-const isCurrent = (href: string) => (href === path ? 'page' : path.startsWith(`${href}/`) ? 'location' : undefined);
-// Astro registers a conditional slot even when its contents render empty.
-const sections = await Astro.slots.render('sections');
+const docsCurrent = path === '/docs' ? 'page' : path.startsWith('/docs/') ? 'location' : undefined;
 ---
 <Notebook.Header>
   <a href={logoHref} aria-label={title} data-slot="notebook-logo" class="px-0.5">
@@ -39,57 +29,24 @@ const sections = await Astro.slots.render('sections');
       <a
         href={githubUrl}
         aria-label={`Star ${packageName} on GitHub`}
-        class="-m-1 flex rounded-full p-1 transition hover:bg-warning/10 motion-safe:hover:scale-110"
+        title="Star on GitHub"
+        class="group -m-1 flex shrink-0 items-center gap-1 rounded-full p-1 text-muted-foreground transition-colors hover:bg-warning/10 hover:text-foreground sm:gap-1.5 sm:px-1.5"
       >
-        <Star aria-hidden="true" className="size-4.5 fill-current text-warning" />
+        <Star aria-hidden="true" className="size-4.5 fill-current text-warning transition-transform motion-safe:group-hover:scale-110" />
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current max-[360px]:hidden"><path d={siGithub.path} /></svg>
       </a>
     </Notebook.Title>
-    <HeaderMenus class="[--toc:4.5rem] [--sdk:3.25rem]">
-      {sections && (
-        <HeaderMenu
-          id="header-sections"
-          label={isHome ? 'Show notebook TOC' : 'Show page sections'}
-          defaultOpen
-          class="max-sm:basis-(--toc) [--menu-width:calc(100cqw-var(--sdk)-0.5rem)]"
-        >
-          <Fragment slot="trigger"><List aria-hidden="true" className="size-4" /> TOC</Fragment>
-          <div class="mobile-toc contents max-sm:block max-sm:@container max-sm:px-1" set:html={sections} />
-        </HeaderMenu>
-      )}
-      <HeaderMenu
-        id="header-sdk"
-        label="Show documentation and source links"
-        defaultOpen={!sections}
-        class="max-sm:basis-(--sdk) max-sm:justify-end sm:hidden [--menu-width:calc(100cqw-var(--toc)-0.5rem)]"
-      >
-        <Fragment slot="trigger">Docs</Fragment>
-        <Notebook.Menu aria-label="Documentation and source">
-          {links.map(({ name, href, external }) => (
-            <a href={href} aria-current={isCurrent(href)} class={cn(pillNavLink, 'grow gap-0.5 px-1')}>
-              {name}
-              {external && <ArrowUpRight aria-hidden="true" className="size-3 opacity-60 max-[360px]:hidden" />}
-            </a>
-          ))}
-        </Notebook.Menu>
-      </HeaderMenu>
-    </HeaderMenus>
+    <slot name="sections" />
   </Notebook.Heading>
-  <Notebook.Actions className="gap-2 sm:gap-2.5 md:gap-4">
-    <nav aria-label="Documentation and source" class="hidden items-center gap-0.5 sm:flex lg:gap-4">
-      {links.map(({ name, href, icon, external }) => (
-        <a
-          href={href}
-          aria-current={isCurrent(href)}
-          class="flex size-7 items-center justify-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground aria-[current]:text-primary sm:size-8 lg:h-10 lg:w-auto"
-        >
-          {icon
-            ? <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current"><path d={icon.path} /></svg>
-            : <BookOpen aria-hidden="true" className="size-4" />}
-          <span class="max-lg:sr-only">{name}</span>
-          {external && <ArrowUpRight aria-hidden="true" className="-ml-1 size-3 opacity-60 max-lg:hidden" />}
-        </a>
-      ))}
-    </nav>
+  <Notebook.Actions className="gap-1.5 sm:gap-2.5 md:gap-4">
+    <a
+      href="/docs"
+      aria-current={docsCurrent}
+      class="flex h-8 items-center gap-1.5 rounded-md text-[13px] text-muted-foreground hover:text-foreground aria-[current]:text-primary sm:px-1 sm:text-sm lg:h-10"
+    >
+      <BookOpen aria-hidden="true" className="size-4 max-sm:hidden" />
+      Docs
+    </a>
     <ThemeToggle />
     <div data-slot="notebook-cta" class="inline-flex w-26 shrink-0 max-[480px]:w-7 sm:w-30">
       <slot name="cta" />

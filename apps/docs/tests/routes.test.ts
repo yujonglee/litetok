@@ -66,8 +66,7 @@ describe('docs Worker routes', () => {
 
   it('serves the notebook homepage with browser no-store and edge cache headers', async () => {
     const html = await (await get('/', notebook)).text();
-    expect(html).toContain('aria-controls="header-sections" aria-expanded="true"');
-    expect(html).toContain('aria-controls="header-sdk" aria-expanded="false"');
+    expect(html).toContain('aria-label="Notebook sections"');
     expect(html).toContain('data-slot="notebook-canvas"');
     expect(html).toContain('data-slot="try-estimator"');
     const comparison = estimatorHtml(html).replace(/<[^>]*>/g, '');
@@ -269,7 +268,7 @@ describe('docs Worker routes', () => {
       {
         has: [
           'name="twitter:card" content="summary_large_image"',
-          'aria-controls="header-sections" aria-expanded="true"',
+          'aria-label="On this page"',
           'href="#TextTokenizer.count_estimate"',
         ],
         lacks: /href="\/docs\/typescript\/?#/,
@@ -279,7 +278,7 @@ describe('docs Worker routes', () => {
       '/docs/typescript',
       {
         has: [
-          'aria-controls="header-sections" aria-expanded="true"',
+          'aria-label="On this page"',
           'href="#TextTokenizer.countEstimate"',
           'twoslash-popup-container',
         ],
