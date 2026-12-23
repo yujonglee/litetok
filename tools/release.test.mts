@@ -30,6 +30,7 @@ import {
   type Crate,
 } from './lib/catalog.mts'
 import { manifests, nodeManifest } from './lib/manifests.mts'
+import { bootstrapTarballs } from '../.github/scripts/bootstrap-npm.mts'
 import { crateIndexUrl, unpublished } from '../.github/scripts/crates.mts'
 import { plan } from '../.github/scripts/plan.mts'
 import { preflight } from '../.github/scripts/preflight.mts'
@@ -253,6 +254,10 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
   assert.deepEqual(await pendingTarballs(dir, version, complete), [])
   const firstNative = nativeNames[0]
   assert(firstNative)
+  const newPlatform = await bootstrapTarballs(dir, version, async (url) => {
+    return new Response(null, { status: url === npmRegistry + firstNative ? 404 : 200 })
+  })
+  assert.deepEqual(newPlatform, [{ name: firstNative, file: archive(firstNative) }])
   const partial: typeof fetch = (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     return url.includes(firstNative) ? complete(input, init) : missing(input, init)

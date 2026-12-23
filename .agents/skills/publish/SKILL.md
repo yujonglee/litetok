@@ -17,7 +17,7 @@ description: Prepare and verify a stopdividingbyfour release PR, rebuild artifac
 - **Bootstrap new package names after approval and merge**
   - Confirm the approved commit on `main` matches the reviewed source. Before tagging `v<version>`, bootstrap any new npm or crates.io names. The tag preflight checks every name before any registry upload.
   - For the first PyPI release, confirm the pending publisher and run `gh workflow run publish.yaml --ref main -f pypi_only_version=<version>` only with approval to publish Python.
-  - For npm, run `npm login` and `npm whoami` locally. Staging creates public placeholders. After staging approval, run `mise exec -- node .github/scripts/bootstrap-npm.mts <tarball-directory> <version>` and review the native packages before approving `stopdividingbyfour`.
+  - For npm, run `npm login` and `npm whoami` locally. Staging creates public placeholders. After staging approval, run `mise exec -- node .github/scripts/bootstrap-npm.mts <tarball-directory> <version>`. This stages only new names. Review native packages before approving `stopdividingbyfour` when both are new.
   - For Rust, repeat the dry run at the merged commit. After upload approval, use a short-lived local credential and run `mise exec -- pnpm nx run @stopdividingbyfour/workspace:publish-crates --output-style=static`. Revoke the bootstrap credential afterward.
   - With approval, configure each new crate and npm package to trust `yujonglee/stopdividingbyfour`, workflow `publish.yaml`, environment `release`. Enable direct npm publishing only when the next automated release is ready. Each new npm configuration needs a successful publish within two days.
 - **Publish later versions**
