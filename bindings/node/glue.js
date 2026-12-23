@@ -15,7 +15,7 @@ const FastBuffer =
     : null
 
 export function string(value) {
-  if (typeof value !== 'string') throw new TypeError('expected a string or a Uint8Array')
+  if (typeof value !== 'string') throw invalid('expected a string')
   return value
 }
 
@@ -217,11 +217,13 @@ class Arena {
     if (text instanceof Uint8Array) {
       const n = text.length
       if (n === 0) return 0
+      // A Wasm32 Rust slice cannot exceed i32::MAX bytes.
+      if (n > 0x7fffffff) this.checked(this.status('TooLong'))
       if (n > this.#textView.length) this.reserve(n)
       this.#textView.set(text)
       return n
     }
-    throw new TypeError('expected a string or a Uint8Array')
+    throw invalid('expected a string or a Uint8Array')
   }
 
   countEstimate(tokenizerIndex, text) {
@@ -235,7 +237,7 @@ class Arena {
   }
 
   imageDimensions(bytes) {
-    if (!(bytes instanceof Uint8Array)) throw new TypeError('expected a Uint8Array')
+    if (!(bytes instanceof Uint8Array)) throw invalid('expected a Uint8Array')
     this.#ensureSlot()
     let next = 0
     let code
@@ -296,9 +298,9 @@ export function create(instance) {
   const textUncompiled = arena.status('TextUncompiled')
 
   function detailCode(detail) {
-    const code = detailIndex.get(detail ?? 'auto')
+    const code = detailIndex.get(string(detail ?? 'auto'))
     if (code === undefined) {
-      throw invalid(`invalid image detail ${debug(String(detail))}; expected "auto", "low", or "high"`)
+      throw invalid(`invalid image detail ${debug(detail)}; expected "auto", "low", or "high"`)
     }
     return code
   }
@@ -415,8 +417,9 @@ export function create(instance) {
     }
 
     countBytes(bytes, detail) {
-      const dims = arena.imageDimensions(bytes)
-      return this.count(dims.width, dims.height, detail)
+      const code = detailCode(detail)
+      const { width, height } = arena.imageDimensions(bytes)
+      return arena.checked(wasm.count_image(this.#index, width, height, code))
     }
   }
 
