@@ -194,7 +194,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
         </Tooltip>
       </TooltipProvider>
 
-      <Modal.Content data-slot="notebook-share-modal" finalFocus={resolveFinalFocus}>
+      <Modal.Content finalFocus={resolveFinalFocus}>
         <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-5 max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <Modal.Header className="min-w-0 gap-1 p-0 text-left!">

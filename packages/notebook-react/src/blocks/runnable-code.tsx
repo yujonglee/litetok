@@ -1,11 +1,10 @@
 import type { HighlightedHtml, Kernel, Lang, Output } from '@stopdividingbyfour/notebook-core';
 import { Button } from '@stopdividingbyfour/ui/components/button';
-import { MotionProvider, snappySpring } from '@stopdividingbyfour/ui/lib/motion';
+import { MotionProvider, snappySpring, useHydrated } from '@stopdividingbyfour/ui/lib/motion';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { Play } from 'lucide-react';
 import * as m from 'motion/react-m';
 import { useRef, useState, useTransition, type ComponentProps } from 'react';
-import { useIsClient } from 'usehooks-ts';
 import { CodeEditor } from '../components/code-editor.tsx';
 import { freshOutputs, Outputs, reconcileOutputs } from '../components/outputs.tsx';
 import type { AnyDisplayRegistry } from '../components/registry.tsx';
@@ -23,7 +22,7 @@ export type RunnableProps = {
 // Starts from the code and its build-time output. The kernel downloads on the first run, or
 // earlier through `warm` when the reader reaches for the run control.
 export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'code' | 'output' | 'loadKernel'>) {
-  const ready = useIsClient();
+  const ready = useHydrated();
   const [source, setSource] = useState(code);
   const [{ outputs, revision, epoch }, setResult] = useState(() => ({
     outputs: freshOutputs(output, 0),
@@ -90,13 +89,7 @@ export function RunnableCode({
 
   return (
     <MotionProvider>
-      <div
-        data-slot="runnable-code"
-        data-editable="true"
-        data-cell-edit={source !== code ? source : undefined}
-        className={cn('min-w-0', className)}
-        {...props}
-      >
+      <div data-slot="runnable-code" data-editable="true" className={cn('min-w-0', className)} {...props}>
         <div className="relative flex flex-col gap-3 bg-muted/50 py-2.5 pr-3 pl-4 transition-[background-color,box-shadow] before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary/45 before:transition-colors hover:before:bg-primary/80 focus-within:bg-muted focus-within:ring-2 focus-within:ring-ring/35 focus-within:ring-inset focus-within:before:bg-primary sm:flex-row sm:items-start sm:py-3 sm:pr-4 sm:pl-5">
           <CodeEditor
             value={source}

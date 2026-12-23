@@ -10,14 +10,6 @@
   @apply bg-black/35 backdrop-filter-none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  [data-slot="dialog-overlay"], [data-slot="drawer-overlay"], [data-slot="drawer-content"],
-  [data-slot="notebook-share-modal"], [data-slot="notebook-shortcuts-modal"], [data-slot="select-content"] {
-    animation: none;
-    transition: none;
-  }
-}
-
 /* Only animate color feedback on the controls being interacted with. */
 [data-slot="notebook-canvas"] {
   :is(.transition-colors, [data-slot="cell-body"]):not(:hover, :focus-within),

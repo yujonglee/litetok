@@ -93,12 +93,10 @@ function useContentsClicks(
     const contents = contentsRef.current;
     if (!contents) return;
     const onClick = (event: MouseEvent) => {
-      if (!ScrollNav.isPlainClick(event)) return;
-      const link = (event.target as Element).closest('a');
+      if (!(event.target instanceof Element)) return;
+      const link = event.target.closest('a');
       const section = link?.closest<HTMLElement>('[data-toc-group]')?.dataset.tocGroup;
-      if (!link?.hash || !section) return;
-      event.preventDefault();
-      if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+      if (!link?.hash || !section || !ScrollNav.followHash(event, link.hash)) return;
       scrollTo(decodeURIComponent(link.hash.slice(1)), section);
     };
     contents.addEventListener('click', onClick);
@@ -193,7 +191,7 @@ export function SectionMenu({ sections, className, ref, ...props }: SectionMenuP
           )}
         />
         <div data-slot="notebook-menu-row" className="md:absolute md:inset-x-0 md:top-0 md:h-12 md:pt-2">
-          <ScrollNav.Root
+          <ScrollNav.ControlledRoot
             ref={mergeRefs(navRef, ref)}
             data-slot="notebook-menu"
             aria-label="Notebook sections"
@@ -221,7 +219,7 @@ export function SectionMenu({ sections, className, ref, ...props }: SectionMenuP
                 </ScrollNav.Link>
               </Slot>
             ))}
-          </ScrollNav.Root>
+          </ScrollNav.ControlledRoot>
         </div>
       </m.div>
     </MotionProvider>

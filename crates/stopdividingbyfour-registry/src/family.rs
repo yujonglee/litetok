@@ -3,6 +3,23 @@ use core::fmt;
 
 use crate::{Error, Result};
 
+/// Named vocabularies available in the SDK with all exact encoders enabled.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum BuiltInEncoding {
+    Cl100kBase,
+    O200kBase,
+}
+
+impl BuiltInEncoding {
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "cl100k_base" => Some(Self::Cl100kBase),
+            "o200k_base" => Some(Self::O200kBase),
+            _ => None,
+        }
+    }
+}
+
 /// Segmentation algorithm used by a tokenizer, independent of its file format.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[cfg_attr(

@@ -17,12 +17,14 @@ import {
   Link,
   Pencil,
   RotateCcw,
+  type LucideIcon,
 } from 'lucide-react';
 import { AnimatePresence, type HTMLMotionProps } from 'motion/react';
 import * as m from 'motion/react-m';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import { useCopyToClipboard, useTimeout } from 'usehooks-ts';
 import { MotionProvider, quickFade } from '@stopdividingbyfour/ui/lib/motion';
+import { focusCell, notebookCells } from './cell-dom';
 
 export type CellToolbarProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
   copyText?: string;
@@ -38,6 +40,25 @@ const action = cn(
   buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
   'cursor-pointer rounded text-muted-foreground hover:bg-muted hover:text-foreground dark:hover:bg-muted data-popup-open:bg-muted data-popup-open:text-foreground [&_svg:not([class*="size-"])]:size-4',
 );
+
+type ToolbarButtonProps = ComponentProps<'button'> & {
+  label: string;
+  tooltip?: string;
+  icon: LucideIcon;
+};
+
+function ToolbarButton({ label, tooltip = label, icon: Icon, className, ...buttonProps }: ToolbarButtonProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<button type="button" aria-label={label} className={cn(action, className)} {...buttonProps} />}
+      >
+        <Icon aria-hidden="true" />
+      </TooltipTrigger>
+      <TooltipContent>{tooltip}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 const badgeMotion = {
   initial: { opacity: 0, scale: 0.9 },
@@ -77,11 +98,9 @@ export function Toolbar({
   const focusAdjacentCell = (offset: -1 | 1) => {
     const current = cell();
     if (!current) return;
-    const root = current.closest('[data-slot="notebook"]') ?? document;
-    const cells = Array.from(root.querySelectorAll<HTMLElement>('[data-slot="cell"]'));
+    const cells = notebookCells(current);
     const target = cells[cells.indexOf(current) + offset];
-    target?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    target?.focus({ preventScroll: true });
+    if (target) focusCell(target);
   };
 
   const handleReset = () => {
@@ -126,94 +145,35 @@ export function Toolbar({
               )
             )}
           </AnimatePresence>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label="Previous cell"
-                  className={action}
-                  onClick={() => focusAdjacentCell(-1)}
-                />
-              }
-            >
-              <ArrowUp aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent>Previous cell</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button type="button" aria-label="Next cell" className={action} onClick={() => focusAdjacentCell(1)} />
-              }
-            >
-              <ArrowDown aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent>Next cell</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger
-              render={<button type="button" aria-label="Copy link to cell" className={action} onClick={copyLink} />}
-            >
-              <Link aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent>Copy link to cell</TooltipContent>
-          </Tooltip>
+          <ToolbarButton label="Previous cell" icon={ArrowUp} onClick={() => focusAdjacentCell(-1)} />
+          <ToolbarButton label="Next cell" icon={ArrowDown} onClick={() => focusAdjacentCell(1)} />
+          <ToolbarButton label="Copy link to cell" icon={Link} onClick={copyLink} />
           {onToggleCode && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label={codeCollapsed ? 'Show code' : 'Hide code'}
-                    aria-expanded={!codeCollapsed}
-                    className={action}
-                    onClick={onToggleCode}
-                  />
-                }
-              >
-                {codeCollapsed ? <ChevronsUpDown aria-hidden="true" /> : <ChevronsDownUp aria-hidden="true" />}
-              </TooltipTrigger>
-              <TooltipContent>{codeCollapsed ? 'Show code' : 'Hide code'}</TooltipContent>
-            </Tooltip>
+            <ToolbarButton
+              label={codeCollapsed ? 'Show code' : 'Hide code'}
+              icon={codeCollapsed ? ChevronsUpDown : ChevronsDownUp}
+              aria-expanded={!codeCollapsed}
+              onClick={onToggleCode}
+            />
           )}
           {onEdit && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label="Edit cell"
-                    data-state={editing ? 'active' : 'inactive'}
-                    className={cn(
-                      action,
-                      'data-[state=active]:bg-primary/15 data-[state=active]:text-primary data-[state=active]:hover:bg-primary/20 data-[state=active]:hover:text-primary dark:data-[state=active]:hover:bg-primary/20',
-                    )}
-                    onClick={onEdit}
-                  />
-                }
-              >
-                <Pencil aria-hidden="true" />
-              </TooltipTrigger>
-              <TooltipContent>{editing ? 'Editing cell' : 'Edit cell'}</TooltipContent>
-            </Tooltip>
+            <ToolbarButton
+              label="Edit cell"
+              tooltip={editing ? 'Editing cell' : undefined}
+              icon={Pencil}
+              data-state={editing ? 'active' : 'inactive'}
+              className="data-[state=active]:bg-primary/15 data-[state=active]:text-primary data-[state=active]:hover:bg-primary/20 data-[state=active]:hover:text-primary dark:data-[state=active]:hover:bg-primary/20"
+              onClick={onEdit}
+            />
           )}
           {onReset && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label="Reset cell"
-                    className={cn(action, modified && 'text-primary hover:text-primary')}
-                    onClick={handleReset}
-                  />
-                }
-              >
-                <RotateCcw aria-hidden="true" />
-              </TooltipTrigger>
-              <TooltipContent>{modified ? 'Reset modified cell' : 'Reset cell'}</TooltipContent>
-            </Tooltip>
+            <ToolbarButton
+              label="Reset cell"
+              tooltip={modified ? 'Reset modified cell' : undefined}
+              icon={RotateCcw}
+              className={modified ? 'text-primary hover:text-primary' : undefined}
+              onClick={handleReset}
+            />
           )}
           <DropdownMenu>
             <Tooltip>

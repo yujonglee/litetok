@@ -73,6 +73,7 @@ async fn estimates_and_all_tiktoken_encodings_work_without_downloading(server: (
         ("gpt-4o-2024-08-06", "o200k_base", "o200k_base"),
         ("gpt-oss-custom", "o200k_base", "o200k_harmony"),
         ("text-davinci-003", "p50k_base", "p50k_base"),
+        ("davinci", "r50k_base", "r50k_base"),
         ("gpt-2", "r50k_base", "gpt2"),
     ] {
         let (status, body) =

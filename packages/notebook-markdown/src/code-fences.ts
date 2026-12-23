@@ -13,19 +13,16 @@ export const codeFences = defineMdastPlugin({
     if (!node.lang || !supported.has(node.lang)) {
       throw new Error(`code fences need one of the languages ${langs.join(', ')}, got ${node.lang ?? 'none'}`);
     }
-    const words = node.meta?.split(/\s+/) ?? [];
-    const id = words.find((word) => word.startsWith('id='))?.slice('id='.length);
-    const collapsedWord = words.find((word) => word === 'collapsed' || word.startsWith('collapsed='));
-    if (
-      collapsedWord &&
-      collapsedWord !== 'collapsed' &&
-      collapsedWord !== 'collapsed=true' &&
-      collapsedWord !== 'collapsed=false'
-    ) {
+    const words = node.meta?.split(/\s+/).filter(Boolean) ?? [];
+    for (const word of words) {
+      if (word === 'cell' || word === 'run' || /^id=.+$/.test(word)) continue;
+      if (word === 'collapsed' || word === 'collapsed=true' || word === 'collapsed=false') continue;
       throw new Error(
-        `code fence collapsed option must be collapsed, collapsed=true, or collapsed=false, got ${collapsedWord}`,
+        `unexpected code fence option "${word}", expected run, cell, id=<name>, or collapsed[=true|false]`,
       );
     }
+    const id = words.find((word) => word.startsWith('id='))?.slice('id='.length);
+    const collapsedWord = words.find((word) => word === 'collapsed' || word.startsWith('collapsed='));
     const collapsed = collapsedWord === 'collapsed' || collapsedWord === 'collapsed=true';
     ctx.replaceNode(node, {
       type: 'mdxJsxFlowElement',

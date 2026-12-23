@@ -269,7 +269,13 @@ class Arena {
       const len = this.writeText(text)
       this.checked(this.#wasm.joint_add(this.#textPtr, len))
     }
-    for (const { kind, name, inputs = Number(name !== undefined) } of items) {
+    // Consecutive Responses calls form one turn only for whole-request estimators.
+    let inCalls = false
+    for (const { kind, name, responseCall, inputs = Number(name !== undefined) } of items) {
+      if (kind === 'message') {
+        if (inCalls && responseCall) continue
+        inCalls = responseCall
+      }
       const code = FRAMED.indexOf(kind)
       if (code >= 0) this.#wasm.joint_item(code, inputs)
     }

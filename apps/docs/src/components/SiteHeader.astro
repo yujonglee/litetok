@@ -1,5 +1,7 @@
 ---
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
+import { pillNavLink } from '@stopdividingbyfour/ui/lib/styles';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { ArrowUpRight, BookOpen, List, Star } from 'lucide-react';
 import { siGithub, siRust } from 'simple-icons';
 import Logo from '../assets/logo.svg';
@@ -67,9 +69,9 @@ const sections = await Astro.slots.render('sections');
         class="max-sm:basis-(--sdk) max-sm:justify-end sm:hidden [--menu-width:calc(100cqw-var(--toc)-0.5rem)]"
       >
         <Fragment slot="trigger">Docs</Fragment>
-        <Notebook.Menu aria-label="Documentation and source" className="justify-around [&_a]:px-1">
+        <Notebook.Menu aria-label="Documentation and source" className="justify-around">
           {links.map(({ name, href, external }) => (
-            <a href={href} aria-current={isCurrent(href)} class="inline-flex items-center gap-0.5 aria-[current=page]:text-primary">
+            <a href={href} aria-current={isCurrent(href)} class={cn(pillNavLink, 'gap-0.5 px-1 py-1')}>
               {name}
               {external && <ArrowUpRight aria-hidden="true" className="size-3 opacity-60 max-[360px]:hidden" />}
             </a>
