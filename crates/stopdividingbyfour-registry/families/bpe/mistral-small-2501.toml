@@ -1,3 +1,2 @@
 evidence = "measured"
 label_source = "mistralai/Mistral-Small-24B-Instruct-2501"
-text_counts_sha256 = "78a061fa912b4dcf72af60fe4d1645b628a7bf163df19b99e843b40c00eb7fa4"

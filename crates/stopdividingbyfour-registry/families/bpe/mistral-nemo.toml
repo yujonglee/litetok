@@ -1,6 +1,4 @@
 evidence = "measured"
-label_source = "mistralai/Ministral-3-14B-Instruct-2512"
-text_counts_sha256 = "65d439c8848d918efb7b54bd9c1009d479fcc16a6424896ae35ed49872cf99e0"
 note = "Native Tekken pins and Hugging Face exports share the fit after full-corpus raw count verification."
 reference = "https://docs.mistral.ai/resources/cookbooks/concept-deep-dive-tokenization-templates"
 

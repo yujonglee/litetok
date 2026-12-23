@@ -1,6 +1,4 @@
 evidence = "measured"
-label_source = "mistralai/Mistral-Large-4-1T-A52B"
-text_counts_sha256 = "0b15bd344324081d273162b5d2e4a1fa7c339588c7f19a16b3300066f2868dbe"
 
 [estimator]
 id = "mistral-large-4"
