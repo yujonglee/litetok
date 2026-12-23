@@ -3,19 +3,20 @@ import { type CodeFenceProps, prepareCodeFence } from '@stopdividingbyfour/noteb
 import { codeFences } from '@stopdividingbyfour/notebook-markdown/code-fences';
 import { parseFrontmatter } from 'astro/markdown';
 import { defineMdastPlugin } from 'satteri';
-import { createServer, isRunnableDevEnvironment, type Plugin } from 'vite';
+import { createServer, isRunnableDevEnvironment, normalizePath, type Plugin } from 'vite';
 import { notebookSections } from '../markdown/notebook-sections.ts';
 import { notebookPage, readNotebook } from '../notebook-source.ts';
 
 // The kernel needs dynamic JavaScript execution. Run it in Node during compilation
 // and bundle only the initial results and highlighted source into the Worker.
 export function notebookFences(): Plugin {
+  const notebookId = normalizePath(notebookPage);
   return {
     name: 'notebook-fences',
     enforce: 'pre',
     async load(id) {
       const [page, query] = id.split('?');
-      if (page !== notebookPage || (query && !['fences', 'sections', 'source'].includes(query))) return;
+      if (page !== notebookId || (query && !['fences', 'sections', 'source'].includes(query))) return;
       const source = readNotebook((file) => this.addWatchFile(file));
       if (!query) return source;
       if (query === 'source') return `export default ${JSON.stringify(source)}`;
