@@ -1,0 +1,11 @@
+reference = "https://docs.cohere.com/docs/embeddings"
+note = "Measured /v2/embed image_tokens for embed-v5.0-fast. Round to 32px patches, resize outside the patch budget, then add 4 boundary tokens."
+models = ["embed-v5.0-fast"]
+
+[formula]
+type = "smart_resize"
+patch_size = 32
+min_patches = 4
+max_patches = 2401
+small_side = "cohere"
+boundary_tokens = 4

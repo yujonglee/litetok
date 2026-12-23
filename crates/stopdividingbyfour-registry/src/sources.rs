@@ -39,6 +39,9 @@ impl crate::LabelSource {
             {
                 Some(TokenizerFile::SentencePiece { sha256 })
             }
+            Self::TokenizerJson { url, sha256 } => {
+                Some(TokenizerFile::HuggingFace { repo: url, sha256 })
+            }
             Self::Tekken { sha256, .. } => Some(TokenizerFile::Tekken { sha256 }),
             Self::SentencePiece { sha256, .. } => Some(TokenizerFile::SentencePiece { sha256 }),
             _ => None,

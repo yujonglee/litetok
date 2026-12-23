@@ -14,6 +14,7 @@ pub struct UpstreamConfig {
 pub struct Upstreams {
     pub openai: Option<UpstreamConfig>,
     pub mistral: Option<UpstreamConfig>,
+    pub cohere: Option<UpstreamConfig>,
     pub grok: Option<UpstreamConfig>,
     pub anthropic: Option<UpstreamConfig>,
     pub gemini: Option<UpstreamConfig>,
@@ -48,6 +49,9 @@ struct EnvConfig {
     mistral_api_key: Option<String>,
     #[serde(default = "default_mistral_base_url")]
     mistral_base_url: String,
+    cohere_api_key: Option<String>,
+    #[serde(default = "default_cohere_base_url")]
+    cohere_base_url: String,
     grok_api_key: Option<String>,
     #[serde(default = "default_grok_base_url")]
     grok_base_url: String,
@@ -87,6 +91,10 @@ fn default_openai_base_url() -> String {
 
 fn default_mistral_base_url() -> String {
     "https://api.mistral.ai".into()
+}
+
+fn default_cohere_base_url() -> String {
+    "https://api.cohere.com".into()
 }
 
 fn default_grok_base_url() -> String {
@@ -130,6 +138,7 @@ impl Config {
             upstreams: Upstreams {
                 openai: upstream(env.openai_api_key, env.openai_base_url),
                 mistral: upstream(env.mistral_api_key, env.mistral_base_url),
+                cohere: upstream(env.cohere_api_key, env.cohere_base_url),
                 grok: upstream(env.grok_api_key, env.grok_base_url),
                 anthropic,
                 gemini: upstream(env.gemini_api_key, env.gemini_base_url),

@@ -2503,6 +2503,7 @@ name = "stopdividingbyfour-core"
 version = "0.0.1"
 dependencies = [
  "fearless_simd",
+ "libm",
  "rstest",
  "stopdividingbyfour-registry",
  "strum",

@@ -53,8 +53,8 @@ mod model {
 
 pub use catalog::BundledCatalog;
 pub use countable::{
-    ContentPart, Countable, Flattened, FramedItems, Item, Message, Messages, Request, RequestFrame,
-    TokenCounter, ToolChoice,
+    CoherePrompt, ContentPart, Countable, Flattened, FramedItems, Item, Message, Messages, Request,
+    RequestFrame, TokenCounter, ToolChoice,
 };
 #[cfg(feature = "estimate")]
 pub use custom::{CustomModel, CustomModelError};

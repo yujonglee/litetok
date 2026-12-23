@@ -35,11 +35,18 @@ pub(super) fn routes(upstreams: &Upstreams) -> Router<Arc<App>> {
             );
         }
     }
-    if let Some(upstream) = &upstreams.grok {
-        routes = routes.route(
-            "/v1/passthrough/tokenize-text",
-            post(grok_handler).layer(Extension(Arc::new(upstream.clone()))),
-        );
+    for (operation, upstream) in [
+        ("tokenize-text", &upstreams.grok),
+        ("tokenize", &upstreams.cohere),
+    ] {
+        if let Some(upstream) = upstream {
+            routes = routes.route(
+                &format!("/v1/passthrough/{operation}"),
+                post(tokenize_handler)
+                    .route_layer(Extension(format!("/v1/{operation}")))
+                    .layer(Extension(Arc::new(upstream.clone()))),
+            );
+        }
     }
     if let Some(upstream) = &upstreams.anthropic {
         routes = routes.route(
@@ -72,12 +79,13 @@ async fn responses_handler(
     passthrough_response(reply, ErrorFormat::OpenAi).await
 }
 
-async fn grok_handler(
+async fn tokenize_handler(
+    Extension(path): Extension<String>,
     Extension(upstream): Extension<Arc<UpstreamConfig>>,
     RequestPermit(permit, _): RequestPermit<NativeFormat>,
     TimedBytes(body, _): TimedBytes<NativeFormat>,
 ) -> Result<Response, FormattedError> {
-    let reply = upstream::grok(&upstream, body, Arc::new(permit)).await;
+    let reply = upstream::tokenize(&path, &upstream, body, Arc::new(permit)).await;
     passthrough_response(reply, ErrorFormat::Native).await
 }
 

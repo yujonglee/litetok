@@ -1,0 +1,27 @@
+evidence = "measured"
+
+[estimator]
+id = "cohere-command-a"
+scope = "raw_text"
+train_on = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-03-2025.json"
+reuse = "matching_raw_counts"
+
+[[source]]
+kind = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-03-2025.json"
+sha256 = "681e94c219eb9767cc15a86f2e88dc8e3423135c4fad464e0f624c94cee065da"
+models = [
+    "command-a-03-2025",
+    "command-a-reasoning-08-2025",
+    "command-a-translate-08-2025",
+    "command-r7b-12-2024",
+    "command-r7b-arabic-02-2025",
+]
+
+[[raw_frame]]
+models = ["command-a-03-2025", "command-a-translate-08-2025", "command-r7b-12-2024", "command-r7b-arabic-02-2025"]
+frame = { cohere = { first_user = 495, system_user = 529, next_user = 3, assistant = 5, tool_user = 1386, next_tool = 11, strict_user = 502, thinking_disabled_user = 495, document_user = 1644, next_document = 9, json_user = 559 } }
+
+[[raw_frame]]
+models = ["command-a-reasoning-08-2025"]
+frame = { cohere = { first_user = 1386, system_user = 1420, next_user = 3, assistant = 16, tool_user = 1396, next_tool = 11, strict_user = 1393, thinking_disabled_user = 495, document_user = 1654, next_document = 9, json_user = 1450 } }

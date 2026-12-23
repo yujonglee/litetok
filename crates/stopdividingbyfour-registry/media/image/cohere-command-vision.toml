@@ -1,0 +1,9 @@
+reference = "https://docs.cohere.com/docs/image-inputs"
+note = "Measured /v2/chat usage.tokens.image_tokens. Low detail uses one view. Each view uses 257 tokens plus two boundary tokens per image."
+models = ["command-a-plus-05-2026", "command-a-vision-07-2025"]
+
+[formula]
+type = "cohere_vision"
+tile_size = 512
+max_tiles = 12
+aspect_grid = false

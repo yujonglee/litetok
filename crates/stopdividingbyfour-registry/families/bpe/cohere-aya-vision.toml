@@ -1,0 +1,20 @@
+evidence = "measured"
+label_source = "https://storage.googleapis.com/cohere-public/tokenizers/c4ai-aya-vision-32b.json"
+
+[estimator]
+id = "cohere-command-a"
+scope = "raw_text"
+train_on = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-03-2025.json"
+reuse = "matching_raw_counts"
+
+[[source]]
+kind = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/c4ai-aya-vision-32b.json"
+sha256 = "90e3d2e4d903f3c2b9485c54bc3501c62a011f7289226f7ecdbdeb2d99e3c7dd"
+models = [
+    "c4ai-aya-vision-32b",
+]
+
+[[raw_frame]]
+models = ["c4ai-aya-vision-32b"]
+frame = { cohere = { first_user = 69, system_user = 9, next_user = 3, assistant = 3, per_image = 2, first_image_extra = 1, thinking_disabled_user = 69 } }

@@ -8,9 +8,9 @@ use base64::{
 use macro_rules_attribute::apply;
 use serde_json::Value;
 use stopdividingbyfour_runtime::{
-    binding::messages, image_dimensions, AudioFormat, AudioInput, ContentPart, Framing,
-    ImageDetail, ImageInput, Item, Model, Request, RequestEstimate, RequestFrame, TextTokenizer,
-    ToolChoice,
+    binding::messages, image_dimensions, AudioFormat, AudioInput, CoherePrompt, ContentPart,
+    Framing, ImageDetail, ImageInput, Item, Model, Request, RequestEstimate, RequestFrame,
+    TextTokenizer, ToolChoice,
 };
 
 use crate::{json, Error, Result};
@@ -38,6 +38,7 @@ pub struct ProviderRequest {
     items: Vec<Entry>,
     default_settings: bool,
     has_prompt_settings: bool,
+    pub(crate) cohere_prompt: Option<CoherePrompt>,
 }
 
 #[derive(Clone, Debug)]
@@ -178,6 +179,7 @@ impl ProviderRequest {
             items: Vec::new(),
             default_settings: true,
             has_prompt_settings: false,
+            cohere_prompt: None,
         }
     }
 
@@ -444,6 +446,10 @@ impl Request for ProviderRequest {
 
     fn has_prompt_settings(&self) -> bool {
         self.has_prompt_settings
+    }
+
+    fn cohere_prompt(&self) -> Option<CoherePrompt> {
+        self.cohere_prompt
     }
 
     fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {

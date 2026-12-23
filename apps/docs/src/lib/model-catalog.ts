@@ -62,6 +62,7 @@ const providers: [string, RegExp][] = [
   ['Google', /^gemini-/],
   ['xAI', /^grok-/],
   ['Mistral', /^(open-)?(mistral|mixtral|ministral|magistral|codestral|devstral|pixtral|voxtral)-/],
+  ['Cohere', /^(c4ai-aya|cohere-transcribe|command|embed|north|parse|rerank|tiny-aya)-/],
 ];
 
 export function groupModels(catalog: EstimatorCatalog): ModelGroup[] {

@@ -47,7 +47,10 @@ export class TokenizerServer extends DurableObject implements TokenizerService {
   }
 
   async count(request: CountRequest, { startupWaitMs }: { startupWaitMs: number }): Promise<CountResult> {
-    if (request.passthrough === 'grok' && !env.GROK_API_KEY) {
+    if (
+      (request.passthrough === 'grok' && !env.GROK_API_KEY) ||
+      (request.passthrough === 'cohere' && !env.COHERE_API_KEY)
+    ) {
       return { status: 'unsupported' };
     }
     const state = await this.#server.ready(startupWaitMs);

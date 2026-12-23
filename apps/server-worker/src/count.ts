@@ -4,20 +4,21 @@ import { z } from 'zod';
 // Allow the server's 20 s provider timeout to fire before the RPC deadline and 30 s drain.
 const COUNT_TIMEOUT_MS = 25_000;
 // The RPC needs the whole JSON document. Keep its previous limit now that HTTP streams.
-const MAX_GROK_RESPONSE_BYTES = 16 << 20;
+const MAX_TOKENIZE_RESPONSE_BYTES = 16 << 20;
 
 const countResponse = z.object({ text: z.int().nonnegative() });
+const cohereResponse = z.object({ tokens: z.array(z.int().nonnegative()) });
 const grokResponse = z.object({
   token_ids: z.array(
     z.object({ token_id: z.int().nonnegative(), token_bytes: z.array(z.int().min(0).max(255)).nonempty() }),
   ),
 });
 
-async function readGrokResponse(response: Response): Promise<unknown> {
+async function readTokenizeResponse(response: Response): Promise<unknown> {
   if (!response.body) return null;
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  let remaining = MAX_GROK_RESPONSE_BYTES;
+  let remaining = MAX_TOKENIZE_RESPONSE_BYTES;
   let json = '';
   try {
     for (;;) {
@@ -56,8 +57,10 @@ export async function count(
   request: CountRequest,
 ): Promise<CountResult> {
   try {
-    const grok = request.passthrough === 'grok';
-    const path = grok ? '/v1/passthrough/tokenize-text' : '/count';
+    const { passthrough } = request;
+    let path = '/count';
+    if (passthrough === 'grok') path = '/v1/passthrough/tokenize-text';
+    if (passthrough === 'cohere') path = '/v1/passthrough/tokenize';
     const body = { model: request.model, text: request.text };
     const response = await server.fetch(
       new Request(`http://container${path}`, {
@@ -68,7 +71,12 @@ export async function count(
       }),
     );
     if (response?.ok) {
-      if (grok) return grokCount(await readGrokResponse(response), request.text);
+      if (passthrough === 'grok') return grokCount(await readTokenizeResponse(response), request.text);
+      if (passthrough === 'cohere') {
+        const result = cohereResponse.safeParse(await readTokenizeResponse(response));
+        if (!result.success) return { status: 'failed' };
+        return { status: 'counted', tokens: result.data.tokens.length };
+      }
       const data: unknown = await response.json();
       return { status: 'estimated', tokens: countResponse.parse(data).text };
     }
@@ -77,7 +85,7 @@ export async function count(
     if (
       response &&
       response.headers.get('x-token-count-engine') !== 'passthrough' &&
-      (response.status === 404 || (!grok && response.status === 422))
+      (response.status === 404 || (!passthrough && response.status === 422))
     ) {
       return { status: 'unsupported' };
     }
