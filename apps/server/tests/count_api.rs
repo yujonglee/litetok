@@ -1,25 +1,14 @@
 mod common;
 
-use std::{
-    fs,
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{fs, sync::Arc, time::Duration};
 
-use axum::{
-    http::{HeaderMap, StatusCode},
-    routing::post,
-    Json, Router,
-};
-use common::{post_json, request};
+use axum::{http::StatusCode, Router};
+use common::{post_json, record, request, serve, upstream, vocabulary, Requests};
 use rstest::{fixture, rstest};
 use serde_json::{json, Value};
 use stopdividingbyfour_registry::ModelCatalog;
-use stopdividingbyfour_server::{router, App, HfCache, UpstreamConfig};
+use stopdividingbyfour_server::{router, App, HfCache, Upstreams};
 use tempfile::TempDir;
-use tokio::net::TcpListener;
-
-type Requests = Arc<Mutex<Vec<(HeaderMap, Value)>>>;
 
 const FAMILY: &str = r#"
 evidence = "documented"
@@ -61,21 +50,38 @@ impl Server {
 
 async fn start(fallback: bool, status: StatusCode, reply: Value) -> Server {
     let requests = Requests::default();
-    let log = requests.clone();
-    let count = post(
-        move |headers: HeaderMap, Json(body): Json<Value>| async move {
-            log.lock().unwrap().push((headers, body));
-            (status, Json(reply))
-        },
-    );
-    let upstream = Router::new()
+    let count = record(&requests, move |_| (status, reply.clone()));
+    let mock = Router::new()
         .route("/v1/responses/input_tokens", count.clone())
         .route("/v1/messages/count_tokens", count);
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let base_url = format!("http://{}", listener.local_addr().unwrap());
-    tokio::spawn(async move { axum::serve(listener, upstream).await });
+    let base_url = serve(mock).await;
 
-    let dir = tempfile::tempdir().unwrap();
+    let (dir, digest) = vocabulary();
+    let words = dir.path().join("families/wordlevel");
+    fs::create_dir_all(&words).unwrap();
+    fs::write(
+        words.join("words.toml"),
+        format!(
+            r#"
+        evidence = "measured"
+        label_source = "org/pinned"
+        text_counts_sha256 = "{digest}"
+        [[source]]
+        kind = "huggingface"
+        file = "tokenizer.json"
+        sha256 = "{digest}"
+        [source.checkpoints]
+        "org/pinned" = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        [[count_api]]
+        provider = "openai"
+        reference = "https://example.com"
+        models = ["org/pinned"]
+        [count_api.single_message_overhead]
+        "org/pinned" = 7
+    "#
+        ),
+    )
+    .unwrap();
     let kind = dir.path().join("families/unknown");
     fs::create_dir_all(&kind).unwrap();
     fs::write(kind.join("api-only.toml"), FAMILY).unwrap();
@@ -84,19 +90,17 @@ async fn start(fallback: bool, status: StatusCode, reply: Value) -> Server {
         fs::create_dir_all(target.parent().unwrap()).unwrap();
         fs::copy(ModelCatalog::bundled_dir().join(name), target).unwrap();
     }
-    let config = |api_key: &str| UpstreamConfig {
-        base_url: base_url.clone(),
-        api_key: api_key.into(),
-        anthropic_version: None,
-    };
     let app = App::new(
         ModelCatalog::read(&dir.path().join("families")).unwrap(),
         HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2),
         1,
         2 * 1024 * 1024,
         Duration::from_secs(30),
-        Some(config("openai-key")),
-        Some(config("anthropic-key")),
+        Upstreams {
+            openai: Some(upstream(&base_url, "openai-key")),
+            anthropic: Some(upstream(&base_url, "anthropic-key")),
+            ..Default::default()
+        },
     )
     .unwrap();
     Server {
@@ -136,6 +140,7 @@ async fn native_requests_fall_back_to_the_provider(
 
 #[rstest]
 #[case::local_tokenizer(json!({"model": "gpt-4o", "text": "hi"}), StatusCode::OK)]
+#[case::file_pin(json!({"model": "org/pinned", "text": "private text"}), StatusCode::OK)]
 #[case::count_match(json!({"model": "gpt-6.3-astra", "text": "hi"}), StatusCode::OK)]
 #[case::count_match_exact(json!({"model": "gpt-6.3-astra", "mode": "exact", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::local_estimator(json!({"model": "claude-sonnet-5-5", "text": "hi"}), StatusCode::OK)]
@@ -154,6 +159,17 @@ async fn other_requests_never_reach_the_provider(
 ) {
     let (status, _) = request(&server.app, body).await;
     assert_eq!(status, expected);
+    assert!(server.bodies().is_empty());
+}
+
+#[rstest]
+#[tokio::test]
+async fn provider_request_uses_the_pinned_file_locally(#[future(awt)] server: Server) {
+    let body = json!({"model": "org/pinned", "input": "private text"});
+    let (status, headers, _) =
+        post_json(&server.app, "/v1/responses/input_tokens", body, &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-token-count-engine"], "huggingface");
     assert!(server.bodies().is_empty());
 }
 

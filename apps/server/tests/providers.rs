@@ -1,20 +1,19 @@
 mod common;
 
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
 use axum::{
     http::{HeaderMap, StatusCode},
     routing::post,
     Json, Router,
 };
-use common::{post_json, server, state};
+use common::{post_json, record, serve, server, state, upstream, Requests};
 use rstest::rstest;
 use serde_json::{json, Value};
 use stopdividingbyfour_registry::ModelCatalog;
-use stopdividingbyfour_server::{router, App, HfCache, UpstreamConfig};
+use stopdividingbyfour_server::{router, App, Upstreams};
 use stopdividingbyfour_tokenizers::tiktoken;
 use tempfile::TempDir;
-use tokio::net::TcpListener;
 
 const CHAT_COUNT: &str = "/v1/chat/completions/input_tokens";
 const MISTRAL_PASSTHROUGH: &str = "/v1/passthrough/mistral/responses/input_tokens";
@@ -379,78 +378,40 @@ async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
-    let mock_upstream = Router::new()
+    let requests = Requests::default();
+    let mock = Router::new()
         .route(
             "/v1/tokenize-text",
-            post(|headers: HeaderMap, Json(body): Json<Value>| async move {
-                assert_eq!(headers["authorization"], "Bearer test-grok-key");
-                assert_eq!(body["model"], "grok-build-latest");
+            record(&requests, |body| {
                 if body["text"] == "limited" {
-                    return (
-                        StatusCode::TOO_MANY_REQUESTS,
-                        Json(json!({"error": "limited"})),
-                    );
+                    return (StatusCode::TOO_MANY_REQUESTS, json!({"error": "limited"}));
                 }
-                assert_eq!(body["text"], "hi");
                 (
                     StatusCode::OK,
-                    Json(json!({"token_ids": [{"token_id": 42, "token_bytes": [104, 105]}]})),
+                    json!({"token_ids": [{"token_id": 42, "token_bytes": [104, 105]}]}),
                 )
             }),
         )
         .route(
             "/v1/responses/input_tokens",
-            post(|headers: HeaderMap, Json(body): Json<Value>| async move {
-                assert_eq!(headers["authorization"], "Bearer test-openai-key");
-                assert_eq!(body["model"], "gpt-4o");
-                Json(json!({"object": "response.input_tokens", "input_tokens": 77}))
+            record(&requests, |_| {
+                (
+                    StatusCode::OK,
+                    json!({"object": "response.input_tokens", "input_tokens": 77}),
+                )
             }),
         )
         .route(
             "/v1/messages/count_tokens",
-            post(|headers: HeaderMap, Json(body): Json<Value>| async move {
-                assert_eq!(headers["x-api-key"], "test-anthropic-key");
-                assert_eq!(headers["anthropic-version"], "2023-06-01");
-                assert_eq!(body["model"], "claude-sonnet-4-6");
-                Json(json!({"input_tokens": 88}))
-            }),
+            record(&requests, |_| (StatusCode::OK, json!({"input_tokens": 88}))),
         );
-
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    let task = tokio::spawn(async move {
-        let _ = axum::serve(listener, mock_upstream).await;
+    let base_url = serve(mock).await;
+    let (configured, _dir) = passthrough_app(Upstreams {
+        openai: Some(upstream(&base_url, "test-openai-key")),
+        grok: Some(upstream(&base_url, "test-grok-key")),
+        anthropic: Some(upstream(&base_url, "test-anthropic-key")),
+        ..Default::default()
     });
-
-    let dir = tempfile::tempdir().unwrap();
-    let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
-    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
-    let base_url = format!("http://{addr}");
-    let configured = router(Arc::new(
-        App::new(
-            catalog,
-            cache,
-            32,
-            2 * 1024 * 1024,
-            Duration::from_secs(30),
-            Some(UpstreamConfig {
-                base_url: base_url.clone(),
-                api_key: "test-openai-key".into(),
-                anthropic_version: None,
-            }),
-            Some(UpstreamConfig {
-                base_url: base_url.clone(),
-                api_key: "test-anthropic-key".into(),
-                anthropic_version: Some("2023-06-01".into()),
-            }),
-        )
-        .unwrap()
-        .with_grok_upstream(Some(UpstreamConfig {
-            base_url,
-            api_key: "test-grok-key".into(),
-            anthropic_version: None,
-        })),
-    ));
 
     let (status, headers, body) = post_json(
         &configured,
@@ -504,42 +465,52 @@ async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured
     let (status, _, _) = post_json(&configured, MISTRAL_PASSTHROUGH, json!({}), &[]).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
-    task.abort();
+    let sent = requests.lock().unwrap();
+    let [grok, limited, openai, anthropic] = sent.as_slice() else {
+        panic!("expected four upstream requests, got {}", sent.len());
+    };
+    assert_eq!(grok.0["authorization"], "Bearer test-grok-key");
+    assert_eq!(grok.1, json!({"model": "grok-build-latest", "text": "hi"}));
+    assert_eq!(limited.0["authorization"], "Bearer test-grok-key");
+    assert_eq!(limited.1["text"], "limited");
+    assert_eq!(openai.0["authorization"], "Bearer test-openai-key");
+    assert_eq!(openai.1, json!({"model": "gpt-4o", "input": "hi"}));
+    assert_eq!(anthropic.0["x-api-key"], "test-anthropic-key");
+    assert_eq!(anthropic.0["anthropic-version"], "2023-06-01");
+    assert_eq!(
+        anthropic.1,
+        json!({"model": "claude-sonnet-4-6", "messages": []})
+    );
 }
 
-#[rstest]
+fn passthrough_app(upstreams: Upstreams) -> (Router, TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+    let mut app = common::app(catalog, &dir);
+    app.upstreams = upstreams;
+    (router(Arc::new(app)), dir)
+}
+
 #[tokio::test]
-async fn mistral_passthrough_uses_its_own_key_and_preserves_upstream_replies(
-    state: (Arc<App>, TempDir),
-) {
-    let (mut state, _dir) = state;
-    let upstream = Router::new().route(
+async fn mistral_passthrough_uses_its_own_key_and_preserves_upstream_replies() {
+    let requests = Requests::default();
+    let mock = Router::new().route(
         "/v1/responses/input_tokens",
-        post(|headers: HeaderMap, Json(body): Json<Value>| async move {
-            assert_eq!(headers["authorization"], "Bearer test-mistral-key");
-            assert_eq!(body["model"], "mistral-large-4");
+        record(&requests, |body| {
             if body.get("input").is_none() {
                 return (
                     StatusCode::UNPROCESSABLE_ENTITY,
-                    Json(json!({"detail": "missing input"})),
+                    json!({"detail": "missing input"}),
                 );
             }
-            assert_eq!(body["input"], "Hello, Mistral");
-            assert_eq!(body["instructions"], "Be brief");
-            (StatusCode::OK, Json(json!({"input_tokens": 42})))
+            (StatusCode::OK, json!({"input_tokens": 42}))
         }),
     );
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    let task = tokio::spawn(async move {
-        let _ = axum::serve(listener, upstream).await;
+    let base_url = serve(mock).await;
+    let (app, _dir) = passthrough_app(Upstreams {
+        mistral: Some(upstream(&format!("{base_url}/"), "test-mistral-key")),
+        ..Default::default()
     });
-    Arc::get_mut(&mut state).unwrap().mistral_upstream = Some(UpstreamConfig {
-        base_url: format!("http://{addr}/"),
-        api_key: "test-mistral-key".into(),
-        anthropic_version: None,
-    });
-    let app = router(state);
     let body =
         json!({"model": "mistral-large-4", "input": "Hello, Mistral", "instructions": "Be brief"});
     let (status, _, _) = post_json(
@@ -554,7 +525,7 @@ async fn mistral_passthrough_uses_its_own_key_and_preserves_upstream_replies(
     let (status, headers, result) = post_json(
         &app,
         MISTRAL_PASSTHROUGH,
-        body,
+        body.clone(),
         &[("authorization", "Bearer caller-key")],
     )
     .await;
@@ -572,14 +543,20 @@ async fn mistral_passthrough_uses_its_own_key_and_preserves_upstream_replies(
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(headers["content-type"], "application/json");
     assert_eq!(result, json!({"detail": "missing input"}));
-    task.abort();
+    let sent = requests.lock().unwrap();
+    let [valid, invalid] = sent.as_slice() else {
+        panic!("expected two Mistral requests, got {}", sent.len());
+    };
+    assert_eq!(valid.0["authorization"], "Bearer test-mistral-key");
+    assert_eq!(valid.1, body);
+    assert_eq!(invalid.0["authorization"], "Bearer test-mistral-key");
+    assert_eq!(invalid.1, json!({"model": "mistral-large-4"}));
 }
 
 #[rstest]
 #[tokio::test]
-async fn gemini_passthrough_only_forwards_count_tokens(state: (Arc<App>, TempDir)) {
-    let (app, _dir) = state;
-    let unconfigured = router(app.clone());
+async fn gemini_passthrough_only_forwards_count_tokens(server: (Router, TempDir)) {
+    let (unconfigured, _dir) = server;
     let path = "/v1beta/passthrough/models/gemini-2.5-flash:countTokens";
     let request = json!({"contents": [{"parts": [
         {"text": "Describe this."},
@@ -587,7 +564,6 @@ async fn gemini_passthrough_only_forwards_count_tokens(state: (Arc<App>, TempDir
     ]}]});
     let (status, _, _) = post_json(&unconfigured, path, request.clone(), &[]).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    drop(unconfigured);
 
     let expected = request.to_string();
     let mock = Router::new()
@@ -615,18 +591,11 @@ async fn gemini_passthrough_only_forwards_count_tokens(state: (Arc<App>, TempDir
                 )
             }),
         );
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    let task = tokio::spawn(async move { axum::serve(listener, mock).await.unwrap() });
-    let configured = router(Arc::new(
-        Arc::into_inner(app)
-            .unwrap()
-            .with_gemini_upstream(Some(UpstreamConfig {
-                base_url: format!("http://{addr}/"),
-                api_key: "test-gemini-key".into(),
-                anthropic_version: None,
-            })),
-    ));
+    let base_url = serve(mock).await;
+    let (configured, _dir) = passthrough_app(Upstreams {
+        gemini: Some(upstream(&format!("{base_url}/"), "test-gemini-key")),
+        ..Default::default()
+    });
     let (status, headers, body) = post_json(
         &configured,
         &format!("{path}?key=caller"),
@@ -665,5 +634,4 @@ async fn gemini_passthrough_only_forwards_count_tokens(state: (Arc<App>, TempDir
         assert!(status.is_client_error());
         assert!(!headers.contains_key("x-token-count-engine"));
     }
-    task.abort();
 }

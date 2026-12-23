@@ -10,6 +10,15 @@ pub struct UpstreamConfig {
     pub anthropic_version: Option<String>,
 }
 
+#[derive(Clone, Default)]
+pub struct Upstreams {
+    pub openai: Option<UpstreamConfig>,
+    pub mistral: Option<UpstreamConfig>,
+    pub grok: Option<UpstreamConfig>,
+    pub anthropic: Option<UpstreamConfig>,
+    pub gemini: Option<UpstreamConfig>,
+}
+
 pub struct Config {
     pub bind_addr: String,
     pub catalog_dir: PathBuf,
@@ -21,11 +30,7 @@ pub struct Config {
     pub max_concurrent_loads: usize,
     pub body_limit_bytes: usize,
     pub body_timeout: Duration,
-    pub openai_upstream: Option<UpstreamConfig>,
-    pub mistral_upstream: Option<UpstreamConfig>,
-    pub grok_upstream: Option<UpstreamConfig>,
-    pub anthropic_upstream: Option<UpstreamConfig>,
-    pub gemini_upstream: Option<UpstreamConfig>,
+    pub upstreams: Upstreams,
     pub count_api_fallback: bool,
 }
 
@@ -124,45 +129,28 @@ fn default_anthropic_base_url() -> String {
 }
 
 fn default_anthropic_version() -> String {
-    "2023-06-01".into()
+    crate::upstream::DEFAULT_ANTHROPIC_VERSION.into()
 }
 
 fn default_gemini_base_url() -> String {
     "https://generativelanguage.googleapis.com".into()
 }
 
-fn non_empty(value: Option<String>) -> Option<String> {
-    value.filter(|s| !s.trim().is_empty())
+fn upstream(api_key: Option<String>, base_url: String) -> Option<UpstreamConfig> {
+    Some(UpstreamConfig {
+        base_url,
+        api_key: api_key.filter(|key| !key.trim().is_empty())?,
+        anthropic_version: None,
+    })
 }
 
 impl Config {
     pub fn from_env() -> Result<Self, envy::Error> {
         let env: EnvConfig = envy::from_env()?;
-        let openai_upstream = non_empty(env.openai_api_key).map(|api_key| UpstreamConfig {
-            base_url: env.openai_base_url,
-            api_key,
-            anthropic_version: None,
-        });
-        let mistral_upstream = non_empty(env.mistral_api_key).map(|api_key| UpstreamConfig {
-            base_url: env.mistral_base_url,
-            api_key,
-            anthropic_version: None,
-        });
-        let grok_upstream = non_empty(env.grok_api_key).map(|api_key| UpstreamConfig {
-            base_url: env.grok_base_url,
-            api_key,
-            anthropic_version: None,
-        });
-        let anthropic_upstream = non_empty(env.anthropic_api_key).map(|api_key| UpstreamConfig {
-            base_url: env.anthropic_base_url,
-            api_key,
-            anthropic_version: Some(env.anthropic_version),
-        });
-        let gemini_upstream = non_empty(env.gemini_api_key).map(|api_key| UpstreamConfig {
-            base_url: env.gemini_base_url,
-            api_key,
-            anthropic_version: None,
-        });
+        let mut anthropic = upstream(env.anthropic_api_key, env.anthropic_base_url);
+        if let Some(config) = &mut anthropic {
+            config.anthropic_version = Some(env.anthropic_version);
+        }
         Ok(Self {
             bind_addr: env.bind_addr,
             catalog_dir: env.tokenizer_catalog_dir,
@@ -174,11 +162,13 @@ impl Config {
             max_concurrent_loads: env.max_concurrent_loads,
             body_limit_bytes: env.body_limit_bytes,
             body_timeout: Duration::from_secs(env.body_timeout_secs),
-            openai_upstream,
-            mistral_upstream,
-            grok_upstream,
-            anthropic_upstream,
-            gemini_upstream,
+            upstreams: Upstreams {
+                openai: upstream(env.openai_api_key, env.openai_base_url),
+                mistral: upstream(env.mistral_api_key, env.mistral_base_url),
+                grok: upstream(env.grok_api_key, env.grok_base_url),
+                anthropic,
+                gemini: upstream(env.gemini_api_key, env.gemini_base_url),
+            },
             count_api_fallback: env.count_api_fallback,
         })
     }

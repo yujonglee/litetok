@@ -8,7 +8,7 @@ use rstest::rstest;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use stopdividingbyfour_registry::{LabelSource, ModelCatalog};
-use stopdividingbyfour_server::{router, App, HfCache};
+use stopdividingbyfour_server::{router, App, HfCache, Upstreams};
 use stopdividingbyfour_tokenizers::count_raw;
 use tempfile::TempDir;
 
@@ -54,19 +54,7 @@ async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempD
     assert!(mirrors.iter().all(
         |pin| matches!(pin, LabelSource::HuggingFace { sha256, .. } if *sha256 == variant_digest)
     ));
-    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
-    let app = router(Arc::new(
-        App::new(
-            catalog,
-            cache,
-            32,
-            2 * 1024 * 1024,
-            Duration::from_secs(30),
-            None,
-            None,
-        )
-        .unwrap(),
-    ));
+    let app = router(Arc::new(common::app(catalog, &dir)));
     let (status, body) = request(
         &app,
         json!({"model": "org/example", "mode": "exact", "text": "hello there"}),
@@ -190,8 +178,7 @@ fn startup_accepts_custom_framing_but_rejects_uncompiled_request_models() {
             1,
             1024,
             Duration::from_secs(30),
-            None,
-            None,
+            Upstreams::default(),
         )
     };
     start(&manifest).unwrap();

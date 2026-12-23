@@ -44,15 +44,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config.max_concurrent_requests,
         config.body_limit_bytes,
         config.body_timeout,
-        config.openai_upstream,
-        config.anthropic_upstream,
+        config.upstreams,
     )?;
-    let state = Arc::new(
-        app.with_mistral_upstream(config.mistral_upstream)
-            .with_grok_upstream(config.grok_upstream)
-            .with_gemini_upstream(config.gemini_upstream)
-            .with_count_api_fallback(config.count_api_fallback),
-    );
+    let state = Arc::new(app.with_count_api_fallback(config.count_api_fallback));
     let listener = TcpListener::bind(&config.bind_addr).await?;
     eprintln!("Listening on {}", listener.local_addr()?);
     let app = router(state.clone());
