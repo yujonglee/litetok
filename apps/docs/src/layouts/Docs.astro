@@ -3,10 +3,11 @@ import '../styles/reference.css';
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
 import { pillNavLink } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
-import DocsNav, { type NavGroup } from '../components/reference/DocsNav.astro';
+import DocsNav from '../components/reference/DocsNav.astro';
 import OpenNotebook from '../components/OpenNotebook.astro';
 import PageHead from '../components/PageHead.astro';
 import SiteHeader from '../components/SiteHeader.astro';
+import type { NavGroup } from '../lib/docs-pages';
 import sections from '../pages/_notebook.mdx?sections';
 
 interface Props {
@@ -15,7 +16,8 @@ interface Props {
   nav: NavGroup[];
 }
 
-const { title, description, nav } = Astro.props;
+const { title, description, nav: pageNav } = Astro.props;
+const nav = [...__DOCS_NAV__, ...pageNav];
 const { packageName } = __NOTEBOOK_PROJECT__;
 const path = Astro.url.pathname.replace(/\/$/, '');
 const canonical = new URL(`${path}/`, Astro.site).href;

@@ -1,12 +1,35 @@
 import { languages } from '@stopdividingbyfour/doc-typescript/schema';
+import { packageName, repository, rustDocsLive } from '../../project.mjs';
 import { languageNames } from './api/reference.ts';
 
-export const guidePages = [
-  { label: 'Getting started', href: '/docs/' },
-  { label: 'Model registry', href: '/docs/registry/' },
+type Link = { label: string; href: string };
+export type NavGroup = {
+  title: string;
+  links: (Link & { external?: boolean; children?: Link[] })[];
+};
+
+export const docsNav: NavGroup[] = [
+  {
+    title: 'Documentation',
+    links: [
+      { label: 'Getting started', href: '/docs/' },
+      { label: 'Model registry', href: '/docs/registry/' },
+    ],
+  },
+  {
+    title: 'SDK',
+    links: [
+      ...languages.map((language) => ({ label: languageNames[language], href: `/docs/${language}/` })),
+      {
+        label: 'Rust',
+        href: rustDocsLive
+          ? `https://docs.rs/${packageName}`
+          : `https://github.com/${repository}/tree/main/crates/${packageName}`,
+        external: true,
+      },
+    ],
+  },
 ];
 
-export const sdkPages = languages.map((language) => ({ label: languageNames[language], href: `/docs/${language}/` }));
-
-/** Local pages checked by the link checker and route tests. */
-export const docsPages = [...guidePages, ...sdkPages];
+/** Only local pages have HTML files and Worker routes to check. */
+export const docsPages = docsNav.flatMap(({ links }) => links.filter((link) => !link.external));

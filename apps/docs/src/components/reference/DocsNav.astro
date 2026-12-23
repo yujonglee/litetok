@@ -1,26 +1,13 @@
 ---
 import { ArrowUpRight } from 'lucide-react';
-import { guidePages, sdkPages } from '../../lib/docs-pages';
-
-export type NavGroup = {
-  title: string;
-  links: { label: string; href: string; children?: { label: string; href: string }[] }[];
-};
+import type { NavGroup } from '../../lib/docs-pages';
 
 interface Props {
   nav: NavGroup[];
 }
 
-const { packageName, repository, rustDocsLive } = __NOTEBOOK_PROJECT__;
-const rustHref = rustDocsLive
-  ? `https://docs.rs/${packageName}`
-  : `https://github.com/${repository}/tree/main/crates/${packageName}`;
 const path = Astro.url.pathname.replace(/\/?$/, '/');
-const nav: NavGroup[] = [
-  { title: 'Documentation', links: guidePages },
-  { title: 'SDK', links: [...sdkPages, { label: 'Rust', href: rustHref }] },
-  ...Astro.props.nav,
-];
+const { nav } = Astro.props;
 ---
 {nav.map((group) => (
   <div class="mb-6">
@@ -30,7 +17,7 @@ const nav: NavGroup[] = [
         <li>
           <a href={link.href} aria-current={path === link.href ? 'page' : undefined} class="aria-[current=page]:font-medium aria-[current=page]:text-primary">
             {link.label}
-            {link.href.startsWith('https://') && <ArrowUpRight aria-hidden="true" className="ml-0.5 inline size-3 opacity-60" />}
+            {link.external && <ArrowUpRight aria-hidden="true" className="ml-0.5 inline size-3 opacity-60" />}
           </a>
           {link.children && link.children.length > 0 && (
             <ul class="my-1 ml-1.5 space-y-1 border-l border-border pl-4">
