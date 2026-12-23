@@ -187,9 +187,11 @@ test('publish scripts and tools/lib only import one-way, Node, and production de
   }
 })
 
-test('the Python wheel uses a regular copy of the root MIT license', () => {
-  assert(lstatSync('bindings/python/LICENSE').isFile())
-  assert.equal(readFileSync('bindings/python/LICENSE', 'utf8'), readFileSync('LICENSE', 'utf8'))
+test('the wheel and providers crate keep the MIT license when Git symlinks are disabled', () => {
+  for (const file of ['bindings/python/LICENSE', 'crates/stopdividingbyfour-providers/LICENSE']) {
+    assert(lstatSync(file).isFile())
+    assert.equal(readFileSync(file, 'utf8'), readFileSync('LICENSE', 'utf8'))
+  }
 })
 
 test('tag preflight checks every registry name and reports all missing packages', async () => {
