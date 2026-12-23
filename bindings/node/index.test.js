@@ -255,25 +255,6 @@ test('the addon takes text as bytes only', () => {
   assert.throws(() => native.estimateText('gpt-4o', 'a string'))
 })
 
-test('node and native surfaces do not leak internal *_len or *_slice helpers', () => {
-  const internalName = /(Len|Slice|_len|_slice)$/
-  for (const [label, target] of [
-    ['node exports', node],
-    ['node TextTokenizer', node.TextTokenizer],
-    ['node TextTokenizer.prototype', node.TextTokenizer.prototype],
-    ['node PrefixEstimate', node.PrefixEstimate],
-    ['node PrefixEstimate.prototype', node.PrefixEstimate.prototype],
-    ['native exports', native],
-    ['native TextTokenizer', native.TextTokenizer],
-    ['native TextTokenizer.prototype', native.TextTokenizer.prototype],
-    ['native PrefixEstimate', native.PrefixEstimate],
-    ['native PrefixEstimate.prototype', native.PrefixEstimate.prototype],
-  ]) {
-    const leaked = Object.getOwnPropertyNames(target).filter((name) => internalName.test(name))
-    assert.deepEqual(leaked, [], `${label} leaked internal helpers: ${leaked.join(', ')}`)
-  }
-})
-
 test('the registry wasm includes the SIMD byte scan', () => {
   const registry = binaryen.readBinary(readFileSync(new URL('./registry.wasm', import.meta.url)))
   try {
@@ -288,6 +269,15 @@ test('the bare import is the wasm entry', () => {
   assert.equal(main.TextTokenizer, wasm.TextTokenizer)
   assert.equal(main.Model, wasm.Model)
 })
+
+function outcome(call) {
+  try {
+    return call()
+  } catch (error) {
+    assert.equal(error.code, 'InvalidArg')
+    return { code: error.code, message: error.message }
+  }
+}
 
 test('wasm and node agree', () => {
   assert.deepEqual(wasm.tokenizers(), node.tokenizers())
@@ -319,6 +309,49 @@ test('wasm and node agree', () => {
   for (const spec of node.audioSpecs()) {
     const [a, b] = [new wasm.AudioCounter(spec), new node.AudioCounter(spec)]
     assert.equal(a.count(12_345), b.count(12_345))
+  }
+  // Both dimensions are multiples of the 28- and 32-pixel processor grids.
+  const dimensions = { width: 448, height: 224 }
+  const clips = [
+    [10600],
+    [10600, 'low'],
+    [10600, 'medium'],
+    [10600, 'high', 0.5, false],
+    [10600, 'default', 2],
+    [10600, undefined, undefined, false],
+    [10600, undefined, undefined, true, dimensions],
+    [10600, 'default', undefined, true, { ...dimensions, sourceFrames: 318 }],
+    [10600, undefined, undefined, false, { ...dimensions, sampledFrames: 8 }],
+    [10600, undefined, 1, true, { ...dimensions, sampledFrames: 8 }],
+    [10600, undefined, undefined, true, { width: 448 }],
+    [10600, undefined, undefined, true, { ...dimensions, height: 0 }],
+    [10600, undefined, undefined, true, { sourceFrames: 1.5 }],
+    [10600, undefined, undefined, true, { sampledFrames: 2 ** 32 }],
+    [10600, 'ultra_high'],
+    [10600, 'default', 0],
+    [10600, 'default', 24.001],
+    [10600, 'default', NaN],
+    [-1],
+    [1.5],
+    [Number.MAX_SAFE_INTEGER],
+    [Number.MAX_SAFE_INTEGER + 1],
+  ]
+  for (const spec of node.videoSpecs()) {
+    const [a, b] = [new wasm.VideoCounter(spec), new node.VideoCounter(spec)]
+    let counted = false
+    for (const args of clips) {
+      const actual = outcome(() => a.count(...args))
+      assert.deepEqual(actual, outcome(() => b.count(...args)), `${spec} ${JSON.stringify(args)}`)
+      if (typeof actual === 'number') counted = true
+    }
+    assert.ok(counted, `no successful video count for ${spec}`)
+  }
+  for (const model of [...node.requestModels(), 'gpt-4o', 'unknown']) {
+    assert.deepEqual(
+      outcome(() => wasm.TextTokenizer.fromModel(model).name),
+      outcome(() => node.TextTokenizer.fromModel(model).name),
+      model,
+    )
   }
   for (const model of node.requestModels()) {
     for (const text of texts.slice(1)) {

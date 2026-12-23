@@ -164,21 +164,6 @@ pub struct VideoMetadata {
     pub sampled_frames: Option<f64>,
 }
 
-fn video_field(value: Option<f64>) -> napi::Result<Option<u32>> {
-    value
-        .map(|v| {
-            let n = v as u32;
-            if n == 0 || f64::from(n) != v {
-                return Err(napi::Error::new(
-                    napi::Status::InvalidArg,
-                    "expected a positive video dimension or frame count",
-                ));
-            }
-            Ok(n)
-        })
-        .transpose()
-}
-
 fn video_input(
     duration_ms: f64,
     resolution: Option<String>,
@@ -195,10 +180,10 @@ fn video_input(
     let metadata = metadata.unwrap_or_default();
     js(binding::video_metadata(
         input,
-        video_field(metadata.width)?,
-        video_field(metadata.height)?,
-        video_field(metadata.source_frames)?,
-        video_field(metadata.sampled_frames)?,
+        js(binding::video_field_from_f64(metadata.width))?,
+        js(binding::video_field_from_f64(metadata.height))?,
+        js(binding::video_field_from_f64(metadata.source_frames))?,
+        js(binding::video_field_from_f64(metadata.sampled_frames))?,
     ))
 }
 
