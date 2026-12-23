@@ -277,7 +277,8 @@ fn request_model_names_round_trip() {
 #[case("gpt-6-astra", StopDividingByFourTextFallback::None)]
 #[case("Qwen/Qwen3-8B", StopDividingByFourTextFallback::None)]
 #[case("gemini-2.5-pro", StopDividingByFourTextFallback::NoEstimator)]
-#[case("gemini-3.8-flash", StopDividingByFourTextFallback::UnknownModel)]
+#[case("gemini-3.8-flash", StopDividingByFourTextFallback::NoEstimator)]
+#[case("unlisted-model", StopDividingByFourTextFallback::UnknownModel)]
 fn best_effort_text(#[case] model: &str, #[case] fallback: StopDividingByFourTextFallback) {
     let text = "Hello, 세계!";
     let expected = stopdividingbyfour_runtime::estimate_text(model, text).unwrap();

@@ -32,7 +32,7 @@ int main(void) {
     );
     assert(est > 0);
 
-    const char *model = "gemini-3.8-flash";
+    const char *model = "unlisted-model";
     StopDividingByFourTextEstimate raw;
     assert(stopdividingbyfour_estimate_text((const uint8_t *)model, strlen(model),
                                            (const uint8_t *)text, strlen(text), &raw)

@@ -22,10 +22,10 @@ curl -H 'Content-Type: application/json' \
 
 For a valid `model` ID, `estimate` and `auto` use substitute weights when the requested mode has no counter. `auto` first tries the model's normal counting path, including any [configured provider fallback](#provider-counting-fallback). Explicit `tokenizer` selections and `exact` mode require a matching counter. Lookup failures such as a registry outage still return errors.
 
-Local estimates identify the weights in `estimator`. A `fallback` of `null` means the server used the normal counting path. A known model without a usable estimator gets `"no_estimator"`, and an unrecognized model gets `"unknown_model"`. For example, `{"model":"gemini-3.8-flash","text":"Hello, world!"}` returns
+Local estimates identify the weights in `estimator`. A `fallback` of `null` means the server used the normal counting path. A known model without a usable estimator gets `"no_estimator"`, and an unrecognized model gets `"unknown_model"`. For example, with provider fallback disabled, `{"model":"gemini-3.8-flash","text":"Hello, world!"}` returns
 
 ```json
-{"tokenizer":"o200k_base","mode":"estimate","engine":"estimate","count":5,"estimator":"o200k_base","fallback":"unknown_model"}
+{"tokenizer":"o200k_base","mode":"estimate","engine":"estimate","count":5,"estimator":"o200k_base","fallback":"no_estimator"}
 ```
 
 ### `POST /v1/chat/completions/input_tokens` (OpenAI Chat Completions shape)
@@ -87,7 +87,7 @@ Set `GEMINI_API_KEY` to enable `POST /v1/passthrough/models/{model}:countTokens`
 ```sh
 curl -H 'Content-Type: application/json' \
   -d '{"contents":[{"parts":[{"text":"Hello, Gemini!"}]}]}' \
-  http://127.0.0.1:3000/v1beta/passthrough/models/gemini-2.5-flash:countTokens
+  http://127.0.0.1:3000/v1beta/passthrough/models/gemini-4-carbon:countTokens
 ```
 
 The response preserves Google's status, content type and body, including `totalTokens` and any modality breakdown. The server adds `X-Token-Count-Engine: passthrough`. These routes work independently of `COUNT_API_FALLBACK`.
@@ -96,13 +96,17 @@ With `GROK_API_KEY`, `POST /v1/passthrough/tokenize-text` forwards the JSON body
 
 ### Provider counting fallback
 
-With `COUNT_API_FALLBACK=true`, a model that has no local tokenizer or estimator is counted by its provider. **This sends the request's text to OpenAI or Anthropic.** It is off by default, and needs that provider's API key.
+With `COUNT_API_FALLBACK=true`, a model that has no local tokenizer or estimator is counted by its provider. **This sends the request's text to OpenAI, Anthropic or Google.** It is off by default, and needs that provider's API key.
 
 It applies to `auto` mode on `/count`, Responses and Anthropic Messages, for models listed under [`[[count_api]]`](../../crates/stopdividingbyfour-registry/families/README.md#provider-counting) in the catalog. `exact` and `estimate` never send anything. The response has the engine `api` and the mode `estimate`.
 
 - **Provider endpoints** forward the body, without fields such as `max_tokens` that only affect the reply. The model must belong to the endpoint's provider.
 - **`/count` with `messages`** sends one request. Messages with a `name` return `422`.
 - **`/count` with `text` or `texts`** sends one request per text, 32 at most, and subtracts the model's `single_message_overhead`. A model without one returns `422`.
+
+With `GEMINI_API_KEY` and fallback enabled, `/count` uses v1beta for [nine Gemini IDs](../../crates/stopdividingbyfour-registry/families/unknown/gemini.toml). It maps leading `system` messages to `systemInstruction`, accepts `user` and `model` turns and maps `assistant` to `model`. Use passthrough for tools and media.
+
+For example, `{"model":"gemini-4-carbon","text":"Hello, Gemini!"}` returned 4 tokens. The same text in a single user message returned 38. Google counts the whole conversation, and the framing cost depends on the sequence of roles.
 
 ## Engines
 

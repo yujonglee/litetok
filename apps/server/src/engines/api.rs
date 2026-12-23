@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use axum::body::Bytes;
 use serde::Deserialize;
-use serde_json::{json, value::RawValue};
+use serde_json::{json, value::RawValue, Value};
 use stopdividingbyfour_registry::{CountApi, CountProvider};
 use strum::{IntoStaticStr, VariantArray};
 use tokio::sync::OwnedSemaphorePermit;
@@ -55,6 +55,36 @@ pub struct Message<'a> {
     pub content: &'a str,
 }
 
+fn gemini_body(model: &str, messages: &[Message<'_>]) -> Result<Value, ApiError> {
+    let (system, turns) =
+        messages.split_at(messages.iter().take_while(|m| m.role == "system").count());
+    if turns.is_empty() {
+        return Err(ApiError::InvalidRequest(
+            "Gemini requires at least one conversation turn".into(),
+        ));
+    }
+    let mut contents = Vec::with_capacity(turns.len());
+    for turn in turns {
+        let role = match turn.role {
+            "user" => "user",
+            "assistant" | "model" => "model",
+            _ => return Err(ApiError::UnsupportedContent(
+                "Gemini accepts leading system messages followed by user and assistant or model turns".into(),
+            )),
+        };
+        contents.push(json!({"role": role, "parts": [{"text": turn.content}]}));
+    }
+    if system.is_empty() {
+        return Ok(json!({"contents": contents}));
+    }
+    let parts: Vec<_> = system.iter().map(|m| json!({"text": m.content})).collect();
+    Ok(json!({"generateContentRequest": {
+        "model": format!("models/{model}"),
+        "systemInstruction": {"parts": parts},
+        "contents": contents,
+    }}))
+}
+
 /// The provider endpoint to use for a model that nothing local can count.
 pub struct ApiCounter<'a> {
     model: &'a str,
@@ -77,6 +107,7 @@ impl<'a> ApiCounter<'a> {
         let upstream = match api.provider {
             CountProvider::OpenAi => app.upstreams.openai.as_ref(),
             CountProvider::Anthropic => app.upstreams.anthropic.as_ref(),
+            CountProvider::Gemini => app.upstreams.gemini.as_ref(),
         }?;
         if has_local_counter(resolved, model) {
             return None;
@@ -126,7 +157,7 @@ impl<'a> ApiCounter<'a> {
                 role: "user",
                 content: text,
             };
-            let body = self.body(&[message]);
+            let body = self.body(&[message])?;
             let count = self
                 .send(body, AnthropicHeaders::default(), permit.clone())
                 .await?;
@@ -141,14 +172,14 @@ impl<'a> ApiCounter<'a> {
         messages: &[Message<'_>],
         permit: OwnedSemaphorePermit,
     ) -> Result<CountResult, ApiError> {
-        let body = self.body(messages);
+        let body = self.body(messages)?;
         let count = self
             .send(body, AnthropicHeaders::default(), Arc::new(permit))
             .await?;
         Ok(self.result(count))
     }
 
-    fn body(&self, messages: &[Message<'_>]) -> Vec<u8> {
+    fn body(&self, messages: &[Message<'_>]) -> Result<Vec<u8>, ApiError> {
         let list = |messages: &[Message<'_>]| -> Vec<_> {
             messages
                 .iter()
@@ -157,6 +188,7 @@ impl<'a> ApiCounter<'a> {
         };
         let body = match self.api.provider {
             CountProvider::OpenAi => json!({"model": self.model, "input": list(messages)}),
+            CountProvider::Gemini => gemini_body(self.model, messages)?,
             CountProvider::Anthropic => {
                 let system = messages
                     .iter()
@@ -173,7 +205,7 @@ impl<'a> ApiCounter<'a> {
                 body
             }
         };
-        body.to_string().into_bytes()
+        Ok(body.to_string().into_bytes())
     }
 
     async fn send(
@@ -187,6 +219,11 @@ impl<'a> ApiCounter<'a> {
             input_tokens: usize,
         }
         #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct GeminiCount {
+            total_tokens: usize,
+        }
+        #[derive(Deserialize)]
         struct Rejected {
             error: RejectedInner,
         }
@@ -198,15 +235,24 @@ impl<'a> ApiCounter<'a> {
         let body = Bytes::from(body);
         let reply = match self.api.provider {
             CountProvider::OpenAi => upstream::responses(self.upstream, body, permit).await,
+            CountProvider::Gemini => {
+                upstream::gemini(self.upstream, "v1beta", self.model, body, permit).await
+            }
             CountProvider::Anthropic => {
                 upstream::anthropic(self.upstream, headers, body, permit).await
             }
         }?;
 
         if reply.status.is_success() {
-            return serde_json::from_slice::<Counted>(&reply.body)
-                .map(|counted| counted.input_tokens)
-                .map_err(|_| ApiError::ProviderUnavailable);
+            return match self.api.provider {
+                CountProvider::Gemini => serde_json::from_slice::<GeminiCount>(&reply.body)
+                    .map(|counted| counted.total_tokens),
+                CountProvider::Anthropic | CountProvider::OpenAi => {
+                    serde_json::from_slice::<Counted>(&reply.body)
+                        .map(|counted| counted.input_tokens)
+                }
+            }
+            .map_err(|_| ApiError::ProviderUnavailable);
         }
         // Other statuses are about this server's key or the provider, not the caller's request.
         if matches!(reply.status.as_u16(), 400 | 413 | 422) {

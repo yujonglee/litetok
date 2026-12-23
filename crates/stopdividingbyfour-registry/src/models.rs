@@ -7,7 +7,6 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-pub use crate::snapshot::CountProvider;
 use crate::{
     snapshot::hex,
     sources::{
@@ -176,6 +175,15 @@ impl CatalogEntry {
     pub fn id(&self) -> TokenizerId<'_> {
         TokenizerId(&self.name)
     }
+}
+
+/// The server catalog can support more providers than the closed v1 wire format.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CountProvider {
+    Anthropic,
+    Gemini,
+    OpenAi,
 }
 
 /// How to count a model's tokens with its provider's endpoint.
@@ -1585,6 +1593,8 @@ reference = 'https://example.com'
     #[case::ranks_only("moonshotai/Kimi-K2-Instruct", false, false, None)]
     #[case::estimator_and_api("claude-sonnet-5-5", false, true, Some((CountProvider::Anthropic, Some(8))))]
     #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, Some(7))))]
+    #[case::gemini4("gemini-4-carbon", false, false, Some((CountProvider::Gemini, Some(34))))]
+    #[case::gemini3("gemini-3.8-flash", false, false, Some((CountProvider::Gemini, Some(1))))]
     #[case::openai_api("gpt-6.3-astra", false, true, Some((CountProvider::OpenAi, Some(6))))]
     #[case::openai_healthcare("gpt-6.1-terra-healthcare", false, true, Some((CountProvider::OpenAi, Some(6))))]
     #[case::nothing("amazon.nova-2-lite-v1:0", false, false, None)]

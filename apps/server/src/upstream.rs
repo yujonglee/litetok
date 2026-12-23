@@ -88,6 +88,14 @@ pub async fn gemini(
     body: Bytes,
     permit: Arc<OwnedSemaphorePermit>,
 ) -> Result<UpstreamReply, ApiError> {
+    // Both decoded route parameters and custom catalog IDs must be a single path segment.
+    if model.is_empty()
+        || !model
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    {
+        return Err(ApiError::InvalidRequest("invalid Gemini model ID".into()));
+    }
     let path = format!("/{version}/models/{model}:countTokens");
     let headers = vec![("x-goog-api-key", upstream.api_key.clone())];
     send(upstream, &path, headers, body, permit).await

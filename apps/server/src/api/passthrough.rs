@@ -12,7 +12,7 @@ use crate::{
     api::extract::{
         AnthropicFormat, GeminiFormat, NativeFormat, OpenAiFormat, RequestPermit, TimedBytes,
     },
-    error::{ApiError, ErrorFormat, FormattedError},
+    error::{ErrorFormat, FormattedError},
     upstream::{self, AnthropicHeaders, UpstreamReply},
     UpstreamConfig,
 };
@@ -63,15 +63,6 @@ pub async fn gemini_handler(
     let Some(model) = operation.strip_suffix(":countTokens") else {
         return Ok(StatusCode::NOT_FOUND.into_response());
     };
-    if model.is_empty()
-        || !model
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
-    {
-        return Err(
-            ApiError::InvalidRequest("invalid Gemini model ID".into()).format(ErrorFormat::Gemini)
-        );
-    }
     let reply = upstream::gemini(&upstream, version, model, body, Arc::new(permit))
         .await
         .map_err(|err| err.format(ErrorFormat::Gemini))?;

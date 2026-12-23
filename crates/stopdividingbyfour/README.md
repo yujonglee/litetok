@@ -8,7 +8,7 @@ use stopdividingbyfour::{estimate_text, TextFallback};
 let result = estimate_text("gemini-3.8-flash", "Hello, world!")?;
 assert_eq!(result.count, 5);
 assert_eq!(result.estimator, "o200k_base");
-assert_eq!(result.fallback, Some(TextFallback::UnknownModel));
+assert_eq!(result.fallback, Some(TextFallback::NoEstimator));
 ```
 
 `fallback` is `None` for assigned weights, `NoEstimator` for a known model without raw-text weights, and `UnknownModel` for an unrecognized ID. The default substitute is `o200k_base`. Reduced builds without `qwen3` prefer `llama3` for that family. A reduced build uses the first available raw-text estimator if the preferred weights are missing. Invalid IDs and builds without any raw-text weights return an error.

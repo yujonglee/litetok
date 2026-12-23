@@ -59,7 +59,7 @@ mod estimate {
     #[case("Qwen/Qwen3.5-9B", "qwen3.5", None)]
     #[case("Qwen/Qwen4-35B-A3B", "qwen4-compat", None)]
     #[case("qwen3.7-plus", "o200k_base", Some("unknown_model"))]
-    #[case("gemini-3.8-flash", "o200k_base", Some("unknown_model"))]
+    #[case("gemini-3.8-flash", "o200k_base", Some("no_estimator"))]
     fn best_effort_text(
         #[case] model: &str,
         #[case] estimator: &str,

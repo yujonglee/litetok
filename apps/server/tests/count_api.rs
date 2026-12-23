@@ -59,6 +59,7 @@ async fn start(fallback: bool, status: StatusCode, reply: Value) -> Server {
     let count = record(&requests, move |_| (status, reply.clone()));
     let mock = Router::new()
         .route("/v1/responses/input_tokens", count.clone())
+        .route("/v1beta/models/gemini-4-carbon:countTokens", count.clone())
         .route("/v1/messages/count_tokens", count);
     let base_url = serve(mock).await;
 
@@ -91,7 +92,11 @@ async fn start(fallback: bool, status: StatusCode, reply: Value) -> Server {
     let kind = dir.path().join("families/unknown");
     fs::create_dir_all(&kind).unwrap();
     fs::write(kind.join("api-only.toml"), FAMILY).unwrap();
-    for name in ["bpe/o200k_base.toml", "unknown/claude-4.7-5.x.toml"] {
+    for name in [
+        "bpe/o200k_base.toml",
+        "unknown/claude-4.7-5.x.toml",
+        "unknown/gemini.toml",
+    ] {
         let target = dir.path().join("families").join(name);
         fs::create_dir_all(target.parent().unwrap()).unwrap();
         fs::copy(ModelCatalog::bundled_dir().join(name), target).unwrap();
@@ -105,6 +110,7 @@ async fn start(fallback: bool, status: StatusCode, reply: Value) -> Server {
         Upstreams {
             openai: Some(upstream(&base_url, "openai-key")),
             anthropic: Some(upstream(&base_url, "anthropic-key")),
+            gemini: Some(upstream(&base_url, "gemini-key")),
             ..Default::default()
         },
     )
@@ -145,6 +151,10 @@ async fn native_requests_fall_back_to_the_provider(
 }
 
 #[rstest]
+#[case::gemini_exact(json!({"model": "gemini-4-carbon", "mode": "exact", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::gemini_estimate(json!({"model": "gemini-4-carbon", "mode": "estimate", "text": "hi"}), StatusCode::OK)]
+#[case::gemini_unknown_role(json!({"model": "gemini-4-carbon", "messages": [{"role":"tool","content":"x"}]}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::gemini_no_turns(json!({"model": "gemini-4-carbon", "messages": [{"role":"system","content":"x"}]}), StatusCode::BAD_REQUEST)]
 #[case::local_tokenizer(json!({"model": "gpt-4o", "text": "hi"}), StatusCode::OK)]
 #[case::file_pin(json!({"model": "org/pinned", "text": "private text"}), StatusCode::OK)]
 #[case::count_match(json!({"model": "gpt-6.3-astra", "text": "hi"}), StatusCode::OK)]
@@ -182,6 +192,13 @@ async fn provider_request_uses_the_pinned_file_locally(#[future(awt)] server: Se
 #[tokio::test]
 async fn nothing_is_sent_unless_the_fallback_is_enabled() {
     let server = start(false, StatusCode::OK, json!({"input_tokens": 20})).await;
+    let (status, reply) = request(
+        &server.app,
+        json!({"model": "gemini-4-carbon", "text": "hi"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(reply["fallback"], "no_estimator");
     let (status, reply) = request(&server.app, json!({"model": "gpt-api", "text": "hi"})).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(reply["fallback"], "no_estimator");
@@ -189,6 +206,62 @@ async fn nothing_is_sent_unless_the_fallback_is_enabled() {
     let (status, _, _) = post_json(&server.app, "/v1/responses/input_tokens", body, &[]).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(server.bodies().is_empty());
+}
+
+#[tokio::test]
+async fn gemini_subtracts_framing_once_per_nonempty_text() {
+    let server = start(true, StatusCode::OK, json!({"totalTokens": 38})).await;
+    let (status, reply) = request(
+        &server.app,
+        json!({"model": "gemini-4-carbon", "texts": ["hello", "", "world"]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        reply,
+        json!({"tokenizer":"gemini","engine":"api","mode":"estimate","count":8,"fallback":null})
+    );
+    let requests = server.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    for ((headers, body), text) in requests.iter().zip(["hello", "world"]) {
+        assert_eq!(headers["x-goog-api-key"], "gemini-key");
+        assert_eq!(
+            body,
+            &json!({"contents":[{"role":"user","parts":[{"text":text}]}]})
+        );
+    }
+}
+
+#[tokio::test]
+async fn gemini_keeps_the_conversation_total_and_maps_roles() {
+    let server = start(true, StatusCode::OK, json!({"totalTokens": 58})).await;
+    let (status, reply) = request(
+        &server.app,
+        json!({
+            "model":"gemini-4-carbon",
+            "messages":[
+                {"role":"system","content":"Be concise."},
+                {"role":"user","content":"hello"},
+                {"role":"assistant","content":"hi"},
+                {"role":"user","content":"Hello, Gemini!"}
+            ]
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(reply["count"], 58);
+    assert_eq!(
+        server.bodies(),
+        [json!({"generateContentRequest":{
+            "model":"models/gemini-4-carbon",
+            "systemInstruction":{"parts":[{"text":"Be concise."}]},
+            "contents":[
+                {"role":"user","parts":[{"text":"hello"}]},
+                {"role":"model","parts":[{"text":"hi"}]},
+                {"role":"user","parts":[{"text":"Hello, Gemini!"}]}
+            ]
+        }})]
+    );
 }
 
 #[rstest]

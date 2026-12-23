@@ -89,7 +89,7 @@ Unknown fields are errors, so a misspelled one fails the build.
 
 ## Provider counting
 
-A `[[count_api]]` table lists models that their provider's endpoint can count. `provider` is `openai` or `anthropic`, and every model must be mapped in the same file.
+A `[[count_api]]` table lists models that their provider's endpoint can count. `provider` is `openai`, `anthropic` or `gemini`, and every model must be mapped in the same file. The v1 snapshot recognizes the Gemini model IDs but omits their provider metadata because existing readers reject unknown provider names.
 
 ```toml
 [[count_api]]
@@ -101,7 +101,7 @@ models = ["claude-sonnet-4-6"]
 "claude-sonnet-4-6" = 8 # example value: for a request with one user message
 ```
 
-The endpoint returns only totals. `single_message_overhead` is what it adds to a request with one user message and nothing else, so subtracting it counts the text alone. It includes tokens added once per request, so it cannot be multiplied by the number of messages, and it says nothing about system prompts or tools. Requests with those use the total as it is. A model with `[source.framing]` uses its `per_message + reply` instead. To measure the models that have neither, set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` and run this from the repository root. It sends four fixed sentences, each once and then doubled, and saves a value only if all four agree.
+`single_message_overhead` is what the endpoint adds to a request with one user message and nothing else, so subtracting it counts the text alone. It includes tokens added once per request, so it cannot be multiplied by the number of messages, and it says nothing about system prompts or tools. Requests with those use the total as it is. A model with `[source.framing]` uses its `per_message + reply` instead. To measure the models that have neither, set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` and run this from the repository root. It sends four fixed sentences, each once and then doubled, and saves a value only if all four agree.
 
 ```sh
 mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_overhead.py --write

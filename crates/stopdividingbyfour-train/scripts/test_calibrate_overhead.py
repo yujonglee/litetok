@@ -1,7 +1,8 @@
 import tomllib
 import unittest
+from unittest.mock import patch
 
-from calibrate_overhead import PROBES, add_overhead, measure, request, uncalibrated
+from calibrate_overhead import PROBES, add_overhead, count, measure, request, uncalibrated
 
 MANIFEST = """evidence = "documented"
 
@@ -23,6 +24,16 @@ models = ["c"]
 
 
 class CalibrateOverheadTest(unittest.TestCase):
+    @patch.dict("os.environ", GEMINI_API_KEY="test-key")
+    @patch("calibrate_overhead.post_json", return_value={"totalTokens": 38})
+    def test_gemini_probes_use_the_servers_single_user_shape(self, post):
+        self.assertEqual(count("gemini", "gemini-4-carbon", "Hello, Gemini!"), 38)
+        post.assert_called_once_with(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-carbon:countTokens",
+            {"contents": [{"role": "user", "parts": [{"text": "Hello, Gemini!"}]}]},
+            {"x-goog-api-key": "test-key"},
+        )
+
     def test_unknown_provider_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "unknown provider"):
             request("other", "model", "text")
