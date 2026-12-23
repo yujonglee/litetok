@@ -21,6 +21,7 @@ include = [
 scope = "scope:core"
 type = "type:data"
 runtime = "runtime:nostd"
+testFeatures = ["catalog"]
 
 [features]
 default = ["std"]
