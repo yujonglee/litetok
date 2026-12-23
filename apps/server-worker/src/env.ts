@@ -2,6 +2,12 @@ import { createEnv } from '@t3-oss/env-core';
 import { env as workerEnv } from 'cloudflare:workers';
 import { z } from 'zod';
 
+// bindings.secret() would make optional deployment secrets mandatory.
+function optional(name: string) {
+  const value: unknown = Reflect.get(workerEnv, name);
+  return typeof value === 'string' ? value : undefined;
+}
+
 export const env = createEnv({
   server: {
     // The server leaves a provider's passthrough route off when its key is empty.
@@ -15,18 +21,10 @@ export const env = createEnv({
   runtimeEnvStrict: {
     OPENAI_API_KEY: workerEnv.OPENAI_API_KEY,
     ANTHROPIC_API_KEY: workerEnv.ANTHROPIC_API_KEY,
-    // bindings.secret() would make optional deployment secrets mandatory.
-    GEMINI_API_KEY:
-      'GEMINI_API_KEY' in workerEnv && typeof workerEnv.GEMINI_API_KEY === 'string'
-        ? workerEnv.GEMINI_API_KEY
-        : undefined,
-    MISTRAL_API_KEY:
-      'MISTRAL_API_KEY' in workerEnv && typeof workerEnv.MISTRAL_API_KEY === 'string'
-        ? workerEnv.MISTRAL_API_KEY
-        : undefined,
-    GROK_API_KEY:
-      'GROK_API_KEY' in workerEnv && typeof workerEnv.GROK_API_KEY === 'string' ? workerEnv.GROK_API_KEY : undefined,
-    HF_TOKEN: 'HF_TOKEN' in workerEnv && typeof workerEnv.HF_TOKEN === 'string' ? workerEnv.HF_TOKEN : undefined,
+    GEMINI_API_KEY: optional('GEMINI_API_KEY'),
+    MISTRAL_API_KEY: optional('MISTRAL_API_KEY'),
+    GROK_API_KEY: optional('GROK_API_KEY'),
+    HF_TOKEN: optional('HF_TOKEN'),
   },
   emptyStringAsUndefined: true,
 });

@@ -34,7 +34,7 @@ export async function countExact(
   request: ExactCountRequest,
 ): Promise<ExactCountResult> {
   try {
-    const grok = 'passthrough' in request && request.passthrough === 'grok';
+    const grok = request.passthrough === 'grok';
     const path = grok ? '/v1/passthrough/tokenize-text' : '/count';
     const body = grok ? { model: request.model, text: request.text } : { ...request, mode: 'exact' };
     const response = await server.fetch(

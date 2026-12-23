@@ -17,6 +17,7 @@ class FakeContainer {
   running = false;
   image = '';
   healthy = true;
+  probes = 0;
   events: string[] = [];
   #exit = Promise.withResolvers<void>();
 
@@ -47,7 +48,11 @@ class FakeContainer {
   getTcpPort = () => ({
     fetch: async (input: string | Request) => {
       if (!this.running) throw new Error('not listening');
-      if (typeof input !== 'string') return new Response(new URL(input.url).pathname);
+      if (typeof input !== 'string') {
+        input.signal.throwIfAborted();
+        return new Response(new URL(input.url).pathname);
+      }
+      this.probes++;
       return new Response(null, { status: this.healthy ? 200 : 503 });
     },
   });
@@ -89,6 +94,32 @@ test('a hung container is destroyed and the next call starts another', async () 
   container.healthy = true;
   assert.equal(await managed.ready(500), 'ready');
   assert.deepEqual(container.events, ['start new', 'destroy', 'start new']);
+});
+
+function failedRequest() {
+  return new Request('http://worker/count', { signal: AbortSignal.abort(new Error('timed out')) });
+}
+
+test('a container that hangs after becoming ready is destroyed and restarted on demand', async () => {
+  const { container, managed } = setup();
+  assert.equal(await managed.ready(500), 'ready');
+  container.healthy = false;
+  await assert.rejects(managed.fetch(failedRequest()), /timed out/);
+  assert.equal(await managed.ready(500), 'failed');
+  assert.deepEqual(container.events, ['start new', 'destroy']);
+  container.healthy = true;
+  assert.equal(await managed.ready(500), 'ready');
+  assert.deepEqual(container.events, ['start new', 'destroy', 'start new']);
+});
+
+test('one failed request triggers one successful re-probe without a restart', async () => {
+  const { container, managed } = setup();
+  assert.equal(await managed.ready(500), 'ready');
+  await assert.rejects(managed.fetch(failedRequest()), /timed out/);
+  assert.equal(await managed.ready(500), 'ready');
+  assert.equal(await managed.ready(500), 'ready');
+  assert.equal(container.probes, 2);
+  assert.deepEqual(container.events, ['start new']);
 });
 
 test('a container that crashed after it was ready is started again', async () => {
