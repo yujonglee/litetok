@@ -70,6 +70,11 @@ describe('docs Worker routes', () => {
     expect(html).toContain('aria-controls="header-sdk" aria-expanded="false"');
     expect(html).toContain('data-slot="notebook-canvas"');
     expect(html).toContain('data-slot="try-estimator"');
+    const comparison = estimatorHtml(html).replace(/<[^>]*>/g, '');
+    expect(comparison).toContain('Exact count 95 tokens');
+    expect(comparison).toContain('268 characters ÷ 4 67 tokens');
+    expect(comparison).toContain('28 tokens under (29%)');
+    expect(comparison).toContain('1 token over (1%)');
     expect(html).toContain('href="/docs"');
     expect(html).toContain(`property="og:image" content="${site}/og.png"`);
     expect(html).toContain(`name="twitter:image" content="${site}/og.png"`);
@@ -265,7 +270,7 @@ describe('docs Worker routes', () => {
     const estimator = estimatorHtml(shared!);
     expect(estimator).toContain('>Count tokens in any language. &lt;b&gt;&amp;amp;&lt;/b&gt;</textarea>');
     expect(estimator).toMatch(/<option[^>]* selected=""[^>]*>gpt-4o</);
-    expect(estimator.replace(/<[^>]*>/g, '')).toContain(`exact: ${exactTokens}`);
+    expect(estimator.replace(/<[^>]*>/g, '')).toContain(`Exact count ${exactTokens} tokens`);
 
     // Only the estimator and the share's metadata differ from the prerendered notebook.
     const rest = (html: string) => html.slice(html.indexOf('<body')).replace(estimatorHtml(html), '');
