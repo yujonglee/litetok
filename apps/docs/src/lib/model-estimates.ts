@@ -20,11 +20,6 @@ export function includesMessageFraming(tokenizer: string): boolean {
   return catalog.estimators[tokenizer]?.kind === 'single-user';
 }
 
-/** The provider model each single-user estimator was trained on. */
-export const MEASURED_MODELS = Object.values(catalog.estimators).flatMap((estimator) =>
-  estimator.kind === 'single-user' ? [estimator.model] : [],
-);
-
 export function estimateTokens(model: string, tokenizer: string, text: string): number {
   return estimateWith(catalog, model, tokenizer, text);
 }

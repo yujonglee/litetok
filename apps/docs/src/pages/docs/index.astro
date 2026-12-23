@@ -1,0 +1,52 @@
+---
+import Snippet from '../../components/reference/Snippet.astro';
+import Docs from '../../layouts/Docs.astro';
+
+export const prerender = true;
+
+const title = 'Getting started';
+const description = 'Estimate token counts locally with stopdividingbyfour in Python, JavaScript or TypeScript.';
+const nav = [{
+  title: 'On this page',
+  links: [
+    { label: 'Estimate text', href: '#text' },
+    { label: 'Count a request', href: '#requests' },
+    { label: 'Update model data', href: '#registry' },
+  ],
+}];
+---
+<Docs title={title} description={description} nav={nav}>
+  <h1>{title}</h1>
+  <p class="mt-3">
+    <code>stopdividingbyfour</code> estimates how many tokens a model will use for text, media or a
+    complete API request. Both SDKs include model data and run locally. You can also
+    <a href="/">try the notebook</a> in your browser.
+  </p>
+
+  <h2 id="text">Estimate text</h2>
+  <p>Install the package and pass a model ID and the text you want to count.</p>
+  <Snippet name="estimate-text" install />
+  <p class="mt-4">
+    <code>count</code> is the estimated token count and <code>estimator</code> names the weights used.
+    If the model ID is unknown or lacks text weights, <code>fallback</code> tells you why the SDK
+    used a substitute. See <a href="/docs/python/#estimate_text">estimate_text</a> in Python or
+    <a href="/docs/typescript/#estimateText">estimateText</a> in JavaScript and TypeScript.
+  </p>
+
+  <h2 id="requests">Count a request</h2>
+  <p>
+    For a chat prompt, pass the full request body so the estimate includes message overhead,
+    tools and supported media. Read <code>total</code> for the input token budget.
+  </p>
+  <ul class="mt-3 list-disc space-y-1 pl-5">
+    <li>OpenAI Responses · <a href="/docs/python/#estimate_responses">Python</a> · <a href="/docs/typescript/#estimateResponses">TypeScript</a></li>
+    <li>OpenAI Chat Completions · <a href="/docs/python/#estimate_chat_completions">Python</a> · <a href="/docs/typescript/#estimateChatCompletions">TypeScript</a></li>
+    <li>Anthropic Messages · <a href="/docs/python/#estimate_messages">Python</a> · <a href="/docs/typescript/#estimateMessages">TypeScript</a></li>
+  </ul>
+
+  <h2 id="registry">Update model data</h2>
+  <p>
+    Use the <a href="/docs/registry/">model registry</a> to pick up new models and corrections
+    between SDK releases, or save a snapshot to reproduce counts across deployments.
+  </p>
+</Docs>

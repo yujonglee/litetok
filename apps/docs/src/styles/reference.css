@@ -3,7 +3,7 @@
 @import "./theme.css";
 
 @source "../layouts/Docs.astro";
-@source "../pages/api";
+@source "../pages/docs";
 @source "../components/*.astro";
 @source "../components/reference";
 

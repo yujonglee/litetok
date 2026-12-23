@@ -126,7 +126,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   }, [copyState]);
 
   const creating = isCurrent && create.isPending;
-  const savedCard = useQuery(queries.savedCard(shareUrl, exactTokens));
+  const savedCard = useQuery(queries.savedCard(saved?.id, exactTokens));
   const cardUrl = savedCard.data ?? card.data?.url;
   const cardLoading = previewing && (savedCard.isFetching || (!savedCard.data && card.isFetching));
   const previewError = !cardUrl && !cardLoading ? (validationError ?? card.error?.message) : null;

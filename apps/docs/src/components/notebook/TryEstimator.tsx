@@ -24,7 +24,7 @@ import { SampleSelect } from './SampleSelect';
 
 const ENCODER = new TextEncoder();
 
-function computeLiveEstimate(text: string, model: string) {
+function computeLiveEstimate(text: string, model: string, savedCount?: number | null) {
   const bytes = ENCODER.encode(text).byteLength;
   const chars = Array.from(text).length;
   const naive = naiveTokens(chars);
@@ -34,7 +34,7 @@ function computeLiveEstimate(text: string, model: string) {
   const tokens = nonEmpty && tokenizer ? estimateTokens(model, tokenizer, text) : 0;
   const framed = tokenizer !== undefined && includesMessageFraming(tokenizer);
   const sample = findSample(text);
-  const exact = tokenizer === undefined ? undefined : sample?.exact[tokenizer];
+  const exact = savedCount ?? (tokenizer === undefined ? undefined : sample?.exact[tokenizer]);
   const deltaPercent = nonEmpty ? computeNaiveErrorPercent(tokens, naive, exact) : 0;
 
   return { bytes, chars, naive, tokens, framed, sample, exact, deltaPercent, nonEmpty };
@@ -44,7 +44,7 @@ export function TryEstimator() {
   const draft = useSyncExternalStore(subscribeEstimatorDraft, getEstimatorDraft, getServerEstimatorDraft);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const estimate = computeLiveEstimate(draft.text, draft.model);
+  const estimate = computeLiveEstimate(draft.text, draft.model, draft.exactTokens);
   const { sample, exact } = estimate;
   const validationError = validateShareText(draft.text);
   const canShare = !validationError;
@@ -149,6 +149,11 @@ export function TryEstimator() {
           {estimate.bytes > MAX_TEXT_BYTES && (
             <p role="alert" className="text-xs text-destructive">
               {TEXT_TOO_LONG}
+            </p>
+          )}
+          {draft.exceedsUrlLimit && canShare && (
+            <p role="status" className="text-xs text-muted-foreground">
+              This draft is too long for the address bar. Use Share to copy a link.
             </p>
           )}
         </div>

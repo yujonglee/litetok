@@ -25,11 +25,22 @@ const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
 export default defineConfig({
   site,
   output: 'server',
+  redirects: {
+    '/api': '/docs/',
+    '/api/python': '/docs/python/',
+    '/api/typescript': '/docs/typescript/',
+    '/api/python.md': '/docs/python.md',
+    '/api/python.mdx': '/docs/python.mdx',
+    '/api/typescript.md': '/docs/typescript.md',
+    '/api/typescript.mdx': '/docs/typescript.mdx',
+    '/api/ts.md': '/docs/ts.md',
+    '/api/ts.mdx': '/docs/ts.mdx',
+    '/api/examples/[variant].json': '/docs/examples/[variant].json',
+  },
   adapter: cloudflare({ imageService: 'passthrough' }),
   cache: { provider: cacheCloudflare() },
   routeRules: {
     '/': { maxAge: 300 },
-    '/s/[id]': { maxAge: 300 },
     '/og.png': { maxAge: 86400 },
     '/s/[id]/og.png': { maxAge: 86400 },
     '/a/script.js': { maxAge: 300 },

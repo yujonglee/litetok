@@ -28,7 +28,7 @@ const typescript: Reference = {
 test('code in docs links to public names only', () => {
   assert.equal(
     linkCode('<code>Counter.reset()</code> <code>Counter</code> <code>null</code>', typescript, 'Counter'),
-    '<a href="/api/typescript/#Counter.reset"><code>Counter.reset()</code></a> <code>Counter</code> <code>null</code>',
+    '<a href="/docs/typescript/#Counter.reset"><code>Counter.reset()</code></a> <code>Counter</code> <code>null</code>',
   );
 });
 
