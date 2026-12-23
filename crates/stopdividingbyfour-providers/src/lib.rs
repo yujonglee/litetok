@@ -7,6 +7,13 @@
 //! names where it is, such as `messages[0].content[1]`. Settings that change the prompt without
 //! being content, such as a JSON output schema, are not counted.
 
+// Derive the SDK input schema alongside the deserializer for each wire type.
+macro_rules_attribute::attribute_alias! {
+    #[apply(wire_type)] =
+        #[derive(Clone, Debug, serde::Deserialize)]
+        #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))];
+}
+
 mod chat_completions;
 mod count;
 mod definition;
@@ -18,7 +25,7 @@ mod messages;
 mod registry;
 mod request;
 mod responses;
-#[cfg(feature = "specta")]
+#[cfg(feature = "schemars")]
 mod types;
 
 pub use chat_completions::ChatCompletions;

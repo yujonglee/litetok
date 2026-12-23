@@ -14,7 +14,7 @@ exclude = ["tests/**"]
 scope = "scope:core"
 type = "type:core"
 runtime = "runtime:std"
-testFeatures = ["fetch"]
+testFeatures = ["fetch", "schemars"]
 testInputs = ["{workspaceRoot}/apps/registry/public/v1/latest.json"]
 
 [features]
@@ -23,11 +23,12 @@ fetch = ["dep:ureq"]
 
 [dependencies]
 base64.workspace = true
+macro_rules_attribute.workspace = true
+schemars = { workspace = true, optional = true }
 serde.workspace = true
 # preserve_order: tools and tool inputs count as the text the caller sends.
 # float_roundtrip: their numbers are read exactly as JavaScript reads them.
 serde_json = { workspace = true, features = ["float_roundtrip", "preserve_order"] }
-specta = { workspace = true, optional = true }
 stopdividingbyfour-runtime = { workspace = true, features = ["std", "estimate", "sniff", "snapshot"] }
 thiserror = { workspace = true, features = ["std"] }
 ureq = { workspace = true, optional = true }
@@ -37,3 +38,8 @@ rstest.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 stopdividingbyfour-registry = { workspace = true, features = ["wire"] }
 stopdividingbyfour-runtime = { workspace = true, features = ["all-tokenizers"] }
+
+[[example]]
+name = "request-schema"
+path = "codegen/request-schema.rs"
+required-features = ["schemars"]

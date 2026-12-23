@@ -86,6 +86,15 @@
         "args": ["--deny-warnings"]
       }
     },
+    "generate-types": {
+      "cache": false,
+      "dependsOn": [{ "projects": ["stopdividingbyfour-providers"], "target": "request-schema" }]
+    },
+    "check-generated-types": {
+      "cache": true,
+      "dependsOn": [{ "projects": ["stopdividingbyfour-providers"], "target": "request-schema" }],
+      "inputs": ["default", "^production", { "dependentTasksOutputFiles": "dist/request-schema/*.json" }]
+    },
     "typecheck": {
       "cache": true,
       "dependsOn": ["^typecheck"]

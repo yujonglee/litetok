@@ -51,7 +51,7 @@
   },
   "scripts": {
     "build": "pnpm run build:wasm && pnpm run build:node",
-    "build:node": "node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --esm --js native.js --dts native.d.ts && node build-types.js",
+    "build:node": "pnpm --workspace-root nx run stopdividingbyfour-node:build:node",
     "build:wasm": "node build-wasm.js",
     "test": "node --test",
     "typecheck": "tsc --noEmit",

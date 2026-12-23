@@ -1,60 +1,35 @@
-// Writes the package's declarations, `index.d.ts`, from the ones napi-rs generates for the addon.
-// Both package entries encode strings for Utf8Text and accept provider bodies as objects.
-// Other Uint8Array parameters are binary data.
-
-import { execFileSync } from 'node:child_process'
+// Adapt the native addon's JSON strings to the object inputs of the JS and WASM wrappers.
 import { readFileSync, writeFileSync } from 'node:fs'
-import ts from 'typescript'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const blocks = read('native.d.ts').split('\n\n')
-const source = execFileSync(
-  'cargo',
-  ['run', '--locked', '--quiet', '-p', 'stopdividingbyfour-node', '--example', 'request-types'],
-  {
-    cwd: new URL('.', import.meta.url),
-    encoding: 'utf8',
-  },
-)
-const providers = ts.createSourceFile('providers.d.ts', source, ts.ScriptTarget.Latest, true)
-const definitions = new Map(providers.statements.map(({ name, type }) => [name.text, type]))
+const { definitions } = JSON.parse(read('../../dist/request-schema/requests.json'))
 
-// Specta models serialized Rust values. Inputs can omit Option fields, use readonly
-// arrays, and pass arbitrary JSON for fields that Rust stores as serde_json::Value.
-function inputType(type) {
-  if (ts.isTypeReferenceNode(type)) {
-    const name = type.typeName.text
-    const definition = definitions.get(name)
-    if (!definition) throw new Error(`Missing Specta definition for ${name}`)
-    // The provider ignores replay metadata when counting the text of tool calls.
-    if (name === 'ChatMessage') return `{ ${definition.members.map(inputField).join('; ')}; tool_call_id?: string }`
-    if (name === 'ResponseItem')
-      return `(${inputType(definition)}) & { call_id?: string; id?: string; status?: string }`
-    if (name === 'ToolCall') return `(${inputType(definition)}) & { id?: string }`
-    return inputType(definition)
-  }
-  if (ts.isArrayTypeNode(type)) return `ReadonlyArray<${inputType(type.elementType)}>`
-  if (ts.isUnionTypeNode(type)) return type.types.map(inputType).join(' | ')
-  if (ts.isIntersectionTypeNode(type)) return type.types.map(inputType).join(' & ')
-  if (ts.isParenthesizedTypeNode(type)) return `(${inputType(type.type)})`
-  if (ts.isTypeLiteralNode(type)) return `{ ${type.members.map(inputField).join('; ')} }`
-  if (type.kind === ts.SyntaxKind.AnyKeyword) return 'unknown'
-  return type.getText()
+// Keep request bodies inline for TypeDoc, and accept readonly arrays at every depth.
+function inputType(schema) {
+  if (schema === true) return 'unknown'
+  if (schema.$ref) return inputType(definitions[schema.$ref.split('/').at(-1)])
+  if (schema.const !== undefined) return JSON.stringify(schema.const)
+  if (schema.enum) return schema.enum.map((value) => JSON.stringify(value)).join(' | ')
+  if (schema.allOf) return schema.allOf.map(inputType).join(' & ')
+  if (schema.anyOf || schema.oneOf) return (schema.anyOf ?? schema.oneOf).map(inputType).join(' | ')
+  if (Array.isArray(schema.type)) return schema.type.map((type) => inputType({ ...schema, type })).join(' | ')
+  if (schema.type === 'array') return `ReadonlyArray<${inputType(schema.items)}>`
+  if (schema.type === 'object' && schema.properties) return `{ ${fields(schema).join('; ')} }`
+  if (['string', 'number', 'boolean', 'object', 'null'].includes(schema.type)) return schema.type
+  throw new Error(`Unsupported request schema: ${JSON.stringify(schema)}`)
 }
 
-function inputField({ name, type, questionToken }) {
-  // The Responses deserializer treats a missing or null type as a message.
-  if (name.text === 'type' && type.literal?.text === 'message') return 'type?: "message" | null'
-  const optional =
-    questionToken || (ts.isUnionTypeNode(type) && type.types.some((t) => t.literal?.kind === ts.SyntaxKind.NullKeyword))
-  return `${name.getText()}${optional ? '?' : ''}: ${inputType(type)}`
+function fields({ properties, required = [] }) {
+  return Object.entries(properties).map(([name, schema]) => {
+    const optional = required.includes(name) ? '' : '?'
+    return `${name}${optional}: ${inputType(schema)}`
+  })
 }
 
 function requestSignature(_, indent = '', name) {
-  const fields = definitions.get(name).members.map(inputField)
-  // This output limit is accepted by Anthropic but ignored when counting input.
-  if (name === 'Messages') fields.push('max_tokens?: number')
-  return `${indent}estimate${name}(body: {\n${fields.map((field) => indent + '  ' + field).join('\n')}\n${indent}})`
+  const body = fields(definitions[name]).map((field) => indent + '  ' + field)
+  return `${indent}estimate${name}(body: {\n${body.join('\n')}\n${indent}})`
 }
 
 // `registry.js` and the two `Estimator` classes implement these.
@@ -117,7 +92,10 @@ const declarations = blocks
   .replace('  constructor(models: string, registry?: string)\n', ESTIMATOR)
 if (!declarations.includes(ESTIMATOR)) throw new Error('native.d.ts does not declare Estimator')
 
-writeFileSync(
-  new URL('index.d.ts', import.meta.url),
-  `// Generated by build-types.js from native.d.ts and Rust provider types.\n\n${declarations}\n\n${REGISTRY}\n\n${REQUEST}\n`,
-)
+const output = `// Generated by build-types.js from native.d.ts and Rust provider types.\n\n${declarations}\n\n${REGISTRY}\n\n${REQUEST}\n`
+if (process.argv.includes('--check')) {
+  if (read('index.d.ts') !== output)
+    throw new Error('Stale index.d.ts. Run mise exec -- pnpm nx run-many -t generate-types')
+} else {
+  writeFileSync(new URL('index.d.ts', import.meta.url), output)
+}

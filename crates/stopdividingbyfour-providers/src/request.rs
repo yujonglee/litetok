@@ -5,7 +5,7 @@ use base64::{
     engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig},
     Engine,
 };
-use serde::Deserialize;
+use macro_rules_attribute::apply;
 use serde_json::Value;
 use stopdividingbyfour_runtime::{
     binding::messages, image_dimensions, AudioFormat, AudioInput, ContentPart, Framing,
@@ -20,9 +20,9 @@ const BASE64: GeneralPurpose = GeneralPurpose::new(
     GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
 );
 
-#[derive(Clone, Debug, Deserialize)]
+#[apply(wire_type)]
 #[serde(untagged)]
-#[cfg_attr(feature = "specta", derive(specta::Type), specta(inline))]
+#[cfg_attr(feature = "schemars", schemars(inline))]
 pub(crate) enum Content<P> {
     Text(String),
     Parts(Vec<P>),

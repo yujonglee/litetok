@@ -7,7 +7,7 @@
     >>> model.count_image(1024, 1024, "high")
 """
 
-from typing import Literal, TypedDict
+from typing import TYPE_CHECKING, Literal, TypedDict
 
 from stopdividingbyfour._stopdividingbyfour import (
     AudioCounter,
@@ -33,6 +33,13 @@ from stopdividingbyfour._stopdividingbyfour import (
     tokenizers,
     video_specs,
 )
+
+if TYPE_CHECKING:
+    from stopdividingbyfour._requests import (
+        ChatCompletions as ChatCompletions,
+        Messages as Messages,
+        Responses as Responses,
+    )
 
 VideoResolution = Literal["default", "low", "medium", "high"]
 """Frame resolution for static video. "default" uses the model's standard token budget per frame."""

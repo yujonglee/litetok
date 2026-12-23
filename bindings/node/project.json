@@ -5,6 +5,14 @@
   "tags": ["scope:bindings", "type:binding", "lang:ts", "runtime:isomorphic", "release:npm"],
   "implicitDependencies": ["stopdividingbyfour-wasm", "stopdividingbyfour-registry-wasm"],
   "targets": {
+    "generate-types": {
+      "command": "node bindings/node/build-types.js",
+      "outputs": ["{projectRoot}/index.d.ts"]
+    },
+    "check-generated-types": {
+      "command": "node bindings/node/build-types.js --check",
+      "inputs": ["...", "jsRuntime", { "externalDependencies": [] }]
+    },
     "build:wasm": {
       "cache": true,
       "inputs": [
@@ -25,6 +33,9 @@
       ]
     },
     "build:node": {
+      "command": "node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --esm --js native.js --dts native.d.ts && node build-types.js",
+      "options": { "cwd": "{projectRoot}" },
+      "dependsOn": [{ "projects": ["stopdividingbyfour-providers"], "target": "request-schema" }],
       "cache": false,
       "inputs": ["production", "^production", "rust", "jsRuntime", { "externalDependencies": ["@napi-rs/cli"] }],
       "outputs": [

@@ -47,6 +47,8 @@ jobs:
         run: mise exec -- pnpm nx sync:check
       - name: Check project boundaries
         run: mise exec -- pnpm nx conformance:check
+      - name: Check generated provider types
+        run: mise exec -- pnpm nx run-many -t check-generated-types --output-style=static
       - name: Check tooling and formatting
         run: |
           mise exec -- pnpm nx run-many -t tooling --projects=tag:scope:workspace --output-style=static
@@ -158,6 +160,7 @@ jobs:
         run: |
           python -m pip install --group bindings/python/pyproject.toml:typecheck
           python -m mypy.stubtest stopdividingbyfour._stopdividingbyfour
+          python -I bindings/python/check_request_types.py
 
   pack:
     needs: plan

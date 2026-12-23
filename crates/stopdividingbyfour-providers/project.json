@@ -1,0 +1,12 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "stopdividingbyfour-providers",
+  "targets": {
+    "request-schema": {
+      "command": "cargo run --locked --quiet -p stopdividingbyfour-providers --features schemars --example request-schema -- dist/request-schema",
+      "cache": true,
+      "inputs": ["production", "^production", "rust", { "externalDependencies": [] }],
+      "outputs": ["{workspaceRoot}/dist/request-schema"]
+    }
+  }
+}
