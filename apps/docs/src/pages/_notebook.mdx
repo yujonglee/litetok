@@ -103,7 +103,7 @@ table({
 
 - [Claude](https://platform.claude.com/docs/en/build-with-claude/token-counting) and [OpenAI](https://developers.openai.com/api/docs/guides/token-counting) count input tokens over HTTP—adding network latency and rate limits before inference even starts.
 - Below, `postJson` is mocked in-page with stopdividingbyfour estimates (no requests leave the browser).
-- **Claude**: full single-user request estimate. **OpenAI**: raw text under `o200k_base` without message framing.
+- Both estimates include message framing for one user turn. The mocks use `estimateMessages` for Claude and `estimateResponses` for OpenAI.
 
 </ProseCell>
 
@@ -112,13 +112,14 @@ import { postJson, table } from 'notebook';
 
 const text = 'Summarize this paragraph.';
 const claudeModel = 'claude-sonnet-5-5';
+const openaiModel = 'gpt-6.3-astra';
 
 const claude = await postJson('https://api.anthropic.com/v1/messages/count_tokens', {
   model: claudeModel,
   messages: [{ role: 'user', content: text }],
 });
 const openai = await postJson('https://api.openai.com/v1/responses/input_tokens', {
-  model: 'gpt-6.3-astra',
+  model: openaiModel,
   input: text,
 });
 
@@ -127,7 +128,7 @@ table({
   columns: ['endpoint', 'model', 'input_tokens'],
   rows: [
     ['POST /v1/messages/count_tokens', claudeModel, claude.input_tokens],
-    ['POST /v1/responses/input_tokens', 'gpt-6.3-astra', openai.input_tokens],
+    ['POST /v1/responses/input_tokens', openaiModel, openai.input_tokens],
   ],
 });
 ```
