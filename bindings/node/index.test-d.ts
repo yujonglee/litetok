@@ -9,6 +9,7 @@ import type {
   VideoCounter,
   imageDimensions,
 } from 'stopdividingbyfour'
+import type * as native from './native.js'
 
 declare const tokenizer: TextTokenizer
 export const _estimateText: number = tokenizer.countEstimate('hello')
@@ -61,3 +62,12 @@ export const _registry: Promise<Registry> = RegistryClass.fetch({ url: 'https://
 export const _fromRegistry: Estimator = new EstimatorClass({ registry: RegistryClass.fromJson('') })
 // @ts-expect-error A registry is made by `fromJson` or `fetch`.
 new RegistryClass()
+
+declare const addon: typeof native
+const embedded = new addon.Estimator('[]')
+embedded.estimateMessages(JSON.stringify({ model: 'claude-next', messages: [] }))
+addon.estimateResponses('{"input":"Hi"}')
+// @ts-expect-error The addon requires the custom models as JSON.
+new addon.Estimator()
+// @ts-expect-error Only the package wrapper serializes a request object.
+addon.estimateChatCompletions({ model: 'gpt-4o', messages: [] })

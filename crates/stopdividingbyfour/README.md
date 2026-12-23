@@ -337,3 +337,7 @@ The exports land on your addon's own module object, named in camelCase: `countEs
 Text to count is a `Uint8Array` of UTF-8, never a string, because Node transcodes a string for an addon far slower than `TextEncoder` writes the same bytes: call `tokenizer.countEstimate(new TextEncoder().encode(text))`.
 `encode` returns a `Uint32Array`. Errors throw an `Error` whose `code` is `"InvalidArg"`;
 `stopdividingbyfour::napi::Error` converts into the same `napi::Error`, and `From<stopdividingbyfour::Error>` lets `?` reach it from your code.
+
+With the `providers` feature, pass `JSON.stringify(body)` to `estimateMessages`, `estimateChatCompletions`
+and `estimateResponses`, including the methods on `Estimator`. The constructor takes a JSON array of custom models
+as a string and an optional registry JSON string, as in `new Estimator(JSON.stringify(models), registryJson)`.

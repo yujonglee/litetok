@@ -26,17 +26,17 @@ export declare class AudioCounter {
 /** The request estimates, with custom models added to the built-in ones. */
 export declare class Estimator {
   /** A custom model takes precedence over a built-in one with the same ID. */
-  constructor(options?: { models?: ReadonlyArray<CustomModel> })
+  constructor(models: string, registry?: string)
   /** Estimate raw text using this generation's model mapping. */
   countEstimate(model: string, text: Utf8Text): number
   /** The version of the registry, or `null` when only the built-in data is in use. */
   get registryVersion(): number | null
   /** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
-  estimateMessages(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+  estimateMessages(json: MessagesJson): RequestEstimate
   /** Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`). */
-  estimateChatCompletions(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+  estimateChatCompletions(json: MessagesJson): RequestEstimate
   /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
-  estimateResponses(body: { model?: string; input?: string | ReadonlyArray<object> | null }): RequestEstimate
+  estimateResponses(json: ResponsesJson): RequestEstimate
 }
 
 /** A supported image token counter, looked up by spec name or model ID. */
@@ -142,13 +142,13 @@ export interface CustomModel {
 }
 
 /** Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`). */
-export declare function estimateChatCompletions(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+export declare function estimateChatCompletions(json: MessagesJson): RequestEstimate
 
 /** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
-export declare function estimateMessages(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+export declare function estimateMessages(json: MessagesJson): RequestEstimate
 
 /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
-export declare function estimateResponses(body: { model?: string; input?: string | ReadonlyArray<object> | null }): RequestEstimate
+export declare function estimateResponses(json: ResponsesJson): RequestEstimate
 
 /** Estimate raw text using the model's assigned weights or a local substitute. */
 export declare function estimateText(model: string, text: Utf8Text): TextEstimate
@@ -186,6 +186,9 @@ export interface ImageDimensions {
 /** Names of every compiled-in image spec, sorted. */
 export declare function imageSpecs(): Array<string>
 
+/** JSON-encoded Anthropic Messages or OpenAI Chat Completions request body. */
+export type MessagesJson = string
+
 /** Estimated input tokens of a provider request body. */
 export interface RequestEstimate {
   /** Total input tokens. */
@@ -204,6 +207,9 @@ export interface RequestEstimate {
 
 /** Provider model IDs with single-user-message estimates. */
 export declare function requestModels(): Array<string>
+
+/** JSON-encoded OpenAI Responses request body. */
+export type ResponsesJson = string
 
 /** Estimated raw-text count, estimator ID and optional fallback reason. */
 export interface TextEstimate {
