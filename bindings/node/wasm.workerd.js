@@ -1,6 +1,12 @@
 import core from './core.workerd.js'
 
-export { Estimator, Registry } from './providers.workerd.js'
+export {
+  Estimator,
+  Registry,
+  estimateChatCompletions,
+  estimateMessages,
+  estimateResponses,
+} from './providers.workerd.js'
 
 export const {
   AudioCounter,
@@ -11,9 +17,6 @@ export const {
   TextTokenizer,
   audioSpecs,
   videoSpecs,
-  estimateChatCompletions,
-  estimateMessages,
-  estimateResponses,
   estimateText,
   imageDimensions,
   imageSpecs,

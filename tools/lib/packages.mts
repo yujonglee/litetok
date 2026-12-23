@@ -31,7 +31,6 @@ export const runtimeModules = [
   'core.js',
   'core.workerd.js',
   'glue.js',
-  'models.js',
   'providers.js',
   'providers.workerd.js',
   'registry-bytes.js',
