@@ -1,6 +1,6 @@
 use stopdividingbyfour_runtime::TextTokenizer;
 
-use crate::status::{slice_from_raw, StopDividingByFourStatus};
+use crate::status::{write_index, write_str, StopDividingByFourStatus};
 
 #[inline]
 pub(crate) fn tokenizer_at(index: usize) -> Option<TextTokenizer> {
@@ -26,23 +26,13 @@ pub unsafe extern "C" fn stopdividingbyfour_tokenizer_find(
     name_len: usize,
     out_index: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_index.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let bytes = match slice_from_raw(name, name_len) {
-        Ok(b) => b,
-        Err(status) => return status,
-    };
-    let Ok(name_str) = core::str::from_utf8(bytes) else {
-        return StopDividingByFourStatus::UnknownTokenizer;
-    };
-    match TextTokenizer::index_of(name_str) {
-        Some(index) => {
-            *out_index = index;
-            StopDividingByFourStatus::Ok
-        }
-        None => StopDividingByFourStatus::UnknownTokenizer,
-    }
+    write_index(
+        name,
+        name_len,
+        out_index,
+        StopDividingByFourStatus::UnknownTokenizer,
+        TextTokenizer::index_of,
+    )
 }
 
 /// Writes a static UTF-8 slice `(out_ptr, out_len)` for the text tokenizer name at `index`.
@@ -58,16 +48,12 @@ pub unsafe extern "C" fn stopdividingbyfour_tokenizer_name(
     out_ptr: *mut *const u8,
     out_len: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_ptr.is_null() || out_len.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let Some(tok) = tokenizer_at(index) else {
-        return StopDividingByFourStatus::UnknownTokenizer;
-    };
-    let name = tok.name();
-    *out_ptr = name.as_ptr();
-    *out_len = name.len();
-    StopDividingByFourStatus::Ok
+    write_str(
+        out_ptr,
+        out_len,
+        tokenizer_at(index).map(TextTokenizer::name),
+        StopDividingByFourStatus::UnknownTokenizer,
+    )
 }
 
 /// Writes a static UTF-8 slice `(out_ptr, out_len)` for the tokenizer family at `index`
@@ -84,16 +70,12 @@ pub unsafe extern "C" fn stopdividingbyfour_tokenizer_family(
     out_ptr: *mut *const u8,
     out_len: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_ptr.is_null() || out_len.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let Some(tok) = tokenizer_at(index) else {
-        return StopDividingByFourStatus::UnknownTokenizer;
-    };
-    let family = tok.family().as_str();
-    *out_ptr = family.as_ptr();
-    *out_len = family.len();
-    StopDividingByFourStatus::Ok
+    write_str(
+        out_ptr,
+        out_len,
+        tokenizer_at(index).map(|tok| tok.family().as_str()),
+        StopDividingByFourStatus::UnknownTokenizer,
+    )
 }
 
 /// Returns whether exact encoding (`stopdividingbyfour_count_exact`, `stopdividingbyfour_encode`) is available for

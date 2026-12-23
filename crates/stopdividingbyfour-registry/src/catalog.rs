@@ -490,6 +490,9 @@ mod tests {
 
     #[rstest]
     #[case::raw_text("o200k_base", Some("o200k_base"))]
+    #[case::muse_glimmer("muse-glimmer", Some("muse-spark"))]
+    #[case::solar("solar", Some("mistral-sp-v1"))]
+    #[case::nemotron_omni("nemotron-omni", Some("mistral-nemo"))]
     #[case::request_model("claude-4.7-5.x", None)]
     #[case::missing("missing", None)]
     fn estimator_assignment_uses_declared_raw_text_policy(

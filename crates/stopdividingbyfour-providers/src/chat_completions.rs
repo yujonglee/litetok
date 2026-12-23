@@ -5,12 +5,23 @@ use stopdividingbyfour_runtime::Framing;
 use crate::{
     json::{Object, Tagged},
     request::Path,
-    Error, ProviderRequest, Result,
+    Error, ProviderRequest, RequestBody, Result,
 };
 
 /// An OpenAI Chat Completions body (`POST /v1/chat/completions`).
 #[derive(Clone, Debug, Deserialize)]
-pub struct ChatCompletions {
+#[serde(transparent)]
+pub struct ChatCompletions(Object<Body>);
+
+impl RequestBody for ChatCompletions {
+    fn model(&self) -> &str {
+        let Self(Object(body)) = self;
+        &body.model
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct Body {
     model: String,
     messages: Vec<Object<Message>>,
     tools: Option<Vec<Value>>,
@@ -94,7 +105,7 @@ struct Custom {
 impl TryFrom<ChatCompletions> for ProviderRequest {
     type Error = Error;
 
-    fn try_from(body: ChatCompletions) -> Result<Self> {
+    fn try_from(ChatCompletions(Object(body)): ChatCompletions) -> Result<Self> {
         let mut request = Self::new(body.model, Framing::OPENAI);
         request.tools(body.tools, "tools")?;
         request.tools(body.functions, "functions")?;

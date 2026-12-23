@@ -1,15 +1,13 @@
 from collections.abc import Mapping, Sequence
-from typing import Any, Literal, Protocol, TypedDict, final, type_check_only
+from typing import Any, Literal, Protocol, final, type_check_only
+
+from stopdividingbyfour import CustomModel, ImageDetail, ImageFormat, VideoResolution
 
 __all__ = [
     "AudioCounter",
-    "CustomModel",
     "Estimator",
-    "Framing",
     "ImageCounter",
-    "ImageDetail",
     "ImageDimensions",
-    "ImageFormat",
     "Model",
     "PrefixEstimate",
     "Registry",
@@ -17,9 +15,7 @@ __all__ = [
     "TextEstimate",
     "TextTokenizer",
     "TokenBreakdown",
-    "ToolFraming",
     "VideoCounter",
-    "VideoResolution",
     "audio_specs",
     "estimate_chat_completions",
     "estimate_messages",
@@ -31,10 +27,6 @@ __all__ = [
     "tokenizers",
     "video_specs",
 ]
-
-VideoResolution = Literal["default", "low", "medium", "high"]
-ImageDetail = Literal["auto", "low", "high"]
-ImageFormat = Literal["png", "jpeg", "webp", "gif"]
 
 @final
 class TextEstimate:
@@ -97,30 +89,6 @@ class RequestEstimate:
     def total(self) -> int: ...
     @property
     def calibrated(self) -> bool: ...
-
-class ToolFraming(TypedDict, total=False):
-    present: int
-    present_serial: int
-    choice_any: int
-    choice_tool: int
-    single_call: int
-    parallel_turn: int
-    parallel_call: int
-    per_input: int
-
-class Framing(TypedDict, total=False):
-    per_message: int
-    per_name: int
-    reply: int
-    system: int
-    tools: ToolFraming
-
-class _CustomModelId(TypedDict):
-    id: str
-
-class CustomModel(_CustomModelId, total=False):
-    base: str
-    framing: Framing
 
 @type_check_only
 class _Response(Protocol):
