@@ -18,7 +18,10 @@ test('Python, JS/WASM and C expose the same top-level estimators as Rust', () =>
     ...estimators('crates/stopdividingbyfour-providers/src/lib.rs', rust),
   ].sort()
   assert.ok(expected.length > 0)
-  assert.deepEqual(estimators('bindings/python/stopdividingbyfour/__init__.pyi', /^def (estimate_\w+)\(/gm), expected)
+  assert.deepEqual(
+    estimators('bindings/python/stopdividingbyfour/_stopdividingbyfour.pyi', /^def (estimate_\w+)\(/gm),
+    expected,
+  )
   assert.deepEqual(estimators('bindings/node/index.d.ts', /^export declare function (estimate[A-Z]\w+)\(/gm), expected)
   assert.deepEqual(
     estimators('crates/stopdividingbyfour-ffi/include/stopdividingbyfour.h', /\bstopdividingbyfour_(estimate_\w+)\(/g),
