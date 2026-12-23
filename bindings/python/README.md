@@ -117,12 +117,13 @@ estimator.registry_version  # None if the download failed
 estimator.count_estimate("gpt-4o", "Hello world")
 ```
 
+- The top-level `estimate_text` uses only the release's bundled data and ignores fetched registries and custom models. `estimator.count_estimate` uses the selected catalog and custom models and raises an error when no weights are assigned.
 - A successful fetch selects a complete v1 catalog, including tokenizer mappings, weights, framing and media parameters. Custom models override it and can use a fetched `base`. Only a missing ID falls back to the bundled catalog. Existing estimators keep their original data.
 - `registry_version` identifies the loaded revision. Save the downloaded JSON to reuse the same catalog later.
 - A failed download leaves the built-in data in use, and `registry_error` says why.
 - The SDK validates the entire snapshot before use. A model may support only some operations.
 - Pass `url` to use a copy you serve at `<url>/latest.json`.
-- Pass `http_client` to control the request: headers, a proxy, a timeout or retries. It is an `httpx.Client`, a `requests.Session`, or any object with a similar `get(url)`. Without it, `urllib` is used with a timeout of 3 seconds.
+- By default, `urllib` uses a 3-second timeout per network operation. Pass `http_client` for other limits, headers, a proxy or retries. It can be an `httpx.Client`, a `requests.Session`, or any object with a similar `get(url)`.
 
 `Registry` is the data on its own. `Registry.fetch` takes the same `url` and `http_client`, and always raises on a failure. `Registry.from_json` uses no network, for a file you bundle, save, or download with an async client:
 

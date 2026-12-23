@@ -204,8 +204,11 @@ match Registry::fetch() {
 let estimator = builder.build()?;
 ```
 
-A successful fetch selects one complete v1 catalog. `estimator.count_estimate("gpt-4o", "Hello world")`
-uses that revision's tokenizer mapping and weights. `estimator.model(id)` returns an owned handle
+The top-level `estimate_text` uses only the release's bundled data and ignores fetched registries
+and custom models. `estimator.count_estimate("gpt-4o", "Hello world")` uses the selected catalog
+and custom models and returns an error when no weights are assigned.
+
+A successful fetch selects one complete v1 catalog. `estimator.model(id)` returns an owned handle
 with the same framing, exact selection and media formulas, even after a later fetch.
 Models added with `model` take precedence. For capabilities covered by v1, only a missing ID
 falls back to the bundled catalog. `Registry::fetch` uses `ureq` and blocks for up to

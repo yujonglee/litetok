@@ -93,6 +93,10 @@ pub fn text_estimator_index(model: ModelId<'_>) -> Option<(usize, Option<TextFal
 
 /// Estimate raw text for a model, using substitute weights when needed.
 /// Invalid model IDs, oversized input and builds without raw-text weights return errors.
+///
+/// This function uses only the release's bundled data and ignores fetched registries and
+/// custom models. `Estimator::count_estimate` in the providers crate uses the selected catalog
+/// and custom models and returns an error when no weights are assigned.
 pub fn estimate_text(model: &str, text: impl AsRef<[u8]>) -> binding::Result<TextEstimate> {
     let id = ModelId::new(model).ok_or_else(|| Error::UnknownModel {
         name: model.to_string(),

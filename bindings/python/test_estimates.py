@@ -24,6 +24,13 @@ CUSTOM_MODEL_CASES = json.loads(
 )
 
 
+def test_exported_class_modules():
+    for name in stopdividingbyfour.__all__:
+        obj = getattr(stopdividingbyfour, name)
+        if isinstance(obj, type):
+            assert obj.__module__ == "stopdividingbyfour", name
+
+
 @pytest.mark.parametrize(
     "model, estimator, fallback",
     [
@@ -39,6 +46,8 @@ def test_estimate_text(model, estimator, fallback):
     assert result.count == stopdividingbyfour.TextTokenizer(estimator).count_estimate(text)
     assert result.estimator == estimator
     assert result.fallback == fallback
+    reason = f'"{fallback}"' if fallback else "None"
+    assert repr(result) == f'TextEstimate(count={result.count}, estimator="{estimator}", fallback={reason})'
     if fallback:
         with pytest.raises(ValueError):
             stopdividingbyfour.TextTokenizer.from_model(model)

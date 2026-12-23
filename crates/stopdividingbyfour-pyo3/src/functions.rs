@@ -19,6 +19,21 @@ pub struct TextEstimate {
     pub fallback: Option<&'static str>,
 }
 
+#[cfg(feature = "estimate")]
+#[pymethods]
+impl TextEstimate {
+    fn __repr__(&self) -> String {
+        let fallback = match self.fallback {
+            Some(reason) => format!("{reason:?}"),
+            None => "None".to_owned(),
+        };
+        format!(
+            "TextEstimate(count={}, estimator={:?}, fallback={fallback})",
+            self.count, self.estimator
+        )
+    }
+}
+
 /// Estimate raw text using the model's assigned weights or a local substitute.
 #[cfg(feature = "estimate")]
 #[pyfunction]

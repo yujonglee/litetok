@@ -121,6 +121,7 @@ estimator.registryVersion // null if the download failed
 estimator.countEstimate('gpt-4o', 'Hello world')
 ```
 
+- The top-level `estimateText` uses only the release's bundled data and ignores fetched registries and custom models. `estimator.countEstimate` uses the selected catalog and custom models and throws an error when no weights are assigned.
 - A successful fetch selects a complete v1 catalog, including tokenizer mappings, weights, framing and media parameters. Custom models override it and can use a fetched `base`. Only a missing ID falls back to the bundled catalog. Existing estimators keep their original data.
 - `registryVersion` identifies the loaded revision. Save the downloaded JSON to reuse the same catalog later.
 - A failed download leaves the built-in data in use, and `registryError` says why.

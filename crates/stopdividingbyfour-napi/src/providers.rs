@@ -1,5 +1,6 @@
 use napi_derive::napi;
 use stopdividingbyfour_providers::{self as providers, FieldCase};
+use stopdividingbyfour_runtime::TokenBreakdown;
 
 use crate::error::{count, js, slice_bytes};
 
@@ -23,13 +24,23 @@ pub struct RequestEstimate {
 fn convert(
     result: providers::Result<stopdividingbyfour_runtime::RequestEstimate>,
 ) -> napi::Result<RequestEstimate> {
-    js(result).map(|estimate| RequestEstimate {
-        total: count(estimate.total()),
-        text: count(estimate.tokens.text),
-        image: count(estimate.tokens.image),
-        audio: count(estimate.tokens.audio),
-        overhead: count(estimate.tokens.overhead),
-        calibrated: estimate.calibrated,
+    let result = js(result)?;
+    let TokenBreakdown {
+        text,
+        image,
+        audio,
+        video,
+        overhead,
+    } = result.tokens;
+    // Provider request bodies do not support video yet.
+    debug_assert_eq!(video, 0);
+    Ok(RequestEstimate {
+        total: count(result.total()),
+        text: count(text),
+        image: count(image),
+        audio: count(audio),
+        overhead: count(overhead),
+        calibrated: result.calibrated,
     })
 }
 

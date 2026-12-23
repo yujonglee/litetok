@@ -2,27 +2,23 @@ use pyo3::exceptions::{PyException, PyRuntimeError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{IntoPyDict, PyDict, PySequence};
 use stopdividingbyfour_providers::{self as providers, FieldCase};
+use stopdividingbyfour_runtime::TokenBreakdown;
 
 use crate::error::Result;
 
 /// Estimated input tokens of a provider request body.
-#[pyclass(frozen, eq, hash, from_py_object)]
+#[pyclass(frozen, eq, hash, from_py_object, get_all)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct RequestEstimate {
     /// Tokens for text.
-    #[pyo3(get)]
     pub text: usize,
     /// Tokens for images.
-    #[pyo3(get)]
     pub image: usize,
     /// Tokens for audio.
-    #[pyo3(get)]
     pub audio: usize,
     /// Tokens the provider adds around the content.
-    #[pyo3(get)]
     pub overhead: usize,
     /// Whether the estimator was trained on provider counts of requests with this shape.
-    #[pyo3(get)]
     pub calibrated: bool,
 }
 
@@ -31,7 +27,15 @@ impl RequestEstimate {
     /// Total input tokens.
     #[getter]
     fn total(&self) -> usize {
-        self.text + self.image + self.audio + self.overhead
+        // Keep the public Rust struct constructible without a separate total field.
+        TokenBreakdown {
+            text: self.text,
+            image: self.image,
+            audio: self.audio,
+            video: 0,
+            overhead: self.overhead,
+        }
+        .total()
     }
 
     fn __repr__(&self) -> String {
@@ -62,11 +66,20 @@ fn estimate(
 ) -> PyResult<RequestEstimate> {
     let result: Result<_> = estimate(&to_json(body)?).map_err(Into::into);
     let result = result?;
+    let TokenBreakdown {
+        text,
+        image,
+        audio,
+        video,
+        overhead,
+    } = result.tokens;
+    // Provider request bodies do not support video yet.
+    debug_assert_eq!(video, 0);
     Ok(RequestEstimate {
-        text: result.tokens.text,
-        image: result.tokens.image,
-        audio: result.tokens.audio,
-        overhead: result.tokens.overhead,
+        text,
+        image,
+        audio,
+        overhead,
         calibrated: result.calibrated,
     })
 }
@@ -147,7 +160,7 @@ impl providers::HttpClient for HttpClient<'_, '_> {
     }
 }
 
-/// Raises a `RuntimeError` when the download fails, and only then.
+/// Raises `RuntimeError` for offline mode, a failed download or an invalid downloaded registry.
 fn fetch(
     py: Python<'_>,
     url: Option<&str>,
@@ -304,4 +317,16 @@ pub fn estimate_chat_completions(body: &Bound<'_, PyAny>) -> PyResult<RequestEst
 #[pyfunction]
 pub fn estimate_responses(body: &Bound<'_, PyAny>) -> PyResult<RequestEstimate> {
     estimate(body, providers::estimate_responses)
+}
+
+#[test]
+fn request_total_saturates() {
+    let estimate = RequestEstimate {
+        text: usize::MAX,
+        image: 1,
+        audio: 0,
+        overhead: 0,
+        calibrated: false,
+    };
+    assert_eq!(estimate.total(), usize::MAX);
 }
