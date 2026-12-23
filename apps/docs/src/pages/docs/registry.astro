@@ -16,9 +16,28 @@ const nav = [{
     { label: 'Pin a snapshot', href: '#pin' },
     { label: 'Configure downloads', href: '#downloads' },
     { label: 'Model lookup and versions', href: '#versions' },
+    { label: 'Snapshot schema', href: '#schema' },
   ],
 }];
 const snapshot = 'https://registry.stopdividingbyfour.com/v1/latest.json';
+const example = `{
+  "schema_major": 1,
+  "version": 13,
+  "request_rule": "provider-events-v2",
+  "media_rule": "media-v2",
+  "models": [{
+    "id": "grok-4.7",
+    "tokenizer": "grok-4.7",
+    "reason": "explicit",
+    "exact": "unsupported",
+    "raw_frame": { "grok": 1251 }
+  }],
+  "tokenizers": [{
+    "id": "grok-4.7",
+    "family": "unknown",
+    "assignment": { "raw_text": { "fit": "grok-4.7" } }
+  }]
+}`;
 ---
 <Docs title={title} description={description} nav={nav}>
   <h1>{title}</h1>
@@ -110,9 +129,65 @@ const snapshot = 'https://registry.stopdividingbyfour.com/v1/latest.json';
     operation, so a model with text estimates may lack an image or audio rule.
   </p>
   <p class="mt-3">
-    <code>version</code> identifies the data revision. <code>schema_major</code> identifies the
-    snapshot format, currently <code>1</code> under <code>/v1</code>. New counting algorithms
-    require SDK support. If the SDK rejects a newer format or rule, upgrade it or load a
-    compatible saved snapshot.
+    Within the snapshot, the SDK looks for an exact model ID first, then the longest
+    matching prefix among rules marked <code>prefix: true</code>. It repeats this lookup
+    independently for text, images and audio.
+  </p>
+  <p class="mt-3">
+    <code>schema_major</code> identifies the JSON format served under <code>/v1</code>.
+    <code>version</code> identifies a data revision within that format.
+    <code>request_rule</code> and <code>media_rule</code> tell the SDK how to interpret requests
+    and media. For example, <code>provider-events-v2</code> selects the request counting rules
+    for revision 13 at the same <code>/v1/latest.json</code> URL. An SDK that rejects a rule
+    needs an upgrade or a compatible saved snapshot.
+  </p>
+
+  <h2 id="schema">Snapshot schema</h2>
+  <p>
+    To trace an estimate, start with the model ID in <code>models</code>, follow
+    <code>tokenizer</code> to a record in <code>tokenizers</code>, then look up its
+    <code>fit</code> in <code>fits</code>. Several models can share a fit and still
+    charge different amounts for a message.
+  </p>
+  <figure class="my-4 overflow-hidden rounded-lg border border-border bg-background">
+    <figcaption class="border-b border-border px-4 py-2 text-sm font-medium">
+      Revision 13 excerpt with one model and its tokenizer
+    </figcaption>
+    <pre class="overflow-x-auto px-4 py-3 text-sm"><code>{example}</code></pre>
+  </figure>
+  <p>
+    Here <code>assignment.raw_text.fit</code> selects the weights for estimating the
+    message text. A five-token user message costs 1,256 tokens as a request because
+    <code>raw_frame.grok</code> adds 1,251. The <code>exact</code> field says whether a
+    local encoder can count tokens exactly. This model supports estimation even though
+    exact counting is unavailable.
+  </p>
+  <ul class="mt-3 list-disc space-y-3 pl-5">
+    <li>
+      <code>models</code> records why each tokenizer matched in <code>reason</code>.
+      An optional <code>provider</code> identifies a hosted counting API and can include
+      a single-message measurement. The SDK can apply a <code>raw_frame</code> locally
+      even when the model has no provider entry.
+    </li>
+    <li>
+      <code>tokenizers</code> records the tokenizer family and estimator assignment.
+      For a <code>single_user_request</code> assignment, the SDK removes the overhead
+      recorded at training time and applies the model’s current <code>framing</code>.
+      See <a href="/docs/framing">request framing</a> for multi-turn and tool examples.
+    </li>
+    <li>
+      <code>fits</code> stores the training source, inference contract and learned weights.
+      For <code>linear-v1</code>, <code>bits</code> holds 23 floating-point coefficients
+      encoded as unsigned integers. The SDK checks their digest before using them.
+    </li>
+    <li>
+      <code>images</code> and <code>audio</code> list formulas with the model IDs and
+      prefixes they cover. Each formula specifies how the SDK converts inputs such as
+      image dimensions or audio duration into <a href="/docs/modality">media tokens</a>.
+    </li>
+  </ul>
+  <p class="mt-3">
+    The excerpt omits the fit and media arrays. Use the <a href={snapshot}>complete snapshot</a>
+    for loading. The SDK rejects the entire file if a reference is missing or a rule is unsupported.
   </p>
 </Docs>
