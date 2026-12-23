@@ -5,6 +5,7 @@ use stopdividingbyfour_providers::{
 };
 
 const FILE: &str = include_str!("registry.json");
+const PUBLISHED: &str = include_str!("../../../apps/registry/public/v1/latest.json");
 const BASE: &str = "claude-sonnet-5-5";
 
 fn estimator(models: &str) -> Estimator {
@@ -62,8 +63,7 @@ fn a_file_of_another_shape_is_an_error() {
 
 #[test]
 fn expanded_image_formulas_require_media_v2() {
-    let json = include_str!("../../../apps/registry/public/v1/latest.json");
-    let registry = Registry::from_json(json).unwrap();
+    let registry = Registry::from_json(PUBLISHED).unwrap();
     let id = "Qwen/Qwen3-VL-8B-Instruct";
     let formula = registry.model(id).unwrap().image_formula().unwrap();
     assert_eq!(
@@ -72,15 +72,14 @@ fn expanded_image_formulas_require_media_v2() {
             .unwrap()
             .formula()
     );
-    assert!(Registry::from_json(&json.replacen("media-v2", "media-v1", 1)).is_err());
+    assert!(Registry::from_json(&PUBLISHED.replacen("media-v2", "media-v1", 1)).is_err());
 }
 
-/// What `apps/registry` serves now has to be readable by this release.
 #[test]
-fn the_published_registry_matches_the_built_in_models() {
-    let json = include_str!("../../../apps/registry/public/v1/latest.json");
-    let registry = Registry::from_json(json).unwrap();
+fn published_exact_support_is_independent_of_estimation() {
     use stopdividingbyfour_runtime::snapshot::{Exact, MatchReason};
+
+    let registry = Registry::from_json(PUBLISHED).unwrap();
     let measured = registry.model("gpt-6.3-astra").unwrap();
     assert_eq!(
         measured.match_reason(),
@@ -92,13 +91,73 @@ fn the_published_registry_matches_the_built_in_models() {
         Some(6)
     );
     assert_eq!(measured.exact_selection(), Some(&Exact::Unsupported));
-    for model in stopdividingbyfour_runtime::request_models() {
-        let id = model.id.as_str();
-        let expected = model.framing.0;
-        let published = registry.model(id).unwrap();
+    for (id, encoding) in [("text-davinci-003", "p50k_base"), ("davinci", "r50k_base")] {
         assert_eq!(
-            published.request_model().unwrap().framing.0,
-            expected,
+            registry.model(id).unwrap().exact_selection(),
+            Some(&Exact::ExternalEncoding {
+                encoding: encoding.into()
+            }),
+            "{id}"
+        );
+    }
+}
+
+#[test]
+fn the_published_registry_matches_the_built_in_models() {
+    use stopdividingbyfour_registry::snapshot::Snapshot;
+    use stopdividingbyfour_runtime::{
+        request_models, Error, Model, ModelId, RequestModel, TargetFrame, TokenizerFamily,
+    };
+
+    fn request(model: RequestModel<'_>) -> (ModelId<'_>, TokenizerFamily, TargetFrame) {
+        (model.estimator.id, model.estimator.family, *model.framing)
+    }
+
+    let registry = Registry::from_json(PUBLISHED).unwrap();
+    let snapshot = Snapshot::decode(PUBLISHED).unwrap();
+    let prefixes = snapshot
+        .models
+        .iter()
+        .filter(|rule| rule.prefix)
+        .map(|rule| &rule.id)
+        .chain(snapshot.images.iter().flat_map(|entry| &entry.prefixes))
+        .chain(snapshot.audio.iter().flat_map(|entry| &entry.prefixes));
+    let probes = prefixes.map(|prefix| format!("{prefix}probe"));
+    let requests = request_models().iter().map(|model| model.id.to_string());
+    let ids = registry
+        .ids()
+        .map(str::to_owned)
+        .chain(requests)
+        .chain(probes);
+    for id in ids {
+        let published = registry
+            .model(&id)
+            .unwrap_or_else(|| panic!("missing {id}"));
+        // v1 has no video. Text-only models without estimators may be absent offline.
+        let embedded = match Model::from_id(&id) {
+            Ok(model) => Some(model),
+            Err(Error::UnknownModel { .. }) => None,
+            Err(err) => panic!("{id}: {err}"),
+        };
+        let embedded = embedded.as_ref();
+        assert_eq!(
+            published.image_formula(),
+            embedded.and_then(Model::image_formula),
+            "{id}"
+        );
+        assert_eq!(
+            published.audio_formula(),
+            embedded.and_then(Model::audio_formula),
+            "{id}"
+        );
+        assert_eq!(
+            published.raw_spec().map(|spec| spec.id),
+            embedded.and_then(Model::raw_spec).map(|spec| spec.id),
+            "{id}"
+        );
+        assert_eq!(
+            published.request_model().map(request),
+            embedded.and_then(Model::request_model).map(request),
             "{id}"
         );
     }
