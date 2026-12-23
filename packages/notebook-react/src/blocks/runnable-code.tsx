@@ -93,7 +93,6 @@ export function RunnableCode({
       <div
         data-slot="runnable-code"
         data-editable="true"
-        data-cell-edit={source !== code ? source : undefined}
         className={cn('min-w-0', className)}
         {...props}
       >

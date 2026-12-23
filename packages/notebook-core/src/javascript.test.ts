@@ -18,7 +18,14 @@ function fail(reason: string): never {
 
 const shapes = { Square, fail, names: () => ['square'] };
 const sides = { default: [1, 2, 3] };
-const run = javascriptKernel({ shapes, 'shapes/all': shapes, './sides.json': sides });
+const run = javascriptKernel({ modules: { shapes, 'shapes/all': shapes, './sides.json': sides } });
+
+test('extra configuration fields do not turn kernel options into importable modules', async () => {
+  const config = { modules: { shapes }, metadata: { name: 'demo' } };
+  const kernel = javascriptKernel(config);
+  assert.deepEqual(await kernel(`import { names } from 'shapes'; names();`), [{ kind: 'result', text: '["square"]' }]);
+  assert.equal((await kernel(`import { name } from 'metadata'; name;`))[0]?.kind, 'error');
+});
 
 test('a trailing expression is the result of the cell', async () => {
   const lines = await run(`import { Square } from 'shapes';

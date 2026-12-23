@@ -16,7 +16,6 @@ catalog:
   '@cloudflare/workers-types': 5.20261216.1
   '@t3-oss/env-core': ^0.13.11
   '@tailwindcss/vite': ^4.3.5
-  '@tanstack/react-form': ^1.33.6
   '@tanstack/react-query': ^5.108.0
   '@tanstack/react-table': ^8.21.3
   '@types/node': ^24.19.5
