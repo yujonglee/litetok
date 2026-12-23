@@ -10,7 +10,7 @@ use moka::future::Cache;
 use sentencepiece::SentencePieceProcessor;
 use stopdividingbyfour::Countable;
 use stopdividingbyfour_registry::{
-    sources::{repository, tekken_json, tokenizer_json},
+    sources::{repository, TokenizerFile},
     LabelSource, ModelCatalog, ModelRegistry,
 };
 use stopdividingbyfour_tokenizers::{
@@ -84,16 +84,10 @@ pub struct FilePin<'a> {
 
 impl<'a> FilePin<'a> {
     pub fn from_sources(sources: &'a [LabelSource]) -> Option<Self> {
-        let (format, sha256) = match sources.first()? {
-            LabelSource::HuggingFace { file, sha256, .. } if tokenizer_json(file) => {
-                (Format::HuggingFace, sha256)
-            }
-            LabelSource::HuggingFace { file, sha256, .. } if tekken_json(file) => {
-                (Format::Tekken, sha256)
-            }
-            LabelSource::Tekken { sha256, .. } => (Format::Tekken, sha256),
-            LabelSource::SentencePiece { sha256, .. } => (Format::SentencePiece, sha256),
-            _ => return None,
+        let (format, sha256) = match sources.first()?.served_file()? {
+            TokenizerFile::HuggingFace { sha256, .. } => (Format::HuggingFace, sha256),
+            TokenizerFile::Tekken { sha256 } => (Format::Tekken, sha256),
+            TokenizerFile::SentencePiece { sha256 } => (Format::SentencePiece, sha256),
         };
         let urls = sources.iter().filter_map(LabelSource::url).collect();
         Some(Self {

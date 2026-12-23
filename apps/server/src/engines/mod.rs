@@ -182,10 +182,11 @@ fn plan<'a>(
             let file = FileCounter::HuggingFace(tokenizer.clone());
             return Ok(Plan::Ready(Counter::File(file)));
         }
-        if let Some(counter) = TiktokenCounter::from_sources(&resolved.sources) {
+        let sources = resolved.exact_sources();
+        if let Some(counter) = TiktokenCounter::from_sources(sources) {
             return Ok(Plan::Ready(Counter::Tiktoken(counter)));
         }
-        if let Some(pin) = FilePin::from_sources(&resolved.sources) {
+        if let Some(pin) = FilePin::from_sources(sources) {
             return Ok(Plan::Load(pin));
         }
         if mode == Mode::Exact {
@@ -363,6 +364,57 @@ fn text_bytes(input: &impl Request) -> usize {
 mod tests {
     use super::*;
     use stopdividingbyfour::{Framing, VideoInput};
+    use stopdividingbyfour_registry::{snapshot::Exact, ModelCatalog, ModelResolver};
+
+    #[test]
+    fn exact_plan_covers_the_bundled_catalog_except_unserved_sentencepiece() {
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        let local = Local(&catalog);
+        // Some families also have served JSON checkpoints. Exempt only the Hub .model IDs.
+        let mut unserved = std::collections::BTreeSet::from([
+            "AI-Sweden-Models/gpt-sw3-126m",
+            "Gryphe/MythoMax-L2-13b",
+            "baichuan-inc/Baichuan2-7B-Chat",
+            "facebook/mbart-large-50-many-to-many-mmt",
+            "google/mt5-small",
+            "internlm/internlm2_5-7b-chat",
+            "microsoft/deberta-v3-base",
+        ]);
+        let models = catalog.models().map(|(id, _)| id.to_owned());
+        let prefixes = catalog
+            .prefixes()
+            .map(|(prefix, _)| format!("{prefix}probe"));
+        for model in models.chain(prefixes) {
+            let id = ModelId::new(&model).unwrap();
+            let advertised = catalog.resolve_text(id).unwrap().published_exact();
+            let resolved = local.lookup(&model).unwrap().unwrap();
+            let label_only = unserved.remove(model.as_str())
+                || matches!(resolved.tokenizer.as_str(), "gemma2-sp" | "gemma3-sp");
+            let selected = plan(&resolved, Selector::Model(&model), Mode::Exact);
+            if label_only {
+                assert!(
+                    matches!(advertised, Exact::Checkpoint { .. }),
+                    "stale exception for {model}"
+                );
+                assert!(matches!(selected, Err(ApiError::Unsupported)), "{model}");
+                continue;
+            }
+            match (&advertised, selected) {
+                (Exact::Checkpoint { sha256 }, Ok(Plan::Load(pin))) => {
+                    assert_eq!(pin.sha256, sha256, "{model}")
+                }
+                (
+                    Exact::BuiltIn { .. } | Exact::ExternalEncoding { .. },
+                    Ok(Plan::Ready(Counter::Tiktoken(_))),
+                ) => {}
+                (Exact::Unsupported, Err(ApiError::Unsupported)) => {
+                    assert!(resolved.exact_sources().is_empty(), "{model}")
+                }
+                _ => panic!("exact selection for {model} disagrees with {advertised:?}"),
+            }
+        }
+        assert!(unserved.is_empty(), "stale exceptions: {unserved:?}");
+    }
 
     #[test]
     fn video_rejects_the_entire_request() {

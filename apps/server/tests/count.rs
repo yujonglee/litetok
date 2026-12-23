@@ -131,6 +131,8 @@ async fn native_count_supports_texts_messages_and_auto_fallback(server: (Router,
 
 #[rstest]
 #[case("gemini-2.5-pro", "auto", "o200k_base", json!("no_estimator"))]
+#[case("zai-org/glm-4-9b-chat", "auto", "o200k_base", json!("no_estimator"))]
+#[case("moonshotai/Kimi-K2-Instruct", "auto", "o200k_base", json!("no_estimator"))]
 #[case("Qwen/Qwen3-8B", "estimate", "qwen3", Value::Null)]
 #[case("gemini-3.5-flash", "estimate", "gemma4-json", Value::Null)]
 #[case(
