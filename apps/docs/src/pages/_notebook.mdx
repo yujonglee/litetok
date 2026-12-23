@@ -279,9 +279,17 @@ table({
 
 For media, the SDK applies the model’s rules to dimensions and duration. Try the [modality calculators](/docs/modality) to compare models on the same input.
 
-- <span id="image-tokens">[Images](/docs/modality#images)</span> can cost more when one extra pixel adds a whole row of patches.
-- <span id="audio-tokens">[Audio](/docs/modality#audio)</span> costs <span id="audio-tokens-table">1,500 tokens per minute</span> on Gemini 3.8 Flash.
-- <span id="video-tokens">[Video](/docs/modality#video)</span> on the same model costs <span id="video-tokens-table">6,000 tokens per minute</span> at default resolution and 1 fps, including audio.
+<ul>
+  <li id="images-by-size-and-detail">
+    <a id="image-tokens" href="/docs/modality#images">Images</a> can cost more when one extra pixel adds a whole row of patches.
+  </li>
+  <li id="audio-by-duration">
+    <a id="audio-tokens" href="/docs/modality#audio">Audio</a> costs <span id="audio-tokens-table">1,500 tokens per minute</span> on Gemini 3.8 Flash.
+  </li>
+  <li id="video-by-frame-rate-and-resolution">
+    <a id="video-tokens" href="/docs/modality#video">Video</a> on the same model costs <span id="video-tokens-table">6,000 tokens per minute</span> at default resolution and 1 fps, including audio.
+  </li>
+</ul>
 
 </ProseCell>
 

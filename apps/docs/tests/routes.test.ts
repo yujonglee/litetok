@@ -76,7 +76,14 @@ describe('docs Worker routes', () => {
     expect(comparison).toContain('28 tokens under (29%)');
     expect(comparison).toContain('1 token over (1%)');
     expect(html).toContain('href="/docs"');
-    expect(html).toContain('href="/docs/modality#images"');
+    for (const [slug, section] of [
+      ['images-by-size-and-detail', 'images'],
+      ['audio-by-duration', 'audio'],
+      ['video-by-frame-rate-and-resolution', 'video'],
+    ]) {
+      expect(html).toContain(`id="${slug}"`);
+      expect(html).toContain(`href="/docs/modality#${section}"`);
+    }
     expect(html).toContain(`property="og:image" content="${site}/og.png"`);
     expect(html).toContain(`name="twitter:image" content="${site}/og.png"`);
     expect(html).not.toContain('name="robots"');
