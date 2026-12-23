@@ -35,7 +35,7 @@
     "build:node": {
       "command": "node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --esm --js native.js --dts native.d.ts && node build-types.js",
       "options": { "cwd": "{projectRoot}" },
-      "dependsOn": [{ "projects": ["stopdividingbyfour-providers"], "target": "request-schema" }],
+      "dependsOn": ["check-generated-types"],
       "cache": false,
       "inputs": ["production", "^production", "rust", "jsRuntime", { "externalDependencies": ["@napi-rs/cli"] }],
       "outputs": [

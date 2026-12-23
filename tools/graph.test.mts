@@ -86,6 +86,11 @@ test('SDK registry defaults select the registry Worker in the registry workflow'
   }
 })
 
+test('the native build checks committed declarations before regenerating them', () => {
+  const build = graph.nodes['stopdividingbyfour-node']?.data.targets?.['build:node']
+  assert.ok(build?.dependsOn?.includes('check-generated-types'))
+})
+
 test('provider schema edits select both binding type checks', () => {
   for (const file of ['src/responses.rs', 'codegen/request-schema.rs']) {
     assert.deepEqual(
