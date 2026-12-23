@@ -30,11 +30,41 @@ export declare class Estimator {
   /** The version of the registry, or `null` when only the built-in data is in use. */
   get registryVersion(): number | null
   /** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
-  estimateMessages(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+  estimateMessages(body: {
+    model: string
+    messages: ReadonlyArray<object>
+    system?: string | ReadonlyArray<object> | null
+    max_tokens?: number
+    tools?: ReadonlyArray<unknown> | null
+    tool_choice?: string | object | null
+    thinking?: object | null
+    output_config?: object | null
+  }): RequestEstimate
   /** Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`). */
-  estimateChatCompletions(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+  estimateChatCompletions(body: {
+    model: string
+    messages: ReadonlyArray<object>
+    tools?: ReadonlyArray<unknown> | null
+    tool_choice?: string | object | null
+    parallel_tool_calls?: boolean | null
+    functions?: ReadonlyArray<unknown> | null
+    response_format?: object | null
+    reasoning_effort?: string | null
+  }): RequestEstimate
   /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
-  estimateResponses(body: { model?: string; input?: string | ReadonlyArray<object> | null }): RequestEstimate
+  estimateResponses(body: {
+    model: string
+    input?: string | ReadonlyArray<object> | null
+    instructions?: string | null
+    tools?: ReadonlyArray<unknown> | null
+    tool_choice?: string | object | null
+    parallel_tool_calls?: boolean | null
+    text?: object | null
+    reasoning?: object | null
+    previous_response_id?: null
+    conversation?: null
+    prompt?: null
+  }): RequestEstimate
 }
 
 /** A supported image token counter, looked up by spec name or model ID. */
@@ -140,13 +170,43 @@ export interface CustomModel {
 }
 
 /** Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`). */
-export declare function estimateChatCompletions(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+export declare function estimateChatCompletions(body: {
+  model: string
+  messages: ReadonlyArray<object>
+  tools?: ReadonlyArray<unknown> | null
+  tool_choice?: string | object | null
+  parallel_tool_calls?: boolean | null
+  functions?: ReadonlyArray<unknown> | null
+  response_format?: object | null
+  reasoning_effort?: string | null
+}): RequestEstimate
 
 /** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
-export declare function estimateMessages(body: { model: string; messages: ReadonlyArray<object> }): RequestEstimate
+export declare function estimateMessages(body: {
+  model: string
+  messages: ReadonlyArray<object>
+  system?: string | ReadonlyArray<object> | null
+  max_tokens?: number
+  tools?: ReadonlyArray<unknown> | null
+  tool_choice?: string | object | null
+  thinking?: object | null
+  output_config?: object | null
+}): RequestEstimate
 
 /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
-export declare function estimateResponses(body: { model?: string; input?: string | ReadonlyArray<object> | null }): RequestEstimate
+export declare function estimateResponses(body: {
+  model: string
+  input?: string | ReadonlyArray<object> | null
+  instructions?: string | null
+  tools?: ReadonlyArray<unknown> | null
+  tool_choice?: string | object | null
+  parallel_tool_calls?: boolean | null
+  text?: object | null
+  reasoning?: object | null
+  previous_response_id?: null
+  conversation?: null
+  prompt?: null
+}): RequestEstimate
 
 /** Estimate raw text using the model's assigned weights or a local substitute. */
 export declare function estimateText(model: string, text: string | Uint8Array): TextEstimate

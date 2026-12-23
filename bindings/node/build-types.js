@@ -6,6 +6,46 @@ import { readFileSync, writeFileSync } from 'node:fs'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const blocks = read('native.d.ts').split('\n\n')
+// Both wrappers take provider bodies. The addon uses MessagesJson for two different APIs.
+const tools = ['tools?: ReadonlyArray<unknown> | null', 'tool_choice?: string | object | null']
+const openaiTools = [...tools, 'parallel_tool_calls?: boolean | null']
+const bodies = {
+  estimateMessages: [
+    'model: string',
+    'messages: ReadonlyArray<object>',
+    'system?: string | ReadonlyArray<object> | null',
+    'max_tokens?: number',
+    ...tools,
+    'thinking?: object | null',
+    'output_config?: object | null',
+  ],
+  estimateChatCompletions: [
+    'model: string',
+    'messages: ReadonlyArray<object>',
+    ...openaiTools,
+    'functions?: ReadonlyArray<unknown> | null',
+    'response_format?: object | null',
+    'reasoning_effort?: string | null',
+  ],
+  estimateResponses: [
+    'model: string',
+    'input?: string | ReadonlyArray<object> | null',
+    'instructions?: string | null',
+    ...openaiTools,
+    'text?: object | null',
+    'reasoning?: object | null',
+    // Content stored by OpenAI cannot be counted.
+    'previous_response_id?: null',
+    'conversation?: null',
+    'prompt?: null',
+  ],
+}
+
+function requestSignature(_, indent = '', method) {
+  const fields = bodies[method].map((field) => `${indent}  ${field}`).join('\n')
+  return `${indent}${method}(body: {\n${fields}\n${indent}})`
+}
+
 // `registry.js` and the two `Estimator` classes implement these.
 const REQUEST = `/** Which registry to download, and how. */
 export interface RegistryRequest {
@@ -61,8 +101,7 @@ const declarations = blocks
   .filter((block) => !isAlias(block) && !block.includes('__napiBindingTarget') && !block.includes('auto-generated'))
   .join('\n\n')
   .replaceAll(/\bUtf8Text\b/g, 'string | Uint8Array')
-  .replaceAll('json: MessagesJson', 'body: { model: string; messages: ReadonlyArray<object> }')
-  .replaceAll('json: ResponsesJson', 'body: { model?: string; input?: string | ReadonlyArray<object> | null }')
+  .replaceAll(/(^  )?(estimate\w+)\(json: (?:Messages|Responses)Json\)/gm, requestSignature)
   .trimEnd()
   .replace('  constructor(models: string, registry?: string)\n', ESTIMATOR)
 if (!declarations.includes(ESTIMATOR)) throw new Error('native.d.ts does not declare Estimator')
