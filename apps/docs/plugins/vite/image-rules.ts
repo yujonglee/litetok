@@ -3,14 +3,14 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'smol-toml';
 import type { Plugin } from 'vite';
-import type { ImageFormula, ImageRules } from '../../src/lib/image-grid.ts';
+import { IMAGE_MODELS, imageFormula, type ImageRules } from '../../src/lib/image-grid.ts';
 
 const registry = fileURLToPath(new URL('../../../../crates/stopdividingbyfour-registry/media/image/', import.meta.url));
 const suffix = '?rules';
 
 /** `media/image/<spec>.toml`. */
 interface ImageSpec {
-  formula: ImageFormula;
+  formula: { type: string };
   models?: string[];
   prefixes?: string[];
 }
@@ -26,6 +26,7 @@ export async function readImageRules() {
     for (const model of models) rules.models[model] = spec;
     for (const prefix of prefixes) rules.prefixes[prefix] = spec;
   }
+  for (const model of IMAGE_MODELS) imageFormula(rules, model);
   return { rules, files };
 }
 
