@@ -13,7 +13,6 @@ export const npmRegistry = 'https://registry.npmjs.org/'
 export const wasmFile = `${packageName}.wasm`
 export const crates = [
   `${packageName}-registry`,
-  `${packageName}-text`,
   `${packageName}-core`,
   `${packageName}-runtime`,
   `${packageName}-providers`,

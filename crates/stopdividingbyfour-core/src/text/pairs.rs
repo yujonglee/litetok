@@ -2,7 +2,7 @@
 //! some language.
 
 /// Table width: 29 symbols, rounded up so a masked symbol indexes without a bounds check.
-pub const STRIDE: usize = 32;
+const STRIDE: usize = 32;
 
 const ACCENTED: u8 = 27;
 const CONTINUATION: u8 = 28;
@@ -29,13 +29,13 @@ const BLOCK: usize = 64;
 /// map to 1–26, leads 0xC3–0xC9 and 0xE1 to 27, UTF-8 continuation bytes to 28 and
 /// all other bytes to 0. Under linear-v1, even non-Latin 0xE1 leads score as accented
 /// Latin after a space (0, 27) or a continuation byte (28, 27).
-pub struct PairTable([[u8; STRIDE]; STRIDE]);
+pub(crate) struct PairTable([[u8; STRIDE]; STRIDE]);
 
 impl PairTable {
     /// # Panics
     ///
     /// If a pair without a letter or the start of one has a score. Scans skip those.
-    pub const fn new(scores: [[u8; STRIDE]; STRIDE]) -> Self {
+    pub(crate) const fn new(scores: [[u8; STRIDE]; STRIDE]) -> Self {
         let other = [0, CONTINUATION as usize];
         let mut i = 0;
         while i < 4 {
@@ -48,7 +48,7 @@ impl PairTable {
 
 /// A running total. It depends only on bytes, so it is the same however text is split.
 #[derive(Clone, Default)]
-pub struct PairScore {
+pub(crate) struct PairScore {
     last: u8,
     // A text of `i32::MAX` bytes can exceed 32 bits.
     sum: u64,
@@ -56,16 +56,16 @@ pub struct PairScore {
 
 impl PairScore {
     /// Forgets the last byte, so the next text does not pair with it.
-    pub fn end_text(&mut self) {
+    pub(crate) fn end_text(&mut self) {
         self.last = 0;
     }
 
     /// The sum of the scores so far.
-    pub fn total(&self) -> u64 {
+    pub(crate) fn total(&self) -> u64 {
         self.sum
     }
 
-    pub fn append(&mut self, table: &PairTable, s: &[u8]) {
+    pub(crate) fn append(&mut self, table: &PairTable, s: &[u8]) {
         let mut symbols = [0u8; BLOCK + 1];
         symbols[0] = self.last;
         let (blocks, rest) = s.as_chunks::<BLOCK>();

@@ -1,11 +1,11 @@
 //! Lenient UTF-8 decoding.
 
-use crate::script::{script, script_3byte, Script};
+use super::{script, script::script_3byte, Script};
 
 /// Decodes and classifies a valid 3-byte UTF-8 scalar value from `(b0, b1, b2)` with lead byte
 /// `b0` in `0xE0..0xF0`. Returns `None` if malformed, overlong, or a surrogate.
 #[inline(always)]
-pub fn decode_3byte(b0: u8, b1: u8, b2: u8) -> Option<(u32, Script)> {
+pub(crate) fn decode_3byte(b0: u8, b1: u8, b2: u8) -> Option<(u32, Script)> {
     let c1 = b1 ^ 0x80;
     let c2 = b2 ^ 0x80;
     if (c1 | c2) < 0x40 {
@@ -20,7 +20,7 @@ pub fn decode_3byte(b0: u8, b1: u8, b2: u8) -> Option<(u32, Script)> {
 /// Decodes and classifies one non-ASCII scalar value at `i` with lead byte `b >= 0x80`.
 /// Invalid, truncated, overlong and surrogate sequences return `(b as u32, 1, Script::Latin)`.
 #[inline(always)]
-pub fn decode_non_ascii(s: &[u8], i: usize, b: u8) -> (u32, usize, Script) {
+pub(crate) fn decode_non_ascii(s: &[u8], i: usize, b: u8) -> (u32, usize, Script) {
     let n = s.len();
     if b < 0xE0 {
         if b >= 0xC2 && i + 1 < n {
