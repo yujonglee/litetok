@@ -36,6 +36,7 @@ pub mod messages {
     /// [`Error::InvalidDuration`](super::Error::InvalidDuration).
     pub const INVALID_DURATION: &str =
         "durationMs must be an integer between 0 and 9007199254740991";
+    pub const INVALID_AUDIO: &str = "invalid or unsupported audio data";
 }
 
 /// Every error a binding reports.

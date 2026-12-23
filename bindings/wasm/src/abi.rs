@@ -42,7 +42,7 @@ statuses! {
     TextUncompiled = -9 => "",
     /// Not an error: the image sniffer needs the window at another offset.
     Seek = -10 => "",
-    InvalidAudio = -11 => "invalid or unsupported audio data",
+    InvalidAudio = -11 => messages::INVALID_AUDIO,
     InvalidVideoFps = -12 => messages::INVALID_VIDEO_FPS,
     InvalidVideoResolution = -13 => messages::INVALID_VIDEO_RESOLUTION,
     InvalidVideo = -14 => "missing or invalid video metadata or unsupported sampling options",

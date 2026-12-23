@@ -5,8 +5,8 @@ use base64::{
 };
 use serde_json::Value;
 use stopdividingbyfour_runtime::{
-    image_dimensions, AudioFormat, AudioInput, ContentPart, Framing, ImageDetail, ImageInput, Item,
-    Model, Request, RequestEstimate, ToolChoice,
+    binding::messages, image_dimensions, AudioFormat, AudioInput, ContentPart, Framing,
+    ImageDetail, ImageInput, Item, Model, Request, RequestEstimate, ToolChoice,
 };
 
 use crate::{json, Error, Result};
@@ -129,7 +129,7 @@ impl ProviderRequest {
             .map_err(|_| path.unsupported("audio data is not valid base64"))?;
         let ms = format
             .duration_ms(&bytes)
-            .ok_or_else(|| path.unsupported("invalid or unsupported audio data"))?;
+            .ok_or_else(|| path.unsupported(messages::INVALID_AUDIO))?;
         self.items.push(Entry::Audio(AudioInput::from_ms(ms)));
         Ok(())
     }

@@ -741,6 +741,25 @@
   },
   {
     "api": "chat_completions",
+    "name": "120 ms PCM WAV piped from ffmpeg with unknown RIFF and data sizes",
+    "body": {
+      "model": "gpt-4o-audio-preview",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "input_audio",
+              "input_audio": {"data": "UklGRv////9XQVZFZm10IBAAAAABAAEAZAAAAGQAAAABAAgAZGF0Yf////+AgICAgICAgICAgIA=", "format": "wav"}
+            }
+          ]
+        }
+      ]
+    },
+    "estimate": {"text": 1, "image": 0, "audio": 2, "overhead": 6, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
     "name": "model without an audio rule",
     "body": {
       "model": "gpt-4o",

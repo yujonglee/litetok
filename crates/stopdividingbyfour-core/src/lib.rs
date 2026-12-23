@@ -1,5 +1,5 @@
-//! Feature extraction, text token-count estimation, and analytical media token counters shared
-//! by inference and training.
+//! Text feature extraction and scoring shared by inference and training. The runtime also uses
+//! analytical media token counters and optional image dimension and audio duration readers.
 //!
 //! This crate is an implementation detail. For the public Rust API, add
 //! [`stopdividingbyfour`](https://docs.rs/stopdividingbyfour/) with `cargo add stopdividingbyfour`.

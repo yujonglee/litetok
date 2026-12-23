@@ -38,7 +38,7 @@ curl -H 'Content-Type: application/json' \
   http://127.0.0.1:3000/v1/chat/completions/input_tokens
 ```
 
-The server reads complete WAV sample frames or MP3 frame headers and rounds each clip up to milliseconds. The model's audio rule applies once per clip even in `exact` text mode. For example, one second adds 10 tokens for `gpt-4o-audio-preview`. The body limit includes the base64 encoding. Invalid clips, unsupported formats, stored audio IDs and models without an audio counter return `422`.
+The server reads complete WAV sample frames or MP3 frame headers and rounds each clip up to milliseconds. For WAV clips piped from tools such as ffmpeg, `0xffffffff` in the RIFF or `data` size field means the chunk extends to the end of the clip. The model's audio rule applies once per clip even in `exact` text mode. For example, one second adds 10 tokens for `gpt-4o-audio-preview`. The body limit includes the base64 encoding. Invalid clips, unsupported formats, stored audio IDs and models without an audio counter return `422`.
 
 ### `POST /v1/responses/input_tokens` (OpenAI Responses shape)
 
