@@ -15,7 +15,7 @@ function example(label: string, language: string) {
   return spec.slice(start + marker.length, end);
 }
 
-test('the proposed Astra group compiles to the documented model and shared profile', () => {
+test('the Astra group compiles to the documented model and shared profile', () => {
   // Convert TOML's null-prototype tables to ordinary JSON records.
   const family = structuredClone(parse(example('family', 'toml')));
   const [group] = family.group as {
@@ -53,7 +53,7 @@ test('the proposed Astra group compiles to the documented model and shared profi
   });
 });
 
-test('the proposed fit digest covers the trained baseline and little-endian weights', () => {
+test('the fit digest covers the trained baseline and little-endian weights', () => {
   const fit = JSON.parse(example('fit', 'json'));
   const weights = Buffer.alloc(92);
   assert.equal(fit.bits.length, 23);

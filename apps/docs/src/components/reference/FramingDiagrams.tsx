@@ -2,7 +2,7 @@ import * as Diagram from '@stopdividingbyfour/ui/components/diagram';
 
 export function ModelFrameDiagram() {
   return (
-    <Diagram.Root label="For one user message on gpt-6.3-astra, the SDK selects o200k_base and a six-token frame. Five text tokens plus six overhead tokens give eleven input tokens.">
+    <Diagram.Root label="For one user message on gpt-6.3-astra, the SDK selects o200k_base and the oai-compact profile. Five text tokens plus six overhead tokens give eleven input tokens.">
       <Diagram.Node id="request" title="Responses" note="one user message">
         <Diagram.TextStack>
           <Diagram.Text>gpt-6.3-astra</Diagram.Text>
@@ -12,7 +12,7 @@ export function ModelFrameDiagram() {
       <Diagram.Node id="model-frame" title="Model lookup" note="exact model ID">
         <Diagram.TextStack>
           <Diagram.Text tone="series-1">o200k_base</Diagram.Text>
-          <Diagram.Text tone="primary">OpenAI frame</Diagram.Text>
+          <Diagram.Text tone="primary">oai-compact</Diagram.Text>
         </Diagram.TextStack>
       </Diagram.Node>
       <Diagram.Node id="parts" title="Input tokens" note="default settings">

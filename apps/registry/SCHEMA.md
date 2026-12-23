@@ -1,15 +1,14 @@
-# Registry specification · proposed pre-launch revision 14
+# Registry specification · request profiles and media rules
 
-**Status: proposal for review.** The deployed contract is described in the [registry guide](README.md).
-This specification targets the existing `/v1/latest.json` endpoint with `schema_major = 1`.
-Revision 14 assumes revision 13 is still current at cutover. Use the next free revision if it advances.
+This specification defines `provider-events-v3` and `media-v3` for `/v1/latest.json` with
+`schema_major = 1`. The [registry guide](README.md) covers reader compatibility and publishing.
 
 A model chooses its text tokenizer once. Each request shape can select a different rendering profile.
 The profile owns every numeric charge for that rendering. The SDK owns parsing, grouping, arithmetic,
 rounding and eligibility. Hosted counting is a separate capability with an explicit link to a probe.
 Both the bundled tables and the downloadable snapshot compile from the same validated records.
 
-## Why change the contract?
+## Validation cases from revision 13
 
 - **One value has two owners.** Revision 13 repeats the first-user cost for all 15 hosted OpenAI IDs.
   All 15 agree. In a copy of the snapshot, changing only Astra's local cost from 6 to 70 passed
@@ -284,7 +283,8 @@ A rejected refresh preserves the active generation.
   calls and replies, changing only `extra_call` from 2 to 3 must move overhead from 1265 to 1266
   while the old handle retains 1265. A prefix-only GPT-5 variant gets no exact-ID request profile.
   A one-minute `vertex_ai/gemini-embedding-2` video costs 6060 versus 2112 for the bare ID.
-- Ship the readers, bundled data and publisher together for this one pre-launch reset. Strict older
+- Use revision 14 if revision 13 is still current at cutover. Otherwise use the next free revision.
+  Ship the readers, bundled data and publisher together for this one pre-launch reset. Strict older
   readers reject the new fields and rule IDs. Verify the candidate against the release builds before
   replacing `latest.json`. Retain the prior reader and snapshot together for rollback.
 

@@ -10,11 +10,10 @@ const description = 'See how model-specific message boundaries, roles and tools 
 const nav = [{
   title: 'On this page',
   links: [
-    { label: 'Choosing a frame', href: '#selection' },
+    { label: 'Choosing a request profile', href: '#selection' },
     { label: 'Counting turns', href: '#turns' },
     { label: 'Adding tools', href: '#tools' },
     { label: 'Checking an estimate', href: '#checks' },
-    { label: 'Proposed request profiles', href: '#profiles' },
   ],
 }];
 ---
@@ -36,26 +35,29 @@ const nav = [{
     Reserve space for generated output separately.
   </p>
 
-  <h2 id="selection">Choosing a frame</h2>
+  <h2 id="selection">Choosing a request profile</h2>
   <p>
-    The SDK looks up the model ID in the <a href="/docs/registry#versions">model registry</a>.
-    Two models can share a tokenizer and still wrap the same message differently.
-    For example, <code>gpt-4o</code> uses the same <code>o200k_base</code> text weights
-    as <code>gpt-6.3-astra</code> and adds seven tokens to this message.
+    A request profile lists the token costs for roles, message boundaries and tools.
+    The <a href="/docs/registry#schema">model record</a> selects a profile for each request
+    shape. For Astra, <code>requests.chat</code> and <code>requests.responses</code> both
+    point to <code>oai-compact</code>. Its <code>first_user</code> cost is six tokens.
+    GPT-4o shares Astra’s <code>o200k_base</code> text weights and charges seven tokens
+    for the same message.
   </p>
   <p class="mt-3">
     With a raw text estimator, the SDK counts the content and adds the selected frame.
     If the model uses substitute text weights, it can still keep its own frame.
     For a model trained on whole requests, the SDK removes the training example’s framing
-    before it applies the rules for your request. A request shape without a measured
-    template can use a generic approximation that counts role names as text.
+    before it applies the selected profile. A request shape with no profile uses a generic
+    approximation that can count role names as text.
   </p>
 
   <h2 id="turns">Counting turns</h2>
   <p>
-    Repeat the same five tokens in three messages. On <code>gpt-6.3-astra</code>,
-    each message after the first adds four tokens for the boundary. An assistant message
-    adds two more. The second user message therefore costs nine tokens.
+    Repeat the same five tokens in three messages on <code>gpt-6.3-astra</code>.
+    The first user message adds six tokens of overhead. Each later message adds
+    <code>next_turn</code> (four tokens), and the assistant adds <code>assistant_extra</code>
+    (two tokens). That gives <code>6 + 2 × 4 + 2 = 16</code> tokens of overhead.
   </p>
   <figure class="my-6">
     <figcaption class="text-sm font-medium">Running input count for a single Responses request</figcaption>
@@ -91,33 +93,18 @@ const nav = [{
   <p>
     These examples use counts measured on December 23, 2026. To check a different model,
     send the same body to the SDK and the provider’s input counting endpoint.
-    Start with one user message, then add a system prompt, a second turn or a tool
-    one at a time. Compare the change in each total to isolate the cost of that addition.
+    Start with one user message. For Astra, the <a href="/docs/registry#capabilities">measured
+    Responses baseline</a> comes from the same <code>first_user</code> field. Subtract six
+    from the provider’s eleven tokens to recover the five text tokens.
+  </p>
+  <p class="mt-3">
+    Add a system prompt, a second turn or a tool one at a time. Compare the change in
+    each total to isolate the cost of that addition.
   </p>
   <p class="mt-3">
     <code>calibrated</code> indicates whether the request matches the conditions of a
     single-user training example. A multi-turn estimate can match the provider with
     <code>calibrated</code> set to <code>false</code>. To reproduce a local count,
     keep the SDK version and <a href="/docs/registry#pin">pin the registry snapshot</a>.
-  </p>
-
-  <h2 id="profiles">Proposed request profiles</h2>
-  <p>
-    The <a href="/docs/registry#proposal">proposed registry schema</a> gives each request
-    shape a named set of costs. For the <a href="#turns">three turns above</a>, the SDK
-    would look up <code>gpt-6.3-astra</code>, follow <code>requests.responses</code> to
-    <code>oai-compact</code> and apply three fields from that profile.
-  </p>
-  <ul class="mt-3 list-disc space-y-3 pl-5">
-    <li><code>first_user</code> adds 6 tokens once.</li>
-    <li><code>next_turn</code> adds 4 tokens for each of the two later messages.</li>
-    <li><code>assistant_extra</code> adds 2 tokens for the one assistant message.</li>
-  </ul>
-  <p class="mt-3">
-    That gives <code>6 + 2 × 4 + 2 = 16</code> tokens of overhead and 31 tokens with the text.
-    To compare the first user message with a raw text count, the SDK would subtract the same
-    <code>first_user</code> value from the provider’s 11-token total, leaving 5 text tokens.
-    Sharing this value prevents the local estimate and the provider comparison from using
-    different costs for the same message.
   </p>
 </Docs>
