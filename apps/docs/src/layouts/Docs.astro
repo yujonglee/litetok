@@ -57,7 +57,7 @@ const pageTitle = `${title} | ${packageName}`;
           popover
           aria-label="Documentation"
           data-slot="docs-nav"
-          class="inset-auto top-[anchor(bottom)] right-[anchor(right)] not-supports-[top:anchor(bottom)]:top-20 not-supports-[top:anchor(bottom)]:right-2 sm:not-supports-[top:anchor(bottom)]:top-26 sm:not-supports-[top:anchor(bottom)]:right-3 m-0 mt-2 max-h-[70dvh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover px-5 pt-5 text-sm/5 text-foreground shadow-md [position-anchor:--docs-bar] lg:hidden"
+          class="inset-auto top-[anchor(bottom)] right-[anchor(right)] [--menu-top:5rem] sm:[--menu-top:6.5rem] not-supports-[top:anchor(bottom)]:top-(--menu-top) not-supports-[top:anchor(bottom)]:right-2 sm:not-supports-[top:anchor(bottom)]:right-3 m-0 mt-2 max-h-[min(70dvh,100dvh_-_var(--menu-top)_-_1rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover px-5 pt-5 text-sm/5 text-foreground shadow-md [position-anchor:--docs-bar] lg:hidden"
         >
           <DocsNav nav={nav} />
         </nav>
