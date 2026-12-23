@@ -101,5 +101,34 @@ fn shapes(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, exact, request, messages, shapes);
+fn chat_completions(c: &mut Criterion) {
+    // Some malformed fixtures exceed serde_json's nesting limit. Borrow
+    // the original JSON and time only the public request call.
+    #[derive(serde::Deserialize)]
+    struct Case<'a> {
+        benchmark: Option<&'a str>,
+        #[serde(borrow)]
+        body: &'a serde_json::value::RawValue,
+    }
+    let cases: Vec<Case> = serde_json::from_str(include_str!(
+        "../../stopdividingbyfour-providers/tests/requests.json"
+    ))
+    .unwrap();
+    let mut group = c.benchmark_group("chat_completions");
+    for case in cases {
+        if let Some(id) = case.benchmark {
+            group.bench_with_input(id, case.body.get(), |b, body| {
+                b.iter(|| {
+                    black_box(
+                        stopdividingbyfour::providers::estimate_chat_completions(black_box(body))
+                            .unwrap(),
+                    )
+                });
+            });
+        }
+    }
+    group.finish();
+}
+
+criterion_group!(benches, exact, request, messages, shapes, chat_completions);
 criterion_main!(benches);

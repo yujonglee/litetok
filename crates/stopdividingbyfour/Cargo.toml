@@ -63,5 +63,9 @@ stopdividingbyfour-providers = { workspace = true, optional = true }
 stopdividingbyfour-pyo3 = { workspace = true, optional = true }
 stopdividingbyfour-napi = { workspace = true, optional = true }
 
+[dev-dependencies]
+proptest.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+
 [package.metadata.docs.rs]
 features = ["exact", "providers", "fetch", "pyo3", "napi"]

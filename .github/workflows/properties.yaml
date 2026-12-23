@@ -1,0 +1,44 @@
+name: SDK properties
+
+on:
+  pull_request:
+    paths:
+      - 'bindings/**'
+      - 'apps/registry/public/v1/latest.json'
+      - 'crates/**'
+      - 'Cargo.*'
+      - 'mise.toml'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'nx.json'
+      - '.github/workflows/properties.yaml'
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: properties-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cmd-format: mise exec -- {0}
+          shared-key: sdk-properties
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Replay Rust cases in Python, Node and Wasm
+        env:
+          SDK_TEST_SEED: ${{ github.event_name == 'pull_request' && '42' || github.run_id }}
+          SDK_TEST_CASES: ${{ github.event_name == 'pull_request' && '24' || '256' }}
+        run: mise exec -- pnpm nx run @stopdividingbyfour/workspace:properties --output-style=static

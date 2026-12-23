@@ -44,6 +44,7 @@ napi-build = "2"
 napi-derive = "3"
 ndarray = "0.17.2"
 pico-args = "0.5"
+proptest = { version = "1.9", default-features = false, features = ["std"] }
 # A range, so a host extension on either pyo3 line can link stopdividingbyfour's classes into its own module.
 pyo3 = ">=0.29.2, <0.31"
 pyo3-build-config = ">=0.29.2, <0.31"

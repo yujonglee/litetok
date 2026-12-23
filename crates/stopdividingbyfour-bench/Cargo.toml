@@ -8,7 +8,7 @@ publish = false
 scope = "scope:bench"
 type = "type:app"
 runtime = "runtime:std"
-testInputs = ["!{projectRoot}/gigatoken/**/*"]
+testInputs = ["!{projectRoot}/gigatoken/**/*", "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/requests.json"]
 
 [features]
 default = ["engines"]
@@ -31,8 +31,9 @@ tiktoken-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion.workspace = true
-# Exact counting for the `api` benchmarks.
-stopdividingbyfour = { workspace = true, features = ["exact"] }
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+stopdividingbyfour = { workspace = true, features = ["exact", "providers"] }
 rstest.workspace = true
 
 [[bench]]

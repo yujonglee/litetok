@@ -6,6 +6,9 @@ and wider Unicode strings in different internal layouts before crossing PyO3.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 import stopdividingbyfour
@@ -70,4 +73,18 @@ def test_estimate_messages(benchmark) -> None:
     text = _TEXTS[("ascii", 1024)]
     body = {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": text}]}
     result = benchmark(stopdividingbyfour.estimate_messages, body)
+    assert result.total > 0
+
+
+_REQUESTS = Path(__file__).resolve().parents[3] / "crates/stopdividingbyfour-providers/tests/requests.json"
+_CHATS = [
+    pytest.param(case["body"], id=case["benchmark"])
+    for case in json.loads(_REQUESTS.read_text(encoding="utf-8"))
+    if "benchmark" in case
+]
+
+
+@pytest.mark.parametrize("body", _CHATS)
+def test_estimate_chat_completions(benchmark, body) -> None:
+    result = benchmark(stopdividingbyfour.estimate_chat_completions, body)
     assert result.total > 0
