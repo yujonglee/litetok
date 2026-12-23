@@ -10,6 +10,7 @@
 - Guide snippets live in `src/guides/<name>.{py,ts}`, one file per language. `tests/guides.test.ts` runs them against the built SDKs and a local registry, so add the expected output there.
 - Keep draft URL and history rules in `src/lib/draft-url.ts`, which has no browser globals. `estimator-draft.ts` only connects them to `window`.
 - The notebook is prerendered once. For a share, the Worker renders only `src/pages/notebook/estimator.astro` and puts it into that page.
+- Describe what a request changes in the notebook as data in `src/lib/notebook-pages.ts`. Only `apply-changes.ts` uses `HTMLRewriter`.
 - Prerendered docs pages take cache headers from `public/_headers` (one block per page). Worker routes use `routeRules` in `astro.config.mjs`.
 - Examples live in `src/examples/<name>.ts` and show on `/docs/typescript` at the first symbol that uses them. The JavaScript is derived from the TypeScript.
 - Set `rustDocsLive` in `project.mjs` once the crates are on docs.rs.
