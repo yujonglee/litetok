@@ -68,6 +68,8 @@ All three provider endpoints default to `auto` mode (exact via `tiktoken` or Hug
 
 Both routes return a local `{"totalTokens":N}` estimate for text-only `contents` or `generateContentRequest` bodies. The [nine measured models](../../crates/stopdividingbyfour-registry/families/unknown/gemini.toml) use substitute raw-text weights plus the measured first turn, role transitions and system instruction. Exact mode returns `422`. For Google's count, including tools and media, use the [passthrough routes](#optional-upstream-passthrough-routes).
 
+Sampling settings such as `temperature` and `maxOutputTokens` are accepted. Use passthrough for structured output. On Gemini 4 Carbon, setting `responseMimeType` to `application/json` raised the measured cost of one `Hello` user turn from 35 to 102 tokens.
+
 Native `/count` messages use the same estimator. Leading system messages form one instruction, and `assistant` maps to `model`. A single `Hello` user turn estimates 35 tokens on Gemini 4 Carbon and 2 on Flash 3.8.
 
 ### `GET /healthz`

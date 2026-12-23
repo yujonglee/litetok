@@ -1,4 +1,6 @@
-use serde::Deserialize;
+use std::collections::BTreeMap;
+
+use serde::{de::IgnoredAny, Deserialize};
 use stopdividingbyfour_runtime::{gemini_framing, GeminiRole, RequestEstimate, TokenBreakdown};
 
 use crate::{json::Object, ChatMessage, Error, Result};
@@ -23,9 +25,8 @@ enum Payload {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Body {
     model: Option<String>,
-    // Generation settings such as temperature and maxOutputTokens aren't prompt text.
-    #[serde(rename = "generationConfig", alias = "generation_config")]
-    _generation_config: Option<Object<serde::de::IgnoredAny>>,
+    #[serde(alias = "generation_config", default)]
+    generation_config: BTreeMap<String, IgnoredAny>,
     #[serde(alias = "system_instruction")]
     system_instruction: Option<Object<Content>>,
     contents: Vec<Object<Content>>,
@@ -80,7 +81,7 @@ impl GenerateContent {
         }
         Ok(Self(Payload::Direct(Object(Body {
             model: None,
-            _generation_config: None,
+            generation_config: BTreeMap::new(),
             system_instruction: (!system.is_empty()).then_some(Object(Content {
                 role: None,
                 parts: system,
@@ -100,6 +101,21 @@ impl GenerateContent {
                     path: "model".into(),
                     reason: "the model must match the request URL",
                 });
+            }
+        }
+        // Even responseMimeType alone can add instructions on Gemini 4.
+        for field in body.generation_config.keys() {
+            match field.as_str() {
+                "temperature" | "maxOutputTokens" | "max_output_tokens" | "topP" | "top_p"
+                | "topK" | "top_k" | "stopSequences" | "stop_sequences" | "seed"
+                | "candidateCount" | "candidate_count" | "presencePenalty" | "presence_penalty"
+                | "frequencyPenalty" | "frequency_penalty" => {}
+                _ => {
+                    return Err(Error::Unsupported {
+                        path: format!("generationConfig.{field}"),
+                        reason: "use Gemini countTokens passthrough to count this setting",
+                    })
+                }
             }
         }
         let frame = gemini_framing(model).ok_or_else(|| Error::Unsupported {

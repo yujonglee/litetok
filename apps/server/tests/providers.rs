@@ -69,6 +69,33 @@ async fn local_gemini_messages_use_the_same_frame_as_count_tokens(
 }
 
 #[rstest]
+#[case(json!({"responseMimeType":"application/json"}))]
+#[case(json!({"responseSchema":{"type":"OBJECT"}}))]
+#[case(json!({"responseJsonSchema":{"type":"object"}}))]
+#[case(json!({"response_json_schema":{"type":"object"}}))]
+#[tokio::test]
+async fn structured_output_requires_gemini_passthrough(
+    server: (Router, TempDir),
+    #[case] config: Value,
+) {
+    let (app, _dir) = server;
+    let body = json!({"generateContentRequest":{
+        "model":"models/gemini-4-carbon",
+        "generationConfig":config,
+        "contents":[{"parts":[{"text":"Hello"}]}]
+    }});
+    for version in ["v1", "v1beta"] {
+        let path = format!("/{version}/models/gemini-4-carbon:countTokens");
+        let (status, _, reply) = post_json(&app, &path, body.clone(), &[]).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{reply}");
+        assert!(reply["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("passthrough"));
+    }
+}
+
+#[rstest]
 #[case(json!([]))]
 #[case(json!([{"role":"system","content":"hi"}]))]
 #[case(json!([{"role":"user","content":"hi"},{"role":"system","content":"late"}]))]
