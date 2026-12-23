@@ -35,7 +35,12 @@ impl ChatCompletions {
         for (i, Object(message)) in body.messages.into_iter().enumerate() {
             push(&mut request, message, &Path::new(None, "messages", i))?;
         }
-        if request.frame().is_cohere() {
+        // TryFrom has no resolved frame. Keep both interpretations until
+        // the caller selects a model, which may come from a downloaded registry.
+        if frame.is_none_or(|frame| !frame.is_cohere()) {
+            request.openai_settings(body.response_format.as_ref(), body.reasoning_effort);
+        }
+        if frame.is_none_or(RequestFrame::is_cohere) {
             cohere_settings(
                 &mut request,
                 body.documents,
@@ -43,8 +48,6 @@ impl ChatCompletions {
                 body.thinking,
                 body.response_format,
             );
-        } else {
-            request.openai_settings(body.response_format.as_ref(), body.reasoning_effort);
         }
         Ok(request)
     }
@@ -92,11 +95,10 @@ fn cohere_settings(
                 doc.as_object().is_some_and(|o| o.len() == 1)
                     && doc["data"].as_object().is_some_and(|o| o.len() == 1)
             }) {
-                request.text(text.to_owned());
+                request.cohere_document(text.to_owned());
                 count += 1;
             } else {
-                request.json(doc);
-                request.uses_settings();
+                request.cohere_document(crate::json::to_string(doc));
             }
         }
     }
@@ -106,7 +108,9 @@ fn cohere_settings(
     let format = format.filter(|f| !only_type(f, "text"));
     let prompt = match (documents, safety, thinking, format) {
         (None, None, None, None) => return,
-        (Some(Value::Array(_)), None, None, None) if count > 0 => CoherePrompt::Documents(count),
+        (Some(Value::Array(docs)), None, None, None) if count == docs.len() => {
+            CoherePrompt::Documents(count)
+        }
         (None, Some(mode), None, None) if mode == "STRICT" => CoherePrompt::Strict,
         (None, None, Some(mode), None) if only_type(&mode, "disabled") => {
             CoherePrompt::ThinkingDisabled
@@ -114,7 +118,7 @@ fn cohere_settings(
         (None, None, None, Some(mode)) if only_type(&mode, "json_object") => {
             CoherePrompt::JsonObject
         }
-        _ => return request.uses_settings(),
+        _ => CoherePrompt::Unmeasured,
     };
     request.cohere_prompt = Some(prompt);
 }

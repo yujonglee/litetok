@@ -47,6 +47,7 @@ enum Entry {
     Message { role: String, name: Option<String> },
     ResponseCall,
     Text(String),
+    CohereDocument(String),
     Image(ImageInput),
     Audio(AudioInput),
     Tool(String),
@@ -277,6 +278,10 @@ impl ProviderRequest {
         self.items.push(Entry::Text(text));
     }
 
+    pub(crate) fn cohere_document(&mut self, text: String) {
+        self.items.push(Entry::CohereDocument(text));
+    }
+
     pub(crate) fn content<P>(
         &mut self,
         content: Content<json::Tagged<P>>,
@@ -481,7 +486,10 @@ impl Request for ProviderRequest {
                         name: None,
                     }
                 }
-                Entry::Text(text) => Item::Part(ContentPart::Text(text)),
+                Entry::CohereDocument(_) if !frame.is_cohere() => continue,
+                Entry::Text(text) | Entry::CohereDocument(text) => {
+                    Item::Part(ContentPart::Text(text))
+                }
                 Entry::Image(image) => Item::Part(ContentPart::Image(*image)),
                 Entry::Audio(audio) => Item::Part(ContentPart::Audio(*audio)),
                 Entry::Tool(tool) => Item::Tool(tool),

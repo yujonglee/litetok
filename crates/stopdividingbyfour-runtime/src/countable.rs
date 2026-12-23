@@ -407,7 +407,7 @@ impl FramedItems {
     }
 }
 
-/// A single measured prompt option on a Cohere Chat user turn.
+/// The prompt selected by Cohere Chat settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoherePrompt {
     Strict,
@@ -415,6 +415,8 @@ pub enum CoherePrompt {
     JsonObject,
     /// Number of text documents emitted as separate text parts.
     Documents(usize),
+    /// An unsupported setting or combination requires generic framing.
+    Unmeasured,
 }
 
 /// A whole provider request: system prompt, messages and tools, with their boundaries kept.
@@ -688,6 +690,9 @@ impl RequestFrame {
             self.raw = None;
         }
 
+        // Keep rendering Cohere documents even when the overhead must
+        // fall back to generic framing.
+        let render_frame = self;
         let mut cohere_overhead = None;
         if self.is_cohere() {
             cohere_overhead = measured_cohere_overhead(&request, self);
@@ -699,7 +704,7 @@ impl RequestFrame {
             cohere_overhead,
             request: Rendered {
                 request,
-                frame: self,
+                frame: render_frame,
             },
             frame: self,
         }
@@ -749,7 +754,8 @@ fn measured_cohere_overhead(request: &impl Request, frame: RequestFrame) -> Opti
     else {
         return None;
     };
-    if request.framing() != Framing::OPENAI || request.has_prompt_settings() {
+    let prompt = request.cohere_prompt();
+    if request.framing() != Framing::OPENAI || (prompt.is_none() && request.has_prompt_settings()) {
         return None;
     }
 
@@ -791,11 +797,12 @@ fn measured_cohere_overhead(request: &impl Request, frame: RequestFrame) -> Opti
     if !valid || !user_turn || needs_content {
         return None;
     }
-    if let Some(prompt) = request.cohere_prompt() {
+    if let Some(prompt) = prompt {
         if messages != 1 || tools > 0 || images > 0 {
             return None;
         }
         let wrapper = match prompt {
+            CoherePrompt::Unmeasured => return None,
             CoherePrompt::Strict => strict_user,
             CoherePrompt::ThinkingDisabled => thinking_disabled_user,
             CoherePrompt::JsonObject => json_user,
