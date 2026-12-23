@@ -1,15 +1,18 @@
 ---
+import { RegistryDiagram } from '../../components/reference/RegistryDiagram';
+import RegistryLookup from '../../components/reference/RegistryLookup.astro';
 import Snippet from '../../components/reference/Snippet.astro';
 import Docs from '../../layouts/Docs.astro';
 
 export const prerender = true;
 
 const title = 'Model registry';
-const description = 'Fetch the latest model catalog, pin a revision for offline use, or configure a private mirror.';
+const description = 'See how the SDK looks up models, fetch the latest catalog, add a custom model or pin a snapshot.';
 const nav = [{
   title: 'On this page',
   links: [
     { label: 'Fetch the latest data', href: '#fetch' },
+    { label: 'Add a custom model', href: '#custom' },
     { label: 'Pin a snapshot', href: '#pin' },
     { label: 'Configure downloads', href: '#downloads' },
     { label: 'Model lookup and versions', href: '#versions' },
@@ -20,9 +23,21 @@ const snapshot = 'https://registry.stopdividingbyfour.com/v1/latest.json';
 <Docs title={title} description={description} nav={nav}>
   <h1>{title}</h1>
   <p class="mt-3">
-    Each SDK release bundles a catalog of model IDs, tokenizer mappings, estimator weights,
-    message overhead and media rules. The registry publishes updates as a complete
-    <a href={snapshot}>JSON snapshot</a>. Downloads are opt-in. Your prompts stay local.
+    Each SDK release includes a model catalog, so you can estimate tokens offline.
+    Between releases, call <code>Estimator.fetch()</code> to get new models and corrections
+    from <a href={snapshot}>our registry</a>. Your prompts stay local.
+  </p>
+  <figure class="my-6">
+    <figcaption class="text-sm font-medium">From tokenizer to SDK</figcaption>
+    <RegistryDiagram />
+    <RegistryLookup />
+  </figure>
+  <p>
+    We use a pinned copy of the <a href="https://huggingface.co/Qwen/Qwen3-8B">Qwen3 tokenizer</a> from
+    Hugging Face to count tokens in our <a href="/docs/training">training data</a>. Our registry publishes
+    the resulting weights alongside model IDs, tokenizer mappings, message overhead and media rules.
+    The SDK downloads one JSON snapshot and can then <a href="/docs/inference">estimate tokens</a> without
+    contacting Hugging Face or downloading the vocabulary.
   </p>
 
   <h2 id="fetch">Fetch the latest data</h2>
@@ -33,23 +48,38 @@ const snapshot = 'https://registry.stopdividingbyfour.com/v1/latest.json';
   </p>
   <Snippet name="guides/fetch-registry" />
   <p class="mt-4">
-    The revision is <code>None</code> in <a href="/docs/python#Estimator.fetch">Python</a> or
-    <code>null</code> in <a href="/docs/typescript#Estimator.fetch">TypeScript</a> when the estimator
+    The revision is <code>None</code> in <a href="/docs/python#Estimator.fetch">Python</a>
+    or <code>null</code> in <a href="/docs/typescript#Estimator.fetch">TypeScript</a> when the estimator
     uses only bundled data. Fetch again to create a new estimator. Existing instances keep their
     original data.
+  </p>
+
+  <h2 id="custom">Add a custom model</h2>
+  <p>
+    Pass <code>models</code> to <code>Estimator.fetch()</code> or the estimator constructor.
+    Choose a base from <a href="/docs/python#request_models">request_models()</a> in Python
+    or <a href="/docs/typescript#requestModels">requestModels()</a> in TypeScript.
+    Here <code>my-chat</code> inherits the counting rules of <code>claude-sonnet-5-5</code> and sets the
+    overhead for starting a reply to seven tokens per request. Use your own measured value.
+  </p>
+  <Snippet name="guides/custom-model" />
+  <p class="mt-4">
+    The estimator looks up <code>base</code> in the snapshot first, then in the SDK bundle.
+    It inherits any <code>framing</code> values you omit. To adjust an existing model, use its
+    ID and omit <code>base</code>. Only this estimator sees your changes.
   </p>
 
   <h2 id="pin">Pin a snapshot</h2>
   <p>
     The public registry serves only the latest revision. To reproduce counts, pin the SDK version
     and save the snapshot alongside your application. <code>Registry.fetch()</code> raises an
-    exception in <a href="/docs/python#Registry.fetch">Python</a> or rejects the promise in
-    <a href="/docs/typescript#Registry.fetch">TypeScript</a> if it cannot load a valid snapshot.
+    exception in <a href="/docs/python#Registry.fetch">Python</a> or rejects the promise
+    in <a href="/docs/typescript#Registry.fetch">TypeScript</a> if it cannot load a valid snapshot.
   </p>
   <Snippet name="guides/pin-registry" />
   <p class="mt-4">
-    <a href="/docs/python#Registry.from_json">Registry.from_json</a> and
-    <a href="/docs/typescript#Registry.fromJson">Registry.fromJson</a> validate the entire JSON
+    <a href="/docs/python#Registry.from_json">Registry.from_json</a>
+    and <a href="/docs/typescript#Registry.fromJson">Registry.fromJson</a> validate the entire JSON
     string before use. In a browser, pass the snapshot as a bundled string.
   </p>
 

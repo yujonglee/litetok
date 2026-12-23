@@ -17,6 +17,7 @@ const { version } = JSON.parse(snapshot.toString()) as { version: number };
 /** What each guide snippet prints in both languages. Training can change a text count. */
 const output: Record<string, { online: RegExp; offline: RegExp }> = {
   'count-media': { online: /^910\n1500\n6000\n9000\n$/, offline: /^910\n1500\n6000\n9000\n$/ },
+  'custom-model': { online: /^\d+\n$/, offline: /^\d+\n$/ },
   'estimate-text': { online: /^\d+ o200k_base null\n$/, offline: /^\d+ o200k_base null\n$/ },
   'fetch-registry': {
     online: new RegExp(`^${version}\\n\\d+\\n$`),
