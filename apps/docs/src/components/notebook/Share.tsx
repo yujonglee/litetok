@@ -167,7 +167,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
       }}
     >
       <TooltipProvider delay={200}>
-        <Tooltip>
+        <Tooltip disableHoverablePopup={compact}>
           <Modal.Trigger
             render={
               <TooltipTrigger
