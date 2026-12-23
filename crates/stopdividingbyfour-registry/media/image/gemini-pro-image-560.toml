@@ -7,6 +7,7 @@ models = [
     "models/gemini-3-pro-image",
     "publishers/google/models/gemini-3-pro-image",
 ]
+prefixes = ["gemini-3-pro-image-"]
 
 [formula]
 type = "fixed"

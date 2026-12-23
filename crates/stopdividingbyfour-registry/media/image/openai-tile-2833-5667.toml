@@ -6,7 +6,7 @@ models = [
     "openai/gpt-4o-mini-2024-07-18",
     "openai/gpt-4o-mini:batch",
 ]
-prefixes = ["ft:gpt-4o-mini", "gpt-4o-mini-"]
+prefixes = ["ft:gpt-4o-mini", "gpt-4o-mini-", "gpt-4o-mini:"]
 
 [formula]
 type = "open_ai_tile"

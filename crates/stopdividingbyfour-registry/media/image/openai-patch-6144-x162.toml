@@ -6,7 +6,7 @@ models = [
     "openai/gpt-4.1-mini-2025-04-14",
     "openai/gpt-4.1-mini:batch",
 ]
-prefixes = ["gpt-4.1-mini-"]
+prefixes = ["ft:gpt-4.1-mini", "gpt-4.1-mini-", "gpt-4.1-mini:"]
 
 [formula]
 type = "patch"

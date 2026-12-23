@@ -9,7 +9,8 @@ url = "https://raw.githubusercontent.com/mistralai/mistral-common/c356c3e907551e
 sha256 = "1b968b8dc352f42192367337c78ccc61e1eaddc6d641a579372d4f20694beb7a"
 controls_sha256 = "399ab29994d578791997f5567dd574f4088eabf18be75b3d2976c15a4b418db4"
 reference = "https://github.com/mistralai/mistral-common/blob/v1.11.2/src/mistral_common/tokens/tokenizers/mistral.py#L440-L457"
-models = ["mistral-large-2411", "pixtral-large-2411"]
+# Both Pixtral API IDs name the same release: https://docs.mistral.ai/llms/models/pixtral-large-24-11/llms.txt
+models = ["mistral-large-2411", "pixtral-large-2411", "pixtral-large-latest"]
 
 [estimator]
 id = "mistral-sp-v1"

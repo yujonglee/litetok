@@ -5,6 +5,7 @@ models = [
     "google/gemini-3.8-live",
     "publishers/google/models/gemini-3.8-live",
 ]
+prefixes = ["gemini-3.8-live-"]
 
 [formula]
 type = "fixed"
