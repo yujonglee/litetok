@@ -7,7 +7,9 @@
 - Build plugins live in `plugins/{astro,vite,markdown}/` by the API they implement, in typed TypeScript that Node runs directly. `astro.config.mjs` registers them.
 - `/docs` and `/docs/registry` are the getting started and registry guides. `/docs/python` and `/docs/typescript` are prerendered from the JSON that `packages/doc-python` and `packages/doc-typescript` generate. Fix reference wording in the binding sources.
 - List every docs page in `src/lib/docs-pages.ts`. The navigation, link check and route tests read it.
-- Guide snippets live in `src/guides/<name>.{py,ts}`, one file per language. `tests/guides.test.ts` runs them against the built SDKs and a local registry, so add the expected output there.
+- Snippets live under `src/snippets/<group>/<name>.<ext>`. Keep guide and notebook content in their own groups until both pages intentionally reference the same source.
+- Guide pages use `<Snippet name="guides/estimate-text" />` to render a Python and TypeScript pair. `tests/guides.test.ts` runs the pairs in `src/snippets/guides/` against the built SDKs and a local registry, so add the expected output there.
+- In the notebook, put `<<< notebook/quickstart.ts` on its own line inside a fence. Keep the language, `run` and cell ID on the fence. For prose, include a plain Markdown fragment with the same syntax outside a fence and import its `Content` component in Astro. Use `readNotebook()` for build tools so the page, code execution and Markdown downloads all see the expanded source.
 - Keep draft URL and history rules in `src/lib/draft-url.ts`, which has no browser globals. `estimator-draft.ts` only connects them to `window`.
 - The notebook is prerendered once. For a share, the Worker renders only `src/pages/notebook/estimator.astro` and puts it into that page.
 - Describe what a request changes in the notebook as data in `src/lib/notebook-pages.ts`. Only `apply-changes.ts` uses `HTMLRewriter`.

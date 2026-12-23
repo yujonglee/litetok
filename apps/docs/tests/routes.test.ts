@@ -1,12 +1,9 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { readNotebook } from '../plugins/notebook-source.ts';
 import { site } from '../project.mjs';
 import { docsPages } from '../src/lib/docs-pages.ts';
 import { notebookUrl } from '../src/lib/share-links.ts';
 
-const docsDir = fileURLToPath(new URL('..', import.meta.url));
 const preview = (process.env.PREVIEW_ORIGIN || 'http://127.0.0.1:4321').replace(/\/$/, '');
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -79,13 +76,14 @@ describe('docs Worker routes', () => {
     expect(html).not.toContain('name="robots"');
   });
 
-  it('serves raw markdown and MDX endpoints matching _notebook.mdx', async () => {
-    const notebookMdx = await readFile(join(docsDir, 'src/pages/_notebook.mdx'));
+  it('serves the full notebook source with snippets in both Markdown and MDX', async () => {
+    const notebookMdx = readNotebook();
+    expect(notebookMdx).not.toMatch(/^<<</m);
 
     for (const route of ['md', 'mdx']) {
       const res = await fetch(`${preview}/${route}`);
       expect(res.status).toBe(200);
-      expect(Buffer.from(await res.arrayBuffer())).toEqual(notebookMdx);
+      expect(await res.text()).toEqual(notebookMdx);
     }
   });
 

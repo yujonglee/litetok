@@ -558,10 +558,7 @@ npm install stopdividingbyfour
 ```
 
 ```ts run id=quickstart-js
-import { TextTokenizer } from 'stopdividingbyfour';
-
-const tokenizer = new TextTokenizer('o200k_base');
-tokenizer.countEstimate('Hello, world!');
+<<< notebook/quickstart.ts
 ```
 
 </div>
@@ -572,10 +569,7 @@ pip install stopdividingbyfour
 ```
 
 ```python
-import stopdividingbyfour
-
-tokenizer = stopdividingbyfour.TextTokenizer("o200k_base")
-tokenizer.count_estimate("Hello, world!")
+<<< notebook/quickstart.py
 ```
 
 </div>
@@ -586,10 +580,7 @@ cargo add stopdividingbyfour
 ```
 
 ```rust
-use stopdividingbyfour::TextTokenizer;
-
-let tokenizer = TextTokenizer::from_name("o200k_base")?;
-let n = tokenizer.count_estimate("Hello, world!");
+<<< notebook/quickstart.rs
 ```
 
 </div>

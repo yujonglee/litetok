@@ -1,9 +1,9 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { satteri } from '@astrojs/markdown-satteri';
 import { parseFrontmatter } from 'astro/markdown';
 import { notebookSections } from '../plugins/markdown/notebook-sections.ts';
+import { notebookPage, readNotebook } from '../plugins/notebook-source.ts';
 import { site } from '../project.mjs';
 import bench from '../data/bench.json' with { type: 'json' };
 import microbench from '../data/microbench.json' with { type: 'json' };
@@ -16,14 +16,13 @@ const { values } = parseArgs({
 const base = new URL(values['base-url']);
 if (!base.pathname.endsWith('/')) base.pathname += '/';
 
-const page = new URL('../src/pages/_notebook.mdx', import.meta.url);
-const { content, frontmatter } = parseFrontmatter(await readFile(page, 'utf8'));
+const { content, frontmatter } = parseFrontmatter(readNotebook());
 // Use the notebook menu's labels and permalinks, including heading fallbacks.
 const renderer = await satteri({
   features: { math: true },
   mdastPlugins: [notebookSections],
 }).createMdxRenderer({ syntaxHighlight: false }, {});
-await renderer.process(content, fileURLToPath(page), frontmatter);
+await renderer.process(content, notebookPage, frontmatter);
 
 const { title, description, sections } = frontmatter;
 if (!title || !description || !sections?.length)

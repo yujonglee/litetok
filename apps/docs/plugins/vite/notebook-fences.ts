@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { satteri } from '@astrojs/markdown-satteri';
 import { type CodeFenceProps, prepareCodeFence } from '@stopdividingbyfour/notebook-markdown/code-fence';
 import { codeFences } from '@stopdividingbyfour/notebook-markdown/code-fences';
@@ -6,6 +5,7 @@ import { parseFrontmatter } from 'astro/markdown';
 import { defineMdastPlugin } from 'satteri';
 import { createServer, isRunnableDevEnvironment, type Plugin } from 'vite';
 import { notebookSections } from '../markdown/notebook-sections.ts';
+import { notebookPage, readNotebook } from '../notebook-source.ts';
 
 // The kernel needs dynamic JavaScript execution. Run it in Node during compilation
 // and bundle only the initial results and highlighted source into the Worker.
@@ -14,10 +14,12 @@ export function notebookFences(): Plugin {
     name: 'notebook-fences',
     enforce: 'pre',
     async load(id) {
-      if (!id.endsWith('.mdx?fences') && !id.endsWith('.mdx?sections')) return;
-      const page = id.slice(0, id.lastIndexOf('?'));
-      const sectionsOnly = id.endsWith('?sections');
-      this.addWatchFile(page);
+      const [page, query] = id.split('?');
+      if (page !== notebookPage || (query && !['fences', 'sections', 'source'].includes(query))) return;
+      const source = readNotebook((file) => this.addWatchFile(file));
+      if (!query) return source;
+      if (query === 'source') return `export default ${JSON.stringify(source)}`;
+      const sectionsOnly = query === 'sections';
       const blocks: CodeFenceProps[] = [];
       const collect = defineMdastPlugin({
         name: 'collect-fences',
@@ -30,7 +32,7 @@ export function notebookFences(): Plugin {
           );
         },
       });
-      const { content, frontmatter } = parseFrontmatter(await readFile(page, 'utf8'));
+      const { content, frontmatter } = parseFrontmatter(source);
       const processor = satteri({
         features: { math: true },
         mdastPlugins: sectionsOnly ? [notebookSections] : [codeFences, collect],

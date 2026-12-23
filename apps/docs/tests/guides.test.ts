@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const run = promisify(execFile);
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
-const guides = path('../src/guides/');
+const guides = path('../src/snippets/guides/');
 const snapshot = await readFile(path('../../registry/public/v1/latest.json'));
 const { version } = JSON.parse(snapshot.toString()) as { version: number };
 

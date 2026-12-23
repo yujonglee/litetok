@@ -21,6 +21,11 @@ declare const __DOCS_NAV__: typeof import('./lib/docs-pages').docsNav;
 declare const __SOCIAL_CARD_COLORS__: typeof import('../theme-colors.mjs').socialCardColors;
 declare const __BENCHMARK_INPUTS__: ReturnType<typeof import('../plugins/benchmark-inputs').benchmarkInputs>;
 
+declare module '*.mdx?source' {
+  const source: string;
+  export default source;
+}
+
 declare module '*.mdx?fences' {
   import type { prepareCodeFence } from '@stopdividingbyfour/notebook-markdown/code-fence';
   const fences: ReadonlyMap<string, Awaited<ReturnType<typeof prepareCodeFence>>>;

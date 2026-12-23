@@ -3,22 +3,22 @@ import { highlight } from '@stopdividingbyfour/notebook-markdown/highlight';
 import { CodeBlock } from '@stopdividingbyfour/notebook-react/code-block';
 
 interface Props {
-  /** A file name in `src/guides`, which has the same example for each language. */
+  /** Path relative to src/snippets, without the language extension. */
   name: string;
   install?: boolean;
 }
 
 const { name, install = false } = Astro.props;
 const { packageName } = __NOTEBOOK_PROJECT__;
-const sources = import.meta.glob<string>('../../guides/*.{py,ts}', { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob<string>('../../snippets/*/*.{py,ts}', { query: '?raw', import: 'default', eager: true });
 const languages = [
   { label: 'Python', lang: 'python', extension: 'py', command: `python -m pip install ${packageName}` },
   { label: 'TypeScript', lang: 'ts', extension: 'ts', command: `npm install ${packageName}` },
 ] as const;
 const snippets = await Promise.all(
   languages.map(async ({ label, lang, extension, command }) => {
-    const code = sources[`../../guides/${name}.${extension}`];
-    if (!code) throw new Error(`There is no ${label} guide ${name}`);
+    const code = sources[`../../snippets/${name}.${extension}`];
+    if (!code) throw new Error(`There is no ${label} snippet ${name}`);
     return { label, command, html: await highlight(code.trimEnd(), lang) };
   }),
 );
