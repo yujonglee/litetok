@@ -428,6 +428,16 @@ impl FramedItems {
 /// Unlike [`Countable`], a counter can tell framing from content, so a model whose estimate
 /// already includes framing does not charge it again for every text.
 pub trait Request {
+    /// Independent, unframed texts to estimate separately instead of scoring a conversation.
+    fn raw_texts(&self) -> Option<&[String]> {
+        None
+    }
+
+    /// Whether the request uses settings covered by the single-user training data.
+    fn calibration_eligible(&self) -> bool {
+        true
+    }
+
     /// The fixed tokens this request format adds, for models without a framing of their own.
     fn framing(&self) -> Framing;
 
@@ -442,6 +452,14 @@ pub trait Request {
 }
 
 impl<T: Request + ?Sized> Request for &T {
+    fn raw_texts(&self) -> Option<&[String]> {
+        (**self).raw_texts()
+    }
+
+    fn calibration_eligible(&self) -> bool {
+        (**self).calibration_eligible()
+    }
+
     #[inline]
     fn framing(&self) -> Framing {
         (**self).framing()
@@ -464,11 +482,43 @@ impl Request for Messages<'_> {
     }
 
     fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
-        for message in self.messages {
-            each(Item::Message {
-                role: message.role,
-                name: message.name,
-            });
+        Message::visit_all(self.messages.iter().copied(), false, each);
+    }
+
+    fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
+        Message::visit_all(self.messages.iter().copied(), true, each);
+    }
+}
+
+impl<'a> Message<'a> {
+    /// Leading unnamed system turns form the blocks of one Anthropic system prompt.
+    pub fn leading_system_count(messages: impl Iterator<Item = Self>) -> usize {
+        messages
+            .take_while(|m| m.role == "system" && m.name.is_none())
+            .count()
+    }
+
+    /// Emit chat turns, grouping leading system blocks for a joint request fit.
+    pub fn visit_all(
+        messages: impl Iterator<Item = Self> + Clone,
+        joint: bool,
+        each: &mut dyn FnMut(Item<'_>),
+    ) {
+        let system = if joint {
+            Self::leading_system_count(messages.clone())
+        } else {
+            0
+        };
+        if system > 0 {
+            each(Item::System);
+        }
+        for (index, message) in messages.enumerate() {
+            if index >= system {
+                each(Item::Message {
+                    role: message.role,
+                    name: message.name,
+                });
+            }
             each(Item::Part(ContentPart::Text(message.content)));
         }
     }

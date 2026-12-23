@@ -308,6 +308,10 @@ pub(crate) const IMAGE_NOT_INLINE: &str =
     "the size of an image given by URL or file ID is unknown; send it as base64";
 
 impl Request for ProviderRequest {
+    fn calibration_eligible(&self) -> bool {
+        self.default_settings
+    }
+
     fn framing(&self) -> Framing {
         self.framing
     }
