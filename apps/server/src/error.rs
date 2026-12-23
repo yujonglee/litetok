@@ -17,7 +17,7 @@ pub enum ErrorFormat {
 
 #[derive(Clone)]
 pub enum ApiError {
-    Json(StatusCode),
+    Body(StatusCode),
     InvalidRequest(Cow<'static, str>),
     UnsupportedContent(Cow<'static, str>),
     Unknown,
@@ -37,7 +37,19 @@ impl ApiError {
 
     fn details(&self) -> (StatusCode, &'static str, &'static str, Cow<'static, str>) {
         match self {
-            Self::Json(status) => (
+            Self::Body(StatusCode::PAYLOAD_TOO_LARGE) => (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "request_too_large",
+                "request_too_large",
+                Cow::Borrowed("request body is too large"),
+            ),
+            Self::Body(StatusCode::UNSUPPORTED_MEDIA_TYPE) => (
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "invalid_request_error",
+                "unsupported_media_type",
+                Cow::Borrowed("expected application/json"),
+            ),
+            Self::Body(status) => (
                 *status,
                 "invalid_request_error",
                 "invalid_json",

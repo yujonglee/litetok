@@ -47,6 +47,14 @@ for (const [entryName, stopdividingbyfour] of entries) {
     tokenizer.countEstimate(bytes)
   })
 
+  const body = {
+    model: 'claude-sonnet-5-5',
+    messages: [{ role: 'user', content: repeated(shapes[0][1], 1024) }],
+  }
+  bench.add(`${entryName}/estimateMessages/${body.model}/1024`, () => {
+    stopdividingbyfour.estimateMessages(body)
+  })
+
   const turns = Array.from({ length: 8 }, (_, i) => repeated(shapes[i % shapes.length][1], 1 << 10))
   bench.add(`${entryName}/prefix/8`, () => {
     const prefix = tokenizer.prefix()

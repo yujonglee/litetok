@@ -19,6 +19,8 @@ Estimate token counts from UTF-8 text with 92 bytes per tokenizer.
   <img alt="First-pass process CPU by prompt size" src="assets/first-pass-chart-light.png">
 </picture>
 
+Measured 2026-12-03 UTC before the 23-feature estimator. The source revision is unverified.
+
 ## [Estimated counting throughput by UTF-8 shape](https://stopdividingbyfour.com/#microbench-chart)
 
 <picture>
@@ -26,6 +28,8 @@ Estimate token counts from UTF-8 text with 92 bytes per tokenizer.
   <source media="(prefers-color-scheme: light)" srcset="assets/microbench-chart-light.png">
   <img alt="Estimated counting throughput by UTF-8 shape" src="assets/microbench-chart-light.png">
 </picture>
+
+Measured 2026-12-19 UTC before the 23-feature estimator. The source revision is unverified.
 
 ## [Download size](https://stopdividingbyfour.com/#package-size-chart)
 

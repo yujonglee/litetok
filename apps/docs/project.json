@@ -20,6 +20,8 @@
         "production",
         "^production",
         "corpusSamples",
+        "{workspaceRoot}/Cargo.lock",
+        "{workspaceRoot}/crates/stopdividingbyfour-bench/gigatoken/Cargo.lock",
         "jsRuntime",
         { "env": "NODE_ENV" },
         { "env": "DOCS_WORKER_NAME" },

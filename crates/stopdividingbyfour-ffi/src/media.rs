@@ -1,10 +1,13 @@
 use stopdividingbyfour_runtime::{
-    binding, AudioCounter, ImageCounter, ImageDetail, VideoCounter, VideoInput, VideoResolution,
+    binding, AudioCounter, ImageCounter, ImageDetail, VideoCounter, VideoResolution,
 };
 
 #[cfg(feature = "sniff")]
 use crate::status::slice_from_raw;
 use crate::status::{map_error, write_index, write_str, StopDividingByFourStatus};
+
+// Update the C header when adding a resolution code.
+const _: () = assert!(VideoResolution::ALL.len() == 4);
 
 /// Image detail mode for C ABI image token counting.
 #[repr(u8)]
@@ -371,27 +374,18 @@ pub unsafe extern "C" fn stopdividingbyfour_video_count_with_metadata(
     let Some(counter) = VideoCounter::by_index(spec_index) else {
         return StopDividingByFourStatus::UnknownVideoSpec;
     };
-    let Some(resolution) = VideoResolution::from_u8(resolution) else {
-        return StopDividingByFourStatus::InvalidVideo;
-    };
-    let mut input = VideoInput::from_ms(duration_ms)
-        .with_resolution(resolution)
-        .with_audio(include_audio);
-    if fps != 0.0 {
-        let Some(updated) = input.with_fps(fps) else {
-            return StopDividingByFourStatus::InvalidVideo;
-        };
-        input = updated;
-    }
-    let field = |n| (n != 0).then_some(n);
-    let Ok(input) = binding::video_metadata(
-        input,
-        field(width),
-        field(height),
-        field(source_frames),
-        field(sampled_frames),
-    ) else {
-        return StopDividingByFourStatus::InvalidVideo;
+    let input = match binding::video_input_from_codes(
+        duration_ms,
+        resolution,
+        fps,
+        include_audio,
+        width,
+        height,
+        source_frames,
+        sampled_frames,
+    ) {
+        Ok(input) => input,
+        Err(err) => return map_error(err),
     };
     let Ok(tokens) = counter.count(input) else {
         return StopDividingByFourStatus::InvalidVideo;
