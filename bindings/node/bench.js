@@ -4,6 +4,8 @@
 // string as one byte per character until it holds a character past Latin-1, then as UTF-16.
 // A number measured on one shape says nothing about the others.
 
+import { readFileSync } from 'node:fs'
+
 import { withCodSpeed } from '@codspeed/tinybench-plugin'
 import { Bench } from 'tinybench'
 import * as node from 'stopdividingbyfour/node'
@@ -54,6 +56,22 @@ for (const [entryName, stopdividingbyfour] of entries) {
     }
   })
 }
+
+// Bind once so these cases measure the registry module's scan, outside snapshot validation.
+const fixture = new URL('../../crates/stopdividingbyfour-providers/tests/registry.json', import.meta.url)
+const registry = wasm.Registry.fromJson(readFileSync(fixture, 'utf8'))
+const estimator = new wasm.Estimator({ registry })
+const chars = 100 << 10
+for (const [shape, sample] of shapes) {
+  const text = repeated(sample, chars)
+  bench.add(`wasm/registry/countEstimate/${shape}/${chars}`, () => {
+    estimator.countEstimate('gpt-4o', text)
+  })
+}
+const bytes = encoder.encode(repeated(shapes[0][1], chars))
+bench.add(`wasm/registry/countEstimate/bytes/${bytes.length}`, () => {
+  estimator.countEstimate('gpt-4o', bytes)
+})
 
 await bench.run()
 console.table(bench.table())

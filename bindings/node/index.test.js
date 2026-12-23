@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
+import binaryen from 'binaryen'
 import * as main from 'stopdividingbyfour'
 import { create } from './glue.js'
 import * as native from './native.js'
@@ -270,6 +271,16 @@ test('node and native surfaces do not leak internal *_len or *_slice helpers', (
   ]) {
     const leaked = Object.getOwnPropertyNames(target).filter((name) => internalName.test(name))
     assert.deepEqual(leaked, [], `${label} leaked internal helpers: ${leaked.join(', ')}`)
+  }
+})
+
+test('the registry wasm includes the SIMD byte scan', () => {
+  const registry = binaryen.readBinary(readFileSync(new URL('./registry.wasm', import.meta.url)))
+  try {
+    // The scalar fallback gives identical counts but lacks the scan's byte masks.
+    assert.ok(registry.emitText().includes('(i8x16.bitmask'))
+  } finally {
+    registry.dispose()
   }
 })
 

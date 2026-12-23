@@ -11,30 +11,21 @@ const here = (path) => fileURLToPath(new URL(path, import.meta.url))
 const target = 'wasm32-unknown-unknown'
 const targetDir = process.env.CARGO_TARGET_DIR ?? here('../../target')
 
-const messages = execFileSync(
-  'cargo',
-  [
-    'build',
-    '--message-format=json-render-diagnostics',
-    '--locked',
-    '-p',
-    'stopdividingbyfour-wasm',
-    '--profile',
-    'wasm',
-    '--target',
-    target,
-  ],
-  {
+function build(packageName, { json = false } = {}) {
+  const args = ['build', '--locked', '-p', packageName, '--profile', 'wasm', '--target', target]
+  if (json) args.push('--message-format=json-render-diagnostics')
+  return execFileSync('cargo', args, {
     cwd: here('../..'),
-    stdio: ['ignore', 'pipe', 'inherit'],
+    stdio: json ? ['ignore', 'pipe', 'inherit'] : 'inherit',
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
     // Set here so the estimator's SIMD scan is compiled in whatever the caller's RUSTFLAGS are.
     env: { ...process.env, RUSTFLAGS: '-C target-feature=+simd128' },
-  },
-)
+  })
+}
 
 // Cargo reports the matching build-script output even on a cache hit.
+const messages = build('stopdividingbyfour-wasm', { json: true })
 const runtime = messages
   .trim()
   .split('\n')
@@ -64,11 +55,7 @@ module.dispose()
 
 writeFileSync(here('stopdividingbyfour.wasm'), optimized)
 // Separate Cargo invocations keep std and its allocator out of the original ABI.
-execFileSync(
-  'cargo',
-  ['build', '--locked', '-p', 'stopdividingbyfour-registry-wasm', '--profile', 'wasm', '--target', target],
-  { cwd: here('../..'), stdio: 'inherit' },
-)
+build('stopdividingbyfour-registry-wasm')
 const registry = readFileSync(`${targetDir}/${target}/wasm/stopdividingbyfour_registry_wasm.wasm`)
 writeFileSync(here('registry.wasm'), registry)
 // A function lets engines defer materializing the much larger registry string
