@@ -21,7 +21,7 @@ pub enum Error {
     #[error("{0}")]
     InvalidVideo(&'static str),
     /// Returned by [`TextTokenizer::from_name`] for a name that is not in the registry.
-    #[error("unknown tokenizer {name:?}; supported: {}", supported_text(|_| true))]
+    #[error("unknown tokenizer {name:?}; supported: {}", supported_text())]
     UnknownTokenizer {
         /// The name that was asked for.
         name: String,
@@ -79,17 +79,6 @@ pub enum Error {
         /// Height in pixels.
         height: u32,
     },
-    /// Returned by [`TextTokenizer::encode`] and [`TextTokenizer::count_exact`] for a tokenizer
-    /// without a bundled vocabulary.
-    #[cfg(feature = "exact")]
-    #[error(
-        "tokenizer {name:?} has no exact encoder; supported: {}",
-        supported_text(TextTokenizer::supports_exact)
-    )]
-    ExactUnavailable {
-        /// The tokenizer's name.
-        name: &'static str,
-    },
     /// Returned when image header sniffing fails.
     #[cfg(feature = "sniff")]
     #[error(transparent)]
@@ -125,17 +114,14 @@ impl Error {
             #[cfg(feature = "snapshot")]
             Self::EstimationDisabled { model } => model,
             Self::InvalidDimensions { .. } | Self::InvalidVideo(_) => "",
-            #[cfg(feature = "exact")]
-            Self::ExactUnavailable { name } => name,
             #[cfg(feature = "sniff")]
             Self::Sniff(_) => "",
         }
     }
 }
 
-fn supported_text(keep: fn(TextTokenizer) -> bool) -> String {
+fn supported_text() -> String {
     TextTokenizer::all()
-        .filter(|&t| keep(t))
         .map(TextTokenizer::name)
         .collect::<Vec<_>>()
         .join(", ")

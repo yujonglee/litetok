@@ -1,6 +1,4 @@
 use alloc::string::ToString;
-#[cfg(feature = "exact")]
-use alloc::vec::Vec;
 use core::fmt;
 use core::str::FromStr;
 
@@ -10,11 +8,7 @@ use stopdividingbyfour_registry::{
     EstimatorAssignment, EstimatorId, ModelId, ModelResolver, Text, TokenizerFamily, TokenizerId,
 };
 
-#[cfg(feature = "exact")]
-use crate::countable::Exact;
-#[cfg(feature = "exact")]
-use crate::exact::{self, ExactEncoder};
-#[cfg(any(feature = "estimate", feature = "exact"))]
+#[cfg(feature = "estimate")]
 use crate::Countable;
 use crate::{model, BundledCatalog, Error, Result};
 
@@ -25,8 +19,6 @@ pub struct TextTokenizer {
     pub(crate) family: TokenizerFamily,
     #[cfg(feature = "estimate")]
     pub(crate) model: &'static Spec<'static>,
-    #[cfg(feature = "exact")]
-    pub(crate) exact: Option<exact::Encoding>,
 }
 
 /// An append-only text estimate bound to one tokenizer. Clone it to branch from a known prefix.
@@ -79,47 +71,25 @@ impl TextTokenizer {
             .ok_or_else(|| Error::UnknownModel {
                 name: model.to_string(),
             })?;
+        let unsupported = || Error::UnsupportedTokenizer {
+            model: model.to_string(),
+            tokenizer: id.as_str().to_string(),
+        };
         let estimator = assignment
             .estimator(id)
             .and_then(Self::from_estimator_id)
-            .ok_or_else(|| Error::UnsupportedTokenizer {
-                model: model.to_string(),
-                tokenizer: id.as_str().to_string(),
-            })?;
-        match Self::from_id(id) {
-            Ok(tokenizer) => {
-                #[cfg(any(feature = "estimate", feature = "exact"))]
-                let mut tokenizer = tokenizer;
-                #[cfg(feature = "exact")]
-                if !resolver.allows_exact(model_id) {
-                    tokenizer.exact = None;
-                }
-                #[cfg(feature = "estimate")]
-                {
-                    tokenizer.model = estimator.model;
-                }
-                Ok(tokenizer)
-            }
-            Err(_) => {
-                #[cfg(feature = "estimate")]
-                {
-                    #[cfg(feature = "exact")]
-                    let mut estimator = estimator;
-                    #[cfg(feature = "exact")]
-                    {
-                        estimator.exact = None;
-                    }
-                    Ok(estimator)
-                }
-                #[cfg(not(feature = "estimate"))]
-                {
-                    let _ = estimator;
-                    Err(Error::UnsupportedTokenizer {
-                        model: model.to_string(),
-                        tokenizer: id.as_str().to_string(),
-                    })
-                }
-            }
+            .ok_or_else(unsupported)?;
+        #[cfg(feature = "estimate")]
+        {
+            Ok(Self {
+                model: estimator.model,
+                ..Self::from_id(id).unwrap_or(estimator)
+            })
+        }
+        #[cfg(not(feature = "estimate"))]
+        {
+            let _ = estimator;
+            Self::from_id(id).map_err(|_| unsupported())
         }
     }
 
@@ -180,16 +150,6 @@ impl TextTokenizer {
     pub fn name(self) -> &'static str {
         self.id.as_str()
     }
-
-    /// Whether `encode` and `count_exact` work for this tokenizer in this build. Always false
-    /// without the `exact` feature.
-    #[inline]
-    pub fn supports_exact(self) -> bool {
-        #[cfg(feature = "exact")]
-        return self.exact.is_some();
-        #[cfg(not(feature = "exact"))]
-        false
-    }
 }
 
 #[cfg(feature = "estimate")]
@@ -245,36 +205,6 @@ impl TextTokenizer {
     #[inline]
     pub fn raw(self, s: &[u8]) -> f64 {
         self.model.raw(s)
-    }
-}
-
-#[cfg(feature = "exact")]
-impl TextTokenizer {
-    /// Wraps this tokenizer as an [`Exact`] [`crate::TokenCounter`].
-    #[inline]
-    pub const fn exact(self) -> Exact {
-        Exact(self)
-    }
-
-    /// The token IDs for `text`. Special-token strings such as `<|endoftext|>` are encoded as
-    /// plain text, and nothing is added at either end.
-    pub fn encode(self, text: &str) -> Result<Vec<u32>> {
-        match self.exact {
-            Some(encoding) => Ok(ExactEncoder::encode(&encoding, text)),
-            None => Err(Error::ExactUnavailable { name: self.name() }),
-        }
-    }
-
-    /// The exact token count for `input`: a text, several texts, or any other [`Countable`]
-    /// such as [`crate::Messages`]. Each text counts as the length of [`TextTokenizer::encode`],
-    /// then the input's overhead is added.
-    pub fn count_exact(self, input: impl Countable) -> Result<usize> {
-        let encoding = self
-            .exact
-            .ok_or(Error::ExactUnavailable { name: self.name() })?;
-        let mut total = input.overhead();
-        input.texts(&mut |text| total += ExactEncoder::encode(&encoding, text).len());
-        Ok(total)
     }
 }
 

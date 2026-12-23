@@ -173,7 +173,7 @@ The WebAssembly build is the default because it needs nothing from the platform.
 
 Bundlers with tree shaking can omit the registry WebAssembly module when you only import core APIs such as `TextTokenizer` or `estimateMessages`. Importing `Estimator` or `Registry` includes registry support.
 
-The package is estimate-only. Exact encoding is in the Rust crate, behind its `exact` feature.
+The package estimates tokens locally using learned text weights and model-specific media formulas.
 
 ## Develop
 

@@ -33,7 +33,7 @@ tiktoken-rs = { workspace = true, optional = true }
 criterion.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
-stopdividingbyfour = { workspace = true, features = ["exact", "providers"] }
+stopdividingbyfour = { workspace = true, features = ["providers"] }
 rstest.workspace = true
 
 [[bench]]

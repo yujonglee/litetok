@@ -47,13 +47,6 @@ fn text_cases(
         fork.append(suffix);
         assert_eq!(fork.estimate(), count);
         assert_eq!(prefix.estimate(), before);
-        #[cfg(feature = "exact")]
-        if tokenizer.supports_exact() {
-            assert_eq!(
-                tokenizer.count_exact(&full).unwrap(),
-                tokenizer.encode(&full).unwrap().len()
-            );
-        }
         check(json!({
             "api": "prefix", "name": tokenizer.name(), "first": first,
             "suffix": suffix, "before": before, "count": count

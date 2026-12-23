@@ -5,6 +5,20 @@ export const snapshotContract = {
   schema_major: 1,
   request_rule: 'provider-events-v1',
   media_rule: 'media-v2',
+  tokenizerFamilies: ['bpe', 'unigram', 'unknown', 'wordlevel', 'wordpiece'],
+  framing: {
+    fields: ['per_message', 'per_name', 'reply', 'system', 'tools'],
+    tools: [
+      'choice_any',
+      'choice_tool',
+      'parallel_call',
+      'parallel_turn',
+      'per_input',
+      'present',
+      'present_serial',
+      'single_call',
+    ],
+  },
   images: [
     'anthropic_patch',
     'aspect_tile',

@@ -13,6 +13,7 @@ import DocsExcerpt from '../components/notebook/DocsExcerpt.astro';
 import { EstimateDiagram } from '../components/notebook/EstimateDiagram';
 import { FramingComparison } from '../components/notebook/FramingComparison';
 import { ImageTokens } from '../components/notebook/ImageTokens';
+import { AudioTokens, VideoTokens } from '../components/notebook/MediaTokens';
 import ProseCell from '../components/notebook/ProseCell.astro';
 import { Quickstart } from '../components/notebook/Quickstart';
 import { ScanDiagram } from '../components/notebook/ScanDiagram';
@@ -102,7 +103,7 @@ table({
 
 - [Claude](https://platform.claude.com/docs/en/build-with-claude/token-counting) and [OpenAI](https://developers.openai.com/api/docs/guides/token-counting) count input tokens over HTTP—adding network latency and rate limits before inference even starts.
 - Below, `postJson` is mocked in-page with stopdividingbyfour estimates (no requests leave the browser).
-- **Claude**: full single-user request estimate. **OpenAI**: raw text under `o200k_base` without message framing.
+- Both estimates include message framing for one user turn. The mocks use `estimateMessages` for Claude and `estimateResponses` for OpenAI.
 
 </ProseCell>
 
@@ -111,13 +112,14 @@ import { postJson, table } from 'notebook';
 
 const text = 'Summarize this paragraph.';
 const claudeModel = 'claude-sonnet-5-5';
+const openaiModel = 'gpt-6.3-astra';
 
 const claude = await postJson('https://api.anthropic.com/v1/messages/count_tokens', {
   model: claudeModel,
   messages: [{ role: 'user', content: text }],
 });
 const openai = await postJson('https://api.openai.com/v1/responses/input_tokens', {
-  model: 'gpt-6.3-astra',
+  model: openaiModel,
   input: text,
 });
 
@@ -126,7 +128,7 @@ table({
   columns: ['endpoint', 'model', 'input_tokens'],
   rows: [
     ['POST /v1/messages/count_tokens', claudeModel, claude.input_tokens],
-    ['POST /v1/responses/input_tokens', 'gpt-6.3-astra', openai.input_tokens],
+    ['POST /v1/responses/input_tokens', openaiModel, openai.input_tokens],
   ],
 });
 ```
@@ -137,7 +139,7 @@ table({
 
 A chat model needs to know who’s speaking, where each message ends, and when to start its reply. The extra input tokens that carry those signals are **framing**.
 
-Try changing the length of one user message. Each model gets the same number of text tokens so you can see how much its framing adds. A system prompt, more turns, or tools can change the overhead.
+Making a message longer adds text tokens. Splitting the same **61 text tokens** across more messages can add framing. Switch between 1, 3, and 5 messages to see what each model adds as the user and assistant take turns. System prompts and tools can add more.
 
 </ProseCell>
 
@@ -289,21 +291,9 @@ The SDK reads image dimensions as stored in the file, without applying EXIF orie
 
 </ProseCell>
 
-```ts cell id=audio-tokens-table
-import { fmt, table } from 'notebook';
-import { Model } from 'stopdividingbyfour';
-
-const seconds = 60;
-
-table({
-  caption: `Input tokens for ${seconds} seconds of audio`,
-  data: ['gemini-2.5-flash', 'gemini-3.8-flash', 'gpt-realtime'],
-  columns: [
-    { label: 'model', value: model => model },
-    { label: 'tokens', value: model => new Model(model).countAudio(seconds * 1000), format: fmt.number(0) },
-  ],
-});
-```
+<ContentCell id="audio-tokens-table" body={{ variant: 'editable' }}>
+  <AudioTokens client:visible={{ rootMargin: '200px' }} />
+</ContentCell>
 
 <ProseCell id="video-tokens">
 
@@ -311,41 +301,13 @@ table({
 
 [Gemini](https://ai.google.dev/gemini-api/docs/video-understanding) samples one frame per second by default. Each frame costs tokens for the image and its timestamp. The soundtrack adds tokens for the duration of the clip.
 
-For Gemini 3.8 Flash at default resolution, the SDK estimates 70 tokens per frame and 5 per timestamp. A one-minute clip uses 60 × (70 + 5) = **4,500 tokens**, plus **1,500** for audio. Change `fps` to 2 below to double the frame count while keeping the audio cost fixed.
+For Gemini 3.8 Flash at default resolution, the SDK estimates 70 tokens per frame and 5 per timestamp. A one-minute clip uses 60 × (70 + 5) = **4,500 tokens**, plus **1,500** for audio. Switch to 2 fps to double the frame count and watch the audio cost stay fixed.
 
 </ProseCell>
 
-```ts cell id=video-tokens-table
-import { fmt, table } from 'notebook';
-import { Model } from 'stopdividingbyfour';
-
-const seconds = 60;
-const fps = 1;
-const durationMs = seconds * 1000;
-
-const data = ['gemini-2.5-flash', 'gemini-3.8-flash'].flatMap(id => {
-  const model = new Model(id);
-  return [false, true].map(includeAudio => ({
-    model: id,
-    audio: includeAudio ? 'yes' : 'no',
-    low: model.countVideo(durationMs, 'low', fps, includeAudio),
-    default: model.countVideo(durationMs, 'default', fps, includeAudio),
-    high: model.countVideo(durationMs, 'high', fps, includeAudio),
-  }));
-});
-
-table({
-  caption: `Input tokens by resolution for ${seconds} seconds of video at ${fps} fps`,
-  data,
-  columns: [
-    'model',
-    'audio',
-    { label: 'low', value: 'low', format: fmt.number(0) },
-    { label: 'default', value: 'default', format: fmt.number(0) },
-    { label: 'high', value: 'high', format: fmt.number(0) },
-  ],
-});
-```
+<ContentCell id="video-tokens-table" body={{ variant: 'editable' }}>
+  <VideoTokens client:visible={{ rootMargin: '200px' }} />
+</ContentCell>
 
 <ProseCell id="performance" data-nav>
 

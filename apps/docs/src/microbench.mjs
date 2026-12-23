@@ -45,15 +45,12 @@ const groups = [
   { suite: 'count', title: 'Append suffix · one conversation', group: `${count}/growing/append`, cases: turns },
 ];
 
-export function groupBenchmarks(benchmarks, { allowLegacySnapshot = false } = {}) {
+export function groupBenchmarks(benchmarks, { legacySnapshot = false } = {}) {
   const remaining = new Map(benchmarks.map((row) => [row.fullId, row]));
   if (remaining.size !== benchmarks.length) throw new Error('Duplicate Criterion ID');
-  // The original published snapshot predates the tool cases. Require the
-  // complete group for new captures and whenever any tool case is present.
-  const expected =
-    allowLegacySnapshot && !benchmarks.some((row) => row.group === 'chat_completions')
-      ? groups.filter(({ group }) => group !== 'chat_completions')
-      : groups;
+  // The original snapshot measured exact counting before the SDK dropped it.
+  const excluded = legacySnapshot ? 'chat_completions' : 'exact';
+  const expected = groups.filter(({ group }) => group !== excluded);
   const sections = expected.map(({ suite, title, group, cases, throughput }) => {
     const rows = cases.map((param) => {
       const id = param === '' ? group : `${group}/${param}`;

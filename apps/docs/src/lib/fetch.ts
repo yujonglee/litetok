@@ -1,5 +1,5 @@
 import { mockFetch, type Handler } from '@stopdividingbyfour/notebook-core';
-import { requestModels, TextTokenizer } from 'stopdividingbyfour/wasm';
+import { estimateResponses, requestModels } from 'stopdividingbyfour/wasm';
 import { messageTokens } from './estimate-with.ts';
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -46,8 +46,6 @@ function countTokens(endpoint: Endpoint): Handler {
   };
 }
 
-const o200k = new TextTokenizer('o200k_base');
-
 // What cells import as `fetch` from 'notebook': the token counting endpoints of Claude and
 // OpenAI, answered with stopdividingbyfour's estimates in place of the providers' counts.
 export const fetch = mockFetch({
@@ -61,12 +59,10 @@ export const fetch = mockFetch({
     counted: (inputTokens) => ({ input_tokens: inputTokens }),
     failed: (message) => ({ type: 'error', error: { type: 'invalid_request_error', message } }),
   }),
-  // stopdividingbyfour has no request estimate for OpenAI models, so this is the text alone under
-  // o200k_base, whichever model is named, without the tokens that frame a message.
   'POST https://api.openai.com/v1/responses/input_tokens': countTokens({
     field: 'input',
     text: (input) => (typeof input === 'string' ? input : loneUserText(input)),
-    count: (_model, text) => o200k.countEstimate(text),
+    count: (model, input) => estimateResponses({ model, input }).total,
     counted: (inputTokens) => ({ object: 'response.input_tokens', input_tokens: inputTokens }),
     failed: (message) => ({ error: { message, type: 'invalid_request_error', param: null, code: null } }),
   }),

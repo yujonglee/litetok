@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { estimateMessages, requestModels, TextTokenizer } from 'stopdividingbyfour/wasm';
+import { javascriptKernel } from '@stopdividingbyfour/notebook-core';
+import { estimateMessages, estimateResponses, requestModels } from 'stopdividingbyfour/wasm';
+import { readNotebook } from '../../plugins/notebook-source.ts';
 import { fetch } from './fetch.ts';
 
 const claude = 'https://api.anthropic.com/v1/messages/count_tokens';
@@ -23,13 +25,35 @@ test("the Claude endpoint answers with stopdividingbyfour's request estimate for
   });
 });
 
-test('the OpenAI endpoint answers a string input and a lone user message alike', async () => {
-  const counted = {
-    status: 200,
-    body: { object: 'response.input_tokens', input_tokens: new TextTokenizer('o200k_base').countEstimate(text) },
-  };
-  assert.deepEqual(await post(openai, { model: 'any-model', input: text }), counted);
-  assert.deepEqual(await post(openai, { model: 'any-model', input: lone }), counted);
+test('the OpenAI endpoint estimates the request for a string or a lone user message', async () => {
+  for (const input of [text, lone]) {
+    const body = { model: 'gpt-4o', input };
+    assert.deepEqual(await post(openai, body), {
+      status: 200,
+      body: { object: 'response.input_tokens', input_tokens: estimateResponses(body).total },
+    });
+  }
+});
+
+test('the notebook table displays both SDK request totals including framing', async () => {
+  const source = readNotebook().match(/^```ts cell id=provider-endpoints-table\r?\n(.*?)^```/ms)?.[1];
+  assert(source, 'expected the provider endpoints cell');
+  const [output] = await javascriptKernel({ fetch })(source);
+
+  const claudeModel = 'claude-sonnet-5-5';
+  const openaiModel = 'gpt-6.3-astra';
+  const messages = estimateMessages({ model: claudeModel, messages: lone });
+  const responses = estimateResponses({ model: openaiModel, input: text });
+  assert.partialDeepStrictEqual(output, {
+    kind: 'display',
+    display: {
+      type: 'table',
+      rows: [
+        ['POST /v1/messages/count_tokens', claudeModel, String(messages.total)],
+        ['POST /v1/responses/input_tokens', openaiModel, String(responses.total)],
+      ],
+    },
+  });
 });
 
 test('a request stopdividingbyfour cannot estimate is an invalid request, not a count', async () => {
@@ -41,9 +65,10 @@ test('a request stopdividingbyfour cannot estimate is an invalid request, not a 
     [claude, { model: 'no-such-model', messages: lone }],
     [claude, { model: 'gpt-4o', messages: lone }],
     [claude, { messages: lone }],
-    [openai, { model: 'any-model', messages: lone }],
-    [openai, { model: 'any-model', instructions: 'Be brief.', input: text }],
-    [openai, { model: 'any-model', input: [...lone, ...lone] }],
+    [openai, { model: 'no-such-model', input: text }],
+    [openai, { model: 'gpt-4o', messages: lone }],
+    [openai, { model: 'gpt-4o', instructions: 'Be brief.', input: text }],
+    [openai, { model: 'gpt-4o', input: [...lone, ...lone] }],
   ] as const) {
     const response = await post(url, body);
     const { error } = response.body as { readonly error?: { readonly type?: unknown; readonly message?: unknown } };

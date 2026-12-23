@@ -4,7 +4,7 @@ use strum::VariantArray;
 
 use crate::{Error, Result};
 
-/// Named vocabularies available in the SDK with all exact encoders enabled.
+/// Encodings recognized as built-in by the v1 registry schema.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum BuiltInEncoding {
     Cl100kBase,

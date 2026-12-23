@@ -1,3 +1,4 @@
+use napi::bindgen_prelude::{FromNapiValue, JsObjectValue, Object, ValidateNapiValue};
 use napi::{Env, JsString};
 use napi_derive::napi;
 use stopdividingbyfour_runtime::{binding, ImageDetail};
@@ -75,7 +76,7 @@ impl ImageCounter {
     }
 
     /// Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high", and "auto" when left out.
-    #[napi]
+    #[napi(strict)]
     pub fn count(
         &self,
         width: f64,
@@ -92,7 +93,7 @@ impl ImageCounter {
 #[napi]
 impl ImageCounter {
     /// Tokens for PNG, JPEG, WebP, or GIF data, with the size read from its header. `detail` is "auto", "low" or "high", and "auto" when left out.
-    #[napi]
+    #[napi(strict)]
     pub fn count_bytes(
         &self,
         bytes: &[u8],
@@ -153,7 +154,7 @@ impl AudioCounter {
     }
 
     /// Tokens for `durationMs` milliseconds of audio.
-    #[napi]
+    #[napi(strict)]
     pub fn count(&self, duration_ms: f64) -> napi::Result<u32> {
         let input = js(binding::audio_input_from_f64(duration_ms))?;
         Ok(count(self.inner.count(input)))
@@ -161,7 +162,7 @@ impl AudioCounter {
 }
 
 /// Input metadata for video models with spatial or frame-count rules.
-#[napi(object)]
+#[napi(object, object_from_js = false)]
 #[derive(Default)]
 pub struct VideoMetadata {
     /// Frame width in pixels, paired with height.
@@ -172,6 +173,25 @@ pub struct VideoMetadata {
     pub source_frames: Option<f64>,
     /// Actual frame count after sampling. Omit FPS and sourceFrames when supplied.
     pub sampled_frames: Option<f64>,
+}
+
+// Strict argument validation checks the object itself. Validate its fields too,
+// so a nonnumeric dimension reports InvalidArg instead of N-API's NumberExpected.
+impl ValidateNapiValue for VideoMetadata {}
+
+impl FromNapiValue for VideoMetadata {
+    unsafe fn from_napi_value(
+        env: napi::sys::napi_env,
+        value: napi::sys::napi_value,
+    ) -> napi::Result<Self> {
+        let metadata = Object::from_raw(env, value);
+        Ok(Self {
+            width: metadata.get_named_property("width")?,
+            height: metadata.get_named_property("height")?,
+            source_frames: metadata.get_named_property("sourceFrames")?,
+            sampled_frames: metadata.get_named_property("sampledFrames")?,
+        })
+    }
 }
 
 fn video_input(
@@ -248,6 +268,7 @@ impl VideoCounter {
 
     /// Video estimate using model defaults and optional frame metadata.
     #[napi(
+        strict,
         ts_args_type = "durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean, metadata?: VideoMetadata"
     )]
     pub fn count(
@@ -322,7 +343,7 @@ impl Model {
     }
 
     /// Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high", and "auto" when left out.
-    #[napi]
+    #[napi(strict)]
     pub fn count_image(
         &self,
         width: f64,
@@ -336,6 +357,7 @@ impl Model {
 
     /// Video estimate using model defaults and optional frame metadata.
     #[napi(
+        strict,
         ts_args_type = "durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean, metadata?: VideoMetadata"
     )]
     pub fn count_video(
@@ -351,7 +373,7 @@ impl Model {
     }
 
     /// Tokens for `durationMs` milliseconds of audio.
-    #[napi]
+    #[napi(strict)]
     pub fn count_audio(&self, duration_ms: f64) -> napi::Result<u32> {
         let input = js(binding::audio_input_from_f64(duration_ms))?;
         js(self.inner.count_audio(input)).map(count)
@@ -362,7 +384,7 @@ impl Model {
 #[napi]
 impl Model {
     /// Tokens for PNG, JPEG, WebP, or GIF data, with the size read from its header. `detail` is "auto", "low" or "high", and "auto" when left out.
-    #[napi]
+    #[napi(strict)]
     pub fn count_image_bytes(
         &self,
         bytes: &[u8],

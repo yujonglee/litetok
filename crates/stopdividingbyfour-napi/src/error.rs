@@ -69,6 +69,9 @@ pub(crate) fn with_js_str<T>(
             &mut written,
         )
     };
+    if status == napi::sys::Status::napi_string_expected {
+        return Err(napi::Error::new(Status::InvalidArg, "expected a string"));
+    }
     if status != napi::sys::Status::napi_ok {
         return Err(napi::Error::from_status(Status::from(status)));
     }

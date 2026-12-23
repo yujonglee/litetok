@@ -143,7 +143,7 @@
       "properties": {
         "cache": false,
         "dependsOn": [{ "projects": ["tag:type:binding"], "target": "build" }],
-        "command": "cargo test --locked -p stopdividingbyfour --features providers,exact --test properties -- --ignored"
+        "command": "cargo test --locked -p stopdividingbyfour --features providers --test properties -- --ignored"
       },
       "test-default": {
         "command": "cargo test --locked"

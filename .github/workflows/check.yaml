@@ -222,7 +222,7 @@ jobs:
           REGISTRY_MSRV: ${{ fromJSON(needs.plan.outputs.minimum).registry }}
         run: |
           rustup toolchain install "$MSRV" "$REGISTRY_MSRV" --profile minimal --no-self-update
-          cargo +"$MSRV" check --locked -p stopdividingbyfour --features exact,providers,fetch,pyo3,napi
+          cargo +"$MSRV" check --locked -p stopdividingbyfour --features providers,fetch,pyo3,napi
           cargo +"$REGISTRY_MSRV" check --locked -p stopdividingbyfour-registry
       - if: needs.plan.outputs.run_python == 'true'
         uses: actions/download-artifact@v5

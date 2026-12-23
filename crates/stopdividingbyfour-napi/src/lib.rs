@@ -3,7 +3,7 @@
 //! This crate is an implementation detail. Run `cargo add stopdividingbyfour --features napi`
 //! to use [`stopdividingbyfour::napi`](https://docs.rs/stopdividingbyfour/latest/stopdividingbyfour/#reexport.napi).
 //!
-//! Every `#[cfg]` that depends on `estimate`, `exact`, `sniff`, or `providers` is in this crate,
+//! Every `#[cfg]` that depends on `estimate`, `sniff`, or `providers` is in this crate,
 //! so the JavaScript surface always matches the runtime the host compiled,
 //! whatever features the host crate has itself.
 

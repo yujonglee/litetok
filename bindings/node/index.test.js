@@ -170,12 +170,46 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
     }
   })
 
-  test(`${entry}: image data is bytes only`, () => {
-    const image = stopdividingbyfour.ImageCounter.fromModel('gpt-4o')
+  test(`${entry}: wrong input types carry InvalidArg`, () => {
+    const api = stopdividingbyfour
+    const tokenizer = api.TextTokenizer.fromModel('gpt-4o')
+    const estimator = new api.Estimator()
+    const model = new api.Model('gpt-4o')
+    const video = api.VideoCounter.fromModel('gemini-3.5-flash')
+    assert.throws(() => new api.Model(42), invalid)
+    assert.throws(() => api.TextTokenizer.fromModel(null), invalid)
+    assert.throws(() => api.estimateText(42, 'hi'), invalid)
+    assert.throws(() => estimator.countEstimate(42, 'hi'), invalid)
+    assert.throws(() => tokenizer.countEstimate(new Uint16Array(1)), invalid)
+    assert.throws(() => tokenizer.prefix().append([]), invalid)
+    assert.throws(() => api.estimateText('gpt-4o', null), invalid)
+    assert.throws(() => estimator.countEstimate('gpt-4o', {}), invalid)
+    assert.throws(() => api.imageDimensions('image'), invalid)
+    assert.throws(() => model.image.countBytes('image'), invalid)
+    assert.throws(() => model.countImageBytes('image'), invalid)
+    assert.throws(() => model.countImage(100, 100, false), invalid)
+    assert.throws(() => video.count('100'), invalid)
+    assert.throws(() => video.count(100, 1), invalid)
+    assert.throws(() => video.count(100, 'high', 1, 'yes'), invalid)
+    assert.throws(() => video.count(100, 'high', 1, true, { width: '100' }), invalid)
+  })
+
+  test(`${entry}: invalid detail takes precedence over a malformed header`, () => {
     const model = new stopdividingbyfour.Model('gpt-4o')
-    assert.throws(() => stopdividingbyfour.imageDimensions('image'))
-    assert.throws(() => image.countBytes('image'))
-    assert.throws(() => model.countImageBytes('image'))
+    const bytes = new Uint8Array([1, 2, 3])
+    const error = { ...invalid, message: /^invalid image detail "medium"/ }
+    assert.throws(() => model.image.countBytes(bytes, 'medium'), error)
+    assert.throws(() => model.countImageBytes(bytes, 'medium'), error)
+  })
+
+  test(`${entry}: media counts that are not numbers carry InvalidArg`, () => {
+    const image = new stopdividingbyfour.ImageCounter(stopdividingbyfour.imageSpecs()[0])
+    const audio = new stopdividingbyfour.AudioCounter(stopdividingbyfour.audioSpecs()[0])
+    for (const value of ['100', undefined, null, 100n]) {
+      assert.throws(() => image.count(value, 100), invalid)
+      assert.throws(() => image.count(100, value), invalid)
+      assert.throws(() => audio.count(value), invalid)
+    }
   })
 
   test(`${entry}: prefix matches a full rescan`, () => {
@@ -467,12 +501,20 @@ test('large PNG and large-EXIF JPEG sniffing avoid unnecessary WASM memory growt
   assert.equal(instance.exports.memory.buffer.byteLength, bytesBefore)
 })
 
-test('wasm: media counts that are not numbers carry InvalidArg', () => {
-  const image = new wasm.ImageCounter(wasm.imageSpecs()[0])
-  const audio = new wasm.AudioCounter(wasm.audioSpecs()[0])
-  for (const value of ['100', undefined, null, 100n]) {
-    assert.throws(() => image.count(value, 100), invalid)
-    assert.throws(() => image.count(100, value), invalid)
-    assert.throws(() => audio.count(value), invalid)
-  }
+test('wasm rejects oversized text before growing memory or changing a prefix', (t) => {
+  const tokenizer = wasm.TextTokenizer.fromModel('gpt-4o')
+  const prefix = tokenizer.prefix()
+  prefix.append('hello')
+  const before = prefix.estimate()
+  const estimator = new wasm.Estimator()
+  // Report the boundary length without allocating or copying a multi-GiB buffer.
+  const bytes = Object.defineProperty(new Uint8Array(1), 'length', { value: 2 ** 31 })
+  const grow = t.mock.method(WebAssembly.Memory.prototype, 'grow', () => assert.fail('unexpected growth'))
+  const error = { ...invalid, message: 'text is longer than the estimator accepts' }
+  assert.throws(() => tokenizer.countEstimate(bytes), error)
+  assert.throws(() => prefix.append(bytes), error)
+  assert.throws(() => wasm.estimateText('gpt-4o', bytes), error)
+  assert.throws(() => estimator.countEstimate('gpt-4o', bytes), error)
+  assert.equal(grow.mock.callCount(), 0)
+  assert.equal(prefix.estimate(), before)
 })

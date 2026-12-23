@@ -3,7 +3,7 @@
 //! This crate is an implementation detail. Run `cargo add stopdividingbyfour --features pyo3`
 //! to use [`stopdividingbyfour::pyo3`](https://docs.rs/stopdividingbyfour/latest/stopdividingbyfour/#reexport.pyo3).
 //!
-//! Every `#[cfg]` that depends on `estimate`, `exact`, `sniff`, or `providers` is in this crate,
+//! Every `#[cfg]` that depends on `estimate`, `sniff`, or `providers` is in this crate,
 //! never in a macro expansion, so the Python surface always matches the runtime
 //! the host compiled, whatever features the host crate has itself.
 

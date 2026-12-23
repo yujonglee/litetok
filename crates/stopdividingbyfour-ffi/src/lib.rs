@@ -20,9 +20,6 @@ mod estimate;
 #[cfg(feature = "estimate")]
 mod prefix;
 
-#[cfg(feature = "exact")]
-mod exact;
-
 #[cfg(feature = "estimate")]
 pub use estimate::{
     stopdividingbyfour_count_estimate, stopdividingbyfour_estimate_chat_completions,
@@ -32,8 +29,6 @@ pub use estimate::{
     StopDividingByFourRequestEstimate, StopDividingByFourTextEstimate,
     StopDividingByFourTextFallback,
 };
-#[cfg(feature = "exact")]
-pub use exact::{stopdividingbyfour_count_exact, stopdividingbyfour_encode};
 #[cfg(feature = "sniff")]
 pub use media::stopdividingbyfour_image_dimensions;
 pub use media::{
@@ -57,5 +52,4 @@ pub use status::{stopdividingbyfour_status_message, StopDividingByFourStatus};
 pub use tokenizer::{
     stopdividingbyfour_tokenizer_count, stopdividingbyfour_tokenizer_family,
     stopdividingbyfour_tokenizer_find, stopdividingbyfour_tokenizer_name,
-    stopdividingbyfour_tokenizer_supports_exact,
 };

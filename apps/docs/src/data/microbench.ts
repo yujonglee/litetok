@@ -5,7 +5,8 @@ import { Provenance } from './provenance';
 
 const provenance = Provenance.safeParse('provenance' in snapshot ? snapshot.provenance : undefined).data;
 export const microbench = { ...snapshot, provenance };
-export const sections = groupBenchmarks(snapshot.benchmarks, { allowLegacySnapshot: !('provenance' in snapshot) });
+const legacySnapshot = !('provenance' in snapshot);
+export const sections = groupBenchmarks(snapshot.benchmarks, { legacySnapshot });
 
 const byId = new Map(snapshot.benchmarks.map((row) => [row.fullId, row]));
 
@@ -38,6 +39,10 @@ export const highlights = [
   { label: 'CJK & emoji estimate (16 KiB)', row: shapes16k.cjk },
   { label: 'Request estimate · claude-sonnet-5-5 (1 KiB)', row: must('request/claude-sonnet-5-5/1024') },
   { label: 'Chat framing · 16 messages (o200k_base)', row: must('messages/o200k_base/16') },
-  { label: 'Exact count · cl100k_base (16 KiB)', row: must('exact/cl100k_base/16384') },
-  { label: 'Exact count · o200k_base (16 KiB)', row: must('exact/o200k_base/16384') },
+  ...(legacySnapshot
+    ? [
+        { label: 'Exact count · cl100k_base (16 KiB)', row: must('exact/cl100k_base/16384') },
+        { label: 'Exact count · o200k_base (16 KiB)', row: must('exact/o200k_base/16384') },
+      ]
+    : []),
 ];

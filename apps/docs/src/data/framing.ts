@@ -1,43 +1,71 @@
 import { z } from 'astro/zod';
 import { parse } from 'smol-toml';
-import { estimateMessages } from 'stopdividingbyfour/wasm';
+import { estimateMessages, estimateResponses } from 'stopdividingbyfour/wasm';
 
-const families = import.meta.glob<string>(
-  '../../../../crates/stopdividingbyfour-registry/families/{bpe/mistral-large-4,bpe/o200k_base,unknown/gemini}.toml',
+const sources = import.meta.glob<string>(
+  '../../../../crates/stopdividingbyfour-registry/families/unknown/gemini.toml',
   { eager: true, query: '?raw', import: 'default' },
 );
+const [geminiSource] = Object.values(sources);
+if (!geminiSource) throw new Error('Missing Gemini registry data');
 
 const tokens = z.number().int().nonnegative();
-const family = z.object({
-  count_api: z.array(
-    z.object({
-      provider: z.enum(['openai', 'gemini', 'mistral']),
-      models: z.array(z.string()),
-      single_message_overhead: z.record(z.string(), tokens).optional(),
-      gemini_framing: z.object({ first_user: tokens }).optional(),
-    }),
-  ),
-});
-const apis = Object.values(families).flatMap((source) => family.parse(parse(source)).count_api);
-const providers = { openai: 'OpenAI', gemini: 'Google', mistral: 'Mistral' };
+const gemini = z
+  .object({
+    count_api: z.array(
+      z.object({
+        models: z.array(z.string()),
+        gemini_framing: z.object({ first_user: tokens, user_to_model: tokens, model_to_user: tokens }),
+      }),
+    ),
+  })
+  .parse(parse(geminiSource));
 
-// Read the hosted count for one user turn. Gemini includes request-wide framing in its first turn.
-function singleUser(model: string) {
-  const api = apis.find((api) => api.models.includes(model));
-  if (!api) throw new Error(`Missing count API for ${model}`);
-  const overhead = api.single_message_overhead?.[model] ?? api.gemini_framing?.first_user;
-  if (overhead === undefined) throw new Error(`Missing single-user framing for ${model}`);
-  return { provider: providers[api.provider], model, overhead };
+function turnRule(first: number, assistant: number, user: number) {
+  if (first === assistant && first === user) return `${first} per message`;
+  return `${first} first user · +${assistant} assistant · +${user} next user`;
 }
 
-// Claude's request estimator already includes its framing.
-const claude = 'claude-sonnet-5-5';
-const { overhead } = estimateMessages({ model: claude, messages: [{ role: 'user', content: 'Hello' }] });
+function geminiRow(model: string) {
+  const frame = gemini.count_api.find((api) => api.models.includes(model))?.gemini_framing;
+  if (!frame) throw new Error(`Missing Gemini framing for ${model}`);
+  const { first_user: first, user_to_model: assistant, model_to_user: user } = frame;
+  const pair = assistant + user;
+  return {
+    model,
+    rule: turnRule(first, assistant, user),
+    overhead: { 1: first, 3: first + pair, 5: first + 2 * pair },
+  };
+}
 
-export const framing = [
-  singleUser('gemini-3.8-flash'),
-  singleUser('gpt-6.3-astra'),
-  { provider: 'Anthropic', model: claude, overhead },
-  singleUser('mistral-large-4'),
-  singleUser('gemini-4-carbon'),
+// Only the structural overhead is used. The chart supplies the same text budget for every model.
+const messages = ['user', 'assistant', 'user', 'assistant', 'user'].map((role) => ({ role, content: 'x' }));
+const claude = 'claude-sonnet-5-5';
+const mistral = 'mistral-large-4';
+const gpt = 'gpt-6.3-astra';
+const claudeCost = (count: number) => estimateMessages({ model: claude, messages: messages.slice(0, count) }).overhead;
+const mistralCost = (count: number) => estimateResponses({ model: mistral, input: messages.slice(0, count) }).overhead;
+const claudeOverhead = { 1: claudeCost(1), 3: claudeCost(3), 5: claudeCost(5) };
+const perMessage = claudeCost(2) - claudeOverhead[1];
+const mistralOverhead = { 1: mistralCost(1), 3: mistralCost(3), 5: mistralCost(5) };
+const withAssistant = mistralCost(2);
+
+export const framing: { model: string; rule: string; overhead: { 1: number; 3?: number; 5?: number } }[] = [
+  geminiRow('gemini-3.8-flash'),
+  {
+    model: gpt,
+    rule: 'One user message only',
+    overhead: { 1: estimateResponses({ model: gpt, input: 'x' }).overhead },
+  },
+  {
+    model: claude,
+    rule: `${claudeOverhead[1] - perMessage} once + ${perMessage} per message`,
+    overhead: claudeOverhead,
+  },
+  {
+    model: mistral,
+    rule: turnRule(mistralOverhead[1], withAssistant - mistralOverhead[1], mistralOverhead[3] - withAssistant),
+    overhead: mistralOverhead,
+  },
+  geminiRow('gemini-4-carbon'),
 ];

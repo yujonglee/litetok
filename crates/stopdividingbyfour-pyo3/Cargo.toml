@@ -13,13 +13,12 @@ categories = ["text-processing"]
 scope = "scope:core"
 type = "type:bridge"
 runtime = "runtime:std"
-testFeatures = ["estimate", "sniff", "exact", "providers"]
+testFeatures = ["estimate", "sniff", "providers"]
 
 # Set through the `stopdividingbyfour` crate's features of the same name; not meant to be chosen directly.
 [features]
 default = []
 estimate = ["stopdividingbyfour-runtime/estimate"]
-exact = ["stopdividingbyfour-runtime/exact"]
 sniff = ["stopdividingbyfour-runtime/sniff"]
 providers = ["estimate", "sniff", "dep:stopdividingbyfour-providers"]
 

@@ -296,8 +296,6 @@ fn media_errors_follow_modality_order_even_when_parts_are_reversed() {
     ] {
         let input = &parts[..len];
         assert_eq!(model.count_estimate(input), Err(unsupported(modality)));
-        #[cfg(feature = "exact")]
-        assert_eq!(model.count_exact(input), Err(unsupported(modality)));
     }
     #[cfg(feature = "sniff")]
     assert_eq!(
