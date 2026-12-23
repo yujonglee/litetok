@@ -126,6 +126,84 @@ fn expanded_image_formulas_require_media_v2() {
 }
 
 #[test]
+fn gemini_media_rules_follow_input_modalities() {
+    use stopdividingbyfour_runtime::{AudioCounter, Error, ImageCounter, Modality, Model};
+
+    let registry = Registry::from_json(PUBLISHED).unwrap();
+    for namespace in ["", "google/", "models/", "publishers/google/models/"] {
+        // Speech synthesis produces audio from text. Image generation accepts reference images.
+        for (model, image) in [
+            ("gemini-3-pro-image", Some("gemini-pro-image-560")),
+            ("gemini-3-pro-image-preview", Some("gemini-pro-image-560")),
+            ("gemini-3.1-flash-image", Some("gemini-flash-image-1120")),
+            (
+                "gemini-3.1-flash-lite-image:batch",
+                Some("gemini-flash-image-1120"),
+            ),
+            ("gemini-2.5-flash-image", Some("gemini-tile-258")),
+            ("gemini-2.5-flash-preview-tts", None),
+            ("gemini-2.5-pro-preview-tts", None),
+            ("gemini-3.1-flash-tts-preview", None),
+            ("gemini-3.8-flash-tts", None),
+            ("gemini-3.8-flash-lite-tts", None),
+        ] {
+            let id = format!("{namespace}{model}");
+            let published = registry.model(&id);
+            assert!(
+                matches!(
+                    AudioCounter::from_model(&id),
+                    Err(Error::UnsupportedModality {
+                        modality: Modality::Audio,
+                        ..
+                    })
+                ),
+                "{id}"
+            );
+            assert_eq!(
+                published.as_ref().and_then(Model::audio_formula),
+                None,
+                "{id}"
+            );
+            let expected = image.map(|name| ImageCounter::from_name(name).unwrap());
+            assert_eq!(ImageCounter::from_model(&id).ok(), expected, "{id}");
+            assert_eq!(
+                published.as_ref().and_then(Model::image_formula),
+                expected.map(|counter| counter.formula()),
+                "{id}"
+            );
+        }
+
+        for (model, rate) in [
+            ("gemini-2.5-flash", "gemini-audio-32tps"),
+            ("gemini-2.5-flash-lite:batch", "gemini-audio-32tps"),
+            (
+                "gemini-2.5-flash-native-audio-preview-12-2025",
+                "gemini-audio-32tps",
+            ),
+            (
+                "gemini-2.5-flash-preview-native-audio-dialog",
+                "gemini-audio-32tps",
+            ),
+            ("gemini-2.5-flash-preview-09-2025", "gemini-audio-32tps"),
+            ("gemini-2.5-pro-preview-06-05", "gemini-audio-32tps"),
+            ("gemini-3.1-flash-lite", "gemini-audio-25tps"),
+            ("gemini-3.1-pro-preview-customtools", "gemini-audio-25tps"),
+            ("gemini-3.8-flash", "gemini-audio-25tps"),
+            ("gemini-3.8-live-preview", "gemini-audio-25tps"),
+            ("gemini-4-carbon", "gemini-audio-25tps"),
+        ] {
+            let id = format!("{namespace}{model}");
+            let published = registry.model(&id).unwrap();
+            let audio = AudioCounter::from_model(&id).unwrap();
+            assert_eq!(audio.name(), rate, "{id}");
+            assert_eq!(published.audio_formula(), Some(audio.formula()), "{id}");
+            let image = ImageCounter::from_model(&id).unwrap();
+            assert_eq!(published.image_formula(), Some(image.formula()), "{id}");
+        }
+    }
+}
+
+#[test]
 fn published_exact_support_is_independent_of_estimation() {
     use stopdividingbyfour_runtime::snapshot::{Exact, MatchReason};
 
