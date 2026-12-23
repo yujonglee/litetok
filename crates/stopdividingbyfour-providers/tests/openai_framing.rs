@@ -94,6 +94,8 @@ fn other_shapes_keep_the_generic_role_and_framing_costs() {
         json!({"messages": [{"role": "user", "name": "Ada", "content": "Hello"}]}),
         json!({"messages": [{"role": "assistant", "content": "Hello"}]}),
         json!({"messages": [user], "tools": [{"type": "function", "name": "f"}]}),
+        json!({"messages": [user], "response_format": {"type": "json_object"}}),
+        json!({"messages": [user], "reasoning_effort": "high"}),
         json!({"messages": [{"role": "user", "content": [
             {"type": "text", "text": "Hello"}, {"type": "text", "text": "world"}
         ]}]}),
@@ -110,4 +112,19 @@ fn other_shapes_keep_the_generic_role_and_framing_costs() {
     let anthropic = json!({"model": MODEL, "messages": [user]});
     let estimate = estimator.estimate_messages(&anthropic.to_string()).unwrap();
     assert_eq!((estimate.tokens.text, estimate.tokens.overhead), (2, 3));
+}
+
+#[test]
+fn responses_wrapper_requires_default_settings() {
+    let estimator = Estimator::default();
+    for (mut body, expected) in [
+        (json!({"text": {"format": {"type": "text"}}}), 7),
+        (json!({"text": {"format": {"type": "json_object"}}}), 8),
+        (json!({"reasoning": {"effort": "high"}}), 8),
+    ] {
+        body["model"] = json!(MODEL);
+        body["input"] = json!("Hello");
+        let estimate = estimator.estimate_responses(&body.to_string()).unwrap();
+        assert_eq!(estimate.total(), expected, "{body}");
+    }
 }

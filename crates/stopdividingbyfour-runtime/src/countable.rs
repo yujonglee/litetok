@@ -428,6 +428,11 @@ impl FramedItems {
 /// Unlike [`Countable`], a counter can tell framing from content, so a model whose estimate
 /// already includes framing does not charge it again for every text.
 pub trait Request {
+    /// Whether the request uses settings covered by the single-user training data.
+    fn calibration_eligible(&self) -> bool {
+        true
+    }
+
     /// The fixed tokens this request format adds, for models without a framing of their own.
     fn framing(&self) -> Framing;
 
@@ -442,6 +447,10 @@ pub trait Request {
 }
 
 impl<T: Request + ?Sized> Request for &T {
+    fn calibration_eligible(&self) -> bool {
+        (**self).calibration_eligible()
+    }
+
     #[inline]
     fn framing(&self) -> Framing {
         (**self).framing()
@@ -568,7 +577,9 @@ impl RequestFrame {
         // The OpenAI probe includes the role and reply. It gives no per-turn
         // increment for longer conversations or other request formats.
         if matches!(self.raw, Some(RawFrame::OpenAi(_)))
-            && (request.framing() != Framing::OPENAI || !single_user_text(&request))
+            && (request.framing() != Framing::OPENAI
+                || !request.calibration_eligible()
+                || !single_user_text(&request))
         {
             self.raw = None;
         }
