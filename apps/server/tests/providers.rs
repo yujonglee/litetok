@@ -311,7 +311,7 @@ async fn anthropic_messages_shape_counts_blocks_and_returns_anthropic_errors(
 #[case::shorter_framing("claude-opus-5")]
 #[case::longer_framing("claude-opus-4-7")]
 #[tokio::test]
-async fn one_claude_message_counts_the_same_in_every_shape(
+async fn claude_messages_include_framing_and_raw_text_matches_the_sdk(
     server: (Router, TempDir),
     #[case] model: &str,
 ) {
@@ -330,18 +330,21 @@ async fn one_claude_message_counts_the_same_in_every_shape(
         assert_eq!(body["input_tokens"], expected);
     }
 
-    let native = [
-        json!({"model": model, "text": "Hello, Claude"}),
-        json!({"model": model, "messages": [{"role": "user", "content": "Hello, Claude"}]}),
-    ];
-    for body in native {
-        let (_, _, body) = post_json(&app, "/count", body, &[]).await;
-        assert_eq!(body["count"], expected);
-    }
+    let messages =
+        json!({"model": model, "messages": [{"role": "user", "content": "Hello, Claude"}]});
+    let (_, _, body) = post_json(&app, "/count", messages, &[]).await;
+    assert_eq!(body["count"], expected);
+
+    let raw = stopdividingbyfour::estimate_text(model, "Hello, Claude").unwrap();
+    let text = json!({"model": model, "text": "Hello, Claude"});
+    let (_, _, body) = post_json(&app, "/count", text, &[]).await;
+    assert_eq!(body["count"], raw.count);
+    assert_eq!(body["estimator"], raw.estimator);
+    assert_eq!(body["fallback"], "no_estimator");
 
     for (texts, count) in [
         (json!([]), 0),
-        (json!(["Hello, Claude", "", "Hello, Claude"]), 2 * expected),
+        (json!(["Hello, Claude", "", "Hello, Claude"]), 2 * raw.count),
     ] {
         let (_, _, body) =
             post_json(&app, "/count", json!({"model": model, "texts": texts}), &[]).await;

@@ -21,10 +21,10 @@ pub use stopdividingbyfour_core::{
 #[cfg(feature = "estimate")]
 pub use stopdividingbyfour_core::{EstimateError, JointEstimate, SingleUserEstimator};
 pub use stopdividingbyfour_registry::{
-    Assignment, Audio, AudioFormula, AudioSpecId, EstimatorAssignment, EstimatorId, Framing, Image,
-    ImageFormula, ImageSpecId, Modality, ModelId, ModelRegistry, ModelResolver, ModelSpec,
-    PatchLimits, SmallSide, TargetFrame, Text, TokenizerFamily, TokenizerId, ToolFraming,
-    TrainedFrame, Video, VideoFormula, VideoSpecId,
+    Assignment, Audio, AudioFormula, AudioSpecId, CountProvider, EstimatorAssignment, EstimatorId,
+    Framing, GeminiFraming, GeminiRole, Image, ImageFormula, ImageSpecId, Modality, ModelId,
+    ModelRegistry, ModelResolver, ModelSpec, PatchLimits, SmallSide, TargetFrame, Text,
+    TokenizerFamily, TokenizerId, ToolFraming, TrainedFrame, Video, VideoFormula, VideoSpecId,
 };
 
 // Compatibility for callers of the original low-level estimator API.
@@ -70,8 +70,8 @@ pub use media::{AudioCounter, ImageCounter, VideoCounter};
 pub use model_handle::{Model, ResolveError, TokenBreakdown};
 #[cfg(feature = "estimate")]
 pub use request::{
-    request_estimator, request_estimators, request_model, request_models, RequestEstimate,
-    RequestModel,
+    gemini_framing, request_estimator, request_estimators, request_model, request_models,
+    RequestEstimate, RequestModel,
 };
 #[cfg(feature = "estimate")]
 pub use tokenizer::PrefixEstimate;

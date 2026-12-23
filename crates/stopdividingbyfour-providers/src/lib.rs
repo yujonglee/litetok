@@ -8,6 +8,7 @@
 //! being content, such as a JSON output schema, are not counted.
 
 mod chat_completions;
+mod count;
 mod definition;
 mod error;
 mod estimator;
@@ -18,6 +19,7 @@ mod request;
 mod responses;
 
 pub use chat_completions::ChatCompletions;
+pub use count::{count_messages_body, count_text_body};
 pub use definition::FieldCase;
 pub use error::{Error, Result};
 pub use estimator::{Estimator, EstimatorBuilder};

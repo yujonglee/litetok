@@ -153,8 +153,7 @@ async fn native_requests_fall_back_to_the_provider(
 #[rstest]
 #[case::gemini_exact(json!({"model": "gemini-4-carbon", "mode": "exact", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::gemini_estimate(json!({"model": "gemini-4-carbon", "mode": "estimate", "text": "hi"}), StatusCode::OK)]
-#[case::gemini_unknown_role(json!({"model": "gemini-4-carbon", "messages": [{"role":"tool","content":"x"}]}), StatusCode::UNPROCESSABLE_ENTITY)]
-#[case::gemini_no_turns(json!({"model": "gemini-4-carbon", "messages": [{"role":"system","content":"x"}]}), StatusCode::BAD_REQUEST)]
+#[case::gemini_messages_stay_local(json!({"model": "gemini-4-carbon", "messages": [{"role":"user","content":"hi"}]}), StatusCode::OK)]
 #[case::local_tokenizer(json!({"model": "gpt-4o", "text": "hi"}), StatusCode::OK)]
 #[case::file_pin(json!({"model": "org/pinned", "text": "private text"}), StatusCode::OK)]
 #[case::count_match(json!({"model": "gpt-6.3-astra", "text": "hi"}), StatusCode::OK)]
@@ -230,38 +229,6 @@ async fn gemini_subtracts_framing_once_per_nonempty_text() {
             &json!({"contents":[{"role":"user","parts":[{"text":text}]}]})
         );
     }
-}
-
-#[tokio::test]
-async fn gemini_keeps_the_conversation_total_and_maps_roles() {
-    let server = start(true, StatusCode::OK, json!({"totalTokens": 58})).await;
-    let (status, reply) = request(
-        &server.app,
-        json!({
-            "model":"gemini-4-carbon",
-            "messages":[
-                {"role":"system","content":"Be concise."},
-                {"role":"user","content":"hello"},
-                {"role":"assistant","content":"hi"},
-                {"role":"user","content":"Hello, Gemini!"}
-            ]
-        }),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(reply["count"], 58);
-    assert_eq!(
-        server.bodies(),
-        [json!({"generateContentRequest":{
-            "model":"models/gemini-4-carbon",
-            "systemInstruction":{"parts":[{"text":"Be concise."}]},
-            "contents":[
-                {"role":"user","parts":[{"text":"hello"}]},
-                {"role":"model","parts":[{"text":"hi"}]},
-                {"role":"user","parts":[{"text":"Hello, Gemini!"}]}
-            ]
-        }})]
-    );
 }
 
 #[rstest]

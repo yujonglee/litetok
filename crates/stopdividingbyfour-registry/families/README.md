@@ -101,7 +101,11 @@ models = ["claude-sonnet-4-6"]
 "claude-sonnet-4-6" = 8 # example value: for a request with one user message
 ```
 
-`single_message_overhead` is what the endpoint adds to a request with one user message and nothing else, so subtracting it counts the text alone. It includes tokens added once per request, so it cannot be multiplied by the number of messages, and it says nothing about system prompts or tools. Requests with those use the total as it is. A model with `[source.framing]` uses its `per_message + reply` instead. To measure the models that have neither, set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` and run this from the repository root. It sends four fixed sentences, each once and then doubled, and saves a value only if all four agree.
+`single_message_overhead` is what the endpoint adds to a request with one user message and nothing else, so subtracting it counts the text alone. A model with `[source.framing]` derives that value from `per_message + reply`.
+
+Group Gemini IDs with the same measured text framing under one [`[count_api.gemini_framing]`](unknown/gemini.toml). The first role includes request overhead. Each additional turn uses the cost for its previous and current role. Add `system` once for a system instruction, regardless of its number of parts. For example, a user → model → user chat on Carbon adds `34 + 1 + 9 = 44` tokens plus 5 if it has a system instruction. The server subtracts only `first_user` for raw texts and keeps Google's full total for conversations.
+
+To measure models without framing or single-message overhead, set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` and run this from the repository root. It sends four fixed sentences, each once and then doubled, and saves a value only if all four agree.
 
 ```sh
 mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_overhead.py --write

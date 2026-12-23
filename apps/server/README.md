@@ -8,7 +8,7 @@ Run from the repository root with `cargo run --locked --release -p stopdividingb
 
 Takes `mode` (`auto`, `estimate`, or `exact`, defaulting to `auto`), exactly one of `model` or `tokenizer`, and exactly one of `text`, `texts`, or `messages`.
 
-Claude’s local request estimator counts each nonempty `text` or entry in `texts` as a separate user message, including message framing. Empty strings contribute zero.
+`text` and `texts` count raw text without message framing. Each entry in `texts` is independent. Empty strings contribute zero. Models with only a request estimator, including Claude, use the same substitute raw-text weights as Rust’s `estimate_text`. Use `messages` or the provider’s request endpoint to include framing.
 
 ```sh
 curl -H 'Content-Type: application/json' \
@@ -101,12 +101,12 @@ With `COUNT_API_FALLBACK=true`, a model that has no local tokenizer or estimator
 It applies to `auto` mode on `/count`, Responses and Anthropic Messages, for models listed under [`[[count_api]]`](../../crates/stopdividingbyfour-registry/families/README.md#provider-counting) in the catalog. `exact` and `estimate` never send anything. The response has the engine `api` and the mode `estimate`.
 
 - **Provider endpoints** forward the body, without fields such as `max_tokens` that only affect the reply. The model must belong to the endpoint's provider.
-- **`/count` with `messages`** sends one request. Messages with a `name` return `422`.
+- **`/count` with `messages`** sends one request for OpenAI and Anthropic models. Messages with a `name` return `422` on this path. Gemini uses the local fallback for this input.
 - **`/count` with `text` or `texts`** sends one request per text, 32 at most, and subtracts the model's `single_message_overhead`. A model without one returns `422`.
 
-With `GEMINI_API_KEY` and fallback enabled, `/count` uses v1beta for [nine Gemini IDs](../../crates/stopdividingbyfour-registry/families/unknown/gemini.toml). It maps leading `system` messages to `systemInstruction`, accepts `user` and `model` turns and maps `assistant` to `model`. Use passthrough for tools and media.
+With `GEMINI_API_KEY` and fallback enabled, `/count` uses v1beta for raw `text` or `texts` on [nine Gemini IDs](../../crates/stopdividingbyfour-registry/families/unknown/gemini.toml). For full Gemini requests with `contents` or `generateContentRequest`, use the [countTokens passthrough routes](#optional-upstream-passthrough-routes).
 
-For example, `{"model":"gemini-4-carbon","text":"Hello, Gemini!"}` returned 4 tokens. The same text in a single user message returned 38. Google counts the whole conversation, and the framing cost depends on the sequence of roles.
+For example, `{"model":"gemini-4-carbon","text":"Hello, Gemini!"}` returned 4 tokens. The same text sent to countTokens as a single user turn returned 38 including framing.
 
 ## Engines
 

@@ -2,7 +2,9 @@ use std::{borrow::Cow, sync::Arc};
 
 use axum::{extract::State, response::Response};
 use serde::{Deserialize, Serialize};
-use stopdividingbyfour::{fallback_text_estimator, ContentPart, Framing, Item, ModelId, Request};
+use stopdividingbyfour::{
+    fallback_text_estimator, ContentPart, Framing, Item, Message, ModelId, Request,
+};
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::{
@@ -11,9 +13,8 @@ use crate::{
         json_with_metadata,
     },
     engines::{
-        api::{ApiCounter, Message},
-        estimate::EstimateCounter,
-        resolve_counter, run_count, CountResult, Counter, Mode, Selector,
+        api::ApiCounter, estimate::EstimateCounter, resolve_counter, run_count, CountResult,
+        Counter, Mode, Selector,
     },
     error::{ApiError, ErrorFormat, FormattedError},
     App,
@@ -116,7 +117,9 @@ async fn count(
         result => result?,
     };
     if let Selector::Model(model) = selector {
-        if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode) {
+        if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode)
+            .filter(|api| matches!(input, Input::Texts(_)) || api.supports_messages())
+        {
             return Ok(CountResponse {
                 result: count_with_api(counter, &input, permit).await?,
                 estimator: None,
@@ -131,6 +134,12 @@ async fn count(
         }
         result => result?,
     };
+    // A request fit includes its training frame. Raw text uses the SDK's substitute weights.
+    if matches!(input, Input::Texts(_))
+        && matches!(counter, Counter::Estimate(EstimateCounter::Request(_)))
+    {
+        return substitute(Some(&resolved.tokenizer), input, permit).await;
+    }
     let estimator = match &counter {
         Counter::Estimate(EstimateCounter::Tokenizer(t)) => Some(t.estimator().as_str().into()),
         Counter::Estimate(EstimateCounter::Request(model)) => model
@@ -153,15 +162,11 @@ async fn count_with_api(
     match input {
         Input::Texts(texts) => counter.count_texts(texts, permit).await,
         Input::Messages(messages) => {
-            if messages.iter().any(|message| message.name.is_some()) {
-                return Err(ApiError::UnsupportedContent(Cow::Borrowed(
-                    "message names cannot be counted for this model",
-                )));
-            }
             let messages: Vec<_> = messages
                 .iter()
                 .map(|message| Message {
                     role: &message.role,
+                    name: message.name.as_deref(),
                     content: &message.content,
                 })
                 .collect();

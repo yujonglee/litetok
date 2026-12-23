@@ -246,6 +246,18 @@ fn generate(target: &Path, options: &Options) {
     .unwrap();
 
     if options.estimate {
+        writeln!(
+            out,
+            "pub static GEMINI_FRAMINGS: &[(&str, crate::GeminiFraming)] = &["
+        )
+        .unwrap();
+        for (model, _) in catalog.models() {
+            if let Some(frame) = catalog.count_api(model).and_then(|api| api.gemini_framing) {
+                writeln!(out, "({model:?}, crate::{frame:?}),").unwrap();
+            }
+        }
+        writeln!(out, "];").unwrap();
+
         // Only active provider assignments can expose the immutable training weights.
         let mut models = BTreeMap::new();
         for (i, &(tokenizer, _, _)) in requests.iter().enumerate() {

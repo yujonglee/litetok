@@ -59,6 +59,22 @@ class CalibrateOverheadTest(unittest.TestCase):
         manifest = tomllib.loads(MANIFEST.replace('["a", "b"]\n', '["a", "b"]\nframing = {}\n', 1))
         self.assertEqual(list(uncalibrated(manifest)), [("anthropic", "c")])
 
+    def test_gemini_calibration_skips_groups_with_role_framing(self):
+        text = """[[count_api]]
+provider = "gemini"
+models = ["a"]
+[count_api.gemini_framing]
+first_user = 34
+
+[[count_api]]
+provider = "gemini"
+models = ["b"]
+"""
+        self.assertEqual(list(uncalibrated(tomllib.loads(text))), [("gemini", "b")])
+        groups = tomllib.loads(add_overhead(text, "gemini", {"b": 1}))["count_api"]
+        self.assertNotIn("single_message_overhead", groups[0])
+        self.assertEqual(groups[1]["single_message_overhead"], {"b": 1})
+
 
 if __name__ == "__main__":
     unittest.main()

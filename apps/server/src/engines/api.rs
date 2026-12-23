@@ -2,7 +2,11 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use axum::body::Bytes;
 use serde::Deserialize;
-use serde_json::{json, value::RawValue, Value};
+use serde_json::value::RawValue;
+use stopdividingbyfour::{
+    providers::{count_messages_body, count_text_body},
+    Message,
+};
 use stopdividingbyfour_registry::{CountApi, CountProvider};
 use strum::{IntoStaticStr, VariantArray};
 use tokio::sync::OwnedSemaphorePermit;
@@ -48,41 +52,6 @@ impl GenerationField {
     fn contains(name: &str) -> bool {
         Self::VARIANTS.iter().any(|field| field.into_str() == name)
     }
-}
-
-pub struct Message<'a> {
-    pub role: &'a str,
-    pub content: &'a str,
-}
-
-fn gemini_body(model: &str, messages: &[Message<'_>]) -> Result<Value, ApiError> {
-    let (system, turns) =
-        messages.split_at(messages.iter().take_while(|m| m.role == "system").count());
-    if turns.is_empty() {
-        return Err(ApiError::InvalidRequest(
-            "Gemini requires at least one conversation turn".into(),
-        ));
-    }
-    let mut contents = Vec::with_capacity(turns.len());
-    for turn in turns {
-        let role = match turn.role {
-            "user" => "user",
-            "assistant" | "model" => "model",
-            _ => return Err(ApiError::UnsupportedContent(
-                "Gemini accepts leading system messages followed by user and assistant or model turns".into(),
-            )),
-        };
-        contents.push(json!({"role": role, "parts": [{"text": turn.content}]}));
-    }
-    if system.is_empty() {
-        return Ok(json!({"contents": contents}));
-    }
-    let parts: Vec<_> = system.iter().map(|m| json!({"text": m.content})).collect();
-    Ok(json!({"generateContentRequest": {
-        "model": format!("models/{model}"),
-        "systemInstruction": {"parts": parts},
-        "contents": contents,
-    }}))
 }
 
 /// The provider endpoint to use for a model that nothing local can count.
@@ -153,11 +122,7 @@ impl<'a> ApiCounter<'a> {
         let permit = Arc::new(permit);
         let mut total = 0;
         for text in texts.iter().filter(|text| !text.is_empty()) {
-            let message = Message {
-                role: "user",
-                content: text,
-            };
-            let body = self.body(&[message])?;
+            let body = count_text_body(self.api.provider, self.model, text);
             let count = self
                 .send(body, AnthropicHeaders::default(), permit.clone())
                 .await?;
@@ -166,46 +131,26 @@ impl<'a> ApiCounter<'a> {
         Ok(self.result(total))
     }
 
+    pub fn supports_messages(&self) -> bool {
+        matches!(
+            self.api.provider,
+            CountProvider::OpenAi | CountProvider::Anthropic
+        )
+    }
+
     /// Counts one conversation, framing included.
     pub async fn count_messages(
         self,
         messages: &[Message<'_>],
         permit: OwnedSemaphorePermit,
     ) -> Result<CountResult, ApiError> {
-        let body = self.body(messages)?;
+        let body = count_messages_body(self.api.provider, self.model, messages).ok_or(
+            ApiError::UnsupportedContent("these messages cannot be counted for this model".into()),
+        )?;
         let count = self
             .send(body, AnthropicHeaders::default(), Arc::new(permit))
             .await?;
         Ok(self.result(count))
-    }
-
-    fn body(&self, messages: &[Message<'_>]) -> Result<Vec<u8>, ApiError> {
-        let list = |messages: &[Message<'_>]| -> Vec<_> {
-            messages
-                .iter()
-                .map(|message| json!({"role": message.role, "content": message.content}))
-                .collect()
-        };
-        let body = match self.api.provider {
-            CountProvider::OpenAi => json!({"model": self.model, "input": list(messages)}),
-            CountProvider::Gemini => gemini_body(self.model, messages)?,
-            CountProvider::Anthropic => {
-                let system = messages
-                    .iter()
-                    .take_while(|message| message.role == "system")
-                    .count();
-                let (system, messages) = messages.split_at(system);
-                let mut body = json!({"model": self.model, "messages": list(messages)});
-                if !system.is_empty() {
-                    body["system"] = system
-                        .iter()
-                        .map(|message| json!({"type": "text", "text": message.content}))
-                        .collect();
-                }
-                body
-            }
-        };
-        Ok(body.to_string().into_bytes())
     }
 
     async fn send(

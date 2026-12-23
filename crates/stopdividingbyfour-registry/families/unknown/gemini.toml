@@ -18,10 +18,7 @@ models = [
 
 # Verified on 2026-12-23 with v1 and v1beta countTokens. Calibrated on v1beta
 # with four single-user prompts, each sent once and then doubled.
-# With "Hello" in each turn, v1beta counted 35, 37, 47 and 59 tokens for
-# 1, 2, 3 and 5 alternating turns starting with user on Gemini 4 and Helium.
-# Flash counted 2, 4, 6 and 10. A system instruction of "Hello" added 6
-# and 1 respectively to the single user request. Use totals for chat.
+# Transition costs exclude text. Each additional text part added only its text.
 [[count_api]]
 provider = "gemini"
 reference = "https://ai.google.dev/api/tokens"
@@ -30,6 +27,21 @@ models = [
     "gemini-3.6-flash",
     "gemini-3.7-flash",
     "gemini-3.8-flash",
+]
+
+[count_api.gemini_framing]
+first_user = 1
+first_model = 1
+user_to_user = 1
+user_to_model = 1
+model_to_user = 1
+model_to_model = 1
+system = 0
+
+[[count_api]]
+provider = "gemini"
+reference = "https://ai.google.dev/api/tokens"
+models = [
     "gemini-4-carbon",
     "gemini-4-helium",
     "gemini-4-hydrogen",
@@ -37,13 +49,11 @@ models = [
     "gemini-helium",
 ]
 
-[count_api.single_message_overhead]
-"gemini-3.5-flash-lite" = 1
-"gemini-3.6-flash" = 1
-"gemini-3.7-flash" = 1
-"gemini-3.8-flash" = 1
-"gemini-4-carbon" = 34
-"gemini-4-helium" = 34
-"gemini-4-hydrogen" = 34
-"gemini-4-neon" = 34
-"gemini-helium" = 34
+[count_api.gemini_framing]
+first_user = 34
+first_model = 30
+user_to_user = 0
+user_to_model = 1
+model_to_user = 9
+model_to_model = 0
+system = 5

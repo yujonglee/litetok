@@ -64,6 +64,8 @@ def uncalibrated(manifest):
     """The (provider, model) pairs that have no overhead in the file."""
     mapped = {m for mapping in manifest.get("source", []) if "framing" in mapping for m in mapping["models"]}
     for api in manifest.get("count_api", []):
+        if "gemini_framing" in api:
+            continue
         for model in api["models"]:
             if model not in mapped and model not in api.get("single_message_overhead", {}):
                 yield api["provider"], model
@@ -76,6 +78,8 @@ def add_overhead(text, provider, overhead):
     entries = [f"{json.dumps(model)} = {tokens}" for model, tokens in sorted(overhead.items())]
     for start, end in zip(tables, tables[1:]):
         if lines[start] != "[[count_api]]" or f'provider = "{provider}"' not in lines[start:end]:
+            continue
+        if end < len(lines) and lines[end] == "[count_api.gemini_framing]":
             continue
         if end < len(lines) and lines[end] == "[count_api.single_message_overhead]":
             at = end + 1
