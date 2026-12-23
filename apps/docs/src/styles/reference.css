@@ -12,6 +12,7 @@
 @source "../../../../packages/notebook-react/src/components/cell.tsx";
 @source "../../../../packages/ui/src/generated/input.tsx";
 @source "../../../../packages/ui/src/components/diagram.tsx";
+@source "../../../../packages/ui/src/components/scroll-nav.tsx";
 
 @layer components {
   [data-slot="docs-content"] :is(h1, h2, h3, h4) { @apply scroll-mt-3; }

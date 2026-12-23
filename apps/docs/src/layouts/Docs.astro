@@ -1,22 +1,21 @@
 ---
 import '../styles/reference.css';
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
-import { pillNavLink } from '@stopdividingbyfour/ui/lib/styles';
-import { cn } from '@stopdividingbyfour/ui/lib/utils';
+import { SectionNav } from '@stopdividingbyfour/notebook-react/section-nav';
 import DocsNav from '../components/reference/DocsNav.astro';
 import OpenNotebook from '../components/OpenNotebook.astro';
 import PageHead from '../components/PageHead.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import type { NavGroup } from '../lib/docs-pages';
-import sections from '../pages/_notebook.mdx?sections';
 
 interface Props {
   title: string;
   description: string;
-  nav: NavGroup[];
+  sections: readonly Notebook.NotebookSection[];
+  nav?: NavGroup[];
 }
 
-const { title, description, nav: pageNav } = Astro.props;
+const { title, description, sections, nav: pageNav = [] } = Astro.props;
 const nav = [...__DOCS_NAV__, ...pageNav];
 const { packageName } = __NOTEBOOK_PROJECT__;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
@@ -31,11 +30,9 @@ const pageTitle = `${title} | ${packageName}`;
 <body>
   <Notebook.Root>
     <SiteHeader title={packageName} home="/">
-      <Notebook.Menu slot="sections" aria-label="Notebook sections" className="sm:hidden">
-        {sections.map(({ id, label }) => (
-          <a href={`/#${encodeURIComponent(id)}`} class={cn(pillNavLink, 'px-2.5 py-1')}>{label}</a>
-        ))}
-      </Notebook.Menu>
+      {sections.length > 0 && (
+        <SectionNav slot="sections" client:parsed sections={sections} className="col-span-full row-start-2 min-w-0" />
+      )}
       <OpenNotebook slot="cta" href="/" />
     </SiteHeader>
     <Notebook.Body className="lg:flex-row">
@@ -51,9 +48,9 @@ const pageTitle = `${title} | ${packageName}`;
         <DocsNav nav={nav} />
       </nav>
       <Notebook.Canvas tabIndex={0}>
-        <div data-slot="docs-content" class="mx-auto max-w-5xl pb-16 sm:pb-24">
-          <slot />
-        </div>
+        <Notebook.Content className="block max-w-5xl">
+          <div data-slot="docs-content"><slot /></div>
+        </Notebook.Content>
       </Notebook.Canvas>
     </Notebook.Body>
   </Notebook.Root>

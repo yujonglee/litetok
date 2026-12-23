@@ -8,20 +8,17 @@ export const prerender = true;
 
 const title = 'Inference';
 const description = 'Follow 39 UTF-8 bytes through the SIMD feature extractor and the 23 weights behind a token estimate.';
-const nav = [{
-  title: 'On this page',
-  links: [
-    { label: 'Feature extractor', href: '#extractor' },
-    { label: 'SIMD masks', href: '#simd' },
-    { label: 'Dispatch and fallback', href: '#dispatch' },
-    { label: 'From features to tokens', href: '#estimate' },
-  ],
-}];
+const sections = [
+  { id: 'extractor', label: 'Feature extractor' },
+  { id: 'simd', label: 'SIMD masks' },
+  { id: 'dispatch', label: 'Dispatch and fallback' },
+  { id: 'estimate', label: 'From features to tokens' },
+];
 const crates = `https://github.com/${__NOTEBOOK_PROJECT__.repository}/blob/main/crates`;
 const core = `${crates}/stopdividingbyfour-core/src`;
 const model = `${crates}/stopdividingbyfour-registry/tokenizers/o200k_base/generated/model.toml`;
 ---
-<Docs title={title} description={description} nav={nav}>
+<Docs title={title} description={description} sections={sections}>
   <h1>{title}</h1>
   <p class="mt-3">
     How many tokens does <code class="whitespace-pre-wrap">{input}</code> take?

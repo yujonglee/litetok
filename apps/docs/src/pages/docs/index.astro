@@ -6,16 +6,13 @@ export const prerender = true;
 
 const title = 'Getting started';
 const description = 'Estimate token counts locally with stopdividingbyfour in Python, JavaScript or TypeScript.';
-const nav = [{
-  title: 'On this page',
-  links: [
-    { label: 'Estimate text', href: '#text' },
-    { label: 'Count a request', href: '#requests' },
-    { label: 'Update model data', href: '#registry' },
-  ],
-}];
+const sections = [
+  { id: 'text', label: 'Estimate text' },
+  { id: 'requests', label: 'Count a request' },
+  { id: 'registry', label: 'Update model data' },
+];
 ---
-<Docs title={title} description={description} nav={nav}>
+<Docs title={title} description={description} sections={sections}>
   <h1>{title}</h1>
   <p class="mt-3">
     <code>stopdividingbyfour</code> estimates how many tokens a model will use for text, media or a

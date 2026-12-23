@@ -48,7 +48,7 @@ const sections = await Astro.slots.render('sections');
       {sections && (
         <HeaderMenu
           id="header-sections"
-          label="Show notebook TOC"
+          label={isHome ? 'Show notebook TOC' : 'Show page sections'}
           defaultOpen
           class="max-sm:basis-(--toc) [--menu-width:calc(100cqw-var(--sdk)-0.5rem)]"
         >

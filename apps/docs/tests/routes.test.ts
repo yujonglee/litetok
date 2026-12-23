@@ -163,6 +163,12 @@ describe('docs Worker routes', () => {
     expect(html).toContain(`rel="canonical" href="${site}${href}"`);
     expect(html).toContain(`href="${href}" aria-current="page"`);
     for (const other of docsPages) expect(html).toContain(`href="${other.href}"`);
+    const menu = html.match(/<nav [^>]*aria-label="On this page"[^>]*>(.*?)<\/nav>/s)?.[1] ?? '';
+    expect(menu).toContain('href="#');
+    for (const [, id] of html.matchAll(/<h2 [^>]*id="([^"]+)"/g)) {
+      expect(menu).toContain(`href="#${id}"`);
+    }
+    expect(html).not.toContain('>On this page</p>');
     const redirect = await fetch(`${preview}${href}/?ref=test`, { redirect: 'manual' });
     expect(redirect.status).toBe(307);
     expect(new URL(redirect.headers.get('location')!, preview).href).toBe(`${preview}${href}?ref=test`);

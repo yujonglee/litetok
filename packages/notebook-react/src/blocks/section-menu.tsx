@@ -16,16 +16,14 @@ import {
 } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { frameRadius, type NotebookSection } from './notebook';
+import { frameRadius } from './notebook';
 import { contentsLink, flightAt, measureDock, openness, type Dock } from './section-dock';
+import { findCanvas, SectionLink, SectionNav, type SectionNavProps } from './section-nav';
 
 /** Smooths sideways travel when the wheel moves the canvas in large steps. */
 const GLIDE = { stiffness: 700, damping: 50, mass: 0.6 };
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-
-const findCanvas = (menu: HTMLElement | null) =>
-  menu?.closest('[data-slot="notebook"]')?.querySelector<HTMLElement>('[data-slot="notebook-canvas"]') ?? null;
 
 type DockMotion = {
   contentsRef: RefObject<HTMLElement | null>;
@@ -84,26 +82,6 @@ function useDockMotion(menuRef: RefObject<HTMLElement | null>, navRef: RefObject
   return { contentsRef, dock, open, scroll };
 }
 
-/** Routes clicks in the contents through the scroll spy, so the menu tracks the parent section. */
-function useContentsClicks(
-  contentsRef: RefObject<HTMLElement | null>,
-  scrollTo: (id: string, activeId: string) => void,
-) {
-  useEffect(() => {
-    const contents = contentsRef.current;
-    if (!contents) return;
-    const onClick = (event: MouseEvent) => {
-      if (!(event.target instanceof Element)) return;
-      const link = event.target.closest('a');
-      const section = link?.closest<HTMLElement>('[data-toc-group]')?.dataset.tocGroup;
-      if (!link?.hash || !section || !ScrollNav.followHash(event, link.hash)) return;
-      scrollTo(decodeURIComponent(link.hash.slice(1)), section);
-    };
-    contents.addEventListener('click', onClick);
-    return () => contents.removeEventListener('click', onClick);
-  }, [scrollTo]);
-}
-
 type SlotProps = { id: string; motion: DockMotion; children: ReactNode };
 
 function Slot({ id, motion: { contentsRef, dock, open, scroll }, children }: SlotProps) {
@@ -155,9 +133,7 @@ function Slot({ id, motion: { contentsRef, dock, open, scroll }, children }: Slo
   );
 }
 
-export type SectionMenuProps = Omit<ScrollNav.RootProps, 'value' | 'defaultValue' | 'onValueChange' | 'children'> & {
-  sections: readonly NotebookSection[];
-};
+export type SectionMenuProps = Omit<SectionNavProps, 'children' | 'contentsRef'>;
 
 /**
  * Section links in the notebook header. On desktop, when the canvas holds a
@@ -167,13 +143,7 @@ export type SectionMenuProps = Omit<ScrollNav.RootProps, 'value' | 'defaultValue
 export function SectionMenu({ sections, className, ref, ...props }: SectionMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const { onValueChange, value } = ScrollNav.useScrollSpy({
-    ids: sections.map(({ id }) => id),
-    getContainer: () => findCanvas(menuRef.current),
-    getContent: (container) => container.querySelector('[data-slot="notebook-content"]'),
-  });
   const motion = useDockMotion(menuRef, navRef);
-  useContentsClicks(motion.contentsRef, onValueChange);
 
   return (
     <MotionProvider>
@@ -191,24 +161,19 @@ export function SectionMenu({ sections, className, ref, ...props }: SectionMenuP
           )}
         />
         <div data-slot="notebook-menu-row" className="md:absolute md:inset-x-0 md:top-0 md:h-12 md:pt-2">
-          <ScrollNav.ControlledRoot
+          <SectionNav
             ref={mergeRefs(navRef, ref)}
-            data-slot="notebook-menu"
+            sections={sections}
+            contentsRef={motion.contentsRef}
             aria-label="Notebook sections"
-            className={cn(
-              frameRadius,
-              'text-[13px]/4 sm:text-sm md:pointer-events-none md:overflow-visible md:bg-transparent',
-              className,
-            )}
-            value={value}
-            onValueChange={onValueChange}
+            className={cn('md:pointer-events-none md:overflow-visible md:bg-transparent', className)}
             {...props}
           >
             {sections.map(({ id, label }) => (
               <Slot key={id} id={id} motion={motion}>
-                <ScrollNav.Link
+                <SectionLink
                   value={id}
-                  className="px-2.5 py-1 sm:px-3 sm:py-1.5 md:data-[state=active]:text-[color-mix(in_oklab,var(--primary)_calc(var(--menu-open)*100%),var(--foreground))]"
+                  className="md:data-[state=active]:text-[color-mix(in_oklab,var(--primary)_calc(var(--menu-open)*100%),var(--foreground))]"
                   indicator={
                     <span className="absolute inset-0 md:opacity-[calc(var(--menu-open)*5-4)]">
                       <ScrollNav.Indicator />
@@ -216,10 +181,10 @@ export function SectionMenu({ sections, className, ref, ...props }: SectionMenuP
                   }
                 >
                   {label}
-                </ScrollNav.Link>
+                </SectionLink>
               </Slot>
             ))}
-          </ScrollNav.ControlledRoot>
+          </SectionNav>
         </div>
       </m.div>
     </MotionProvider>
