@@ -5,7 +5,7 @@ import {
   TabsList as GeneratedTabsList,
   TabsTrigger as GeneratedTabsTrigger,
 } from "../generated/tabs"
-import { cn, cva, type VariantProps } from "../lib/utils"
+import { cn } from "../lib/utils"
 
 function Tabs({
   className,
@@ -26,28 +26,13 @@ function Tabs({
   )
 }
 
-const tabsListVariants = cva(
-  "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-horizontal/tabs:h-8 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col",
-  {
-    variants: {
-      variant: {
-        default: "bg-muted",
-        line: "gap-1 rounded-none bg-transparent",
-        pill: "rounded-full bg-muted",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  }
-)
-
 function TabsList({
   className,
   variant = "default",
   ...props
-}: Omit<ComponentProps<typeof GeneratedTabsList>, "variant"> &
-  VariantProps<typeof tabsListVariants>) {
+}: Omit<ComponentProps<typeof GeneratedTabsList>, "variant"> & {
+  variant?: "default" | "line" | "pill"
+}) {
   const generatedVariant = variant === "pill" ? "default" : variant
   return (
     <GeneratedTabsList
@@ -74,4 +59,4 @@ function TabsTrigger({
   )
 }
 
-export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants }
+export { Tabs, TabsContent, TabsList, TabsTrigger }

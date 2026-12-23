@@ -43,12 +43,7 @@ struct Message {
     content: Content,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(untagged)]
-enum Content {
-    Text(String),
-    Blocks(Vec<Tagged<Block>>),
-}
+type Content = crate::request::Content<Tagged<Block>>;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -93,7 +88,7 @@ impl TryFrom<Messages> for ProviderRequest {
         }
         if let Some(system) = body.system {
             request.system();
-            push(&mut request, system, None, "system")?;
+            request.content(system, None, "system", push_part)?;
         }
         request.tools(body.tools, "tools")?;
         if let Some(choice) = body.tool_choice {
@@ -109,51 +104,36 @@ impl TryFrom<Messages> for ProviderRequest {
         for (i, Object(message)) in body.messages.into_iter().enumerate() {
             let path = Path::new(None, "messages", i);
             request.message(message.role, None);
-            push(&mut request, message.content, Some(&path), "content")?;
+            request.content(message.content, Some(&path), "content", push_part)?;
         }
         Ok(request)
     }
 }
 
-fn push(
-    request: &mut ProviderRequest,
-    content: Content,
-    parent: Option<&Path<'_>>,
-    field: &'static str,
-) -> Result<()> {
-    let blocks = match content {
-        Content::Text(text) => {
-            request.text(text);
-            return Ok(());
+fn push_part(request: &mut ProviderRequest, block: Block, path: &Path<'_>) -> Result<()> {
+    match block {
+        Block::Text { text } | Block::Thinking { thinking: text } => request.text(text),
+        Block::ToolUse { name, input } => {
+            let inputs = input.as_ref().and_then(Value::as_object);
+            request.tool_call(inputs.map_or(0, |inputs| inputs.len()));
+            request.text(name);
+            if let Some(input) = input {
+                request.json(&input);
+            }
         }
-        Content::Blocks(blocks) => blocks,
-    };
-    for (i, Tagged(block)) in blocks.into_iter().enumerate() {
-        let path = Path::new(parent, field, i);
-        match block {
-            Block::Text { text } | Block::Thinking { thinking: text } => request.text(text),
-            Block::ToolUse { name, input } => {
-                let inputs = input.as_ref().and_then(Value::as_object);
-                request.tool_call(inputs.map_or(0, |inputs| inputs.len()));
-                request.text(name);
-                if let Some(input) = input {
-                    request.json(&input);
-                }
+        Block::ToolResult { content } => {
+            if let Some(content) = content {
+                request.content(content, Some(path), "content", push_part)?;
             }
-            Block::ToolResult { content } => {
-                if let Some(content) = content {
-                    push(request, content, Some(&path), "content")?;
-                }
-            }
-            Block::Image {
-                source: Tagged(ImageSource::Base64 { data }),
-            } => request.image_base64(&data, ImageDetail::Auto, &path)?,
-            Block::Image {
-                source: Tagged(ImageSource::Remote),
-            } => return Err(path.unsupported(IMAGE_NOT_INLINE)),
-            Block::Unsupported => {
-                return Err(path.unsupported("this content block type cannot be counted"))
-            }
+        }
+        Block::Image {
+            source: Tagged(ImageSource::Base64 { data }),
+        } => request.image_base64(&data, ImageDetail::Auto, path)?,
+        Block::Image {
+            source: Tagged(ImageSource::Remote),
+        } => return Err(path.unsupported(IMAGE_NOT_INLINE)),
+        Block::Unsupported => {
+            return Err(path.unsupported("this content block type cannot be counted"))
         }
     }
     Ok(())

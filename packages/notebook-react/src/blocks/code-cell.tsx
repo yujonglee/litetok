@@ -75,7 +75,6 @@ export function CodeCell({
         data-editable="true"
         data-editing={editing ? 'true' : undefined}
         data-code-collapsed={collapsed ? 'true' : 'false'}
-        data-cell-edit={modified ? source : undefined}
         {...props}
       >
         <Cell.Gutter />

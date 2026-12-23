@@ -5,4 +5,4 @@
 - Build-time Markdown/Shiki helpers (`code-fence.ts`, `code-fences.ts`, `highlight.ts`) live in `packages/notebook-markdown` (`@stopdividingbyfour/notebook-markdown`).
 - Style exclusively with semantic CSS tokens owned by `@stopdividingbyfour/ui/globals.css`; see `packages/ui/AGENTS.md` for the vocabulary.
 - Compose components with `data-slot` attributes, `cn(...)`, and native HTML prop forwarding.
-- Verify changes with `mise exec -- pnpm nx run-many -t lint typecheck -p @stopdividingbyfour/notebook-react`.
+- Verify changes with `mise exec -- pnpm nx run-many -t lint typecheck test -p @stopdividingbyfour/notebook-react`.

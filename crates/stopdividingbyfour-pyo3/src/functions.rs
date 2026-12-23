@@ -31,7 +31,7 @@ pub fn estimate_text(model: &str, text: &str) -> Result<TextEstimate> {
     })
 }
 
-/// Provider model IDs with single-user-message estimates.
+/// Provider model IDs with their own request estimator. A custom model can use one as its base.
 #[cfg(feature = "estimate")]
 #[pyfunction]
 pub fn request_models() -> Vec<&'static str> {

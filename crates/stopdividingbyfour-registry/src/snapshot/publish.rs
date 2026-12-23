@@ -2,7 +2,8 @@
 //! coefficients as the embedded tables. No paths or download URLs travel.
 use super::*;
 use crate::{
-    AudioCatalog, CountApi, ImageCatalog, LabelSource, ModelCatalog, ModelResolver, Scope, Source,
+    AudioCatalog, BuiltInEncoding, CountApi, ImageCatalog, LabelSource, ModelCatalog,
+    ModelResolver, Scope, Source,
 };
 
 impl From<CountApi> for Provider {
@@ -60,11 +61,11 @@ impl Fit {
     }
 }
 
-fn exact(entry: &crate::CatalogEntry, sources: &[LabelSource], builtin: bool) -> Exact {
+fn exact(entry: &crate::CatalogEntry, sources: &[LabelSource], allows_exact: bool) -> Exact {
     if !entry.complete {
         return Exact::Unsupported;
     }
-    if builtin {
+    if allows_exact && BuiltInEncoding::from_name(entry.id().as_str()).is_some() {
         return Exact::BuiltIn {
             encoding: entry.id().to_string(),
         };

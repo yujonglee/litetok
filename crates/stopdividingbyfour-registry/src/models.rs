@@ -1009,10 +1009,10 @@ impl ModelCatalog {
                 }
                 _ => false,
             };
-            if !matches || weights.family != entry.family() && policy.scope == Scope::RawText {
+            if !matches || weights.family != entry.family() {
                 return Err(Error::Manifest {
                     path: weights.manifest_path(),
-                    reason: "estimator scope or training source disagrees with catalog",
+                    reason: "estimator family, scope or training source disagrees with catalog",
                 });
             }
         }
@@ -1124,10 +1124,7 @@ impl ModelCatalog {
     /// A prefix can select a different encoding from an exact ID of the same name.
     pub fn prefix_allows_exact(&self, prefix: &str) -> bool {
         self.prefixes.get(prefix).is_some_and(|target| {
-            uses_named_encoder(
-                target.checkpoints.as_deref().unwrap_or_default(),
-                &target.tokenizer,
-            )
+            uses_named_encoder(self.prefix_sources(prefix), &target.tokenizer)
         })
     }
 
@@ -1188,6 +1185,22 @@ mod tests {
             assert_eq!(catalog.resolve(id).unwrap().as_str(), tokenizer, "{model}");
             assert!(catalog.allows_exact(id), "{model}");
         }
+    }
+
+    #[test]
+    fn provider_prefix_inherits_the_default_encoder() {
+        let mut catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        catalog.prefixes.get_mut("gpt-4-").unwrap().checkpoints = None;
+        assert!(catalog.allows_exact(ModelId::new("gpt-4-probe").unwrap()));
+        assert!(catalog.prefix_allows_exact("gpt-4-"));
+    }
+
+    #[test]
+    fn request_estimator_must_match_the_tokenizer_family() {
+        let mut catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        let registry = crate::Registry::read(crate::Registry::bundled_dir()).unwrap();
+        catalog.entries.get_mut("claude-4.7-5.x").unwrap().kind = "bpe".into();
+        assert!(catalog.validate_estimators(&registry).is_err());
     }
 
     #[test]

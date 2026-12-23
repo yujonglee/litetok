@@ -93,51 +93,63 @@ impl TokenBreakdown {
     }
 }
 
-/// A supported image token counter, looked up by spec name or model ID.
-#[pyclass(frozen, eq, hash, from_py_object)]
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ImageCounter {
-    inner: stopdividingbyfour_runtime::ImageCounter,
+macro_rules! media_counter {
+    ($counter:ident, $kind:literal, $article:literal, $repr:ident, { $($method:item)* }) => {
+        #[doc = concat!("A supported ", $kind, " token counter, looked up by spec name or model ID.")]
+        #[pyclass(frozen, eq, hash, from_py_object)]
+        #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+        pub struct $counter {
+            inner: stopdividingbyfour_runtime::$counter,
+        }
+
+        impl $counter {
+            pub fn inner(&self) -> stopdividingbyfour_runtime::$counter {
+                self.inner
+            }
+        }
+
+        impl From<stopdividingbyfour_runtime::$counter> for $counter {
+            fn from(inner: stopdividingbyfour_runtime::$counter) -> Self {
+                Self { inner }
+            }
+        }
+
+        #[pymethods]
+        impl $counter {
+            #[doc = concat!("Looks up ", $article, " ", $kind, " counter by its spec name.")]
+            #[new]
+            fn new(name: &str) -> Result<Self> {
+                Ok(stopdividingbyfour_runtime::$counter::from_name(name)?.into())
+            }
+
+            #[doc = concat!("Looks up ", $article, " ", $kind, " counter by its spec name. Same as ", stringify!($counter), "(name).")]
+            #[staticmethod]
+            fn from_name(name: &str) -> Result<Self> {
+                Self::new(name)
+            }
+
+            #[doc = concat!("Looks up ", $article, " ", $kind, " counter by provider model ID.")]
+            #[staticmethod]
+            fn from_model(model: &str) -> Result<Self> {
+                Ok(stopdividingbyfour_runtime::$counter::from_model(model)?.into())
+            }
+
+            /// The spec name.
+            #[getter]
+            fn name(&self) -> &'static str {
+                self.inner.name()
+            }
+
+            $($method)*
+
+            fn __repr__(&self) -> String {
+                binding::$repr(self.inner)
+            }
+        }
+    };
 }
 
-impl ImageCounter {
-    pub fn inner(&self) -> stopdividingbyfour_runtime::ImageCounter {
-        self.inner
-    }
-}
-
-impl From<stopdividingbyfour_runtime::ImageCounter> for ImageCounter {
-    fn from(inner: stopdividingbyfour_runtime::ImageCounter) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl ImageCounter {
-    /// Looks up an image counter by its spec name.
-    #[new]
-    fn new(name: &str) -> Result<Self> {
-        Ok(stopdividingbyfour_runtime::ImageCounter::from_name(name)?.into())
-    }
-
-    /// Looks up an image counter by its spec name. Same as ImageCounter(name).
-    #[staticmethod]
-    fn from_name(name: &str) -> Result<Self> {
-        Self::new(name)
-    }
-
-    /// Looks up an image counter by provider model ID.
-    #[staticmethod]
-    fn from_model(model: &str) -> Result<Self> {
-        Ok(stopdividingbyfour_runtime::ImageCounter::from_model(model)?.into())
-    }
-
-    /// The spec name.
-    #[getter]
-    fn name(&self) -> &'static str {
-        self.inner.name()
-    }
-
+media_counter!(ImageCounter, "image", "an", image_repr, {
     /// Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high".
     #[pyo3(signature = (width, height, detail = "auto"))]
     fn count(&self, width: u32, height: u32, detail: &str) -> Result<usize> {
@@ -152,112 +164,16 @@ impl ImageCounter {
         let detail = parse_detail(detail)?;
         Ok(self.inner.count_bytes(data, detail)?)
     }
+});
 
-    fn __repr__(&self) -> String {
-        format!("ImageCounter({:?})", self.inner.name())
-    }
-}
-
-/// A supported audio token counter, looked up by spec name or model ID.
-#[pyclass(frozen, eq, hash, from_py_object)]
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct AudioCounter {
-    inner: stopdividingbyfour_runtime::AudioCounter,
-}
-
-impl AudioCounter {
-    pub fn inner(&self) -> stopdividingbyfour_runtime::AudioCounter {
-        self.inner
-    }
-}
-
-impl From<stopdividingbyfour_runtime::AudioCounter> for AudioCounter {
-    fn from(inner: stopdividingbyfour_runtime::AudioCounter) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl AudioCounter {
-    /// Looks up an audio counter by its spec name.
-    #[new]
-    fn new(name: &str) -> Result<Self> {
-        Ok(stopdividingbyfour_runtime::AudioCounter::from_name(name)?.into())
-    }
-
-    /// Looks up an audio counter by its spec name. Same as AudioCounter(name).
-    #[staticmethod]
-    fn from_name(name: &str) -> Result<Self> {
-        Self::new(name)
-    }
-
-    /// Looks up an audio counter by provider model ID.
-    #[staticmethod]
-    fn from_model(model: &str) -> Result<Self> {
-        Ok(stopdividingbyfour_runtime::AudioCounter::from_model(model)?.into())
-    }
-
-    /// The spec name.
-    #[getter]
-    fn name(&self) -> &'static str {
-        self.inner.name()
-    }
-
+media_counter!(AudioCounter, "audio", "an", audio_repr, {
     /// Tokens for `duration_ms` milliseconds of audio.
     fn count(&self, duration_ms: u64) -> usize {
         binding::count_audio(self.inner, duration_ms)
     }
+});
 
-    fn __repr__(&self) -> String {
-        format!("AudioCounter({:?})", self.inner.name())
-    }
-}
-
-/// A supported video token counter, looked up by spec name or model ID.
-#[pyclass(frozen, eq, hash, from_py_object)]
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct VideoCounter {
-    inner: stopdividingbyfour_runtime::VideoCounter,
-}
-
-impl VideoCounter {
-    pub fn inner(&self) -> stopdividingbyfour_runtime::VideoCounter {
-        self.inner
-    }
-}
-
-impl From<stopdividingbyfour_runtime::VideoCounter> for VideoCounter {
-    fn from(inner: stopdividingbyfour_runtime::VideoCounter) -> Self {
-        Self { inner }
-    }
-}
-
-#[pymethods]
-impl VideoCounter {
-    /// Looks up a video counter by its spec name.
-    #[new]
-    fn new(name: &str) -> Result<Self> {
-        Ok(stopdividingbyfour_runtime::VideoCounter::from_name(name)?.into())
-    }
-
-    /// Looks up a video counter by its spec name. Same as VideoCounter(name).
-    #[staticmethod]
-    fn from_name(name: &str) -> Result<Self> {
-        Self::new(name)
-    }
-
-    /// Looks up a video counter by provider model ID.
-    #[staticmethod]
-    fn from_model(model: &str) -> Result<Self> {
-        Ok(stopdividingbyfour_runtime::VideoCounter::from_model(model)?.into())
-    }
-
-    /// The spec name.
-    #[getter]
-    fn name(&self) -> &'static str {
-        self.inner.name()
-    }
-
+media_counter!(VideoCounter, "video", "a", video_repr, {
     /// Estimate a clip using the model sampling defaults or supplied frame metadata.
     #[pyo3(signature = (duration_ms, resolution = "default", fps = None, include_audio = true, *, width = None, height = None, source_frames = None, sampled_frames = None))]
     #[allow(clippy::too_many_arguments)]
@@ -276,11 +192,7 @@ impl VideoCounter {
         let input = binding::video_metadata(input, width, height, source_frames, sampled_frames)?;
         Ok(self.inner.count(input)?)
     }
-
-    fn __repr__(&self) -> String {
-        binding::video_repr(self.inner)
-    }
-}
+});
 
 /// A resolved multimodal model handle.
 #[pyclass(frozen)]

@@ -2591,6 +2591,7 @@ dependencies = [
  "stopdividingbyfour-registry",
  "stopdividingbyfour-text",
  "strum",
+ "thiserror",
 ]
 
 [[package]]
@@ -2646,6 +2647,7 @@ dependencies = [
  "rstest",
  "serde",
  "serde_json",
+ "stopdividingbyfour-registry",
  "stopdividingbyfour-runtime",
  "thiserror",
  "ureq",

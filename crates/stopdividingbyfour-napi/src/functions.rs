@@ -50,7 +50,7 @@ pub fn estimate_text(
     })
 }
 
-/// Provider model IDs with single-user-message estimates.
+/// Provider model IDs with their own request estimator. A custom model can use one as its base.
 #[cfg(feature = "estimate")]
 #[napi]
 pub fn request_models() -> Vec<&'static str> {

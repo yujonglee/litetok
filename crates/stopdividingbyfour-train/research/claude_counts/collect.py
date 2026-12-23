@@ -13,6 +13,10 @@ import time
 
 HERE = Path(__file__).resolve().parent
 CORPUS = HERE.parents[1] / "data/corpus"
+STUDY_GROUPS = (
+    "english", "arabic", "japanese", "korean", "russian", "chinese",
+    "prompts", "python", "javascript", "json",
+)
 SNAPSHOT = "541a0a101cfd8f53097861174e108df24bc7ffb2a0963526467126761f261297"
 MODEL = "claude-sonnet-5-5"
 LABELS = HERE / f"{MODEL}.csv"
@@ -21,8 +25,12 @@ LOCAL = threading.local()
 
 def samples():
     # Same order and digest as stopdividingbyfour-dataset: documents sorted by the SHA-256 of their source.
-    lines = [line for path in CORPUS.glob("*.jsonl")
-             for line in path.read_text(encoding="utf-8").split("\n") if line.strip()]
+    lines = [
+        line
+        for group in STUDY_GROUPS
+        for line in (CORPUS / f"{group}.jsonl").read_text(encoding="utf-8").split("\n")
+        if line.strip()
+    ]
     docs = sorted(((line, json.loads(line)) for line in lines),
                   key=lambda item: hashlib.sha256(item[1]["source"].encode()).hexdigest())
     if hashlib.sha256("".join(line + "\n" for line, _ in docs).encode()).hexdigest() != SNAPSHOT:
