@@ -23,6 +23,9 @@ enum Payload {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Body {
     model: Option<String>,
+    // Generation settings such as temperature and maxOutputTokens aren't prompt text.
+    #[serde(rename = "generationConfig", alias = "generation_config")]
+    _generation_config: Option<Object<serde::de::IgnoredAny>>,
     #[serde(alias = "system_instruction")]
     system_instruction: Option<Object<Content>>,
     contents: Vec<Object<Content>>,
@@ -77,6 +80,7 @@ impl GenerateContent {
         }
         Ok(Self(Payload::Direct(Object(Body {
             model: None,
+            _generation_config: None,
             system_instruction: (!system.is_empty()).then_some(Object(Content {
                 role: None,
                 parts: system,

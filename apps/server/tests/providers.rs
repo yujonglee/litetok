@@ -47,6 +47,7 @@ async fn local_gemini_messages_use_the_same_frame_as_count_tokens(
     let part = json!({"text":"Hello"});
     let body = json!({"generateContentRequest":{
         "model":format!("models/{model}"),
+        "generationConfig":{"temperature":0.4,"maxOutputTokens":100},
         "systemInstruction":{"parts":[part]},
         "contents":[{"role":"user","parts":[part]}, {"role":"model","parts":[part]}, {"role":"user","parts":[part]}]
     }});
