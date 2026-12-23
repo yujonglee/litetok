@@ -62,8 +62,8 @@ This command only generates counts. The existing `tokenizer` command still label
 Run these commands from the repository root. The workspace check and CI run the first command on the checked-in corpus, regardless of `STOPDIVIDINGBYFOUR_CORPUS`.
 
 ```sh
-npx nx run stopdividingbyfour-train:check-corpus
-npx nx run stopdividingbyfour-train:fmt-corpus
+mise exec -- pnpm nx run stopdividingbyfour-train:check-corpus
+mise exec -- pnpm nx run stopdividingbyfour-train:fmt-corpus
 ```
 
 Each file must contain at least one document. Use one UTF-8 JSON object per line, with an LF after every record and no blank lines. Use exactly these four fields in the order shown.
@@ -93,9 +93,9 @@ cargo build --locked --release -p stopdividingbyfour-runtime
 
 ## Reference benchmark
 
-The frozen corpus contains 96 documents from each of ten domains. Each JSONL record stores the original source URL (with an archive member or row number where applicable), split, domain, and sampled text. The records include excerpts, Wikipedia page titles, and whole Dolly instructions. The sampled text is UTF-8. For Wikipedia and code, different-length excerpts of a given document can overlap within its split.
+The frozen corpus contains 96 documents from each group in [`scripts/groups.py`](../scripts/groups.py). Each JSONL record stores the original source URL (with an archive member or row number where applicable), split, domain, and sampled text. The records include excerpts, Wikipedia page titles, and whole Dolly instructions. The sampled text is UTF-8. For Wikipedia and code, different-length excerpts of a given document can overlap within its split.
 
-- English, Arabic, Japanese, Korean, Russian, and Chinese articles come from the [November 2023 Wikimedia Wikipedia snapshot](https://huggingface.co/datasets/wikimedia/wikipedia). The source URL on each record credits the article and links to its contributor history. The snapshot lists CC BY-SA 3.0 and GFDL.
+- Every `wikipedia(...)` group draws articles from the [November 2023 Wikimedia Wikipedia snapshot](https://huggingface.co/datasets/wikimedia/wikipedia). The source URL on each record credits the article and links to its contributor history. The snapshot lists CC BY-SA 3.0 and GFDL.
 - English instructions come from [Databricks Dolly 15k](https://huggingface.co/datasets/databricks/databricks-dolly-15k), licensed CC BY-SA 3.0. The sample uses standalone brainstorming, open QA, and creative writing instructions.
 - Python source comes from the top-level standard library in [CPython 3.13.1](https://www.python.org/downloads/release/python-3131/) under the PSF license.
 - JavaScript source comes from [npm CLI 11.4.2](https://github.com/npm/cli/tree/v11.4.2). JSON records are individual bundled dependency manifests from the same release. Source member names identify the packages and their upstream license notices.

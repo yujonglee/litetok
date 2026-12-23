@@ -26,7 +26,7 @@ cargo run --locked --release -p stopdividingbyfour-train -- labels --out target/
 
 Both commands write `target/labels/qwen3.json` once per invocation. The [training data guide](../../stopdividingbyfour-train/data/README.md) covers the full export and split order. Entries without a measured source can resolve to an ID but cannot produce raw counts. Request counts stay keyed to the specific provider model and message shape that produced them.
 
-This catalog drives runtime model-to-tokenizer lookup (`Tokenizer::from_model`), but stays separate from the [shipped registry](../tokenizers). The runtime embeds only the models its build can count. The build validates each `[estimator]` against its training source and generates the offline `EstimatorAssignment`. Multiple tokenizer IDs can share one estimator.
+This catalog drives runtime model-to-tokenizer lookup (`TextTokenizer::from_model`), but stays separate from the [shipped registry](../tokenizers). The runtime embeds only the models its build can count. The build validates each `[estimator]` against its training source and generates the offline `EstimatorAssignment`. Multiple tokenizer IDs can share one estimator.
 
 ## Findings from 20 December 2026
 

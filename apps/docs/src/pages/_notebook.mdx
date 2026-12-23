@@ -544,10 +544,10 @@ let n = tokenizer.count_estimate("Hello, world!");
 
 ### Measurement notes
 
-- **Native performance**: `npx nx run @stopdividingbyfour/docs:bench` ({bench.estimator}, {bench.host.cpu}, {bench.host.arch}, {bench.host.os} {bench.host.kernel}, {bench.measuredAt.slice(0, 10)} UTC). Medians of {bench.protocol.rounds} rounds × {number(bench.protocol.requests)} mixed prompts; fresh engine per round, loading and warm-up excluded.
-- **Microbenchmarks**: `npx nx run @stopdividingbyfour/docs:microbench` ({microbench.host.cpu}, {microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC) from Criterion targets in `stopdividingbyfour-bench`.
+- **Native performance**: `mise exec -- pnpm nx run @stopdividingbyfour/docs:bench` ({bench.estimator}, {bench.host.cpu}, {bench.host.arch}, {bench.host.os} {bench.host.kernel}, {bench.measuredAt.slice(0, 10)} UTC). Medians of {bench.protocol.rounds} rounds × {number(bench.protocol.requests)} mixed prompts; fresh engine per round, loading and warm-up excluded.
+- **Microbenchmarks**: `mise exec -- pnpm nx run @stopdividingbyfour/docs:microbench` ({microbench.host.cpu}, {microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC) from Criterion targets in `stopdividingbyfour-bench`.
 - **Accuracy & footprint**: frozen test reports per shipped model, Unicode char length bands, registry-pinned {bench.tokenizer} vocabulary across all engines.
-- **Package sizes**: `npx nx run @stopdividingbyfour/docs:size` ({packageSize.measuredAt.slice(0, 10)} UTC, Python {packageSize.python}, npm {packageSize.npm}); clean install with lifecycle scripts and bytecode compilation disabled, runtime vocab downloads excluded.
+- **Package sizes**: `mise exec -- pnpm nx run @stopdividingbyfour/docs:size` ({packageSize.measuredAt.slice(0, 10)} UTC, Python {packageSize.python}, npm {packageSize.npm}); clean install with lifecycle scripts and bytecode compilation disabled, runtime vocab downloads excluded.
 - **Raw data**: <a href={dataBase + 'bench.json'} download>bench.json</a> · <a href={dataBase + 'microbench.json'} download>microbench.json</a> · <a href={dataBase + 'size.json'} download>size.json</a>
 
 </ProseCell>

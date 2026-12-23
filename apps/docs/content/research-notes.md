@@ -10,7 +10,7 @@ removed with `research/`; they targeted earlier layouts and no longer ran.
 ## Estimator kind
 
 Four kinds were compared on cl100k_base and o200k_base, on 599 test inputs from 120 held-out
-documents (see the [comparison table](../../../DEVELOPMENT.md#accuracy-and-speed)). Runs + byte context had the lowest error on both: its MAPE reduction over the
+documents. Runs + byte context had the lowest error on both: its MAPE reduction over the
 refit seven-weight baseline had 95% bootstrap intervals of 7.1–9.2 points (cl100k) and 7.1–9.5
 points (o200k). It is slower than byte context alone (303 vs 821 MB/s through Python) and the
 same size. The crate now ships run and script counts alone, with no byte-context table.
