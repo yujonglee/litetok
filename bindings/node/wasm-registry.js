@@ -32,14 +32,14 @@ export function createProviders(loadRegistry) {
       if (operation < 2) write(1, second)
       const length = sdk.run(operation)
       if (length === 0) {
-        const counts = new Int32Array(sdk.memory.buffer, sdk.counts(), 6)
+        const counts = new DataView(sdk.memory.buffer, sdk.counts(), 24)
         return {
-          total: counts[0],
-          text: counts[1],
-          image: counts[2],
-          audio: counts[3],
-          overhead: counts[4],
-          calibrated: Boolean(counts[5]),
+          total: counts.getInt32(0, true),
+          text: counts.getInt32(4, true),
+          image: counts.getInt32(8, true),
+          audio: counts.getInt32(12, true),
+          overhead: counts.getInt32(16, true),
+          calibrated: Boolean(counts.getInt32(20, true)),
         }
       }
       const result = JSON.parse(decoder.decode(new Uint8Array(sdk.memory.buffer, sdk.output(), length)))
