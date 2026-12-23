@@ -82,13 +82,34 @@ test('the docs consume the training corpus and its labels', () => {
     assert(affected('crates/stopdividingbyfour-train/data/' + file).includes('@stopdividingbyfour/docs'), file)
 })
 
-test('a shared Cargo.lock change reaches Rust crate tests and both bindings', () => {
+test('shared fixtures and the snapshot example select the tests that consume them', () => {
+  for (const [file, project] of Object.entries({
+    'crates/stopdividingbyfour-providers/tests/requests.json': 'stopdividingbyfour-ffi',
+    'apps/registry/public/v1/latest.json': 'stopdividingbyfour-providers',
+    'crates/stopdividingbyfour-runtime/examples/snapshot.rs': '@stopdividingbyfour/registry-worker',
+  })) {
+    assert(affected(file, '--with-target=test').includes(project), `expected ${file} to affect ${project}:test`)
+  }
+})
+
+test('the runtime enables exact and snapshot for both Clippy and tests', () => {
+  const { targets } = nxJson<{ targets: Record<'lint' | 'test', { options: { command: string } }> }>(
+    'show',
+    'project',
+    'stopdividingbyfour-runtime',
+  )
+  assert.match(targets.lint.options.command, / --features exact,snapshot -- -D warnings$/)
+  assert.match(targets.test.options.command, / --features exact,snapshot$/)
+})
+
+test('a shared Cargo.lock change reaches Rust crate tests, the registry Worker and both bindings', () => {
   const projects = affected('Cargo.lock')
   assert(projects.includes('stopdividingbyfour-node'))
   assert(projects.includes('stopdividingbyfour-python'))
 
   const testProjects = affected('Cargo.lock', '--with-target=test')
   for (const name of [
+    '@stopdividingbyfour/registry-worker',
     'stopdividingbyfour-core',
     'stopdividingbyfour-runtime',
     'stopdividingbyfour-bench',

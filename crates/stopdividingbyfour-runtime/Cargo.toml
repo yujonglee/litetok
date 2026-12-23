@@ -13,6 +13,8 @@ categories = ["text-processing"]
 scope = "scope:core"
 type = "type:core"
 runtime = "runtime:nostd"
+# The providers target also builds the runtime without exact.
+testFeatures = ["exact", "snapshot"]
 
 [features]
 default = ["std", "estimate", "sniff", "all-tokenizers"]

@@ -1,6 +1,6 @@
 # crates
 
-- Every workspace crate must declare `[package.metadata.nx]` (`scope`, `type`, `runtime`, optional `testInputExclusions`) in `Cargo.toml`, validated against closed Zod enums in `tools/lib/tags.mts`.
+- Every workspace crate must declare `[package.metadata.nx]` (`scope`, `type`, `runtime`) in `Cargo.toml`, validated against closed Zod enums in `tools/lib/tags.mts`. For both Clippy and tests, use optional `testInputs` for extra paths or exclusions and `testFeatures` for Cargo features to enable alongside defaults.
 - Respect the Cargo layer order enforced by `nx.json`: `type:data` (`stopdividingbyfour-registry`) -> `type:core` (`stopdividingbyfour-text`, `stopdividingbyfour-core`, `stopdividingbyfour-runtime`, `stopdividingbyfour-providers`) -> `type:bridge` (`stopdividingbyfour-ffi`, `stopdividingbyfour-napi`, `stopdividingbyfour-pyo3`) -> `type:facade` (`stopdividingbyfour`).
 - `runtime:nostd` crates (`stopdividingbyfour-registry`, `stopdividingbyfour-text`, `stopdividingbyfour-core`, `stopdividingbyfour-runtime`, `stopdividingbyfour`) may only depend on other `runtime:nostd` crates.
 - `release:crates` packages may only depend on other `release:crates` packages; `type:app` crates (`stopdividingbyfour-train`, `stopdividingbyfour-bench`) are `release:private` and never depended on.

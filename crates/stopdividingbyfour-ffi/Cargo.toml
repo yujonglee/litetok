@@ -12,6 +12,8 @@ publish = false
 scope = "scope:core"
 type = "type:bridge"
 runtime = "runtime:std"
+testFeatures = ["exact"]
+testInputs = ["{workspaceRoot}/crates/stopdividingbyfour-providers/tests/requests.json"]
 
 [lib]
 crate-type = ["rlib", "staticlib", "cdylib"]

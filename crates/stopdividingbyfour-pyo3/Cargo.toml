@@ -13,6 +13,7 @@ categories = ["text-processing"]
 scope = "scope:core"
 type = "type:bridge"
 runtime = "runtime:std"
+testFeatures = ["estimate", "sniff", "exact", "providers"]
 
 # Set through the `stopdividingbyfour` crate's features of the same name; not meant to be chosen directly.
 [features]

@@ -46,12 +46,30 @@ jobs:
           if ! git diff --quiet "$BASE"...HEAD -- "$snapshot"; then
             git show "$BASE:$snapshot" | jq -e --slurpfile latest "$snapshot" '.version < $latest[0].version'
           fi
-      - name: Lint, typecheck, test, and verify the Worker
+      - if: github.event_name != 'pull_request' && steps.affected.outputs.run == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          cmd-format: mise exec -- {0}
+          shared-key: registry
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - if: steps.affected.outputs.run == 'true'
+        uses: ./.github/actions/nx-cache-restore
+        with:
+          scope: registry
+          fallback-scope: workspace
+      - name: Lint, typecheck, and test the registry before deployment
+        if: github.event_name != 'pull_request' && steps.affected.outputs.run == 'true'
+        run: mise exec -- pnpm nx run-many -t lint typecheck test -p tag:scope:registry --output-style=static
+      - name: Build and verify the Worker
         if: steps.affected.outputs.run == 'true'
-        run: mise exec -- pnpm nx run-many -t lint typecheck test verify-worker -p tag:scope:registry --output-style=static
+        run: mise exec -- pnpm nx run @stopdividingbyfour/registry-worker:verify-worker --output-style=static
       - name: Deploy the Worker to Cloudflare
         if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: mise exec -- pnpm nx run @stopdividingbyfour/registry-worker:deploy --output-style=static
+      - if: github.ref == 'refs/heads/main' && steps.affected.outputs.run == 'true'
+        uses: ./.github/actions/nx-cache-save
+        with:
+          scope: registry
