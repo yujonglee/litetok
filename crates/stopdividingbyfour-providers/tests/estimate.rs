@@ -45,6 +45,17 @@ fn gemini_counts_parts_and_roles(#[case] model: &str, #[case] first: usize, #[ca
 }
 
 #[rstest]
+#[case(json!({"generation_config": null}))]
+#[case(json!({"generationConfig": null}))]
+#[case(json!({"generationConfig": {"responseMimeType": null}}))]
+fn null_gemini_settings_count_like_omitted_settings(#[case] mut body: Value) {
+    body["contents"] = json!([{"parts":[{"text":"Hello"}]}]);
+    let request: GenerateContent =
+        serde_json::from_value(json!({"generateContentRequest":body})).unwrap();
+    assert_eq!(request.estimate("gemini-4-carbon").unwrap().total(), 35);
+}
+
+#[rstest]
 #[case(json!({"contents": []}))]
 #[case(json!({"contents": [{"parts": []}]}))]
 #[case(json!({"contents": [{"parts": [["hello"]]}]}))]

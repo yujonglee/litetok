@@ -25,8 +25,8 @@ enum Payload {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Body {
     model: Option<String>,
-    #[serde(alias = "generation_config", default)]
-    generation_config: BTreeMap<String, IgnoredAny>,
+    #[serde(alias = "generation_config")]
+    generation_config: Option<BTreeMap<String, Option<IgnoredAny>>>,
     #[serde(alias = "system_instruction")]
     system_instruction: Option<Object<Content>>,
     contents: Vec<Object<Content>>,
@@ -81,7 +81,7 @@ impl GenerateContent {
         }
         Ok(Self(Payload::Direct(Object(Body {
             model: None,
-            generation_config: BTreeMap::new(),
+            generation_config: None,
             system_instruction: (!system.is_empty()).then_some(Object(Content {
                 role: None,
                 parts: system,
@@ -104,7 +104,10 @@ impl GenerateContent {
             }
         }
         // Even responseMimeType alone can add instructions on Gemini 4.
-        for field in body.generation_config.keys() {
+        for (field, value) in body.generation_config.iter().flatten() {
+            if value.is_none() {
+                continue;
+            }
             match field.as_str() {
                 "temperature" | "maxOutputTokens" | "max_output_tokens" | "topP" | "top_p"
                 | "topK" | "top_k" | "stopSequences" | "stop_sequences" | "seed"
