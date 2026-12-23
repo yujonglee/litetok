@@ -9,6 +9,8 @@ use stopdividingbyfour_runtime::{ImageInput, Model};
 const CLAUDE: &str = "claude-sonnet-5-5";
 
 #[rstest]
+#[case("gemini-2.5-pro", 1, 3)]
+#[case("gemini-unlisted", 1, 3)]
 #[case("gemini-3.5-flash-lite", 1, 3)]
 #[case("gemini-3.6-flash", 1, 3)]
 #[case("gemini-3.7-flash", 1, 3)]

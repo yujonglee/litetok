@@ -111,6 +111,21 @@ impl RequestEstimate {
 }
 
 impl Model {
+    /// Resolve a provider request without changing strict model lookup. An
+    /// unknown ID can still use the bundled raw-text policy and its own frame.
+    pub fn resolve_request(id: &str, resolve: impl FnOnce(&str) -> Result<Self>) -> Result<Self> {
+        match resolve(id) {
+            Err(crate::Error::UnknownModel { .. }) => {
+                let (weights, _) = crate::text_estimator(id)?;
+                let spec = crate::ModelSpec::text(weights.name()).expect("valid tokenizer ID");
+                let mut model = Self::from_spec(id, &spec)?;
+                model.request_frame = crate::RequestFrame::for_model(id);
+                Ok(model)
+            }
+            result => result,
+        }
+    }
+
     /// Local role and tool formatting for the resolved raw-text model.
     pub fn request_frame(&self) -> crate::RequestFrame {
         self.request_frame
@@ -120,6 +135,8 @@ impl Model {
     ///
     /// [`Request::raw_texts`] are counted independently with no framing. Models with only
     /// a request fit use substitute raw weights for these batches, as in [`crate::estimate_text`].
+    /// Missing weights use the same fallback policy for conversations. An
+    /// explicit registry exclusion still prevents text estimation.
     ///
     /// For conversations, a [`single_user`](Self::single_user) estimator scores the texts together,
     /// and adds the model's own [`RequestModel::framing`]. Any other model counts each text with its
@@ -131,19 +148,26 @@ impl Model {
         self.estimate_request_with_frame(request, self.request_frame)
     }
 
-    fn raw_batch_spec(&self) -> Result<crate::Spec<'_>> {
-        // Only a request-only fit needs substitute weights. Keep strict lookup for
-        // all other assignments, including explicitly disabled estimation.
-        if self.request_model().is_some() && self.raw_spec().is_none() {
-            #[cfg(feature = "snapshot")]
-            let tokenizer = self.tokenizer_id();
-            #[cfg(not(feature = "snapshot"))]
-            let tokenizer = None;
-            if let Some((weights, _)) = crate::fallback_text_estimator(tokenizer) {
-                return Ok(*weights.model);
-            }
+    // A snapshot's assignment is authoritative, even when the bundled
+    // catalog has a fit for the same ID. Never replace its media or framing.
+    fn request_raw_spec(&self) -> Option<crate::Spec<'_>> {
+        if self.text_disabled {
+            return None;
         }
-        self.require_raw_spec()
+        if let Some(spec) = self.raw_spec() {
+            return Some(spec);
+        }
+        #[cfg(feature = "snapshot")]
+        if let Some(binding) = &self.binding {
+            return binding.substitute().map(|weights| *weights.model);
+        }
+        // A custom alias can shadow an unrelated bundled raw tokenizer.
+        if self.request_model().is_some() {
+            return crate::fallback_text_estimator(None).map(|(weights, _)| *weights.model);
+        }
+        crate::text_estimator(self.id())
+            .ok()
+            .map(|(weights, _)| *weights.model)
     }
 
     /// Estimate with the caller's resolved catalog frame. Joint fits retain
@@ -154,7 +178,9 @@ impl Model {
         frame: crate::RequestFrame,
     ) -> Result<RequestEstimate> {
         if let Some(texts) = request.raw_texts() {
-            let spec = self.raw_batch_spec()?;
+            let spec = self
+                .request_raw_spec()
+                .ok_or_else(|| self.missing_estimator())?;
             let text = sum_texts(texts, |text| Ok(spec.try_estimate_bytes(text.as_bytes())?))?;
             return Ok(RequestEstimate {
                 tokens: TokenBreakdown {
@@ -167,7 +193,7 @@ impl Model {
         match self.request_model() {
             Some(model) => self.estimate_joint(&model, request, frame),
             None => Ok(RequestEstimate {
-                tokens: self.count_estimate(frame.flatten(request))?,
+                tokens: self.count_with_spec(frame.flatten(request), self.request_raw_spec())?,
                 calibrated: false,
             }),
         }

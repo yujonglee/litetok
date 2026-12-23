@@ -73,3 +73,25 @@ fn inherited_target_keeps_training_and_capabilities_separate() {
     assert_eq!(estimate.tokens.overhead, 18);
     assert!(!estimate.calibrated);
 }
+
+#[tokio::test]
+async fn explicit_exclusions_stop_local_substitution() {
+    let dir = tempfile::tempdir().unwrap();
+    let registry = |_: &str| -> Result<Option<ModelSpec>, ()> {
+        Ok(Some(
+            ModelSpec::request(BASE).unwrap().with_assignment(None),
+        ))
+    };
+    let app = common::app(modified_catalog(), &dir).with_registry(registry);
+    let app = router(Arc::new(app));
+    for (path, body) in [
+        ("/count", json!({"model": BASE, "text":"Hello"})),
+        (
+            "/v1/responses/input_tokens",
+            json!({"model": BASE, "input":"Hello"}),
+        ),
+    ] {
+        let (status, _, _) = common::post_json(&app, path, body, &[]).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+}

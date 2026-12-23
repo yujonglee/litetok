@@ -64,9 +64,11 @@ curl -H 'Content-Type: application/json' \
 
 All three provider endpoints default to `auto` mode (exact via `tiktoken` or Hugging Face when available, falling back to the `stopdividingbyfour` estimator for closed models like Claude). Override per request with `?mode=exact|estimate|auto` or the `X-Token-Count-Mode` header. Images sent as base64 are counted. Only Chat Completions accepts inline audio. Image URLs, files, PDFs, and stored conversations return `422` with the place in the body.
 
+In `auto` and `estimate` mode, valid text requests with an unknown model or missing counter use the SDK's substitute weights. The response identifies the local engine in `X-Token-Count-Engine`. Explicit registry exclusions and lookup failures still return errors.
+
 ### `POST /v1/models/{model}:countTokens` and `POST /v1beta/models/{model}:countTokens` (Gemini)
 
-Both routes return a local `{"totalTokens":N}` estimate for text-only `contents` or `generateContentRequest` bodies. The [nine measured models](../../crates/stopdividingbyfour-registry/families/unknown/gemini.toml) use substitute raw-text weights plus the measured first turn, role transitions and system instruction. Exact mode returns `422`. For Google's count, including tools and media, use the [passthrough routes](#optional-upstream-passthrough-routes).
+Both routes return a local `{"totalTokens":N}` estimate for text-only `contents` or `generateContentRequest` bodies. The [nine measured models](../../crates/stopdividingbyfour-registry/families/unknown/gemini.toml) use substitute raw-text weights plus the measured first turn, role transitions and system instruction. Other models use one role token per turn. Exact mode returns `422`. For Google's count, including tools and media, use the [passthrough routes](#optional-upstream-passthrough-routes).
 
 Sampling settings such as `temperature` and `maxOutputTokens` are accepted. Use passthrough for structured output. On Gemini 4 Carbon, setting `responseMimeType` to `application/json` raised the measured cost of one `Hello` user turn from 35 to 102 tokens.
 

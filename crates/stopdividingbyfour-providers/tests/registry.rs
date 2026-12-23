@@ -529,6 +529,27 @@ fn independent_capabilities_and_exclusions() {
     let unknown_engine = estimator.model("gpt-future-x").unwrap();
     assert!(!unknown_engine.estimation_disabled());
     assert!(unknown_engine.raw_spec().is_none());
+    // A missing text fit can borrow weights without changing the underlying
+    // assignment or losing media counters. A disabled fit vetoes substitution.
+    let response = |id: &str| {
+        let body = json!({"model": id, "input": "hello"});
+        estimator.estimate_responses(&body.to_string())
+    };
+    let fallback = response("unknown-model").unwrap();
+    assert!(fallback.tokens.text > 0);
+    assert!(!fallback.calibrated);
+    for id in ["only-image", "gpt-future-x"] {
+        assert_eq!(response(id).unwrap(), fallback);
+        assert!(estimator.count_estimate(id, "hello").is_err());
+    }
+    for id in ["gpt-future-off", "gpt-4"] {
+        assert!(matches!(
+            response(id),
+            Err(stopdividingbyfour_providers::Error::Runtime(
+                stopdividingbyfour_runtime::Error::EstimationDisabled { .. }
+            ))
+        ));
+    }
     assert!(Estimator::default()
         .count_estimate("gpt-4", "hello")
         .is_ok());

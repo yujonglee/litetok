@@ -64,6 +64,8 @@ def replay(case):
 
 def check_fields(result, expected):
     actual = {key: getattr(result, key) for key in expected}
+    for key, value in expected.items():
+        assert type(actual[key]) is type(value), (key, type(actual[key]), type(value))
     assert actual == expected, actual
 
 

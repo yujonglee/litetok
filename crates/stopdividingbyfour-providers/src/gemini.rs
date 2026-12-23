@@ -111,10 +111,7 @@ impl GenerateContent {
 
     /// Count each text part independently. Role labels are accounted for in the frame.
     pub fn estimate(&self, model: &str) -> Result<RequestEstimate> {
-        let frame = gemini_framing(model).ok_or_else(|| Error::Unsupported {
-            path: "model".into(),
-            reason: "missing Gemini framing for this model",
-        })?;
+        let frame = gemini_framing(model).unwrap_or(GeminiFraming::FALLBACK);
         let (tokenizer, _) = stopdividingbyfour_runtime::text_estimator(model)?;
         self.estimate_with(model, frame, tokenizer)
     }

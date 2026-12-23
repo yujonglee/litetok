@@ -56,16 +56,30 @@ test('the notebook table displays both SDK request totals including framing', as
   });
 });
 
-test('a request stopdividingbyfour cannot estimate is an invalid request, not a count', async () => {
+test('the notebook delegates model selection and fallback to the SDK', async () => {
+  for (const id of ['no-such-model', 'gpt-4o']) {
+    const messages = { model: id, messages: lone };
+    const responses = { model: id, input: text };
+    assert.deepEqual(await post(claude, messages), {
+      status: 200,
+      body: { input_tokens: estimateMessages(messages).total },
+    });
+    assert.deepEqual(await post(openai, responses), {
+      status: 200,
+      body: { object: 'response.input_tokens', input_tokens: estimateResponses(responses).total },
+    });
+  }
+});
+
+test('invalid IDs and unsupported notebook request shapes return errors', async () => {
   for (const [url, body] of [
     [claude, { model, input: text }],
     [claude, { model, system: 'Be brief.', messages: lone }],
     [claude, { model, messages: [{ role: 'assistant', content: text }] }],
     [claude, { model, messages: [{ role: 'user', content: [{ type: 'text', text }] }] }],
-    [claude, { model: 'no-such-model', messages: lone }],
-    [claude, { model: 'gpt-4o', messages: lone }],
+    [claude, { model: 'invalid id', messages: lone }],
     [claude, { messages: lone }],
-    [openai, { model: 'no-such-model', input: text }],
+    [openai, { model: 'invalid id', input: text }],
     [openai, { model: 'gpt-4o', messages: lone }],
     [openai, { model: 'gpt-4o', instructions: 'Be brief.', input: text }],
     [openai, { model: 'gpt-4o', input: [...lone, ...lone] }],

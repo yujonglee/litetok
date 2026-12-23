@@ -7,10 +7,12 @@ use axum::body::Bytes;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use stopdividingbyfour::{
+    fallback_text_estimator,
     providers::{
         media_tokens, ChatCompletions, Error as ProviderError, ProviderRequest, RequestBody,
     },
-    AudioCounter, Countable, Flattened, ImageCounter, ModelRegistry, Request, RequestFrame,
+    Assignment, AudioCounter, Countable, Flattened, ImageCounter, ModelRegistry, ModelSpec,
+    Request, RequestFrame, TextFallback,
 };
 use stopdividingbyfour_registry::{CountProvider, ModelId};
 use stopdividingbyfour_tokenizers::resolver::{Local, ResolvedModel};
@@ -123,12 +125,13 @@ pub struct ProviderBody<B> {
 }
 
 impl App {
-    /// Resolve the selection once for every counting mode, including API fallback.
-    pub(crate) async fn resolve(
+    /// Only model selectors in estimate-capable modes may substitute. A
+    /// failed lookup is distinct from a successful lookup with no counter.
+    pub(crate) async fn select(
         &self,
         selector: Selector<'_>,
         mode: Mode,
-    ) -> Result<Arc<ResolvedModel>, ApiError> {
+    ) -> Result<Selection, ApiError> {
         let local = Local(&self.catalog);
         let id = match selector {
             Selector::Tokenizer(name) => {
@@ -136,7 +139,8 @@ impl App {
                 if self.catalog.get(name).is_none() {
                     return Err(ApiError::Unknown);
                 }
-                return local.bind(spec).map(Arc::new).ok_or(ApiError::Unsupported);
+                let model = local.bind(spec).ok_or(ApiError::Unsupported)?;
+                return Ok(Selection::Strict(Arc::new(model)));
             }
             Selector::Model(id) => id,
         };
@@ -146,28 +150,103 @@ impl App {
             .lookup(id)
             .map_err(|_| ApiError::Unavailable)?
         {
-            return local.bind(spec).map(Arc::new).ok_or(ApiError::Unsupported);
+            // Binding also marks unavailable engines as disabled. Capture
+            // the registry's explicit veto before binding.
+            let strict = mode == Mode::Exact || matches!(spec.assignment(), Assignment::Disabled);
+            return match local.bind(spec.clone()) {
+                Some(model) if strict => Ok(Selection::Strict(Arc::new(model))),
+                Some(model) => Ok(Selection::Bound(Arc::new(model))),
+                None if strict => Err(ApiError::Unsupported),
+                None => Ok(Selection::Missing(
+                    Box::new(spec),
+                    TextFallback::NoEstimator,
+                )),
+            };
         }
         let resolved = match local.lookup(id).map_err(|_| ApiError::Internal)? {
-            Some(model) => Arc::new(model),
-            None => self.hf_cache.resolve(&self.catalog, id, mode).await?,
+            Some(model) => Ok(Arc::new(model)),
+            None => self.hf_cache.resolve(&self.catalog, id, mode).await,
         };
-        Ok(with_bundled_media(id, resolved))
+        let mut selection = match resolved {
+            Ok(model) if mode == Mode::Exact => Selection::Strict(model),
+            Ok(model) => Selection::Bound(model),
+            Err(ApiError::Unknown) if mode != Mode::Exact => {
+                Selection::Missing(Box::default(), TextFallback::UnknownModel)
+            }
+            Err(error) => return Err(error),
+        };
+        selection.attach_media(id);
+        Ok(selection)
     }
 }
 
-// Hub verification can replace the text spec. Attach media to the final selection
-// and keep sharing the cached model when there are no bundled media rules.
-fn with_bundled_media(id: &str, mut model: Arc<ResolvedModel>) -> Arc<ResolvedModel> {
-    if let Ok(image) = ImageCounter::from_model(id) {
-        let spec = &mut Arc::make_mut(&mut model).spec;
-        *spec = std::mem::take(spec).with_image(image.id());
+pub(crate) enum Selection {
+    Strict(Arc<ResolvedModel>),
+    Bound(Arc<ResolvedModel>),
+    Missing(Box<ModelSpec>, TextFallback),
+}
+
+#[derive(PartialEq, Eq)]
+pub(crate) enum TextInput {
+    Raw,
+    Conversation,
+}
+
+impl Selection {
+    // Attach media after Hub verification, without copying shared models
+    // that have no bundled media rules.
+    fn attach_media(&mut self, id: &str) {
+        let image = ImageCounter::from_model(id).ok();
+        let audio = AudioCounter::from_model(id).ok();
+        if image.is_none() && audio.is_none() {
+            return;
+        }
+        let spec = match self {
+            Self::Bound(model) | Self::Strict(model) => &mut Arc::make_mut(model).spec,
+            Self::Missing(spec, _) => spec.as_mut(),
+        };
+        if let Some(image) = image {
+            *spec = std::mem::take(spec).with_image(image.id());
+        }
+        if let Some(audio) = audio {
+            *spec = std::mem::take(spec).with_audio(audio.id());
+        }
     }
-    if let Ok(audio) = AudioCounter::from_model(id) {
-        let spec = &mut Arc::make_mut(&mut model).spec;
-        *spec = std::mem::take(spec).with_audio(audio.id());
+
+    pub(crate) fn spec(&self) -> &ModelSpec {
+        match self {
+            Self::Bound(model) | Self::Strict(model) => &model.spec,
+            Self::Missing(spec, _) => spec,
+        }
     }
-    model
+
+    pub(crate) async fn counter(
+        &self,
+        cache: &HfCache,
+        selector: Selector<'_>,
+        mode: Mode,
+        input: TextInput,
+    ) -> Result<(String, Counter, Option<TextFallback>), ApiError> {
+        let (tokenizer, reason) = match self {
+            Self::Bound(model) | Self::Strict(model) => {
+                match resolve_counter(model, cache, selector, mode).await {
+                    Ok((_, Counter::Estimate(EstimateCounter::Request(_))))
+                        if input == TextInput::Raw => {}
+                    Ok((id, counter)) => return Ok((id, counter, None)),
+                    Err(ApiError::Unsupported) if matches!(self, Self::Bound(_)) => {}
+                    Err(err) => return Err(err),
+                }
+                (Some(model.tokenizer.as_str()), TextFallback::NoEstimator)
+            }
+            Self::Missing(spec, reason) => (spec.tokenizer(), *reason),
+        };
+        let (weights, _) = fallback_text_estimator(tokenizer).ok_or(ApiError::Unsupported)?;
+        Ok((
+            weights.name().to_owned(),
+            Counter::Estimate(EstimateCounter::Tokenizer(weights)),
+            Some(reason),
+        ))
+    }
 }
 
 enum Plan<'a> {
@@ -243,9 +322,9 @@ pub(crate) async fn count_chat_completions(
     mode: Mode,
     permit: OwnedSemaphorePermit,
 ) -> Result<CountResult, ApiError> {
-    let resolved = app.resolve(Selector::Model(body.model()), mode).await?;
+    let resolved = app.select(Selector::Model(body.model()), mode).await?;
     let request = body
-        .into_request(RequestFrame::from_spec(&resolved.spec))
+        .into_request(RequestFrame::from_spec(resolved.spec()))
         .map_err(provider_error)?;
     count_local(app, request, &resolved, mode, permit).await
 }
@@ -263,17 +342,18 @@ where
 {
     // The provider can count content that a local counter must reject, so it comes first.
     let model = body.model();
-    let resolved = app.resolve(Selector::Model(model), mode).await?;
-    if resolved
-        .api
-        .is_some_and(|api| providers.contains(&api.provider))
-    {
-        if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode) {
+    let resolved = app.select(Selector::Model(model), mode).await?;
+    if let Selection::Bound(bound) = &resolved {
+        if let Some(counter) = ApiCounter::resolve(app, bound, model, mode).filter(|_| {
+            bound
+                .api
+                .is_some_and(|api| providers.contains(&api.provider))
+        }) {
             return counter.count_body(&raw, headers, permit).await;
         }
     }
     let request = body
-        .into_request(RequestFrame::from_spec(&resolved.spec))
+        .into_request(RequestFrame::from_spec(resolved.spec()))
         .map_err(provider_error)?;
     count_local(app, request, &resolved, mode, permit).await
 }
@@ -288,25 +368,15 @@ fn provider_error(err: ProviderError) -> ApiError {
 async fn count_local(
     app: &App,
     request: ProviderRequest,
-    resolved: &ResolvedModel,
+    resolved: &Selection,
     mode: Mode,
     permit: OwnedSemaphorePermit,
 ) -> Result<CountResult, ApiError> {
     let selector = Selector::Model(request.model());
-    let (tokenizer, counter) = match resolve_counter(resolved, &app.hf_cache, selector, mode).await
-    {
-        Err(ApiError::Unsupported) if mode != Mode::Exact => {
-            let weights = request
-                .substitute_estimator(&resolved.tokenizer)
-                .ok_or(ApiError::Unsupported)?;
-            (
-                weights.name().to_owned(),
-                Counter::Estimate(EstimateCounter::Tokenizer(weights)),
-            )
-        }
-        result => result?,
-    };
-    let media = media_tokens(&request, &resolved.spec)
+    let (tokenizer, counter, _) = resolved
+        .counter(&app.hf_cache, selector, mode, TextInput::Conversation)
+        .await?;
+    let media = media_tokens(&request, resolved.spec())
         .map_err(|reason| ApiError::UnsupportedContent(reason.into()))?;
     let frame = request.frame();
     let mut result = run_count(tokenizer, counter, frame, request, permit).await?;

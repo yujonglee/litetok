@@ -15,6 +15,7 @@ scope = "scope:core"
 type = "type:facade"
 runtime = "runtime:std"
 testFeatures = ["providers", "fetch"]
+testInputs = ["{workspaceRoot}/apps/registry/public/v1/latest.json"]
 
 # Each feature turns on the runtime's feature of the same name, and the PyO3 and napi layers' when
 # `pyo3` or `napi` is on, so the Python and JavaScript classes always match what the runtime compiled in.

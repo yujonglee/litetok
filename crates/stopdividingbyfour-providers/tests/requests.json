@@ -858,9 +858,9 @@
   },
   {
     "api": "messages",
-    "name": "unknown model",
-    "body": {"model": "no-such-model", "messages": []},
-    "error": "unknown model \"no-such-model\""
+    "name": "unknown model uses substitute text weights",
+    "body": {"model": "no-such-model", "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 3, "calibrated": false}
   },
   {
     "api": "chat_completions",
@@ -1205,7 +1205,7 @@
   },
   {
     "api": "responses",
-    "name": "unknown model",
+    "name": "invalid model ID",
     "body": {"model": "no \"such\"\nmodel", "input": "Hi"},
     "error": "unknown model \"no \\\"such\\\"\\nmodel\""
   },
@@ -1213,7 +1213,7 @@
     "api": "responses",
     "name": "model without a tokenizer",
     "body": {"model": "gemini-2.5-flash", "input": "Hi"},
-    "error": "model \"gemini-2.5-flash\" does not support text token counting"
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
   },
   {
     "api": "messages",

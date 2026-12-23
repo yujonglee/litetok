@@ -3,9 +3,8 @@ use std::{borrow::Cow, sync::Arc};
 use axum::{extract::State, response::Response};
 use serde::{Deserialize, Serialize};
 use stopdividingbyfour::{
-    fallback_text_estimator,
     providers::{ChatMessage, CountInput as Input, GenerateContent, JsonObject},
-    Message, ModelId,
+    Message,
 };
 use tokio::sync::OwnedSemaphorePermit;
 
@@ -15,8 +14,8 @@ use crate::{
         json_with_metadata,
     },
     engines::{
-        api::ApiCounter, estimate::EstimateCounter, resolve_counter, run_count, CountResult,
-        Counter, Mode, Selector,
+        api::ApiCounter, estimate::EstimateCounter, run_count, CountResult, Counter, Mode,
+        Selection, Selector, TextInput,
     },
     error::{ApiError, ErrorFormat, FormattedError},
     App,
@@ -43,21 +42,6 @@ pub(super) struct CountResponse {
     pub(super) fallback: Option<&'static str>,
 }
 
-async fn substitute(
-    tokenizer: Option<&str>,
-    frame: stopdividingbyfour::RequestFrame,
-    input: Input,
-    permit: OwnedSemaphorePermit,
-) -> Result<CountResponse, ApiError> {
-    let (weights, reason) = fallback_text_estimator(tokenizer).ok_or(ApiError::Unsupported)?;
-    let counter = Counter::Estimate(EstimateCounter::Tokenizer(weights));
-    Ok(CountResponse {
-        result: run_count(weights.name().to_owned(), counter, frame, input, permit).await?,
-        estimator: Some(weights.estimator().as_str().into()),
-        fallback: Some(reason.as_str()),
-    })
-}
-
 async fn count(
     app: &App,
     selector: Selector<'_>,
@@ -65,30 +49,17 @@ async fn count(
     input: Input,
     permit: OwnedSemaphorePermit,
 ) -> Result<CountResponse, ApiError> {
-    // Only valid model IDs can use substitute weights. Explicit tokenizer names
-    // and exact requests keep their strict resolution semantics.
-    let best_effort = mode != Mode::Exact
-        && matches!(selector, Selector::Model(id) if ModelId::new(id).is_some());
-    let resolved = match app.resolve(selector, mode).await {
-        Err(ApiError::Unknown) if best_effort => {
-            return substitute(None, Default::default(), input, permit).await
-        }
-        Err(ApiError::Unsupported) if best_effort => {
-            // The registry knows the model, but binding produced no tokenizer name.
-            // Some("") selects the generic substitute and reports no_estimator.
-            return substitute(Some(""), Default::default(), input, permit).await;
-        }
-        result => result?,
-    };
-    if let Selector::Model(model) = selector {
+    let selection = app.select(selector, mode).await?;
+    if let (Selector::Model(model), Selection::Bound(resolved)) = (selector, &selection) {
         if mode != Mode::Exact && resolved.api.is_some_and(|api| api.gemini_framing.is_some()) {
             if let Input::Messages(messages) = input {
                 let body = GenerateContent::from_messages(messages)
                     .map_err(|err| ApiError::UnsupportedContent(err.to_string().into()))?;
-                return super::gemini::estimate(model.to_owned(), &resolved, body, permit).await;
+                return super::gemini::estimate(app, model.to_owned(), &selection, body, permit)
+                    .await;
             }
         }
-        if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode)
+        if let Some(counter) = ApiCounter::resolve(app, resolved, model, mode)
             .filter(|api| matches!(input, Input::Texts(_)) || api.supports_messages())
         {
             return Ok(CountResponse {
@@ -98,23 +69,16 @@ async fn count(
             });
         }
     }
-    let frame = match &input {
-        Input::Messages(_) => stopdividingbyfour::RequestFrame::from_spec(&resolved.spec),
-        Input::Texts(_) => Default::default(),
+    let (kind, frame) = match &input {
+        Input::Messages(_) => (
+            TextInput::Conversation,
+            stopdividingbyfour::RequestFrame::from_spec(selection.spec()),
+        ),
+        Input::Texts(_) => (TextInput::Raw, Default::default()),
     };
-    let (tokenizer, counter) = match resolve_counter(&resolved, &app.hf_cache, selector, mode).await
-    {
-        Err(ApiError::Unsupported) if best_effort => {
-            return substitute(Some(&resolved.tokenizer), frame, input, permit).await;
-        }
-        result => result?,
-    };
-    // A request fit includes its training frame. Raw text uses the SDK's substitute weights.
-    if matches!(input, Input::Texts(_))
-        && matches!(counter, Counter::Estimate(EstimateCounter::Request(_)))
-    {
-        return substitute(Some(&resolved.tokenizer), frame, input, permit).await;
-    }
+    let (tokenizer, counter, fallback) = selection
+        .counter(&app.hf_cache, selector, mode, kind)
+        .await?;
     let estimator = match &counter {
         Counter::Estimate(EstimateCounter::Tokenizer(t)) => Some(t.estimator().as_str().into()),
         Counter::Estimate(EstimateCounter::Request(model)) => model
@@ -125,7 +89,7 @@ async fn count(
     Ok(CountResponse {
         result: run_count(tokenizer, counter, frame, input, permit).await?,
         estimator,
-        fallback: None,
+        fallback: fallback.map(|reason| reason.as_str()),
     })
 }
 

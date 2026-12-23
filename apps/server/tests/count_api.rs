@@ -258,8 +258,11 @@ async fn nothing_is_sent_unless_the_fallback_is_enabled() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(reply["fallback"], "no_estimator");
     let body = json!({"model": "gpt-api", "input": "hi"});
-    let (status, _, _) = post_json(&server.app, "/v1/responses/input_tokens", body, &[]).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, headers, reply) =
+        post_json(&server.app, "/v1/responses/input_tokens", body, &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-token-count-engine"], "estimate");
+    assert!(reply["input_tokens"].as_u64().unwrap() > 0);
     assert!(server.bodies().is_empty());
 }
 
@@ -395,15 +398,18 @@ async fn oversized_bodies_return_a_size_error(#[future(awt)] server: Server, #[c
 async fn a_body_in_another_providers_format_is_not_forwarded(#[future(awt)] server: Server) {
     let mistral =
         json!({"model": "codestral-2508", "messages": [{"role": "user", "content": "hi"}]});
-    let (status, _, _) = post_json(&server.app, "/v1/messages/count_tokens", mistral, &[]).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     let body = json!({"model": "claude-api", "input": "hi"});
-    let (status, _, _) = post_json(&server.app, "/v1/responses/input_tokens", body, &[]).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     let chat = json!({"model": "gpt-api", "messages": [{"role": "user", "content": "hi"}]});
-    let (status, _, _) =
-        post_json(&server.app, "/v1/chat/completions/input_tokens", chat, &[]).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    for (path, request) in [
+        ("/v1/messages/count_tokens", mistral),
+        ("/v1/responses/input_tokens", body),
+        ("/v1/chat/completions/input_tokens", chat),
+    ] {
+        let (status, headers, reply) = post_json(&server.app, path, request, &[]).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers["x-token-count-engine"], "estimate");
+        assert!(reply["input_tokens"].as_u64().unwrap() > 0);
+    }
     assert!(server.bodies().is_empty());
 }
 

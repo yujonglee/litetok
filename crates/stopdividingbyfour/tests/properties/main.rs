@@ -115,6 +115,7 @@ fn exercise(check: impl Fn(Value) -> TestCaseResult) {
     let seed = std::env::var("SDK_TEST_SEED").map_or(42, |s| s.parse().unwrap());
     let cases = std::env::var("SDK_TEST_CASES").map_or(24, |s| s.parse().unwrap());
     assert!(cases > 0);
+    requests::catalog(&check).unwrap();
     let mut runner = TestRunner::new(Config {
         cases,
         rng_seed: RngSeed::Fixed(seed),

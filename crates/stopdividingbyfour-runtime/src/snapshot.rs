@@ -165,6 +165,22 @@ impl BoundSnapshot {
 }
 
 impl Binding {
+    pub(crate) fn disabled(&self) -> bool {
+        matches!(self.estimate, Estimate::Disabled)
+    }
+
+    /// Request fits cannot score independent raw texts. Explicit exclusions
+    /// also prohibit substitutes, while a missing assignment permits one.
+    pub(crate) fn substitute(&self) -> Option<crate::TextTokenizer> {
+        match self.estimate {
+            Estimate::Unsupported | Estimate::Request(..) => {
+                crate::fallback_text_estimator(self.tokenizer.as_deref())
+                    .map(|(weights, _)| weights)
+            }
+            Estimate::Disabled | Estimate::Raw(_) | Estimate::Substitute(_) => None,
+        }
+    }
+
     pub fn request<'a>(&'a self, id: &'a str) -> Option<RequestModel<'a>> {
         let Estimate::Request(fit, frame, family) = &self.estimate else {
             return None;
@@ -203,8 +219,8 @@ impl Model {
         let Some(binding) = &mut self.binding else {
             return self;
         };
-        if let (Estimate::Unsupported, Some(id)) = (&binding.estimate, &binding.tokenizer) {
-            if let Some((weights, _)) = crate::fallback_text_estimator(Some(id)) {
+        if matches!(binding.estimate, Estimate::Unsupported) {
+            if let Some(weights) = binding.substitute() {
                 binding.estimate = Estimate::Substitute(weights);
             }
         }
@@ -225,9 +241,7 @@ impl Model {
 
     /// A deliberate exclusion is distinct from an absent implementation.
     pub fn estimation_disabled(&self) -> bool {
-        self.binding
-            .as_ref()
-            .is_some_and(|b| matches!(b.estimate, Estimate::Disabled))
+        self.text_disabled
     }
 
     /// Descriptive only. No endpoint, credential or download policy is inferred.

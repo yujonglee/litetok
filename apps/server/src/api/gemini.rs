@@ -6,8 +6,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde_json::json;
-use stopdividingbyfour::{providers::GenerateContent, text_estimator_for_spec};
-use stopdividingbyfour_tokenizers::resolver::ResolvedModel;
+use stopdividingbyfour::{providers::GenerateContent, GeminiFraming};
 
 use crate::{
     api::{
@@ -15,7 +14,10 @@ use crate::{
         extract::{GeminiFormat, ModeOverride, RequestPermit, TimedJson},
         json_with_metadata,
     },
-    engines::{CountResult, EngineKind, Mode, ResolvedMode, Selector},
+    engines::{
+        estimate::EstimateCounter, CountResult, Counter, EngineKind, Mode, ResolvedMode, Selection,
+        Selector, TextInput,
+    },
     error::{ApiError, ErrorFormat, FormattedError},
     App,
 };
@@ -34,10 +36,10 @@ pub async fn handler(
         return Err(ApiError::Unsupported.format(ErrorFormat::Gemini));
     }
     let resolved = app
-        .resolve(Selector::Model(model), Mode::Estimate)
+        .select(Selector::Model(model), Mode::Estimate)
         .await
         .map_err(|err| err.format(ErrorFormat::Gemini))?;
-    let response = estimate(model.to_owned(), &resolved, body, permit)
+    let response = estimate(&app, model.to_owned(), &resolved, body, permit)
         .await
         .map_err(|err| err.format(ErrorFormat::Gemini))?;
     Ok(json_with_metadata(
@@ -47,17 +49,29 @@ pub async fn handler(
 }
 
 pub(super) async fn estimate(
+    app: &App,
     model: String,
-    resolved: &ResolvedModel,
+    resolved: &Selection,
     body: GenerateContent,
     permit: tokio::sync::OwnedSemaphorePermit,
 ) -> Result<CountResponse, ApiError> {
-    let frame = resolved
-        .api
-        .and_then(|api| api.gemini_framing)
-        .ok_or(ApiError::Unsupported)?;
-    let (tokenizer, fallback) =
-        text_estimator_for_spec(&resolved.spec).ok_or(ApiError::Unsupported)?;
+    let frame = match resolved {
+        Selection::Bound(model) => model.api.and_then(|api| api.gemini_framing),
+        Selection::Strict(_) => return Err(ApiError::Unsupported),
+        Selection::Missing(..) => None,
+    }
+    .unwrap_or(GeminiFraming::FALLBACK);
+    let (_, counter, fallback) = resolved
+        .counter(
+            &app.hf_cache,
+            Selector::Model(&model),
+            Mode::Estimate,
+            TextInput::Raw,
+        )
+        .await?;
+    let Counter::Estimate(EstimateCounter::Tokenizer(tokenizer)) = counter else {
+        return Err(ApiError::Unsupported);
+    };
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
         let estimate = body

@@ -2,6 +2,58 @@ use proptest::test_runner::{TestCaseError, TestCaseResult};
 use serde_json::{json, Value};
 use stopdividingbyfour::{providers, RequestEstimate};
 
+const UNKNOWN: &str = "unknown-model";
+
+// Exercise the entire published catalog once per run, including media-only
+// assignments. A text request must still have a usable estimate.
+pub fn catalog(replay: &impl Fn(Value) -> TestCaseResult) -> TestCaseResult {
+    let snapshot = include_str!("../../../../apps/registry/public/v1/latest.json");
+    let registry = providers::Registry::from_json(snapshot).unwrap();
+    let data: Value = serde_json::from_str(snapshot).unwrap();
+    let prefixes = data["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|rule| rule["prefix"] == true)
+        .map(|rule| format!("{}test", rule["id"].as_str().unwrap()))
+        .collect::<Vec<_>>();
+    let estimator = providers::Estimator::builder()
+        .registry(registry.clone())
+        .build()
+        .unwrap();
+    for model in registry
+        .ids()
+        .chain(prefixes.iter().map(String::as_str))
+        .chain([UNKNOWN])
+    {
+        for api in ["messages", "chat_completions", "responses"] {
+            let key = if api == "responses" {
+                "input"
+            } else {
+                "messages"
+            };
+            let body = json!({"model": model, (key): [{"role": "user", "content": "hello"}]});
+            let input = body.to_string();
+            let result = match api {
+                "messages" => estimator.estimate_messages(&input),
+                "chat_completions" => estimator.estimate_chat_completions(&input),
+                _ => estimator.estimate_responses(&input),
+            }
+            .unwrap_or_else(|error| panic!("{api} {model}: {error}"));
+            assert!(result.tokens.text > 0, "{api} {model}");
+            if registry
+                .model(model)
+                .is_none_or(|handle| handle.request_model().is_none())
+            {
+                assert!(!result.calibrated, "{api} {model}");
+            }
+            let bundled = estimate(api, &body, replay)?;
+            assert_eq!(result, bundled, "{api} {model}");
+        }
+    }
+    Ok(())
+}
+
 pub struct Prompt {
     pub first: String,
     pub suffix: String,
@@ -16,10 +68,10 @@ impl Prompt {
         // Keep model family × tool count coverage independent of the random seed.
         for tools in [0, 1, 2, 8] {
             let run = |api, model| check(api, self.body(api, model, tools), mutation, replay);
-            for model in ["claude-sonnet-5-5", "claude-opus-4-7"] {
+            for model in ["claude-sonnet-5-5", "claude-opus-4-7", UNKNOWN] {
                 run("messages", model)?;
             }
-            for model in ["gpt-4o", "mistral-large-4"] {
+            for model in ["gpt-4o", "mistral-large-4", "gemini-2.5-pro", UNKNOWN] {
                 let chat = run("chat_completions", model)?;
                 let responses = run("responses", model)?;
                 // Mistral normalizes flat and nested functions. Other models
@@ -78,10 +130,15 @@ impl Prompt {
 
     fn tool(&self, api: &str, index: usize) -> Value {
         let name = format!("lookup_{index}");
-        let parameters = json!({
+        let mut parameters = json!({
             "type": "object",
             "properties": {"city": {"type": "string", "description": self.suffix}}
         });
+        if index > 0 {
+            parameters["properties"]["distance"] = json!({
+                "type": "number", "minimum": index as f64, "maximum": 1e16,
+            });
+        }
         match api {
             "messages" => json!({"name": name, "input_schema": parameters}),
             "responses" => json!({"type": "function", "name": name, "parameters": parameters}),
@@ -116,19 +173,25 @@ impl Prompt {
     }
 }
 
-fn check(
-    api: &str,
-    mut body: Value,
-    mutation: u8,
-    replay: &impl Fn(Value) -> TestCaseResult,
-) -> Result<RequestEstimate, TestCaseError> {
+fn request(api: &str, body: &Value) -> providers::Result<RequestEstimate> {
     let estimate = match api {
         "messages" => providers::estimate_messages,
         "chat_completions" => providers::estimate_chat_completions,
         "responses" => providers::estimate_responses,
         _ => unreachable!(),
     };
-    let result = estimate(&body.to_string()).unwrap();
+    estimate(&body.to_string())
+}
+
+fn estimate(
+    api: &str,
+    body: &Value,
+    replay: &impl Fn(Value) -> TestCaseResult,
+) -> Result<RequestEstimate, TestCaseError> {
+    let result = request(api, body).unwrap_or_else(|error| panic!("{api} {body}: {error}"));
+    if body["model"] == UNKNOWN {
+        assert!(!result.calibrated);
+    }
     let tokens = result.tokens;
     assert_eq!(
         result.total(),
@@ -141,13 +204,22 @@ fn check(
             "overhead": tokens.overhead, "total": result.total(), "calibrated": result.calibrated
         }
     }))?;
+    Ok(result)
+}
 
+fn check(
+    api: &str,
+    mut body: Value,
+    mutation: u8,
+    replay: &impl Fn(Value) -> TestCaseResult,
+) -> Result<RequestEstimate, TestCaseError> {
+    let result = estimate(api, &body, replay)?;
     match mutation {
         0 => body["tools"] = json!("invalid"),
         1 => body["tools"] = json!([{"type": "mcp"}]),
-        _ => body["model"] = json!("unknown-model"),
+        _ => body["model"] = json!("invalid id"),
     }
-    let error = estimate(&body.to_string()).unwrap_err();
+    let error = request(api, &body).unwrap_err();
     match (mutation, error) {
         (0, providers::Error::Json(_)) => {
             replay(json!({"api": api, "body": body, "malformed": true}))?;

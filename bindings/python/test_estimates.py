@@ -181,7 +181,7 @@ def test_error_paths():
     with pytest.raises(ValueError):
         stopdividingbyfour.image_dimensions(b"nope")
     with pytest.raises(ValueError):
-        stopdividingbyfour.estimate_messages(user_message("not-a-real-model"))
+        stopdividingbyfour.estimate_messages(user_message("invalid id"))
     with pytest.raises(TypeError):
         stopdividingbyfour.PrefixEstimate()
 
@@ -259,8 +259,9 @@ def test_custom_models():
     assert estimator.estimate_messages(user_message(claude)).total == expected
     assert stopdividingbyfour.Estimator().estimate_messages(user_message(claude)).total == expected
     assert not estimator.estimate_messages(user_message("claude-next", "")).calibrated
-    with pytest.raises(ValueError):
-        stopdividingbyfour.estimate_messages(user_message("claude-next"))
+    fallback = stopdividingbyfour.estimate_messages(user_message("claude-next"))
+    assert fallback.text > 0 and not fallback.calibrated
+    assert fallback.total == estimator.estimate_messages(user_message("claude-other")).total
     with pytest.raises(ValueError):
         stopdividingbyfour.Estimator(models=[{**model, "framing": {"reply": float("nan")}}])
     with pytest.raises(TypeError):

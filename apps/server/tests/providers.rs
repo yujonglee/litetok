@@ -20,15 +20,28 @@ const CHAT_COUNT: &str = "/v1/chat/completions/input_tokens";
 
 #[rstest]
 #[tokio::test]
-async fn unknown_gemini_model_returns_not_found(server: (Router, TempDir)) {
+async fn unlisted_models_use_local_estimates(server: (Router, TempDir)) {
     let (app, _dir) = server;
+    let chat = json!({"model":"unlisted", "messages":[{"role":"user","content":"Hello"}]});
+    let input = json!({"model":"unlisted", "input":"Hello"});
+    for (path, body) in [
+        (CHAT_COUNT, chat.clone()),
+        ("/v1/messages/count_tokens", chat),
+        ("/v1/responses/input_tokens", input),
+    ] {
+        let (status, headers, reply) = post_json(&app, path, body.clone(), &[]).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers["x-token-count-engine"], "estimate");
+        assert!(reply["input_tokens"].as_u64().unwrap() > 0);
+        let (status, _, _) = post_json(&app, path, body, &[("x-token-count-mode", "exact")]).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
     for version in ["v1", "v1beta"] {
         let path = format!("/{version}/models/gemini-unlisted:countTokens");
         let body = json!({"contents":[{"parts":[{"text":"Hello"}]}]});
         let (status, _, reply) = post_json(&app, &path, body, &[]).await;
-        assert_eq!(status, StatusCode::NOT_FOUND);
-        assert_eq!(reply["error"]["code"], 404);
-        assert_eq!(reply["error"]["status"], "NOT_FOUND");
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(reply["totalTokens"], 2);
     }
 }
 
@@ -372,8 +385,10 @@ async fn raw_aliases_replace_bundled_role_and_tool_framing() {
         }
     }
     let body = json!({"contents":[{"parts":[{"text":"Hello"}]}]});
-    let (status, _, _) = post_json(&app, "/v1/models/gemini-4-carbon:countTokens", body, &[]).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, _, reply) =
+        post_json(&app, "/v1/models/gemini-4-carbon:countTokens", body, &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(reply["totalTokens"], 2);
 }
 
 #[rstest]
