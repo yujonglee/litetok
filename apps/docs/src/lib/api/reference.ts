@@ -58,7 +58,7 @@ export function linkTo({ language, symbols }: Reference, name: string): string |
   if (!symbol) return;
   const member = symbol.members.find((item) => item.name === memberName);
   if (memberName && !member) throw new Error(`${languageNames[language]} reference has no ${name}`);
-  return `/docs/${language}/#${name}`;
+  return `/docs/${language}#${name}`;
 }
 
 /** Links the inline code of rendered docs that names a public symbol. */

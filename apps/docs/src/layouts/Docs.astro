@@ -19,8 +19,7 @@ interface Props {
 const { title, description, nav: pageNav } = Astro.props;
 const nav = [...__DOCS_NAV__, ...pageNav];
 const { packageName } = __NOTEBOOK_PROJECT__;
-const path = Astro.url.pathname.replace(/\/$/, '');
-const canonical = new URL(`${path}/`, Astro.site).href;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const image = new URL('/og.png', Astro.site).href;
 const pageTitle = `${title} | ${packageName}`;
 ---

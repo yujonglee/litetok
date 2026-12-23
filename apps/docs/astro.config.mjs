@@ -26,10 +26,11 @@ const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
 export default defineConfig({
   site,
   output: 'server',
+  trailingSlash: 'never',
   redirects: {
-    '/api': '/docs/',
-    '/api/python': '/docs/python/',
-    '/api/typescript': '/docs/typescript/',
+    '/api': '/docs',
+    '/api/python': '/docs/python',
+    '/api/typescript': '/docs/typescript',
     '/api/python.md': '/docs/python.md',
     '/api/python.mdx': '/docs/python.mdx',
     '/api/typescript.md': '/docs/typescript.md',

@@ -1,16 +1,16 @@
-/docs/
+/docs
   Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: public, max-age=300
 
-/docs/registry/
+/docs/registry
   Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: public, max-age=300
 
-/docs/python/
+/docs/python
   Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: public, max-age=300
 
-/docs/typescript/
+/docs/typescript
   Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: public, max-age=300
 

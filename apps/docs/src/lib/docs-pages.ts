@@ -12,14 +12,14 @@ export const docsNav: NavGroup[] = [
   {
     title: 'Documentation',
     links: [
-      { label: 'Getting started', href: '/docs/' },
-      { label: 'Model registry', href: '/docs/registry/' },
+      { label: 'Getting started', href: '/docs' },
+      { label: 'Model registry', href: '/docs/registry' },
     ],
   },
   {
     title: 'SDK',
     links: [
-      ...languages.map((language) => ({ label: languageNames[language], href: `/docs/${language}/` })),
+      ...languages.map((language) => ({ label: languageNames[language], href: `/docs/${language}` })),
       {
         label: 'Rust',
         href: rustDocsLive

@@ -20,12 +20,12 @@ interface Props {
 const { title, home, isHome = false, logoHref = home } = Astro.props;
 const { packageName, repository } = __NOTEBOOK_PROJECT__;
 const githubUrl = `https://github.com/${repository}`;
-const path = Astro.url.pathname.replace(/\/?$/, '/');
+const path = Astro.url.pathname;
 const links = [
-  { name: 'Docs', href: '/docs/' },
+  { name: 'Docs', href: '/docs' },
   { name: 'GitHub', href: githubUrl, icon: siGithub, external: true },
 ];
-const isCurrent = (href: string) => (href === path ? 'page' : path.startsWith(href) ? 'location' : undefined);
+const isCurrent = (href: string) => (href === path ? 'page' : path.startsWith(`${href}/`) ? 'location' : undefined);
 // Astro registers a conditional slot even when its contents render empty.
 const sections = await Astro.slots.render('sections');
 ---
