@@ -277,11 +277,7 @@ describe('docs Worker routes', () => {
     [
       '/docs/typescript',
       {
-        has: [
-          'aria-label="On this page"',
-          'href="#TextTokenizer.countEstimate"',
-          'twoslash-popup-container',
-        ],
+        has: ['aria-label="On this page"', 'href="#TextTokenizer.countEstimate"', 'twoslash-popup-container'],
         lacks: /href="\/docs\/python\/?#/,
       },
     ],
