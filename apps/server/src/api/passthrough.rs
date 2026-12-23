@@ -6,12 +6,10 @@ use axum::{
     response::{IntoResponse, Response},
     Extension,
 };
-use axum_extra::TypedHeader;
 
 use crate::{
     api::extract::{
-        AnthropicBeta, AnthropicFormat, AnthropicVersion, GeminiFormat, NativeFormat, OpenAiFormat,
-        RequestPermit, TimedBytes,
+        AnthropicFormat, GeminiFormat, NativeFormat, OpenAiFormat, RequestPermit, TimedBytes,
     },
     error::{ApiError, ErrorFormat, FormattedError},
     upstream::{self, AnthropicHeaders, UpstreamReply},
@@ -49,8 +47,7 @@ pub async fn grok_handler(
 pub async fn anthropic_handler(
     State(app): State<Arc<App>>,
     RequestPermit(permit, _): RequestPermit<AnthropicFormat>,
-    version: Option<TypedHeader<AnthropicVersion>>,
-    beta: Option<TypedHeader<AnthropicBeta>>,
+    headers: AnthropicHeaders,
     TimedBytes(body, _): TimedBytes<AnthropicFormat>,
 ) -> Result<Response, FormattedError> {
     let upstream = app
@@ -58,10 +55,6 @@ pub async fn anthropic_handler(
         .as_ref()
         .ok_or_else(|| ApiError::Unavailable.format(ErrorFormat::Anthropic))?;
 
-    let headers = AnthropicHeaders {
-        version: version.map(|TypedHeader(AnthropicVersion(value))| value),
-        beta: beta.map(|TypedHeader(AnthropicBeta(value))| value),
-    };
     let reply = upstream::anthropic(upstream, headers, body, Arc::new(permit))
         .await
         .map_err(|err| err.format(ErrorFormat::Anthropic))?;
