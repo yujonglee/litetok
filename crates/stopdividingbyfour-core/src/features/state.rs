@@ -127,42 +127,24 @@ impl FeatureState {
         }
     }
 
-    #[inline]
-    fn value(&self, i: usize) -> f32 {
-        if i == PAIR_SURPRISE {
-            self.pairs.total() as f32 / 16.0
-        } else {
-            self.counts[i] as f32
-        }
-    }
-
     pub fn values(&self) -> [f32; FEATURE_COUNT] {
-        core::array::from_fn(|i| self.value(i))
+        core::array::from_fn(|i| {
+            if i == PAIR_SURPRISE {
+                self.pairs.total() as f32 / 16.0
+            } else {
+                self.counts[i] as f32
+            }
+        })
     }
 
     /// `values()[0] * weights[0] + ...` in `f32`, summed left to right.
     #[inline]
     pub(crate) fn dot(&self, weights: &[f32; FEATURE_COUNT]) -> f32 {
-        let mut acc = self.value(0) * weights[0];
-        for (i, &weight) in weights.iter().enumerate().take(HAN as usize).skip(1) {
-            acc += self.value(i) * weight;
+        let values = self.values();
+        let mut acc = values[0] * weights[0];
+        for (&v, &w) in values[1..].iter().zip(&weights[1..]) {
+            acc += v * w;
         }
-        // Check whole script groups instead of branching on each term. A skipped
-        // +0 can turn -0 into +0, so always evaluate both groups for a negative zero.
-        let keep_zeros = acc.to_bits() == (-0.0f32).to_bits();
-        const SCRIPTS: core::ops::Range<usize> = HAN as usize..EMOJI as usize;
-        if keep_zeros || self.counts[SCRIPTS] != [0; 6] {
-            for i in SCRIPTS {
-                acc += self.counts[i] as f32 * weights[i];
-            }
-        }
-        // The current single-user model has zero weights for this entire group.
-        const ADJUSTMENTS: core::ops::Range<usize> = EMOJI as usize..OTHER_BYTES as usize;
-        if keep_zeros || (self.counts[ADJUSTMENTS] != [0; 7] && weights[ADJUSTMENTS] != [0.0; 7]) {
-            for i in ADJUSTMENTS {
-                acc += self.counts[i] as f32 * weights[i];
-            }
-        }
-        acc + self.value(OTHER_BYTES as usize) * weights[OTHER_BYTES as usize]
+        acc
     }
 }

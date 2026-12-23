@@ -99,53 +99,6 @@ mod tests {
     }
 
     #[rstest]
-    fn skipped_groups_can_change_negative_zero_to_positive_zero() {
-        let mut state = FeatureState::default();
-        state.append(b"a");
-        let mut weights = [-0.0; FEATURE_COUNT];
-        assert_eq!(state.dot(&weights).to_bits(), (-0.0f32).to_bits());
-        for i in [class::HAN, class::THAI] {
-            weights[i as usize] = 0.0;
-            assert_eq!(state.dot(&weights).to_bits(), 0.0f32.to_bits());
-            weights[i as usize] = -0.0;
-        }
-    }
-
-    #[rstest]
-    fn sparse_dot_matches_ordered_dense_sum() {
-        let mut state = FeatureState::default();
-        for bytes in [
-            b"".as_slice(),
-            b"ABC",
-            b"requestId:  123456, destination: ",
-            "東京 서울 λ हिन्दी".as_bytes(),
-            b"\xff",
-            "العربية 🐾".as_bytes(),
-        ] {
-            state.append(bytes);
-            let values = state.values();
-            for bias in [0.0, -0.0, -1.0, 1.0] {
-                for stride in 1..=FEATURE_COUNT {
-                    let weights = std::array::from_fn(|i| {
-                        if i == 0 {
-                            bias
-                        } else if i % stride == 0 {
-                            i as f32 / 7.0 - 1.5
-                        } else {
-                            -0.0
-                        }
-                    });
-                    let mut dense = values[0] * weights[0];
-                    for i in 1..FEATURE_COUNT {
-                        dense += values[i] * weights[i];
-                    }
-                    assert_eq!(state.dot(&weights).to_bits(), dense.to_bits());
-                }
-            }
-        }
-    }
-
-    #[rstest]
     fn block_features_match_scalar_across_appends() {
         exercise_appends(FeatureState::append);
     }

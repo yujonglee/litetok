@@ -169,10 +169,7 @@ const model = `${crates}/stopdividingbyfour-registry/tokenizers/o200k_base/gener
     </tfoot>
   </table>
   <p>
-    The SDK adds products in feature order at <code>f32</code> precision. It skips Han through
-    Arabic when all six counts are zero. It skips emoji through Thai when all seven counts
-    or all seven weights are zero. It keeps both groups if the running sum is negative zero
-    to preserve the sign. The table
+    The SDK multiplies and adds in feature order at <code>f32</code> precision. The table
     rounds weights and products for display. The <a href={`${core}/spec.rs`}>raw text estimator</a> rounds
     the sum to the nearest integer, with halves rounding up.
     Here <strong>{score.toFixed(4)} becomes {estimate} tokens</strong>. Empty text returns zero.

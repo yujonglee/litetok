@@ -45,11 +45,16 @@ const domain = (name: string) => name.startsWith('wiki-') ? languages.of(name.sl
   </p>
   <p class="mt-3">
     The trainer reuses each row’s nonzero terms across all 61 solves.
-    During <a href="/docs/inference#estimate">inference</a>, the SDK scans the text and
-    checks two groups of counters. It can skip the six terms from Han through Arabic,
-    the seven from emoji through Thai, or both. On the {number(raw.test[0]!)} raw test texts,
-    1,176 skip both groups, 980 skip one and three need both. That averages 12.95 products per text.
-    The <code>linear-v1</code> format still stores 23 slots in 92 bytes.
+    During <a href="/docs/inference#estimate">inference</a>, the SDK scores each input once
+    using all 23 weights stored in 92 bytes.
+  </p>
+  <p class="mt-3">
+    We tested skipping a group when its counts were all zero. The two groups covered Han
+    through Arabic and emoji through Thai. Across {number(raw.test[0]!)} raw test texts,
+    1,176 could skip both groups, 980 could skip one and three needed both. That reduced
+    the average to 12.95 products per text. Checking the groups still took time. On a local
+    Node.js WebAssembly benchmark, median time for 16 ASCII characters rose from 120 to 129 ns.
+    We kept the simpler fixed loop.
   </p>
 
   <h3 id="refits">Comparing smaller feature sets</h3>
