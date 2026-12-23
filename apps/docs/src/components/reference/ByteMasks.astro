@@ -1,0 +1,34 @@
+---
+import { input } from '../../data/inference';
+
+const bytes = input.slice(0, 16).split('');
+const masks = [
+  { label: 'lowercase', bits: '1111111010000000' },
+  { label: 'uppercase', bits: '0000000100000000' },
+  { label: 'case changes', bits: '0000000100000000', pattern: true },
+  { label: 'spaces', bits: '0000000000110000' },
+  { label: 'run starts', bits: '0000000000100000', pattern: true },
+  { label: 'digits', bits: '0000000000001111' },
+  { label: 'group starts', bits: '0000000000001001', pattern: true },
+];
+---
+<figure class="my-5 rounded-xl border border-border bg-card p-3 sm:p-6">
+  <figcaption class="mb-4 font-medium">First 16 bytes · one bit per byte</figcaption>
+  <div class="grid grid-cols-16 gap-x-px gap-y-1 font-mono text-xs sm:grid-cols-[8rem_repeat(16,minmax(0,1fr))] sm:gap-1 sm:text-sm">
+    <span class="col-span-full self-center text-muted-foreground sm:col-span-1">byte</span>
+    {bytes.map(byte => (
+      <span class="rounded-sm bg-muted py-1.5 text-center font-semibold">{byte === ' ' ? '·' : byte}</span>
+    ))}
+    {masks.map(({ label, bits, pattern }) => (
+      <>
+        <span class="col-span-full self-center pt-1 text-muted-foreground sm:col-span-1 sm:pt-0">{label}</span>
+        {[...bits].map(bit => (
+          <span class:list={[
+            'rounded-sm py-1 text-center',
+            bit === '0' ? 'text-muted-foreground' : pattern ? 'bg-primary text-primary-foreground' : 'bg-chart-2/20 font-semibold',
+          ]}>{bit}</span>
+        ))}
+      </>
+    ))}
+  </div>
+</figure>

@@ -28,6 +28,7 @@ export default defineConfig({
   output: 'server',
   trailingSlash: 'never',
   redirects: {
+    '/inference': '/docs/inference',
     '/api': '/docs',
     '/api/python': '/docs/python',
     '/api/typescript': '/docs/typescript',

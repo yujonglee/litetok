@@ -195,6 +195,8 @@ One scan turns the text into 23 numbers. The estimator multiplies each number by
 
 Characters alone miss how text splits into tokens, so the scan also counts patterns between neighbors: where spaces and punctuation start, where case changes, and how digits group. It also adds up how unusual each pair of neighboring letters is in English, because words in other Latin-script languages usually split into more tokens.
 
+See [how the feature extractor uses SIMD](/docs/inference#simd) to count several patterns in a block of bytes.
+
 </ProseCell>
 
 <ContentCell id="features-diagram" body={{ className: 'p-3 sm:p-6' }}>
