@@ -41,7 +41,7 @@ export function createProviders(loadRegistry) {
 
     function write(sdk, index, value) {
       const bytes = value instanceof Uint8Array ? value : encoder.encode(string(value))
-      if (bytes.length > 0x7fffffff) throw invalid('input too long')
+      if (bytes.length > 0x7fffffff) throw invalid('text is longer than the estimator accepts')
       const ptr = sdk.input(index, bytes.length)
       new Uint8Array(sdk.memory.buffer, ptr, bytes.length).set(bytes)
     }

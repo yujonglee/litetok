@@ -141,7 +141,7 @@ impl Estimator {
     }
 
     /// Estimate raw text using this generation's model mapping.
-    #[napi(ts_args_type = "model: string, text: Utf8Text")]
+    #[napi(strict, ts_args_type = "model: string, text: Utf8Text")]
     pub fn count_estimate(
         &self,
         model: String,
