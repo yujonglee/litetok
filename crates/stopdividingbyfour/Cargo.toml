@@ -5,27 +5,25 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Token counts by tokenizer name: fast estimates and exact encoding"
+description = "Fast local token estimates for text, media and model requests"
 readme = "README.md"
-keywords = ["tokenizer", "tokens", "llm", "tiktoken", "estimate"]
+keywords = ["tokenizer", "tokens", "llm", "estimate"]
 categories = ["text-processing"]
 
 [package.metadata.nx]
 scope = "scope:core"
 type = "type:facade"
 runtime = "runtime:std"
-testFeatures = ["exact", "providers", "fetch"]
+testFeatures = ["providers", "fetch"]
 
 # Each feature turns on the runtime's feature of the same name, and the PyO3 and napi layers' when
 # `pyo3` or `napi` is on, so the Python and JavaScript classes always match what the runtime compiled in.
 [features]
 default = ["std", "estimate", "sniff", "all-tokenizers"]
-# Off for `no_std` targets, which still need `alloc`. `exact` and the bindings turn it on.
+# Off for `no_std` targets, which still need `alloc`. The bindings turn it on.
 std = ["stopdividingbyfour-runtime/std"]
 # `TextTokenizer::count_estimate`: the learned estimator and its weights.
 estimate = ["stopdividingbyfour-runtime/estimate", "stopdividingbyfour-pyo3?/estimate", "stopdividingbyfour-napi?/estimate"]
-# `TextTokenizer::encode` and `TextTokenizer::count_exact`: the tokenizer's real vocabulary.
-exact = ["stopdividingbyfour-runtime/exact", "stopdividingbyfour-pyo3?/exact", "stopdividingbyfour-napi?/exact"]
 # Zero-dep, `no_std` image header (PNG, JPEG, WebP, GIF) and WAV/MP3 duration readers.
 sniff = ["stopdividingbyfour-runtime/sniff", "stopdividingbyfour-pyo3?/sniff", "stopdividingbyfour-napi?/sniff"]
 # `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies.
@@ -64,4 +62,4 @@ stopdividingbyfour-pyo3 = { workspace = true, optional = true }
 stopdividingbyfour-napi = { workspace = true, optional = true }
 
 [package.metadata.docs.rs]
-features = ["exact", "providers", "fetch", "pyo3", "napi"]
+features = ["providers", "fetch", "pyo3", "napi"]

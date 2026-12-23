@@ -204,8 +204,8 @@ fn gemini_media_rules_follow_input_modalities() {
 }
 
 #[test]
-fn published_exact_support_is_independent_of_estimation() {
-    use stopdividingbyfour_runtime::snapshot::{Exact, MatchReason};
+fn measured_models_keep_their_estimator_and_provider_metadata() {
+    use stopdividingbyfour_runtime::snapshot::MatchReason;
 
     let registry = Registry::from_json(PUBLISHED).unwrap();
     let measured = registry.model("gpt-6.3-astra").unwrap();
@@ -218,16 +218,6 @@ fn published_exact_support_is_independent_of_estimation() {
         measured.provider().unwrap().single_message_overhead,
         Some(6)
     );
-    assert_eq!(measured.exact_selection(), Some(&Exact::Unsupported));
-    for (id, encoding) in [("text-davinci-003", "p50k_base"), ("davinci", "r50k_base")] {
-        assert_eq!(
-            registry.model(id).unwrap().exact_selection(),
-            Some(&Exact::ExternalEncoding {
-                encoding: encoding.into()
-            }),
-            "{id}"
-        );
-    }
 }
 
 #[test]

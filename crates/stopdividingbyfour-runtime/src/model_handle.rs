@@ -10,15 +10,13 @@ use stopdividingbyfour_core::SingleUserEstimator;
 use stopdividingbyfour_core::{AudioInput, ImageInput, VideoInput};
 use stopdividingbyfour_registry::{Modality, ModelId, ModelSpec};
 
-#[cfg(any(feature = "estimate", feature = "exact"))]
-use crate::Countable;
 #[cfg(feature = "estimate")]
-use crate::{request_model, CustomModel, Framing, RequestModel};
+use crate::{request_model, Countable, CustomModel, Framing, RequestModel};
 use crate::{
     AudioCounter, BundledCatalog, Error, ImageCounter, Result, TextTokenizer, VideoCounter,
 };
 
-/// Per-modality token counts produced by [`Model::count_estimate`] or [`Model::count_exact`].
+/// Per-modality token counts produced by [`Model::count_estimate`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct TokenBreakdown {
     /// Tokens from text parts.
@@ -51,8 +49,6 @@ impl TokenBreakdown {
 pub struct Model {
     id: String,
     text: Option<TextTokenizer>,
-    #[cfg(feature = "exact")]
-    exact_only: Option<crate::exact::Encoding>,
     image: Option<ImageCounter>,
     audio: Option<AudioCounter>,
     video: Option<VideoCounter>,
@@ -89,14 +85,6 @@ impl From<ResolveError<core::convert::Infallible>> for Error {
 impl Model {
     #[cfg(feature = "snapshot")]
     pub(crate) fn from_binding(id: &str, binding: crate::snapshot::Binding) -> Self {
-        #[cfg(feature = "exact")]
-        let exact_only = match &binding.exact {
-            crate::snapshot::Exact::BuiltIn { encoding } => crate::model::ENCODERS
-                .iter()
-                .find(|(name, _)| *name == encoding)
-                .map(|(_, encoder)| *encoder),
-            _ => None,
-        };
         Self {
             id: id.to_string(),
             binding: Some(alloc::boxed::Box::new(binding)),
@@ -108,8 +96,6 @@ impl Model {
             audio: None,
             // A v1 snapshot cannot assign video. Keep this handle generation-local.
             video: None,
-            #[cfg(feature = "exact")]
-            exact_only,
         }
     }
 
@@ -161,9 +147,9 @@ impl Model {
             name: id.to_string(),
         };
         ModelId::new(id).ok_or_else(unknown)?;
-        let text: Result<Option<TextTokenizer>> = spec
+        let text = spec
             .tokenizer()
-            .map(|name| {
+            .map(|name| -> Result<TextTokenizer> {
                 let tokenizer = TextTokenizer::from_name(name)?;
                 #[cfg(feature = "estimate")]
                 if !spec.accepts_estimator(tokenizer.estimator().as_str()) {
@@ -174,25 +160,7 @@ impl Model {
                 }
                 Ok(tokenizer)
             })
-            .transpose();
-        #[cfg(feature = "exact")]
-        let exact_only = crate::model::ENCODERS
-            .iter()
-            .find(|(name, _)| {
-                text.is_err() && spec.allows_exact() && spec.tokenizer() == Some(*name)
-            })
-            .map(|(_, encoding)| *encoding);
-        #[cfg(feature = "exact")]
-        let text = if exact_only.is_some() { None } else { text? };
-        #[cfg(not(feature = "exact"))]
-        let text = text?;
-        #[cfg(feature = "exact")]
-        let text = text.map(|mut tokenizer| {
-            if !spec.allows_exact() {
-                tokenizer.exact = None;
-            }
-            tokenizer
-        });
+            .transpose()?;
         #[cfg(feature = "estimate")]
         let request = spec
             .base()
@@ -225,8 +193,6 @@ impl Model {
         Ok(Self {
             id: id.to_string(),
             text,
-            #[cfg(feature = "exact")]
-            exact_only,
             image: spec.image().map(ImageCounter::from_name).transpose()?,
             audio: spec.audio().map(AudioCounter::from_name).transpose()?,
             video: spec.video().map(VideoCounter::from_name).transpose()?,
@@ -375,10 +341,6 @@ impl Model {
     pub fn supports(&self, modality: Modality) -> bool {
         match modality {
             Modality::Text => {
-                #[cfg(feature = "exact")]
-                if self.exact_only.is_some() {
-                    return true;
-                }
                 #[cfg(feature = "snapshot")]
                 if self.raw_spec().is_some() {
                     return true;
@@ -460,42 +422,8 @@ impl Model {
         Ok(breakdown)
     }
 
-    /// Counts exact text tokens plus analytical media tokens across all modalities in `input`.
-    #[cfg(feature = "exact")]
-    pub fn count_exact(&self, input: impl Countable) -> Result<TokenBreakdown> {
-        let mut breakdown = TokenBreakdown {
-            overhead: input.overhead(),
-            ..TokenBreakdown::default()
-        };
-        let mut err: Option<Error> = None;
-
-        input.texts(&mut |text| {
-            if err.is_some() {
-                return;
-            }
-            if let Some(encoding) = self.exact_only {
-                use crate::exact::ExactEncoder;
-                breakdown.text += encoding.encode(text).len();
-                return;
-            }
-            match self.text {
-                Some(tok) => match tok.count_exact(text) {
-                    Ok(tokens) => breakdown.text += tokens,
-                    Err(e) => err = Some(e),
-                },
-                None => err = Some(self.unsupported(Modality::Text)),
-            }
-        });
-        if let Some(e) = err {
-            return Err(e);
-        }
-
-        self.add_media(&input, &mut breakdown)?;
-        Ok(breakdown)
-    }
-
     /// Fills the media totals in a new breakdown, reporting the first error in modality order.
-    #[cfg(any(feature = "estimate", feature = "exact"))]
+    #[cfg(feature = "estimate")]
     pub(crate) fn add_media(
         &self,
         input: &impl Countable,
@@ -522,7 +450,7 @@ pub(crate) fn sum_texts(
     sum
 }
 
-#[cfg(any(feature = "estimate", feature = "exact"))]
+#[cfg(feature = "estimate")]
 fn sum_parts<T>(
     visit: impl FnOnce(&mut dyn FnMut(T)),
     mut count: impl FnMut(T) -> Result<usize>,

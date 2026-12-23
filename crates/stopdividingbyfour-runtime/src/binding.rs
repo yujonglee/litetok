@@ -43,7 +43,7 @@ pub mod messages {
 /// Every error a binding reports.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
-    /// A runtime lookup, modality, dimension, sniffing, or exact-encoder error.
+    /// A runtime lookup, modality, dimension, or sniffing error.
     #[error(transparent)]
     Runtime(#[from] crate::Error),
     /// A text longer than `i32::MAX` bytes, which the estimator cannot index.
@@ -55,9 +55,6 @@ pub enum Error {
     /// A single-user-message estimate was asked for empty text.
     #[error("{}", messages::EMPTY_MESSAGE)]
     EmptyMessage,
-    /// Bytes that are not UTF-8 were passed for exact encoding, which has no lenient reading.
-    #[error("text is not valid UTF-8")]
-    InvalidUtf8,
     /// Invalid image detail string or code.
     #[error("invalid image detail {0:?}; expected \"auto\", \"low\", or \"high\"")]
     InvalidImageDetail(String),
@@ -100,8 +97,6 @@ pub enum ErrorKind {
     InvalidDuration,
     /// An image detail is not a known name.
     InvalidDetail,
-    /// The tokenizer has no exact encoder.
-    ExactUnavailable,
     /// An image header is unrecognized or malformed.
     InvalidImage,
     /// An image header is cut off.
@@ -110,8 +105,6 @@ pub enum ErrorKind {
     TextTooLong,
     /// The user message is empty.
     EmptyMessage,
-    /// The text is not valid UTF-8.
-    InvalidUtf8,
 }
 
 impl Error {
@@ -132,8 +125,6 @@ impl Error {
                 crate::Error::UnsupportedModality { .. } => ErrorKind::UnsupportedModality,
                 crate::Error::InvalidDimensions { .. } => ErrorKind::InvalidDimensions,
                 crate::Error::InvalidVideo(_) => ErrorKind::InvalidVideo,
-                #[cfg(feature = "exact")]
-                crate::Error::ExactUnavailable { .. } => ErrorKind::ExactUnavailable,
                 #[cfg(feature = "sniff")]
                 crate::Error::Sniff(SniffError::Truncated) => ErrorKind::TruncatedImage,
                 #[cfg(feature = "sniff")]
@@ -144,7 +135,6 @@ impl Error {
             Self::TextTooLong => ErrorKind::TextTooLong,
             Self::UnknownModel(_) => ErrorKind::UnknownModel,
             Self::EmptyMessage => ErrorKind::EmptyMessage,
-            Self::InvalidUtf8 => ErrorKind::InvalidUtf8,
             Self::InvalidImageDetail(_) => ErrorKind::InvalidDetail,
             Self::InvalidImageSide => ErrorKind::InvalidDimensions,
             Self::InvalidVideoFps | Self::InvalidVideoResolution => ErrorKind::InvalidVideo,
@@ -363,22 +353,6 @@ pub fn count_audio(counter: AudioCounter, duration_ms: u64) -> usize {
 #[inline]
 pub fn image_dimensions(bytes: &[u8]) -> Result<ImageDimensions> {
     Ok(sniff_image_dimensions(bytes).map_err(crate::Error::from)?)
-}
-
-/// The token IDs for text passed as UTF-8 bytes.
-#[cfg(feature = "exact")]
-#[inline]
-pub fn encode(tokenizer: TextTokenizer, text: &[u8]) -> Result<Vec<u32>> {
-    let text = core::str::from_utf8(text).map_err(|_| Error::InvalidUtf8)?;
-    Ok(tokenizer.encode(text)?)
-}
-
-/// Exact token count for text passed as UTF-8 bytes: the length of [`encode`].
-#[cfg(feature = "exact")]
-#[inline]
-pub fn count_exact(tokenizer: TextTokenizer, text: &[u8]) -> Result<usize> {
-    let text = core::str::from_utf8(text).map_err(|_| Error::InvalidUtf8)?;
-    Ok(tokenizer.count_exact(text)?)
 }
 
 /// Appends `suffix` to an append-only estimate, keeping its total length within the estimator's limit.

@@ -108,8 +108,6 @@ fn multimodal_totals_keep_the_soundtrack_in_video() {
         .unwrap()
         .count_estimate(clip)
         .is_err());
-    #[cfg(feature = "exact")]
-    assert_eq!(model.count_exact([clip]).unwrap().video, 200);
 }
 
 fn count(id: &str, input: VideoInput) -> usize {

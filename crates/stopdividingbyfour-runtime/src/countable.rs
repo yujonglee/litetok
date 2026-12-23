@@ -1,5 +1,4 @@
-//! What `TextTokenizer::count_estimate`, `TextTokenizer::count_exact`, `Model::count_estimate`,
-//! and `Model::count_exact` accept.
+//! Inputs for `TextTokenizer::count_estimate` and `Model::count_estimate`.
 
 use alloc::{string::String, vec::Vec};
 #[cfg(feature = "estimate")]
@@ -8,8 +7,7 @@ use core::convert::Infallible;
 use stopdividingbyfour_core::{AudioInput, ImageInput, VideoInput};
 use stopdividingbyfour_registry::{Framing, RawFrame};
 
-/// Something that counts tokens in any [`Countable`] input, abstracting over estimated counts,
-/// exact tokenization, or caller-supplied test doubles.
+/// A token counter for any [`Countable`] input.
 pub trait TokenCounter {
     /// Error returned when counting fails. Use [`core::convert::Infallible`] for infallible counters.
     type Error;
@@ -34,22 +32,6 @@ impl TokenCounter for crate::TextTokenizer {
     #[inline]
     fn count(&self, input: impl Countable) -> core::result::Result<usize, Self::Error> {
         Ok(self.count_estimate(input))
-    }
-}
-
-/// Wraps a [`TextTokenizer`](crate::TextTokenizer) so [`TokenCounter::count`] uses exact encoding
-/// ([`TextTokenizer::count_exact`](crate::TextTokenizer::count_exact)).
-#[cfg(feature = "exact")]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Exact(pub crate::TextTokenizer);
-
-#[cfg(feature = "exact")]
-impl TokenCounter for Exact {
-    type Error = crate::Error;
-
-    #[inline]
-    fn count(&self, input: impl Countable) -> crate::Result<usize> {
-        self.0.count_exact(input)
     }
 }
 
@@ -651,7 +633,7 @@ impl RequestFrame {
         matches!(self.raw, Some(RawFrame::Mistral(_)))
     }
 
-    /// Present the same text and overhead to both estimators and exact tokenizers.
+    /// Expose the text and overhead of a request to a counter.
     pub fn flatten<R: Request>(mut self, request: R) -> impl Countable {
         // The OpenAI probe includes the role and reply. It gives no per-turn
         // increment for longer conversations or other request formats.

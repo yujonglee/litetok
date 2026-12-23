@@ -2,10 +2,8 @@ use napi::{Env, JsString};
 use napi_derive::napi;
 use stopdividingbyfour_runtime::binding;
 
-#[cfg(any(feature = "estimate", feature = "exact"))]
-use crate::error::count;
 #[cfg(feature = "estimate")]
-use crate::error::slice_bytes;
+use crate::error::{count, slice_bytes};
 use crate::error::{js, with_js_str};
 #[cfg(feature = "estimate")]
 use crate::prefix::PrefixEstimate;
@@ -91,27 +89,5 @@ impl TextTokenizer {
     #[napi]
     pub fn prefix(&self) -> PrefixEstimate {
         PrefixEstimate::from(self.inner.prefix())
-    }
-}
-
-#[cfg(feature = "exact")]
-#[napi]
-impl TextTokenizer {
-    /// Whether encode and countExact work for this tokenizer.
-    #[napi(getter)]
-    pub fn supports_exact(&self) -> bool {
-        self.inner.supports_exact()
-    }
-
-    /// Token IDs for text. Special-token strings are encoded as plain text.
-    #[napi(ts_args_type = "text: Utf8Text")]
-    pub fn encode(&self, text: &[u8]) -> napi::Result<napi::bindgen_prelude::Uint32Array> {
-        js(binding::encode(self.inner, text)).map(Into::into)
-    }
-
-    /// Exact token count for text: the length of encode(text).
-    #[napi(ts_args_type = "text: Utf8Text")]
-    pub fn count_exact(&self, text: &[u8]) -> napi::Result<u32> {
-        js(binding::count_exact(self.inner, text)).map(count)
     }
 }

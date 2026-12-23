@@ -67,9 +67,6 @@ fn header_compiles(
     if cfg!(feature = "estimate") {
         cmd.arg("-DSTOPDIVIDINGBYFOUR_ESTIMATE");
     }
-    if cfg!(feature = "exact") {
-        cmd.arg("-DSTOPDIVIDINGBYFOUR_EXACT");
-    }
     if cfg!(feature = "sniff") {
         cmd.arg("-DSTOPDIVIDINGBYFOUR_SNIFF");
     }

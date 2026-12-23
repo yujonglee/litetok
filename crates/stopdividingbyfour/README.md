@@ -1,6 +1,9 @@
 # stopdividingbyfour
 
-Estimate raw text locally by model ID, including models without dedicated weights.
+Estimate token usage locally with learned text weights, model-specific media formulas and request framing.
+Image estimates depend on the dimensions and detail level. With `auto`, the model’s default rule can differ from the provider’s choice.
+
+Estimate raw text by model ID, including models without dedicated weights.
 
 ```rust
 use stopdividingbyfour::{estimate_text, TextFallback};
@@ -21,29 +24,26 @@ use stopdividingbyfour::TextTokenizer;
 let tokenizer = TextTokenizer::from_model("gpt-4o")?;    // resolves to o200k_base
 let tokenizer = TextTokenizer::from_name("o200k_base")?; // or look up by tokenizer name directly
 let n = tokenizer.count_estimate("Hello, world!");   // feature `estimate`, on by default
-let ids = tokenizer.encode("Hello, world!")?;        // feature `exact`: [13225, 11, 2375, 0]
-let n = tokenizer.count_exact("Hello, world!")?;     // feature `exact`: 4
 ```
 
 An unknown tokenizer name or model ID returns an error. A build knows only the models it can count, so a model whose tokenizer is not compiled in returns `Error::UnknownModel` too, without falling back to another tokenizer. Claude models have request estimates but no text tokenizer, so `TextTokenizer::from_model` returns `Error::UnsupportedTokenizer` for them.
 
-## What can be counted
+## Estimating text and messages
 
-`count_estimate` and `count_exact` take any `Countable`: a text, several texts, or chat messages
+`count_estimate` takes any `Countable`: a text, several texts, or chat messages
 with the framing you choose. Each text is counted on its own and the counts are added, which is
 not the count of the texts joined together.
 
 ```rust
 use stopdividingbyfour::{Framing, Message, Messages};
 
-tokenizer.count_exact(["part one", "part two"])?;
+tokenizer.count_estimate(["part one", "part two"]);
 
 let messages = [
     Message { role: "system", name: None, content: "You are helpful." },
     Message { role: "user", name: Some("ana"), content: "Hello, world!" },
 ];
 // Role, content and name of every message, plus 3 per message, 1 per name and 3 for the reply.
-tokenizer.count_exact(Messages { messages: &messages, framing: Framing::OPENAI })?;
 tokenizer.count_estimate(Messages { messages: &messages, framing: Framing::OPENAI });
 ```
 
@@ -59,8 +59,6 @@ impl stopdividingbyfour::Countable for MyRequest {
     fn overhead(&self) -> usize { 3 * self.turns.len() + 3 }
 }
 ```
-
-`encode` takes one text only.
 
 ## Static Gemini video
 
@@ -216,7 +214,7 @@ and custom models. `estimator.count_estimate("gpt-4o", "Hello world")` uses the 
 and custom models and returns an error when no weights are assigned.
 
 A successful fetch selects one complete v1 catalog. `estimator.model(id)` returns an owned handle
-with the same framing, exact selection and media formulas, even after a later fetch.
+with the same framing and media formulas, even after a later fetch.
 Models added with `model` take precedence. For capabilities covered by v1, only a missing ID
 falls back to the bundled catalog. `Registry::fetch` uses `ureq` and blocks for up to
 3 seconds. `Registry::request` chooses the base URL and HTTP client:
@@ -245,10 +243,9 @@ New counting algorithms require SDK support.
 
 | Feature | Adds |
 |---|---|
-| `std` (default) | The standard library. Without it the crate is `no_std` and needs `alloc`; `exact`, `providers`, `fetch`, `pyo3` and `napi` turn it on |
+| `std` (default) | The standard library. Without it the crate is `no_std` and needs `alloc`. `providers`, `fetch`, `pyo3` and `napi` turn it on |
 | `estimate` (default) | `count_estimate`, `prefix` and the estimator weights, 92 bytes per tokenizer |
 | `sniff` (default) | `image_dimensions` and `sniff_step` for image headers, and `AudioFormat::duration_ms` for WAV and MP3 clips |
-| `exact` | `encode` and `count_exact`, through `tiktoken-rs` for now |
 | `all-tokenizers` (default) | every tokenizer in the registry |
 | `cl100k_base`, `claude-4.7-5.x`, `gemma4-json`, `grok-4.20`, `grok-4.7`, `llama3`, `mistral-large-4`, `mistral-nemo`, `mistral-sp-v1`, `muse-spark`, `nemochonk`, `o200k_base`, `qwen3`, `qwen3.5`, `qwen4-compat` | that tokenizer alone, when `all-tokenizers` is off |
 | `providers` | `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies |
@@ -257,13 +254,8 @@ New counting algorithms require SDK support.
 | `napi` | `stopdividingbyfour::napi`: the JavaScript classes, to export from your own napi-rs addon |
 
 ```toml
-stopdividingbyfour = { version = "0.0.1", default-features = false, features = ["estimate", "exact", "o200k_base"] }
+stopdividingbyfour = { version = "0.0.1", default-features = false, features = ["estimate", "o200k_base"] }
 ```
-
-`encode` and `count_exact` return `Error::ExactUnavailable` for a tokenizer with no bundled vocabulary.
-Today `cl100k_base` and `o200k_base` have one. Check once with `supports_exact()`. `count_exact`
-is `encode(text).len()` for each text, and special-token strings such as `<|endoftext|>` are encoded as plain
-text, the same rule the estimate uses.
 
 Use `TextTokenizer::all()` for raw-text models. For one nonempty Claude user message with default
 settings, use `request_model` to include the requested model's message overhead.
@@ -296,8 +288,7 @@ Claude’s automatic prompt cache advances a breakpoint as message history grows
 ## Embedding in a PyO3 extension
 
 With the `pyo3` feature, `stopdividingbyfour::pyo3` holds the same `TextTokenizer`, `PrefixEstimate` and functions
-as the `stopdividingbyfour` Python package. They follow the features you enable on `stopdividingbyfour`: without `exact`
-there is no `encode` or `count_exact`, and `tokenizers()` lists only the tokenizers compiled in.
+as the `stopdividingbyfour` Python package. The `tokenizers()` function lists only the tokenizers compiled in.
 It supports pyo3 0.29.2 through 0.30.x and leaves `abi3` and other build options to your extension.
 
 ```toml
@@ -351,7 +342,7 @@ fn count(tokenizer: &stopdividingbyfour::napi::TextTokenizer, text: &[u8]) -> u3
 
 The exports land on your addon's own module object, named in camelCase: `countEstimate`, `estimateText`.
 Text to count is a `Uint8Array` of UTF-8, never a string, because Node transcodes a string for an addon far slower than `TextEncoder` writes the same bytes: call `tokenizer.countEstimate(new TextEncoder().encode(text))`.
-`encode` returns a `Uint32Array`. Errors throw an `Error` whose `code` is `"InvalidArg"`;
+Errors throw an `Error` whose `code` is `"InvalidArg"`.
 `stopdividingbyfour::napi::Error` converts into the same `napi::Error`, and `From<stopdividingbyfour::Error>` lets `?` reach it from your code.
 
 With the `providers` feature, pass `JSON.stringify(body)` to `estimateMessages`, `estimateChatCompletions`

@@ -16,7 +16,6 @@ Choose the measurement first. Run commands from the repository root.
 | Target | Group | One timed iteration | Parameters |
 | --- | --- | --- | --- |
 | `api` | `shapes` | Estimate ASCII, Latin-1 or CJK/emoji text with `o200k_base` | 1, 16 KiB |
-| `api` | `exact` | Count with a loaded `cl100k_base` or `o200k_base` vocabulary | 1, 16 KiB |
 | `api` | `request` | Estimate one user message for `claude-sonnet-5-5` | 1 KiB |
 | `api` | `messages` | Estimate a chat with OpenAI framing and `o200k_base` | 16 messages |
 | `count` | `repeat` | Count one warm prompt | 256 B, 1 KiB, 16 KiB |

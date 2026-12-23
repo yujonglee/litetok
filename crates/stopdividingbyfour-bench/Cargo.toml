@@ -31,8 +31,7 @@ tiktoken-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion.workspace = true
-# Exact counting for the `api` benchmarks.
-stopdividingbyfour = { workspace = true, features = ["exact"] }
+stopdividingbyfour.workspace = true
 rstest.workspace = true
 
 [[bench]]

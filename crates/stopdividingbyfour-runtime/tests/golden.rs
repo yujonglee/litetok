@@ -204,41 +204,10 @@ fn golden_tokenizers(golden_fixture: GoldenFixture) {
     }
 }
 
-#[cfg(all(feature = "snapshot", feature = "all-tokenizers", feature = "exact"))]
+#[cfg(all(feature = "snapshot", feature = "all-tokenizers"))]
 #[test]
-fn every_built_in_rule_has_a_working_exact_encoder() {
-    use stopdividingbyfour_registry::snapshot::Snapshot;
-    use stopdividingbyfour_runtime::snapshot::{BoundSnapshot, Exact};
-    use stopdividingbyfour_runtime::Model;
-
-    let json = include_str!(concat!(env!("OUT_DIR"), "/snapshot.json"));
-    let snapshot = BoundSnapshot::from_json(json).unwrap();
-    for rule in Snapshot::decode(json).unwrap().models {
-        if !matches!(rule.exact, Exact::BuiltIn { .. }) {
-            continue;
-        }
-        let mut id = rule.id;
-        if rule.prefix {
-            id.push_str("probe");
-        }
-        let model = snapshot.model(&id).unwrap();
-        assert_eq!(model.exact_selection(), Some(&rule.exact), "{id}");
-        let count = model
-            .count_exact("x")
-            .unwrap_or_else(|err| panic!("{id}: {err}"));
-        assert_eq!(count.text, 1, "{id}");
-        assert_eq!(
-            Model::from_id(&id).unwrap().count_exact("x").unwrap().text,
-            count.text,
-            "{id}"
-        );
-    }
-}
-
-#[cfg(all(feature = "snapshot", feature = "all-tokenizers", feature = "exact"))]
-#[test]
-fn checkpoint_selection_cannot_inherit_the_estimators_encoder() {
-    use stopdividingbyfour_runtime::snapshot::{BoundSnapshot, Exact};
+fn checkpoint_and_builtin_share_estimator_weights() {
+    use stopdividingbyfour_runtime::snapshot::BoundSnapshot;
     let snapshot =
         BoundSnapshot::from_json(include_str!(concat!(env!("OUT_DIR"), "/snapshot.json"))).unwrap();
     let builtin = snapshot.model("gpt-4o").unwrap();
@@ -247,11 +216,8 @@ fn checkpoint_selection_cannot_inherit_the_estimators_encoder() {
         builtin.raw_spec().unwrap().id,
         checkpoint.raw_spec().unwrap().id
     );
-    assert!(matches!(
-        checkpoint.exact_selection(),
-        Some(Exact::Checkpoint { .. })
-    ));
-    assert!(checkpoint.count_estimate("Hello").is_ok());
-    assert!(checkpoint.count_exact("Hello").is_err());
-    assert_eq!(builtin.count_exact("Hello").unwrap().text, 1);
+    assert_eq!(
+        checkpoint.count_estimate("Hello").unwrap(),
+        builtin.count_estimate("Hello").unwrap()
+    );
 }

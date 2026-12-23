@@ -12,7 +12,7 @@ use crate::media::ImageDimensions;
 
 /// Text as UTF-8 bytes. Only text parameters use this name, so a wrapper that encodes strings can
 /// tell them from binary data, which stays `Uint8Array`.
-#[cfg(any(feature = "estimate", feature = "exact"))]
+#[cfg(feature = "estimate")]
 #[napi]
 #[expect(dead_code, reason = "only the generated declarations use it")]
 pub type Utf8Text = napi::bindgen_prelude::Uint8Array;

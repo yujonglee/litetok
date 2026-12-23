@@ -6,9 +6,7 @@ use crate::{
 };
 use std::{collections::BTreeMap, sync::Arc};
 use stopdividingbyfour_registry::snapshot::{Assignment, Catalog, Rules, Snapshot, Training};
-pub use stopdividingbyfour_registry::snapshot::{
-    CountProvider, Exact, MatchReason, Provider, MAX_BYTES,
-};
+pub use stopdividingbyfour_registry::snapshot::{CountProvider, MatchReason, Provider, MAX_BYTES};
 
 #[derive(Debug)]
 struct RawFit {
@@ -47,7 +45,6 @@ pub(crate) struct Binding {
     tokenizer: Option<String>,
     estimate: Estimate,
     reason: Option<MatchReason>,
-    pub exact: Exact,
     pub provider: Option<Provider>,
     pub image: Option<ImageFormula>,
     pub audio: Option<AudioFormula>,
@@ -101,7 +98,6 @@ impl BoundSnapshot {
                 estimate,
                 tokenizer: Some(selection.tokenizer.id.clone()),
                 reason: Some(selection.rule.reason),
-                exact: selection.rule.exact,
                 provider: selection.rule.provider,
                 image: None,
                 audio: None,
@@ -141,7 +137,6 @@ impl BoundSnapshot {
             estimate: Estimate::Unsupported,
             tokenizer: None,
             reason: None,
-            exact: Exact::Unsupported,
             provider: None,
             image: None,
             audio: None,
@@ -240,12 +235,8 @@ impl Model {
         self.binding.as_ref()?.provider
     }
 
-    /// Evidence for the selected tokenizer, independent of exact availability.
+    /// Evidence for the selected tokenizer.
     pub fn match_reason(&self) -> Option<MatchReason> {
         self.binding.as_ref()?.reason
-    }
-
-    pub fn exact_selection(&self) -> Option<&Exact> {
-        Some(&self.binding.as_ref()?.exact)
     }
 }

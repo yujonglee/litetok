@@ -5,26 +5,23 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Internal runtime for token count estimates and exact encoding. Depend on `stopdividingbyfour` instead."
-keywords = ["tokenizer", "tokens", "llm", "tiktoken", "estimate"]
+description = "Internal runtime for token count estimates. Depend on `stopdividingbyfour` instead."
+keywords = ["tokenizer", "tokens", "llm", "estimate"]
 categories = ["text-processing"]
 
 [package.metadata.nx]
 scope = "scope:core"
 type = "type:core"
 runtime = "runtime:nostd"
-# The providers target also builds the runtime without exact.
-testFeatures = ["exact", "snapshot"]
+testFeatures = ["snapshot"]
 
 [features]
 default = ["std", "estimate", "sniff", "all-tokenizers"]
-# Off for `no_std` targets, which still need `alloc`. The bindings and `exact` need it.
+# Off for `no_std` targets, which still need `alloc`. The bindings need it.
 std = ["stopdividingbyfour-core/std", "stopdividingbyfour-registry/std", "thiserror/std"]
 # `TextTokenizer::count_estimate`: the learned estimator and its weights.
 estimate = []
 snapshot = ["std", "estimate", "stopdividingbyfour-registry/wire"]
-# `TextTokenizer::encode` and `TextTokenizer::count_exact`: the tokenizer's real vocabulary.
-exact = ["std", "dep:tiktoken-rs"]
 # Zero-dep, `no_std` image header (PNG, JPEG, WebP, GIF) and WAV/MP3 duration readers.
 sniff = ["stopdividingbyfour-core/sniff"]
 # Every tokenizer in the registry. Without it, only the tokenizers named below are compiled in.
@@ -49,7 +46,6 @@ qwen4-compat = []
 [dependencies]
 stopdividingbyfour-core.workspace = true
 stopdividingbyfour-registry.workspace = true
-tiktoken-rs = { workspace = true, optional = true }
 thiserror.workspace = true
 
 [build-dependencies]

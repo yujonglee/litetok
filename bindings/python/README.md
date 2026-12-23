@@ -164,4 +164,4 @@ The constructors and the rest of the package never use the network. New counting
 
 For a growing conversation, `tokenizer.prefix()` returns a checkpoint with `append(text)`, `estimate()` and `fork()`.
 
-The wheel is estimate-only. Exact encoding is in the Rust crate, behind its `exact` feature.
+The wheel estimates tokens locally using learned text weights and model-specific media formulas.

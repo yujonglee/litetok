@@ -32,14 +32,6 @@ impl BundledCatalog {
         } else if let Some(tokenizer) = tokenizer.filter(|id| {
             // Disabled entries can still block a broader text prefix. Keep media
             // independent of those entries and of the enabled text features.
-            #[cfg(feature = "exact")]
-            if ModelResolver::<Text>::allows_exact(&Self, model)
-                && crate::model::ENCODERS
-                    .iter()
-                    .any(|(name, _)| *name == id.as_str())
-            {
-                return true;
-            }
             TextTokenizer::index_of(id.as_str()).is_some()
         }) {
             let spec = crate::ModelSpec::text(tokenizer.as_str())?;
@@ -322,24 +314,6 @@ mod tests {
         );
     }
 
-    #[cfg(all(feature = "exact", feature = "all-tokenizers"))]
-    #[test]
-    fn offline_exact_requires_the_requested_encoder() {
-        assert!(TextTokenizer::from_model("gpt-4").unwrap().supports_exact());
-        assert!(!TextTokenizer::from_model("gpt-oss-custom")
-            .unwrap()
-            .supports_exact());
-        assert!(TextTokenizer::from_model("gpt-4o-mini")
-            .unwrap()
-            .supports_exact());
-        let phi = TextTokenizer::from_model("microsoft/phi-4").unwrap();
-        assert!(!phi.supports_exact());
-        assert!(matches!(
-            phi.encode("hello"),
-            Err(Error::ExactUnavailable { .. })
-        ));
-    }
-
     #[rstest]
     fn from_model_resolves_supported() {
         if cfg!(any(feature = "all-tokenizers", feature = "o200k_base")) {
@@ -453,8 +427,6 @@ mod tests {
             assert_eq!(exact_match.name(), first.name());
             assert_eq!(prefix_match, exact_match);
             assert_eq!(exact_match.estimator(), first.estimator());
-            #[cfg(feature = "exact")]
-            assert!(!exact_match.supports_exact());
         }
         #[cfg(not(feature = "estimate"))]
         {
