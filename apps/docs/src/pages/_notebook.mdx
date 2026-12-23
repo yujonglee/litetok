@@ -11,6 +11,7 @@ import Contents from '../components/notebook/Contents.astro';
 import ContentCell from '../components/notebook/ContentCell.astro';
 import DocsExcerpt from '../components/notebook/DocsExcerpt.astro';
 import { EstimateDiagram } from '../components/notebook/EstimateDiagram';
+import { FramingComparison } from '../components/notebook/FramingComparison';
 import { ImageTokens } from '../components/notebook/ImageTokens';
 import ProseCell from '../components/notebook/ProseCell.astro';
 import { Quickstart } from '../components/notebook/Quickstart';
@@ -18,6 +19,7 @@ import { ScanDiagram } from '../components/notebook/ScanDiagram';
 import { TrainingDiagram } from '../components/notebook/TrainingDiagram';
 import { TryEstimator } from '../components/notebook/TryEstimator';
 import { bench, cheapestExactPassage, firstPassAtCacheSize, passages, peakLoad } from '../data/bench';
+import { framing } from '../data/framing';
 import { microbench, shapes16k } from '../data/microbench';
 import { snapshotStatus } from '../data/provenance';
 import { modelSizes, totalModelBytes } from '../data/models';
@@ -128,6 +130,20 @@ table({
   ],
 });
 ```
+
+<ProseCell id="framing">
+
+### What is message framing?
+
+A chat model needs to know who’s speaking, where each message ends, and when to start its reply. The extra input tokens that carry those signals are **framing**.
+
+Try changing the length of one user message. Each model gets the same number of text tokens so you can see how much its framing adds. A system prompt, more turns, or tools can change the overhead.
+
+</ProseCell>
+
+<ContentCell id="framing-comparison" body={{ variant: 'editable' }}>
+  <FramingComparison models={framing} client:visible={{ rootMargin: '200px' }} />
+</ContentCell>
 
 <ProseCell id="how" data-nav>
 
