@@ -1,5 +1,7 @@
 ---
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
+import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
+import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { BookOpen, Star } from 'lucide-react';
 import { siGithub } from 'simple-icons';
 import Logo from '../assets/logo.svg';
@@ -25,18 +27,17 @@ const docsCurrent = path === '/docs' ? 'page' : path.startsWith('/docs/') ? 'loc
   </a>
   <Notebook.Heading>
     <Notebook.Title>
-      <span><a href={home} aria-current={isHome ? 'page' : undefined} class="text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground">{title}<span class="max-[480px]:sr-only">.ipynb</span></a></span>
+      <a href={home} aria-current={isHome ? 'page' : undefined} class={cn('min-w-0 truncate rounded-sm text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground', focusRing)}>{title}<span class="max-[480px]:sr-only">.ipynb</span></a>
       <a
         href={githubUrl}
         aria-label={`Star ${packageName} on GitHub`}
         title="Star on GitHub"
-        class="group -m-1 flex shrink-0 items-center gap-1 rounded-full p-1 text-muted-foreground transition-colors hover:bg-warning/10 hover:text-foreground sm:gap-1.5 sm:px-1.5"
+        class="group -m-1 flex shrink-0 items-center gap-1 rounded-full p-1 text-muted-foreground transition-colors hover:text-foreground sm:gap-1.5 sm:px-1.5"
       >
-        <Star aria-hidden="true" className="size-4.5 fill-current text-warning transition-transform motion-safe:group-hover:scale-110" />
+        <Star aria-hidden="true" className="size-4.5 fill-current text-chart-5 transition-transform motion-safe:group-hover:scale-110" />
         <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 fill-current max-[360px]:hidden"><path d={siGithub.path} /></svg>
       </a>
     </Notebook.Title>
-    <slot name="sections" />
   </Notebook.Heading>
   <Notebook.Actions className="gap-1.5 sm:gap-2.5 md:gap-4">
     <a
@@ -52,4 +53,5 @@ const docsCurrent = path === '/docs' ? 'page' : path.startsWith('/docs/') ? 'loc
       <slot name="cta" />
     </div>
   </Notebook.Actions>
+  <slot name="sections" />
 </Notebook.Header>

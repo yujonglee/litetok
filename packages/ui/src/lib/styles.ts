@@ -1,5 +1,5 @@
 export const focusRing =
-  "outline-hidden focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+  "outline-hidden focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
 
 export const pillNav =
   "no-scrollbar flex gap-1 scroll-px-1 overflow-x-auto bg-muted p-1 font-medium whitespace-nowrap"

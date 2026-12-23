@@ -39,7 +39,7 @@ export function Title({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="notebook-title"
       className={cn(
-        'flex min-w-0 items-center gap-2 text-base font-medium tracking-tight sm:gap-3 sm:text-lg [&>span]:truncate',
+        'flex min-w-0 items-center gap-2 text-base font-medium tracking-tight sm:gap-3 sm:text-lg',
         iconSvg,
         className,
       )}
