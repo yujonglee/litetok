@@ -17,6 +17,138 @@ use stopdividingbyfour_tokenizers::tiktoken;
 use tempfile::TempDir;
 
 const CHAT_COUNT: &str = "/v1/chat/completions/input_tokens";
+
+#[rstest]
+#[tokio::test]
+async fn unknown_gemini_model_returns_not_found(server: (Router, TempDir)) {
+    let (app, _dir) = server;
+    for version in ["v1", "v1beta"] {
+        let path = format!("/{version}/models/gemini-unlisted:countTokens");
+        let body = json!({"contents":[{"parts":[{"text":"Hello"}]}]});
+        let (status, _, reply) = post_json(&app, &path, body, &[]).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(reply["error"]["code"], 404);
+        assert_eq!(reply["error"]["status"], "NOT_FOUND");
+    }
+}
+
+#[tokio::test]
+async fn gemini_counts_use_the_selected_catalog_for_aliases_and_overrides() {
+    let dir = tempfile::tempdir().unwrap();
+    let families = dir.path().join("unknown");
+    std::fs::create_dir(&families).unwrap();
+    let manifest = std::fs::read_to_string(ModelCatalog::bundled_dir().join("unknown/gemini.toml"))
+        .unwrap()
+        .replace("gemini-helium", "custom-gemini")
+        .replace("first_user = 34", "first_user = 17");
+    std::fs::write(families.join("gemini.toml"), manifest).unwrap();
+    let catalog = ModelCatalog::read(dir.path()).unwrap();
+    let app = router(Arc::new(common::app(catalog, &dir)));
+    for model in ["gemini-4-carbon", "custom-gemini"] {
+        let chat = json!({"model":model, "messages":[{"role":"user","content":"Hello"}]});
+        let (_, _, native) = post_json(&app, "/count", chat, &[]).await;
+        assert_eq!(native["count"], 18, "{native}");
+        let path = format!("/v1/models/{model}:countTokens");
+        let body = json!({"contents":[{"parts":[{"text":"Hello"}]}]});
+        let (_, _, reply) = post_json(&app, &path, body, &[]).await;
+        assert_eq!(reply["totalTokens"], native["count"], "{reply}");
+    }
+}
+
+#[rstest]
+#[case("gemini-4-carbon", 35, 53)]
+#[case("gemini-3.8-flash", 2, 7)]
+#[tokio::test]
+async fn local_gemini_messages_use_the_same_frame_as_count_tokens(
+    server: (Router, TempDir),
+    #[case] model: &str,
+    #[case] single: usize,
+    #[case] total: usize,
+) {
+    let (app, _dir) = server;
+    let user = json!({"role":"user","content":"Hello"});
+    let (_, _, reply) = post_json(
+        &app,
+        "/count",
+        json!({"model": model, "messages": [user]}),
+        &[],
+    )
+    .await;
+    assert_eq!(reply["count"], single);
+    assert_eq!(reply["fallback"], "no_estimator");
+    let chat = json!({"model": model, "mode":"estimate", "messages": [
+        {"role":"system","content":"Hello"}, user, {"role":"assistant","content":"Hello"}, user
+    ]});
+    let (_, _, reply) = post_json(&app, "/count", chat, &[]).await;
+    assert_eq!(reply["count"], total);
+    let part = json!({"text":"Hello"});
+    let body = json!({"generateContentRequest":{
+        "model":format!("models/{model}"),
+        "generationConfig":{"temperature":0.4,"maxOutputTokens":100},
+        "systemInstruction":{"parts":[part]},
+        "contents":[{"role":"user","parts":[part]}, {"role":"model","parts":[part]}, {"role":"user","parts":[part]}]
+    }});
+    for version in ["v1", "v1beta"] {
+        let path = format!("/{version}/models/{model}:countTokens");
+        let (status, headers, reply) = post_json(&app, &path, body.clone(), &[]).await;
+        assert_eq!(status, StatusCode::OK, "{reply}");
+        assert_eq!(headers["x-token-count-engine"], "estimate");
+        assert_eq!(reply, json!({"totalTokens": total}));
+        let (status, _, _) = post_json(
+            &app,
+            &path,
+            body.clone(),
+            &[("x-token-count-mode", "exact")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+}
+
+#[rstest]
+#[case(json!({"responseMimeType":"application/json"}))]
+#[case(json!({"responseSchema":{"type":"OBJECT"}}))]
+#[case(json!({"responseJsonSchema":{"type":"object"}}))]
+#[case(json!({"response_json_schema":{"type":"object"}}))]
+#[tokio::test]
+async fn structured_output_requires_gemini_passthrough(
+    server: (Router, TempDir),
+    #[case] config: Value,
+) {
+    let (app, _dir) = server;
+    let body = json!({"generateContentRequest":{
+        "model":"models/gemini-4-carbon",
+        "generationConfig":config,
+        "contents":[{"parts":[{"text":"Hello"}]}]
+    }});
+    for version in ["v1", "v1beta"] {
+        let path = format!("/{version}/models/gemini-4-carbon:countTokens");
+        let (status, _, reply) = post_json(&app, &path, body.clone(), &[]).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{reply}");
+        assert!(reply["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("passthrough"));
+    }
+}
+
+#[rstest]
+#[case(json!([]))]
+#[case(json!([{"role":"system","content":"hi"}]))]
+#[case(json!([{"role":"user","content":"hi"},{"role":"system","content":"late"}]))]
+#[case(json!([{"role":"tool","content":"hi"}]))]
+#[case(json!([{"role":"user","name":"x","content":"hi"}]))]
+#[tokio::test]
+async fn gemini_rejects_unsupported_native_messages(
+    server: (Router, TempDir),
+    #[case] messages: Value,
+) {
+    let (app, _dir) = server;
+    let body = json!({"model":"gemini-4-carbon", "messages":messages});
+    let (status, _, _) = post_json(&app, "/count", body, &[]).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
 const MISTRAL_PASSTHROUGH: &str = "/v1/passthrough/mistral/responses/input_tokens";
 // One second of mono 8-bit PCM at 10 Hz.
 const WAV: &str = "UklGRi4AAABXQVZFZm10IBAAAAABAAEACgAAAAoAAAABAAgAZGF0YQoAAACAgICAgICAgICA";
@@ -311,7 +443,7 @@ async fn anthropic_messages_shape_counts_blocks_and_returns_anthropic_errors(
 #[case::shorter_framing("claude-opus-5")]
 #[case::longer_framing("claude-opus-4-7")]
 #[tokio::test]
-async fn one_claude_message_counts_the_same_in_every_shape(
+async fn claude_messages_include_framing_and_raw_text_matches_the_sdk(
     server: (Router, TempDir),
     #[case] model: &str,
 ) {
@@ -330,18 +462,21 @@ async fn one_claude_message_counts_the_same_in_every_shape(
         assert_eq!(body["input_tokens"], expected);
     }
 
-    let native = [
-        json!({"model": model, "text": "Hello, Claude"}),
-        json!({"model": model, "messages": [{"role": "user", "content": "Hello, Claude"}]}),
-    ];
-    for body in native {
-        let (_, _, body) = post_json(&app, "/count", body, &[]).await;
-        assert_eq!(body["count"], expected);
-    }
+    let messages =
+        json!({"model": model, "messages": [{"role": "user", "content": "Hello, Claude"}]});
+    let (_, _, body) = post_json(&app, "/count", messages, &[]).await;
+    assert_eq!(body["count"], expected);
+
+    let raw = stopdividingbyfour::estimate_text(model, "Hello, Claude").unwrap();
+    let text = json!({"model": model, "text": "Hello, Claude"});
+    let (_, _, body) = post_json(&app, "/count", text, &[]).await;
+    assert_eq!(body["count"], raw.count);
+    assert_eq!(body["estimator"], raw.estimator);
+    assert_eq!(body["fallback"], "no_estimator");
 
     for (texts, count) in [
         (json!([]), 0),
-        (json!(["Hello, Claude", "", "Hello, Claude"]), 2 * expected),
+        (json!(["Hello, Claude", "", "Hello, Claude"]), 2 * raw.count),
     ] {
         let (_, _, body) =
             post_json(&app, "/count", json!({"model": model, "texts": texts}), &[]).await;

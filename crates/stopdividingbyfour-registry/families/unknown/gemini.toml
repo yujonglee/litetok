@@ -1,0 +1,59 @@
+evidence = "documented"
+note = "Hosted Gemini token counts only. No shared local tokenizer has been established."
+
+[[source]]
+kind = "provider"
+reference = "https://ai.google.dev/api/models"
+models = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
+    "gemini-4-carbon",
+    "gemini-4-helium",
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
+    "gemini-helium",
+]
+
+# Verified on 2026-12-23 with v1 and v1beta countTokens. Calibrated on v1beta
+# with four single-user prompts, each sent once and then doubled.
+# Transition costs exclude text. Each additional text part added only its text.
+[[count_api]]
+provider = "gemini"
+reference = "https://ai.google.dev/api/tokens"
+models = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
+]
+
+[count_api.gemini_framing]
+first_user = 1
+first_model = 1
+user_to_user = 1
+user_to_model = 1
+model_to_user = 1
+model_to_model = 1
+system = 0
+
+[[count_api]]
+provider = "gemini"
+reference = "https://ai.google.dev/api/tokens"
+models = [
+    "gemini-4-carbon",
+    "gemini-4-helium",
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
+    "gemini-helium",
+]
+
+[count_api.gemini_framing]
+first_user = 34
+first_model = 30
+user_to_user = 0
+user_to_model = 1
+model_to_user = 9
+model_to_model = 0
+system = 5

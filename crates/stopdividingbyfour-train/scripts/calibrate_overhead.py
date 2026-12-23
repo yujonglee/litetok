@@ -1,12 +1,13 @@
 """Measure the tokens a provider's counting endpoint adds to one user message.
 
 Fills [count_api.single_message_overhead] in the registry's family files for models without one. Reads
-OPENAI_API_KEY and ANTHROPIC_API_KEY, and skips a provider without a key. Only the PROBES are sent.
+OPENAI_API_KEY, ANTHROPIC_API_KEY and GEMINI_API_KEY, and skips a provider without a key. Only the PROBES are sent.
 """
 
 import argparse
 import json
 import os
+import re
 import sys
 import tomllib
 from http.client import IncompleteRead
@@ -35,13 +36,20 @@ def request(provider, model, text):
         url = "https://api.anthropic.com/v1/messages/count_tokens"
         body = {"model": model, "messages": message}
         headers = {"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"}
+    elif provider == "gemini":
+        if not re.fullmatch(r"[a-zA-Z0-9._-]+", model):
+            raise ValueError("invalid Gemini model ID")
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:countTokens"
+        body = {"contents": [{"role": "user", "parts": [{"text": text}]}]}
+        headers = {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}
     else:
         raise ValueError(f"unknown provider: {provider}")
     return url, body, headers
 
 
 def count(provider, model, text):
-    return post_json(*request(provider, model, text))["input_tokens"]
+    field = "totalTokens" if provider == "gemini" else "input_tokens"
+    return post_json(*request(provider, model, text))[field]
 
 
 def measure(count_text):
@@ -56,6 +64,8 @@ def uncalibrated(manifest):
     """The (provider, model) pairs that have no overhead in the file."""
     mapped = {m for mapping in manifest.get("source", []) if "framing" in mapping for m in mapping["models"]}
     for api in manifest.get("count_api", []):
+        if "gemini_framing" in api:
+            continue
         for model in api["models"]:
             if model not in mapped and model not in api.get("single_message_overhead", {}):
                 yield api["provider"], model
@@ -68,6 +78,8 @@ def add_overhead(text, provider, overhead):
     entries = [f"{json.dumps(model)} = {tokens}" for model, tokens in sorted(overhead.items())]
     for start, end in zip(tables, tables[1:]):
         if lines[start] != "[[count_api]]" or f'provider = "{provider}"' not in lines[start:end]:
+            continue
+        if end < len(lines) and lines[end] == "[count_api.gemini_framing]":
             continue
         if end < len(lines) and lines[end] == "[count_api.single_message_overhead]":
             at = end + 1

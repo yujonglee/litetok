@@ -7,9 +7,10 @@ use axum::body::Bytes;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use stopdividingbyfour::{
-    providers::{ChatCompletions, Error as ProviderError, ProviderRequest, RequestBody},
-    AudioCounter, ContentPart, Countable, Flattened, ImageCounter, Item, ModelRegistry, ModelSpec,
-    Request,
+    providers::{
+        media_tokens, ChatCompletions, Error as ProviderError, ProviderRequest, RequestBody,
+    },
+    AudioCounter, Countable, Flattened, ImageCounter, ModelRegistry, Request,
 };
 use stopdividingbyfour_registry::{CountProvider, ModelId};
 use stopdividingbyfour_tokenizers::resolver::{Local, ResolvedModel};
@@ -280,40 +281,11 @@ async fn count_local(
 ) -> Result<CountResult, ApiError> {
     let selector = Selector::Model(request.model());
     let (tokenizer, counter) = resolve_counter(resolved, &app.hf_cache, selector, mode).await?;
-    let media = media_tokens(&request, &resolved.spec)?;
+    let media = media_tokens(&request, &resolved.spec)
+        .map_err(|reason| ApiError::UnsupportedContent(reason.into()))?;
     let mut result = run_count(tokenizer, counter, request, permit).await?;
     result.count = result.count.saturating_add(media);
     Ok(result)
-}
-
-fn media_tokens(request: &impl Request, spec: &ModelSpec) -> Result<usize, ApiError> {
-    let images = spec
-        .image()
-        .and_then(|name| ImageCounter::from_name(name).ok());
-    let audio = spec
-        .audio()
-        .and_then(|name| AudioCounter::from_name(name).ok());
-    let mut total = Ok(0usize);
-    request.visit(&mut |item| {
-        let Ok(count) = total else { return };
-        let tokens = match item {
-            Item::Part(ContentPart::Image(input)) => images
-                .map(|counter| counter.count(input))
-                .ok_or("images cannot be counted for this model"),
-            Item::Part(ContentPart::Audio(input)) => audio
-                .map(|counter| counter.count(input))
-                .ok_or("audio cannot be counted for this model"),
-            Item::Part(ContentPart::Video(_)) => Err("video cannot be counted for this model"),
-            Item::Part(ContentPart::Text(_))
-            | Item::System
-            | Item::Message { .. }
-            | Item::Tool(_)
-            | Item::ToolChoice(_)
-            | Item::ToolCall { .. } => return,
-        };
-        total = tokens.map(|n| count.saturating_add(n));
-    });
-    total.map_err(|message| ApiError::UnsupportedContent(message.into()))
 }
 
 pub async fn run_count<I>(
@@ -363,7 +335,6 @@ fn text_bytes(input: &impl Request) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use stopdividingbyfour::{Framing, VideoInput};
     use stopdividingbyfour_registry::{
         snapshot::{Exact, Fit, Snapshot},
         AudioCatalog, ImageCatalog, ModelCatalog, Registry,
@@ -438,24 +409,5 @@ mod tests {
             }
         }
         assert!(unserved.is_empty(), "stale exceptions: {unserved:?}");
-    }
-
-    #[test]
-    fn video_rejects_the_entire_request() {
-        struct WithVideo;
-        impl Request for WithVideo {
-            fn framing(&self) -> Framing {
-                Framing::NONE
-            }
-
-            fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
-                each(Item::Part(ContentPart::Video(VideoInput::from_secs(1))));
-                each(Item::Part(ContentPart::Text("describe this clip")));
-            }
-        }
-        assert!(matches!(
-            media_tokens(&WithVideo, &ModelSpec::default()),
-            Err(ApiError::UnsupportedContent(message)) if message.contains("video")
-        ));
     }
 }

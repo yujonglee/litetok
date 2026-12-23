@@ -6,7 +6,7 @@ Estimate raw text locally by model ID, including models without dedicated weight
 import { estimateText } from 'stopdividingbyfour'
 
 estimateText('gemini-3.8-flash', 'Hello, world!')
-// { count: 5, estimator: 'o200k_base', fallback: 'unknown_model' }
+// { count: 5, estimator: 'o200k_base', fallback: 'no_estimator' }
 ```
 
 `fallback` is `null` for assigned weights, `'no_estimator'` for a known model without raw-text weights, and `'unknown_model'` for an unrecognized ID. The default substitute is `o200k_base`. Use `TextTokenizer.fromModel(id)` for strict lookup or choose a tokenizer by name.

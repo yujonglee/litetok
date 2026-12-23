@@ -7,15 +7,14 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-pub use crate::snapshot::CountProvider;
 use crate::{
     snapshot::hex,
     sources::{
         read_toml, repository, valid_path, Artifact, Declarations, MatchReason, Probes, Rule,
         SourceLock,
     },
-    Error, EstimatorAssignment, EstimatorId, Framing, ModelId, ModelResolver, Result,
-    TokenizerFamily, TokenizerId,
+    CountProvider, Error, EstimatorAssignment, EstimatorId, Framing, GeminiFraming, ModelId,
+    ModelResolver, Result, TokenizerFamily, TokenizerId,
 };
 use sha2::{Digest, Sha256};
 
@@ -186,6 +185,16 @@ pub struct CountApi {
     /// what is added once per request, so it does not scale with the number of messages. `None`
     /// until measured, and then the endpoint can count whole requests but not text alone.
     pub single_message_overhead: Option<usize>,
+    /// Role-dependent overhead for Gemini text conversations.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gemini_framing: Option<GeminiFraming>,
+}
+
+impl CountApi {
+    /// Remove the measured single-user frame from a hosted raw-text probe.
+    pub fn raw_text_tokens(self, total: usize) -> Option<usize> {
+        Some(total.saturating_sub(self.single_message_overhead?))
+    }
 }
 
 /// The ways to count a known model's text tokens. All can be missing.
@@ -253,6 +262,7 @@ struct CountApiManifest {
     models: Vec<String>,
     #[serde(default)]
     single_message_overhead: BTreeMap<String, u16>,
+    gemini_framing: Option<GeminiFraming>,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
@@ -844,9 +854,13 @@ impl ModelCatalog {
             provider,
             models,
             mut single_message_overhead,
+            gemini_framing,
             ..
         } in manifest.count_api
         {
+            if gemini_framing.is_some() && provider != CountProvider::Gemini {
+                return Err(invalid("gemini_framing requires the Gemini provider"));
+            }
             for model in models {
                 if self
                     .models
@@ -862,14 +876,18 @@ impl ModelCatalog {
                     .transpose()
                     .map_err(|_| invalid("single-message framing exceeds the snapshot limit"))?;
                 let measured = single_message_overhead.remove(&model);
-                if mapped.is_some() && measured.is_some() {
+                let first_user = gemini_framing.map(|frame| frame.first_user);
+                let mut overheads = [mapped, measured, first_user].into_iter().flatten();
+                let single_message_overhead = overheads.next().map(usize::from);
+                if overheads.next().is_some() {
                     return Err(invalid(
-                        "a model has both mapping framing and single_message_overhead",
+                        "a model has multiple sources of single-message overhead",
                     ));
                 }
                 let api = CountApi {
                     provider,
-                    single_message_overhead: measured.or(mapped).map(usize::from),
+                    single_message_overhead,
+                    gemini_framing,
                 };
                 if self.count_apis.insert(model, api).is_some() {
                     return Err(invalid("duplicate count_api model"));
@@ -1520,6 +1538,55 @@ reference = 'https://example.com'
         ));
     }
 
+    #[test]
+    fn gemini_frames_match_count_tokens_with_one_hello_per_turn() {
+        use crate::GeminiRole::{self, Model, User};
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        let cases: &[(&[GeminiRole], bool, usize, usize)] = &[
+            // Roles, system "Hello", Gemini 4 / Helium total, Flash total.
+            (&[User], false, 35, 2),
+            (&[Model], false, 31, 2),
+            (&[User, User], false, 36, 4),
+            (&[User, Model], false, 37, 4),
+            (&[Model, User], false, 41, 4),
+            (&[Model, Model], false, 32, 4),
+            (&[User, Model, User], false, 47, 6),
+            (&[User, Model, User, Model, User], false, 59, 10),
+            (&[User], true, 41, 3),
+            (&[Model], true, 37, 3),
+            (&[User, Model, User], true, 53, 7),
+        ];
+        for model in [
+            "gemini-4-carbon",
+            "gemini-4-neon",
+            "gemini-4-hydrogen",
+            "gemini-4-helium",
+            "gemini-helium",
+            "gemini-3.5-flash-lite",
+            "gemini-3.6-flash",
+            "gemini-3.7-flash",
+            "gemini-3.8-flash",
+        ] {
+            let api = catalog.count_api(model).unwrap();
+            let frame = api.gemini_framing.unwrap();
+            assert_eq!(api.single_message_overhead, frame.overhead([User], false));
+            assert_eq!(frame.overhead([], true), None);
+            for &(roles, system, helium, flash) in cases {
+                let expected = if model.starts_with("gemini-3.") {
+                    flash
+                } else {
+                    helium
+                };
+                let text = roles.len() + usize::from(system);
+                assert_eq!(
+                    frame.overhead(roles.iter().copied(), system),
+                    Some(expected - text),
+                    "{model} {roles:?}"
+                );
+            }
+        }
+    }
+
     #[rstest]
     #[case::uncalibrated("models = ['m']", Some(None))]
     #[case::maximum_overhead(
@@ -1554,6 +1621,7 @@ reference = 'https://example.com'
         let expected = overhead.map(|single_message_overhead| CountApi {
             provider: CountProvider::OpenAi,
             single_message_overhead,
+            gemini_framing: None,
         });
         assert_eq!(api, expected);
     }
@@ -1585,6 +1653,8 @@ reference = 'https://example.com'
     #[case::ranks_only("moonshotai/Kimi-K2-Instruct", false, false, None)]
     #[case::estimator_and_api("claude-sonnet-5-5", false, true, Some((CountProvider::Anthropic, Some(8))))]
     #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, Some(7))))]
+    #[case::gemini4("gemini-4-carbon", false, false, Some((CountProvider::Gemini, Some(34))))]
+    #[case::gemini3("gemini-3.8-flash", false, false, Some((CountProvider::Gemini, Some(1))))]
     #[case::openai_api("gpt-6.3-astra", false, true, Some((CountProvider::OpenAi, Some(6))))]
     #[case::openai_healthcare("gpt-6.1-terra-healthcare", false, true, Some((CountProvider::OpenAi, Some(6))))]
     #[case::nothing("amazon.nova-2-lite-v1:0", false, false, None)]
@@ -1597,19 +1667,22 @@ reference = 'https://example.com'
         let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
         let estimators = crate::Registry::read(crate::Registry::bundled_dir()).unwrap();
         let support = |model| catalog.count_support(ModelId::new(model).unwrap(), &estimators);
-        let api = api.map(|(provider, single_message_overhead)| CountApi {
-            provider,
-            single_message_overhead,
-        });
-        let expected = CountSupport {
-            exact,
-            estimate,
-            api,
-        };
         let resolved = catalog.resolve_text(ModelId::new(model).unwrap()).unwrap();
         assert_eq!(resolved.tokenizer.estimator.is_some(), estimate);
-        assert_eq!(resolved.api, api);
-        assert_eq!(support(model), Some(expected));
+        assert_eq!(
+            resolved
+                .api
+                .map(|api| (api.provider, api.single_message_overhead)),
+            api
+        );
+        assert_eq!(
+            support(model),
+            Some(CountSupport {
+                exact,
+                estimate,
+                api: resolved.api
+            })
+        );
         assert_eq!(support("no-such-model"), None);
     }
 }

@@ -8,7 +8,7 @@ use stopdividingbyfour::{estimate_text, TextFallback};
 let result = estimate_text("gemini-3.8-flash", "Hello, world!")?;
 assert_eq!(result.count, 5);
 assert_eq!(result.estimator, "o200k_base");
-assert_eq!(result.fallback, Some(TextFallback::UnknownModel));
+assert_eq!(result.fallback, Some(TextFallback::NoEstimator));
 ```
 
 `fallback` is `None` for assigned weights, `NoEstimator` for a known model without raw-text weights, and `UnknownModel` for an unrecognized ID. The default substitute is `o200k_base`. Reduced builds without `qwen3` prefer `llama3` for that family. A reduced build uses the first available raw-text estimator if the preferred weights are missing. Invalid IDs and builds without any raw-text weights return an error.
@@ -153,7 +153,7 @@ input-token conversion here.
 
 ## Provider request bodies
 
-With the `providers` feature, pass the exact JSON body of an OpenAI or Anthropic request:
+With the `providers` feature, pass the JSON body of an OpenAI, Anthropic or Gemini request. Gemini also takes the bare model ID from the URL.
 
 ```rust
 use stopdividingbyfour::providers;
@@ -161,6 +161,8 @@ use stopdividingbyfour::providers;
 let count = providers::estimate_messages(&body)?; // POST /v1/messages
 providers::estimate_chat_completions(&body)?;     // POST /v1/chat/completions
 providers::estimate_responses(&body)?;            // POST /v1/responses
+let gemini: providers::GenerateContent = serde_json::from_str(&body)?;
+gemini.estimate("gemini-4-carbon")?;             // Gemini countTokens (text only)
 
 count.total();    // count.tokens has text, image, audio and overhead
 count.calibrated; // false when the estimator was not measured on this model and shape of request

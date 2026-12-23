@@ -1,3 +1,62 @@
+/// Measured text-only countTokens framing. The first turn includes request-wide overhead.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "wire", serde(deny_unknown_fields))]
+pub struct GeminiFraming {
+    pub first_user: u16,
+    pub first_model: u16,
+    pub user_to_user: u16,
+    pub user_to_model: u16,
+    pub model_to_user: u16,
+    pub model_to_model: u16,
+    pub system: u16,
+}
+
+/// Roles of text turns in a Gemini request.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
+pub enum GeminiRole {
+    User,
+    Model,
+}
+
+impl GeminiFraming {
+    /// Fixed tokens for a nonempty list of turns, excluding all text parts.
+    /// A system instruction is separate from the turns and charged once.
+    pub fn overhead(
+        self,
+        roles: impl IntoIterator<Item = GeminiRole>,
+        has_system: bool,
+    ) -> Option<usize> {
+        use GeminiRole::{Model, User};
+        let mut roles = roles.into_iter();
+        let first = roles.next()?;
+        let mut total = usize::from(match first {
+            User => self.first_user,
+            Model => self.first_model,
+        });
+        if has_system {
+            total += usize::from(self.system);
+        }
+        let mut previous = first;
+        for next in roles {
+            let cost = match (previous, next) {
+                (User, User) => self.user_to_user,
+                (User, Model) => self.user_to_model,
+                (Model, User) => self.model_to_user,
+                (Model, Model) => self.model_to_model,
+            };
+            total = total.checked_add(usize::from(cost))?;
+            previous = next;
+        }
+        Some(total)
+    }
+}
+
 /// Fixed tokens a provider adds around chat messages. The caller picks the values for its model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "wire", derive(serde::Deserialize, serde::Serialize))]

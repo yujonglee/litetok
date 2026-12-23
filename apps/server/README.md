@@ -8,7 +8,7 @@ Run from the repository root with `cargo run --locked --release -p stopdividingb
 
 Takes `mode` (`auto`, `estimate`, or `exact`, defaulting to `auto`), exactly one of `model` or `tokenizer`, and exactly one of `text`, `texts`, or `messages`.
 
-Claude’s local request estimator counts each nonempty `text` or entry in `texts` as a separate user message, including message framing. Empty strings contribute zero.
+`text` and `texts` count raw text without message framing. Each entry in `texts` is independent. Empty strings contribute zero. Models with only a request estimator, including Claude, use the same substitute raw-text weights as Rust’s `estimate_text`. Use `messages` or the provider’s request endpoint to include framing.
 
 ```sh
 curl -H 'Content-Type: application/json' \
@@ -22,10 +22,10 @@ curl -H 'Content-Type: application/json' \
 
 For a valid `model` ID, `estimate` and `auto` use substitute weights when the requested mode has no counter. `auto` first tries the model's normal counting path, including any [configured provider fallback](#provider-counting-fallback). Explicit `tokenizer` selections and `exact` mode require a matching counter. Lookup failures such as a registry outage still return errors.
 
-Local estimates identify the weights in `estimator`. A `fallback` of `null` means the server used the normal counting path. A known model without a usable estimator gets `"no_estimator"`, and an unrecognized model gets `"unknown_model"`. For example, `{"model":"gemini-3.8-flash","text":"Hello, world!"}` returns
+Local estimates identify the weights in `estimator`. A `fallback` of `null` means the server used the normal counting path. A known model without a usable estimator gets `"no_estimator"`, and an unrecognized model gets `"unknown_model"`. For example, with provider fallback disabled, `{"model":"gemini-3.8-flash","text":"Hello, world!"}` returns
 
 ```json
-{"tokenizer":"o200k_base","mode":"estimate","engine":"estimate","count":5,"estimator":"o200k_base","fallback":"unknown_model"}
+{"tokenizer":"o200k_base","mode":"estimate","engine":"estimate","count":5,"estimator":"o200k_base","fallback":"no_estimator"}
 ```
 
 ### `POST /v1/chat/completions/input_tokens` (OpenAI Chat Completions shape)
@@ -64,6 +64,14 @@ curl -H 'Content-Type: application/json' \
 
 All three provider endpoints default to `auto` mode (exact via `tiktoken` or Hugging Face when available, falling back to the `stopdividingbyfour` estimator for closed models like Claude). Override per request with `?mode=exact|estimate|auto` or the `X-Token-Count-Mode` header. Images sent as base64 are counted. Only Chat Completions accepts inline audio. Image URLs, files, PDFs, and stored conversations return `422` with the place in the body.
 
+### `POST /v1/models/{model}:countTokens` and `POST /v1beta/models/{model}:countTokens` (Gemini)
+
+Both routes return a local `{"totalTokens":N}` estimate for text-only `contents` or `generateContentRequest` bodies. The [nine measured models](../../crates/stopdividingbyfour-registry/families/unknown/gemini.toml) use substitute raw-text weights plus the measured first turn, role transitions and system instruction. Exact mode returns `422`. For Google's count, including tools and media, use the [passthrough routes](#optional-upstream-passthrough-routes).
+
+Sampling settings such as `temperature` and `maxOutputTokens` are accepted. Use passthrough for structured output. On Gemini 4 Carbon, setting `responseMimeType` to `application/json` raised the measured cost of one `Hello` user turn from 35 to 102 tokens.
+
+Native `/count` messages use the same estimator. Leading system messages form one instruction, and `assistant` maps to `model`. A single `Hello` user turn estimates 35 tokens on Gemini 4 Carbon and 2 on Flash 3.8.
+
 ### `GET /healthz`
 
 Returns `{"status":"ok"}`.
@@ -87,7 +95,7 @@ Set `GEMINI_API_KEY` to enable `POST /v1/passthrough/models/{model}:countTokens`
 ```sh
 curl -H 'Content-Type: application/json' \
   -d '{"contents":[{"parts":[{"text":"Hello, Gemini!"}]}]}' \
-  http://127.0.0.1:3000/v1beta/passthrough/models/gemini-2.5-flash:countTokens
+  http://127.0.0.1:3000/v1beta/passthrough/models/gemini-4-carbon:countTokens
 ```
 
 The response preserves Google's status, content type and body, including `totalTokens` and any modality breakdown. The server adds `X-Token-Count-Engine: passthrough`. These routes work independently of `COUNT_API_FALLBACK`.
@@ -96,13 +104,17 @@ With `GROK_API_KEY`, `POST /v1/passthrough/tokenize-text` forwards the JSON body
 
 ### Provider counting fallback
 
-With `COUNT_API_FALLBACK=true`, a model that has no local tokenizer or estimator is counted by its provider. **This sends the request's text to OpenAI or Anthropic.** It is off by default, and needs that provider's API key.
+With `COUNT_API_FALLBACK=true`, a model that has no local tokenizer or estimator is counted by its provider. **This sends the request's text to OpenAI, Anthropic or Google.** It is off by default, and needs that provider's API key.
 
 It applies to `auto` mode on `/count`, Responses and Anthropic Messages, for models listed under [`[[count_api]]`](../../crates/stopdividingbyfour-registry/families/README.md#provider-counting) in the catalog. `exact` and `estimate` never send anything. The response has the engine `api` and the mode `estimate`.
 
 - **Provider endpoints** forward the body, without fields such as `max_tokens` that only affect the reply. The model must belong to the endpoint's provider.
-- **`/count` with `messages`** sends one request. Messages with a `name` return `422`.
+- **`/count` with `messages`** sends one request for OpenAI and Anthropic models. Messages with a `name` return `422` on this path. Gemini uses the local fallback for this input.
 - **`/count` with `text` or `texts`** sends one request per text, 32 at most, and subtracts the model's `single_message_overhead`. A model without one returns `422`.
+
+With `GEMINI_API_KEY` and fallback enabled, `/count` uses v1beta for raw `text` or `texts` on [nine Gemini IDs](../../crates/stopdividingbyfour-registry/families/unknown/gemini.toml). For full Gemini requests with `contents` or `generateContentRequest`, use the [countTokens passthrough routes](#optional-upstream-passthrough-routes).
+
+For example, `{"model":"gemini-4-carbon","text":"Hello, Gemini!"}` returned 4 tokens. The same text sent to countTokens as a single user turn returned 38 including framing.
 
 ## Engines
 

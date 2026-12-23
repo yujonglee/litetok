@@ -98,6 +98,16 @@ pub fn text_estimator_index(model: ModelId<'_>) -> Option<(usize, Option<TextFal
 /// custom models. `Estimator::count_estimate` in the providers crate uses the selected catalog
 /// and custom models and returns an error when no weights are assigned.
 pub fn estimate_text(model: &str, text: impl AsRef<[u8]>) -> binding::Result<TextEstimate> {
+    let (tokenizer, fallback) = text_estimator(model)?;
+    Ok(TextEstimate {
+        count: tokenizer.try_count_estimate_bytes(text.as_ref())?,
+        estimator: tokenizer.estimator().as_str(),
+        fallback,
+    })
+}
+
+/// Select the same bundled raw-text weights as [`estimate_text`] once for a sequence of texts.
+pub fn text_estimator(model: &str) -> crate::Result<(TextTokenizer, Option<TextFallback>)> {
     let id = ModelId::new(model).ok_or_else(|| Error::UnknownModel {
         name: model.to_string(),
     })?;
@@ -105,10 +115,25 @@ pub fn estimate_text(model: &str, text: impl AsRef<[u8]>) -> binding::Result<Tex
         model: model.to_string(),
         modality: crate::Modality::Text,
     })?;
-    let tokenizer = model::TOKENIZERS[index];
-    Ok(TextEstimate {
-        count: tokenizer.try_count_estimate_bytes(text.as_ref())?,
-        estimator: tokenizer.estimator().as_str(),
-        fallback,
-    })
+    Ok((model::TOKENIZERS[index], fallback))
+}
+
+/// Select raw weights from a resolved catalog assignment without looking up the
+/// model ID again. A request fit cannot estimate unframed text.
+pub fn text_estimator_for_spec(
+    spec: &crate::ModelSpec,
+) -> Option<(TextTokenizer, Option<TextFallback>)> {
+    if let Some(name) = spec.tokenizer() {
+        let weights = match spec.estimator() {
+            Some(id) => TextTokenizer::all().find(|t| t.estimator().as_str() == id),
+            None => TextTokenizer::from_name(name)
+                .ok()
+                .filter(|t| spec.accepts_estimator(t.estimator().as_str())),
+        };
+        if let Some(weights) = weights {
+            return Some((weights, None));
+        }
+    }
+    let (weights, reason) = fallback_text_estimator(Some(spec.tokenizer().unwrap_or_default()))?;
+    Some((weights, Some(reason)))
 }

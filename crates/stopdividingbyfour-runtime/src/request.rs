@@ -5,6 +5,13 @@ use crate::{
     model, ContentPart, Flattened, FramedItems, Item, Model, Request, Result, TokenBreakdown,
 };
 
+/// Measured text framing for a Gemini model in the bundled catalog.
+pub fn gemini_framing(model: &str) -> Option<crate::GeminiFraming> {
+    let frames = model::GEMINI_FRAMINGS;
+    let i = frames.binary_search_by_key(&model, |&(id, _)| id).ok()?;
+    Some(frames[i].1)
+}
+
 /// A provider model and the single-user-message estimator that covers it.
 #[derive(Clone, Copy, Debug)]
 pub struct RequestModel<'a> {

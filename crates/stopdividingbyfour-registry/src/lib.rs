@@ -34,7 +34,7 @@ pub use boundary::{
 pub use catalog::{Entry, GeneratedFile, Registry, Source, GENERATED_DIR, MANIFEST};
 pub use error::{Error, Result};
 pub use family::{BuiltInEncoding, TokenizerFamily};
-pub use framing::{Framing, TargetFrame, ToolFraming, TrainedFrame};
+pub use framing::{Framing, GeminiFraming, GeminiRole, TargetFrame, ToolFraming, TrainedFrame};
 pub use id::{AudioSpecId, EstimatorId, ImageSpecId, Modality, ModelId, TokenizerId, VideoSpecId};
 #[cfg(feature = "catalog")]
 pub use media::catalog::{
@@ -44,6 +44,19 @@ pub use media::catalog::{
 pub use media::{AudioFormula, ImageFormula, PatchLimits, SmallSide, VideoFormula};
 #[cfg(feature = "catalog")]
 pub use models::{
-    CatalogEntry, CountApi, CountProvider, CountSupport, EstimatorPolicy, LabelSource,
-    ModelCatalog, ResolvedText, Scope,
+    CatalogEntry, CountApi, CountSupport, EstimatorPolicy, LabelSource, ModelCatalog, ResolvedText,
+    Scope,
 };
+
+/// Hosted counting APIs. The v1 snapshot has its own closed set of providers.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(
+    feature = "wire",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "lowercase")
+)]
+pub enum CountProvider {
+    Anthropic,
+    Gemini,
+    OpenAi,
+}

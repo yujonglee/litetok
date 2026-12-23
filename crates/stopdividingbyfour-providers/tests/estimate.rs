@@ -1,11 +1,74 @@
 use rstest::rstest;
 use serde_json::{json, Value};
 use stopdividingbyfour_providers::{
-    estimate_chat_completions, estimate_messages, estimate_responses, Error,
+    estimate_chat_completions, estimate_messages, estimate_responses, Error, GenerateContent,
 };
 use stopdividingbyfour_runtime::{ImageInput, Model};
 
 const CLAUDE: &str = "claude-sonnet-5-5";
+
+#[rstest]
+#[case("gemini-3.5-flash-lite", 1, 3)]
+#[case("gemini-3.6-flash", 1, 3)]
+#[case("gemini-3.7-flash", 1, 3)]
+#[case("gemini-3.8-flash", 1, 3)]
+#[case("gemini-4-carbon", 34, 49)]
+#[case("gemini-4-helium", 34, 49)]
+#[case("gemini-4-hydrogen", 34, 49)]
+#[case("gemini-4-neon", 34, 49)]
+#[case("gemini-helium", 34, 49)]
+fn gemini_counts_parts_and_roles(#[case] model: &str, #[case] first: usize, #[case] chat: usize) {
+    let part = json!({"text": "Hello"});
+    let raw = stopdividingbyfour_runtime::estimate_text(model, "Hello")
+        .unwrap()
+        .count;
+    let contents = json!({"contents": [{"parts": [part, part]}]});
+    let request: GenerateContent = serde_json::from_value(contents).unwrap();
+    let estimate = request.estimate(model).unwrap();
+    assert_eq!(estimate.tokens.text, 2 * raw);
+    assert_eq!(estimate.tokens.overhead, first);
+
+    let wrapped = json!({"generateContentRequest": {
+        "model": format!("models/{model}"),
+        "systemInstruction": {"parts": [part]},
+        "contents": [
+            {"role": "user", "parts": [part]},
+            {"role": "model", "parts": [part]},
+            {"role": "user", "parts": [part]}
+        ]
+    }});
+    let request: GenerateContent = serde_json::from_value(wrapped).unwrap();
+    let estimate = request.estimate(model).unwrap();
+    assert_eq!(estimate.tokens.text, 4 * raw);
+    assert_eq!(estimate.tokens.overhead, chat);
+    assert!(!estimate.calibrated);
+}
+
+#[rstest]
+#[case(json!({"generation_config": null}))]
+#[case(json!({"generationConfig": null}))]
+#[case(json!({"generationConfig": {"responseMimeType": null}}))]
+fn null_gemini_settings_count_like_omitted_settings(#[case] mut body: Value) {
+    body["contents"] = json!([{"parts":[{"text":"Hello"}]}]);
+    let request: GenerateContent =
+        serde_json::from_value(json!({"generateContentRequest":body})).unwrap();
+    assert_eq!(request.estimate("gemini-4-carbon").unwrap().total(), 35);
+}
+
+#[rstest]
+#[case(json!({"contents": []}))]
+#[case(json!({"contents": [{"parts": []}]}))]
+#[case(json!({"contents": [{"parts": [["hello"]]}]}))]
+#[case(json!({"contents": [{"role": "assistant", "parts": [{"text":"hello"}]}]}))]
+#[case(json!({"contents": [{"parts": [{"inlineData": {"data":"AA=="}}]}]}))]
+#[case(json!({"contents": [{"parts": [{"text":"hello"}]}], "tools": [{}]}))]
+#[case(json!({"generateContentRequest": {"model":"models/gemini-3.8-flash","contents":[{"parts":[{"text":"x"}]}]}}))]
+fn gemini_rejects_uncountable_requests(#[case] body: Value) {
+    if let Ok(request) = serde_json::from_value::<GenerateContent>(body) {
+        assert!(request.estimate("gemini-4-carbon").is_err());
+    }
+}
+
 /// The first bytes of a 1x1 PNG, through its dimensions.
 const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ";
 

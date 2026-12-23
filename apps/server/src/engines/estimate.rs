@@ -1,7 +1,4 @@
-use stopdividingbyfour::{
-    Countable, Flattened, Framing, Item, Message, Messages, Model, ModelSpec, Request,
-    TextTokenizer,
-};
+use stopdividingbyfour::{Flattened, Model, ModelSpec, Request, TextTokenizer};
 
 use crate::error::ApiError;
 use stopdividingbyfour_registry::{EstimatorPolicy, Scope};
@@ -34,40 +31,10 @@ impl EstimateCounter {
     pub fn count(&self, input: &impl Request) -> Result<usize, ApiError> {
         match self {
             Self::Tokenizer(tokenizer) => Ok(tokenizer.count_estimate(Flattened(input))),
-            Self::Request(model) if is_loose_texts(input) => {
-                let mut tokens = Ok(0);
-                Flattened(input).texts(&mut |text| {
-                    let Ok(total) = tokens else { return };
-                    if text.is_empty() {
-                        return;
-                    }
-                    let message = Message {
-                        role: "user",
-                        name: None,
-                        content: text,
-                    };
-                    let request = Messages {
-                        messages: &[message],
-                        framing: Framing::NONE,
-                    };
-                    tokens = model
-                        .estimate_request(request)
-                        .map(|estimate| total + estimate.total())
-                        .map_err(|_| ApiError::Internal);
-                });
-                tokens
-            }
             Self::Request(model) => model
                 .estimate_request(input)
                 .map(|estimate| estimate.tokens.text + estimate.tokens.overhead)
                 .map_err(|_| ApiError::Internal),
         }
     }
-}
-
-/// Whether the input is independent texts, each its own request, and not one conversation.
-fn is_loose_texts(input: &impl Request) -> bool {
-    let mut loose = true;
-    input.visit(&mut |item| loose &= matches!(item, Item::Part(_)));
-    loose
 }

@@ -2,7 +2,11 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use axum::body::Bytes;
 use serde::Deserialize;
-use serde_json::{json, value::RawValue};
+use serde_json::value::RawValue;
+use stopdividingbyfour::{
+    providers::{count_messages_body, count_text_body},
+    Message,
+};
 use stopdividingbyfour_registry::{CountApi, CountProvider};
 use strum::{IntoStaticStr, VariantArray};
 use tokio::sync::OwnedSemaphorePermit;
@@ -50,11 +54,6 @@ impl GenerationField {
     }
 }
 
-pub struct Message<'a> {
-    pub role: &'a str,
-    pub content: &'a str,
-}
-
 /// The provider endpoint to use for a model that nothing local can count.
 pub struct ApiCounter<'a> {
     model: &'a str,
@@ -77,6 +76,7 @@ impl<'a> ApiCounter<'a> {
         let upstream = match api.provider {
             CountProvider::OpenAi => app.upstreams.openai.as_ref(),
             CountProvider::Anthropic => app.upstreams.anthropic.as_ref(),
+            CountProvider::Gemini => app.upstreams.gemini.as_ref(),
         }?;
         if has_local_counter(resolved, model) {
             return None;
@@ -110,10 +110,9 @@ impl<'a> ApiCounter<'a> {
         texts: &[String],
         permit: OwnedSemaphorePermit,
     ) -> Result<CountResult, ApiError> {
-        let overhead = self
-            .api
-            .single_message_overhead
-            .ok_or(ApiError::Uncalibrated)?;
+        if self.api.single_message_overhead.is_none() {
+            return Err(ApiError::Uncalibrated);
+        }
         if texts.len() > MAX_TEXTS {
             return Err(ApiError::InvalidRequest(
                 format!("provider counting accepts at most {MAX_TEXTS} texts").into(),
@@ -122,17 +121,23 @@ impl<'a> ApiCounter<'a> {
         let permit = Arc::new(permit);
         let mut total = 0;
         for text in texts.iter().filter(|text| !text.is_empty()) {
-            let message = Message {
-                role: "user",
-                content: text,
-            };
-            let body = self.body(&[message]);
+            let body = count_text_body(self.api.provider, self.model, text);
             let count = self
                 .send(body, AnthropicHeaders::default(), permit.clone())
                 .await?;
-            total += count.saturating_sub(overhead);
+            total += self
+                .api
+                .raw_text_tokens(count)
+                .ok_or(ApiError::Uncalibrated)?;
         }
         Ok(self.result(total))
+    }
+
+    pub fn supports_messages(&self) -> bool {
+        matches!(
+            self.api.provider,
+            CountProvider::OpenAi | CountProvider::Anthropic
+        )
     }
 
     /// Counts one conversation, framing included.
@@ -141,39 +146,13 @@ impl<'a> ApiCounter<'a> {
         messages: &[Message<'_>],
         permit: OwnedSemaphorePermit,
     ) -> Result<CountResult, ApiError> {
-        let body = self.body(messages);
+        let body = count_messages_body(self.api.provider, self.model, messages).ok_or(
+            ApiError::UnsupportedContent("these messages cannot be counted for this model".into()),
+        )?;
         let count = self
             .send(body, AnthropicHeaders::default(), Arc::new(permit))
             .await?;
         Ok(self.result(count))
-    }
-
-    fn body(&self, messages: &[Message<'_>]) -> Vec<u8> {
-        let list = |messages: &[Message<'_>]| -> Vec<_> {
-            messages
-                .iter()
-                .map(|message| json!({"role": message.role, "content": message.content}))
-                .collect()
-        };
-        let body = match self.api.provider {
-            CountProvider::OpenAi => json!({"model": self.model, "input": list(messages)}),
-            CountProvider::Anthropic => {
-                let system = messages
-                    .iter()
-                    .take_while(|message| message.role == "system")
-                    .count();
-                let (system, messages) = messages.split_at(system);
-                let mut body = json!({"model": self.model, "messages": list(messages)});
-                if !system.is_empty() {
-                    body["system"] = system
-                        .iter()
-                        .map(|message| json!({"type": "text", "text": message.content}))
-                        .collect();
-                }
-                body
-            }
-        };
-        body.to_string().into_bytes()
     }
 
     async fn send(
@@ -187,6 +166,11 @@ impl<'a> ApiCounter<'a> {
             input_tokens: usize,
         }
         #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct GeminiCount {
+            total_tokens: usize,
+        }
+        #[derive(Deserialize)]
         struct Rejected {
             error: RejectedInner,
         }
@@ -198,15 +182,24 @@ impl<'a> ApiCounter<'a> {
         let body = Bytes::from(body);
         let reply = match self.api.provider {
             CountProvider::OpenAi => upstream::responses(self.upstream, body, permit).await,
+            CountProvider::Gemini => {
+                upstream::gemini(self.upstream, "v1beta", self.model, body, permit).await
+            }
             CountProvider::Anthropic => {
                 upstream::anthropic(self.upstream, headers, body, permit).await
             }
         }?;
 
         if reply.status.is_success() {
-            return serde_json::from_slice::<Counted>(&reply.body)
-                .map(|counted| counted.input_tokens)
-                .map_err(|_| ApiError::ProviderUnavailable);
+            return match self.api.provider {
+                CountProvider::Gemini => serde_json::from_slice::<GeminiCount>(&reply.body)
+                    .map(|counted| counted.total_tokens),
+                CountProvider::Anthropic | CountProvider::OpenAi => {
+                    serde_json::from_slice::<Counted>(&reply.body)
+                        .map(|counted| counted.input_tokens)
+                }
+            }
+            .map_err(|_| ApiError::ProviderUnavailable);
         }
         // Other statuses are about this server's key or the provider, not the caller's request.
         if matches!(reply.status.as_u16(), 400 | 413 | 422) {

@@ -7,14 +7,20 @@ use crate::{
     ModelResolver, ResolvedText, Scope, Source,
 };
 
-impl From<CountApi> for Provider {
-    fn from(api: CountApi) -> Self {
-        Self {
-            provider: api.provider,
+impl Provider {
+    fn from_catalog(api: CountApi) -> Option<Self> {
+        let provider = match api.provider {
+            crate::CountProvider::Anthropic => CountProvider::Anthropic,
+            crate::CountProvider::OpenAi => CountProvider::OpenAi,
+            // Schema 1 readers reject the entire snapshot on an unknown provider.
+            crate::CountProvider::Gemini => return None,
+        };
+        Some(Self {
+            provider,
             single_message_overhead: api.single_message_overhead.map(|value| {
                 u16::try_from(value).expect("catalog validated the provider overhead")
             }),
-        }
+        })
     }
 }
 
@@ -158,7 +164,7 @@ impl Snapshot {
                 tokenizer: resolved.tokenizer.id().to_string(),
                 exact: exact(&resolved),
                 framing: resolved.framing.map(TargetFrame),
-                provider: resolved.api.map(Provider::from),
+                provider: resolved.api.and_then(Provider::from_catalog),
             });
         };
         for (id, _) in catalog.models() {
