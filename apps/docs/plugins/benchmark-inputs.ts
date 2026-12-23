@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parse } from 'smol-toml';
 
@@ -9,9 +10,10 @@ export function readModel(tokenizer: string) {
   const { weights } = parse(read(`${directory}/model.toml`));
   if (!weights || typeof weights !== 'object' || Array.isArray(weights)) throw new Error('Missing model weights');
   const weightCount = Object.keys(weights).length;
+  const weightsSha256 = hash('sha256', JSON.stringify(weights));
   const report: { corpus: string; fit: { weights: number } } = JSON.parse(read(`${directory}/report.json`));
   if (report.fit.weights !== weightCount) throw new Error(`Weight count mismatch for ${tokenizer}`);
-  return { report, inputs: { weightCount, corpusSha256: report.corpus } };
+  return { report, inputs: { weightCount, weightsSha256, corpusSha256: report.corpus } };
 }
 
 interface Package {

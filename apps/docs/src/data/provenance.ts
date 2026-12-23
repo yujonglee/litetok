@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
+const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
 export const Provenance = z.object({
   commit: z.string().regex(/^[a-f0-9]{40}$/),
   dirty: z.boolean(),
   weightCount: z.number().int().positive(),
-  corpusSha256: z.string().regex(/^[a-f0-9]{64}$/),
+  weightsSha256: sha256,
+  corpusSha256: sha256,
 });
 export const Versions = z.record(z.string(), z.object({ version: z.string(), source: z.string().optional() }));
 
@@ -17,6 +19,7 @@ interface Snapshot {
 
 interface Inputs {
   weightCount: number;
+  weightsSha256: string;
   corpusSha256: string;
   versions?: z.infer<typeof Versions>;
 }
@@ -26,6 +29,7 @@ export function snapshotStatus(snapshot: Snapshot, current: Inputs) {
   const stale =
     !provenance ||
     provenance.weightCount !== current.weightCount ||
+    provenance.weightsSha256 !== current.weightsSha256 ||
     provenance.corpusSha256 !== current.corpusSha256 ||
     (current.versions !== undefined && snapshot.heldOut?.corpusSha256 !== current.corpusSha256) ||
     Object.entries(current.versions ?? {}).some(([name, expected]) => {

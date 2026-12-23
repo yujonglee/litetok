@@ -172,6 +172,6 @@ The script builds the stable and nightly release binaries, reads the registry-pi
 
 The held-out run reads the training corpus in `crates/stopdividingbyfour-train/data/corpus/` or the local directory in `STOPDIVIDINGBYFOUR_CORPUS`. Only aggregate measurements are published.
 
-Both captures record the Git commit, local changes flag, weight count and training corpus digest. The microbenchmarks use the `o200k_base` model for provenance and run on fixed fixtures. Check the recorded commit for scanner changes that preserve those inputs.
+Both captures record the Git commit, local changes flag, weight count and SHA-256 digests of the fitted weights and training corpus. The microbenchmarks use the `o200k_base` model for provenance and run on fixed fixtures. Check the recorded commit for scanner changes that preserve those inputs.
 
 The resulting `apps/docs/data/bench.json` holds individual rounds, engine versions, host details and workload settings. The scheduled-load comparison uses a single simulated worker. `npm --prefix apps/docs run build` renders the snapshot alongside the shipped accuracy reports and model sizes.
