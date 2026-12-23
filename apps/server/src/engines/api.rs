@@ -193,20 +193,22 @@ impl<'a> ApiCounter<'a> {
             }
         }?;
 
-        if reply.status.is_success() {
+        let status = reply.status;
+        let body = reply.buffered().await?;
+        if status.is_success() {
             return match self.api.provider {
-                CountProvider::Gemini => serde_json::from_slice::<GeminiCount>(&reply.body)
-                    .map(|counted| counted.total_tokens),
+                CountProvider::Gemini => {
+                    serde_json::from_slice::<GeminiCount>(&body).map(|counted| counted.total_tokens)
+                }
                 CountProvider::Anthropic | CountProvider::OpenAi | CountProvider::Mistral => {
-                    serde_json::from_slice::<Counted>(&reply.body)
-                        .map(|counted| counted.input_tokens)
+                    serde_json::from_slice::<Counted>(&body).map(|counted| counted.input_tokens)
                 }
             }
             .map_err(|_| ApiError::ProviderUnavailable);
         }
         // Other statuses are about this server's key or the provider, not the caller's request.
-        if matches!(reply.status.as_u16(), 400 | 413 | 422) {
-            if let Ok(rejected) = serde_json::from_slice::<Rejected>(&reply.body) {
+        if matches!(status.as_u16(), 400 | 413 | 422) {
+            if let Ok(rejected) = serde_json::from_slice::<Rejected>(&body) {
                 return Err(ApiError::InvalidRequest(
                     format!(
                         "the provider rejected the request: {}",
@@ -216,7 +218,7 @@ impl<'a> ApiCounter<'a> {
                 ));
             }
         }
-        eprintln!("Counting {} returned {}", self.model, reply.status);
+        eprintln!("Counting {} returned {}", self.model, status);
         Err(ApiError::ProviderUnavailable)
     }
 
