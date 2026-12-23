@@ -1,4 +1,6 @@
 ---
+import { docsPages } from '../../lib/docs-pages';
+
 export type NavGroup = {
   title: string;
   links: { label: string; href: string; children?: { label: string; href: string }[] }[];
@@ -8,15 +10,7 @@ interface Props {
   nav: NavGroup[];
 }
 
-const pages: NavGroup = {
-  title: 'Documentation',
-  links: [
-    { label: 'Getting started', href: '/docs/' },
-    { label: 'Model registry', href: '/docs/registry/' },
-    { label: 'Python', href: '/docs/python/' },
-    { label: 'JavaScript and TypeScript', href: '/docs/typescript/' },
-  ],
-};
+const pages: NavGroup = { title: 'Documentation', links: docsPages };
 const path = Astro.url.pathname.replace(/\/?$/, '/');
 const nav = [pages, ...Astro.props.nav];
 ---

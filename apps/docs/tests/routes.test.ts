@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { site } from '../project.mjs';
+import { docsPages } from '../src/lib/docs-pages.ts';
 
 const docsDir = fileURLToPath(new URL('..', import.meta.url));
 const preview = (process.env.PREVIEW_ORIGIN || 'http://127.0.0.1:4321').replace(/\/$/, '');
@@ -20,6 +21,25 @@ function sharedDraft(html: string) {
   const json = html.match(/<script type="application\/json" id="shared-draft">(.*?)<\/script>/s)?.[1];
   return JSON.parse(json!);
 }
+
+/** GETs a page or file, whose status and cache headers must match. */
+async function get(path: string, expected: { status?: number; browser?: string; edge?: string } = {}) {
+  const response = await fetch(new URL(path, preview));
+  expect
+    .soft(
+      {
+        status: response.status,
+        browser: response.headers.get('cache-control'),
+        edge: response.headers.get('cloudflare-cdn-cache-control'),
+      },
+      path,
+    )
+    .toMatchObject({ status: 200, ...expected });
+  return response;
+}
+
+const page = { browser: 'no-store', edge: 'public, max-age=300' };
+const uncached = { browser: 'no-store', edge: 'no-store' };
 
 async function fetchWithRetry(url: string, attempts = 30, delayMs = 250): Promise<Response> {
   let lastError: unknown;
@@ -93,51 +113,68 @@ describe('docs Worker routes', () => {
     expect((await fetch(`${preview}/docs/ruby.md`)).status).toBe(404);
   });
 
-  it('redirects old API reference URLs to their docs equivalents', async () => {
-    const pages = ['', '/python', '/typescript'];
-    const files = ['/python.md', '/typescript.mdx', '/ts.md', '/examples/js-node.json'];
-    for (const path of [...pages, ...pages.map((page) => page + '/'), ...files]) {
-      const res = await fetch(`${preview}/api${path}`, { redirect: 'manual' });
-      expect(res.status, path).toBe(301);
-      const destination = new URL(res.headers.get('location')!, preview);
-      expect(destination.pathname).toBe(`/docs${path}${pages.includes(path) ? '/' : ''}`);
-    }
+  it.each([
+    ['/api', '/docs/'],
+    ['/api/', '/docs/'],
+    ['/api/python', '/docs/python/'],
+    ['/api/python/', '/docs/python/'],
+    ['/api/typescript', '/docs/typescript/'],
+    ['/api/typescript/', '/docs/typescript/'],
+    ['/api/python.md', '/docs/python.md'],
+    ['/api/typescript.mdx', '/docs/typescript.mdx'],
+    ['/api/ts.md', '/docs/ts.md'],
+    ['/api/examples/js-node.json', '/docs/examples/js-node.json'],
+  ])('redirects %s to %s', async (from, to) => {
+    const res = await fetch(`${preview}${from}`, { redirect: 'manual' });
+    expect(res.status).toBe(301);
+    expect(new URL(res.headers.get('location')!, preview).pathname).toBe(to);
   });
 
-  it('serves the docs home, model registry and both SDK references with shared navigation', async () => {
-    const page = async (path: string) => {
-      const res = await fetch(`${preview}${path}`);
-      expect(res.status).toBe(200);
-      expect(res.headers.get('cache-control')).toBe('no-store');
-      expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
-      const html = await res.text();
-      const canonical = path.replace(/\/?$/, '/');
-      expect(html).toContain(`rel="canonical" href="${site}${canonical}"`);
-      expect(html).toContain(`href="${canonical}" aria-current="page"`);
-      for (const href of ['/docs/', '/docs/registry/', '/docs/python/', '/docs/typescript/']) {
-        expect(html).toContain(`href="${href}"`);
-      }
-      return html;
-    };
-    const home = await page('/docs');
-    expect(home).toContain('pip install stopdividingbyfour');
-    expect(home).toContain('npm install stopdividingbyfour');
-    const registry = await page('/docs/registry/');
-    expect(registry).toContain('https://registry.stopdividingbyfour.com/v1/latest.json');
-    expect(registry).toContain('STOPDIVIDINGBYFOUR_OFFLINE');
-    const python = await page('/docs/python/');
-    expect(python).toContain('name="twitter:card" content="summary_large_image"');
-    expect(python).toContain('aria-controls="header-sections" aria-expanded="true"');
-    expect(python).toContain('href="#TextTokenizer.count_estimate"');
-    expect(python).not.toMatch(/href="\/docs\/typescript\/?#/);
-    const typescript = await page('/docs/typescript');
-    expect(typescript).toContain('aria-controls="header-sections" aria-expanded="true"');
-    expect(typescript).toContain('href="#TextTokenizer.countEstimate"');
-    expect(typescript).not.toMatch(/href="\/docs\/python\/?#/);
-    expect(typescript).toContain('twoslash-popup-container');
+  it.each(docsPages)('serves $href with its cache policy, canonical URL and navigation', async ({ href }) => {
+    const html = await (await get(href, page)).text();
+    expect(html).toContain(`rel="canonical" href="${site}${href}"`);
+    expect(html).toContain(`href="${href}" aria-current="page"`);
+    for (const other of docsPages) expect(html).toContain(`href="${other.href}"`);
+    // Without a trailing slash, the page is the same.
+    expect(await (await get(href.slice(0, -1), page)).text()).toBe(html);
+  });
 
-    const unknown = await fetch(`${preview}/docs/ruby`);
-    expect(unknown.status).toBe(404);
+  it.each<[path: string, content: { has: string[]; lacks?: RegExp }]>([
+    ['/docs/', { has: ['pip install stopdividingbyfour', 'npm install stopdividingbyfour'] }],
+    [
+      '/docs/registry/',
+      { has: ['https://registry.stopdividingbyfour.com/v1/latest.json', 'STOPDIVIDINGBYFOUR_OFFLINE'] },
+    ],
+    [
+      '/docs/python/',
+      {
+        has: [
+          'name="twitter:card" content="summary_large_image"',
+          'aria-controls="header-sections" aria-expanded="true"',
+          'href="#TextTokenizer.count_estimate"',
+        ],
+        lacks: /href="\/docs\/typescript\/?#/,
+      },
+    ],
+    [
+      '/docs/typescript/',
+      {
+        has: [
+          'aria-controls="header-sections" aria-expanded="true"',
+          'href="#TextTokenizer.countEstimate"',
+          'twoslash-popup-container',
+        ],
+        lacks: /href="\/docs\/python\/?#/,
+      },
+    ],
+  ])('%s has its own content', async (path, { has, lacks }) => {
+    const html = await (await get(path)).text();
+    for (const text of has) expect(html).toContain(text);
+    if (lacks) expect(html).not.toMatch(lacks);
+  });
+
+  it('does not cache unknown docs pages', async () => {
+    const unknown = await get('/docs/ruby', { status: 404 });
     expect(unknown.headers.get('cloudflare-cdn-cache-control') ?? '').not.toContain('max-age=300');
   });
 
@@ -242,10 +279,7 @@ describe('docs Worker routes', () => {
   it.each(['/s/nonexistent', '/?state=', '/?state=bad', '/?state=bad&state=other', `/?state=${crypto.randomUUID()}`])(
     'returns 404 with no-store headers for %s',
     async (path) => {
-      const res = await fetch(`${preview}${path}`);
-      expect(res.status).toBe(404);
-      expect(res.headers.get('cache-control')).toBe('no-store');
-      expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('no-store');
+      await get(path, { status: 404, ...uncached });
     },
   );
 

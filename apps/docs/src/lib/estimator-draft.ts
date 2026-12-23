@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import samples from './corpus-samples.ts?samples';
+import { draftHistoryState, draftSearch, holdsDraft, readDraft, type SavedDraft } from './draft-url.ts';
 import { DEFAULT_MODEL, resolveModel } from './model-catalog.ts';
 import catalog from './model-catalog.ts?estimators';
 import { MAX_TEXT_BYTES, TEXT_TOO_LONG } from './shares.ts';
@@ -13,11 +13,7 @@ export function findSample(text: string) {
   return samples.find((sample) => sample.text === text);
 }
 
-export interface EstimatorDraft {
-  readonly text: string;
-  readonly model: string;
-  readonly exactTokens?: number | null;
-  readonly exceedsUrlLimit?: boolean;
+export interface EstimatorDraft extends SavedDraft {
   readonly touched: boolean;
   readonly shareDialogOpen: boolean;
 }
@@ -29,38 +25,21 @@ const INITIAL_DRAFT: EstimatorDraft = {
   shareDialogOpen: false,
 };
 
-const draftInput = z.object({
-  text: z.string(),
-  model: z.string(),
-});
-const sharedDraft = draftInput.extend({ exactTokens: z.int().nonnegative().nullable() });
-
-function readDraft(): EstimatorDraft {
-  const params = new URLSearchParams(window.location.search);
-  if (params.has('state')) {
-    const json = document.getElementById('shared-draft')?.textContent;
-    if (!json) return INITIAL_DRAFT;
-    try {
-      return { ...INITIAL_DRAFT, ...sharedDraft.parse(JSON.parse(json)), touched: true };
-    } catch {
-      return INITIAL_DRAFT;
-    }
-  }
-
-  const models = params.getAll('model');
-  const texts = params.getAll('text');
-  if (!models.length && !texts.length) {
-    const local = draftInput.safeParse(window.history.state?.estimatorDraft);
-    if (!local.success || !resolveModel(catalog, local.data.model)) return INITIAL_DRAFT;
-    return { ...INITIAL_DRAFT, ...local.data, touched: true, exceedsUrlLimit: true };
-  }
-  const model = models[0] ?? DEFAULT_MODEL;
-  if (models.length > 1 || texts.length > 1 || !resolveModel(catalog, model)) return INITIAL_DRAFT;
-  return { ...INITIAL_DRAFT, model, text: texts[0] ?? DEFAULT_SAMPLE_TEXT, touched: true };
+function openedDraft(): EstimatorDraft {
+  const saved = readDraft(
+    {
+      search: window.location.search,
+      shared: document.getElementById('shared-draft')?.textContent,
+      historyState: window.history.state,
+    },
+    INITIAL_DRAFT,
+    (model) => resolveModel(catalog, model) !== undefined,
+  );
+  return saved ? { ...INITIAL_DRAFT, ...saved, touched: true } : INITIAL_DRAFT;
 }
 
 // Both prerendered islands hydrate with INITIAL_DRAFT, then read this same client snapshot.
-let draft = typeof window === 'undefined' ? INITIAL_DRAFT : readDraft();
+let draft = typeof window === 'undefined' ? INITIAL_DRAFT : openedDraft();
 const listeners = new Set<() => void>();
 
 function notify() {
@@ -76,13 +55,7 @@ function replaceSearch(search: string, retryDelay = 1000) {
   const url = new URL(window.location.href);
   url.search = search;
   // Keep oversized drafts on the same history entry as their section, outside the request URL.
-  let state = window.history.state;
-  if (draft.exceedsUrlLimit) {
-    state = { ...state, estimatorDraft: { text: draft.text, model: draft.model } };
-  } else if (state?.estimatorDraft) {
-    state = { ...state };
-    delete state.estimatorDraft;
-  }
+  const state = draftHistoryState(window.history.state, draft);
   try {
     window.history.replaceState(state, '', url);
   } catch (error) {
@@ -91,9 +64,7 @@ function replaceSearch(search: string, retryDelay = 1000) {
   }
   currentSearch = window.location.search;
   // A throttled write may silently leave the old draft under the same URL.
-  const stored = window.history.state?.estimatorDraft;
-  const expected = state?.estimatorDraft;
-  const saved = currentSearch === search && stored?.text === expected?.text && stored?.model === expected?.model;
+  const saved = currentSearch === search && holdsDraft(window.history.state, draft);
   if (!saved && retryDelay <= 16000) {
     pendingReplace = setTimeout(() => replaceSearch(search, retryDelay * 2), retryDelay);
   }
@@ -103,7 +74,7 @@ function restoreDraft() {
   if (window.location.search === currentSearch && !window.history.state?.estimatorDraft) return;
   clearTimeout(pendingReplace);
   currentSearch = window.location.search;
-  draft = readDraft();
+  draft = openedDraft();
   notify();
 }
 
@@ -127,18 +98,10 @@ export function getServerEstimatorDraft(): EstimatorDraft {
 function editDraft(text: string, model: string) {
   draft = { ...draft, text, model, touched: true, exactTokens: undefined };
   if (typeof window !== 'undefined') {
-    const url = new URL(window.location.href);
-    url.searchParams.delete('state');
-    url.searchParams.set('model', model);
-    url.searchParams.set('text', text);
-    // Cloudflare rejects request URLs over 16 KiB. Keep large edits local until Share is used.
-    const exceedsUrlLimit = url.href.length - url.hash.length > 16 * 1024;
-    if (exceedsUrlLimit) {
-      url.searchParams.delete('model');
-      url.searchParams.delete('text');
-    }
+    // Keep edits too large for a request URL local until Share is used.
+    const { search, exceedsUrlLimit } = draftSearch(window.location.href, draft);
     draft = { ...draft, exceedsUrlLimit };
-    replaceSearch(url.search);
+    replaceSearch(search);
   }
   notify();
 }

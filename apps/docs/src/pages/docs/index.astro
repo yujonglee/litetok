@@ -25,14 +25,7 @@ const nav = [{
 
   <h2 id="text">Estimate text</h2>
   <p>Install the package and pass a model ID and the text you want to count.</p>
-  <Snippet lang="python" install="python -m pip install stopdividingbyfour" code={`from stopdividingbyfour import estimate_text
-
-result = estimate_text("gpt-4o", "Hello, world!")
-print(result.count, result.estimator, result.fallback)`} />
-  <Snippet lang="ts" install="npm install stopdividingbyfour" code={`import { estimateText } from 'stopdividingbyfour';
-
-const result = estimateText('gpt-4o', 'Hello, world!');
-console.log(result.count, result.estimator, result.fallback);`} />
+  <Snippet name="estimate-text" install />
   <p class="mt-4">
     <code>count</code> is the estimated token count and <code>estimator</code> names the weights used.
     If the model ID is unknown or lacks text weights, <code>fallback</code> tells you why the SDK

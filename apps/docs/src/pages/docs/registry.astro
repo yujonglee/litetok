@@ -31,21 +31,7 @@ const snapshot = 'https://registry.stopdividingbyfour.com/v1/latest.json';
     request. If the download or validation fails, the estimator uses bundled data and records the
     error. Check the revision to see which snapshot loaded.
   </p>
-  <Snippet lang="python" code={`from stopdividingbyfour import Estimator
-
-estimator = Estimator.fetch()
-if estimator.registry_error:
-    print("Using bundled data:", estimator.registry_error)
-print(estimator.registry_version)
-print(estimator.count_estimate("gpt-4o", "Hello, world!"))`} />
-  <Snippet lang="ts" code={`import { Estimator } from 'stopdividingbyfour';
-
-const estimator = await Estimator.fetch();
-if (estimator.registryError) {
-  console.warn('Using bundled data:', estimator.registryError);
-}
-console.log(estimator.registryVersion);
-console.log(estimator.countEstimate('gpt-4o', 'Hello, world!'));`} />
+  <Snippet name="fetch-registry" />
   <p class="mt-4">
     The revision is <code>None</code> in <a href="/docs/python/#Estimator.fetch">Python</a> or
     <code>null</code> in <a href="/docs/typescript/#Estimator.fetch">TypeScript</a> when the estimator
@@ -60,28 +46,7 @@ console.log(estimator.countEstimate('gpt-4o', 'Hello, world!'));`} />
     exception in <a href="/docs/python/#Registry.fetch">Python</a> or rejects the promise in
     <a href="/docs/typescript/#Registry.fetch">TypeScript</a> if it cannot load a valid snapshot.
   </p>
-  <Snippet lang="python" code={`from pathlib import Path
-from stopdividingbyfour import Estimator, Registry
-
-# Save once during the build.
-path = Path("registry.json")
-path.write_text(Registry.fetch().json, encoding="utf-8")
-
-# Load at startup, even offline.
-registry = Registry.from_json(path.read_text(encoding="utf-8"))
-estimator = Estimator(registry=registry)
-print(registry.version)`} />
-  <Snippet lang="ts" code={`import { readFile, writeFile } from 'node:fs/promises';
-import { Estimator, Registry } from 'stopdividingbyfour';
-
-// Save once during the build.
-const snapshot = await Registry.fetch();
-await writeFile('registry.json', snapshot.json);
-
-// Load at startup, even offline.
-const registry = Registry.fromJson(await readFile('registry.json', 'utf8'));
-const estimator = new Estimator({ registry });
-console.log(registry.version);`} />
+  <Snippet name="pin-registry" />
   <p class="mt-4">
     <a href="/docs/python/#Registry.from_json">Registry.from_json</a> and
     <a href="/docs/typescript/#Registry.fromJson">Registry.fromJson</a> validate the entire JSON

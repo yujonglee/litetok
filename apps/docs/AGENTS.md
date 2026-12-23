@@ -6,6 +6,9 @@
 - Keep stopdividingbyfour-specific kernel modules, mocked provider endpoints (`src/lib/kernel.ts`, `src/lib/fetch.ts`), benchmark data (`data/`), and site layout (`src/layouts/Notebook.astro`) here.
 - Build plugins live in `plugins/{astro,vite,markdown}/` by the API they implement, in typed TypeScript that Node runs directly. `astro.config.mjs` registers them.
 - `/docs` and `/docs/registry` are the getting started and registry guides. `/docs/python` and `/docs/typescript` are prerendered from the JSON that `packages/doc-python` and `packages/doc-typescript` generate. Fix reference wording in the binding sources.
+- List every docs page in `src/lib/docs-pages.ts`. The navigation, link check and route tests read it.
+- Guide snippets live in `src/guides/<name>.{py,ts}`, one file per language. `tests/guides.test.ts` runs them against the built SDKs and a local registry, so add the expected output there.
+- Keep draft URL and history rules in `src/lib/draft-url.ts`, which has no browser globals. `estimator-draft.ts` only connects them to `window`.
 - Prerendered docs pages take cache headers from `public/_headers` (one block per page). Worker routes use `routeRules` in `astro.config.mjs`.
 - Examples live in `src/examples/<name>.ts` and show on `/docs/typescript` at the first symbol that uses them. The JavaScript is derived from the TypeScript.
 - Set `rustDocsLive` in `project.mjs` once the crates are on docs.rs.

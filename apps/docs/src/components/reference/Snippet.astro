@@ -3,18 +3,30 @@ import { highlight } from '@stopdividingbyfour/notebook-markdown/highlight';
 import { CodeBlock } from '@stopdividingbyfour/notebook-react/code-block';
 
 interface Props {
-  lang: 'ts' | 'python';
-  code: string;
-  install?: string;
+  /** A file name in `src/guides`, which has the same example for each language. */
+  name: string;
+  install?: boolean;
 }
 
-const { lang, code, install } = Astro.props;
-const html = await highlight(code, lang);
+const { name, install = false } = Astro.props;
+const { packageName } = __NOTEBOOK_PROJECT__;
+const sources = import.meta.glob<string>('../../guides/*.{py,ts}', { query: '?raw', import: 'default', eager: true });
+const languages = [
+  { label: 'Python', lang: 'python', extension: 'py', command: `python -m pip install ${packageName}` },
+  { label: 'TypeScript', lang: 'ts', extension: 'ts', command: `npm install ${packageName}` },
+] as const;
+const snippets = await Promise.all(
+  languages.map(async ({ label, lang, extension, command }) => {
+    const code = sources[`../../guides/${name}.${extension}`];
+    if (!code) throw new Error(`There is no ${label} guide ${name}`);
+    return { label, command, html: await highlight(code.trimEnd(), lang) };
+  }),
+);
 ---
-<figure class="mt-4 overflow-hidden rounded-lg border border-border bg-background">
-  <figcaption class="border-b border-border px-4 py-2 text-sm font-medium">
-    {lang === 'python' ? 'Python' : 'TypeScript'}
-  </figcaption>
-  {install && <pre class="overflow-x-auto border-b border-border px-4 py-3 text-sm"><code>{install}</code></pre>}
-  <CodeBlock html={html} className="px-4 py-3" />
-</figure>
+{snippets.map(({ label, command, html }) => (
+  <figure class="mt-4 overflow-hidden rounded-lg border border-border bg-background">
+    <figcaption class="border-b border-border px-4 py-2 text-sm font-medium">{label}</figcaption>
+    {install && <pre class="overflow-x-auto border-b border-border px-4 py-3 text-sm"><code>{command}</code></pre>}
+    <CodeBlock html={html} className="px-4 py-3" />
+  </figure>
+))}
