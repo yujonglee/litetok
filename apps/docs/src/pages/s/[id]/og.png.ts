@@ -1,6 +1,7 @@
 import type { ExactCountResult } from '@stopdividingbyfour/tokenizer-contract';
 import type { APIRoute } from 'astro';
 import { exactCounter } from '../../../lib/exact-count';
+import { hostedProvider, isHostedTokenizer } from '../../../lib/model-estimates';
 import { noStore } from '../../../lib/share-request';
 import type { Share } from '../../../lib/shares';
 import { shares } from '../../../lib/share-store';
@@ -11,7 +12,7 @@ const LIMITS = { startupWaitMs: 10_000, timeoutMs: 10_000 };
 async function savedOrNewCount(share: Share): Promise<ExactCountResult | null> {
   if (share.exactTokens !== null) return { status: 'counted', tokens: share.exactTokens };
   // Older shares predate the xAI disclosure. A reader cannot authorize sending the author's text.
-  if (share.model.startsWith('grok-')) return null;
+  if (hostedProvider(share.model) || isHostedTokenizer(share.tokenizer)) return null;
   const result = await exactCounter.count(share, LIMITS);
   if (result.status === 'counted') {
     // The count is still good for this image when it cannot be saved.

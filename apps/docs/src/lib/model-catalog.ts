@@ -14,11 +14,19 @@ export interface EstimatorCatalog extends ModelMap {
   estimators: Record<string, Estimator>;
   withoutEncoder: string[];
   withoutEncoderPrefixes: string[];
+  withoutExactSource: string[];
 }
 
 export interface ModelGroup {
   label: string;
   models: string[];
+}
+
+/** Only an explicitly registered hosted model can forward text to a provider. */
+export function hostedProvider(catalog: EstimatorCatalog, model: string): 'grok' | undefined {
+  if (!model.startsWith('grok-') || !Object.hasOwn(catalog.models, model)) return;
+  const tokenizer = catalog.models[model]!;
+  if (catalog.estimators[tokenizer]?.kind === 'hosted-text') return 'grok';
 }
 
 /** Mirrors the runtime resolver: exact model ID first, then the longest matching prefix. */

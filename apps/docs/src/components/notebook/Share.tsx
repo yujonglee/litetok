@@ -33,6 +33,7 @@ import {
   validateShareText,
 } from '../../lib/estimator-draft';
 import { countNotice, type CountNotice } from '../../lib/count-notice';
+import { hostedProvider } from '../../lib/model-estimates';
 import { shareQueries } from '../../lib/share-queries';
 
 const queryClient = new QueryClient();
@@ -130,7 +131,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const queries = useMemo(() => shareQueries(worker), [worker]);
   const validationError = validateShareText(text);
   const previewing = open && !validationError;
-  const grok = model.startsWith('grok-');
+  const grok = hostedProvider(model) === 'grok';
   const [countRequested, setCountRequested] = useState<typeof draft>();
   const create = useMutation(queries.create());
   const isCurrent = create.variables?.text === text && create.variables.model === model;

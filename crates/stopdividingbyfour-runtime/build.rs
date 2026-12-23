@@ -18,10 +18,9 @@ use serde::Deserialize;
 use stopdividingbyfour_core::FEATURE_NAMES;
 use stopdividingbyfour_registry::{
     AudioCatalog, AudioFormula, BuiltInEncoding, EstimatorAssignment, Framing, ImageCatalog,
-    ImageFormula, LabelSource, ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, Source,
+    ImageFormula, ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, Source,
     VideoCatalog, VideoFormula,
 };
-use toml::{Table, Value};
 
 /// `STOPDIVIDINGBYFOUR_*` overrides for the build.
 #[derive(Deserialize)]
@@ -347,16 +346,6 @@ fn generate(target: &Path, options: &Options) {
             prefix != name && name.starts_with(prefix) && runnable.contains(id.as_str())
         })
     };
-    if options.estimate {
-        write_estimator_catalog(
-            target,
-            &catalog,
-            &runnable,
-            covered,
-            &excluded,
-            &excluded_prefixes,
-        );
-    }
     // Best-effort estimation also needs to distinguish a missing estimator from
     // an unknown model. Keep those rules separate from the strict lookup tables.
     let mut write_rules = |name: &str, rules: Vec<(&str, &str)>| {
@@ -697,63 +686,6 @@ fn format_audio_formula(formula: AudioFormula) -> String {
             "crate::AudioFormula::Chunked {{ chunk_ms: core::num::NonZeroU64::new({chunk_ms}).unwrap(), tokens_per_chunk: {tokens_per_chunk}, overhead: {overhead} }}"
         ),
     }
-}
-
-// The WASM build ships this projection to the docs picker. Keep exact exclusions
-// so a broader SDK prefix cannot accidentally enable an unassigned model.
-fn write_estimator_catalog(
-    target: &Path,
-    catalog: &ModelCatalog,
-    runnable: &BTreeSet<&str>,
-    covered: impl Fn(&str) -> bool,
-    excluded: &[&str],
-    excluded_prefixes: &[&str],
-) {
-    let mut estimators = Table::new();
-    for entry in catalog.entries() {
-        let id = entry.id().as_str();
-        let Some(policy) = entry.estimator.as_ref().filter(|_| runnable.contains(id)) else {
-            continue;
-        };
-        let mut spec = Table::new();
-        spec.insert("id".into(), Value::String(policy.id.clone()));
-        let kind = match policy.scope {
-            stopdividingbyfour_registry::Scope::RawText => match entry.label_source {
-                Some(LabelSource::RawTextCounts { .. }) => "hosted-text",
-                _ => "text",
-            },
-            stopdividingbyfour_registry::Scope::SingleUserRequest => {
-                spec.insert("model".into(), Value::String(policy.train_on.clone()));
-                "single-user"
-            }
-        };
-        spec.insert("kind".into(), Value::String(kind.into()));
-        estimators.insert(id.into(), Value::Table(spec));
-    }
-    let mut data = Table::new();
-    for (key, entries) in [
-        ("models", catalog.models().collect::<Vec<_>>()),
-        ("prefixes", catalog.prefixes().collect::<Vec<_>>()),
-    ] {
-        let mut mappings = Table::new();
-        for (name, id) in entries {
-            if estimators.contains_key(id.as_str()) || covered(name) {
-                mappings.insert(name.into(), Value::String(id.to_string()));
-            }
-        }
-        data.insert(key.into(), Value::Table(mappings));
-    }
-    data.insert("withoutEncoder".into(), Value::try_from(excluded).unwrap());
-    data.insert(
-        "withoutEncoderPrefixes".into(),
-        Value::try_from(excluded_prefixes).unwrap(),
-    );
-    data.insert("estimators".into(), Value::Table(estimators));
-    fs::write(
-        target.with_file_name("estimator-catalog.toml"),
-        toml::to_string(&data).unwrap(),
-    )
-    .unwrap();
 }
 
 fn main() {
