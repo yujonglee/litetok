@@ -90,7 +90,11 @@ function replaceSearch(search: string, retryDelay = 1000) {
     if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
   }
   currentSearch = window.location.search;
-  if (currentSearch !== search && retryDelay <= 16000) {
+  // A throttled write may silently leave the old draft under the same URL.
+  const stored = window.history.state?.estimatorDraft;
+  const expected = state?.estimatorDraft;
+  const saved = currentSearch === search && stored?.text === expected?.text && stored?.model === expected?.model;
+  if (!saved && retryDelay <= 16000) {
     pendingReplace = setTimeout(() => replaceSearch(search, retryDelay * 2), retryDelay);
   }
 }

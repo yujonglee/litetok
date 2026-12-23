@@ -128,7 +128,13 @@ test('editing a share replaces its ID with a reloadable draft and keeps section 
   const clearedLink = browser.location;
   navigate(link);
   const longText = 'あ'.repeat(3000);
+  setEstimatorText(longText.slice(1));
+  // Simulate a browser dropping a history write while the URL stays identical.
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(browser.history, 'replaceState', () => {}, { times: 1 });
   setEstimatorText(longText);
+  t.mock.timers.tick(1000);
+  assert.deepEqual(browser.history.state, { existing: true, estimatorDraft: { text: longText, model: 'gpt-5' } });
   setEstimatorModel('gpt-4o');
   assert.equal(browser.location.search, '?ref=test');
   assert.equal(getEstimatorDraft().exceedsUrlLimit, true);
