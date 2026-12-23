@@ -1,0 +1,19 @@
+evidence = "documented"
+note = "Mistral lists these IDs as aliases of Codestral 25.08. Its Responses API counts requests without a public tokenizer pin."
+
+# GET /v1/models and POST /v1/responses/input_tokens verified on 23 December 2026.
+[[source]]
+kind = "provider"
+reference = "https://docs.mistral.ai/resources/release-notes/2025-07-30-codestral-2508-release"
+models = ["codestral-2508", "codestral-latest", "mistral-code-latest", "mistral-code-fim-latest"]
+
+[[count_api]]
+provider = "mistral"
+reference = "https://docs.mistral.ai/inference/conversations/responses#count-input-tokens"
+models = ["codestral-2508", "codestral-latest", "mistral-code-latest", "mistral-code-fim-latest"]
+
+[count_api.single_message_overhead]
+"codestral-2508" = 3
+"codestral-latest" = 3
+"mistral-code-fim-latest" = 3
+"mistral-code-latest" = 3

@@ -75,6 +75,7 @@ impl<'a> ApiCounter<'a> {
         let api = resolved.api?;
         let upstream = match api.provider {
             CountProvider::OpenAi => app.upstreams.openai.as_ref(),
+            CountProvider::Mistral => app.upstreams.mistral.as_ref(),
             CountProvider::Anthropic => app.upstreams.anthropic.as_ref(),
             CountProvider::Gemini => app.upstreams.gemini.as_ref(),
         }?;
@@ -136,7 +137,7 @@ impl<'a> ApiCounter<'a> {
     pub fn supports_messages(&self) -> bool {
         matches!(
             self.api.provider,
-            CountProvider::OpenAi | CountProvider::Anthropic
+            CountProvider::OpenAi | CountProvider::Anthropic | CountProvider::Mistral
         )
     }
 
@@ -181,7 +182,9 @@ impl<'a> ApiCounter<'a> {
 
         let body = Bytes::from(body);
         let reply = match self.api.provider {
-            CountProvider::OpenAi => upstream::responses(self.upstream, body, permit).await,
+            CountProvider::OpenAi | CountProvider::Mistral => {
+                upstream::responses(self.upstream, body, permit).await
+            }
             CountProvider::Gemini => {
                 upstream::gemini(self.upstream, "v1beta", self.model, body, permit).await
             }
@@ -194,7 +197,7 @@ impl<'a> ApiCounter<'a> {
             return match self.api.provider {
                 CountProvider::Gemini => serde_json::from_slice::<GeminiCount>(&reply.body)
                     .map(|counted| counted.total_tokens),
-                CountProvider::Anthropic | CountProvider::OpenAi => {
+                CountProvider::Anthropic | CountProvider::OpenAi | CountProvider::Mistral => {
                     serde_json::from_slice::<Counted>(&reply.body)
                         .map(|counted| counted.input_tokens)
                 }

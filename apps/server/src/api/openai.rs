@@ -49,7 +49,8 @@ pub async fn handler(
         raw,
         headers: AnthropicHeaders::default(),
     };
-    let result = count_provider_request(&app, CountProvider::OpenAi, body, mode, permit)
+    let providers = [CountProvider::OpenAi, CountProvider::Mistral];
+    let result = count_provider_request(&app, &providers, body, mode, permit)
         .await
         .map_err(|err| err.format(ErrorFormat::OpenAi))?;
 

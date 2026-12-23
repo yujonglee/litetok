@@ -245,7 +245,7 @@ pub(crate) async fn count_chat_completions(
 /// Counts a provider body, including its media, with the model it names.
 pub async fn count_provider_request<B>(
     app: &App,
-    provider: CountProvider,
+    providers: &[CountProvider],
     ProviderBody { body, raw, headers }: ProviderBody<B>,
     mode: Mode,
     permit: OwnedSemaphorePermit,
@@ -256,7 +256,10 @@ where
     // The provider can count content that a local counter must reject, so it comes first.
     let model = body.model();
     let resolved = app.resolve(Selector::Model(model), mode).await?;
-    if resolved.api.is_some_and(|api| api.provider == provider) {
+    if resolved
+        .api
+        .is_some_and(|api| providers.contains(&api.provider))
+    {
         if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode) {
             return counter.count_body(&raw, headers, permit).await;
         }

@@ -13,14 +13,25 @@ kind = "tekken"
 url = "https://huggingface.co/mistralai/Mistral-Medium-3.5-128B/resolve/ff62230e1c990bdf05bbf6efa1c73fefe094ebf4/tekken.json"
 sha256 = "b1272b956bd6edd2d2c674c76896c7661308c9e723997b0afb55ecb429cb5dc7"
 reference = "https://docs.mistral.ai/llms/models/mistral-medium-3-5-26-04/llms.txt"
-models = ["mistral-medium-3-5", "mistral-medium-latest"]
+# Medium 3.5 and Small 4 alias groups from Mistral GET /v1/models, 23 December 2026.
+models = [
+    "magistral-medium-latest",
+    "mistral-medium",
+    "mistral-medium-3",
+    "mistral-medium-3-5",
+    "mistral-medium-3.5",
+    "mistral-medium-2604",
+    "mistral-medium-latest",
+    "mistral-vibe-cli-latest",
+    "mistral-vibe-cli-with-tools",
+]
 
 [[source]]
 kind = "tekken"
 url = "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603/resolve/7ecb947bde3885a67436a956c76681660eb32456/tekken.json"
 sha256 = "b1272b956bd6edd2d2c674c76896c7661308c9e723997b0afb55ecb429cb5dc7"
 reference = "https://docs.mistral.ai/llms/models/mistral-small-4-0-26-03/llms.txt"
-models = ["mistral-small-2603", "mistral-small-latest"]
+models = ["magistral-small-latest", "mistral-small-2603", "mistral-small-latest", "mistral-vibe-cli-fast"]
 
 [[source]]
 kind = "tekken"

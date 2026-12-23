@@ -56,7 +56,7 @@ pub fn count_text_body(provider: CountProvider, model: &str, text: &str) -> Vec<
         CountProvider::Gemini => json!({
             "contents": [{"role": "user", "parts": [{"text": text}]}]
         }),
-        CountProvider::OpenAi => json!({
+        CountProvider::OpenAi | CountProvider::Mistral => json!({
             "model": model, "input": [{"role": "user", "content": text}]
         }),
         CountProvider::Anthropic => json!({
@@ -82,7 +82,9 @@ pub fn count_messages_body(
             .collect()
     };
     let body = match provider {
-        CountProvider::OpenAi => json!({"model": model, "input": list(messages)}),
+        CountProvider::OpenAi | CountProvider::Mistral => {
+            json!({"model": model, "input": list(messages)})
+        }
         CountProvider::Gemini => return None,
         CountProvider::Anthropic => {
             let system_count = messages

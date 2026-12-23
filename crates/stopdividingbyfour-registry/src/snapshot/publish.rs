@@ -13,7 +13,7 @@ impl Provider {
             crate::CountProvider::Anthropic => CountProvider::Anthropic,
             crate::CountProvider::OpenAi => CountProvider::OpenAi,
             // Schema 1 readers reject the entire snapshot on an unknown provider.
-            crate::CountProvider::Gemini => return None,
+            crate::CountProvider::Gemini | crate::CountProvider::Mistral => return None,
         };
         Some(Self {
             provider,
