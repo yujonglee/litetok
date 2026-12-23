@@ -120,6 +120,7 @@ fn responses_wrapper_requires_default_settings() {
     for (mut body, expected) in [
         (json!({"text": {"format": {"type": "text"}}}), 7),
         (json!({"text": {"format": {"type": "json_object"}}}), 8),
+        (json!({"reasoning": {}}), 7),
         (json!({"reasoning": {"effort": "high"}}), 8),
     ] {
         body["model"] = json!(MODEL);
