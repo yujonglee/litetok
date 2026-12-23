@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.event_name == 'workflow_call' && github.run_id || github.event.pull_request.number || github.ref }}
+  group: check-${{ inputs.pypi_only_version && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -51,6 +51,7 @@ jobs:
         run: |
           mise exec -- pnpm nx run-many -t tooling --projects=tag:scope:workspace --output-style=static
           mise exec -- pnpm nx run-many -t fmt-rust-check fmt-js-check lint-tools --projects=tag:scope:workspace --output-style=static
+          mise exec -- pnpm nx run-many -t lint --projects=tag:release:npm --output-style=static
       - name: Lint, typecheck, and test affected projects (PR)
         if: github.event_name == 'pull_request'
         run: |
