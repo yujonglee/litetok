@@ -26,7 +26,7 @@ default = []
 estimate = ["stopdividingbyfour-runtime/estimate"]
 exact = ["stopdividingbyfour-runtime/exact"]
 sniff = ["stopdividingbyfour-runtime/sniff"]
-providers = ["dep:stopdividingbyfour-providers"]
+providers = ["estimate", "sniff", "dep:stopdividingbyfour-providers"]
 
 [dependencies]
 stopdividingbyfour-providers = { workspace = true, optional = true }

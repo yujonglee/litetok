@@ -60,7 +60,9 @@
           "{workspaceRoot}/nx.json",
           "{workspaceRoot}/**/project.json",
           "{workspaceRoot}/**/package.json",
-          "{workspaceRoot}/**/Cargo.toml"
+          "{workspaceRoot}/**/Cargo.toml",
+          "{workspaceRoot}/crates/stopdividingbyfour-registry/tokenizers/**/*",
+          "{workspaceRoot}/crates/stopdividingbyfour/README.md"
         ],
         "command": "node --test tools/*.test.mts"
       },

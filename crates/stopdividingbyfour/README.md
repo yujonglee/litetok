@@ -247,9 +247,10 @@ New counting algorithms require SDK support.
 |---|---|
 | `std` (default) | The standard library. Without it the crate is `no_std` and needs `alloc`; `exact`, `providers`, `fetch`, `pyo3` and `napi` turn it on |
 | `estimate` (default) | `count_estimate`, `prefix` and the estimator weights, 92 bytes per tokenizer |
+| `sniff` (default) | `image_dimensions` and `sniff_step` for image headers, and `AudioFormat::duration_ms` for WAV and MP3 clips |
 | `exact` | `encode` and `count_exact`, through `tiktoken-rs` for now |
 | `all-tokenizers` (default) | every tokenizer in the registry |
-| `cl100k_base`, `o200k_base`, `llama3`, `claude-4.7-5.x`, `gemma4-json`, `grok-4.20`, `grok-4.7`, `muse-spark`, `qwen3`, `qwen3.5`, `qwen4-compat` | that tokenizer alone, when `all-tokenizers` is off |
+| `cl100k_base`, `claude-4.7-5.x`, `gemma4-json`, `grok-4.20`, `grok-4.7`, `llama3`, `mistral-large-4`, `mistral-nemo`, `mistral-sp-v1`, `muse-spark`, `nemochonk`, `o200k_base`, `qwen3`, `qwen3.5`, `qwen4-compat` | that tokenizer alone, when `all-tokenizers` is off |
 | `providers` | `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies |
 | `fetch` | `providers::Registry::fetch` and `HttpClient` for `ureq::Agent` |
 | `pyo3` | `stopdividingbyfour::pyo3`: the Python classes, to register in your own PyO3 extension |
