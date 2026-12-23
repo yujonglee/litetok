@@ -34,7 +34,7 @@ Run commands from the repository root. The [model catalog guide](../../../crates
     mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_overhead.py --write
     ```
   - Never copy it from a sibling model or type it by hand. If the probes disagree, leave it out: message requests still work, and text-only requests return an error.
-  - Update the expected values in the `count_support` tests in `crates/stopdividingbyfour-registry/src/models.rs` if they cover the model.
+  - Update the expected values in `resolved_text_of_bundled_models` in `crates/stopdividingbyfour-registry/src/models.rs` if it covers the model.
 - **Handle keys**
   - The scripts read `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` from the environment. Inject them for the one command from your secret manager. Never print them or write them to a file.
   - Send only the scripts' fixed probes and the checked-in corpus to a provider.

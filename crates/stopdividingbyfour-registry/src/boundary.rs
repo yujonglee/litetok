@@ -91,8 +91,18 @@ impl ModalityTarget for Video {
 
 // A provider prefix cannot capture a different repository owner. A user
 // registry can still declare an explicit prefix within its own namespace.
-pub(crate) fn prefix_matches(model: &str, prefix: &str) -> bool {
+#[doc(hidden)]
+pub fn prefix_matches(model: &str, prefix: &str) -> bool {
     model.starts_with(prefix) && (!model.contains('/') || prefix.contains('/'))
+}
+
+pub(crate) fn longest_prefix<P: AsRef<str>, T>(
+    model: &str,
+    prefixes: impl Iterator<Item = (P, T)>,
+) -> Option<(P, T)> {
+    prefixes
+        .filter(|(prefix, _)| prefix_matches(model, prefix.as_ref()))
+        .max_by_key(|(prefix, _)| prefix.as_ref().len())
 }
 
 /// Maps a provider or checkpoint model ID to a modality-specific target using exact-first,
@@ -114,9 +124,7 @@ pub trait ModelResolver<M: ModalityTarget = Text> {
 
     /// Keep the matched rule available for source-specific capabilities.
     fn matching_prefix(&self, model: ModelId<'_>) -> Option<(&str, M::Id<'_>)> {
-        self.prefixes()
-            .filter(|(prefix, _)| prefix_matches(model.as_str(), prefix))
-            .max_by_key(|(prefix, _)| prefix.len())
+        longest_prefix(model.as_str(), self.prefixes())
     }
 
     /// Exact ID first, then the longest matching prefix.

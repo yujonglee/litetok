@@ -7,9 +7,12 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+pub use crate::snapshot::CountProvider;
 use crate::{
+    snapshot::hex,
     sources::{
-        read_toml, repository, Artifact, Declarations, MatchReason, Probes, Rule, SourceLock,
+        read_toml, repository, valid_path, Artifact, Declarations, MatchReason, Probes, Rule,
+        SourceLock,
     },
     Error, EstimatorAssignment, EstimatorId, Framing, ModelId, ModelResolver, Result,
     TokenizerFamily, TokenizerId,
@@ -114,15 +117,12 @@ pub struct ResolvedText<'a> {
     pub api: Option<CountApi>,
 }
 
-fn uses_named_encoder(sources: &[LabelSource], name: &str) -> bool {
-    sources
-        .iter()
-        .any(|source| matches!(source, LabelSource::Tiktoken { encoding } if encoding == name))
-}
-
 impl ResolvedText<'_> {
     pub fn allows_exact(&self) -> bool {
-        uses_named_encoder(self.sources, self.tokenizer.id().as_str())
+        let name = self.tokenizer.id().as_str();
+        self.sources
+            .iter()
+            .any(|source| matches!(source, LabelSource::Tiktoken { encoding } if encoding == name))
     }
 
     /// Compact description for offline and online engine binding.
@@ -171,14 +171,6 @@ impl CatalogEntry {
     pub fn id(&self) -> TokenizerId<'_> {
         TokenizerId(&self.name)
     }
-}
-
-/// A provider with an endpoint that counts the input tokens of a request.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum CountProvider {
-    Anthropic,
-    OpenAi,
 }
 
 /// How to count a model's tokens with its provider's endpoint.
@@ -253,7 +245,7 @@ struct CountApiManifest {
     _reference: String,
     models: Vec<String>,
     #[serde(default)]
-    single_message_overhead: BTreeMap<String, usize>,
+    single_message_overhead: BTreeMap<String, u16>,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
@@ -370,21 +362,6 @@ impl SourceSpec {
             sha256: sha256.clone(),
         })
     }
-}
-
-pub(crate) fn hex(value: &str, length: usize) -> bool {
-    value.len() == length
-        && value
-            .bytes()
-            .all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-pub(crate) fn valid_path(value: &str) -> bool {
-    value.split('/').all(|s| {
-        !matches!(s, "" | "." | "..")
-            && s.bytes()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
-    })
 }
 
 impl Manifest {
@@ -670,6 +647,10 @@ impl ModelCatalog {
             .and_then(Path::file_name)
             .and_then(|s| s.to_str())
             .ok_or_else(|| invalid("invalid kind"))?;
+        // These provider directories describe units rather than segmentation algorithms.
+        if !matches!(kind, "byte-patches" | "bytes" | "character") {
+            kind.parse::<TokenizerFamily>()?;
+        }
         for artifact in artifacts {
             if artifact.family.as_str() != kind {
                 return Err(invalid("locked tokenizer algorithm disagrees with family"));
@@ -867,7 +848,12 @@ impl ModelCatalog {
                 {
                     return Err(invalid("count_api lists a model this file does not map"));
                 }
-                let mapped = self.framings.get(&model).map(|f| f.per_message + f.reply);
+                let mapped = self
+                    .framings
+                    .get(&model)
+                    .map(|f| u16::try_from(f.per_message + f.reply))
+                    .transpose()
+                    .map_err(|_| invalid("single-message framing exceeds the snapshot limit"))?;
                 let measured = single_message_overhead.remove(&model);
                 if mapped.is_some() && measured.is_some() {
                     return Err(invalid(
@@ -876,7 +862,7 @@ impl ModelCatalog {
                 }
                 let api = CountApi {
                     provider,
-                    single_message_overhead: measured.or(mapped),
+                    single_message_overhead: measured.or(mapped).map(usize::from),
                 };
                 if self.count_apis.insert(model, api).is_some() {
                     return Err(invalid("duplicate count_api model"));
@@ -1047,12 +1033,22 @@ impl ModelCatalog {
     pub fn resolve_text(&self, model: ModelId<'_>) -> Option<ResolvedText<'_>> {
         let model = model.as_str();
         let target = self.models.get(model).or_else(|| {
-            self.prefixes
-                .iter()
-                .filter(|(prefix, _)| crate::boundary::prefix_matches(model, prefix))
-                .max_by_key(|(prefix, _)| prefix.len())
-                .map(|(_, target)| target)
+            crate::boundary::longest_prefix(model, self.prefixes.iter()).map(|(_, target)| target)
         })?;
+        self.bind(target, self.framing(model), self.count_api(model))
+    }
+
+    /// Bind a declared prefix independently of any exact ID with the same spelling.
+    pub fn resolve_prefix(&self, prefix: &str) -> Option<ResolvedText<'_>> {
+        self.bind(self.prefixes.get(prefix)?, None, None)
+    }
+
+    fn bind<'a>(
+        &'a self,
+        target: &'a ModelTarget,
+        framing: Option<Framing>,
+        api: Option<CountApi>,
+    ) -> Option<ResolvedText<'a>> {
         let tokenizer = self.get(&target.tokenizer)?;
         Some(ResolvedText {
             tokenizer,
@@ -1061,8 +1057,8 @@ impl ModelCatalog {
                 .as_deref()
                 .unwrap_or(&tokenizer.default_sources),
             reason: target.reason,
-            framing: self.framing(model),
-            api: self.count_api(model),
+            framing,
+            api,
         })
     }
 
@@ -1109,23 +1105,10 @@ impl ModelCatalog {
         self.raw_counts.get(key).cloned()
     }
 
-    pub(crate) fn prefix_reason(&self, prefix: &str) -> MatchReason {
-        self.prefixes[prefix].reason
-    }
-
-    pub(crate) fn prefix_sources(&self, prefix: &str) -> &[LabelSource] {
-        let target = &self.prefixes[prefix];
-        target
-            .checkpoints
-            .as_deref()
-            .unwrap_or(&self.entries[&target.tokenizer].default_sources)
-    }
-
     /// A prefix can select a different encoding from an exact ID of the same name.
     pub fn prefix_allows_exact(&self, prefix: &str) -> bool {
-        self.prefixes.get(prefix).is_some_and(|target| {
-            uses_named_encoder(self.prefix_sources(prefix), &target.tokenizer)
-        })
+        self.resolve_prefix(prefix)
+            .is_some_and(|resolved| resolved.allows_exact())
     }
 
     pub fn models(&self) -> impl Iterator<Item = (&str, TokenizerId<'_>)> {
@@ -1193,6 +1176,21 @@ mod tests {
         catalog.prefixes.get_mut("gpt-4-").unwrap().checkpoints = None;
         assert!(catalog.allows_exact(ModelId::new("gpt-4-probe").unwrap()));
         assert!(catalog.prefix_allows_exact("gpt-4-"));
+    }
+
+    #[test]
+    fn prefix_ignores_exact_model_metadata_for_the_same_name() {
+        let mut catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        let model = ModelId::new("claude-sonnet-5-5").unwrap();
+        let target = catalog.prefixes.remove("gpt-4-").unwrap();
+        catalog.prefixes.insert(model.to_string(), target);
+
+        let exact = catalog.resolve_text(model).unwrap();
+        assert!(exact.framing.is_some() && exact.api.is_some());
+        let prefix = catalog.resolve_prefix(model.as_str()).unwrap();
+        assert_eq!(prefix.tokenizer.id().as_str(), "cl100k_base");
+        assert!(prefix.framing.is_none() && prefix.api.is_none());
+        assert!(prefix.allows_exact());
     }
 
     #[test]
@@ -1478,7 +1476,41 @@ reference = 'https://example.com'
 ";
 
     #[rstest]
+    fn misspelled_family_directory_is_rejected(bpe_dir: (tempfile::TempDir, PathBuf)) {
+        let (dir, bpe) = bpe_dir;
+        fs::write(bpe.join("a.toml"), format!("{API}models = ['m']")).unwrap();
+        fs::rename(bpe, dir.path().join("bep")).unwrap();
+        assert!(matches!(
+            ModelCatalog::read(dir.path()),
+            Err(Error::UnknownFamily(name)) if name == "bep"
+        ));
+    }
+
+    #[test]
+    fn single_message_framing_must_fit_the_snapshot() {
+        let mut manifest: Manifest = toml::from_str(&format!("{API}models = ['m']")).unwrap();
+        manifest.source[0].framing = Some(Framing {
+            per_message: Framing::MAX_FIELD,
+            reply: 1,
+            ..Framing::NONE
+        });
+        let path = Path::new("bpe/test.toml");
+        assert!(matches!(
+            ModelCatalog::default().insert(path, manifest, vec![]),
+            Err(Error::Manifest { path: file, reason: "single-message framing exceeds the snapshot limit" }) if file == path
+        ));
+    }
+
+    #[rstest]
     #[case::uncalibrated("models = ['m']", Some(None))]
+    #[case::maximum_overhead(
+        "models = ['m']\n[count_api.single_message_overhead]\nm = 65535",
+        Some(Some(65535))
+    )]
+    #[case::oversized_overhead(
+        "models = ['m']\n[count_api.single_message_overhead]\nm = 65536",
+        None
+    )]
     #[case::calibrated(
         "models = ['m']\n[count_api.single_message_overhead]\nm = 7",
         Some(Some(7))
@@ -1537,7 +1569,7 @@ reference = 'https://example.com'
     #[case::openai_api("gpt-6.3-astra", false, true, Some((CountProvider::OpenAi, Some(6))))]
     #[case::openai_healthcare("gpt-6.1-terra-healthcare", false, true, Some((CountProvider::OpenAi, Some(6))))]
     #[case::nothing("amazon.nova-2-lite-v1:0", false, false, None)]
-    fn count_support_of_bundled_models(
+    fn resolved_text_of_bundled_models(
         #[case] model: &str,
         #[case] exact: bool,
         #[case] estimate: bool,
@@ -1555,6 +1587,9 @@ reference = 'https://example.com'
             estimate,
             api,
         };
+        let resolved = catalog.resolve_text(ModelId::new(model).unwrap()).unwrap();
+        assert_eq!(resolved.tokenizer.estimator.is_some(), estimate);
+        assert_eq!(resolved.api, api);
         assert_eq!(support(model), Some(expected));
         assert_eq!(support("no-such-model"), None);
     }

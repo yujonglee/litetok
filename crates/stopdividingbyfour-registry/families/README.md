@@ -105,7 +105,7 @@ The endpoint returns only totals. `single_message_overhead` is what it adds to a
 mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_overhead.py --write
 ```
 
-`ModelCatalog::count_support` reports whether a model has a pinned tokenizer, an estimator, or an endpoint. A model with none of them is known but unsupported, such as [Amazon Nova 2 Lite](unknown/nova-2-lite.toml).
+`ModelCatalog::resolve_text` returns the tokenizer, its sources and the model's framing and provider endpoint. The published snapshot records the tokenizer's estimator assignment and each model's exact-count and provider capabilities. A model with none of them is known but unsupported, such as [Amazon Nova 2 Lite](unknown/nova-2-lite.toml).
 
 ## Reproducing a measurement
 

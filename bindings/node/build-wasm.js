@@ -32,7 +32,7 @@ const runtime = messages
   .map((line) => JSON.parse(line))
   .find((event) => event.reason === 'build-script-executed' && event.package_id.includes('stopdividingbyfour-runtime'))
 if (!runtime) throw new Error('missing runtime build output')
-copyFileSync(`${runtime.out_dir}/estimator-catalog.toml`, here('estimator-catalog.toml'))
+copyFileSync(`${runtime.out_dir}/snapshot.json`, here('catalog-snapshot.json'))
 
 // What `wasm-opt -O3` does. The features are the ones rustc emits for this target with
 // `+simd128`; naming them keeps the optimizer from using any other.
