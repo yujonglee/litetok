@@ -9,6 +9,7 @@ import {
   type Detail,
   DETAILS,
   gridSum,
+  IMAGE_MODELS,
   type ImageGrid,
   imageFormula,
   imageGrid,
@@ -18,9 +19,7 @@ import rules from '../../lib/image-grid.ts?rules';
 
 const MAX_SIDE = 20_000;
 const OPENAI_MAX_PATCHES = 30_000;
-const MODELS = ['gpt-6-astra', 'gpt-5.4', 'gpt-5.1', 'claude-opus-5-5', 'claude-haiku-4-5', 'gemini-3.8-flash'].map(
-  (model) => ({ model, formula: imageFormula(rules, model) }),
-);
+const MODELS = IMAGE_MODELS.map((model) => ({ model, formula: imageFormula(rules, model) }));
 
 function validSide(side: string): number | undefined {
   const value = Number(side);
@@ -30,6 +29,7 @@ function validSide(side: string): number | undefined {
 export function ImageTokens() {
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
+  const selection = useRef(0);
   const [width, setWidth] = useState('1920');
   const [height, setHeight] = useState('1080');
   const [detail, setDetail] = useState<Detail>('high');
@@ -40,11 +40,18 @@ export function ImageTokens() {
   const [lastSize, setLastSize] = useState<Size>({ width: 1920, height: 1080 });
 
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+  useEffect(
+    () => () => {
+      selection.current++;
+    },
+    [],
+  );
 
   const parsed = { width: validSide(width), height: validSide(height) };
   const invalid = parsed.width === undefined || parsed.height === undefined;
 
   function resize(nextWidth: string, nextHeight: string) {
+    selection.current++;
     setWidth(nextWidth);
     setHeight(nextHeight);
     setPreview(undefined);
@@ -57,16 +64,28 @@ export function ImageTokens() {
 
   async function open(file: File | undefined) {
     if (!file) return;
+    const request = ++selection.current;
+    let url: string | undefined;
     try {
       const size = imageDimensions(new Uint8Array(await file.arrayBuffer()));
+      if (request !== selection.current) return;
       if (size.width > MAX_SIDE || size.height > MAX_SIDE) {
         setError(`Use an image up to ${MAX_SIDE.toLocaleString('en-US')} pixels per side.`);
         return;
       }
-      resize(String(size.width), String(size.height));
-      setPreview(URL.createObjectURL(file));
+      // The browser applies EXIF orientation when it decodes the stored pixels.
+      url = URL.createObjectURL(file);
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      if (request !== selection.current) return;
+      resize(String(image.naturalWidth), String(image.naturalHeight));
+      setPreview(url);
+      url = undefined;
     } catch {
-      setError('Could not read the size. Use a PNG, JPEG, WebP, or GIF.');
+      if (request === selection.current) setError('Could not read the image. Use a PNG, JPEG, WebP, or GIF.');
+    } finally {
+      if (url) URL.revokeObjectURL(url);
     }
   }
 

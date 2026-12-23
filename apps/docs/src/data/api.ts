@@ -16,9 +16,10 @@ export type ApiExample = {
   api: string[];
 };
 export type ApiDocs = {
+  introductions: Record<Language, { description: string; html: string }>;
   references: Record<Language, ApiSymbol[]>;
   markdown: Record<Language, string>;
   examples: Record<string, ApiExample>;
 };
 
-export const { references, markdown, examples } = api;
+export const { introductions, references, markdown, examples } = api;

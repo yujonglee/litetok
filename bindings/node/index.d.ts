@@ -48,9 +48,9 @@ export declare class ImageCounter {
   /** The spec name. */
   get name(): string
   /** Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high", and "auto" when left out. */
-  count(width: number, height: number, detail?: string | undefined | null): number
+  count(width: number, height: number, detail?: 'auto' | 'low' | 'high' | null): number
   /** Tokens for PNG, JPEG, WebP, or GIF data, with the size read from its header. `detail` is "auto", "low" or "high", and "auto" when left out. */
-  countBytes(bytes: Uint8Array, detail?: string | undefined | null): number
+  countBytes(bytes: Uint8Array, detail?: 'auto' | 'low' | 'high' | null): number
 }
 
 /** A resolved multimodal model handle. */
@@ -70,13 +70,13 @@ export declare class Model {
   /** The video counter, or `null` when the model has none. */
   get video(): VideoCounter | null
   /** Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high", and "auto" when left out. */
-  countImage(width: number, height: number, detail?: string | undefined | null): number
+  countImage(width: number, height: number, detail?: 'auto' | 'low' | 'high' | null): number
   /** Video estimate using model defaults and optional frame metadata. */
   countVideo(durationMs: number, resolution?: 'default' | 'low' | 'medium' | 'high', fps?: number, includeAudio?: boolean, metadata?: VideoMetadata): number
   /** Tokens for `durationMs` milliseconds of audio. */
   countAudio(durationMs: number): number
   /** Tokens for PNG, JPEG, WebP, or GIF data, with the size read from its header. `detail` is "auto", "low" or "high", and "auto" when left out. */
-  countImageBytes(bytes: Uint8Array, detail?: string | undefined | null): number
+  countImageBytes(bytes: Uint8Array, detail?: 'auto' | 'low' | 'high' | null): number
 }
 
 /** A text estimate checkpoint for an append-only conversation. Made by `TextTokenizer.prefix()`. */
@@ -178,7 +178,7 @@ export interface ImageDimensions {
   /** Height in pixels. */
   height: number
   /** "png", "jpeg", "webp" or "gif". */
-  format: string
+  format: 'png' | 'jpeg' | 'webp' | 'gif'
 }
 
 /** Names of every compiled-in image spec, sorted. */

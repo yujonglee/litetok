@@ -37,7 +37,10 @@ pub async fn post_json(
     for &(name, value) in extra_headers {
         builder = builder.header(name, value);
     }
-    let request = builder.body(Body::from(body.to_string())).unwrap();
+    post(app, builder.body(Body::from(body.to_string())).unwrap()).await
+}
+
+pub async fn post(app: &Router, request: Request<Body>) -> (StatusCode, HeaderMap, Value) {
     let response = app.clone().oneshot(request).await.unwrap();
     let status = response.status();
     let headers = response.headers().clone();

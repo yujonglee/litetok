@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import type { CorpusSample } from '../../src/lib/corpus-samples.ts';
+import { readCorpus } from '../corpus.ts';
 import { readEstimatorCatalog } from './estimator-models.ts';
 
 const data = fileURLToPath(new URL('../../../../crates/stopdividingbyfour-train/data/', import.meta.url));
@@ -11,20 +11,12 @@ const suffix = '?samples';
 const targetChars = 250;
 const labels: Record<string, string> = { javascript: 'JavaScript', json: 'JSON' };
 
-/** A line of `data/corpus/*.jsonl`. */
-interface CorpusDocument {
-  source: string;
-  split: string;
-  samples: [kind: unknown, text: string][];
-}
-
 /** `data/labels/*.json`. */
 interface CorpusLabels {
   corpus_sha256: string;
   counts: { test: number[] };
 }
 
-const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 const chars = (text: string) => Array.from(text).length;
 
 function describeSource(source: string): CorpusSample['source'] {
@@ -47,18 +39,8 @@ function describeSource(source: string): CorpusSample['source'] {
 /** Picks one held-out sample per corpus file, with its exact token counts. */
 export async function readCorpusSamples() {
   const { catalog, files } = await readEstimatorCatalog();
-  const documents: (CorpusDocument & { id: string; line: string; order: string })[] = [];
-  for (const file of (await readdir(join(data, 'corpus'))).filter((name) => name.endsWith('.jsonl')).toSorted()) {
-    const path = join(data, 'corpus', file);
-    files.push(path);
-    for (const line of (await readFile(path, 'utf8')).split('\n').filter(Boolean)) {
-      const document: CorpusDocument = JSON.parse(line);
-      documents.push({ ...document, id: basename(file, '.jsonl'), line, order: sha256(document.source) });
-    }
-  }
-  // Labels are indexed by the trainer's order: documents sorted by the hash of their source.
-  documents.sort((a, b) => (a.order < b.order ? -1 : 1));
-  const digest = sha256(documents.map(({ line }) => `${line}\n`).join(''));
+  const { documents, digest, files: corpusFiles } = await readCorpus(join(data, 'corpus'));
+  files.push(...corpusFiles);
 
   const picked = new Map<string, { distance: number; index: number; source: string; text: string }>();
   let index = 0;

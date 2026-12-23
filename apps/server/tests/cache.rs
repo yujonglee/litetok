@@ -12,6 +12,41 @@ use stopdividingbyfour_server::{router, App, HfCache, Upstreams};
 use stopdividingbyfour_tokenizers::count_raw;
 use tempfile::TempDir;
 
+#[test]
+fn dockerfile_caches_pinned_tokenizers_by_digest() {
+    let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+    let mut checked = 0;
+    for line in include_str!("../Dockerfile").lines() {
+        let Some(add) = line.trim().strip_prefix("ADD --checksum=sha256:") else {
+            continue;
+        };
+        let mut fields = add.split_whitespace();
+        let checksum = fields.next().unwrap();
+        let destination = fields.next_back().unwrap();
+        assert_eq!(destination, format!("/tokenizers/{checksum}"));
+        let (repository, _) = fields
+            .next_back()
+            .unwrap()
+            .strip_prefix("https://huggingface.co/")
+            .and_then(|path| path.split_once("/resolve/"))
+            .expect("expected a Hugging Face tokenizer URL");
+        assert!(
+            catalog.tokenizer_files().any(|(digest, _, pins)| {
+                digest == checksum
+                    && pins.iter().any(|pin| {
+                        matches!(pin, LabelSource::HuggingFace { repo, .. } if repo == repository)
+                    })
+            }),
+            "no catalog pin for {repository} with digest {checksum}"
+        );
+        checked += 1;
+    }
+    assert!(
+        checked > 0,
+        "expected pinned tokenizers in the server image"
+    );
+}
+
 #[rstest]
 #[tokio::test]
 async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempDir, String)) {

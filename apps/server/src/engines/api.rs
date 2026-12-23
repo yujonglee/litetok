@@ -96,7 +96,7 @@ impl<'a> ApiCounter<'a> {
         headers: AnthropicHeaders,
         permit: OwnedSemaphorePermit,
     ) -> Result<CountResult, ApiError> {
-        let mut fields: BTreeMap<&str, &RawValue> =
+        let mut fields: BTreeMap<String, &RawValue> =
             serde_json::from_slice(body).map_err(|_| ApiError::Internal)?;
         fields.retain(|name, _| !GenerationField::contains(name));
         let body = serde_json::to_vec(&fields).map_err(|_| ApiError::Internal)?;

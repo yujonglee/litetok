@@ -66,7 +66,10 @@ class ToolFraming(TypedDict, total=False):
 
 
 class Framing(TypedDict, total=False):
-    """Fixed tokens a model adds around a request. A missing value is the base model's."""
+    """Fixed tokens a model adds around a request. A missing value is the base model's.
+
+    Each is an integer from 0 to 65535.
+    """
 
     per_message: int
     """Added for every message."""

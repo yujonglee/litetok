@@ -7,7 +7,7 @@ use axum::body::Bytes;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use stopdividingbyfour::{
-    providers::{ChatCompletions, Error as ProviderError, ProviderRequest},
+    providers::{ChatCompletions, Error as ProviderError, ProviderRequest, RequestBody},
     AudioCounter, ContentPart, Countable, Flattened, ImageCounter, Item, ModelRegistry, ModelSpec,
     Request,
 };
@@ -249,18 +249,13 @@ pub async fn count_provider_request<B>(
     permit: OwnedSemaphorePermit,
 ) -> Result<CountResult, ApiError>
 where
-    B: TryInto<ProviderRequest, Error = ProviderError>,
+    B: RequestBody,
 {
-    #[derive(Deserialize)]
-    struct Named {
-        model: String,
-    }
-
     // The provider can count content that a local counter must reject, so it comes first.
-    let Named { model } = serde_json::from_slice(&raw).map_err(|_| ApiError::Internal)?;
-    let resolved = app.resolve(Selector::Model(&model), mode).await?;
+    let model = body.model();
+    let resolved = app.resolve(Selector::Model(model), mode).await?;
     if resolved.api.is_some_and(|api| api.provider == provider) {
-        if let Some(counter) = ApiCounter::resolve(app, &resolved, &model, mode) {
+        if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode) {
             return counter.count_body(&raw, headers, permit).await;
         }
     }
