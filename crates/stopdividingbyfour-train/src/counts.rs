@@ -365,15 +365,18 @@ prefixes = ["first-"]
         let catalog = catalog().unwrap();
         let mut pending = select(&catalog, Targets::AllMeasured).unwrap();
         let registry = Registry::read(Registry::bundled_dir()).unwrap();
+        let mut trained = Vec::new();
+        let mut unassigned = Vec::new();
         for entry in fs::read_dir(root.join("labels")).unwrap() {
             let path = entry.unwrap().path();
             if path.extension().is_none_or(|ext| ext != "json") {
                 continue;
             }
             let bytes = fs::read(&path).unwrap();
-            let data: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            let mut data: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
             let stem = path.file_stem().unwrap().to_str().unwrap();
-            let id = catalog.get(stem).unwrap().id();
+            let family = catalog.get(stem).unwrap();
+            let id = family.id();
             let source = pending
                 .remove(&id)
                 .unwrap_or_else(|| panic!("unexpected labels for {id}"));
@@ -390,11 +393,33 @@ prefixes = ["first-"]
                 assert_eq!(counts.len(), rows.len(), "{id} {split}");
                 assert!(counts.iter().all(serde_json::Value::is_u64), "{id} {split}");
             }
+            if family.estimator.is_none() {
+                unassigned.push((id, data["counts"].take()));
+            } else if registry
+                .get(stem)
+                .is_some_and(|fit| fit.request_model().is_none())
+            {
+                trained.push((id, data["counts"].take()));
+            }
         }
         assert!(
             pending.is_empty(),
             "missing labels for {:?}",
             pending.keys()
+        );
+        let mut matches = Vec::new();
+        for (id, counts) in unassigned {
+            for (fit, reference) in &trained {
+                if counts == *reference {
+                    matches.push(format!("{id} matches {fit}"));
+                }
+            }
+        }
+        matches.sort();
+        assert!(
+            matches.is_empty(),
+            "missing estimators: {}. Verify every pin with the sources command",
+            matches.join(", ")
         );
     }
 
