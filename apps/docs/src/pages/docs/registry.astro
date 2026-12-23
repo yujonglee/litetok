@@ -31,7 +31,7 @@ const snapshot = 'https://registry.stopdividingbyfour.com/v1/latest.json';
     request. If the download or validation fails, the estimator uses bundled data and records the
     error. Check the revision to see which snapshot loaded.
   </p>
-  <Snippet name="fetch-registry" />
+  <Snippet name="guides/fetch-registry" />
   <p class="mt-4">
     The revision is <code>None</code> in <a href="/docs/python#Estimator.fetch">Python</a> or
     <code>null</code> in <a href="/docs/typescript#Estimator.fetch">TypeScript</a> when the estimator
@@ -46,7 +46,7 @@ const snapshot = 'https://registry.stopdividingbyfour.com/v1/latest.json';
     exception in <a href="/docs/python#Registry.fetch">Python</a> or rejects the promise in
     <a href="/docs/typescript#Registry.fetch">TypeScript</a> if it cannot load a valid snapshot.
   </p>
-  <Snippet name="pin-registry" />
+  <Snippet name="guides/pin-registry" />
   <p class="mt-4">
     <a href="/docs/python#Registry.from_json">Registry.from_json</a> and
     <a href="/docs/typescript#Registry.fromJson">Registry.fromJson</a> validate the entire JSON
