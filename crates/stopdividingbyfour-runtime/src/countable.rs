@@ -439,6 +439,11 @@ pub trait Request {
     /// Calls `each` with every item, in order.
     fn visit(&self, each: &mut dyn FnMut(Item<'_>));
 
+    /// Whether settings add prompt content beyond the items emitted by `visit`.
+    fn has_prompt_settings(&self) -> bool {
+        false
+    }
+
     /// Visits items grouped into turns for a whole-request estimator. A provider may
     /// represent parallel calls as separate messages when counting each text on its own.
     fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
@@ -459,6 +464,10 @@ impl<T: Request + ?Sized> Request for &T {
     #[inline]
     fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
         (**self).visit(each)
+    }
+
+    fn has_prompt_settings(&self) -> bool {
+        (**self).has_prompt_settings()
     }
 
     fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
@@ -578,7 +587,7 @@ impl RequestFrame {
         // increment for longer conversations or other request formats.
         if matches!(self.raw, Some(RawFrame::OpenAi(_)))
             && (request.framing() != Framing::OPENAI
-                || !request.calibration_eligible()
+                || request.has_prompt_settings()
                 || !single_user_text(&request))
         {
             self.raw = None;

@@ -1,6 +1,8 @@
 use serde_json::{json, Value};
-use stopdividingbyfour_providers::{ChatMessage, CountInput, Estimator, Registry};
-use stopdividingbyfour_runtime::{BundledCatalog, Model, ModelRegistry, ModelSpec};
+use stopdividingbyfour_providers::{
+    ChatMessage, CountInput, Estimator, ProviderRequest, Registry, Responses,
+};
+use stopdividingbyfour_runtime::{BundledCatalog, Model, ModelRegistry, ModelSpec, Request};
 
 const MODEL: &str = "gpt-6.3-astra";
 const PUBLISHED: &str = include_str!("../../../apps/registry/public/v1/latest.json");
@@ -95,7 +97,8 @@ fn other_shapes_keep_the_generic_role_and_framing_costs() {
         json!({"messages": [{"role": "assistant", "content": "Hello"}]}),
         json!({"messages": [user], "tools": [{"type": "function", "name": "f"}]}),
         json!({"messages": [user], "response_format": {"type": "json_object"}}),
-        json!({"messages": [user], "reasoning_effort": "high"}),
+        json!({"messages": [user, user], "reasoning_effort": "high"}),
+        json!({"messages": [user], "reasoning_effort": "high", "tools": [{"type": "function", "name": "f"}]}),
         json!({"messages": [{"role": "user", "content": [
             {"type": "text", "text": "Hello"}, {"type": "text", "text": "world"}
         ]}]}),
@@ -115,17 +118,42 @@ fn other_shapes_keep_the_generic_role_and_framing_costs() {
 }
 
 #[test]
-fn responses_wrapper_requires_default_settings() {
+fn reasoning_does_not_add_prompt_content() {
     let estimator = Estimator::default();
     for (mut body, expected) in [
         (json!({"text": {"format": {"type": "text"}}}), 7),
         (json!({"text": {"format": {"type": "json_object"}}}), 8),
         (json!({"reasoning": {}}), 7),
-        (json!({"reasoning": {"effort": "high"}}), 8),
+        (json!({"reasoning": {"effort": "high"}}), 7),
+        (json!({"reasoning": {"summary": "detailed"}}), 7),
+        (
+            json!({"reasoning": {"effort": "high"}, "text": {"format": {"type": "json_object"}}}),
+            8,
+        ),
     ] {
         body["model"] = json!(MODEL);
         body["input"] = json!("Hello");
         let estimate = estimator.estimate_responses(&body.to_string()).unwrap();
         assert_eq!(estimate.total(), expected, "{body}");
     }
+
+    let chat = json!({
+        "model": MODEL, "messages": [{"role": "user", "content": "Hello"}],
+        "reasoning_effort": "high"
+    });
+    let estimate = estimator
+        .estimate_chat_completions(&chat.to_string())
+        .unwrap();
+    assert_eq!(estimate.total(), 7);
+}
+
+#[test]
+fn reasoning_still_disables_joint_calibration() {
+    let body: Responses = serde_json::from_value(json!({
+        "model": "claude-sonnet-5-5", "input": "Hello", "reasoning": {"effort": "high"}
+    }))
+    .unwrap();
+    let request = ProviderRequest::try_from(body).unwrap();
+    assert!(!request.calibration_eligible());
+    assert!(!request.estimate().unwrap().calibrated);
 }
