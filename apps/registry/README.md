@@ -5,6 +5,9 @@ The Worker serves only the latest snapshot. Each estimator keeps the data it loa
 so a later fetch can update counts while existing handles finish with the original data.
 Save the downloaded JSON locally to reuse the same catalog later.
 
+The [proposed pre-launch schema](SCHEMA.md) describes the next reader and publisher contract,
+including shared request profiles, training identity and video rules.
+
 ## What to version
 
 - **Data revision** (`version`). The publisher increments this number when the catalog changes. Callers can use it to identify the data in memory.
