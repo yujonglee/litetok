@@ -73,6 +73,8 @@ pub fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>, Error> {
         .header("User-Agent", "stopdividingbyfour")
         .config()
         .timeout_global(Some(Duration::from_secs(120)))
+        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_per_read(Some(Duration::from_secs(15)))
         .build()
         .call()
         .map_err(fetch_error)?

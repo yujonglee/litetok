@@ -74,7 +74,7 @@ pub async fn gemini_handler(
     }
     let reply = upstream::gemini(&upstream, version, model, body, Arc::new(permit))
         .await
-        .map_err(|_| ApiError::ProviderUnavailable.format(ErrorFormat::Gemini))?;
+        .map_err(|err| err.format(ErrorFormat::Gemini))?;
     Ok(passthrough_response(reply))
 }
 

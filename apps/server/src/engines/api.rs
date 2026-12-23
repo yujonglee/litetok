@@ -201,8 +201,7 @@ impl<'a> ApiCounter<'a> {
             CountProvider::Anthropic => {
                 upstream::anthropic(self.upstream, headers, body, permit).await
             }
-        }
-        .map_err(|_| ApiError::ProviderUnavailable)?;
+        }?;
 
         if reply.status.is_success() {
             return serde_json::from_slice::<Counted>(&reply.body)

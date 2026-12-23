@@ -388,6 +388,72 @@ async fn inline_images_are_counted_with_every_engine(
     assert_eq!(counts[1] - counts[0], expected);
 }
 
+const PROVIDER_ERROR: &str = "the provider could not count the request";
+
+fn openai_provider_error() -> Value {
+    json!({"error": {"type": "api_error", "code": "provider_unavailable", "message": PROVIDER_ERROR}})
+}
+
+#[rstest]
+#[case::openai("/v1/passthrough/responses/input_tokens", openai_provider_error())]
+#[case::mistral(MISTRAL_PASSTHROUGH, openai_provider_error())]
+#[case::grok("/v1/passthrough/tokenize-text", json!({"error": PROVIDER_ERROR}))]
+#[case::anthropic(
+    "/v1/passthrough/messages/count_tokens",
+    json!({"type": "error", "error": {"type": "api_error", "message": PROVIDER_ERROR}})
+)]
+#[case::gemini(
+    "/v1beta/passthrough/models/gemini-2.5-flash:countTokens",
+    json!({"error": {"code": 503, "status": "UNAVAILABLE", "message": PROVIDER_ERROR}})
+)]
+#[tokio::test]
+async fn passthrough_reports_provider_outage(#[case] path: &str, #[case] expected: Value) {
+    // Reserve a port without listening so connections are refused.
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let base_url = format!("http://{}", socket.local_addr().unwrap());
+    let (app, _dir) = passthrough_app(Upstreams {
+        openai: Some(upstream(&base_url, "test-openai-key")),
+        mistral: Some(upstream(&base_url, "test-mistral-key")),
+        grok: Some(upstream(&base_url, "test-grok-key")),
+        anthropic: Some(upstream(&base_url, "test-anthropic-key")),
+        gemini: Some(upstream(&base_url, "test-gemini-key")),
+    });
+
+    let (status, _, body) = post_json(&app, path, json!({}), &[]).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body, expected);
+}
+
+#[tokio::test]
+async fn passthrough_does_not_follow_provider_redirects() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let hit = Arc::new(AtomicBool::new(false));
+    let target = hit.clone();
+    let mock = Router::new()
+        .route(
+            "/v1/messages/count_tokens",
+            post(|| async { (StatusCode::FOUND, [("location", "/target")]) }),
+        )
+        .route(
+            "/target",
+            axum::routing::any(move || async move {
+                target.store(true, Ordering::SeqCst);
+            }),
+        );
+    let base_url = serve(mock).await;
+    let (app, _dir) = passthrough_app(Upstreams {
+        anthropic: Some(upstream(&base_url, "test-anthropic-key")),
+        ..Default::default()
+    });
+    let path = "/v1/passthrough/messages/count_tokens";
+    let (status, headers, _) = post_json(&app, path, json!({}), &[]).await;
+    assert!(!hit.load(Ordering::SeqCst));
+    assert_eq!(status, StatusCode::FOUND);
+    assert!(!headers.contains_key("location"));
+}
+
 #[rstest]
 #[tokio::test]
 async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured(
