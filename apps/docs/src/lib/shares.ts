@@ -1,4 +1,6 @@
 export const MAX_TEXT_BYTES = 32768;
+export const TEXT_LIMIT = `${MAX_TEXT_BYTES / 1024} KiB`;
+export const TEXT_TOO_LONG = `Keep shared text under ${TEXT_LIMIT}.`;
 
 export type TextShareInput = {
   text: string;
