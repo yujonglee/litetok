@@ -5,13 +5,20 @@ The Worker serves only the latest snapshot. Each estimator keeps the data it loa
 so a later fetch can update counts while existing handles finish with the original data.
 Save the downloaded JSON locally to reuse the same catalog later.
 
+The [registry specification](SCHEMA.md) defines shared request profiles, training identity
+and independent video rules for `provider-events-v3` and `media-v3`.
+
 ## What to version
 
 - **Data revision** (`version`). The publisher increments this number when the catalog changes. Callers can use it to identify the data in memory.
 - **Wire schema** (`schema_major`). The current schema is **1** at `/v1`. A breaking format needs a new major, a separate URL namespace and readers for that major. Readers reject unknown fields, incompatible required rules and invalid references atomically.
-- **SDK behavior**. The SDK implements `linear-v1`, `provider-events-v2` and `media-v2`. Readers that support only `media-v1` reject the expanded catalog. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support.
+- **SDK behavior**. Revision 13 uses `linear-v1`, `provider-events-v2` and `media-v2`. A profile snapshot requires a reader that supports both v3 rules. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support.
 
-## How the data binds
+## How the profile schema binds
+
+Each exact model ID selects a tokenizer and maps request shapes to named profiles. For example,
+Astra selects `o200k_base` for text and `oai-compact` for Chat and Responses. The profile supplies
+the first-user cost for both local estimation and the measured Responses baseline.
 
 The Rust build validates the training artifacts and generates both the bundled tables and
 the wire snapshot. Each learned assignment references one fit. A raw fit can be reused
@@ -21,11 +28,11 @@ Edit the target frame separately. The runtime subtracts the original message and
 overhead before applying the target, and checks both frames when reporting calibration.
 
 `bits` holds the 23 finite binary32 coefficients as unsigned integers in SDK feature order.
-`coefficients_sha256` covers their 92 little-endian bytes. The SDK multiplies and accumulates
+`fit_sha256` covers the training metadata and the 92 little-endian coefficient bytes. The SDK multiplies and accumulates
 in order in f32 and widens before rounding half up. Empty raw input counts as zero.
 Nonempty counts are clamped to 1 through 2,147,483,647, with the same upper limit in input bytes.
 
-Text, image and audio resolve independently, first by exact ID and then by longest eligible
+Text, image, audio and video resolve independently, first by exact ID and then by longest eligible
 prefix. Estimators resolve custom models first, then fetched models and finally bundled models
 on a lookup miss. A disabled assignment masks a broader rule and stops fallback. Models can have media, exact or provider
 metadata alone. The host chooses network destinations and supplies any external checkpoint
