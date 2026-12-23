@@ -4,8 +4,11 @@ import { globSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { arch, cpus, platform, release, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readModel } from '../plugins/benchmark-inputs.ts';
 import { groupBenchmarks } from '../src/microbench.mjs';
+import { captureProvenance } from './provenance.mjs';
 
+const provenance = captureProvenance(readModel('o200k_base').inputs);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const outPath = join(root, 'apps', 'docs', 'data', 'microbench.json');
 const temporaryPath = `${outPath}.${process.pid}.tmp`;
@@ -44,6 +47,7 @@ try {
   const rustc = execFileSync('rustc', ['--version'], { cwd: root, encoding: 'utf8' }).trim();
   const snapshot = {
     schemaVersion: 1,
+    provenance,
     measuredAt: new Date().toISOString(),
     host: {
       cpu: cpus()[0]?.model ?? 'unknown',

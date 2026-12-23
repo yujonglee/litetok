@@ -54,7 +54,7 @@ CodSpeed includes the registration file, Criterion macro and function names, gro
 | --- | --- | --- |
 | `stopdividingbyfour` | Estimate token count | Embedded registry name |
 | `tiktoken` | tiktoken-rs ordinary token count | Built-in `cl100k_base` or `o200k_base` |
-| `hf` | Hugging Face Tokenizers fast encode, then encoding length | Local tokenizer.json |
+| `hf` | Hugging Face Tokenizers `encode_into` with a reusable ID buffer, without special tokens | Local tokenizer.json |
 | `tokie` | Tokie count_tokens | Local tokenizer.json supported by Tokie |
 | `gigatoken` | Gigatoken memoized ByteLevel BPE encode into a reusable ID buffer | Local ByteLevel BPE tokenizer.json |
 | `noop` | Return zero | Measures the worker and harness overhead |
@@ -172,21 +172,6 @@ The script builds the stable and nightly release binaries, reads the registry-pi
 
 The held-out run reads the training corpus in `crates/stopdividingbyfour-train/data/corpus/` or the local directory in `STOPDIVIDINGBYFOUR_CORPUS`. Only aggregate measurements are published.
 
+Both captures record the Git commit, local changes flag, weight count and training corpus digest. The microbenchmarks use the `o200k_base` model for provenance and run on fixed fixtures. Check the recorded commit for scanner changes that preserve those inputs.
+
 The resulting `apps/docs/data/bench.json` holds individual rounds, engine versions, host details and workload settings. The scheduled-load comparison uses a single simulated worker. `npm --prefix apps/docs run build` renders the snapshot alongside the shipped accuracy reports and model sizes.
-
-## SIMD feature extraction
-
-These Apple M5 Max measurements compare the original 16-byte `wide` scanner with the scalar Llama 3 estimator. Values are median process CPU milliseconds per decimal MB. Each of 11 paired runs used the same release settings, inputs, and tokenizer. The order of the scalar and SIMD binaries alternated between runs. Every pair returned the same sum of estimates.
-
-| Input | Scalar | SIMD |
-| --- | ---: | ---: |
-| 253 held-out passages cycled eight times | 2.708 | 2.361 |
-| Varied synthetic prompts, 256 B | 2.628 | 2.200 |
-| Varied synthetic prompts, 4 KiB | 2.410 | 1.902 |
-| Varied synthetic prompts, 16 KiB | 2.398 | 1.872 |
-| Repeated ASCII prose with digits | 2.270 | 1.409 |
-| Repeated Japanese/Korean text | 1.995 | 2.003 |
-
-The varied synthetic cases used 6,000, 2,000 and 600 requests respectively. The dedicated language cases used 2,000 requests each. These runs used one-shot estimation without a prefix checkpoint or a content cache.
-
-In a separate nine-run comparison on one pass through the same 253 held-out passages, the SIMD estimator used 2.53 CPU ms/MB and exact Gigatoken used 18.69. After warming each engine on those passages, replay took 2.37 and 2.40 CPU ms/MB respectively. These timings cover native counting on this host.
