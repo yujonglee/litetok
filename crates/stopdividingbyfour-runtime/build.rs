@@ -210,10 +210,10 @@ fn generate(target: &Path, options: &Options) {
 
     writeln!(
         out,
-        "pub static RAW_FRAMINGS: &[(&str, &str, crate::RawFrame)] = &["
+        "pub static RAW_FRAMINGS: &[(&str, crate::RawFrame)] = &["
     )
     .unwrap();
-    for (model, tokenizer) in catalog.models() {
+    for (model, _) in catalog.models() {
         if let Some(frame) = catalog.raw_frame(model) {
             let template = match frame {
                 stopdividingbyfour_registry::RawFrame::Anthropic(f) => {
@@ -221,12 +221,7 @@ fn generate(target: &Path, options: &Options) {
                 }
                 _ => format!("{frame:?}"),
             };
-            writeln!(
-                out,
-                "({model:?}, {:?}, crate::RawFrame::{template}),",
-                tokenizer.as_str()
-            )
-            .unwrap();
+            writeln!(out, "({model:?}, crate::RawFrame::{template}),").unwrap();
         }
     }
     writeln!(out, "];").unwrap();

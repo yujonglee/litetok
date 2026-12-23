@@ -229,7 +229,6 @@ pub struct Catalog {
     pub version: u32,
     pub fits: BTreeMap<String, Fit>,
     pub text: Rules<Selection>,
-    pub legacy_requests: bool,
     pub images: Rules<ImageFormula>,
     pub audio: Rules<AudioFormula>,
 }
@@ -287,10 +286,9 @@ impl Snapshot {
     }
 
     pub fn validate(self) -> Result<Catalog, String> {
-        let legacy_requests = self.request_rule == "provider-events-v1";
         if self.schema_major != SCHEMA_MAJOR
             || self.version == 0
-            || (!legacy_requests && self.request_rule != REQUEST_RULE)
+            || self.request_rule != REQUEST_RULE
             || self.media_rule != MEDIA_RULE
         {
             return Err("unsupported schema, version or counting rules".into());
@@ -388,9 +386,9 @@ impl Snapshot {
                 || !exact
                 || request != rule.framing.is_some()
                 || rule.framing.is_some_and(|f| !f.is_valid())
-                || rule.raw_frame.is_some_and(|frame| {
-                    legacy_requests || request || rule.prefix || !frame.is_valid()
-                })
+                || rule
+                    .raw_frame
+                    .is_some_and(|frame| request || rule.prefix || !frame.is_valid())
                 || (rule.prefix && rule.provider.is_some())
             {
                 return Err(format!("invalid capabilities for {:?}", rule.id));
@@ -412,7 +410,6 @@ impl Snapshot {
             return Err("empty catalog".into());
         }
         Ok(Catalog {
-            legacy_requests,
             version: self.version,
             fits,
             text,

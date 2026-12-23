@@ -100,17 +100,6 @@ impl BoundSnapshot {
                     provider: CountProvider::OpenAi,
                     single_message_overhead,
                 }) => single_message_overhead.map(RawFrame::OpenAi),
-                // Old snapshots omitted Mistral. Never inherit by prefix or across tokenizers.
-                None if catalog.legacy_requests && !rule.prefix => {
-                    match crate::RequestFrame::bundled(&rule.id) {
-                        Some((name, frame @ RawFrame::Mistral(_)))
-                            if selection.tokenizer.id == name =>
-                        {
-                            Some(frame)
-                        }
-                        _ => None,
-                    }
-                }
                 _ => None,
             });
             Binding {

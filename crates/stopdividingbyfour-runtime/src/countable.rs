@@ -615,15 +615,12 @@ pub struct RequestFrame {
 impl RequestFrame {
     /// Select the measured framing of a bundled model, if available.
     pub fn for_model(model: &str) -> Self {
-        Self {
-            raw: Self::bundled(model).map(|(_, frame)| frame),
-        }
-    }
-
-    pub(crate) fn bundled(model: &str) -> Option<(&'static str, RawFrame)> {
         let frames = crate::model::RAW_FRAMINGS;
-        let i = frames.binary_search_by_key(&model, |&(id, _, _)| id).ok()?;
-        Some((frames[i].1, frames[i].2))
+        let raw = frames
+            .binary_search_by_key(&model, |&(id, _)| id)
+            .ok()
+            .map(|i| frames[i].1);
+        Self { raw }
     }
 
     /// Preserve an explicit catalog selection, including aliases with no provider.
