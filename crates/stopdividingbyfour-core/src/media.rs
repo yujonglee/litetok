@@ -643,6 +643,7 @@ fn saturate(tokens: u128) -> usize {
     usize::try_from(tokens).unwrap_or(usize::MAX)
 }
 
+// Bump the registry's MEDIA_RULE for changed counts or new wire variants.
 /// Evaluates an [`ImageFormula`] on `input` using deterministic `no_std` integer arithmetic.
 /// A count above `usize::MAX` saturates.
 pub fn count_image_formula(formula: ImageFormula, input: ImageInput) -> usize {
@@ -846,6 +847,7 @@ pub fn count_image_formula(formula: ImageFormula, input: ImageInput) -> usize {
     })
 }
 
+// Bump the registry's MEDIA_RULE for changed counts or new wire variants.
 /// Evaluates an [`AudioFormula`] on `input` using deterministic `no_std` integer arithmetic.
 /// A count above `usize::MAX` saturates.
 pub fn count_audio_formula(formula: AudioFormula, input: AudioInput) -> usize {
@@ -1135,6 +1137,17 @@ mod tests {
             count_audio_formula(formula, AudioInput::from_ms(duration_ms)),
             expected
         );
+    }
+
+    #[test]
+    fn chunked_audio_rounds_up_and_adds_overhead_once() {
+        let formula = AudioFormula::Chunked {
+            chunk_ms: nz64(1000),
+            tokens_per_chunk: 10,
+            overhead: 2,
+        };
+        assert_eq!(count_audio_formula(formula, AudioInput::from_ms(1000)), 12);
+        assert_eq!(count_audio_formula(formula, AudioInput::from_ms(1001)), 22);
     }
 
     // The patch and pixel limits bind at every size a header can claim.

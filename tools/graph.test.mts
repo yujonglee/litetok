@@ -92,6 +92,17 @@ test('shared fixtures and the snapshot example select the tests that consume the
   }
 })
 
+test('SDK registry defaults select the registry Worker in the registry workflow', () => {
+  for (const file of [
+    'bindings/node/registry.js',
+    'bindings/node/build-types.js',
+    'crates/stopdividingbyfour-providers/src/registry.rs',
+    'crates/stopdividingbyfour-registry/src/snapshot.rs',
+  ]) {
+    assert(affected(file, '--projects=tag:scope:registry').includes('@stopdividingbyfour/registry-worker'), file)
+  }
+})
+
 test('the runtime enables exact and snapshot for both Clippy and tests', () => {
   const { targets } = nxJson<{ targets: Record<'lint' | 'test', { options: { command: string } }> }>(
     'show',
