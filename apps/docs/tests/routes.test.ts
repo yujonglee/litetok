@@ -185,7 +185,17 @@ describe('docs Worker routes', () => {
     ],
     [
       '/docs/registry',
-      { has: ['https://registry.stopdividingbyfour.com/v1/latest.json', 'STOPDIVIDINGBYFOUR_OFFLINE'] },
+      {
+        has: [
+          'data-node-id="registry"',
+          'Hugging Face',
+          'Local model lookup',
+          'id="custom"',
+          'my-chat',
+          'https://registry.stopdividingbyfour.com/v1/latest.json',
+          'STOPDIVIDINGBYFOUR_OFFLINE',
+        ],
+      },
     ],
     [
       '/docs/training',
