@@ -2,12 +2,28 @@ reference = "https://docs.cloud.google.com/gemini/platform/models/gemini/3-pro-i
 note = "Gemini 3 Pro Image charges 560 tokens per reference image."
 models = [
     "gemini-3-pro-image",
+    "gemini-3-pro-image-20260528",
+    "gemini-3-pro-image-preview",
+    "gemini-3-pro-image:batch",
     "google/gemini-3-pro-image",
     "google/gemini-3-pro-image-20260528",
+    "google/gemini-3-pro-image-preview",
+    "google/gemini-3-pro-image:batch",
     "models/gemini-3-pro-image",
+    "models/gemini-3-pro-image-20260528",
+    "models/gemini-3-pro-image-preview",
+    "models/gemini-3-pro-image:batch",
     "publishers/google/models/gemini-3-pro-image",
+    "publishers/google/models/gemini-3-pro-image-20260528",
+    "publishers/google/models/gemini-3-pro-image-preview",
+    "publishers/google/models/gemini-3-pro-image:batch",
 ]
-prefixes = ["gemini-3-pro-image-"]
+prefixes = [
+    "gemini-3-pro-image-",
+    "google/gemini-3-pro-image-",
+    "models/gemini-3-pro-image-",
+    "publishers/google/models/gemini-3-pro-image-",
+]
 
 [formula]
 type = "fixed"

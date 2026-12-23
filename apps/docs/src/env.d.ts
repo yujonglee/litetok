@@ -13,6 +13,7 @@ declare const __NOTEBOOK_PROJECT__: {
 };
 
 declare const __SOCIAL_CARD_COLORS__: typeof import('../theme-colors.mjs').socialCardColors;
+declare const __BENCHMARK_INPUTS__: ReturnType<typeof import('../plugins/benchmark-inputs').benchmarkInputs>;
 
 declare module '*.mdx?fences' {
   import type { prepareCodeFence } from '@stopdividingbyfour/notebook-markdown/code-fence';

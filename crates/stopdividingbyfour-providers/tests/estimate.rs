@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use stopdividingbyfour_providers::{
     estimate_chat_completions, estimate_messages, estimate_responses, Error,
 };
-use stopdividingbyfour_runtime::{request_estimator, ImageInput, Model};
+use stopdividingbyfour_runtime::{request_model, ImageInput, Model};
 
 const CLAUDE: &str = "claude-sonnet-5-5";
 /// The first bytes of a 1x1 PNG, through its dimensions.
@@ -27,8 +27,11 @@ fn messages_matches_the_calibrated_estimator(#[case] content: Value) {
     });
     let estimate = estimate_messages(&body.to_string()).unwrap();
     assert_eq!(
-        Some(estimate.total()),
-        request_estimator(CLAUDE).unwrap().estimate("Hello, Claude")
+        estimate.total(),
+        request_model(CLAUDE)
+            .unwrap()
+            .try_estimate_bytes(b"Hello, Claude")
+            .unwrap()
     );
     assert!(estimate.calibrated);
 }

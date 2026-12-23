@@ -1,6 +1,7 @@
 import type { Series } from '@stopdividingbyfour/notebook-core';
 import { z } from 'astro/zod';
 import raw from '../../data/bench.json';
+import { Provenance, Versions } from './provenance';
 
 const count = z.number().int().nonnegative();
 const positive = z.number().positive();
@@ -20,6 +21,12 @@ const Throughput = z.object({
 
 export const Bench = z.object({
   schemaVersion: z.literal(1),
+  provenance: Provenance.optional().catch(undefined),
+  versions: Versions.optional().catch(undefined),
+  toolchains: z.object({ stable: z.string(), nightly: z.string() }).optional(),
+  source: z
+    .object({ type: z.string(), repo: z.string(), revision: z.string(), file: z.string(), sha256: z.string() })
+    .optional(),
   estimator: z.string(),
   measuredAt: z.iso.datetime(),
   host: Host,
@@ -43,6 +50,7 @@ export const Bench = z.object({
     }),
   ),
   heldOut: z.object({
+    corpusSha256: z.string().optional(),
     minCodePoints: count,
     requests: count,
     inputBytes: count,
@@ -58,21 +66,23 @@ export const Bench = z.object({
       p99Ms: positive,
     }),
   ),
-  growing: z.object({
-    cpu: z.string(),
-    tokenizer: z.string(),
-    turns: z.array(count).nonempty(),
-    initialBytes: count,
-    turnBytes: count,
-    samples: z.array(
-      z.object({
-        engine: Engine,
-        mode: z.enum(['full', 'verified', 'append']),
-        turns: count,
-        medianMs: positive,
-      }),
-    ),
-  }),
+  growing: z
+    .object({
+      cpu: z.string(),
+      tokenizer: z.string(),
+      turns: z.array(count).nonempty(),
+      initialBytes: count,
+      turnBytes: count,
+      samples: z.array(
+        z.object({
+          engine: Engine,
+          mode: z.enum(['full', 'verified', 'append']),
+          turns: count,
+          medianMs: positive,
+        }),
+      ),
+    })
+    .optional(),
   requestLocal: z.object({
     cpu: z.string(),
     tokenizer: z.string(),
@@ -129,12 +139,12 @@ export const passages: readonly PassageRow[] = bench.protocol.engines.map((engin
 const { engines, sizes, cacheBytes, rates } = bench.protocol;
 type Scenario = Bench['cpu'][number]['case'];
 
-function cpu(engine: Engine, bytes: number, scenario: Scenario, field: 'cpuMsPerMB' | 'mbPerSecond'): number {
-  return median(
-    bench.cpu
-      .filter((row) => row.engine === engine && row.bytes === bytes && row.case === scenario)
-      .map((row) => row[field]),
-  );
+function cpuSamples(engine: Engine, bytes: number, scenario: Scenario) {
+  return bench.cpu.filter((row) => row.engine === engine && row.bytes === bytes && row.case === scenario);
+}
+
+function cpu(engine: Engine, bytes: number): number {
+  return median(cpuSamples(engine, bytes, 'varied').map((row) => row.cpuMsPerMB));
 }
 
 function cheapest<T>(rows: readonly T[], cost: (row: T) => number): T {
@@ -152,31 +162,35 @@ export const cheapestExactPassage: PassageRow = cheapest(
 
 export const firstPassCpu: readonly Series[] = engines.map((engine) => ({
   name: engineLabels[engine],
-  values: sizes.map((bytes) => cpu(engine, bytes, 'varied', 'cpuMsPerMB')),
+  values: sizes.map((bytes) => cpu(engine, bytes)),
 }));
 
 export const firstPassAtCacheSize = {
-  stopdividingbyfour: cpu('stopdividingbyfour', cacheBytes, 'varied', 'cpuMsPerMB'),
+  stopdividingbyfour: cpu('stopdividingbyfour', cacheBytes),
   exact: cheapest(
     exactEngines.map((engine) => ({
       label: engineLabels[engine],
-      msPerMB: cpu(engine, cacheBytes, 'varied', 'cpuMsPerMB'),
+      msPerMB: cpu(engine, cacheBytes),
     })),
     (row) => row.msPerMB,
   ),
 };
 
-const reuseCases = ['varied', 'replay', 'repeat', 'shared-prefix'] as const;
+// Older saved notebook cells can still import these series from the original snapshot.
+const reuseCases: Scenario[] = ['varied', 'replay', 'repeat', 'shared-prefix'];
+const hasReuse = bench.cpu.some((row) => row.case === 'replay');
 
-export const reuseThroughput: readonly Series[] = engines.map((engine) => ({
-  name: engineLabels[engine],
-  values: reuseCases.map((scenario) => cpu(engine, cacheBytes, scenario, 'mbPerSecond')),
-}));
+export const reuseThroughput: readonly Series[] = hasReuse
+  ? engines.map((engine) => ({
+      name: engineLabels[engine],
+      values: reuseCases.map((scenario) =>
+        median(cpuSamples(engine, cacheBytes, scenario).map((row) => row.mbPerSecond)),
+      ),
+    }))
+  : [];
 
-export const gigatokenReuse = {
-  firstPass: cpu('gigatoken', cacheBytes, 'varied', 'mbPerSecond'),
-  replay: cpu('gigatoken', cacheBytes, 'replay', 'mbPerSecond'),
-};
+const giga = reuseThroughput.find((series) => series.name === engineLabels.gigatoken);
+export const gigatokenReuse = giga && { firstPass: giga.values[0], replay: giga.values[1] };
 
 const growingModes = [
   ['stopdividingbyfour', 'verified', 'stopdividingbyfour · verify prefix'],
@@ -185,16 +199,17 @@ const growingModes = [
   ['gigatoken', 'full', 'Gigatoken · rescan'],
 ] as const;
 
-export const growingTime: readonly Series[] = growingModes.map(([engine, mode, name]) => ({
-  name,
-  values: bench.growing.turns.map((turns) => {
-    const sample = bench.growing.samples.find(
-      (row) => row.engine === engine && row.mode === mode && row.turns === turns,
-    );
-    if (!sample) throw new Error(`Missing growing sample for ${engine} ${mode} at ${turns} turns`);
-    return sample.medianMs;
-  }),
-}));
+const growing = bench.growing;
+export const growingTime: readonly Series[] = growing
+  ? growingModes.map(([engine, mode, name]) => ({
+      name,
+      values: growing.turns.map((turns) => {
+        const sample = growing.samples.find((row) => row.engine === engine && row.mode === mode && row.turns === turns);
+        if (!sample) throw new Error(`Missing growing sample for ${engine} ${mode} at ${turns} turns`);
+        return sample.medianMs;
+      }),
+    }))
+  : [];
 
 export interface LoadRow {
   rps: number;

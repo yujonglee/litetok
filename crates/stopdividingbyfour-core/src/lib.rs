@@ -23,8 +23,8 @@ pub use error::EstimateError;
 pub use features::{features, FEATURE_COUNT, FEATURE_NAMES};
 pub use media::{
     count_audio_formula, count_image_formula, count_video_formula, AudioInput, AudioSpec,
-    ImageDetail, ImageInput, ImageSpec, MediaError, ParseImageDetailError, VideoInput,
-    VideoResolution, VideoSpec,
+    ImageDetail, ImageInput, ImageSpec, MediaError, ParseImageDetailError,
+    ParseVideoResolutionError, VideoInput, VideoResolution, VideoSpec,
 };
 pub use prefix::PrefixEstimate;
 pub use single_user::{JointEstimate, SingleUserEstimator};

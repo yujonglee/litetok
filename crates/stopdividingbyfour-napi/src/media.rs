@@ -21,6 +21,7 @@ pub struct ImageDimensions {
     /// Height in pixels.
     pub height: u32,
     /// "png", "jpeg", "webp" or "gif".
+    #[napi(ts_type = "'png' | 'jpeg' | 'webp' | 'gif'")]
     pub format: String,
 }
 
@@ -75,7 +76,12 @@ impl ImageCounter {
 
     /// Tokens for an image of this size in pixels. `detail` is "auto", "low" or "high", and "auto" when left out.
     #[napi]
-    pub fn count(&self, width: f64, height: f64, detail: Option<String>) -> napi::Result<u32> {
+    pub fn count(
+        &self,
+        width: f64,
+        height: f64,
+        #[napi(ts_arg_type = "'auto' | 'low' | 'high' | null")] detail: Option<String>,
+    ) -> napi::Result<u32> {
         let detail = parse_detail(detail)?;
         let input = js(binding::image_input_from_f64(width, height, detail))?;
         Ok(count(self.inner.count(input)))
@@ -87,7 +93,11 @@ impl ImageCounter {
 impl ImageCounter {
     /// Tokens for PNG, JPEG, WebP, or GIF data, with the size read from its header. `detail` is "auto", "low" or "high", and "auto" when left out.
     #[napi]
-    pub fn count_bytes(&self, bytes: &[u8], detail: Option<String>) -> napi::Result<u32> {
+    pub fn count_bytes(
+        &self,
+        bytes: &[u8],
+        #[napi(ts_arg_type = "'auto' | 'low' | 'high' | null")] detail: Option<String>,
+    ) -> napi::Result<u32> {
         let detail = parse_detail(detail)?;
         js(self.inner.count_bytes(bytes, detail)).map(count)
     }
@@ -164,21 +174,6 @@ pub struct VideoMetadata {
     pub sampled_frames: Option<f64>,
 }
 
-fn video_field(value: Option<f64>) -> napi::Result<Option<u32>> {
-    value
-        .map(|v| {
-            let n = v as u32;
-            if n == 0 || f64::from(n) != v {
-                return Err(napi::Error::new(
-                    napi::Status::InvalidArg,
-                    "expected a positive video dimension or frame count",
-                ));
-            }
-            Ok(n)
-        })
-        .transpose()
-}
-
 fn video_input(
     duration_ms: f64,
     resolution: Option<String>,
@@ -195,10 +190,10 @@ fn video_input(
     let metadata = metadata.unwrap_or_default();
     js(binding::video_metadata(
         input,
-        video_field(metadata.width)?,
-        video_field(metadata.height)?,
-        video_field(metadata.source_frames)?,
-        video_field(metadata.sampled_frames)?,
+        js(binding::video_field_from_f64(metadata.width))?,
+        js(binding::video_field_from_f64(metadata.height))?,
+        js(binding::video_field_from_f64(metadata.source_frames))?,
+        js(binding::video_field_from_f64(metadata.sampled_frames))?,
     ))
 }
 
@@ -332,7 +327,7 @@ impl Model {
         &self,
         width: f64,
         height: f64,
-        detail: Option<String>,
+        #[napi(ts_arg_type = "'auto' | 'low' | 'high' | null")] detail: Option<String>,
     ) -> napi::Result<u32> {
         let detail = parse_detail(detail)?;
         let input = js(binding::image_input_from_f64(width, height, detail))?;
@@ -368,7 +363,11 @@ impl Model {
 impl Model {
     /// Tokens for PNG, JPEG, WebP, or GIF data, with the size read from its header. `detail` is "auto", "low" or "high", and "auto" when left out.
     #[napi]
-    pub fn count_image_bytes(&self, bytes: &[u8], detail: Option<String>) -> napi::Result<u32> {
+    pub fn count_image_bytes(
+        &self,
+        bytes: &[u8],
+        #[napi(ts_arg_type = "'auto' | 'low' | 'high' | null")] detail: Option<String>,
+    ) -> napi::Result<u32> {
         let detail = parse_detail(detail)?;
         js(self.inner.count_image_bytes(bytes, detail)).map(count)
     }

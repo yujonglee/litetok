@@ -33,20 +33,30 @@ fn convert(
     })
 }
 
+/// JSON-encoded Anthropic Messages or OpenAI Chat Completions request body.
+#[napi]
+#[expect(dead_code, reason = "only the generated declarations use it")]
+pub type MessagesJson = String;
+
+/// JSON-encoded OpenAI Responses request body.
+#[napi]
+#[expect(dead_code, reason = "only the generated declarations use it")]
+pub type ResponsesJson = String;
+
 /// Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`).
-#[napi(ts_args_type = "body: { model: string; messages: ReadonlyArray<object> }")]
+#[napi(ts_args_type = "json: MessagesJson")]
 pub fn estimate_messages(json: String) -> napi::Result<RequestEstimate> {
     convert(providers::estimate_messages(&json))
 }
 
 /// Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`).
-#[napi(ts_args_type = "body: { model: string; messages: ReadonlyArray<object> }")]
+#[napi(ts_args_type = "json: MessagesJson")]
 pub fn estimate_chat_completions(json: String) -> napi::Result<RequestEstimate> {
     convert(providers::estimate_chat_completions(&json))
 }
 
 /// Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`).
-#[napi(ts_args_type = "body: { model?: string; input?: string | ReadonlyArray<object> | null }")]
+#[napi(ts_args_type = "json: ResponsesJson")]
 pub fn estimate_responses(json: String) -> napi::Result<RequestEstimate> {
     convert(providers::estimate_responses(&json))
 }
@@ -107,10 +117,7 @@ pub struct Estimator(providers::Estimator);
 #[napi]
 impl Estimator {
     /// A custom model takes precedence over a built-in one with the same ID.
-    #[napi(
-        constructor,
-        ts_args_type = "options?: { models?: ReadonlyArray<CustomModel> }"
-    )]
+    #[napi(constructor, ts_args_type = "models: string, registry?: string")]
     pub fn new(models: String, registry: Option<String>) -> napi::Result<Self> {
         let registry = registry.map(|json| providers::Registry::from_json(&json));
         let registry = js(registry.transpose())?;
@@ -140,21 +147,19 @@ impl Estimator {
     }
 
     /// Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`).
-    #[napi(ts_args_type = "body: { model: string; messages: ReadonlyArray<object> }")]
+    #[napi(ts_args_type = "json: MessagesJson")]
     pub fn estimate_messages(&self, json: String) -> napi::Result<RequestEstimate> {
         convert(self.0.estimate_messages(&json))
     }
 
     /// Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`).
-    #[napi(ts_args_type = "body: { model: string; messages: ReadonlyArray<object> }")]
+    #[napi(ts_args_type = "json: MessagesJson")]
     pub fn estimate_chat_completions(&self, json: String) -> napi::Result<RequestEstimate> {
         convert(self.0.estimate_chat_completions(&json))
     }
 
     /// Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`).
-    #[napi(
-        ts_args_type = "body: { model?: string; input?: string | ReadonlyArray<object> | null }"
-    )]
+    #[napi(ts_args_type = "json: ResponsesJson")]
     pub fn estimate_responses(&self, json: String) -> napi::Result<RequestEstimate> {
         convert(self.0.estimate_responses(&json))
     }

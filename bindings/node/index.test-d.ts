@@ -9,6 +9,7 @@ import type {
   VideoCounter,
   imageDimensions,
 } from 'stopdividingbyfour'
+import type * as native from './native.js'
 
 declare const tokenizer: TextTokenizer
 export const _estimateText: number = tokenizer.countEstimate('hello')
@@ -17,6 +18,8 @@ export const _prefix: PrefixEstimate = tokenizer.prefix()
 
 declare const model: Model
 export const _imgTokens: number = model.countImage(1024, 1024, 'high')
+// @ts-expect-error Image detail does not support the medium video resolution.
+model.countImage(1024, 1024, 'medium')
 export const _audTokens: number = model.countAudio(1000)
 
 export const _videoTokens: number = model.countVideo(2000, 'high', 0.5, false)
@@ -34,6 +37,7 @@ declare const image: ImageCounter
 declare const sniff: typeof imageDimensions
 const png = new Uint8Array()
 export const _imageBytes = [image.countBytes(png), model.countImageBytes(png), sniff(png).width]
+export const _imageFormat: 'png' | 'jpeg' | 'webp' | 'gif' = sniff(png).format
 // @ts-expect-error Image data is bytes only.
 image.countBytes('image')
 // @ts-expect-error Image data is bytes only.
@@ -61,3 +65,12 @@ export const _registry: Promise<Registry> = RegistryClass.fetch({ url: 'https://
 export const _fromRegistry: Estimator = new EstimatorClass({ registry: RegistryClass.fromJson('') })
 // @ts-expect-error A registry is made by `fromJson` or `fetch`.
 new RegistryClass()
+
+declare const addon: typeof native
+const embedded = new addon.Estimator('[]')
+embedded.estimateMessages(JSON.stringify({ model: 'claude-next', messages: [] }))
+addon.estimateResponses('{"input":"Hi"}')
+// @ts-expect-error The addon requires the custom models as JSON.
+new addon.Estimator()
+// @ts-expect-error Only the package wrapper serializes a request object.
+addon.estimateChatCompletions({ model: 'gpt-4o', messages: [] })

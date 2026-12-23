@@ -310,14 +310,7 @@ impl Countable for Messages<'_> {
 
     #[inline]
     fn overhead(&self) -> usize {
-        let names = if self.framing.per_name == 0 {
-            0
-        } else {
-            self.messages.iter().filter(|m| m.name.is_some()).count()
-        };
-        self.framing.per_message * self.messages.len()
-            + self.framing.per_name * names
-            + self.framing.reply
+        Flattened(*self).overhead()
     }
 }
 

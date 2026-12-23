@@ -6,9 +6,9 @@
     "sharesDatabaseId": "8e2acb1f-9133-4cdd-b8ab-d17f6a0ada0b"
   },
   "scripts": {
-    "build": "astro build && node scripts/api-links.mjs",
+    "build": "astro build",
     "typecheck": "astro check",
-    "test": "node --test 'src/**/*.test.ts'",
+    "test": "node --test 'src/**/*.test.ts' && node scripts/readme.mjs --check",
     "bench": "node scripts/benchmark.mjs",
     "microbench": "node scripts/microbench.mjs",
     "size": "python ../../tools/size/measure.py --docs",
@@ -37,7 +37,7 @@
     "@stopdividingbyfour/notebook-react": "workspace:*",
     "@stopdividingbyfour/tokenizer-contract": "workspace:*",
     "@stopdividingbyfour/ui": "workspace:*",
-    "@t3-oss/env-core": "^0.13.11",
+    "@t3-oss/env-core": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@tanstack/react-query": "catalog:",
     "astro": "^7.5.2",
@@ -55,17 +55,17 @@
     "stopdividingbyfour": "workspace:*",
     "tailwindcss": "catalog:",
     "usehooks-ts": "catalog:",
-    "zod": "4.6.7"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@astrojs/check": "catalog:",
-    "@cloudflare/workers-types": "5.20261216.1",
+    "@cloudflare/workers-types": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "cf": "^1.2.0",
+    "cf": "catalog:",
     "drizzle-kit": "1.0.0-rc.6",
     "typescript": "catalog:",
-    "vite": "^8.4.4",
+    "vite": "catalog:",
     "vitest": "^5.1.2"
   }
 }
