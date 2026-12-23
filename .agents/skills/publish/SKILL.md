@@ -5,7 +5,7 @@ description: Prepare and verify a stopdividingbyfour release PR, rebuild artifac
 
 - Run commands from the repository root. Check the requested version and which steps the user authorized. Keep credentials, login prompts, and two-factor codes on the maintainer’s machine.
 - **Prepare the version PR**
-  - Start from the latest `main` with full Git history. Use the tool versions in `mise.toml`. Install the locked workspace dependencies as described in [workspace tasks](../../../DEVELOPMENT.md#workspace-tasks).
+  - Start from the latest `main` with full Git history. Use the tool versions in `mise.toml`. Install the locked workspace dependencies as described in the [contributing skill](../contributing/SKILL.md).
   - For a higher version, preview `mise exec -- pnpm nx run @stopdividingbyfour/workspace:prepare-release <version> --output-style=static`. This calls only the version phase of Nx Release. Use a stable version without the `v` prefix. Append `--write` to apply an approved bump. Leave tagging and publishing to the steps below.
   - Check `Cargo.toml`, `Cargo.lock`, `bindings/node/package.json`, and `bindings/node/native.js`. Python inherits the Cargo version. For a rebuild of the current version, skip the bump.
   - Run `mise exec -- pnpm nx run @stopdividingbyfour/workspace:check` and commit the intended changes. Open the release PR against `main` before tagging anything.
