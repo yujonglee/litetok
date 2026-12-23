@@ -1,6 +1,6 @@
 //! Every tokenizer reproduces the estimates training recorded for the fixed texts in
-//! `tests/golden.toml`. A runtime change that alters any estimate fails here until the feature
-//! version is bumped and the data retrained, so stale data cannot ship silently.
+//! `tests/golden.toml`. Deliberate changes to inference semantics require a new
+//! `LinearV1Weights::CONTRACT` ID, SDK support and retraining.
 
 #![cfg(feature = "estimate")]
 
@@ -170,7 +170,8 @@ fn golden_tokenizers(golden_fixture: GoldenFixture) {
             .map(|v| v.as_float().unwrap())
             .collect();
         let message = format!(
-            "{}: output differs from training. If the runtime changed on purpose, retrain with \
+            "{}: output differs from training. For deliberate semantic changes, introduce a new \
+             LinearV1Weights::CONTRACT ID, add SDK support and retrain with \
              `cargo run -p stopdividingbyfour-train -- tokenizer --all`",
             tokenizer.name()
         );

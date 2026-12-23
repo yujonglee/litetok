@@ -7,8 +7,8 @@ pub const STRIDE: usize = 32;
 const ACCENTED: u8 = 27;
 const CONTINUATION: u8 = 28;
 
-/// The symbol of a byte: 1 to 26 for a letter of either case, one for the first byte of an
-/// accented letter, one for its later bytes, and 0 for anything else.
+/// Linear-v1 scores every 0xE1 lead as accented Latin, including Georgian, Khmer,
+/// Burmese, Ethiopic, Hangul Jamo and Greek Extended characters.
 #[inline(always)]
 const fn symbol(b: u8) -> u8 {
     let letter = (b | 0x20).wrapping_sub(b'a');
@@ -25,9 +25,10 @@ const fn symbol(b: u8) -> u8 {
 
 const BLOCK: usize = 64;
 
-/// A score for each pair, by the symbol before and the symbol itself: 0 for a byte outside Latin
-/// words, 1 to 26 for a letter of either case, 27 for the first byte of an accented letter and 28
-/// for its later bytes.
+/// Scores indexed by previous and current byte symbols. ASCII letters of either case
+/// map to 1–26, leads 0xC3–0xC9 and 0xE1 to 27, UTF-8 continuation bytes to 28 and
+/// all other bytes to 0. Under linear-v1, even non-Latin 0xE1 leads score as accented
+/// Latin after a space (0, 27) or a continuation byte (28, 27).
 pub struct PairTable([[u8; STRIDE]; STRIDE]);
 
 impl PairTable {
@@ -164,7 +165,7 @@ mod tests {
     }
 
     #[rstest]
-    fn text_without_latin_letters_scores_nothing() {
+    fn text_without_letter_symbols_scores_nothing() {
         assert_eq!(total(&["12 + 3 = 15; 東京 한국 Привет नमस्ते"]), 0);
     }
 
