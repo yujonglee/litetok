@@ -10,12 +10,12 @@ pub mod tiktoken;
 use std::{fs, io::Write, path::Path, time::Duration};
 
 use sha2::{Digest, Sha256};
+use ureq::{typestate::WithoutBody, RequestBuilder};
 
 pub use hf::{count_raw, raw_options};
 pub use tiktoken::{encoding as tiktoken, CoreBPE, Encoding};
 
 const PINNED_LIMIT: u64 = 1 << 30;
-const PINNED_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -75,12 +75,30 @@ fn try_mirrors(
 pub fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>, Error> {
     let path = cache.join(sha256);
     if let Ok(data) = fs::read(&path) {
-        if format!("{:x}", Sha256::digest(&data)) == sha256 {
+        if verify(&data, url, sha256).is_ok() {
             return Ok(data);
         }
     }
-    let data = hub::download(url, PINNED_LIMIT, PINNED_TIMEOUT)?;
-    let actual = format!("{:x}", Sha256::digest(&data));
+    let data = hub::download(url, PINNED_LIMIT, pinned_timeouts)?;
+    verify(&data, url, sha256)?;
+    fs::create_dir_all(cache)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(cache)?;
+    tmp.write_all(&data)?;
+    tmp.persist(path).map_err(|e| e.error)?;
+    Ok(data)
+}
+
+fn pinned_timeouts(request: RequestBuilder<WithoutBody>) -> RequestBuilder<WithoutBody> {
+    request
+        .config()
+        .timeout_global(Some(Duration::from_secs(120)))
+        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_per_read(Some(Duration::from_secs(15)))
+        .build()
+}
+
+fn verify(data: &[u8], url: &str, sha256: &str) -> Result<(), Error> {
+    let actual = format!("{:x}", Sha256::digest(data));
     if actual != sha256 {
         return Err(Error::DigestMismatch {
             url: url.to_owned(),
@@ -88,11 +106,7 @@ pub fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>, Error> {
             expected: sha256.to_owned(),
         });
     }
-    fs::create_dir_all(cache)?;
-    let mut tmp = tempfile::NamedTempFile::new_in(cache)?;
-    tmp.write_all(&data)?;
-    tmp.persist(path).map_err(|e| e.error)?;
-    Ok(data)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -134,6 +148,8 @@ mod tests {
         let urls = ["first", "second"].map(String::from);
         for error in [
             fetch_error(ureq::Error::Timeout(ureq::Timeout::Global)),
+            fetch_error(ureq::Error::Timeout(ureq::Timeout::Connect)),
+            fetch_error(ureq::Error::Timeout(ureq::Timeout::PerRead)),
             fetch_error(ureq::Error::StatusCode(429)),
             Error::Io(std::io::ErrorKind::PermissionDenied.into()),
             Error::InvalidHubToken,

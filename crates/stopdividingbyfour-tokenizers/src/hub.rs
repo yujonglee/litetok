@@ -1,5 +1,5 @@
 //! Public Hugging Face Hub adapter. Only metadata and tokenizer data are fetched.
-use std::time::Duration;
+use std::{sync::LazyLock, time::Duration};
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -13,18 +13,24 @@ use crate::{hf, resolver::ResolvedModel, Error};
 
 const METADATA_LIMIT: u64 = 4 << 20;
 const TOKENIZER_LIMIT: u64 = 64 << 20;
-const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(30);
+
+static AGENT: LazyLock<ureq::Agent> = LazyLock::new(ureq::Agent::new_with_defaults);
+
+pub(crate) fn get(url: &str) -> Result<RequestBuilder<WithoutBody>, Error> {
+    request(url, std::env::var("HF_TOKEN").ok().as_deref())
+}
 
 // Pinned sources can also be direct URLs outside the Hub. Keep ureq's default
 // policy of stripping Authorization on redirects, including CDN downloads.
 fn request(url: &str, token: Option<&str>) -> Result<RequestBuilder<WithoutBody>, Error> {
-    let request = ureq::get(url).header("User-Agent", "stopdividingbyfour");
+    let request = AGENT.get(url);
     let hub = request.uri_ref().is_some_and(|uri| {
         uri.scheme_str() == Some("https")
             && uri
                 .authority()
                 .is_some_and(|a| a.as_str() == "huggingface.co")
     });
+    let request = request.header("User-Agent", "stopdividingbyfour");
     let Some(token) = token.map(str::trim).filter(|t| hub && !t.is_empty()) else {
         return Ok(request);
     };
@@ -34,15 +40,23 @@ fn request(url: &str, token: Option<&str>) -> Result<RequestBuilder<WithoutBody>
     Ok(request.header("Authorization", header))
 }
 
-pub(crate) fn download(url: &str, limit: u64, timeout: Duration) -> Result<Vec<u8>, Error> {
+fn discovery_timeout(request: RequestBuilder<WithoutBody>) -> RequestBuilder<WithoutBody> {
+    request
+        .config()
+        .timeout_global(Some(Duration::from_secs(30)))
+        .build()
+}
+
+pub(crate) fn download(
+    url: &str,
+    limit: u64,
+    timeouts: fn(RequestBuilder<WithoutBody>) -> RequestBuilder<WithoutBody>,
+) -> Result<Vec<u8>, Error> {
     let failure = |source| Error::Fetch {
         url: url.into(),
         source,
     };
-    request(url, std::env::var("HF_TOKEN").ok().as_deref())?
-        .config()
-        .timeout_global(Some(timeout))
-        .build()
+    timeouts(get(url)?)
         .call()
         .map_err(failure)?
         .body_mut()
@@ -80,13 +94,13 @@ impl Checkpoint {
         let metadata: Value = serde_json::from_slice(&download(
             &format!("https://huggingface.co/api/models/{repo}"),
             METADATA_LIMIT,
-            DISCOVERY_TIMEOUT,
+            discovery_timeout,
         )?)?;
         let revision = public_revision(&metadata)?;
         let bytes = download(
             &format!("https://huggingface.co/{repo}/resolve/{revision}/tokenizer.json"),
             TOKENIZER_LIMIT,
-            DISCOVERY_TIMEOUT,
+            discovery_timeout,
         )?;
         let base = &metadata["cardData"]["base_model"];
         let bases = base
@@ -161,7 +175,7 @@ fn parse_config(response: Result<Vec<u8>, Error>) -> Result<Config, Error> {
 
 fn fetch_config(repo: &str, revision: &str) -> Result<Config, Error> {
     let url = format!("https://huggingface.co/{repo}/resolve/{revision}/config.json");
-    parse_config(download(&url, METADATA_LIMIT, DISCOVERY_TIMEOUT))
+    parse_config(download(&url, METADATA_LIMIT, discovery_timeout))
 }
 
 /// Retain the verified revision and probe results while config is unavailable.
