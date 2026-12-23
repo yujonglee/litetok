@@ -1,6 +1,6 @@
 import * as ScrollNav from '@stopdividingbyfour/ui/components/scroll-nav';
 import { cn, mergeRefs } from '@stopdividingbyfour/ui/lib/utils';
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import { frameRadius, type NotebookSection } from './notebook';
 
 export const findCanvas = (menu: HTMLElement | null) =>
@@ -30,6 +30,15 @@ export function SectionLink({ className, ...props }: ScrollNav.LinkProps) {
   return <ScrollNav.Link className={cn('px-2.5 py-1 sm:px-3 sm:py-1.5', className)} {...props} />;
 }
 
+/** Preserve native fragment focus for keyboard jumps while the scroll spy handles scrolling. */
+function focusHeading(event: ReactMouseEvent<HTMLAnchorElement>, id: string) {
+  if (event.detail !== 0 || !ScrollNav.isPlainClick(event)) return;
+  const heading = document.getElementById(id);
+  if (!heading) return;
+  if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
 export type SectionNavProps = Omit<ScrollNav.RootProps, 'value' | 'defaultValue' | 'onValueChange'> & {
   sections: readonly NotebookSection[];
   contentsRef?: RefObject<HTMLElement | null>;
@@ -56,7 +65,7 @@ export function SectionNav({ sections, contentsRef, children, className, ref, ..
     >
       {children ??
         sections.map(({ id, label }) => (
-          <SectionLink key={id} value={id}>
+          <SectionLink key={id} value={id} onClick={(event) => focusHeading(event, id)}>
             {label}
           </SectionLink>
         ))}
