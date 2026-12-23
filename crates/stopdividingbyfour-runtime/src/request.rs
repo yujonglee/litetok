@@ -198,6 +198,7 @@ impl Model {
                 .expect("text is longer than the estimator accepts");
         });
 
+        let eligible = request.calibration_eligible();
         let total = joint.total();
         let framing = self.custom_framing().unwrap_or(model.framing);
         let reframed = model.reframe_as(framing, total, &shape.framed);
@@ -207,14 +208,14 @@ impl Model {
             overhead: reframed - text,
             ..TokenBreakdown::default()
         };
-        self.add_media(&Flattened(&request), &mut tokens)?;
+        self.add_media(&Flattened(request), &mut tokens)?;
         Ok(RequestEstimate {
             tokens,
             calibrated: self.custom_framing().is_none()
                 && self.id() == model.estimator.id.as_str()
                 && model.matches_training()
                 && shape.is_single_user_text()
-                && request.calibration_eligible(),
+                && eligible,
         })
     }
 }
