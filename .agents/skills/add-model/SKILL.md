@@ -39,6 +39,7 @@ Run commands from the repository root. The [model catalog guide](../../../crates
   - The scripts read `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` from the environment. Inject them for the one command from your secret manager. Never print them or write them to a file.
   - Send only the scripts' fixed probes and the checked-in corpus to a provider.
 - **Verify**
+  - Run `mise exec -- pnpm nx run @stopdividingbyfour/registry-worker:snapshot` and review the [generated files](../../../apps/registry/README.md#publish-a-revision). A new alias typically changes only the family file and snapshot. A new bundled estimator also generates Cargo features and the facade README row.
   - Run `mise exec -- pnpm nx run stopdividingbyfour-registry:test`. It rejects unknown fields, duplicate models, and `count_api` models the file does not map.
   - For an endpoint-only model, start the [server](../../../apps/server/README.md) with `COUNT_API_FALLBACK=true` and a key, then send `/count` one `text` request and one `messages` request.
   - Finish with the [contributing checklist](../contributing/SKILL.md). In the PR, list the model IDs, the references, and any measured numbers with their sample counts.
