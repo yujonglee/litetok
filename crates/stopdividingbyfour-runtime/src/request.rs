@@ -96,7 +96,7 @@ pub fn request_estimator(model: &str) -> Option<&'static SingleUserEstimator<'st
 /// Estimated input tokens of a whole [`Request`], from [`Model::estimate_request`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct RequestEstimate {
-    /// Tokens by kind. Roles, names and tools count as text.
+    /// Tokens by kind. Mistral counts role controls as overhead instead of text.
     pub tokens: TokenBreakdown,
     /// Whether the estimator was trained on provider counts of this model for requests with this
     /// shape. When false, framing is an approximation.
@@ -116,7 +116,7 @@ impl Model {
     ///
     /// A model with a [`single_user`](Self::single_user) estimator scores all the texts together,
     /// and adds the model's own [`RequestModel::framing`]. Any other model counts each text with its
-    /// tokenizer and adds [`Request::framing`].
+    /// tokenizer and applies its [`crate::RequestFrame`], defaulting to [`Request::framing`].
     ///
     /// # Panics
     ///
@@ -125,7 +125,8 @@ impl Model {
         match self.request_model() {
             Some(model) => self.estimate_joint(&model, request),
             None => Ok(RequestEstimate {
-                tokens: self.count_estimate(Flattened(request))?,
+                tokens: self
+                    .count_estimate(crate::RequestFrame::for_model(self.id()).flatten(request))?,
                 calibrated: false,
             }),
         }

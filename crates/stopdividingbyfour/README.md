@@ -171,6 +171,11 @@ count.calibrated; // false when the estimator was not measured on this model and
 The model comes from the body. Images sent as base64 are counted. Content whose tokens cannot be
 known from the body, such as an image URL, is an error naming its place: `messages[0].content[1]`.
 
+For Mistral, use `estimate_text("mistral-large-4", "x")` for raw text and
+`providers::estimate_responses(r#"{"model":"mistral-large-4","input":"x"}"#)` for a user turn.
+The latter adds 15 tokens of framing. The bundled Responses estimator uses substitute raw-text
+weights for Codestral 25.08 and adds its measured 3-token user frame.
+
 For Chat Completions, use `{"type":"input_audio","input_audio":{"format":"wav","data":"<base64>"}}`
 in message content. The estimator reads WAV (integer PCM or IEEE float) and MP3 clips and
 applies the model's audio rule to each duration. Stored audio IDs require the original clip.

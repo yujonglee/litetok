@@ -16,3 +16,20 @@ models = ["mistral-5-flash", "mistral-5-0-flash", "mistral-5-nano", "mistral-5-0
 id = "nemochonk"
 scope = "raw_text"
 train_on = "mistralai/NemoChonk-Flash-422B-A24B-Preview"
+
+# Responses input_tokens with "x" in each turn: 16 for user, 21 for user/assistant/user.
+[[count_api]]
+provider = "mistral"
+reference = "https://docs.mistral.ai/inference/conversations/responses#count-input-tokens"
+models = [
+    "mistral-5-0-flash",
+    "mistral-5-0-nano",
+    "mistral-5-flash",
+    "mistral-5-nano",
+]
+
+[count_api.single_message_overhead]
+"mistral-5-0-flash" = 15
+"mistral-5-0-nano" = 15
+"mistral-5-flash" = 15
+"mistral-5-nano" = 15

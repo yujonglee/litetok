@@ -290,6 +290,46 @@ async fn chat_rejects_uncountable_audio(
 }
 
 #[rstest]
+#[case("mistral-medium-3.5", 16)]
+#[case("codestral-latest", 4)]
+#[tokio::test]
+async fn mistral_local_estimates_distinguish_text_and_user_turns(
+    server: (Router, TempDir),
+    #[case] model: &str,
+    #[case] framed: usize,
+) {
+    let (app, _dir) = server;
+    let user = json!({"role":"user","content":"x"});
+    for (path, input, field, expected) in [
+        ("/count", json!({"text":"x"}), "count", 1),
+        ("/count", json!({"messages":[user]}), "count", framed),
+        (
+            CHAT_COUNT,
+            json!({"messages":[user]}),
+            "input_tokens",
+            framed,
+        ),
+        (
+            "/v1/responses/input_tokens",
+            json!({"input":"x"}),
+            "input_tokens",
+            framed,
+        ),
+    ] {
+        let mut body = input;
+        body["model"] = json!(model);
+        if path == "/count" {
+            body["mode"] = json!("estimate");
+        }
+        let (status, headers, reply) =
+            post_json(&app, path, body, &[("x-token-count-mode", "estimate")]).await;
+        assert_eq!(status, StatusCode::OK, "{reply}");
+        assert_eq!(headers["x-token-count-engine"], "estimate");
+        assert_eq!(reply[field], expected);
+    }
+}
+
+#[rstest]
 #[tokio::test]
 async fn openai_responses_shape_counts_text_conversations_instructions_and_tools(
     server: (Router, TempDir),

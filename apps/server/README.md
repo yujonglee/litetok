@@ -120,6 +120,8 @@ curl -H 'Content-Type: application/json' \
   http://127.0.0.1:3000/count
 ```
 
+Local messages, Chat Completions and Responses use Mistral role controls for Codestral 25.08, Medium 3.5, Small 4, Large 4 and Mistral 5 Flash and Nano. The first user turn adds 3 tokens for Codestral and 15 for the other models. Each additional assistant/user pair adds 3 plus content. Local Codestral estimates use substitute text weights. Framing and function schema costs are estimates even when a local tokenizer counts the text exactly.
+
 With `GEMINI_API_KEY` and fallback enabled, `/count` uses v1beta for raw `text` or `texts` on [nine Gemini IDs](../../crates/stopdividingbyfour-registry/families/unknown/gemini.toml). For full Gemini requests with `contents` or `generateContentRequest`, use the [countTokens passthrough routes](#optional-upstream-passthrough-routes).
 
 For example, `{"model":"gemini-4-carbon","text":"Hello, Gemini!"}` returned 4 tokens. The same text sent to countTokens as a single user turn returned 38 including framing.

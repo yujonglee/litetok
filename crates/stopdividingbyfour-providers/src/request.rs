@@ -7,7 +7,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use stopdividingbyfour_runtime::{
     binding::messages, image_dimensions, AudioFormat, AudioInput, ContentPart, Framing,
-    ImageDetail, ImageInput, Item, Model, Request, RequestEstimate, ToolChoice,
+    ImageDetail, ImageInput, Item, Model, ModelSpec, Request, RequestEstimate, RequestFrame,
+    TextTokenizer, ToolChoice,
 };
 
 use crate::{json, Error, Result};
@@ -63,7 +64,31 @@ impl ProviderRequest {
 
     /// Estimates the request's input tokens with its own model.
     pub fn estimate(&self) -> Result<RequestEstimate> {
-        self.estimate_with(Model::from_id)
+        self.estimate_with(|id| match Model::from_id(id) {
+            Err(error @ stopdividingbyfour_runtime::Error::UnknownModel { .. }) => {
+                let spec = self
+                    .substitute_estimator()
+                    .and_then(|weights| ModelSpec::text(weights.name()))
+                    .ok_or(error)?;
+                Model::from_spec(id, &spec)
+            }
+            result => result,
+        })
+    }
+
+    // Chat Completions and Responses share the OpenAI-compatible request format.
+    fn is_mistral_chat(&self) -> bool {
+        self.framing == Framing::OPENAI && RequestFrame::for_model(&self.model).is_mistral()
+    }
+
+    /// Substitute raw weights for a request with known Mistral framing but no
+    /// local tokenizer (Codestral). Call only after normal resolution misses.
+    pub fn substitute_estimator(&self) -> Option<TextTokenizer> {
+        if !self.is_mistral_chat() {
+            return None;
+        }
+        stopdividingbyfour_runtime::fallback_text_estimator(Some(&self.model))
+            .map(|(weights, _)| weights)
     }
 
     /// [`estimate`](Self::estimate), with `resolve` finding the model by its ID.
@@ -139,12 +164,21 @@ impl ProviderRequest {
     }
 
     pub(crate) fn tools(&mut self, tools: Option<Vec<Value>>, field: &'static str) -> Result<()> {
-        for (i, tool) in tools.into_iter().flatten().enumerate() {
+        let Some(tools) = tools.filter(|tools| !tools.is_empty()) else {
+            return Ok(());
+        };
+        for (i, tool) in tools.iter().enumerate() {
             if let Some("mcp" | "mcp_toolset") = tool["type"].as_str() {
                 return Err(Path::new(None, field, i)
                     .unsupported("the tools of an MCP server are not in the request"));
             }
-            self.items.push(Entry::Tool(json::to_string(&tool)));
+        }
+        if self.is_mistral_chat() {
+            self.items.push(Entry::Tool(json::mistral_tools(tools)));
+        } else {
+            for tool in tools {
+                self.items.push(Entry::Tool(json::to_string(&tool)));
+            }
         }
         Ok(())
     }

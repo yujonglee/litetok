@@ -50,7 +50,7 @@ pub fn estimate_chat_completions(json: &str) -> Result<RequestEstimate> {
     estimate::<ChatCompletions>(json)
 }
 
-/// Estimates the input tokens of an OpenAI Responses body (`POST /v1/responses`).
+/// Estimates the input tokens of an OpenAI or Mistral Responses body (`POST /v1/responses`).
 pub fn estimate_responses(json: &str) -> Result<RequestEstimate> {
     estimate::<Responses>(json)
 }

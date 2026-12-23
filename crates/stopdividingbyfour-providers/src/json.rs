@@ -61,6 +61,57 @@ pub(crate) fn to_string(value: &Value) -> String {
     String::from_utf8(json).expect("JSON is UTF-8")
 }
 
+/// Mistral templates render a single array of nested functions, with spaces
+/// after separators. Responses supplies the function fields at the top level.
+pub(crate) fn mistral_tools(mut tools: Vec<Value>) -> String {
+    for tool in &mut tools {
+        if tool["type"] != "function" {
+            continue;
+        }
+        let function = tool.get("function").unwrap_or(tool);
+        *tool = serde_json::json!({
+            "type": "function",
+            "function": {
+                "name": function["name"],
+                "description": function["description"].as_str().unwrap_or_default(),
+                "parameters": function["parameters"],
+            }
+        });
+    }
+    let mut output = Vec::new();
+    tools
+        .serialize(&mut Serializer::with_formatter(&mut output, Spaced))
+        .expect("JSON tool definitions serialize");
+    String::from_utf8(output).expect("JSON is UTF-8")
+}
+
+struct Spaced;
+
+impl Formatter for Spaced {
+    fn begin_array_value<W: ?Sized + io::Write>(
+        &mut self,
+        writer: &mut W,
+        first: bool,
+    ) -> io::Result<()> {
+        if !first {
+            writer.write_all(b", ")?;
+        }
+        Ok(())
+    }
+
+    fn begin_object_key<W: ?Sized + io::Write>(
+        &mut self,
+        writer: &mut W,
+        first: bool,
+    ) -> io::Result<()> {
+        self.begin_array_value(writer, first)
+    }
+
+    fn begin_object_value<W: ?Sized + io::Write>(&mut self, writer: &mut W) -> io::Result<()> {
+        writer.write_all(b": ")
+    }
+}
+
 struct JsNumbers;
 
 impl Formatter for JsNumbers {

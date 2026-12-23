@@ -245,6 +245,18 @@ fn generate(target: &Path, options: &Options) {
     )
     .unwrap();
 
+    writeln!(out, "pub static MISTRAL_FRAMINGS: &[(&str, usize)] = &[").unwrap();
+    for (model, _) in catalog.models() {
+        if let Some(api) = catalog.count_api(model) {
+            if api.provider == stopdividingbyfour_registry::CountProvider::Mistral {
+                if let Some(first_user) = api.single_message_overhead {
+                    writeln!(out, "({model:?}, {first_user}),").unwrap();
+                }
+            }
+        }
+    }
+    writeln!(out, "];").unwrap();
+
     if options.estimate {
         writeln!(
             out,

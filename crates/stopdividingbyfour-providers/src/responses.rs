@@ -8,7 +8,7 @@ use crate::{
     Error, ProviderRequest, RequestBody, Result,
 };
 
-/// An OpenAI Responses body (`POST /v1/responses` or `/v1/responses/input_tokens`).
+/// An OpenAI or Mistral Responses body (`POST /v1/responses` or `/v1/responses/input_tokens`).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(transparent)]
 pub struct Responses(Object<Body>);
