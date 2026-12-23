@@ -1,11 +1,10 @@
 import type { HighlightedHtml, Kernel, Lang, Output } from '@stopdividingbyfour/notebook-core';
 import { Button } from '@stopdividingbyfour/ui/components/button';
-import { MotionProvider, snappySpring } from '@stopdividingbyfour/ui/lib/motion';
+import { MotionProvider, snappySpring, useHydrated } from '@stopdividingbyfour/ui/lib/motion';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { Play } from 'lucide-react';
 import * as m from 'motion/react-m';
 import { useRef, useState, useTransition, type ComponentProps } from 'react';
-import { useIsClient } from 'usehooks-ts';
 import { CodeEditor } from '../components/code-editor.tsx';
 import { freshOutputs, Outputs, reconcileOutputs } from '../components/outputs.tsx';
 import type { AnyDisplayRegistry } from '../components/registry.tsx';
@@ -23,7 +22,7 @@ export type RunnableProps = {
 // Starts from the code and its build-time output. The kernel downloads on the first run, or
 // earlier through `warm` when the reader reaches for the run control.
 export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'code' | 'output' | 'loadKernel'>) {
-  const ready = useIsClient();
+  const ready = useHydrated();
   const [source, setSource] = useState(code);
   const [{ outputs, revision, epoch }, setResult] = useState(() => ({
     outputs: freshOutputs(output, 0),

@@ -1,4 +1,4 @@
-import { focusRing, iconSvg } from '@stopdividingbyfour/ui/lib/styles';
+import { focusRing, iconSvg, pillNav } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import type { ComponentProps } from 'react';
 
@@ -54,9 +54,9 @@ export function Menu({ className, ...props }: ComponentProps<'nav'>) {
       data-slot="notebook-menu"
       className={cn(
         frameRadius,
-        'col-span-full row-start-2 flex gap-1 scroll-px-1 overflow-x-auto bg-muted p-1 text-[13px]/4 font-medium whitespace-nowrap no-scrollbar sm:text-sm',
-        '[&_a]:relative [&_a]:rounded-full [&_a]:px-2.5 [&_a]:py-1 sm:[&_a]:px-3 sm:[&_a]:py-1.5 [&_a:focus-visible]:-outline-offset-2',
-        '[&_a:not([aria-current]):hover]:bg-foreground/10 [&_a[aria-current=location]]:text-primary',
+        pillNav,
+        'text-[13px]/4 sm:text-sm',
+        '[&_a:not([aria-current]):hover]:bg-foreground/10 [&_a[aria-current=page]]:text-primary',
         className,
       )}
       {...props}

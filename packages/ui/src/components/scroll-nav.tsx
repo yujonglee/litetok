@@ -11,14 +11,14 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react"
-import { MotionProvider, snappySpring } from "../lib/motion"
-import { focusRing } from "../lib/styles"
+import { MotionProvider, scrollBehavior, snappySpring } from "../lib/motion"
+import { pillNav, pillNavLink } from "../lib/styles"
 import { cn, mergeRefs } from "../lib/utils"
 
 type ScrollNavContextValue = {
   active: string | undefined
   indicatorId: string
-  select: (value: string) => void
+  onValueChange: (value: string) => void
 }
 
 const ScrollNavContext = createContext<ScrollNavContextValue | null>(null)
@@ -47,36 +47,49 @@ export type LinkProps = ComponentProps<"a"> & {
 
 export type IndicatorProps = ComponentProps<typeof m.span>
 
+// Keep defaultValue support for callers without a scroll spy.
 export function Root({
-  className,
   value,
   defaultValue,
   onValueChange,
-  children,
   ...props
 }: RootProps) {
-  const indicatorId = useId()
   const [uncontrolled, setUncontrolled] = useState(defaultValue)
-  const active = value !== undefined ? value : uncontrolled
-
-  const select = useCallback(
-    (next: string) => {
-      if (value === undefined) setUncontrolled(next)
-      onValueChange?.(next)
-    },
-    [value, onValueChange]
+  return (
+    <ControlledRoot
+      {...props}
+      value={value ?? uncontrolled}
+      onValueChange={(next) => {
+        if (value === undefined) setUncontrolled(next)
+        onValueChange?.(next)
+      }}
+    />
   )
+}
 
+type ControlledRootProps = Omit<
+  RootProps,
+  "defaultValue" | "value" | "onValueChange"
+> & {
+  value: string | undefined
+  onValueChange: (value: string) => void
+}
+
+export function ControlledRoot({
+  className,
+  value: active,
+  onValueChange,
+  children,
+  ...props
+}: ControlledRootProps) {
+  const indicatorId = useId()
   return (
     <MotionProvider>
-      <ScrollNavContext.Provider value={{ active, indicatorId, select }}>
+      <ScrollNavContext.Provider value={{ active, indicatorId, onValueChange }}>
         <m.nav
           data-slot="scroll-nav"
           layoutScroll
-          className={cn(
-            "no-scrollbar flex gap-1 scroll-px-1 overflow-x-auto rounded-full bg-muted p-1 text-sm font-medium whitespace-nowrap",
-            className
-          )}
+          className={cn(pillNav, "rounded-full text-sm", className)}
           {...props}
         >
           {children}
@@ -126,6 +139,16 @@ export function isPlainClick(event: ClickInit) {
   )
 }
 
+export function followHash(
+  event: ClickInit & { preventDefault(): void },
+  hash: string
+) {
+  if (!isPlainClick(event)) return false
+  event.preventDefault()
+  if (window.location.hash !== hash) window.history.pushState(null, "", hash)
+  return true
+}
+
 export function Link({
   className,
   children,
@@ -136,7 +159,7 @@ export function Link({
   ref,
   ...props
 }: LinkProps) {
-  const { active, select } = useScrollNavContext()
+  const { active, onValueChange } = useScrollNavContext()
   const isActive = active === value
   const resolvedHref = href ?? `#${encodeURIComponent(value)}`
   const linkRef = useRef<HTMLAnchorElement>(null)
@@ -153,15 +176,7 @@ export function Link({
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event)
-    if (!isPlainClick(event)) return
-    event.preventDefault()
-    if (
-      typeof window !== "undefined" &&
-      window.location.hash !== resolvedHref
-    ) {
-      window.history.pushState(null, "", resolvedHref)
-    }
-    select(value)
+    if (followHash(event, resolvedHref)) onValueChange(value)
   }
 
   return (
@@ -173,10 +188,8 @@ export function Link({
       ref={setLinkRef}
       onClick={handleClick}
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center rounded-full px-3 py-1.5 transition-colors",
-        "data-[state=inactive]:hover:bg-foreground/10 data-[state=active]:text-primary",
-        focusRing,
-        "focus-visible:ring-inset",
+        pillNavLink,
+        "transition-colors data-[state=inactive]:hover:bg-foreground/10 data-[state=active]:text-primary",
         className
       )}
       {...props}
@@ -233,16 +246,10 @@ export function useScrollSpy({
       setValue(activeId)
       if (!container || !target) return
 
-      const reduced = window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-      ).matches
       clearLock()
       lockedRef.current = { target, height: container.scrollHeight }
       unlockTimerRef.current = window.setTimeout(clearLock, 800)
-      target.scrollIntoView({
-        behavior: reduced ? "instant" : "smooth",
-        block: "start",
-      })
+      target.scrollIntoView({ behavior: scrollBehavior(), block: "start" })
     },
     [clearLock]
   )
@@ -333,17 +340,20 @@ export function useScrollSpy({
       }
     }
 
+    const controller = new AbortController()
+    const { signal } = controller
     if (document.readyState === "complete") onPageShow()
-    else window.addEventListener("pageshow", onPageShow, { once: true })
+    else window.addEventListener("pageshow", onPageShow, { once: true, signal })
 
-    container.addEventListener("scroll", onScroll, { passive: true })
-    window.addEventListener("keydown", onUserInterrupt)
-    container.addEventListener("wheel", onUserInterrupt, { passive: true })
-    container.addEventListener("touchstart", onUserInterrupt, { passive: true })
-    container.addEventListener("pointerdown", onUserInterrupt, {
-      passive: true,
-    })
-    window.addEventListener("hashchange", onHashChange)
+    container.addEventListener("scroll", onScroll, { passive: true, signal })
+    window.addEventListener("keydown", onUserInterrupt, { signal })
+    for (const type of ["wheel", "touchstart", "pointerdown"]) {
+      container.addEventListener(type, onUserInterrupt, {
+        passive: true,
+        signal,
+      })
+    }
+    window.addEventListener("hashchange", onHashChange, { signal })
 
     const observer = new ResizeObserver(() => {
       if (lockedRef.current === null) setValue(resolveActive())
@@ -355,13 +365,7 @@ export function useScrollSpy({
 
     return () => {
       clearLock()
-      container.removeEventListener("scroll", onScroll)
-      window.removeEventListener("keydown", onUserInterrupt)
-      container.removeEventListener("wheel", onUserInterrupt)
-      container.removeEventListener("touchstart", onUserInterrupt)
-      container.removeEventListener("pointerdown", onUserInterrupt)
-      window.removeEventListener("pageshow", onPageShow)
-      window.removeEventListener("hashchange", onHashChange)
+      controller.abort()
       observer.disconnect()
     }
   }, [idsKey, offset, clearLock])

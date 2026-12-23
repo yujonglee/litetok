@@ -3,6 +3,12 @@ import { useSyncExternalStore, type ComponentProps } from "react"
 
 const subscribe = () => () => {}
 
+export function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? "instant"
+    : "smooth"
+}
+
 export function useHydrated(): boolean {
   return useSyncExternalStore(
     subscribe,
