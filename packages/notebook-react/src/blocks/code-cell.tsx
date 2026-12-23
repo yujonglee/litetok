@@ -6,7 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ComponentProps, t
 import * as Cell from '../components/cell.tsx';
 import { CodeEditor } from '../components/code-editor.tsx';
 import { Outputs } from '../components/outputs.tsx';
-import { useRunnable, type RunnableProps } from './runnable-code.tsx';
+import { RunStatus, useRunnable, type RunnableProps } from './runnable-code.tsx';
 
 export type CodeCellProps = RunnableProps &
   Omit<ComponentProps<'section'>, 'children'> & {
@@ -30,7 +30,11 @@ export function CodeCell({
   const [editing, setEditing] = useState(false);
   const [pendingFocus, setPendingFocus] = useState(false);
 
-  const { source, setSource, outputs, revision, epoch, reset, control } = useRunnable({ code, output, loadKernel });
+  const { source, setSource, outputs, revision, epoch, reset, control, status } = useRunnable({
+    code,
+    output,
+    loadKernel,
+  });
   const modified = source !== code;
 
   const handleReset = () => {
@@ -103,6 +107,7 @@ export function CodeCell({
               </span>
             )}
             <Cell.RunButton {...control} />
+            <RunStatus>{status}</RunStatus>
             {collapsed && (
               <button
                 type="button"

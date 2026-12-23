@@ -131,16 +131,17 @@ export function Source({ className, ...props }: CellSourceProps) {
 export type CellRunButtonProps = Omit<HTMLMotionProps<'button'>, 'children' | 'type'>;
 
 export function RunButton({ className, ...props }: CellRunButtonProps) {
+  const inert = props['aria-disabled'] === true;
   return (
     <m.button
       type="button"
       data-slot="cell-run-button"
       aria-label="Run cell"
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.92 }}
+      whileHover={inert ? undefined : { scale: 1.05 }}
+      whileTap={inert ? undefined : { scale: 0.92 }}
       transition={snappySpring}
       className={cn(
-        'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/85 disabled:cursor-progress disabled:opacity-60',
+        'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/85 disabled:cursor-progress disabled:opacity-60 aria-disabled:cursor-progress aria-disabled:opacity-60 aria-disabled:hover:bg-primary',
         focusRing,
         className,
       )}

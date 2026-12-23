@@ -8,6 +8,7 @@ import { useRef, useState, useTransition, type ComponentProps } from 'react';
 import { CodeEditor } from '../components/code-editor.tsx';
 import { freshOutputs, Outputs, reconcileOutputs } from '../components/outputs.tsx';
 import type { AnyDisplayRegistry } from '../components/registry.tsx';
+import { outcomeOf, runButtonState, runStatus, type RunOutcome } from './run-state.ts';
 
 export type RunnableProps = {
   id?: string;
@@ -24,10 +25,11 @@ export type RunnableProps = {
 export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'code' | 'output' | 'loadKernel'>) {
   const ready = useHydrated();
   const [source, setSource] = useState(code);
-  const [{ outputs, revision, epoch }, setResult] = useState(() => ({
+  const [{ outputs, revision, epoch, outcome }, setResult] = useState(() => ({
     outputs: freshOutputs(output, 0),
     revision: 0,
     epoch: 0,
+    outcome: undefined as RunOutcome | undefined,
   }));
   const currentEpoch = useRef(0);
   const [running, startRun] = useTransition();
@@ -37,6 +39,7 @@ export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'c
   };
 
   const run = () => {
+    if (running) return;
     const startedIn = currentEpoch.current;
     startRun(async () => {
       const next = await loadKernel().then(
@@ -48,7 +51,12 @@ export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'c
       startRun(() => {
         setResult((current) => {
           const revision = current.revision + 1;
-          return { ...current, revision, outputs: reconcileOutputs(current.outputs, next, revision) };
+          return {
+            ...current,
+            revision,
+            outputs: reconcileOutputs(current.outputs, next, revision),
+            outcome: outcomeOf(next),
+          };
         });
       });
     });
@@ -57,7 +65,12 @@ export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'c
   const reset = () => {
     setSource(code);
     const epoch = ++currentEpoch.current;
-    setResult(({ revision }) => ({ epoch, revision: revision + 1, outputs: freshOutputs(output, revision + 1) }));
+    setResult(({ revision }) => ({
+      epoch,
+      revision: revision + 1,
+      outputs: freshOutputs(output, revision + 1),
+      outcome: undefined,
+    }));
   };
 
   return {
@@ -68,9 +81,19 @@ export function useRunnable({ code, output, loadKernel }: Pick<RunnableProps, 'c
     /** Changes on reset. Key uncontrolled children by it to discard their local state. */
     epoch,
     reset,
-    control: { onClick: run, onPointerEnter: warm, onFocus: warm, disabled: !ready || running },
+    control: { onClick: run, onPointerEnter: warm, onFocus: warm, ...runButtonState(ready, running) },
     running,
+    status: runStatus(running, outcome),
   };
+}
+
+// Stays mounted between runs: a live region added together with its text may not be announced.
+export function RunStatus({ children }: { children: string }) {
+  return (
+    <span data-slot="run-status" role="status" className="sr-only">
+      {children}
+    </span>
+  );
 }
 
 export type RunnableCodeProps = RunnableProps & Omit<ComponentProps<'div'>, 'children'>;
@@ -85,7 +108,7 @@ export function RunnableCode({
   className,
   ...props
 }: RunnableCodeProps) {
-  const { source, setSource, outputs, revision, control, running } = useRunnable({ code, output, loadKernel });
+  const { source, setSource, outputs, revision, control, running, status } = useRunnable({ code, output, loadKernel });
 
   return (
     <MotionProvider>
@@ -102,13 +125,14 @@ export function RunnableCode({
           <Button
             size="xs"
             data-slot="cell-run-button"
-            render={<m.button whileTap={{ scale: 0.95 }} transition={snappySpring} />}
+            render={<m.button whileTap={running ? undefined : { scale: 0.95 }} transition={snappySpring} />}
             {...control}
-            className="rounded-full px-3 disabled:cursor-progress max-sm:self-end"
+            className="rounded-full px-3 aria-disabled:cursor-progress aria-disabled:opacity-50 aria-disabled:hover:bg-primary max-sm:self-end"
           >
             <Play aria-hidden="true" className="fill-current" />
             {running ? 'Running' : 'Run'}
           </Button>
+          <RunStatus>{status}</RunStatus>
         </div>
         <Outputs
           outputs={outputs}

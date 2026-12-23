@@ -88,6 +88,8 @@ export function CodeMirror({ value, language, label, autoFocus, onChange, classN
       autoFocus={autoFocus}
       theme={theme}
       basicSetup={basicSetup}
+      // Tab leaves the editor. Mod+] and Mod+[ still indent.
+      indentWithTab={false}
       extensions={extensions}
     />
   );
