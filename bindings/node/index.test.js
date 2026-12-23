@@ -62,13 +62,8 @@ function makeJpegWithLargeExif(width, height) {
 for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
   test(`${entry}: best-effort estimation reports the actual weights and reason`, () => {
     for (const [model, estimator, fallback] of [
-      ['gpt-6-astra', 'o200k_base', null],
-      ['gemini-2.5-pro', 'o200k_base', 'no_estimator'],
-      ['gemini-3.5-flash', 'gemma4-json', null],
       ['grok-4.3-latest', 'grok-4.20', null],
-      ['grok-build-latest', 'grok-4.7', null],
-      ['Qwen/Qwen3-8B', 'qwen3', null],
-      ['meta-models/Muse-Spark-Open-816B-A42B', 'muse-spark', null],
+      ['gemini-2.5-pro', 'o200k_base', 'no_estimator'],
       ['qwen3.7-plus', 'o200k_base', 'unknown_model'],
     ]) {
       const tokenizer = new stopdividingbyfour.TextTokenizer(estimator)

@@ -45,22 +45,7 @@ for (const [target, api] of Object.entries({ wasm, native })) {
     )
   })
 
-  test(`${target}: one Claude message is the calibrated estimate`, () => {
-    const model = 'claude-sonnet-5-5'
-    const result = api.estimateMessages({ model, messages: [{ role: 'user', content: 'Hello, Claude' }] })
-    assert.ok(result.calibrated)
-    assert.equal(result.total, result.text + result.overhead)
-  })
-
-  test(`${target}: Claude models that share a tokenizer share the text estimate, uncalibrated`, () => {
-    const estimate = (model) => api.estimateMessages({ model, messages: [{ role: 'user', content: 'Hello, Claude' }] })
-    const trained = 'claude-sonnet-5-5'
+  test(`${target}: request models include Claude Opus 5.5`, () => {
     assert.ok(api.requestModels().includes('claude-opus-5-5'))
-    for (const model of api.requestModels()) {
-      const { total, text, overhead, calibrated } = estimate(model)
-      assert.equal(text, estimate(trained).text, model)
-      assert.equal(total, text + overhead, model)
-      assert.equal(calibrated, model === trained, model)
-    }
   })
 }

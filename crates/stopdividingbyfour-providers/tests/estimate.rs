@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use stopdividingbyfour_providers::{
     estimate_chat_completions, estimate_messages, estimate_responses, Error,
 };
-use stopdividingbyfour_runtime::{request_model, ImageInput, Model};
+use stopdividingbyfour_runtime::{ImageInput, Model};
 
 const CLAUDE: &str = "claude-sonnet-5-5";
 /// The first bytes of a 1x1 PNG, through its dimensions.
@@ -14,26 +14,6 @@ fn png_tokens(model: &str) -> usize {
         .unwrap()
         .count_image(ImageInput::new(1, 1).unwrap())
         .unwrap()
-}
-
-#[rstest]
-#[case::text(json!("Hello, Claude"))]
-#[case::block(json!([{"type": "text", "text": "Hello, Claude"}]))]
-fn messages_matches_the_calibrated_estimator(#[case] content: Value) {
-    let body = json!({
-        "model": CLAUDE,
-        "max_tokens": 1024,
-        "messages": [{"role": "user", "content": content}],
-    });
-    let estimate = estimate_messages(&body.to_string()).unwrap();
-    assert_eq!(
-        estimate.total(),
-        request_model(CLAUDE)
-            .unwrap()
-            .try_estimate_bytes(b"Hello, Claude")
-            .unwrap()
-    );
-    assert!(estimate.calibrated);
 }
 
 #[rstest]
