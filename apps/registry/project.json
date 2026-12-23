@@ -22,7 +22,13 @@
       ]
     },
     "test": {
-      "inputs": ["default", "^production", "jsRuntime"]
+      "inputs": [
+        "default",
+        "^production",
+        "rust",
+        "jsRuntime",
+        "{workspaceRoot}/crates/stopdividingbyfour-runtime/examples/snapshot.rs"
+      ]
     },
     "snapshot": {
       "command": "node scripts/snapshot.ts",

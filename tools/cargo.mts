@@ -21,7 +21,7 @@ export interface CargoPluginOptions {
   lintTargetName?: string
 }
 
-const CACHE_VERSION = 2
+const CACHE_VERSION = 3
 
 const DiskCacheSchema = z.object({
   version: z.literal(CACHE_VERSION),
@@ -150,13 +150,14 @@ export const createNodes: CreateNodes<CargoPluginOptions> = [
           if (needsPythonRuntime(pkg)) {
             baseInputs.push('pythonRuntime')
           }
-          if (nxMeta.testInputExclusions) {
-            baseInputs.push(...nxMeta.testInputExclusions)
+          if (nxMeta.testInputs) {
+            baseInputs.push(...nxMeta.testInputs)
           }
+          const features = nxMeta.testFeatures?.length ? ` --features ${nxMeta.testFeatures.join(',')}` : ''
 
           const targets: NonNullable<ProjectConfiguration['targets']> = {
             [lintTargetName]: {
-              command: `cargo clippy --locked -p ${pkg.name} --all-targets -- -D warnings`,
+              command: `cargo clippy --locked -p ${pkg.name} --all-targets${features} -- -D warnings`,
               cache: true,
               inputs: [...baseInputs, { runtime: 'cargo clippy -V' }],
               metadata: {
@@ -168,7 +169,7 @@ export const createNodes: CreateNodes<CargoPluginOptions> = [
 
           if (hasTests(pkg)) {
             targets[testTargetName] = {
-              command: `cargo test --locked -p ${pkg.name}`,
+              command: `cargo test --locked -p ${pkg.name}${features}`,
               cache: true,
               inputs: baseInputs,
               metadata: {

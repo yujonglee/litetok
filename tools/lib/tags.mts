@@ -48,7 +48,8 @@ export const CrateNxMetadataSchema = z.object({
   scope: ScopeTagSchema,
   type: TypeTagSchema,
   runtime: RuntimeTagSchema,
-  testInputExclusions: z.array(z.string()).optional(),
+  testInputs: z.array(z.string()).optional(),
+  testFeatures: z.array(z.string().regex(/^[a-zA-Z0-9_][a-zA-Z0-9_+.-]*$/)).optional(),
 })
 export type CrateNxMetadata = z.infer<typeof CrateNxMetadataSchema>
 

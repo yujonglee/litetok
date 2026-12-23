@@ -13,6 +13,8 @@ categories = ["text-processing"]
 scope = "scope:core"
 type = "type:core"
 runtime = "runtime:std"
+testFeatures = ["fetch"]
+testInputs = ["{workspaceRoot}/apps/registry/public/v1/latest.json"]
 
 [features]
 # `Registry::fetch`: downloads the current registry.
