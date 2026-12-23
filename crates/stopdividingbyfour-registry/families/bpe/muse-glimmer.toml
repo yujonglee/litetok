@@ -1,3 +1,9 @@
 evidence = "measured"
 label_source = "meta-models/Muse-Glimmer-1.5-30B"
 text_counts_sha256 = "67fd29ccb19f2a3ab42cdb83921f95a268070792ebf19e8be36adc8085cc26ce"
+
+[estimator]
+id = "muse-spark"
+scope = "raw_text"
+train_on = "unsloth/Muse-Spark-Open-816B-A42B"
+reuse = "matching_raw_counts"

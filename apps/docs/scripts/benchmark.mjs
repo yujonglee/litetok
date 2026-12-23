@@ -1,35 +1,42 @@
 // Refresh the published snapshot explicitly. The Astro build only reads it.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { arch, cpus, tmpdir, type, release } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'smol-toml';
+import { engineVersions, readModel } from '../plugins/benchmark-inputs.ts';
+import { readCorpus } from '../plugins/corpus.ts';
+import { captureProvenance } from './provenance.mjs';
 import { measureRequestLocal } from './request-local.mjs';
-import { measureGrowing } from './growing.mjs';
 
 process.chdir(fileURLToPath(new URL('../../..', import.meta.url)));
 const tokenizer = 'llama3';
 const source = parse(
   readFileSync(`crates/stopdividingbyfour-registry/tokenizers/${tokenizer}/tokenizer.toml`, 'utf8'),
 ).source;
-function readOption(flag, envName, description) {
+const train = 'crates/stopdividingbyfour-train';
+function readOption(flag, envName, fallback) {
   const index = process.argv.indexOf(flag);
-  const value = (index >= 0 ? process.argv[index + 1] : undefined) ?? process.env[envName];
-  if (!value) {
-    throw new Error(`Missing ${description}. Pass ${flag} <path> or set ${envName}.`);
-  }
+  if (index < 0) return process.env[envName] || fallback;
+  const value = process.argv[index + 1];
+  if (!value || value.startsWith('--')) throw new Error(`Expected ${flag} <path>`);
   return value;
 }
 
-const model = readOption(
-  '--model',
-  'STOPDIVIDINGBYFOUR_BENCH_MODEL',
-  `tokenizer.json matching sha256 ${source.sha256}`,
-);
+const model = readOption('--model', 'STOPDIVIDINGBYFOUR_BENCH_MODEL', `${train}/cache/${source.sha256}`);
+if (!existsSync(model))
+  throw new Error(`Missing tokenizer.json at ${model}. Pass --model <path> or set STOPDIVIDINGBYFOUR_BENCH_MODEL.`);
 if (createHash('sha256').update(readFileSync(model)).digest('hex') !== source.sha256)
   throw new Error(`Expected the registry-pinned ${tokenizer} tokenizer.json`);
+
+const { report, inputs } = readModel(tokenizer);
+const provenance = captureProvenance(inputs);
+const versions = engineVersions();
+const corpusDir = readOption('--corpus', 'STOPDIVIDINGBYFOUR_CORPUS', `${train}/data/corpus`);
+const { documents, digest } = await readCorpus(corpusDir);
+if (digest !== provenance.corpusSha256) throw new Error('Held-out corpus does not match the shipped model');
 
 const giga = 'crates/stopdividingbyfour-bench/gigatoken';
 const rounds = 3;
@@ -90,7 +97,7 @@ function run(engine, args, count = requests) {
 
 for (const engine of engines) {
   for (const size of sizes) {
-    const rows = run(engine, ['--bytes', String(size), '--case', size === cacheBytes ? 'all' : 'varied']);
+    const rows = run(engine, ['--bytes', String(size), '--case', 'varied']);
     for (const r of rows)
       cpu.push({
         engine,
@@ -105,28 +112,12 @@ for (const engine of engines) {
   }
 }
 
-const report = JSON.parse(
-  readFileSync(`crates/stopdividingbyfour-registry/tokenizers/${tokenizer}/generated/report.json`, 'utf8'),
-);
-// Same order and digest as stopdividingbyfour-dataset: documents sorted by the SHA-256 of their source.
-const sha256 = (data) => createHash('sha256').update(data).digest('hex');
-const corpusDir = readOption('--corpus', 'STOPDIVIDINGBYFOUR_CORPUS', 'held-out corpus directory');
-const lines = readdirSync(corpusDir)
-  .filter((name) => name.endsWith('.jsonl'))
-  .flatMap((name) => readFileSync(resolve(corpusDir, name), 'utf8').split('\n'))
-  .filter((line) => line.trim())
-  .map((line) => ({ line, doc: JSON.parse(line) }))
-  .map((entry) => ({ ...entry, order: sha256(entry.doc.source) }))
-  .sort((a, b) => (a.order < b.order ? -1 : 1));
-if (sha256(lines.map((entry) => entry.line + '\n').join('')) !== report.corpus)
-  throw new Error('Held-out corpus does not match the shipped model');
-const passages = lines
-  .map((entry) => entry.doc)
+const passages = documents
   .filter((doc) => doc.split === 'test')
   .flatMap((doc) => doc.samples.map(([, text]) => text))
   .filter((text) => [...text].length >= 128);
 const heldOut = {
-  corpusSha256: report.corpus,
+  corpusSha256: digest,
   split: 'test',
   minCodePoints: 128,
   requests: passages.length,
@@ -196,17 +187,9 @@ for (const row of cpu.filter((row) => row.engine !== 'stopdividingbyfour')) {
     throw new Error(`Count mismatch for ${row.engine}, ${row.case}, ${row.bytes} B`);
 }
 
-const versions = {};
-for (const [file, names] of [
-  ['Cargo.lock', ['stopdividingbyfour', 'tokenizers', 'tokie']],
-  [giga + '/Cargo.lock', ['gigatoken']],
-]) {
-  for (const pkg of parse(readFileSync(file, 'utf8')).package.filter((p) => names.includes(p.name))) {
-    versions[pkg.name] = { version: pkg.version, ...(pkg.name === 'gigatoken' && { source: pkg.source }) };
-  }
-}
 const snapshot = {
   schemaVersion: 1,
+  provenance,
   measuredAt: new Date().toISOString(),
   host: { cpu: cpus()[0].model, arch: arch(), os: type(), kernel: release() },
   toolchains: {
@@ -216,7 +199,7 @@ const snapshot = {
   versions,
   tokenizer,
   source,
-  estimator: '23-weight model',
+  estimator: `${report.fit.weights}-weight model`,
   protocol: {
     rounds,
     requests,
@@ -234,7 +217,6 @@ const snapshot = {
   cpu,
   heldOut,
   load,
-  growing: measureGrowing(tokenizer, model),
   requestLocal: measureRequestLocal(tokenizer, model),
 };
 const outPath = 'apps/docs/data/bench.json';

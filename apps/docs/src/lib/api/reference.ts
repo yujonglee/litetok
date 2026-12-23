@@ -10,6 +10,22 @@ export const groupNames: Record<ReferenceSymbol['group'], string> = {
   types: 'Types',
 };
 
+export function introduction(language: Language, packageName: string) {
+  const description = `Every public class, function and type of the ${packageName} package for ${languageNames[language]}.`;
+  const registry = {
+    python: `[PyPI](https://pypi.org/project/${packageName}/)`,
+    typescript: `[npm](https://www.npmjs.com/package/${packageName})`,
+  }[language];
+  const paragraphs = [`${description} The package is on ${registry}.`];
+  if (language === 'typescript') {
+    paragraphs.push(
+      `\`${packageName}\` and \`${packageName}/wasm\` load the WebAssembly build. ` +
+        `\`${packageName}/node\` loads the native addon. All three have the API on this page.`,
+    );
+  }
+  return { description, markdown: paragraphs.join('\n\n') };
+}
+
 /** Show each shared example once, at the first class or function that uses it. */
 export function referenceSections<T extends Pick<ReferenceSymbol, 'group' | 'name'>>(
   symbols: T[],

@@ -62,6 +62,56 @@ fn a_file_of_another_shape_is_an_error() {
 }
 
 #[test]
+fn a_v1_registry_keeps_bundled_video_for_models_and_custom_specs() {
+    use stopdividingbyfour_runtime::{Error, Modality, Model, ModelSpec, VideoInput};
+
+    let json = include_str!("../../../apps/registry/public/v1/latest.json");
+    let registry = Registry::from_json(json).unwrap();
+    let id = "gemini-3.5-flash";
+    let clip = VideoInput::from_ms(1500);
+    let expected = Model::from_id(id).unwrap().count_video(clip).unwrap();
+    let fetched = registry.model(id).unwrap();
+    assert!(fetched.supports(Modality::Video));
+    let estimator = Estimator::builder().registry(registry).build().unwrap();
+    let model = estimator.model(id).unwrap();
+    assert_eq!(model.registry_version(), fetched.registry_version());
+    assert_eq!(model.count_video(clip).unwrap(), expected);
+
+    let spec = ModelSpec::default().with_video(fetched.video().unwrap().id());
+    let custom = Model::from_spec("private/video", &spec).unwrap();
+    assert_eq!(custom.count_video(clip).unwrap(), expected);
+    assert!(matches!(
+        estimator.model("gpt-4o").unwrap().count_video(clip),
+        Err(Error::UnsupportedModality {
+            modality: Modality::Video,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn custom_request_models_inherit_the_registry_bases_video_rule() {
+    use stopdividingbyfour_runtime::{Model, VideoInput};
+
+    // CustomModel requires a request fit. Give the fixture's request alias a
+    // video-capable ID, since the published Gemini entry has a raw-text fit.
+    let id = "gemini-3.5-flash";
+    let registry = Registry::from_json(&FILE.replace("claude-next", id)).unwrap();
+    let estimator = Estimator::from_json(
+        r#"[{"id":"private/video","base":"gemini-3.5-flash"}]"#,
+        FieldCase::Snake,
+        Some(registry),
+    )
+    .unwrap();
+    let clip = VideoInput::from_secs(2);
+    let custom = estimator.model("private/video").unwrap();
+    assert_eq!(
+        custom.count_video(clip).unwrap(),
+        Model::from_id(id).unwrap().count_video(clip).unwrap()
+    );
+}
+
+#[test]
 fn expanded_image_formulas_require_media_v2() {
     let registry = Registry::from_json(PUBLISHED).unwrap();
     let id = "Qwen/Qwen3-VL-8B-Instruct";
@@ -73,6 +123,84 @@ fn expanded_image_formulas_require_media_v2() {
             .formula()
     );
     assert!(Registry::from_json(&PUBLISHED.replacen("media-v2", "media-v1", 1)).is_err());
+}
+
+#[test]
+fn gemini_media_rules_follow_input_modalities() {
+    use stopdividingbyfour_runtime::{AudioCounter, Error, ImageCounter, Modality, Model};
+
+    let registry = Registry::from_json(PUBLISHED).unwrap();
+    for namespace in ["", "google/", "models/", "publishers/google/models/"] {
+        // Speech synthesis produces audio from text. Image generation accepts reference images.
+        for (model, image) in [
+            ("gemini-3-pro-image", Some("gemini-pro-image-560")),
+            ("gemini-3-pro-image-preview", Some("gemini-pro-image-560")),
+            ("gemini-3.1-flash-image", Some("gemini-flash-image-1120")),
+            (
+                "gemini-3.1-flash-lite-image:batch",
+                Some("gemini-flash-image-1120"),
+            ),
+            ("gemini-2.5-flash-image", Some("gemini-tile-258")),
+            ("gemini-2.5-flash-preview-tts", None),
+            ("gemini-2.5-pro-preview-tts", None),
+            ("gemini-3.1-flash-tts-preview", None),
+            ("gemini-3.8-flash-tts", None),
+            ("gemini-3.8-flash-lite-tts", None),
+        ] {
+            let id = format!("{namespace}{model}");
+            let published = registry.model(&id);
+            assert!(
+                matches!(
+                    AudioCounter::from_model(&id),
+                    Err(Error::UnsupportedModality {
+                        modality: Modality::Audio,
+                        ..
+                    })
+                ),
+                "{id}"
+            );
+            assert_eq!(
+                published.as_ref().and_then(Model::audio_formula),
+                None,
+                "{id}"
+            );
+            let expected = image.map(|name| ImageCounter::from_name(name).unwrap());
+            assert_eq!(ImageCounter::from_model(&id).ok(), expected, "{id}");
+            assert_eq!(
+                published.as_ref().and_then(Model::image_formula),
+                expected.map(|counter| counter.formula()),
+                "{id}"
+            );
+        }
+
+        for (model, rate) in [
+            ("gemini-2.5-flash", "gemini-audio-32tps"),
+            ("gemini-2.5-flash-lite:batch", "gemini-audio-32tps"),
+            (
+                "gemini-2.5-flash-native-audio-preview-12-2025",
+                "gemini-audio-32tps",
+            ),
+            (
+                "gemini-2.5-flash-preview-native-audio-dialog",
+                "gemini-audio-32tps",
+            ),
+            ("gemini-2.5-flash-preview-09-2025", "gemini-audio-32tps"),
+            ("gemini-2.5-pro-preview-06-05", "gemini-audio-32tps"),
+            ("gemini-3.1-flash-lite", "gemini-audio-25tps"),
+            ("gemini-3.1-pro-preview-customtools", "gemini-audio-25tps"),
+            ("gemini-3.8-flash", "gemini-audio-25tps"),
+            ("gemini-3.8-live-preview", "gemini-audio-25tps"),
+            ("gemini-4-carbon", "gemini-audio-25tps"),
+        ] {
+            let id = format!("{namespace}{model}");
+            let published = registry.model(&id).unwrap();
+            let audio = AudioCounter::from_model(&id).unwrap();
+            assert_eq!(audio.name(), rate, "{id}");
+            assert_eq!(published.audio_formula(), Some(audio.formula()), "{id}");
+            let image = ImageCounter::from_model(&id).unwrap();
+            assert_eq!(published.image_formula(), Some(image.formula()), "{id}");
+        }
+    }
 }
 
 #[test]

@@ -34,6 +34,20 @@ fn sample_request(sample_weights: [f32; FEATURE_COUNT]) -> SingleUserEstimator<'
 }
 
 #[rstest]
+fn spec_equality_uses_the_estimator_id_and_weight_bits(sample_spec: Spec<'static>) {
+    let mut copy = sample_spec;
+    assert!(copy == sample_spec);
+    copy.id = EstimatorId::new("other").unwrap();
+    assert!(copy != sample_spec);
+
+    let mut weights = *sample_spec.weights;
+    weights[2] = -0.0;
+    copy = sample_spec;
+    copy.weights = stopdividingbyfour_core::LinearV1Weights::new(weights).unwrap();
+    assert!(copy != sample_spec);
+}
+
+#[rstest]
 fn fallible_spec_and_prefix_apis_match(sample_spec: Spec<'static>) {
     assert_eq!(sample_spec.try_estimate_bytes(b""), Ok(0));
     assert_eq!(

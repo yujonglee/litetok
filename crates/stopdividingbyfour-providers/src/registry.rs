@@ -37,7 +37,9 @@ impl Registry {
 
     /// Lookup is local and never downloads a tokenizer.
     pub fn model(&self, id: &str) -> Option<Model> {
-        self.snapshot.model(id)
+        // Schema v1 has no video field. Replace this fallback when the schema
+        // can assign or exclude video itself.
+        self.snapshot.model(id).map(Model::with_bundled_video)
     }
 
     /// Explicit IDs. Prefix rules can resolve additional names.

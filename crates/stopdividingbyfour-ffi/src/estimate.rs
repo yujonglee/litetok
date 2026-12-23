@@ -3,7 +3,7 @@ use stopdividingbyfour_runtime::{
     binding, estimate_text, request_models, RequestEstimate, TextFallback,
 };
 
-use crate::status::{map_error, slice_from_raw, StopDividingByFourStatus};
+use crate::status::{map_error, slice_from_raw, write_index, write_str, StopDividingByFourStatus};
 use crate::tokenizer::tokenizer_at;
 
 /// Number of compiled-in single-user-message request models.
@@ -25,23 +25,17 @@ pub unsafe extern "C" fn stopdividingbyfour_request_model_find(
     model_len: usize,
     out_index: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_index.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let bytes = match slice_from_raw(model, model_len) {
-        Ok(b) => b,
-        Err(status) => return status,
-    };
-    let Ok(model_str) = core::str::from_utf8(bytes) else {
-        return StopDividingByFourStatus::UnknownModel;
-    };
-    match request_models().binary_search_by(|r| r.id.as_str().cmp(model_str)) {
-        Ok(index) => {
-            *out_index = index;
-            StopDividingByFourStatus::Ok
-        }
-        Err(_) => StopDividingByFourStatus::UnknownModel,
-    }
+    write_index(
+        model,
+        model_len,
+        out_index,
+        StopDividingByFourStatus::UnknownModel,
+        |id| {
+            request_models()
+                .binary_search_by(|model| model.id.as_str().cmp(id))
+                .ok()
+        },
+    )
 }
 
 /// Writes a static UTF-8 slice `(out_ptr, out_len)` for the request model ID at `index`.
@@ -57,16 +51,12 @@ pub unsafe extern "C" fn stopdividingbyfour_request_model_name(
     out_ptr: *mut *const u8,
     out_len: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_ptr.is_null() || out_len.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let Some(model) = request_models().get(index) else {
-        return StopDividingByFourStatus::UnknownModel;
-    };
-    let id = model.id.as_str();
-    *out_ptr = id.as_ptr();
-    *out_len = id.len();
-    StopDividingByFourStatus::Ok
+    write_str(
+        out_ptr,
+        out_len,
+        request_models().get(index).map(|model| model.id.as_str()),
+        StopDividingByFourStatus::UnknownModel,
+    )
 }
 
 /// Estimates the token count for `text` using the tokenizer at `tokenizer`, writing the count to

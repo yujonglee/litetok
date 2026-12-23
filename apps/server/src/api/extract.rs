@@ -14,6 +14,7 @@ use tokio::sync::OwnedSemaphorePermit;
 use crate::{
     engines::Mode,
     error::{ApiError, ErrorFormat, FormattedError},
+    upstream::AnthropicHeaders,
     App,
 };
 
@@ -41,66 +42,41 @@ impl Format for GeminiFormat {
     const FORMAT: ErrorFormat = ErrorFormat::Gemini;
 }
 
-static ANTHROPIC_VERSION_HEADER: HeaderName = HeaderName::from_static("anthropic-version");
-static ANTHROPIC_BETA_HEADER: HeaderName = HeaderName::from_static("anthropic-beta");
 static TOKEN_COUNT_MODE_HEADER: HeaderName = HeaderName::from_static("x-token-count-mode");
 
-pub struct AnthropicVersion(pub String);
+impl<S: Send + Sync> FromRequestParts<S> for AnthropicHeaders {
+    type Rejection = FormattedError;
 
-impl Header for AnthropicVersion {
-    fn name() -> &'static HeaderName {
-        &ANTHROPIC_VERSION_HEADER
-    }
-
-    fn decode<'i, I>(values: &mut I) -> Result<Self, HeaderError>
-    where
-        I: Iterator<Item = &'i HeaderValue>,
-    {
-        let value = values.next().ok_or_else(HeaderError::invalid)?;
-        let raw = value.to_str().map_err(|_| HeaderError::invalid())?.trim();
-        if raw.is_empty() {
-            return Err(HeaderError::invalid());
-        }
-        Ok(Self(raw.to_owned()))
-    }
-
-    fn encode<E>(&self, values: &mut E)
-    where
-        E: Extend<HeaderValue>,
-    {
-        if let Ok(value) = HeaderValue::from_str(&self.0) {
-            values.extend(std::iter::once(value));
-        }
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
+        Ok(Self {
+            version: anthropic_header(parts, "anthropic-version")?,
+            beta: anthropic_header(parts, "anthropic-beta")?,
+        })
     }
 }
 
-pub struct AnthropicBeta(pub String);
-
-impl Header for AnthropicBeta {
-    fn name() -> &'static HeaderName {
-        &ANTHROPIC_BETA_HEADER
-    }
-
-    fn decode<'i, I>(values: &mut I) -> Result<Self, HeaderError>
-    where
-        I: Iterator<Item = &'i HeaderValue>,
-    {
-        let value = values.next().ok_or_else(HeaderError::invalid)?;
-        let raw = value.to_str().map_err(|_| HeaderError::invalid())?.trim();
-        if raw.is_empty() {
-            return Err(HeaderError::invalid());
-        }
-        Ok(Self(raw.to_owned()))
-    }
-
-    fn encode<E>(&self, values: &mut E)
-    where
-        E: Extend<HeaderValue>,
-    {
-        if let Ok(value) = HeaderValue::from_str(&self.0) {
-            values.extend(std::iter::once(value));
+fn anthropic_header(parts: &Parts, name: &'static str) -> Result<Option<String>, FormattedError> {
+    let mut header = None;
+    for value in parts.headers.get_all(name) {
+        let value = value
+            .to_str()
+            .ok()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                ApiError::InvalidRequest(format!("invalid {name} header").into())
+                    .format(ErrorFormat::Anthropic)
+            })?;
+        match &mut header {
+            None => header = Some(value.to_owned()),
+            Some(betas) if name == "anthropic-beta" => {
+                betas.push(',');
+                betas.push_str(value);
+            }
+            Some(_) => {}
         }
     }
+    Ok(header)
 }
 
 pub struct TokenCountModeHeader(pub Mode);
@@ -195,7 +171,7 @@ where
         let body = tokio::time::timeout(state.body_timeout, Json::<T>::from_request(req, &()))
             .await
             .map_err(|_| ApiError::Timeout.format(F::FORMAT))?;
-        let Json(payload) = body.map_err(|err| ApiError::Json(err.status()).format(F::FORMAT))?;
+        let Json(payload) = body.map_err(|err| ApiError::Body(err.status()).format(F::FORMAT))?;
         Ok(Self(payload, PhantomData))
     }
 }
@@ -234,7 +210,7 @@ impl<F: Format + Send> FromRequest<Arc<App>> for TimedBytes<F> {
         let body = tokio::time::timeout(state.body_timeout, Bytes::from_request(req, &()))
             .await
             .map_err(|_| ApiError::Timeout.format(F::FORMAT))?;
-        let bytes = body.map_err(|err| ApiError::Json(err.status()).format(F::FORMAT))?;
+        let bytes = body.map_err(|err| ApiError::Body(err.status()).format(F::FORMAT))?;
         Ok(Self(bytes, PhantomData))
     }
 }

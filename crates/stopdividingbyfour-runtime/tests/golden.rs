@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use rstest::{fixture, rstest};
-use stopdividingbyfour_runtime::{request_estimator, request_estimators, TextTokenizer};
+use stopdividingbyfour_runtime::{request_estimators, request_model, TextTokenizer};
 
 /// FNV-1a, 64-bit. Training computes the same hash of tests/golden.toml.
 fn fnv1a(bytes: &[u8]) -> u64 {
@@ -89,7 +89,9 @@ fn portable_fits_preserve_scores_and_counts(golden_fixture: GoldenFixture) {
                 }
             }
         } else if let Some(request) = model.request_model() {
-            let expected = request_estimator(request.estimator.id.as_str()).unwrap();
+            let expected = request_model(request.estimator.id.as_str())
+                .unwrap()
+                .estimator;
             if checked.insert(request.estimator.id.to_string()) {
                 for text in golden_fixture.texts.iter().filter(|s| !s.is_empty()) {
                     assert_eq!(
@@ -115,13 +117,13 @@ fn portable_fits_preserve_scores_and_counts(golden_fixture: GoldenFixture) {
 fn golden_request_estimators(golden_fixture: GoldenFixture) {
     if let Some(entry) = golden_fixture.registry.get("claude-4.7-5.x") {
         let enabled = cfg!(any(feature = "all-tokenizers", feature = "claude-4.7-5.x"));
-        assert_eq!(request_estimator("claude-sonnet-5-5").is_some(), enabled);
+        assert_eq!(request_model("claude-sonnet-5-5").is_some(), enabled);
         assert_eq!(entry.request_model().unwrap().as_str(), "claude-sonnet-5-5");
     }
     for estimator in request_estimators() {
         let name = estimator.id.as_str();
         assert!(TextTokenizer::from_name(name).is_err());
-        assert_eq!(request_estimator(name).unwrap().estimate(""), None);
+        assert_eq!(estimator.estimate(""), None);
         let entry = golden_fixture.registry.get(name).unwrap();
         assert_eq!(entry.request_model(), Some(estimator.id));
         let (_, golden) = read(&entry.generated_dir().join("golden.toml"));
