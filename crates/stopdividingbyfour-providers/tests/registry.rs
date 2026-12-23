@@ -126,6 +126,14 @@ fn gemini_media_rules_follow_input_modalities() {
         for (model, rate) in [
             ("gemini-2.5-flash", "gemini-audio-32tps"),
             ("gemini-2.5-flash-lite:batch", "gemini-audio-32tps"),
+            (
+                "gemini-2.5-flash-native-audio-preview-12-2025",
+                "gemini-audio-32tps",
+            ),
+            (
+                "gemini-2.5-flash-preview-native-audio-dialog",
+                "gemini-audio-32tps",
+            ),
             ("gemini-2.5-flash-preview-09-2025", "gemini-audio-32tps"),
             ("gemini-2.5-pro-preview-06-05", "gemini-audio-32tps"),
             ("gemini-3.1-flash-lite", "gemini-audio-25tps"),

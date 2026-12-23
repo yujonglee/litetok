@@ -91,6 +91,17 @@ models = [
     "publishers/google/models/gemini-2.5-pro-preview-06-05",
     "publishers/google/models/gemini-2.5-pro:batch",
 ]
+# Live accepts individual image frames. See https://ai.google.dev/gemini-api/docs/live
+prefixes = [
+    "gemini-2.5-flash-native-audio-",
+    "gemini-2.5-flash-preview-native-audio-",
+    "google/gemini-2.5-flash-native-audio-",
+    "google/gemini-2.5-flash-preview-native-audio-",
+    "models/gemini-2.5-flash-native-audio-",
+    "models/gemini-2.5-flash-preview-native-audio-",
+    "publishers/google/models/gemini-2.5-flash-native-audio-",
+    "publishers/google/models/gemini-2.5-flash-preview-native-audio-",
+]
 
 [formula]
 type = "gemini_tile"
