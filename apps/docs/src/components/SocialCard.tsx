@@ -61,7 +61,7 @@ function ErrorBars({ naive, estimate, exact }: { naive: number; estimate: number
           </div>
         </div>
       ))}
-      <div style={{ alignSelf: 'flex-end', marginTop: -8, fontSize: 24, color: MUTED }}>tokens vs exact</div>
+      <div style={{ alignSelf: 'flex-end', marginTop: -8, fontSize: 24, color: MUTED }}>estimates vs exact</div>
     </div>
   );
 }
@@ -96,7 +96,18 @@ function ShareCard({ excerpt, chars, model, naive, estimate, exact }: SocialCard
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Logo size={40} />
-        <div style={{ display: 'block', lineClamp: 1, maxWidth: 560, fontSize: 30, color: MUTED }}>{model}</div>
+        <div
+          style={{
+            display: 'block',
+            lineClamp: 2,
+            wordBreak: 'break-word',
+            textAlign: 'right',
+            maxWidth: 560,
+            fontSize: model.length > 22 ? 30 : 38,
+          }}
+        >
+          {model}
+        </div>
       </div>
       <div style={{ display: 'flex', gap: 20, marginTop: 40 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: 200, paddingTop: 6, color: MUTED }}>
