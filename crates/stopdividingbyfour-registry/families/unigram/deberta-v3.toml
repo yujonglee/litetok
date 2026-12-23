@@ -1,6 +1,5 @@
 evidence = "measured"
 label_source = "microsoft/deberta-v3-base"
-text_counts_sha256 = "87acb2375c24e95091a8f94716cfcd5cb02c24ba473fa2132ae7cf8e3af0a6e2"
 
 [[source]]
 kind = "huggingface"

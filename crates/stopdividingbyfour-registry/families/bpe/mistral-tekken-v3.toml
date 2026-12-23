@@ -1,6 +1,5 @@
 evidence = "measured"
 label_source = "https://raw.githubusercontent.com/mistralai/mistral-common/c356c3e907551ef028c4db6ecbed4ff64441e334/src/mistral_common/data/tekken_240718.json"
-text_counts_sha256 = "65d439c8848d918efb7b54bd9c1009d479fcc16a6424896ae35ed49872cf99e0"
 
 [[source]]
 kind = "tekken"

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { ExactCountRequest, TokenizerService } from '@stopdividingbyfour/tokenizer-contract';
 import { readEstimatorCatalog } from '../../../plugins/vite/estimator-models.ts';
 import { firstSupported, type CounterBackend } from './counter.ts';
+import { openAiCounter } from './openai.ts';
 import { tokenServerCounter } from './token-server.ts';
 
 const llama = { text: 'hello', model: 'meta-llama/Llama-3.1-8B', tokenizer: 'llama3' };
@@ -28,6 +29,7 @@ test('only registered Grok models opt into xAI passthrough and preserve the requ
     const input = { text: 'hi', model, tokenizer: catalog.models[model] ?? 'grok-4.7' };
     assert.deepEqual(await counter.count(input, limits), { status: 'unsupported' });
   }
+  assert.deepEqual(await counter.count({ ...llama, model: 'grok-4.7' }, limits), { status: 'unsupported' });
   assert.deepEqual(requests, []);
 });
 
@@ -41,13 +43,19 @@ test('firstSupported picks the first match and is unsupported without one', asyn
   assert.deepEqual(await firstSupported(backend(false, 1)).count(llama, limits), { status: 'unsupported' });
 });
 
-test('the token server is asked by model', async () => {
+test('count matches without exact sources skip RPC while checkpoints still use the server', async () => {
   const requests: ExactCountRequest[] = [];
-  const counter = counterFor(async (request, { startupWaitMs }) => {
+  const server = counterFor(async (request, { startupWaitMs }) => {
     assert.equal(startupWaitMs, limits.startupWaitMs);
     requests.push(request);
     return { status: 'starting' };
   });
+  const counter = firstSupported(openAiCounter(catalog), server);
+  const model = 'gpt-6-astra';
+  assert.equal(catalog.models[model], 'o200k_base');
+  const input = { text: 'hello', model, tokenizer: catalog.models[model] };
+  assert.deepEqual(await counter.count(input, limits), { status: 'unsupported' });
+  assert.deepEqual(requests, []);
   assert.deepEqual(await counter.count(llama, limits), { status: 'starting' });
   assert.deepEqual(requests, [{ model: 'meta-llama/Llama-3.1-8B', text: 'hello' }]);
 });

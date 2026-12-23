@@ -10,7 +10,7 @@ use moka::future::Cache;
 use sentencepiece::SentencePieceProcessor;
 use stopdividingbyfour::Countable;
 use stopdividingbyfour_registry::{
-    sources::{repository, tekken_json, tokenizer_json},
+    sources::{repository, TokenizerFile},
     LabelSource, ModelCatalog, ModelRegistry,
 };
 use stopdividingbyfour_tokenizers::{
@@ -18,7 +18,7 @@ use stopdividingbyfour_tokenizers::{
     hf::{self, Error, Tokenizer},
     hub::HuggingFace,
     resolver::ResolvedModel,
-    tekken, Tekken,
+    tekken, Error as HubError, Tekken,
 };
 use tokio::{sync::Semaphore, task::spawn_blocking};
 
@@ -84,16 +84,10 @@ pub struct FilePin<'a> {
 
 impl<'a> FilePin<'a> {
     pub fn from_sources(sources: &'a [LabelSource]) -> Option<Self> {
-        let (format, sha256) = match sources.first()? {
-            LabelSource::HuggingFace { file, sha256, .. } if tokenizer_json(file) => {
-                (Format::HuggingFace, sha256)
-            }
-            LabelSource::HuggingFace { file, sha256, .. } if tekken_json(file) => {
-                (Format::Tekken, sha256)
-            }
-            LabelSource::Tekken { sha256, .. } => (Format::Tekken, sha256),
-            LabelSource::SentencePiece { sha256, .. } => (Format::SentencePiece, sha256),
-            _ => return None,
+        let (format, sha256) = match sources.first()?.served_file()? {
+            TokenizerFile::HuggingFace { sha256, .. } => (Format::HuggingFace, sha256),
+            TokenizerFile::Tekken { sha256 } => (Format::Tekken, sha256),
+            TokenizerFile::SentencePiece { sha256 } => (Format::SentencePiece, sha256),
         };
         let urls = sources.iter().filter_map(LabelSource::url).collect();
         Some(Self {
@@ -111,6 +105,7 @@ enum Loaded {
         file_bytes: u32,
     },
     Discovered(Arc<Discovery>),
+    Missing,
 }
 
 impl Loaded {
@@ -118,6 +113,8 @@ impl Loaded {
         match self {
             Self::Pinned { file_bytes, .. } => *file_bytes,
             Self::Discovered(discovery) => discovery.initial.file_bytes,
+            // Charge for the repository key and cache entry even without a file.
+            Self::Missing => 512,
         }
     }
 }
@@ -211,6 +208,7 @@ impl moka::Expiry<String, Loaded> for DiscoveryExpiry {
         match value {
             Loaded::Pinned { .. } => None,
             Loaded::Discovered(_) => Some(Duration::from_secs(3600)),
+            Loaded::Missing => Some(Duration::from_secs(60)),
         }
     }
 }
@@ -289,7 +287,9 @@ impl HfCache {
             .await
             .map(|loaded| match loaded {
                 Loaded::Pinned { tokenizer, .. } => tokenizer,
-                Loaded::Discovered(_) => unreachable!("digest keys cannot contain a slash"),
+                Loaded::Discovered(_) | Loaded::Missing => {
+                    unreachable!("digest keys cannot contain a slash")
+                }
             })
     }
 
@@ -299,6 +299,21 @@ impl HfCache {
         catalog: &Arc<ModelCatalog>,
         id: &str,
         mode: super::Mode,
+    ) -> Result<Arc<ResolvedModel>, ApiError> {
+        self.resolve_with(catalog, id, mode, |catalog, repo| {
+            HuggingFace(catalog).lookup(repo)
+        })
+        .await
+    }
+
+    async fn resolve_with(
+        &self,
+        catalog: &Arc<ModelCatalog>,
+        id: &str,
+        mode: super::Mode,
+        lookup: impl FnOnce(&ModelCatalog, &str) -> Result<Option<ResolvedModel>, HubError>
+            + Send
+            + 'static,
     ) -> Result<Arc<ResolvedModel>, ApiError> {
         if !repository(id) {
             return Err(ApiError::Unknown);
@@ -316,10 +331,10 @@ impl HfCache {
                 let repo = id.to_owned();
                 spawn_blocking(move || {
                     let _permit = permit;
-                    let model = HuggingFace(&catalog)
-                        .lookup(&repo)
-                        .map_err(|_| ApiError::Unavailable)?
-                        .ok_or(ApiError::Unknown)?;
+                    let Some(model) = lookup(&catalog, &repo).map_err(|_| ApiError::Unavailable)?
+                    else {
+                        return Ok(Loaded::Missing);
+                    };
                     let retry = model.verification_pending().then(|| {
                         Arc::new(tokio::sync::Mutex::new(VerificationRetry::new(
                             Instant::now(),
@@ -338,6 +353,7 @@ impl HfCache {
             .map_err(|error| (*error).clone())?;
         match loaded {
             Loaded::Discovered(discovery) => discovery.resolve(catalog, &self.loads, mode).await,
+            Loaded::Missing => Err(ApiError::Unknown),
             Loaded::Pinned { .. } => unreachable!("repository keys contain a slash"),
         }
     }
@@ -354,6 +370,96 @@ impl HfCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        engines::{count_chat_completions, Mode},
+        App,
+    };
+    use serde_json::json;
+    use stopdividingbyfour::ModelSpec;
+    use stopdividingbyfour_tokenizers::resolver::Local;
+
+    #[tokio::test]
+    async fn discovery_retries_outages_but_caches_missing_repositories() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let catalog = Arc::new(ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap());
+        let cache = HfCache::new(PathBuf::new(), 1024, Duration::from_secs(900), 1);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let resolve = || {
+            let calls = calls.clone();
+            cache.resolve_with(&catalog, "org/missing", Mode::Auto, move |_, _| {
+                if calls.fetch_add(1, Ordering::Relaxed) == 0 {
+                    return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
+                }
+                Ok(None)
+            })
+        };
+        assert!(matches!(resolve().await, Err(ApiError::Unavailable)));
+        assert!(matches!(resolve().await, Err(ApiError::Unknown)));
+        assert!(matches!(resolve().await, Err(ApiError::Unknown)));
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
+    }
+
+    #[tokio::test]
+    async fn discovered_images_count_once_before_and_after_verification() {
+        let id = "llava-hf/llava-1.5-7b-hf";
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        let cache = HfCache::new(PathBuf::new(), 1024, Duration::from_secs(60), 1);
+        let mut initial = Local(&catalog)
+            .bind(ModelSpec::text("cl100k_base").unwrap())
+            .unwrap();
+        initial.loaded = Some(
+            hf::from_bytes(
+                br#"{"model":{"type":"WordLevel","vocab":{"[UNK]":0},"unk_token":"[UNK]"}}"#,
+            )
+            .unwrap(),
+        );
+        let discovery = Arc::new(Discovery {
+            initial: Arc::new(initial),
+            verified: OnceLock::new(),
+            retry: None,
+        });
+        cache
+            .entries
+            .insert(id.into(), Loaded::Discovered(discovery.clone()))
+            .await;
+        let app = App::new(
+            catalog,
+            cache,
+            1,
+            1024,
+            Duration::from_secs(30),
+            crate::Upstreams::default(),
+        )
+        .unwrap();
+        let text = json!({"type":"text", "text":"hello"});
+        let image = json!({"type":"image_url", "image_url":{
+            "url":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
+        }});
+        for (mode, tokenizer) in [(Mode::Exact, "cl100k_base"), (Mode::Estimate, "o200k_base")] {
+            if mode == Mode::Estimate {
+                let verified = Local(&app.catalog)
+                    .bind(ModelSpec::text(tokenizer).unwrap())
+                    .unwrap();
+                discovery.verified.get_or_init(|| Arc::new(verified));
+            }
+            let mut counts = Vec::new();
+            for content in [json!([text]), json!([text, image])] {
+                let body = serde_json::from_value(json!({
+                    "model": id, "messages": [{"role":"user", "content":content}]
+                }))
+                .unwrap();
+                let permit = app.requests.clone().acquire_owned().await.unwrap();
+                let result = count_chat_completions(&app, body, mode, permit)
+                    .await
+                    .ok()
+                    .expect("discovered model supports images");
+                assert_eq!(result.tokenizer, tokenizer);
+                counts.push(result.count);
+            }
+            assert_eq!(counts[1] - counts[0], 576);
+        }
+    }
 
     #[test]
     fn shared_estimates_keep_model_specific_exact_pins() {

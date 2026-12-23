@@ -1,18 +1,24 @@
 #![allow(dead_code)]
 
-use std::{fs, sync::Arc, time::Duration};
+use std::{
+    fs,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use axum::{
     body::{to_bytes, Body},
     http::{HeaderMap, Request, StatusCode},
-    Router,
+    routing::MethodRouter,
+    Json, Router,
 };
 use rstest::fixture;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use stopdividingbyfour_registry::ModelCatalog;
-use stopdividingbyfour_server::{router, App, HfCache};
+use stopdividingbyfour_server::{router, App, HfCache, UpstreamConfig, Upstreams};
 use tempfile::TempDir;
+use tokio::net::TcpListener;
 use tower::ServiceExt;
 
 pub const WORDS: &[u8] = br#"{
@@ -52,26 +58,55 @@ pub async fn request(app: &Router, body: Value) -> (StatusCode, Value) {
     (status, json)
 }
 
+pub async fn serve(mock: Router) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, mock).await.unwrap() });
+    base_url
+}
+
+pub fn upstream(base_url: &str, key: &str) -> UpstreamConfig {
+    UpstreamConfig {
+        base_url: base_url.into(),
+        api_key: key.into(),
+        anthropic_version: None,
+    }
+}
+
+pub type Requests = Arc<Mutex<Vec<(HeaderMap, Value)>>>;
+
+pub fn record(
+    requests: &Requests,
+    reply: impl Fn(&Value) -> (StatusCode, Value) + Clone + Send + Sync + 'static,
+) -> MethodRouter {
+    let log = requests.clone();
+    axum::routing::post(
+        move |headers: HeaderMap, Json(body): Json<Value>| async move {
+            let (status, response) = reply(&body);
+            log.lock().unwrap().push((headers, body));
+            (status, Json(response))
+        },
+    )
+}
+
+pub fn app(catalog: ModelCatalog, dir: &TempDir) -> App {
+    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
+    App::new(
+        catalog,
+        cache,
+        32,
+        2 * 1024 * 1024,
+        Duration::from_secs(30),
+        Upstreams::default(),
+    )
+    .unwrap()
+}
+
 #[fixture]
 pub fn state() -> (Arc<App>, TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
-    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
-    (
-        Arc::new(
-            App::new(
-                catalog,
-                cache,
-                32,
-                2 * 1024 * 1024,
-                Duration::from_secs(30),
-                None,
-                None,
-            )
-            .unwrap(),
-        ),
-        dir,
-    )
+    (Arc::new(app(catalog, &dir)), dir)
 }
 
 #[fixture]

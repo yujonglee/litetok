@@ -1,22 +1,21 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::{Path, State},
-    http::{header, HeaderName, HeaderValue, StatusCode},
+    extract::Path,
+    http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     Extension,
 };
 
+use super::HEADER_ENGINE;
 use crate::{
     api::extract::{
         AnthropicFormat, GeminiFormat, NativeFormat, OpenAiFormat, RequestPermit, TimedBytes,
     },
     error::{ApiError, ErrorFormat, FormattedError},
     upstream::{self, AnthropicHeaders, UpstreamReply},
-    App, UpstreamConfig,
+    UpstreamConfig,
 };
-
-const HEADER_ENGINE: HeaderName = HeaderName::from_static("x-token-count-engine");
 
 pub async fn responses_handler(
     Extension(upstream): Extension<Arc<UpstreamConfig>>,
@@ -30,39 +29,30 @@ pub async fn responses_handler(
 }
 
 pub async fn grok_handler(
-    State(app): State<Arc<App>>,
+    Extension(upstream): Extension<Arc<UpstreamConfig>>,
     RequestPermit(permit, _): RequestPermit<NativeFormat>,
     TimedBytes(body, _): TimedBytes<NativeFormat>,
 ) -> Result<Response, FormattedError> {
-    let upstream = app
-        .grok_upstream
-        .as_ref()
-        .ok_or_else(|| ApiError::Unavailable.format(ErrorFormat::Native))?;
-    let reply = upstream::grok(upstream, body, Arc::new(permit))
+    let reply = upstream::grok(&upstream, body, Arc::new(permit))
         .await
         .map_err(|err| err.format(ErrorFormat::Native))?;
     Ok(passthrough_response(reply))
 }
 
 pub async fn anthropic_handler(
-    State(app): State<Arc<App>>,
+    Extension(upstream): Extension<Arc<UpstreamConfig>>,
     RequestPermit(permit, _): RequestPermit<AnthropicFormat>,
     headers: AnthropicHeaders,
     TimedBytes(body, _): TimedBytes<AnthropicFormat>,
 ) -> Result<Response, FormattedError> {
-    let upstream = app
-        .anthropic_upstream
-        .as_ref()
-        .ok_or_else(|| ApiError::Unavailable.format(ErrorFormat::Anthropic))?;
-
-    let reply = upstream::anthropic(upstream, headers, body, Arc::new(permit))
+    let reply = upstream::anthropic(&upstream, headers, body, Arc::new(permit))
         .await
         .map_err(|err| err.format(ErrorFormat::Anthropic))?;
     Ok(passthrough_response(reply))
 }
 
 pub async fn gemini_handler(
-    State(app): State<Arc<App>>,
+    Extension(upstream): Extension<Arc<UpstreamConfig>>,
     Extension(version): Extension<&'static str>,
     Path(operation): Path<String>,
     RequestPermit(permit, _): RequestPermit<GeminiFormat>,
@@ -82,11 +72,7 @@ pub async fn gemini_handler(
             ApiError::InvalidRequest("invalid Gemini model ID".into()).format(ErrorFormat::Gemini)
         );
     }
-    let upstream = app
-        .gemini_upstream
-        .as_ref()
-        .ok_or_else(|| ApiError::ProviderUnavailable.format(ErrorFormat::Gemini))?;
-    let reply = upstream::gemini(upstream, version, model, body, Arc::new(permit))
+    let reply = upstream::gemini(&upstream, version, model, body, Arc::new(permit))
         .await
         .map_err(|_| ApiError::ProviderUnavailable.format(ErrorFormat::Gemini))?;
     Ok(passthrough_response(reply))

@@ -5,4 +5,4 @@ registry.wasm
 wasm-bytes.js
 npm/
 artifacts/
-estimator-catalog.toml
+catalog-snapshot.json

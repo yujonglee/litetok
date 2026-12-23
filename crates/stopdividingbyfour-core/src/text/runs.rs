@@ -7,20 +7,20 @@
 
 /// Members that begin a run. `carry` tells whether the character before the block is a member.
 #[inline(always)]
-pub fn starts(members: u64, carry: bool) -> u64 {
+pub(crate) fn starts(members: u64, carry: bool) -> u64 {
     members & !((members << 1) | u64::from(carry))
 }
 
 /// Members directly after a character in `before`. `carry` tells whether the character
 /// before the block is in `before`.
 #[inline(always)]
-pub fn after(members: u64, before: u64, carry: bool) -> u64 {
+pub(crate) fn after(members: u64, before: u64, carry: bool) -> u64 {
     members & ((before << 1) | u64::from(carry))
 }
 
 /// How many members end the first `n` bits.
 #[inline(always)]
-pub fn ending(members: u64, n: usize) -> u32 {
+pub(crate) fn ending(members: u64, n: usize) -> u32 {
     if n == 64 {
         members.leading_ones()
     } else if n <= 32 {
@@ -33,7 +33,7 @@ pub fn ending(members: u64, n: usize) -> u32 {
 /// Members that are 0, 3, 6, ... places into their run: the first of each group of three.
 /// `carry` is how many members an unfinished group carries in, 0 to 2.
 #[inline(always)]
-pub fn every_third(members: u64, carry: u32) -> u64 {
+pub(crate) fn every_third(members: u64, carry: u32) -> u64 {
     debug_assert!(carry <= 2 && members >> 46 == 0);
     // Two bits below the block stand for the members carried in: 0 -> 0b00, 1 -> 0b10, 2 -> 0b11.
     let carry_bits = u64::from((carry << 1) - (carry >> 1));

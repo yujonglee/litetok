@@ -3,7 +3,7 @@
 /// A script, or a group of characters that text treats like one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
-pub enum Script {
+pub(crate) enum Script {
     Latin = 0,
     Han,
     Hiragana,
@@ -24,7 +24,7 @@ pub enum Script {
 /// The script of any Unicode scalar value. Unassigned scripts, and ASCII other than letters, are
 /// [`Script::Other`].
 #[inline(always)]
-pub const fn script(cp: u32) -> Script {
+pub(crate) const fn script(cp: u32) -> Script {
     match cp {
         0x41..=0x5A | 0x61..=0x7A => Script::Latin,
         0x0080..=0x02AF | 0x1E00..=0x1EFF => Script::Latin,

@@ -7,12 +7,54 @@ use std::{
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-use crate::{
-    models::{hex, valid_path},
-    Error, Result, TokenizerFamily, TokenizerId,
-};
+use crate::{snapshot::hex, Error, Result, TokenizerFamily, TokenizerId};
 
 pub const LOCK: &str = "sources.lock.toml";
+
+/// Parser and digest for a pinned tokenizer. Hub JSON errors identify the repository.
+#[derive(Debug, PartialEq, Eq)]
+pub enum TokenizerFile<'a> {
+    HuggingFace { repo: &'a str, sha256: &'a str },
+    Tekken { sha256: &'a str },
+    SentencePiece { sha256: &'a str },
+}
+
+impl crate::LabelSource {
+    /// Formats the server accepts from a complete family's checkpoint list.
+    /// Direct SentencePiece URLs only enter that list with `serve = true`.
+    pub fn served_file(&self) -> Option<TokenizerFile<'_>> {
+        self.classify(false)
+    }
+
+    fn classify(&self, allow_hub_sentencepiece: bool) -> Option<TokenizerFile<'_>> {
+        match self {
+            Self::HuggingFace {
+                file, repo, sha256, ..
+            } if tokenizer_json(file) => Some(TokenizerFile::HuggingFace { repo, sha256 }),
+            Self::HuggingFace { file, sha256, .. } if tekken_json(file) => {
+                Some(TokenizerFile::Tekken { sha256 })
+            }
+            Self::HuggingFace { file, sha256, .. }
+                if allow_hub_sentencepiece && file.ends_with(".model") =>
+            {
+                Some(TokenizerFile::SentencePiece { sha256 })
+            }
+            Self::Tekken { sha256, .. } => Some(TokenizerFile::Tekken { sha256 }),
+            Self::SentencePiece { sha256, .. } => Some(TokenizerFile::SentencePiece { sha256 }),
+            _ => None,
+        }
+    }
+}
+
+impl crate::CatalogEntry {
+    /// A Hub `.model` can contain just ranks. Only complete families can use it for labels.
+    pub fn tokenizer_file<'a>(&self, pin: &'a crate::LabelSource) -> Option<TokenizerFile<'a>> {
+        if !self.complete {
+            return None;
+        }
+        pin.classify(true)
+    }
+}
 
 /// Files eligible for the Hub JSON tokenizer parser, including renamed files.
 /// Mistral's tekken.json uses a different format.
@@ -22,6 +64,14 @@ pub fn tokenizer_json(file: &str) -> bool {
 
 pub fn tekken_json(file: &str) -> bool {
     file.rsplit('/').next() == Some("tekken.json")
+}
+
+pub(crate) fn valid_path(value: &str) -> bool {
+    value.split('/').all(|s| {
+        !matches!(s, "" | "." | "..")
+            && s.bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+    })
 }
 
 pub fn repository(id: &str) -> bool {

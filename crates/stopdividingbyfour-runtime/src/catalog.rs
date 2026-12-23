@@ -168,6 +168,7 @@ mod tests {
     use super::*;
     use crate::{
         AudioCounter, ContentPart, Error, ImageCounter, ImageDetail, ImageInput, Model, ModelId,
+        VideoCounter,
     };
 
     #[fixture]
@@ -215,33 +216,27 @@ mod tests {
 
     #[rstest]
     fn bundled_media_catalogs_match_source_manifests() {
-        let images = ImageCatalog::read(ImageCatalog::bundled_dir()).unwrap();
-        for (model, expected) in images.models() {
-            let id = ModelId::new(model).unwrap();
-            assert_eq!(
-                ModelResolver::<Image>::resolve(&BundledCatalog, id),
-                Some(expected),
-                "image model {model}"
-            );
+        macro_rules! assert_catalog {
+            ($kind:ident, $catalog:ident, $counter:ident) => {{
+                let source = $catalog::read($catalog::bundled_dir()).unwrap();
+                let bundled = $counter::all().map(|counter| (counter.id(), counter.formula()));
+                let entries = source.entries().map(|entry| (entry.id(), entry.formula));
+                assert_eq!(bundled.collect::<Vec<_>>(), entries.collect::<Vec<_>>());
+                assert!(ModelResolver::<$kind>::prefixes(&BundledCatalog).eq(source.prefixes()));
+                for (model, expected) in source.models() {
+                    let id = ModelId::new(model).unwrap();
+                    assert_eq!(
+                        ModelResolver::<$kind>::resolve(&BundledCatalog, id),
+                        Some(expected),
+                        "{} model {model}",
+                        stringify!($kind)
+                    );
+                }
+            }};
         }
-        let audio = AudioCatalog::read(AudioCatalog::bundled_dir()).unwrap();
-        for (model, expected) in audio.models() {
-            let id = ModelId::new(model).unwrap();
-            assert_eq!(
-                ModelResolver::<Audio>::resolve(&BundledCatalog, id),
-                Some(expected),
-                "audio model {model}"
-            );
-        }
-        let video = VideoCatalog::read(VideoCatalog::bundled_dir()).unwrap();
-        for (model, expected) in video.models() {
-            let id = ModelId::new(model).unwrap();
-            assert_eq!(
-                ModelResolver::<Video>::resolve(&BundledCatalog, id),
-                Some(expected),
-                "video model {model}"
-            );
-        }
+        assert_catalog!(Image, ImageCatalog, ImageCounter);
+        assert_catalog!(Audio, AudioCatalog, AudioCounter);
+        assert_catalog!(Video, VideoCatalog, VideoCounter);
     }
 
     #[rstest]

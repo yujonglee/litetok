@@ -16,6 +16,7 @@ mod single_user;
 #[cfg(feature = "sniff")]
 pub mod sniff;
 mod spec;
+mod text;
 
 #[cfg(feature = "sniff")]
 pub use audio::AudioFormat;

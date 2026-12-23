@@ -21,7 +21,6 @@ sniff = []
 
 [dependencies]
 stopdividingbyfour-registry.workspace = true
-stopdividingbyfour-text.workspace = true
 strum.workspace = true
 thiserror.workspace = true
 
