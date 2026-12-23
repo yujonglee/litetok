@@ -1,59 +1,101 @@
 mod common;
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use axum::{
-    body::{to_bytes, Body},
+    body::{to_bytes, Body, Bytes},
     http::{Request, StatusCode},
     routing::post,
-    Json, Router,
+    Router,
 };
 use common::{serve, state, upstream};
 use rstest::rstest;
-use serde_json::{json, Value};
 use stopdividingbyfour_server::{router, App};
 use tempfile::TempDir;
+use tokio::{sync::Semaphore, time::timeout};
 use tower::ServiceExt;
+
+async fn grok(mut app: Arc<App>, status: StatusCode, reply: Bytes) -> (Router, Arc<Semaphore>) {
+    let mock = Router::new().route(
+        "/v1/tokenize-text",
+        post(move |_: Bytes| async move {
+            (
+                status,
+                [("content-type", "application/json; charset=utf-8")],
+                reply,
+            )
+        }),
+    );
+    let permits = Arc::new(Semaphore::new(1));
+    let state = Arc::get_mut(&mut app).unwrap();
+    state.requests = permits.clone();
+    state.upstreams.grok = Some(upstream(&serve(mock).await, "test-key"));
+    (router(app), permits)
+}
+
+fn request() -> Request<Body> {
+    Request::post("/v1/passthrough/tokenize-text")
+        .header("content-type", "application/json")
+        .body(Body::from(r#"{"model":"grok-4.7","text":"hello"}"#))
+        .unwrap()
+}
+
+#[rstest]
+#[case(16 * 1024 * 1024 + 1)]
+#[case(32 * 1024 * 1024)]
+#[tokio::test]
+async fn large_success_preserves_status_content_type_and_bytes(
+    state: (Arc<App>, TempDir),
+    #[case] size: usize,
+) {
+    let (app, _dir) = state;
+    let mut payload = br#"{"token_ids":["#.to_vec();
+    payload.resize(size - 2, b' ');
+    payload.extend_from_slice(b"]}");
+    let expected = Bytes::from(payload);
+    let (server, permits) = grok(app, StatusCode::CREATED, expected.clone()).await;
+    let response = server.oneshot(request()).await.unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    assert_eq!(response.headers()["x-token-count-engine"], "passthrough");
+    assert_eq!(
+        response.headers()["content-type"],
+        "application/json; charset=utf-8"
+    );
+    assert_eq!(permits.available_permits(), 0);
+    let body = to_bytes(response.into_body(), size).await.unwrap();
+    assert_eq!(body.len(), size);
+    assert!(body == expected);
+    assert_eq!(permits.available_permits(), 1);
+}
 
 #[rstest]
 #[tokio::test]
-async fn grok_response_limit_is_distinct_from_an_outage(state: (Arc<App>, TempDir)) {
-    const LIMIT: usize = 16 << 20;
-    let (mut app, _dir) = state;
-    let mock = Router::new().route(
-        "/v1/tokenize-text",
-        post(|Json(input): Json<Value>| async move {
-            let mut body = br#"{"token_ids":[]}"#.to_vec();
-            body.resize(LIMIT + input["text"].as_str().unwrap().len(), b' ');
-            ([("content-type", "application/json")], body)
-        }),
-    );
-    Arc::get_mut(&mut app).unwrap().upstreams.grok = Some(upstream(&serve(mock).await, "test-key"));
-    let server = router(app);
-    let count = |text: &str| {
-        let request = Request::post("/v1/passthrough/tokenize-text")
-            .header("content-type", "application/json")
-            .body(Body::from(
-                json!({"model":"grok-4.7","text":text}).to_string(),
-            ))
-            .unwrap();
-        server.clone().oneshot(request)
-    };
-
-    let response = count("").await.unwrap();
+async fn dropping_a_backpressured_body_releases_the_slot(state: (Arc<App>, TempDir)) {
+    let (app, _dir) = state;
+    let (server, permits) = grok(app, StatusCode::OK, Bytes::from(vec![0; 1024 * 1024])).await;
+    let response = server.clone().oneshot(request()).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(response.headers()["x-token-count-engine"], "passthrough");
-    assert_eq!(
-        to_bytes(response.into_body(), LIMIT).await.unwrap().len(),
-        LIMIT
-    );
+    let busy = server.oneshot(request()).await.unwrap();
+    assert_eq!(busy.status(), StatusCode::SERVICE_UNAVAILABLE);
+    drop(response);
+    let _permit = timeout(Duration::from_secs(2), permits.acquire())
+        .await
+        .unwrap()
+        .unwrap();
+}
 
-    let response = count("x").await.unwrap();
-    assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+#[rstest]
+#[tokio::test]
+async fn provider_errors_are_still_bounded(state: (Arc<App>, TempDir)) {
+    let (app, _dir) = state;
+    let oversized = Bytes::from(vec![0; (16 << 20) + 1]);
+    let (server, _) = grok(app, StatusCode::UNPROCESSABLE_ENTITY, oversized).await;
+    let response = server.oneshot(request()).await.unwrap();
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert!(!response.headers().contains_key("x-token-count-engine"));
     let body = to_bytes(response.into_body(), 1024).await.unwrap();
     assert_eq!(
-        serde_json::from_slice::<Value>(&body).unwrap(),
-        json!({"error": "provider response exceeds 16777216 bytes"})
+        body,
+        r#"{"error":"the provider could not count the request"}"#
     );
 }

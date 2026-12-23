@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use axum::{
+    body::Body,
     extract::Path,
     http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
@@ -12,7 +13,7 @@ use crate::{
     api::extract::{
         AnthropicFormat, GeminiFormat, NativeFormat, OpenAiFormat, RequestPermit, TimedBytes,
     },
-    error::{ErrorFormat, FormattedError},
+    error::{ApiError, ErrorFormat, FormattedError},
     upstream::{self, AnthropicHeaders, UpstreamReply},
     UpstreamConfig,
 };
@@ -22,10 +23,8 @@ pub async fn responses_handler(
     RequestPermit(permit, _): RequestPermit<OpenAiFormat>,
     TimedBytes(body, _): TimedBytes<OpenAiFormat>,
 ) -> Result<Response, FormattedError> {
-    let reply = upstream::responses(&upstream, body, Arc::new(permit))
-        .await
-        .map_err(|err| err.format(ErrorFormat::OpenAi))?;
-    Ok(passthrough_response(reply))
+    let reply = upstream::responses(&upstream, body, Arc::new(permit)).await;
+    passthrough_response(reply, ErrorFormat::OpenAi).await
 }
 
 pub async fn grok_handler(
@@ -33,10 +32,8 @@ pub async fn grok_handler(
     RequestPermit(permit, _): RequestPermit<NativeFormat>,
     TimedBytes(body, _): TimedBytes<NativeFormat>,
 ) -> Result<Response, FormattedError> {
-    let reply = upstream::grok(&upstream, body, Arc::new(permit))
-        .await
-        .map_err(|err| err.format(ErrorFormat::Native))?;
-    Ok(passthrough_response(reply))
+    let reply = upstream::grok(&upstream, body, Arc::new(permit)).await;
+    passthrough_response(reply, ErrorFormat::Native).await
 }
 
 pub async fn anthropic_handler(
@@ -45,10 +42,8 @@ pub async fn anthropic_handler(
     headers: AnthropicHeaders,
     TimedBytes(body, _): TimedBytes<AnthropicFormat>,
 ) -> Result<Response, FormattedError> {
-    let reply = upstream::anthropic(&upstream, headers, body, Arc::new(permit))
-        .await
-        .map_err(|err| err.format(ErrorFormat::Anthropic))?;
-    Ok(passthrough_response(reply))
+    let reply = upstream::anthropic(&upstream, headers, body, Arc::new(permit)).await;
+    passthrough_response(reply, ErrorFormat::Anthropic).await
 }
 
 pub async fn gemini_handler(
@@ -63,18 +58,25 @@ pub async fn gemini_handler(
     let Some(model) = operation.strip_suffix(":countTokens") else {
         return Ok(StatusCode::NOT_FOUND.into_response());
     };
-    let reply = upstream::gemini(&upstream, version, model, body, Arc::new(permit))
-        .await
-        .map_err(|err| err.format(ErrorFormat::Gemini))?;
-    Ok(passthrough_response(reply))
+    let reply = upstream::gemini(&upstream, version, model, body, Arc::new(permit)).await;
+    passthrough_response(reply, ErrorFormat::Gemini).await
 }
 
-fn passthrough_response(reply: UpstreamReply) -> Response {
-    let mut response = (reply.status, reply.body).into_response();
+async fn passthrough_response(
+    reply: Result<UpstreamReply, ApiError>,
+    format: ErrorFormat,
+) -> Result<Response, FormattedError> {
+    let reply = reply.map_err(|err| err.format(format))?;
+    let status = reply.status;
+    let content_type = reply.content_type.clone();
+    let body = if status.is_success() {
+        reply.stream()
+    } else {
+        Body::from(reply.buffered().await.map_err(|err| err.format(format))?)
+    };
+    let mut response = (status, body).into_response();
     let headers = response.headers_mut();
-    if let Ok(value) = HeaderValue::from_str(&reply.content_type) {
-        headers.insert(header::CONTENT_TYPE, value);
-    }
+    headers.insert(header::CONTENT_TYPE, content_type);
     headers.insert(HEADER_ENGINE, HeaderValue::from_static("passthrough"));
-    response
+    Ok(response)
 }

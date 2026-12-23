@@ -57,6 +57,22 @@ test('Grok distinguishes a missing route from a provider rejection', async (t) =
   }
 });
 
+test('the Grok count RPC cancels oversized streams before parsing', async () => {
+  let cancelled = false;
+  const chunk = new Uint8Array(1024 * 1024).fill(32);
+  const body = new ReadableStream({
+    start(controller) {
+      for (let i = 0; i < 18; i++) controller.enqueue(chunk);
+      controller.close();
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  assert.deepEqual(await countGrok(new Response(body)), { status: 'failed' });
+  assert.equal(cancelled, true);
+});
+
 test('Grok replies must account for the entire input', async () => {
   for (const response of [
     Response.json({ token_ids: [42] }),

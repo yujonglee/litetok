@@ -3,6 +3,8 @@ import { z } from 'zod';
 
 // Allow the server's 20 s provider timeout to fire before the RPC deadline and 30 s drain.
 const COUNT_TIMEOUT_MS = 25_000;
+// The RPC needs the whole JSON document. Keep its previous limit now that HTTP streams.
+const MAX_GROK_RESPONSE_BYTES = 16 << 20;
 
 const countResponse = z.object({ mode: z.literal('exact'), count: z.int().nonnegative() });
 const grokResponse = z.object({
@@ -10,6 +12,28 @@ const grokResponse = z.object({
     z.object({ token_id: z.int().nonnegative(), token_bytes: z.array(z.int().min(0).max(255)).nonempty() }),
   ),
 });
+
+async function readGrokResponse(response: Response): Promise<unknown> {
+  if (!response.body) return null;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let remaining = MAX_GROK_RESPONSE_BYTES;
+  let json = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return JSON.parse(json + decoder.decode());
+      remaining -= value.byteLength;
+      if (remaining < 0) {
+        await reader.cancel();
+        return null;
+      }
+      json += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 // Tokens can split a UTF-8 character. Check the bytes before accepting a count for a saved share.
 function grokCount(body: unknown, text: string): ExactCountResult {
@@ -44,8 +68,8 @@ export async function countExact(
       }),
     );
     if (response?.ok) {
+      if (grok) return grokCount(await readGrokResponse(response), request.text);
       const data: unknown = await response.json();
-      if (grok) return grokCount(data, request.text);
       return { status: 'counted', tokens: countResponse.parse(data).count };
     }
     await response?.body?.cancel();

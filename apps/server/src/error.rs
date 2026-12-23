@@ -24,7 +24,6 @@ pub enum ApiError {
     Unsupported,
     Unavailable,
     ProviderUnavailable,
-    ProviderResponseTooLarge(u64),
     Uncalibrated,
     Busy,
     Timeout,
@@ -91,12 +90,6 @@ impl ApiError {
                 "api_error",
                 "provider_unavailable",
                 Cow::Borrowed("the provider could not count the request"),
-            ),
-            Self::ProviderResponseTooLarge(limit) => (
-                StatusCode::BAD_GATEWAY,
-                "api_error",
-                "provider_response_too_large",
-                format!("provider response exceeds {limit} bytes").into(),
             ),
             Self::Uncalibrated => (
                 StatusCode::UNPROCESSABLE_ENTITY,
