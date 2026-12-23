@@ -17,7 +17,7 @@ Qwen/Qwen3-8B      qwen3
 
 ## Generating raw counts
 
-Measured families use `label_source`. The training family's `[estimator].train_on` must agree with that pin. These select a pinned checkpoint, tiktoken encoding, or native SentencePiece or Tekken URL from the file. A second model using this tokenizer needs only a mapping. The source stays fixed when new aliases are added.
+Measured families that train their own estimator pin the label source with `[estimator].train_on`. Other measured families use `label_source`, including those that reuse another family's estimator. The pin selects a checkpoint, tiktoken encoding, or native SentencePiece or Tekken URL. A second model using this tokenizer needs only a mapping. The source stays fixed when new aliases are added.
 
 ```sh
 cargo run --locked --release -p stopdividingbyfour-train -- labels --out target/labels --model Qwen/Qwen2.5-7B Qwen/Qwen3-8B
@@ -67,7 +67,7 @@ reuse = "matching_raw_counts"
 
 | `evidence` | What membership means |
 |---|---|
-| `measured` | Each variant has the same text count digest. Compare the separate control digests before reusing a tokenizer. |
+| `measured` | The variants agreed on the survey’s text inputs. Each bundled family has generated probe counts in [sources.lock.toml](sources.lock.toml). Compare the separate control digests before reusing a tokenizer. |
 | `provider_counts` | A hosted tokenizer supplied raw counts for the frozen corpus. The estimator pins the training model and label file. This enables offline text estimates only. |
 | `file` | The listed checkpoints expose the same selected file. A digest can also identify a single untested file. |
 | `ranks`, `vocabulary` | Only part of the tokenizer is pinned. [Kimi](bpe/kimi-k2.toml) illustrates why its wrapper matters. |
@@ -115,7 +115,6 @@ mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_overhead.p
 
 Count each string independently with no padding, truncation, or automatic special tokens. Use `encode_ordinary` for tiktoken, `encode(text, add_special_tokens=False).ids` for Hugging Face Tokenizers, and `encode(text, out_type=int, add_bos=False, add_eos=False)` for SentencePiece. Added tokens in a JSON file can still match literal text. The comparison excludes repository Python wrappers and chat templates.
 
-Hash the ordered list of counts for each set separately as SHA-256 over compact UTF-8 JSON, equivalent to `json.dumps(counts, separators=(",", ":")).encode()`. The text digest goes on the group and the control digest goes on each variant. The input digest uses the same serialization with `ensure_ascii=False` on the concatenated list of text and control strings.
-
+Hash the ordered list of counts for each set separately as SHA-256 over compact UTF-8 JSON, equivalent to `json.dumps(counts, separators=(",", ":")).encode()`. The survey’s text digests are in Git history. Record `controls_sha256` on each variant. The input digest uses the same serialization with `ensure_ascii=False` on the concatenated list of text and control strings.
 
 The trainer records a digest of the reference counts, training source, corpus, fixtures and counting version for each file that shares weights. Run the `sources` command after changing an assignment. It verifies new files against every reference count before writing the snapshot. A file with matching counts still needs its own encoder for exact counting. Offline builds expose the embedded encoder only for a matching encoding declaration.

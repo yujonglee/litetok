@@ -1,3 +1,2 @@
 evidence = "measured"
 label_source = "ibm-granite/granite-3.0-8b-instruct"
-text_counts_sha256 = "76b3ca1e3295d9d738a41eb73a7333a5eea53fe9053730ba4ffadebe8af4d05a"

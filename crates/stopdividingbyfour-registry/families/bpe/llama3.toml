@@ -1,6 +1,4 @@
 evidence = "measured"
-label_source = "NousResearch/Meta-Llama-3.1-8B"
-text_counts_sha256 = "b232da61be4f39dfc62ccf0e08b8ac35e0da4684b646197dd04fc2d5ac99e29c"
 note = "SmolLM3 differs on one corpus sample and is listed separately."
 
 [estimator]

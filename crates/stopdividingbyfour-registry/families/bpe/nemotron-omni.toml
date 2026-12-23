@@ -1,6 +1,5 @@
 evidence = "measured"
 label_source = "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16"
-text_counts_sha256 = "4851508dd9fad82903bc2e1efc5a98e667b8006b84e0bb74bb5eca648b90bf87"
 
 # The trainer counts literal <ref> as ordinary text. The survey digest includes special tokens.
 [estimator]
