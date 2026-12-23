@@ -23,6 +23,7 @@
     "typescript": "catalog:"
   },
   "nx": {
+    "projectType": "library",
     "tags": [
       "scope:workspace",
       "type:workspace",
