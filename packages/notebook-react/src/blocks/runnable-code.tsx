@@ -90,12 +90,7 @@ export function RunnableCode({
 
   return (
     <MotionProvider>
-      <div
-        data-slot="runnable-code"
-        data-editable="true"
-        className={cn('min-w-0', className)}
-        {...props}
-      >
+      <div data-slot="runnable-code" data-editable="true" className={cn('min-w-0', className)} {...props}>
         <div className="relative flex flex-col gap-3 bg-muted/50 py-2.5 pr-3 pl-4 transition-[background-color,box-shadow] before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary/45 before:transition-colors hover:before:bg-primary/80 focus-within:bg-muted focus-within:ring-2 focus-within:ring-ring/35 focus-within:ring-inset focus-within:before:bg-primary sm:flex-row sm:items-start sm:py-3 sm:pr-4 sm:pl-5">
           <CodeEditor
             value={source}
