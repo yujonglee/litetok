@@ -5,15 +5,30 @@ use stopdividingbyfour_runtime::Framing;
 use crate::{
     json::{Object, Tagged},
     request::Path,
-    Error, ProviderRequest, Result,
+    Error, ProviderRequest, RequestBody, Result,
 };
 
 /// An OpenAI Chat Completions body (`POST /v1/chat/completions`).
 #[derive(Clone, Debug, Deserialize)]
-pub struct ChatCompletions {
+#[serde(transparent)]
+pub struct ChatCompletions(Object<Body>);
+
+impl RequestBody for ChatCompletions {
+    fn model(&self) -> &str {
+        let Self(Object(body)) = self;
+        &body.model
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct Body {
     model: String,
     messages: Vec<Object<Message>>,
     tools: Option<Vec<Value>>,
+    tool_choice: Option<Value>,
+    parallel_tool_calls: Option<Value>,
+    response_format: Option<Value>,
+    reasoning_effort: Option<Value>,
     functions: Option<Vec<Value>>,
 }
 
@@ -28,12 +43,7 @@ struct Message {
     audio: Option<Value>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(untagged)]
-enum Content {
-    Text(String),
-    Parts(Vec<Tagged<Part>>),
-}
+type Content = crate::request::Content<Tagged<Part>>;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -94,10 +104,12 @@ struct Custom {
 impl TryFrom<ChatCompletions> for ProviderRequest {
     type Error = Error;
 
-    fn try_from(body: ChatCompletions) -> Result<Self> {
+    fn try_from(ChatCompletions(Object(body)): ChatCompletions) -> Result<Self> {
         let mut request = Self::new(body.model, Framing::OPENAI);
         request.tools(body.tools, "tools")?;
         request.tools(body.functions, "functions")?;
+        request.openai_choice(body.tool_choice, body.parallel_tool_calls);
+        request.openai_settings(body.response_format.as_ref(), body.reasoning_effort);
         for (i, Object(message)) in body.messages.into_iter().enumerate() {
             push(&mut request, message, &Path::new(None, "messages", i))?;
         }
@@ -110,41 +122,14 @@ fn push(request: &mut ProviderRequest, message: Message, path: &Path<'_>) -> Res
         return Err(path.unsupported("audio given by ID cannot be counted"));
     }
     request.message(message.role, message.name);
-    match message.content {
-        None => {}
-        Some(Content::Text(text)) => request.text(text),
-        Some(Content::Parts(parts)) => {
-            for (i, Tagged(part)) in parts.into_iter().enumerate() {
-                let path = Path::new(Some(path), "content", i);
-                match part {
-                    Part::Text { text } | Part::Refusal { refusal: text } => request.text(text),
-                    Part::ImageUrl {
-                        image_url: Object(image_url),
-                    } => {
-                        request.image_url(
-                            Some(&image_url.url),
-                            image_url.detail.as_deref(),
-                            &path,
-                        )?;
-                    }
-                    Part::InputAudio {
-                        input_audio: Object(audio),
-                    } => {
-                        request.audio_base64(&audio.data, &audio.format, &path)?;
-                    }
-                    Part::Unsupported => {
-                        return Err(path.unsupported("this content part type cannot be counted"))
-                    }
-                }
-            }
-        }
+    if let Some(content) = message.content {
+        request.content(content, Some(path), "content", push_part)?;
     }
     if let Some(refusal) = message.refusal {
         request.text(refusal);
     }
     if let Some(Object(call)) = message.function_call {
-        request.text(call.name);
-        request.text(call.arguments);
+        request.openai_call(call.name, call.arguments);
     }
     for (i, Tagged(call)) in message.tool_calls.into_iter().flatten().enumerate() {
         let (name, input) = match call {
@@ -159,8 +144,27 @@ fn push(request: &mut ProviderRequest, message: Message, path: &Path<'_>) -> Res
                     .unsupported("this tool call type cannot be counted"))
             }
         };
-        request.text(name);
-        request.text(input);
+        request.openai_call(name, input);
+    }
+    Ok(())
+}
+
+fn push_part(request: &mut ProviderRequest, part: Part, path: &Path<'_>) -> Result<()> {
+    match part {
+        Part::Text { text } | Part::Refusal { refusal: text } => request.text(text),
+        Part::ImageUrl {
+            image_url: Object(image_url),
+        } => {
+            request.image_url(Some(&image_url.url), image_url.detail.as_deref(), path)?;
+        }
+        Part::InputAudio {
+            input_audio: Object(audio),
+        } => {
+            request.audio_base64(&audio.data, &audio.format, path)?;
+        }
+        Part::Unsupported => {
+            return Err(path.unsupported("this content part type cannot be counted"))
+        }
     }
     Ok(())
 }

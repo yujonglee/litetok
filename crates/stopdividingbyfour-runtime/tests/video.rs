@@ -191,6 +191,12 @@ fn dashscope_native_frame_rate_fractional_clip_and_total_pixel_caps() {
         .with_dimensions(336, 368)
         .with_sampled_frames(5);
     assert_eq!(count(vl, frames), 362);
+    assert_eq!(count("qwen3-omni-flash", frames), 362);
+    assert_eq!(count("qwen3.5-omni-plus", frames), 362);
+    let mut short = frames;
+    short.duration_ms = 1;
+    assert_eq!(count("qwen3-omni-flash", short), 375);
+    assert_eq!(count("qwen3.5-omni-plus", short), 369);
 }
 
 #[test]

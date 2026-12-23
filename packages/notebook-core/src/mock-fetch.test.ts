@@ -11,7 +11,7 @@ const fetch = mockFetch({
 });
 
 test('a cell that imports fetch from notebook is answered by the handler for its method and URL', async () => {
-  const run = javascriptKernel({}, fetch);
+  const run = javascriptKernel({ fetch });
   const outputs = await run(`import { fetch } from 'notebook';
 
 const posted = await fetch('${lengths}', { method: 'POST', body: 'Hello' });
@@ -27,12 +27,13 @@ test('a request with no handler fails without reaching the network', async () =>
 });
 
 test('a kernel made without a fetch has none to import', async () => {
-  const outputs = await javascriptKernel({})(`import { fetch } from 'notebook';`);
+  const run = javascriptKernel();
+  const outputs = await run(`import { fetch } from 'notebook';`);
   assert.deepEqual(
     outputs.map((output) => output.kind),
     ['error'],
   );
-  const postOutputs = await javascriptKernel({})(`import { postJson } from 'notebook';`);
+  const postOutputs = await run(`import { postJson } from 'notebook';`);
   assert.deepEqual(
     postOutputs.map((output) => output.kind),
     ['error'],

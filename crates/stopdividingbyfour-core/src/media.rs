@@ -61,16 +61,9 @@ impl fmt::Display for ImageDetail {
 }
 
 /// Invalid [`ImageDetail`] string.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+#[error("invalid image detail; expected \"auto\", \"low\", or \"high\"")]
 pub struct ParseImageDetailError;
-
-impl fmt::Display for ParseImageDetailError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("invalid image detail; expected \"auto\", \"low\", or \"high\"")
-    }
-}
-
-impl core::error::Error for ParseImageDetailError {}
 
 impl FromStr for ImageDetail {
     type Err = ParseImageDetailError;
@@ -141,9 +134,10 @@ impl AudioInput {
     }
 }
 
-/// Per-frame budget for a statically sampled video.
+/// Per-frame budget for video token counting.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 #[repr(u8)]
+#[derive(VariantArray)]
 pub enum VideoResolution {
     #[default]
     Default = 0,
@@ -153,6 +147,19 @@ pub enum VideoResolution {
 }
 
 impl VideoResolution {
+    /// Every resolution in C and WebAssembly code order.
+    pub const ALL: &'static [Self] = Self::VARIANTS;
+
+    /// Lowercase option name.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+        }
+    }
+
     /// Resolution code shared by C and WebAssembly.
     pub const fn from_u8(code: u8) -> Option<Self> {
         match code {
@@ -162,6 +169,35 @@ impl VideoResolution {
             3 => Some(Self::High),
             _ => None,
         }
+    }
+}
+
+/// Invalid [`VideoResolution`] string.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ParseVideoResolutionError;
+
+impl ParseVideoResolutionError {
+    /// Static text for bindings that cannot format errors.
+    pub const MESSAGE: &'static str = "expected video resolution default, low, medium or high";
+}
+
+impl fmt::Display for ParseVideoResolutionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(Self::MESSAGE)
+    }
+}
+
+impl core::error::Error for ParseVideoResolutionError {}
+
+impl FromStr for VideoResolution {
+    type Err = ParseVideoResolutionError;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|resolution| resolution.as_str() == name)
+            .ok_or(ParseVideoResolutionError)
     }
 }
 
@@ -202,7 +238,7 @@ impl VideoInput {
     }
 
     /// Fixed sample rate in frames per second, from 0.001 through 24
-    /// in steps of 0.001 (for example, 0.5 samples every two seconds).
+    /// in steps of 0.001 (for example, 0.5 is one sample every two seconds).
     pub fn with_fps(mut self, fps: f64) -> Option<Self> {
         if !(0.001..=24.0).contains(&fps) {
             return None;
@@ -253,26 +289,15 @@ impl VideoInput {
 }
 
 /// Why a media input is not countable.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum MediaError {
     /// The selected rule requires different input metadata or processing options.
+    #[error("{0}")]
     InvalidVideo(&'static str),
     /// Width or height was zero.
+    #[error("image dimensions must be positive, got {width}x{height}")]
     InvalidDimensions { width: u32, height: u32 },
 }
-
-impl fmt::Display for MediaError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match *self {
-            Self::InvalidVideo(reason) => f.write_str(reason),
-            Self::InvalidDimensions { width, height } => {
-                write!(f, "image dimensions must be positive, got {width}x{height}")
-            }
-        }
-    }
-}
-
-impl core::error::Error for MediaError {}
 
 /// A named image token-counting specification.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -894,6 +919,20 @@ mod tests {
             assert_eq!(ImageDetail::from_u8(code), Some(detail));
         }
         assert_eq!(ImageDetail::from_u8(ImageDetail::ALL.len() as u8), None);
+    }
+
+    #[test]
+    fn video_resolutions_are_listed_in_code_order() {
+        for (code, &resolution) in (0..).zip(VideoResolution::ALL) {
+            assert_eq!(resolution as u8, code);
+            assert_eq!(VideoResolution::from_u8(code), Some(resolution));
+            assert_eq!(resolution.as_str().parse(), Ok(resolution));
+        }
+        assert_eq!(
+            VideoResolution::from_u8(VideoResolution::ALL.len() as u8),
+            None
+        );
+        assert!("ultra_high".parse::<VideoResolution>().is_err());
     }
 
     const fn nz32(n: u32) -> NonZeroU32 {

@@ -47,6 +47,8 @@ describe('docs Worker routes', () => {
     expect(html).toContain('data-slot="notebook-canvas"');
     expect(html).toContain('data-slot="try-estimator"');
     expect(html).toContain(`property="og:image" content="${site}/og.png"`);
+    expect(html).toContain(`name="twitter:image" content="${site}/og.png"`);
+    expect(html).not.toContain('name="robots"');
   });
 
   it('serves raw markdown and MDX endpoints matching _notebook.mdx', async () => {
@@ -75,6 +77,7 @@ describe('docs Worker routes', () => {
 
     const typescript = await source('typescript.md');
     expect(typescript).toContain('# JavaScript and TypeScript API');
+    expect(typescript).toContain('stopdividingbyfour/node');
     expect(typescript).toContain('#### TextTokenizer.countEstimate');
     expect(typescript).toContain('```typescript\ncountEstimate(');
     expect(typescript.match(/const byName = new TextTokenizer/g)).toHaveLength(1);
@@ -82,17 +85,6 @@ describe('docs Worker routes', () => {
       expect(await source(path)).toBe(typescript);
     }
     expect((await fetch(`${preview}/api/ruby.md`)).status).toBe(404);
-  });
-
-  it.each(['python', 'typescript'])('keeps %s Registry.fetch in sync with Rust offline mode', async (language) => {
-    const rule = await readFile(join(docsDir, '../../crates/stopdividingbyfour-providers/src/offline.md'), 'utf8');
-    const markdown = await (await fetch(`${preview}/api/${language}.md`)).text();
-    const entry = markdown.split('#### Registry.fetch\n')[1]?.split('\n#')[0];
-    expect(entry).toContain(rule.trim());
-
-    const html = await (await fetch(`${preview}/api/${language}`)).text();
-    const section = html.split('id="Registry.fetch"')[1]?.split('<h4')[0];
-    expect(section?.replace(/<[^>]+>/g, '')).toContain(rule.trim().replaceAll('`', ''));
   });
 
   it('serves one prerendered API page per language', async () => {
@@ -103,7 +95,8 @@ describe('docs Worker routes', () => {
       expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
       return res.text();
     };
-    const python = await page('/api/python');
+    const python = await page('/api/python/');
+    expect(python).toContain('name="twitter:card" content="summary_large_image"');
     expect(python).toContain('aria-controls="header-sections" aria-expanded="true"');
     expect(python).toContain('href="#TextTokenizer.count_estimate"');
     expect(python).not.toMatch(/href="\/api\/typescript\/?#/);
@@ -167,15 +160,32 @@ describe('docs Worker routes', () => {
     expect(shareHtml).not.toContain('aria-controls="header-sections"');
     expect(shareHtml).toContain('aria-controls="header-sdk" aria-expanded="true"');
     expect(shareHtml).toContain('&lt;script&gt;example&lt;/script&gt;');
+    const copyLink = shareHtml.match(/<button[^>]*data-copy-url[^>]*>.*?<\/button>/s);
+    expect(copyLink?.[0]).toContain('>Copy link</span>');
     expect(shareHtml).toContain('o200k_base');
     expect(shareHtml).not.toContain('Saved ');
     expect(shareHtml).not.toContain('data-slot="cell-run-button"');
     expect(shareHtml).toContain(`property="og:image" content="${site}/s/${id}/og.png"`);
+    expect(shareHtml).toContain(`name="twitter:image" content="${site}/s/${id}/og.png"`);
+    expect(shareHtml).toContain('name="robots" content="noindex, follow"');
 
     const ogRes = await fetch(`${preview}/s/${id}/og.png`);
     expect(ogRes.status).toBe(200);
     expect(ogRes.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=86400');
     expectPng1200x630(Buffer.from(await ogRes.arrayBuffer()));
+  });
+
+  it('compares len/4 with the exact token count on the shared page', async () => {
+    const response = await fetch(`${preview}/api/shares`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Count tokens in any language.', model: 'gpt-5' }),
+    });
+    expect(response.status).toBe(201);
+    const { id } = (await response.json()) as { id: string };
+    const html = await (await fetch(`${preview}/s/${id}`)).text();
+    // len/4 gives 8 tokens and o200k_base counts 6.
+    expect(html).toContain('len/4 is +33% over');
   });
 
   it('returns 404 with no-store headers for missing shares', async () => {

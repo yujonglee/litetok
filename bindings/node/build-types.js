@@ -1,6 +1,6 @@
 // Writes the package's declarations, `index.d.ts`, from the ones napi-rs generates for the addon.
-// The addon takes text as UTF-8 bytes only and names that type `Utf8Text`; both entries also encode
-// a string. Every other `Uint8Array` is binary data and stays one.
+// Both package entries encode strings for Utf8Text and accept provider bodies as objects.
+// Other Uint8Array parameters are binary data.
 
 import { readFileSync, writeFileSync } from 'node:fs'
 
@@ -48,14 +48,23 @@ const ESTIMATOR = `  constructor(options?: { models?: ReadonlyArray<CustomModel>
   /** Why \`fetch\` fell back to the built-in data, or \`null\`. */
   get registryError(): string | null
 `
-const isAlias = (block) => block.includes('export type Utf8Text = Uint8Array')
-if (!blocks.some(isAlias)) throw new Error('native.d.ts does not declare Utf8Text')
+const aliases = [
+  'export type Utf8Text = Uint8Array',
+  'export type MessagesJson = string',
+  'export type ResponsesJson = string',
+]
+for (const alias of aliases) {
+  if (!blocks.some((block) => block.includes(alias))) throw new Error(`native.d.ts is missing ${alias}`)
+}
+const isAlias = (block) => aliases.some((alias) => block.includes(alias))
 const declarations = blocks
   .filter((block) => !isAlias(block) && !block.includes('__napiBindingTarget') && !block.includes('auto-generated'))
   .join('\n\n')
   .replaceAll(/\bUtf8Text\b/g, 'string | Uint8Array')
+  .replaceAll('json: MessagesJson', 'body: { model: string; messages: ReadonlyArray<object> }')
+  .replaceAll('json: ResponsesJson', 'body: { model?: string; input?: string | ReadonlyArray<object> | null }')
   .trimEnd()
-  .replace(/  constructor\(options\?: \{ models.*\n/, () => ESTIMATOR)
+  .replace('  constructor(models: string, registry?: string)\n', ESTIMATOR)
 if (!declarations.includes(ESTIMATOR)) throw new Error('native.d.ts does not declare Estimator')
 
 writeFileSync(

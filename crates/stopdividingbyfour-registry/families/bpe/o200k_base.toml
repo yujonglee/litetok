@@ -1,6 +1,4 @@
 evidence = "measured"
-label_source = "o200k_base"
-text_counts_sha256 = "34a1f640f1605520c8c753aa161748f7b5ce3543c988efba5fe238486b4f0342"
 note = "Harmony shares ordinary ranks with o200k_base and defines extra controls."
 reference = "https://github.com/openai/gpt-oss/blob/main/gpt_oss/tokenizer.py"
 
@@ -12,6 +10,8 @@ reference = "https://github.com/openai/tiktoken/blob/main/tiktoken/model.py"
 models = ["gpt-4.1", "gpt-4o", "gpt-5", "o1", "o3", "o4-mini"]
 prefixes = [
     "chatgpt-4o-",
+    # tiktoken lists GPT-4.1 but omits its fine-tunes, which inherit the base encoding.
+    "ft:gpt-4.1",
     "ft:gpt-4o",
     "gpt-4.1-",
     "gpt-4.5-",

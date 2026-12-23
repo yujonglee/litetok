@@ -3,10 +3,11 @@ use base64::{
     engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig},
     Engine,
 };
+use serde::Deserialize;
 use serde_json::Value;
 use stopdividingbyfour_runtime::{
-    image_dimensions, AudioFormat, AudioInput, ContentPart, Framing, ImageDetail, ImageInput, Item,
-    Model, Request, RequestEstimate, ToolChoice,
+    binding::messages, image_dimensions, AudioFormat, AudioInput, ContentPart, Framing,
+    ImageDetail, ImageInput, Item, Model, Request, RequestEstimate, ToolChoice,
 };
 
 use crate::{json, Error, Result};
@@ -15,6 +16,13 @@ const BASE64: GeneralPurpose = GeneralPurpose::new(
     &alphabet::STANDARD,
     GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
 );
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged)]
+pub(crate) enum Content<P> {
+    Text(String),
+    Parts(Vec<P>),
+}
 
 /// Any provider's request, reduced to what is counted.
 #[derive(Clone, Debug)]
@@ -29,6 +37,7 @@ pub struct ProviderRequest {
 enum Entry {
     System,
     Message { role: String, name: Option<String> },
+    ResponseCall,
     Text(String),
     Image(ImageInput),
     Audio(AudioInput),
@@ -62,18 +71,29 @@ impl ProviderRequest {
         &self,
         resolve: impl FnOnce(&str) -> stopdividingbyfour_runtime::Result<Model>,
     ) -> Result<RequestEstimate> {
-        let mut bytes = 0usize;
-        for entry in &self.items {
-            if let Entry::Text(text) | Entry::Tool(text) = entry {
-                bytes = bytes.saturating_add(text.len());
-            }
-        }
-        if bytes > i32::MAX as usize {
-            return Err(Error::TextTooLong);
-        }
+        self.check_text_size(i32::MAX as usize)?;
         let mut estimate = resolve(&self.model)?.estimate_request(self)?;
         estimate.calibrated &= self.default_settings;
         Ok(estimate)
+    }
+
+    fn check_text_size(&self, limit: usize) -> Result<()> {
+        // Include every text that Model::estimate_joint adds to its estimator.
+        let mut bytes = 0usize;
+        for entry in &self.items {
+            if let Entry::Text(text)
+            | Entry::Tool(text)
+            | Entry::Message {
+                name: Some(text), ..
+            } = entry
+            {
+                bytes = bytes.saturating_add(text.len());
+            }
+        }
+        if bytes > limit {
+            return Err(Error::TextTooLong);
+        }
+        Ok(())
     }
 
     /// Records settings that add tokens this crate does not count.
@@ -96,6 +116,24 @@ impl ProviderRequest {
         self.items.push(Entry::Text(text));
     }
 
+    pub(crate) fn content<P>(
+        &mut self,
+        content: Content<json::Tagged<P>>,
+        parent: Option<&Path<'_>>,
+        field: &'static str,
+        push: fn(&mut Self, P, &Path<'_>) -> Result<()>,
+    ) -> Result<()> {
+        match content {
+            Content::Text(text) => self.text(text),
+            Content::Parts(parts) => {
+                for (i, json::Tagged(part)) in parts.into_iter().enumerate() {
+                    push(self, part, &Path::new(parent, field, i))?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn json(&mut self, value: &Value) {
         self.text(json::to_string(value));
     }
@@ -115,6 +153,43 @@ impl ProviderRequest {
         self.items.push(Entry::ToolChoice(choice));
     }
 
+    pub(crate) fn openai_settings(&mut self, format: Option<&Value>, reasoning: Option<Value>) {
+        if reasoning.is_some()
+            || format.is_some_and(|f| !f["type"].is_null() && f["type"] != "text")
+        {
+            self.uses_settings();
+        }
+    }
+
+    pub(crate) fn openai_choice(&mut self, choice: Option<Value>, parallel: Option<Value>) {
+        let choice = choice.unwrap_or(Value::Null);
+        if choice == "required" {
+            self.tool_choice(ToolChoice::Any);
+        } else if let Some(kind @ ("function" | "custom")) = choice["type"].as_str() {
+            if choice["name"].is_string() || choice[kind]["name"].is_string() {
+                self.tool_choice(ToolChoice::Tool);
+            }
+        } else if (choice.is_null() || choice == "auto") && parallel == Some(Value::Bool(false)) {
+            self.tool_choice(ToolChoice::Serial);
+        }
+    }
+
+    pub(crate) fn response_call(&mut self, name: String, input: String) {
+        self.items.push(Entry::ResponseCall);
+        self.openai_call(name, input);
+    }
+
+    pub(crate) fn openai_call(&mut self, name: String, input: String) {
+        // Arguments can be incomplete JSON or free-form custom tool input.
+        let inputs = match serde_json::from_str(&input) {
+            Ok(Value::Object(object)) => object.len(),
+            _ => 0,
+        };
+        self.tool_call(inputs);
+        self.text(name);
+        self.text(input);
+    }
+
     /// Starts a tool call. The caller adds its name and input as texts.
     pub(crate) fn tool_call(&mut self, inputs: usize) {
         self.items.push(Entry::ToolCall { inputs });
@@ -129,7 +204,7 @@ impl ProviderRequest {
             .map_err(|_| path.unsupported("audio data is not valid base64"))?;
         let ms = format
             .duration_ms(&bytes)
-            .ok_or_else(|| path.unsupported("invalid or unsupported audio data"))?;
+            .ok_or_else(|| path.unsupported(messages::INVALID_AUDIO))?;
         self.items.push(Entry::Audio(AudioInput::from_ms(ms)));
         Ok(())
     }
@@ -181,13 +256,36 @@ impl Request for ProviderRequest {
     }
 
     fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
+        self.visit_items(false, each);
+    }
+
+    fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
+        self.visit_items(true, each);
+    }
+}
+
+impl ProviderRequest {
+    fn visit_items(&self, joint: bool, each: &mut dyn FnMut(Item<'_>)) {
+        let mut in_calls = false;
         for entry in &self.items {
             each(match entry {
                 Entry::System => Item::System,
-                Entry::Message { role, name } => Item::Message {
-                    role,
-                    name: name.as_deref(),
-                },
+                Entry::Message { role, name } => {
+                    in_calls = false;
+                    Item::Message {
+                        role,
+                        name: name.as_deref(),
+                    }
+                }
+                // Consecutive Responses calls form one turn for a joint estimator.
+                Entry::ResponseCall if joint && in_calls => continue,
+                Entry::ResponseCall => {
+                    in_calls = true;
+                    Item::Message {
+                        role: "assistant",
+                        name: None,
+                    }
+                }
                 Entry::Text(text) => Item::Part(ContentPart::Text(text)),
                 Entry::Image(image) => Item::Part(ContentPart::Image(*image)),
                 Entry::Audio(audio) => Item::Part(ContentPart::Audio(*audio)),
@@ -229,5 +327,22 @@ impl std::fmt::Display for Path<'_> {
             write!(f, "{parent}.")?;
         }
         write!(f, "{}[{}]", self.field, self.index)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_limit_includes_participant_names_in_bytes() {
+        let mut request = ProviderRequest::new("claude-sonnet-5-5".into(), Framing::OPENAI);
+        request.message("user", Some("Zoë".into()));
+        request.text("Hi".into());
+        request.check_text_size(6).unwrap();
+        assert!(matches!(
+            request.check_text_size(5),
+            Err(Error::TextTooLong)
+        ));
     }
 }

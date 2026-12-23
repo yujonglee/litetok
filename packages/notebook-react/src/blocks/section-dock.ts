@@ -16,14 +16,17 @@ export type Dock = {
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-export const openness = (dock: Dock, scroll: number) => clamp(0, 1, (scroll - dock.start) / dock.length);
+export const openness = (dock: Dock, scroll: number) =>
+  dock.length > 0 ? clamp(0, 1, (scroll - dock.start) / dock.length) : 1;
 
 /** Where a section link sits relative to its menu slot; `away` is 1 in the contents and 0 in the menu. */
 export function flightAt(dock: Dock | null, id: string, scroll: number) {
   const flight = dock?.flights.get(id);
   if (!dock || !flight) return { dx: 0, y: 0, scale: 1, away: 0 };
   const y = Math.max(0, flight.distance - scroll);
-  const away = smooth(clamp(0, 1, (y - SETTLE_DISTANCE) / (dock.length - SETTLE_DISTANCE)));
+  // Short flights need the whole distance to move sideways.
+  const settle = dock.length > SETTLE_DISTANCE ? SETTLE_DISTANCE : 0;
+  const away = dock.length > 0 ? smooth(clamp(0, 1, (y - settle) / (dock.length - settle))) : Number(y > 0);
   return { dx: flight.dx, y, scale: flight.scale, away };
 }
 

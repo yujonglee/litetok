@@ -12,11 +12,11 @@ use axum::{
     Extension, Json, Router,
 };
 use serde::Serialize;
-use stopdividingbyfour::{BundledCatalog, ModelRegistry, ModelSpec};
-use stopdividingbyfour_registry::{ModelCatalog, Registry};
+use stopdividingbyfour::{BundledCatalog, Model, ModelRegistry, ModelSpec};
+use stopdividingbyfour_registry::{Error, ModelCatalog, ModelId, Registry, Scope};
 use tokio::sync::Semaphore;
 
-pub use config::{Config, UpstreamConfig};
+pub use config::{Config, UpstreamConfig, Upstreams};
 pub use engines::hf::HfCache;
 
 pub struct App {
@@ -26,11 +26,7 @@ pub struct App {
     pub requests: Arc<Semaphore>,
     pub body_timeout: Duration,
     pub body_limit_bytes: usize,
-    pub openai_upstream: Option<UpstreamConfig>,
-    pub mistral_upstream: Option<UpstreamConfig>,
-    pub grok_upstream: Option<UpstreamConfig>,
-    pub anthropic_upstream: Option<UpstreamConfig>,
-    pub gemini_upstream: Option<UpstreamConfig>,
+    pub upstreams: Upstreams,
     /// Send requests that nothing local can count to the model's provider.
     pub count_api_fallback: bool,
 }
@@ -42,11 +38,24 @@ impl App {
         max_concurrent_requests: usize,
         body_limit_bytes: usize,
         body_timeout: Duration,
-        openai_upstream: Option<UpstreamConfig>,
-        anthropic_upstream: Option<UpstreamConfig>,
+        upstreams: Upstreams,
     ) -> stopdividingbyfour_registry::Result<Self> {
         let weights = Registry::from_manifests(BundledCatalog::training_manifests())?;
         catalog.validate_estimators(&weights)?;
+        for (id, _) in catalog.models() {
+            let resolved = ModelId::new(id)
+                .and_then(|model| catalog.resolve_text(model))
+                .expect("validated catalog model");
+            if resolved
+                .tokenizer
+                .estimator
+                .as_ref()
+                .is_some_and(|policy| policy.scope == Scope::SingleUserRequest)
+                && Model::from_spec(id, &resolved.spec(id)).is_err()
+            {
+                return Err(Error::UncompiledRequestModel(id.into()));
+            }
+        }
         Ok(Self {
             registry: Box::new(|_: &str| Ok(None)),
             catalog: Arc::new(catalog),
@@ -54,11 +63,7 @@ impl App {
             requests: Arc::new(Semaphore::new(max_concurrent_requests.max(1))),
             body_timeout,
             body_limit_bytes,
-            openai_upstream,
-            mistral_upstream: None,
-            grok_upstream: None,
-            anthropic_upstream,
-            gemini_upstream: None,
+            upstreams,
             count_api_fallback: false,
         })
     }
@@ -70,21 +75,6 @@ impl App {
         registry: impl ModelRegistry<ModelSpec, E> + Send + Sync + 'static,
     ) -> Self {
         self.registry = Box::new(registry.map_err(|_| ()));
-        self
-    }
-
-    pub fn with_gemini_upstream(mut self, upstream: Option<UpstreamConfig>) -> Self {
-        self.gemini_upstream = upstream;
-        self
-    }
-
-    pub fn with_mistral_upstream(mut self, upstream: Option<UpstreamConfig>) -> Self {
-        self.mistral_upstream = upstream;
-        self
-    }
-
-    pub fn with_grok_upstream(mut self, upstream: Option<UpstreamConfig>) -> Self {
-        self.grok_upstream = upstream;
         self
     }
 
@@ -109,11 +99,11 @@ pub fn router(state: Arc<App>) -> Router {
     for (path, upstream) in [
         (
             "/v1/passthrough/responses/input_tokens",
-            &state.openai_upstream,
+            &state.upstreams.openai,
         ),
         (
             "/v1/passthrough/mistral/responses/input_tokens",
-            &state.mistral_upstream,
+            &state.upstreams.mistral,
         ),
     ] {
         if let Some(upstream) = upstream {
@@ -124,24 +114,27 @@ pub fn router(state: Arc<App>) -> Router {
             );
         }
     }
-    if state.grok_upstream.is_some() {
+    if let Some(upstream) = &state.upstreams.grok {
         app = app.route(
             "/v1/passthrough/tokenize-text",
-            post(api::passthrough::grok_handler),
+            post(api::passthrough::grok_handler).layer(Extension(Arc::new(upstream.clone()))),
         );
     }
-    if state.anthropic_upstream.is_some() {
+    if let Some(upstream) = &state.upstreams.anthropic {
         app = app.route(
             "/v1/passthrough/messages/count_tokens",
-            post(api::passthrough::anthropic_handler),
+            post(api::passthrough::anthropic_handler).layer(Extension(Arc::new(upstream.clone()))),
         );
     }
 
-    if state.gemini_upstream.is_some() {
+    if let Some(upstream) = &state.upstreams.gemini {
+        let upstream = Arc::new(upstream.clone());
         for version in ["v1", "v1beta"] {
             app = app.route(
                 &format!("/{version}/passthrough/models/{{operation}}"),
-                post(api::passthrough::gemini_handler).layer(Extension(version)),
+                post(api::passthrough::gemini_handler)
+                    .route_layer(Extension(version))
+                    .layer(Extension(upstream.clone())),
             );
         }
     }

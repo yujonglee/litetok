@@ -1,7 +1,5 @@
 evidence = "measured"
-label_source = "cl100k_base"
-text_counts_sha256 = "84a70d2362c4267fd3368ded3a893f31a52688b8af383157ff39743ba0a60ef0"
-note = "The more specific ft:gpt-4o prefix takes precedence over ft:gpt-4."
+note = "The more specific ft:gpt-4o and ft:gpt-4.1 prefixes take precedence over ft:gpt-4."
 
 [[source]]
 kind = "tiktoken"

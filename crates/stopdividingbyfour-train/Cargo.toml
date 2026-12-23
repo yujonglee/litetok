@@ -10,7 +10,7 @@ description = "Trains stopdividingbyfour's model data from the frozen corpus and
 scope = "scope:training"
 type = "type:app"
 runtime = "runtime:std"
-testInputExclusions = ["!{projectRoot}/scripts/**/*"]
+testInputs = ["!{projectRoot}/scripts/**/*"]
 
 [[bin]]
 name = "stopdividingbyfour-train"

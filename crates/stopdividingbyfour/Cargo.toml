@@ -14,6 +14,7 @@ categories = ["text-processing"]
 scope = "scope:core"
 type = "type:facade"
 runtime = "runtime:std"
+testFeatures = ["exact", "providers", "fetch"]
 
 # Each feature turns on the runtime's feature of the same name, and the PyO3 and napi layers' when
 # `pyo3` or `napi` is on, so the Python and JavaScript classes always match what the runtime compiled in.
@@ -25,7 +26,7 @@ std = ["stopdividingbyfour-runtime/std"]
 estimate = ["stopdividingbyfour-runtime/estimate", "stopdividingbyfour-pyo3?/estimate", "stopdividingbyfour-napi?/estimate"]
 # `TextTokenizer::encode` and `TextTokenizer::count_exact`: the tokenizer's real vocabulary.
 exact = ["stopdividingbyfour-runtime/exact", "stopdividingbyfour-pyo3?/exact", "stopdividingbyfour-napi?/exact"]
-# Zero-dep, `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
+# Zero-dep, `no_std` image header (PNG, JPEG, WebP, GIF) and WAV/MP3 duration readers.
 sniff = ["stopdividingbyfour-runtime/sniff", "stopdividingbyfour-pyo3?/sniff", "stopdividingbyfour-napi?/sniff"]
 # `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies.
 providers = ["std", "estimate", "sniff", "dep:stopdividingbyfour-providers", "stopdividingbyfour-napi?/providers", "stopdividingbyfour-pyo3?/providers"]

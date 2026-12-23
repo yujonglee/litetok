@@ -25,17 +25,19 @@ mod models;
 #[cfg(feature = "catalog")]
 pub mod sources;
 
+#[doc(hidden)]
+pub use boundary::prefix_matches;
 pub use boundary::{
     Audio, EstimatorAssignment, Image, ModalityTarget, ModelRegistry, ModelResolver, Text, Video,
 };
 #[cfg(feature = "catalog")]
 pub use catalog::{Entry, GeneratedFile, Registry, Source, GENERATED_DIR, MANIFEST};
 pub use error::{Error, Result};
-pub use family::TokenizerFamily;
+pub use family::{BuiltInEncoding, TokenizerFamily};
 pub use framing::{Framing, TargetFrame, ToolFraming, TrainedFrame};
 pub use id::{AudioSpecId, EstimatorId, ImageSpecId, Modality, ModelId, TokenizerId, VideoSpecId};
 #[cfg(feature = "catalog")]
-pub use media::{
+pub use media::catalog::{
     AudioCatalog, AudioCatalogEntry, ImageCatalog, ImageCatalogEntry, VideoCatalog,
     VideoCatalogEntry,
 };

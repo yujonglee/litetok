@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { ImageResponse } from '@cf-wasm/og/workerd';
+import excerptFontUrl from '@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-600-normal.woff?inline';
 import fontUrl from '@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff?inline';
 import { createElement } from 'react';
 import { SocialCard, type SocialCardShare } from '../components/SocialCard';
@@ -8,6 +9,7 @@ import { socialFonts } from './social-fonts';
 import type { Share } from './shares';
 
 const font = Buffer.from(fontUrl.slice(fontUrl.indexOf(',') + 1), 'base64');
+const excerptFont = Buffer.from(excerptFontUrl.slice(excerptFontUrl.indexOf(',') + 1), 'base64');
 
 const EXCERPT_CHARACTERS = 240;
 
@@ -58,7 +60,10 @@ export async function socialImage(url: URL, share?: SocialImageShare, { draft = 
   const response = await ImageResponse.async(createElement(SocialCard, { share: card }), {
     width: 1200,
     height: 630,
-    fonts: [{ name: 'Bricolage Grotesque', data: font, weight: 800 }],
+    fonts: [
+      { name: 'Bricolage Grotesque', data: font, weight: 800 },
+      { name: 'Bricolage Grotesque', data: excerptFont, weight: 600 },
+    ],
     loadAdditionalAsset: fonts.loadAdditionalAsset,
     satoriOptions: { graphemeImages: card && !draft ? await publicEmojiImages(card.excerpt) : {} },
     headers: { 'Cache-Control': draft ? 'no-store' : 'public, max-age=3600' },

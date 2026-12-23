@@ -7,11 +7,11 @@ use axum::body::Bytes;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use stopdividingbyfour::{
-    providers::{ChatCompletions, Error as ProviderError, ProviderRequest},
+    providers::{ChatCompletions, Error as ProviderError, ProviderRequest, RequestBody},
     AudioCounter, ContentPart, Countable, Flattened, ImageCounter, Item, ModelRegistry, ModelSpec,
     Request,
 };
-use stopdividingbyfour_registry::{CountProvider, LabelSource, ModelId};
+use stopdividingbyfour_registry::{CountProvider, ModelId};
 use stopdividingbyfour_tokenizers::resolver::{Local, ResolvedModel};
 use strum::{EnumString, IntoStaticStr};
 use tokio::{sync::OwnedSemaphorePermit, task::spawn_blocking};
@@ -115,11 +115,6 @@ pub struct ProviderBody<B> {
     pub headers: AnthropicHeaders,
 }
 
-enum ExactSource<'a> {
-    Tiktoken(TiktokenCounter),
-    File(FilePin<'a>),
-}
-
 impl App {
     /// Resolve the selection once for every counting mode, including API fallback.
     pub(crate) async fn resolve(
@@ -146,24 +141,71 @@ impl App {
         {
             return local.bind(spec).map(Arc::new).ok_or(ApiError::Unsupported);
         }
-        if let Some(mut resolved) = local.lookup(id).map_err(|_| ApiError::Internal)? {
-            if let Ok(image) = ImageCounter::from_model(id) {
-                resolved.spec = resolved.spec.with_image(image.id());
-            }
-            if let Ok(audio) = AudioCounter::from_model(id) {
-                resolved.spec = resolved.spec.with_audio(audio.id());
-            }
-            return Ok(Arc::new(resolved));
-        }
-        self.hf_cache.resolve(&self.catalog, id, mode).await
+        let resolved = match local.lookup(id).map_err(|_| ApiError::Internal)? {
+            Some(model) => Arc::new(model),
+            None => self.hf_cache.resolve(&self.catalog, id, mode).await?,
+        };
+        Ok(with_bundled_media(id, resolved))
     }
 }
 
-fn estimator(resolved: &ResolvedModel, id: Option<&str>) -> Option<EstimateCounter> {
-    EstimateCounter::resolve(
-        resolved.estimator.as_ref()?,
-        id.map(|id| (id, &resolved.spec)),
-    )
+// Hub verification can replace the text spec. Attach media to the final selection
+// and keep sharing the cached model when there are no bundled media rules.
+fn with_bundled_media(id: &str, mut model: Arc<ResolvedModel>) -> Arc<ResolvedModel> {
+    if let Ok(image) = ImageCounter::from_model(id) {
+        let spec = &mut Arc::make_mut(&mut model).spec;
+        *spec = std::mem::take(spec).with_image(image.id());
+    }
+    if let Ok(audio) = AudioCounter::from_model(id) {
+        let spec = &mut Arc::make_mut(&mut model).spec;
+        *spec = std::mem::take(spec).with_audio(audio.id());
+    }
+    model
+}
+
+enum Plan<'a> {
+    Ready(Counter),
+    Load(FilePin<'a>),
+}
+
+fn plan<'a>(
+    resolved: &'a ResolvedModel,
+    selector: Selector<'_>,
+    mode: Mode,
+) -> Result<Plan<'a>, ApiError> {
+    if mode == Mode::Estimate {
+        if resolved.verification_pending() {
+            return Err(ApiError::Unavailable);
+        }
+    } else {
+        if let Some(tokenizer) = &resolved.loaded {
+            let file = FileCounter::HuggingFace(tokenizer.clone());
+            return Ok(Plan::Ready(Counter::File(file)));
+        }
+        let sources = resolved.exact_sources();
+        if let Some(counter) = TiktokenCounter::from_sources(sources) {
+            return Ok(Plan::Ready(Counter::Tiktoken(counter)));
+        }
+        if let Some(pin) = FilePin::from_sources(sources) {
+            return Ok(Plan::Load(pin));
+        }
+        if mode == Mode::Exact {
+            return Err(ApiError::Unsupported);
+        }
+    }
+
+    let policy = resolved.estimator.as_ref().ok_or(ApiError::Unsupported)?;
+    let model = match selector {
+        Selector::Model(id) => Some((id, &resolved.spec)),
+        Selector::Tokenizer(_) => None,
+    };
+    let counter = EstimateCounter::resolve(policy, model).ok_or(ApiError::Unsupported)?;
+    Ok(Plan::Ready(Counter::Estimate(counter)))
+}
+
+/// A pinned file keeps the request local even if loading it later fails.
+fn has_local_counter(resolved: &ResolvedModel, model: &str) -> bool {
+    plan(resolved, Selector::Model(model), Mode::Auto).is_ok()
 }
 
 pub async fn resolve_counter(
@@ -172,70 +214,18 @@ pub async fn resolve_counter(
     selector: Selector<'_>,
     mode: Mode,
 ) -> Result<(String, Counter), ApiError> {
-    let name = resolved.tokenizer.clone();
-    if mode != Mode::Estimate {
-        if let Some(tokenizer) = &resolved.loaded {
-            return Ok((
-                name,
-                Counter::File(FileCounter::HuggingFace(tokenizer.clone())),
-            ));
-        }
-    } else if resolved.verification_pending() {
-        return Err(ApiError::Unavailable);
-    }
-    let sources = resolved.sources.as_slice();
-    let estimate = || {
-        estimator(
-            resolved,
-            match selector {
-                Selector::Model(id) => Some(id),
-                Selector::Tokenizer(_) => None,
-            },
-        )
+    let counter = match plan(resolved, selector, mode)? {
+        Plan::Ready(counter) => counter,
+        Plan::Load(pin) => hf_cache
+            .load(pin)
+            .await
+            .map(Counter::File)
+            .map_err(|error| {
+                eprintln!("Failed to load {}: {error}", resolved.tokenizer);
+                ApiError::Unavailable
+            })?,
     };
-
-    if mode == Mode::Estimate {
-        return estimate()
-            .map(|counter| (name, Counter::Estimate(counter)))
-            .ok_or(ApiError::Unsupported);
-    }
-
-    if let Some(source) = select_exact_source(sources) {
-        let counter = match source {
-            ExactSource::Tiktoken(counter) => Counter::Tiktoken(counter),
-            ExactSource::File(pin) => {
-                hf_cache
-                    .load(pin)
-                    .await
-                    .map(Counter::File)
-                    .map_err(|error| {
-                        eprintln!("Failed to load {name}: {error}");
-                        ApiError::Unavailable
-                    })?
-            }
-        };
-        return Ok((name, counter));
-    }
-
-    if mode == Mode::Auto {
-        return estimate()
-            .map(|counter| (name, Counter::Estimate(counter)))
-            .ok_or(ApiError::Unsupported);
-    }
-
-    Err(ApiError::Unsupported)
-}
-
-/// Whether [`resolve_counter`] has a tokenizer or estimator for a model.
-fn has_local_counter(resolved: &ResolvedModel, model: &str) -> bool {
-    select_exact_source(&resolved.sources).is_some() || estimator(resolved, Some(model)).is_some()
-}
-
-fn select_exact_source(sources: &[LabelSource]) -> Option<ExactSource<'_>> {
-    if let Some(counter) = TiktokenCounter::from_sources(sources) {
-        return Some(ExactSource::Tiktoken(counter));
-    }
-    FilePin::from_sources(sources).map(ExactSource::File)
+    Ok((resolved.tokenizer.clone(), counter))
 }
 
 /// Chat Completions has no matching upstream count endpoint. The Responses
@@ -257,24 +247,18 @@ pub async fn count_provider_request<B>(
     provider: CountProvider,
     ProviderBody { body, raw, headers }: ProviderBody<B>,
     mode: Mode,
-    mut permit: OwnedSemaphorePermit,
+    permit: OwnedSemaphorePermit,
 ) -> Result<CountResult, ApiError>
 where
-    B: TryInto<ProviderRequest, Error = ProviderError>,
+    B: RequestBody,
 {
-    #[derive(Deserialize)]
-    struct Named {
-        model: String,
-    }
-
     // The provider can count content that a local counter must reject, so it comes first.
-    let Named { model } = serde_json::from_slice(&raw).map_err(|_| ApiError::Internal)?;
-    let resolved = app.resolve(Selector::Model(&model), mode).await?;
+    let model = body.model();
+    let resolved = app.resolve(Selector::Model(model), mode).await?;
     if resolved.api.is_some_and(|api| api.provider == provider) {
-        permit = match ApiCounter::resolve(app, &resolved, &model, mode, permit) {
-            Ok(counter) => return counter.count_body(&raw, headers).await,
-            Err(permit) => permit,
-        };
+        if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode) {
+            return counter.count_body(&raw, headers, permit).await;
+        }
     }
     let request = body.try_into().map_err(provider_error)?;
     count_local(app, request, &resolved, mode, permit).await
@@ -302,7 +286,7 @@ async fn count_local(
     Ok(result)
 }
 
-fn media_tokens(request: &ProviderRequest, spec: &ModelSpec) -> Result<usize, ApiError> {
+fn media_tokens(request: &impl Request, spec: &ModelSpec) -> Result<usize, ApiError> {
     let images = spec
         .image()
         .and_then(|name| ImageCounter::from_name(name).ok());
@@ -319,7 +303,13 @@ fn media_tokens(request: &ProviderRequest, spec: &ModelSpec) -> Result<usize, Ap
             Item::Part(ContentPart::Audio(input)) => audio
                 .map(|counter| counter.count(input))
                 .ok_or("audio cannot be counted for this model"),
-            _ => return,
+            Item::Part(ContentPart::Video(_)) => Err("video cannot be counted for this model"),
+            Item::Part(ContentPart::Text(_))
+            | Item::System
+            | Item::Message { .. }
+            | Item::Tool(_)
+            | Item::ToolChoice(_)
+            | Item::ToolCall { .. } => return,
         };
         total = tokens.map(|n| count.saturating_add(n));
     });
@@ -368,4 +358,104 @@ fn text_bytes(input: &impl Request) -> usize {
     let mut bytes = 0;
     Flattened(input).texts(&mut |text| bytes += text.len());
     bytes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stopdividingbyfour::{Framing, VideoInput};
+    use stopdividingbyfour_registry::{
+        snapshot::{Exact, Fit, Snapshot},
+        AudioCatalog, ImageCatalog, ModelCatalog, Registry,
+    };
+
+    fn published_catalog(catalog: &ModelCatalog) -> Snapshot {
+        // Exact capabilities depend on pins, so the projection only needs placeholder weights.
+        let registry = Registry::read(Registry::bundled_dir()).unwrap();
+        let fits = registry
+            .entries()
+            .iter()
+            .map(|entry| {
+                Fit::from_entry(
+                    catalog,
+                    entry,
+                    stopdividingbyfour::LinearV1Weights::CONTRACT,
+                    [0; stopdividingbyfour::FEATURE_COUNT],
+                )
+            })
+            .collect();
+        let images = ImageCatalog::read(ImageCatalog::bundled_dir()).unwrap();
+        let audio = AudioCatalog::read(AudioCatalog::bundled_dir()).unwrap();
+        Snapshot::decode(&Snapshot::bundled(catalog, fits, &images, &audio)).unwrap()
+    }
+
+    #[test]
+    fn exact_plan_covers_the_bundled_catalog_except_unserved_sentencepiece() {
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        let local = Local(&catalog);
+        // Some families also have served JSON checkpoints. Exempt only the Hub .model IDs.
+        let mut unserved = std::collections::BTreeSet::from([
+            "AI-Sweden-Models/gpt-sw3-126m",
+            "Gryphe/MythoMax-L2-13b",
+            "baichuan-inc/Baichuan2-7B-Chat",
+            "facebook/mbart-large-50-many-to-many-mmt",
+            "google/mt5-small",
+            "internlm/internlm2_5-7b-chat",
+            "microsoft/deberta-v3-base",
+        ]);
+        for rule in published_catalog(&catalog).models {
+            let model = if rule.prefix {
+                format!("{}probe", rule.id)
+            } else {
+                rule.id
+            };
+            let advertised = rule.exact;
+            let resolved = local.lookup(&model).unwrap().unwrap();
+            assert_eq!(resolved.tokenizer, rule.tokenizer, "{model}");
+            let label_only = unserved.remove(model.as_str())
+                || matches!(resolved.tokenizer.as_str(), "gemma2-sp" | "gemma3-sp");
+            let selected = plan(&resolved, Selector::Model(&model), Mode::Exact);
+            if label_only {
+                assert!(
+                    matches!(advertised, Exact::Checkpoint { .. }),
+                    "stale exception for {model}"
+                );
+                assert!(matches!(selected, Err(ApiError::Unsupported)), "{model}");
+                continue;
+            }
+            match (&advertised, selected) {
+                (Exact::Checkpoint { sha256 }, Ok(Plan::Load(pin))) => {
+                    assert_eq!(pin.sha256, sha256, "{model}")
+                }
+                (
+                    Exact::BuiltIn { .. } | Exact::ExternalEncoding { .. },
+                    Ok(Plan::Ready(Counter::Tiktoken(_))),
+                ) => {}
+                (Exact::Unsupported, Err(ApiError::Unsupported)) => {
+                    assert!(resolved.exact_sources().is_empty(), "{model}")
+                }
+                _ => panic!("exact selection for {model} disagrees with {advertised:?}"),
+            }
+        }
+        assert!(unserved.is_empty(), "stale exceptions: {unserved:?}");
+    }
+
+    #[test]
+    fn video_rejects_the_entire_request() {
+        struct WithVideo;
+        impl Request for WithVideo {
+            fn framing(&self) -> Framing {
+                Framing::NONE
+            }
+
+            fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
+                each(Item::Part(ContentPart::Video(VideoInput::from_secs(1))));
+                each(Item::Part(ContentPart::Text("describe this clip")));
+            }
+        }
+        assert!(matches!(
+            media_tokens(&WithVideo, &ModelSpec::default()),
+            Err(ApiError::UnsupportedContent(message)) if message.contains("video")
+        ));
+    }
 }

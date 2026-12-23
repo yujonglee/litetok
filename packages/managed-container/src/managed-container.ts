@@ -36,6 +36,7 @@ export class ManagedContainer {
   readonly #container: Container;
   readonly #spec: ContainerSpec;
   #healthy = false;
+  #suspect = false;
   #starting: Promise<Readiness> | undefined;
 
   constructor(ctx: ContainerHost, spec: ContainerSpec) {
@@ -47,7 +48,7 @@ export class ManagedContainer {
 
   /** Starts the container if needed. A startup outlives the callers that stop waiting for it. */
   async ready(waitMs: number): Promise<Readiness> {
-    if (this.#healthy && this.#container.running) return 'ready';
+    if (this.#healthy && !this.#suspect && this.#container.running) return 'ready';
     return Promise.race([this.#startOnce(), scheduler.wait(waitMs).then(() => 'starting' as const)]);
   }
 
@@ -59,7 +60,11 @@ export class ManagedContainer {
     try {
       return await this.#container.getTcpPort(this.#spec.port).fetch(new Request(url, request));
     } catch (error) {
-      if (this.#container.running) throw error;
+      if (this.#container.running) {
+        // Re-probe on the next request. This only detects hangs that also affect the health endpoint.
+        this.#suspect = true;
+        throw error;
+      }
       console.error({ message: 'container stopped during a request', error: String(error) });
       return undefined;
     }
@@ -81,13 +86,16 @@ export class ManagedContainer {
     const startedAt = Date.now();
     const log = () => ({ image: options.image, durationMs: Date.now() - startedAt });
     try {
-      if (this.#healthy) console.warn({ message: 'container stopped', reason: await exitReason(container) });
+      if (this.#healthy && !container.running) {
+        console.warn({ message: 'container stopped', reason: await exitReason(container) });
+      }
       this.#healthy = false;
       await this.#drainOutdated(options.image);
       if (!container.running) container.start(options);
       await container.setInactivityTimeout(this.#spec.timeouts.idleMs);
       await this.#untilHealthy();
       this.#healthy = true;
+      this.#suspect = false;
       console.log({ message: 'container ready', ...log() });
       return 'ready';
     } catch (error) {

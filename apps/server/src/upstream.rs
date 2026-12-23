@@ -10,7 +10,7 @@ use crate::{error::ApiError, UpstreamConfig};
 
 // Keep each provider call below the Worker's COUNT_TIMEOUT_MS (25 s) and drainMs (30 s).
 const TIMEOUT: Duration = Duration::from_secs(20);
-const DEFAULT_ANTHROPIC_VERSION: &str = "2023-06-01";
+pub(crate) const DEFAULT_ANTHROPIC_VERSION: &str = "2023-06-01";
 
 static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
     ureq::Agent::config_builder()

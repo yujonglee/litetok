@@ -10,8 +10,8 @@ use crate::{
 pub struct RequestModel<'a> {
     /// The provider model ID.
     pub id: ModelId<'a>,
-    /// Trained on the counts of [`SingleUserEstimator::id`], which may be another model that uses
-    /// the same tokenizer.
+    /// Totals from this estimator include the framing of its training model
+    /// ([`SingleUserEstimator::id`]). Use [`Self::try_estimate_bytes`] for this model's framing.
     pub estimator: SingleUserEstimator<'a>,
     /// The fixed tokens this model adds around a request.
     pub framing: &'a crate::TargetFrame,
@@ -78,8 +78,9 @@ pub fn request_estimators() -> &'static [SingleUserEstimator<'static>] {
     &model::REQUESTS
 }
 
-/// Looks up the single-user-message estimator for an exact provider model ID. Models that share a
-/// tokenizer share an estimator.
+/// Looks up the single-user-message estimator shared by models with the same tokenizer.
+/// Its totals include the training model's framing, which can differ from the requested model's.
+/// For a model-specific total, use [`request_model`] and [`RequestModel::try_estimate_bytes`].
 #[inline]
 pub fn request_estimator(model: &str) -> Option<&'static SingleUserEstimator<'static>> {
     request_model(model).map(|model| &model.estimator)
@@ -130,7 +131,7 @@ impl Model {
     ) -> Result<RequestEstimate> {
         let mut joint = model.estimator.joint();
         let mut shape = Shape::default();
-        request.visit(&mut |item| {
+        request.visit_joint(&mut |item| {
             shape.see(item);
             let text = match item {
                 Item::Part(ContentPart::Text(text)) | Item::Tool(text) => text,

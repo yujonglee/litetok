@@ -1,10 +1,28 @@
 use alloc::borrow::ToOwned;
 use core::fmt;
+use strum::VariantArray;
 
 use crate::{Error, Result};
 
-/// Segmentation algorithm used by a tokenizer, independent of its file format.
+/// Named vocabularies available in the SDK with all exact encoders enabled.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum BuiltInEncoding {
+    Cl100kBase,
+    O200kBase,
+}
+
+impl BuiltInEncoding {
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "cl100k_base" => Some(Self::Cl100kBase),
+            "o200k_base" => Some(Self::O200kBase),
+            _ => None,
+        }
+    }
+}
+
+/// Segmentation algorithm used by a tokenizer, independent of its file format.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, VariantArray)]
 #[cfg_attr(
     feature = "wire",
     derive(serde::Deserialize, serde::Serialize),
@@ -46,15 +64,22 @@ impl core::str::FromStr for TokenizerFamily {
     type Err = Error;
 
     fn from_str(name: &str) -> Result<Self> {
-        [
-            Self::Bpe,
-            Self::WordPiece,
-            Self::Unigram,
-            Self::WordLevel,
-            Self::Unknown,
-        ]
-        .into_iter()
-        .find(|family| family.as_str() == name)
-        .ok_or_else(|| Error::UnknownFamily(name.to_owned()))
+        Self::VARIANTS
+            .iter()
+            .copied()
+            .find(|family| family.as_str() == name)
+            .ok_or_else(|| Error::UnknownFamily(name.to_owned()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn family_names_round_trip() {
+        for &family in TokenizerFamily::VARIANTS {
+            assert_eq!(family.as_str().parse::<TokenizerFamily>().unwrap(), family);
+        }
     }
 }

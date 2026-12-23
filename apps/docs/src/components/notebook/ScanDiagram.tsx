@@ -1,6 +1,7 @@
 import * as Diagram from '@stopdividingbyfour/ui/components/diagram';
 
-// Nonzero features of "Hello, 世界 2026!", in FEATURE_NAMES order.
+// Keep the rounded values and pattern indices in sync with scan_diagram_example
+// in crates/stopdividingbyfour-core/src/features/mod.rs.
 const characters = [
   { label: 'lower', value: 4 },
   { label: 'han', value: 2 },

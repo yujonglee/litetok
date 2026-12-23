@@ -13,6 +13,8 @@ categories = ["text-processing"]
 scope = "scope:core"
 type = "type:core"
 runtime = "runtime:nostd"
+# The providers target also builds the runtime without exact.
+testFeatures = ["exact", "snapshot"]
 
 [features]
 default = ["std", "estimate", "sniff", "all-tokenizers"]
@@ -23,7 +25,7 @@ estimate = []
 snapshot = ["std", "estimate", "stopdividingbyfour-registry/wire"]
 # `TextTokenizer::encode` and `TextTokenizer::count_exact`: the tokenizer's real vocabulary.
 exact = ["std", "dep:tiktoken-rs"]
-# Zero-dep, `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
+# Zero-dep, `no_std` image header (PNG, JPEG, WebP, GIF) and WAV/MP3 duration readers.
 sniff = ["stopdividingbyfour-core/sniff"]
 # Every tokenizer in the registry. Without it, only the tokenizers named below are compiled in.
 all-tokenizers = []
@@ -55,7 +57,6 @@ envy.workspace = true
 stopdividingbyfour-core = { workspace = true, features = ["std"] }
 stopdividingbyfour-registry = { workspace = true, features = ["catalog"] }
 serde.workspace = true
-toml.workspace = true
 
 [dev-dependencies]
 stopdividingbyfour-registry = { workspace = true, features = ["catalog"] }

@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.event_name == 'workflow_call' && github.run_id || github.event.pull_request.number || github.ref }}
+  group: check-${{ inputs.pypi_only_version && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -51,6 +51,7 @@ jobs:
         run: |
           mise exec -- pnpm nx run-many -t tooling --projects=tag:scope:workspace --output-style=static
           mise exec -- pnpm nx run-many -t fmt-rust-check fmt-js-check lint-tools --projects=tag:scope:workspace --output-style=static
+          mise exec -- pnpm nx run-many -t lint --projects=tag:release:npm --output-style=static
       - name: Lint, typecheck, and test affected projects (PR)
         if: github.event_name == 'pull_request'
         run: |
@@ -152,7 +153,7 @@ jobs:
       - name: Check the type stub against the built wheel
         run: |
           python -m pip install --group bindings/python/pyproject.toml:typecheck
-          python -m mypy.stubtest stopdividingbyfour --allowlist bindings/python/stubtest-allowlist.txt
+          python -m mypy.stubtest stopdividingbyfour._stopdividingbyfour
 
   pack:
     needs: plan
@@ -222,6 +223,7 @@ jobs:
           NATIVE_PACKAGE: ${{ matrix.native }}
           NAPI_RS_ENFORCE_VERSION_CHECK: '1'
           REQUEST_CASES: ../crates/stopdividingbyfour-providers/tests/requests.json
+          PUBLISHED_REGISTRY: ../apps/registry/public/v1/latest.json
           CUSTOM_MODEL_CASES: ../crates/stopdividingbyfour-providers/tests/custom-models.json
           REGISTRY_FILE: ../crates/stopdividingbyfour-providers/tests/registry.json
         run: |

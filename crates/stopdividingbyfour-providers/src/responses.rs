@@ -3,18 +3,33 @@ use serde_json::{Map, Value};
 use stopdividingbyfour_runtime::Framing;
 
 use crate::{
-    json::{tagged, Tagged},
+    json::{tagged, Object, Tagged},
     request::Path,
-    Error, ProviderRequest, Result,
+    Error, ProviderRequest, RequestBody, Result,
 };
 
 /// An OpenAI Responses body (`POST /v1/responses` or `/v1/responses/input_tokens`).
 #[derive(Clone, Debug, Deserialize)]
-pub struct Responses {
+#[serde(transparent)]
+pub struct Responses(Object<Body>);
+
+impl RequestBody for Responses {
+    fn model(&self) -> &str {
+        let Self(Object(body)) = self;
+        &body.model
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct Body {
     model: String,
     input: Option<Input>,
     instructions: Option<String>,
     tools: Option<Vec<Value>>,
+    tool_choice: Option<Value>,
+    parallel_tool_calls: Option<Value>,
+    text: Option<Value>,
+    reasoning: Option<Value>,
     previous_response_id: Option<String>,
     conversation: Option<Value>,
     prompt: Option<Value>,
@@ -68,12 +83,7 @@ struct Message {
     content: Option<Content>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(untagged)]
-enum Content {
-    Text(String),
-    Parts(Vec<Tagged<Part>>),
-}
+type Content = crate::request::Content<Tagged<Part>>;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -96,7 +106,7 @@ enum Part {
 impl TryFrom<Responses> for ProviderRequest {
     type Error = Error;
 
-    fn try_from(body: Responses) -> Result<Self> {
+    fn try_from(Responses(Object(body)): Responses) -> Result<Self> {
         for (path, present) in [
             ("previous_response_id", body.previous_response_id.is_some()),
             ("conversation", body.conversation.is_some()),
@@ -116,6 +126,11 @@ impl TryFrom<Responses> for ProviderRequest {
             request.text(instructions);
         }
         request.tools(body.tools, "tools")?;
+        request.openai_choice(body.tool_choice, body.parallel_tool_calls);
+        request.openai_settings(
+            body.text.as_ref().map(|text| &text["format"]),
+            body.reasoning,
+        );
         match body.input {
             None => {}
             Some(Input::Text(text)) => {
@@ -137,7 +152,7 @@ fn push(request: &mut ProviderRequest, item: TypedItem, path: &Path<'_>) -> Resu
         TypedItem::Message(message) => {
             request.message(message.role, None);
             if let Some(content) = message.content {
-                push_content(request, content, "content", path)?;
+                request.content(content, Some(path), "content", push_part)?;
             }
         }
         TypedItem::FunctionCall {
@@ -145,13 +160,11 @@ fn push(request: &mut ProviderRequest, item: TypedItem, path: &Path<'_>) -> Resu
             arguments: input,
         }
         | TypedItem::CustomToolCall { name, input } => {
-            request.message("assistant", None);
-            request.text(name);
-            request.text(input);
+            request.response_call(name, input);
         }
         TypedItem::FunctionCallOutput { output } | TypedItem::CustomToolCallOutput { output } => {
             request.message("tool", None);
-            push_content(request, output, "output", path)?;
+            request.content(output, Some(path), "output", push_part)?;
         }
         TypedItem::Unsupported => {
             return Err(path.unsupported("this input item type cannot be counted"))
@@ -160,29 +173,14 @@ fn push(request: &mut ProviderRequest, item: TypedItem, path: &Path<'_>) -> Resu
     Ok(())
 }
 
-fn push_content(
-    request: &mut ProviderRequest,
-    content: Content,
-    field: &'static str,
-    path: &Path<'_>,
-) -> Result<()> {
-    let parts = match content {
-        Content::Text(text) => {
-            request.text(text);
-            return Ok(());
+fn push_part(request: &mut ProviderRequest, part: Part, path: &Path<'_>) -> Result<()> {
+    match part {
+        Part::InputText { text } | Part::Refusal { refusal: text } => request.text(text),
+        Part::InputImage { image_url, detail } => {
+            request.image_url(image_url.as_deref(), detail.as_deref(), path)?;
         }
-        Content::Parts(parts) => parts,
-    };
-    for (i, Tagged(part)) in parts.into_iter().enumerate() {
-        let path = Path::new(Some(path), field, i);
-        match part {
-            Part::InputText { text } | Part::Refusal { refusal: text } => request.text(text),
-            Part::InputImage { image_url, detail } => {
-                request.image_url(image_url.as_deref(), detail.as_deref(), &path)?;
-            }
-            Part::Unsupported => {
-                return Err(path.unsupported("this content part type cannot be counted"))
-            }
+        Part::Unsupported => {
+            return Err(path.unsupported("this content part type cannot be counted"))
         }
     }
     Ok(())

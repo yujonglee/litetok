@@ -121,6 +121,21 @@ class ProviderRequest {
     if (kind !== undefined) this.push({ kind })
   }
 
+  openaiOptions(body, format, reasoning) {
+    if (reasoning != null || (format?.type != null && format.type !== 'text')) this.defaultSettings = false
+    const choice = body.tool_choice
+    if (choice === 'required') {
+      this.push({ kind: 'any' })
+    } else if (
+      (choice?.type === 'function' || choice?.type === 'custom') &&
+      (typeof choice.name === 'string' || typeof choice[choice.type]?.name === 'string')
+    ) {
+      this.push({ kind: 'named' })
+    } else if ((choice == null || choice === 'auto') && body.parallel_tool_calls === false) {
+      this.push({ kind: 'serial' })
+    }
+  }
+
   mediaBase64(data, item, path) {
     const binary = decodeBase64(data)
     if (binary === undefined) return this.unsupported(path, `${item.kind} data is not valid base64`)
@@ -201,6 +216,7 @@ export function chatCompletions(body) {
   const request = new ProviderRequest(body, OPENAI)
   request.tools(body.tools, 'tools')
   request.tools(body.functions, 'functions')
+  request.openaiOptions(body, body.response_format, body.reasoning_effort)
   for (const [message, at] of objects(body.messages, 'messages')) {
     if (message.audio != null) request.unsupported(at, 'audio given by ID cannot be counted')
     request.message(required(message, 'role', at), optional(message, 'name', at))
@@ -222,8 +238,17 @@ export function chatCompletions(body) {
 
 function call(request, value, input, path) {
   if (!isObject(value)) throw malformed(path, 'an object')
-  request.text(required(value, 'name', path))
-  request.text(required(value, input, path))
+  const name = required(value, 'name', path)
+  const raw = required(value, input, path)
+  // Keep incomplete arguments and free-form custom inputs as the original text.
+  let inputs = 0
+  try {
+    const parsed = JSON.parse(raw)
+    if (isObject(parsed) && !deeperThan(parsed, MAX_DEPTH)) inputs = Object.keys(parsed).length
+  } catch {}
+  request.push({ kind: 'call', inputs })
+  request.text(name)
+  request.text(raw)
 }
 
 function chatPart(request, part, path) {
@@ -263,6 +288,7 @@ export function responses(body) {
     request.text(instructions)
   }
   request.tools(body.tools, 'tools')
+  request.openaiOptions(body, body.text?.format, body.reasoning)
   if (typeof body.input === 'string') {
     request.message('user')
     request.text(body.input)
@@ -279,11 +305,9 @@ function responsesItem(request, item, path) {
       if (item.content != null) request.content(item.content, `${path}.content`, responsesPart)
       return
     case 'function_call':
-      request.message('assistant')
-      return call(request, item, 'arguments', path)
     case 'custom_tool_call':
-      request.message('assistant')
-      return call(request, item, 'input', path)
+      request.push({ kind: 'message', role: 'assistant', responseCall: true })
+      return call(request, item, item.type === 'function_call' ? 'arguments' : 'input', path)
     case 'function_call_output':
     case 'custom_tool_call_output':
       request.message('tool')

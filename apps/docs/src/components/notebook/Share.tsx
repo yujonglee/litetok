@@ -21,7 +21,7 @@ import { Input } from '@stopdividingbyfour/ui/components/input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
-import { Check, Link2, LoaderCircle, Pencil, Share2, X } from 'lucide-react';
+import { Check, Link2, Pencil, Share2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { useMediaQuery } from 'usehooks-ts';
 import {
@@ -33,6 +33,7 @@ import {
   validateShareText,
 } from '../../lib/estimator-draft';
 import { countNotice, type CountNotice } from '../../lib/count-notice';
+import { hostedProvider } from '../../lib/model-estimates';
 import { shareQueries } from '../../lib/share-queries';
 
 const queryClient = new QueryClient();
@@ -80,39 +81,10 @@ export function Share(props: { worker: string; className?: string }) {
   );
 }
 
-/** Traces the card layout: header, excerpt, then error bars. */
-function CardSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-label="Rendering preview card"
-      className="flex size-full animate-pulse flex-col justify-between p-[6%] motion-reduce:animate-none"
-    >
-      <div className="flex justify-between">
-        <div className="h-4 w-2/5 rounded bg-muted" />
-        <div className="h-4 w-1/5 rounded bg-muted" />
-      </div>
-      <div className="flex flex-col gap-2.5">
-        <div className="h-5 w-full rounded bg-muted" />
-        <div className="h-5 w-3/4 rounded bg-muted" />
-      </div>
-      <div className="flex flex-col gap-2.5">
-        <div className="h-6 w-3/5 rounded bg-muted" />
-        <div className="h-6 w-1/4 rounded bg-muted" />
-      </div>
-    </div>
-  );
-}
-
 function CountStatus({ notice, onRetry }: { notice: CountNotice; onRetry: () => void }) {
   return (
     <div data-slot="share-count-status" className="flex min-h-7 items-center gap-2 text-sm text-muted-foreground">
-      {notice.busy && (
-        <LoaderCircle aria-hidden="true" className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
-      )}
-      <span role="status" className="tabular-nums">
-        {notice.text}
-      </span>
+      <span role="status">{notice.text}</span>
       {notice.retry && (
         <Button type="button" variant="ghost" size="xs" onClick={onRetry} className="rounded-full text-foreground">
           Retry
@@ -135,7 +107,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const queries = useMemo(() => shareQueries(worker), [worker]);
   const validationError = validateShareText(text);
   const previewing = open && !validationError;
-  const grok = model.startsWith('grok-');
+  const grok = hostedProvider(model) === 'grok';
   const [countRequested, setCountRequested] = useState<typeof draft>();
   const create = useMutation(queries.create());
   const isCurrent = create.variables?.text === text && create.variables.model === model;
@@ -156,7 +128,11 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const creating = isCurrent && create.isPending;
   const savedCard = useQuery(queries.savedCard(shareUrl, exactTokens));
   const cardUrl = savedCard.data ?? card.data?.url;
-  const cardLoading = previewing && !cardUrl && (card.isFetching || savedCard.isFetching);
+  const cardLoading = previewing && (savedCard.isFetching || (!savedCard.data && card.isFetching));
+  const previewError = !cardUrl && !cardLoading ? (validationError ?? card.error?.message) : null;
+  const notice = previewing && (canCount || exactTokens !== null) ? countNotice(exact, model) : null;
+  const cardProgress = cardLoading && (cardUrl ? 'Updating preview…' : 'Preparing preview…');
+  const progress = creating ? 'Copying link…' : notice?.busy ? notice.text : cardProgress;
 
   const handleCopy = async () => {
     setCopyState('idle');
@@ -192,7 +168,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
       }}
     >
       <TooltipProvider delay={200}>
-        <Tooltip>
+        <Tooltip disableHoverablePopup={compact}>
           <Modal.Trigger
             render={
               <TooltipTrigger
@@ -219,7 +195,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
         </Tooltip>
       </TooltipProvider>
 
-      <Modal.Content data-slot="notebook-share-modal" finalFocus={resolveFinalFocus}>
+      <Modal.Content finalFocus={resolveFinalFocus}>
         <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-5 max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <Modal.Header className="min-w-0 gap-1 p-0 text-left!">
@@ -248,37 +224,42 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
 
           <div
             data-slot="notebook-share-og-preview"
-            className="aspect-[1200/630] w-full overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+            className="relative aspect-[1200/630] w-full overflow-hidden rounded-xl border border-border bg-card shadow-sm"
           >
-            {cardUrl ? (
+            {cardUrl && (
               <img
                 src={cardUrl}
                 alt={`Link preview card for the ${model} token estimate`}
                 className="block size-full object-cover"
               />
-            ) : cardLoading ? (
-              <CardSkeleton />
-            ) : (
-              <div className="flex size-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
-                {validationError ?? card.error?.message}
-              </div>
             )}
+            <div
+              role="status"
+              className={cn(
+                previewError || progress
+                  ? 'absolute inset-0 grid place-items-center px-4 text-center text-muted-foreground'
+                  : 'sr-only',
+                previewError ? 'text-sm' : progress && 'bg-muted/85 text-xs shadow-inner backdrop-blur-xs',
+              )}
+            >
+              {previewError || progress || (exactTokens !== null && notice?.text)}
+            </div>
           </div>
 
-          {!validationError &&
-            (canCount || exact.data?.status === 'counted' ? (
-              <CountStatus notice={countNotice(exact, model)} onRetry={() => void exact.refetch()} />
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={creating}
-                onClick={() => setCountRequested(draft)}
-              >
-                Count with xAI
-              </Button>
-            ))}
+          {notice && !notice.busy && exactTokens === null && (
+            <CountStatus notice={notice} onRetry={() => void exact.refetch()} />
+          )}
+          {previewing && !canCount && exactTokens === null && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={creating}
+              onClick={() => setCountRequested(draft)}
+            >
+              Count with xAI
+            </Button>
+          )}
 
           {savedCard.error && (
             <p className="text-xs text-muted-foreground">{savedCard.error.message} Your link still works.</p>
@@ -322,17 +303,12 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
             <Button
               type="button"
               disabled={Boolean(validationError) || creating}
+              aria-busy={creating}
               onClick={() => void handleCopy()}
               className="h-11 gap-2 rounded-full px-5 sm:h-10 sm:min-w-36"
             >
-              {creating ? (
-                <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-              ) : copyState === 'copied' ? (
-                <Check aria-hidden="true" />
-              ) : (
-                <Link2 aria-hidden="true" />
-              )}
-              <span aria-live="polite">{creating ? 'Copying…' : copyState === 'copied' ? 'Copied' : 'Copy link'}</span>
+              {copyState === 'copied' ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
+              <span aria-live="polite">{copyState === 'copied' ? 'Copied' : 'Copy link'}</span>
             </Button>
           </div>
         </div>

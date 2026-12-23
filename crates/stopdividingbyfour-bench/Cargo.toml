@@ -8,7 +8,7 @@ publish = false
 scope = "scope:bench"
 type = "type:app"
 runtime = "runtime:std"
-testInputExclusions = ["!{projectRoot}/gigatoken/**/*"]
+testInputs = ["!{projectRoot}/gigatoken/**/*"]
 
 [features]
 default = ["engines"]

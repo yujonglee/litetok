@@ -61,7 +61,7 @@ function ErrorBars({ naive, estimate, exact }: { naive: number; estimate: number
           </div>
         </div>
       ))}
-      <div style={{ alignSelf: 'flex-end', marginTop: -8, fontSize: 24, color: MUTED }}>tokens vs exact</div>
+      <div style={{ alignSelf: 'flex-end', marginTop: -8, fontSize: 24, color: MUTED }}>estimates vs exact</div>
     </div>
   );
 }
@@ -92,13 +92,31 @@ function CountBars({ naive, estimate }: { naive: number; estimate: number }) {
 }
 
 function ShareCard({ excerpt, chars, model, naive, estimate, exact }: SocialCardShare) {
+  // Omit the Hub owner only when the checkpoint name already includes it (e.g. nvidia/NVIDIA-…).
+  const [owner, repo] = model.split('/');
+  const modelName = owner && repo?.toLowerCase().startsWith(owner.toLowerCase()) ? repo : model;
+  const longModel = modelName.length > 26;
+  const largeText = excerpt.length <= 40;
+
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div
+        style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 26 }}
+      >
         <Logo size={40} />
-        <div style={{ display: 'block', lineClamp: 1, maxWidth: 560, fontSize: 30, color: MUTED }}>{model}</div>
+        <div
+          style={{
+            display: 'block',
+            lineClamp: 1,
+            maxWidth: '100%',
+            fontSize: longModel ? 34 : 38,
+            letterSpacing: '-0.01em',
+          }}
+        >
+          {modelName}
+        </div>
       </div>
-      <div style={{ display: 'flex', gap: 20, marginTop: 40 }}>
+      <div style={{ display: 'flex', gap: 20, marginTop: 48 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: 200, paddingTop: 6, color: MUTED }}>
           <div style={{ fontSize: 32 }}>input</div>
           <div style={{ fontSize: 24 }}>{`${chars.toLocaleString('en-US')} ${chars === 1 ? 'char' : 'chars'}`}</div>
@@ -106,11 +124,13 @@ function ShareCard({ excerpt, chars, model, naive, estimate, exact }: SocialCard
         <div
           style={{
             display: 'block',
-            lineClamp: 3,
+            lineClamp: longModel || largeText ? 2 : 3,
             wordBreak: 'break-word',
             width: 836,
-            fontSize: excerpt.length > 40 ? 42 : 64,
-            lineHeight: 1.25,
+            fontSize: largeText ? 52 : 38,
+            fontWeight: 600,
+            letterSpacing: '-0.01em',
+            lineHeight: 1.35,
           }}
         >
           {excerpt}

@@ -32,10 +32,12 @@ pub mod messages {
         "image dimensions must be integers between 1 and 4294967295";
     pub const INVALID_VIDEO_FPS: &str = "fps must be between 0.001 and 24 in steps of 0.001";
     pub const INVALID_VIDEO_RESOLUTION: &str =
-        "expected video resolution default, low, medium or high";
+        stopdividingbyfour_core::ParseVideoResolutionError::MESSAGE;
+    pub const INVALID_VIDEO_FIELD: &str = "expected a positive video dimension or frame count";
     /// [`Error::InvalidDuration`](super::Error::InvalidDuration).
     pub const INVALID_DURATION: &str =
         "durationMs must be an integer between 0 and 9007199254740991";
+    pub const INVALID_AUDIO: &str = "invalid or unsupported audio data";
 }
 
 /// Every error a binding reports.
@@ -92,7 +94,7 @@ pub enum ErrorKind {
     UnsupportedModality,
     /// An image side is zero or not an integer in range.
     InvalidDimensions,
-    /// Invalid static sampling rate or resolution.
+    /// Video metadata is missing or invalid, or the options are unsupported by this model.
     InvalidVideo,
     /// A media duration is not an integer in range.
     InvalidDuration,
@@ -182,22 +184,22 @@ pub fn video_specs() -> Vec<&'static str> {
 
 /// How a binding prints a text tokenizer: `TextTokenizer("o200k_base")`.
 pub fn repr(tokenizer: TextTokenizer) -> String {
-    format!("TextTokenizer({:?})", tokenizer.name())
+    format!("{tokenizer:?}")
 }
 
 /// How a binding prints an image counter: `ImageCounter("openai-tile-85-170")`.
 pub fn image_repr(counter: ImageCounter) -> String {
-    format!("ImageCounter({:?})", counter.name())
+    format!("{counter:?}")
 }
 
 /// How a binding prints an audio counter: `AudioCounter("gemini-audio-32tps")`.
 pub fn audio_repr(counter: AudioCounter) -> String {
-    format!("AudioCounter({:?})", counter.name())
+    format!("{counter:?}")
 }
 
 /// How a binding prints a video counter: `VideoCounter("gemini-video-2")`.
 pub fn video_repr(counter: VideoCounter) -> String {
-    format!("VideoCounter({:?})", counter.name())
+    format!("{counter:?}")
 }
 
 /// Parses an image detail string (`"auto"`, `"low"`, `"high"`).
@@ -225,20 +227,30 @@ pub fn count_image(
     Ok(counter.count_dims(width, height, detail)?)
 }
 
+fn positive_u32(value: f64) -> Option<NonZeroU32> {
+    let n = value as u32;
+    // The cast truncates, saturates and maps NaN to zero, so only an exact value survives.
+    NonZeroU32::new(n).filter(|_| f64::from(n) == value)
+}
+
 /// An image input from JavaScript numbers. Each side is an integer from 1 to `u32::MAX`.
 pub fn image_input_from_f64(width: f64, height: f64, detail: ImageDetail) -> Result<ImageInput> {
-    let side = |value: f64| {
-        let side = value as u32;
-        // The cast truncates, saturates and maps NaN to zero, so only an exact value survives.
-        NonZeroU32::new(side)
-            .filter(|_| f64::from(side) == value)
-            .ok_or(Error::InvalidImageSide)
-    };
     Ok(ImageInput {
-        width: side(width)?,
-        height: side(height)?,
+        width: positive_u32(width).ok_or(Error::InvalidImageSide)?,
+        height: positive_u32(height).ok_or(Error::InvalidImageSide)?,
         detail,
     })
+}
+
+/// An optional JavaScript video dimension or frame count, checked before integer coercion.
+pub fn video_field_from_f64(value: Option<f64>) -> Result<Option<u32>> {
+    value
+        .map(|v| {
+            positive_u32(v)
+                .map(NonZeroU32::get)
+                .ok_or_else(|| crate::Error::InvalidVideo(messages::INVALID_VIDEO_FIELD).into())
+        })
+        .transpose()
 }
 
 /// Set optional source or processor metadata without treating zero as missing.
@@ -266,13 +278,18 @@ pub fn video_input(
     fps: Option<f64>,
     include_audio: bool,
 ) -> Result<VideoInput> {
-    let resolution = match resolution {
-        "default" => VideoResolution::Default,
-        "low" => VideoResolution::Low,
-        "medium" => VideoResolution::Medium,
-        "high" => VideoResolution::High,
-        _ => return Err(Error::InvalidVideoResolution),
-    };
+    let resolution = resolution
+        .parse()
+        .map_err(|_| Error::InvalidVideoResolution)?;
+    video_options(duration_ms, resolution, fps, include_audio)
+}
+
+fn video_options(
+    duration_ms: u64,
+    resolution: VideoResolution,
+    fps: Option<f64>,
+    include_audio: bool,
+) -> Result<VideoInput> {
     let input = VideoInput::from_ms(duration_ms)
         .with_resolution(resolution)
         .with_audio(include_audio);
@@ -280,6 +297,35 @@ pub fn video_input(
         Some(rate) => input.with_fps(rate).ok_or(Error::InvalidVideoFps),
         None => Ok(input),
     }
+}
+
+/// Decodes C and wasm video arguments. Zero omits the rate, dimensions or frame counts.
+#[allow(clippy::too_many_arguments)]
+pub fn video_input_from_codes(
+    duration_ms: u64,
+    resolution: u8,
+    fps: f64,
+    include_audio: bool,
+    width: u32,
+    height: u32,
+    source_frames: u32,
+    sampled_frames: u32,
+) -> Result<VideoInput> {
+    let resolution = VideoResolution::from_u8(resolution).ok_or(Error::InvalidVideoResolution)?;
+    let input = video_options(
+        duration_ms,
+        resolution,
+        (fps != 0.0).then_some(fps),
+        include_audio,
+    )?;
+    let field = |n| (n != 0).then_some(n);
+    video_metadata(
+        input,
+        field(width),
+        field(height),
+        field(source_frames),
+        field(sampled_frames),
+    )
 }
 
 /// An audio input from a JavaScript number of milliseconds, a nonnegative safe integer.
@@ -343,7 +389,7 @@ pub fn append(prefix: &mut PrefixEstimate, suffix: impl AsRef<[u8]>) -> Result<(
 #[cfg(feature = "estimate")]
 pub use crate::estimate::text_estimator_index;
 
-/// Provider model IDs with single-user-message estimates.
+/// Provider model IDs with their own request estimator. A custom model can use one as its base.
 #[cfg(feature = "estimate")]
 pub fn request_models() -> Vec<&'static str> {
     crate::request_models()
@@ -357,6 +403,19 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
+
+    #[test]
+    fn only_numeric_abi_zeros_omit_video_options() {
+        assert_eq!(
+            video_input_from_codes(1000, 0, 0.0, true, 0, 0, 0, 0),
+            Ok(VideoInput::from_ms(1000))
+        );
+        assert_eq!(
+            video_input(1000, "default", Some(0.0), true),
+            Err(Error::InvalidVideoFps)
+        );
+        assert!(video_field_from_f64(Some(0.0)).is_err());
+    }
 
     #[rstest]
     #[case(1.0, true)]
@@ -385,5 +444,14 @@ mod tests {
     fn durations_are_safe_integers(#[case] ms: f64, #[case] expected: Option<u64>) {
         let input = audio_input_from_f64(ms).ok();
         assert_eq!(input.map(|input| input.duration_ms), expected);
+    }
+
+    #[cfg(feature = "estimate")]
+    #[rstest]
+    #[case(EstimateError::TextTooLong, messages::TEXT_TOO_LONG)]
+    #[case(EstimateError::EmptyMessage, messages::EMPTY_MESSAGE)]
+    fn estimate_error_messages_match(#[case] error: EstimateError, #[case] message: &str) {
+        assert_eq!(format!("{error}"), message);
+        assert_eq!(format!("{}", Error::from(error)), message);
     }
 }

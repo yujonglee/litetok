@@ -13,6 +13,7 @@ categories = ["text-processing"]
 scope = "scope:core"
 type = "type:bridge"
 runtime = "runtime:std"
+testFeatures = ["estimate", "sniff", "exact", "providers"]
 
 # Node-API symbols resolve only inside a running Node process, so a test binary cannot link.
 [lib]

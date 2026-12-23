@@ -1,21 +1,10 @@
-use core::fmt;
-
 /// Why a fallible token-count estimate failed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum EstimateError {
     /// Input (or accumulated prefix) exceeds `i32::MAX` bytes.
+    #[error("text is longer than the estimator accepts")]
     TextTooLong,
     /// A single-user-message estimate was requested for empty text.
+    #[error("expected a nonempty user message")]
     EmptyMessage,
 }
-
-impl fmt::Display for EstimateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::TextTooLong => f.write_str("text is longer than the estimator accepts"),
-            Self::EmptyMessage => f.write_str("expected a nonempty user message"),
-        }
-    }
-}
-
-impl core::error::Error for EstimateError {}

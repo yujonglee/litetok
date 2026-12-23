@@ -1,6 +1,6 @@
 //! Character classes and the feature indices they share.
 
-use stopdividingbyfour_text::Script;
+use crate::text::Script;
 
 // Feature indices. A character class that is a feature doubles as its count's index.
 pub(super) const BIAS: u8 = 0;
@@ -38,8 +38,8 @@ pub(super) const fn script_class(script: Script) -> u8 {
     PAIR_SURPRISE as u8 + 1 + script as u8
 }
 
-/// Each feature's name at its index, as model data spells it. Assigned by index so a renumbered
-/// feature keeps its name; the build rejects model data whose names differ.
+/// Each feature's name at its index, as model data spells it. The linear-v1 contract
+/// freezes this order because snapshots store weights by position.
 pub const FEATURE_NAMES: [&str; super::FEATURE_COUNT] = {
     let mut names = [""; super::FEATURE_COUNT];
     names[BIAS as usize] = "bias";

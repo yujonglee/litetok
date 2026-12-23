@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Internal feature extraction and scoring for token count estimates. Depend on `stopdividingbyfour` instead."
+description = "Internal text feature extraction and scoring, analytical image, audio and video token counters, and optional image dimension and audio duration readers for stopdividingbyfour."
 
 [package.metadata.nx]
 scope = "scope:core"
@@ -21,8 +21,8 @@ sniff = []
 
 [dependencies]
 stopdividingbyfour-registry.workspace = true
-stopdividingbyfour-text.workspace = true
 strum.workspace = true
+thiserror.workspace = true
 
 [target.'cfg(any(target_feature = "neon", target_feature = "sse2", target_feature = "simd128"))'.dependencies]
 fearless_simd.workspace = true

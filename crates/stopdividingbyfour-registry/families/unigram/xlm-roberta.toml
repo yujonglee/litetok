@@ -1,6 +1,5 @@
 evidence = "measured"
 label_source = "FacebookAI/xlm-roberta-base"
-text_counts_sha256 = "742f41c75ecaad83e74f7ee5478223086b974f4675037dfdd3291bee99e450ce"
 
 [[source]]
 kind = "huggingface"

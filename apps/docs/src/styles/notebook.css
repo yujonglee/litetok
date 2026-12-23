@@ -7,15 +7,7 @@
 
 /* Keep the dimming layer cheap even over a long notebook. */
 [data-slot="dialog-overlay"], [data-slot="drawer-overlay"] {
-  @apply bg-black/20 backdrop-filter-none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-slot="dialog-overlay"], [data-slot="drawer-overlay"], [data-slot="drawer-content"],
-  [data-slot="notebook-share-modal"], [data-slot="notebook-shortcuts-modal"], [data-slot="select-content"] {
-    animation: none;
-    transition: none;
-  }
+  @apply bg-black/35 backdrop-filter-none;
 }
 
 /* Only animate color feedback on the controls being interacted with. */

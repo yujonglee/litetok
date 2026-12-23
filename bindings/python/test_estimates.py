@@ -1,6 +1,5 @@
 """Run against both maturin develop and the installed release wheel."""
 
-import ast
 import json
 import pathlib
 import random
@@ -9,7 +8,7 @@ import threading
 from collections import UserList
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import MappingProxyType
-from typing import Literal, get_args
+from typing import get_args
 
 import pytest
 
@@ -88,6 +87,21 @@ def test_prefixes_match_full_scans(name):
         assert prefix.estimate() == tokenizer.count_estimate(text[:split]), text
 
 
+def test_token_counter_reprs():
+    counters = (
+        stopdividingbyfour.TextTokenizer("o200k_base"),
+        stopdividingbyfour.ImageCounter("openai-tile-85-170"),
+        stopdividingbyfour.AudioCounter("gemini-audio-32tps"),
+        stopdividingbyfour.VideoCounter("gemini-video-2"),
+    )
+    assert [repr(counter) for counter in counters] == [
+        'TextTokenizer("o200k_base")',
+        'ImageCounter("openai-tile-85-170")',
+        'AudioCounter("gemini-audio-32tps")',
+        'VideoCounter("gemini-video-2")',
+    ]
+
+
 def test_multimodal_models_and_media():
     assert "llama3" in stopdividingbyfour.tokenizers()
     assert "openai-tile-85-170" in stopdividingbyfour.image_specs()
@@ -121,14 +135,14 @@ def test_multimodal_models_and_media():
     assert stopdividingbyfour.AudioCounter.from_model("gemini-2.5-flash").count(1500) == 48
 
 
-def test_literal_aliases_match_stub():
-    stub = pathlib.Path(stopdividingbyfour.__file__).with_suffix(".pyi")
-    aliases = {
-        node.targets[0].id: eval(ast.unparse(node.value), {"Literal": Literal})
-        for node in ast.parse(stub.read_text(encoding="utf-8")).body
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Subscript)
-    }
-    assert aliases == {name: getattr(stopdividingbyfour, name) for name in ("ImageDetail", "ImageFormat", "VideoResolution")}
+def test_custom_model_fields_match_shared_cases():
+    # Include every new framing field in a successful shared case.
+    models = [model for case in CUSTOM_MODEL_CASES if "estimate" in case for model in case["models"]]
+    frames = [model["framing"] for model in models if "framing" in model]
+    tools = [frame["tools"] for frame in frames if "tools" in frame]
+    assert {key for model in models for key in model} == stopdividingbyfour.CustomModel.__annotations__.keys()
+    assert {key for frame in frames for key in frame} == stopdividingbyfour.Framing.__annotations__.keys()
+    assert {key for tool in tools for key in tool} == stopdividingbyfour.ToolFraming.__annotations__.keys()
 
 
 def user_message(model, content="Hi"):

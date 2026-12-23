@@ -9,7 +9,6 @@ interface Props {
 }
 
 const { nav } = Astro.props;
-const path = Astro.url.pathname.replace(/\/$/, '');
 ---
 {nav.map((group) => (
   <div class="mb-6">
@@ -17,7 +16,7 @@ const path = Astro.url.pathname.replace(/\/$/, '');
     <ul class="space-y-1">
       {group.links.map((link) => (
         <li>
-          <a href={link.href} aria-current={link.href === path ? 'page' : undefined}>{link.label}</a>
+          <a href={link.href}>{link.label}</a>
           {link.children && link.children.length > 0 && (
             <ul class="my-1 ml-1.5 space-y-1 border-l border-border pl-4">
               {link.children.map((child) => <li><a href={child.href}>{child.label}</a></li>)}

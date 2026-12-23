@@ -5,7 +5,7 @@ import type {
 } from '@stopdividingbyfour/notebook-core';
 import type { ChartConfig } from '@stopdividingbyfour/ui/components/chart';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { useIsClient, useMediaQuery } from 'usehooks-ts';
+import { useMediaQuery } from 'usehooks-ts';
 import { ChartFrame } from './chart-frame.tsx';
 import { canUseLogScale, chartColor, formatChartValue, formatTickValue, resolveAxisScale } from './chart-scale.ts';
 import { TableOutput } from './table-output.tsx';
@@ -51,7 +51,6 @@ function useVisibleOnce() {
 }
 
 export function LineChartOutput({ display }: { display: LineChartDisplay }) {
-  const mounted = useIsClient();
   const compact = useMediaQuery('(max-width: 639px)', { initializeWithValue: false });
   const { ref, visible } = useVisibleOnce();
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
@@ -104,7 +103,7 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
       }
     >
       <div ref={ref} className="my-3 h-52 sm:my-4 sm:h-64">
-        {mounted && visible ? (
+        {visible ? (
           <Suspense fallback={<ChartPlaceholder />}>
             <LinePlot
               config={config}
@@ -129,7 +128,6 @@ export function LineChartOutput({ display }: { display: LineChartDisplay }) {
 }
 
 export function BarChartOutput({ display }: { display: BarChartDisplay }) {
-  const mounted = useIsClient();
   const compact = useMediaQuery('(max-width: 639px)', { initializeWithValue: false });
   const { ref, visible } = useVisibleOnce();
   const [requestedScale, setRequestedScale] = useState<ChartScale>(display.scale ?? 'linear');
@@ -156,7 +154,7 @@ export function BarChartOutput({ display }: { display: BarChartDisplay }) {
       }))}
     >
       <div ref={ref} className="my-3 sm:my-4" style={{ height: display.bars.length * 28 + 40 }}>
-        {mounted && visible ? (
+        {visible ? (
           <Suspense fallback={<ChartPlaceholder />}>
             <BarPlot
               config={config}

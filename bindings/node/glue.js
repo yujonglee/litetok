@@ -269,7 +269,13 @@ class Arena {
       const len = this.writeText(text)
       this.checked(this.#wasm.joint_add(this.#textPtr, len))
     }
-    for (const { kind, name, inputs = Number(name !== undefined) } of items) {
+    // Consecutive Responses calls form one turn only for whole-request estimators.
+    let inCalls = false
+    for (const { kind, name, responseCall, inputs = Number(name !== undefined) } of items) {
+      if (kind === 'message') {
+        if (inCalls && responseCall) continue
+        inCalls = responseCall
+      }
       const code = FRAMED.indexOf(kind)
       if (code >= 0) this.#wasm.joint_item(code, inputs)
     }
@@ -343,6 +349,8 @@ export function create(instance, loadRegistry) {
 
   const videoSpecs = arena.readLines(wasm.video_specs, decoder)
   const videoSpecIndex = new Map(videoSpecs.map((name, i) => [name, i]))
+  const videoResolutions = arena.readLines(wasm.video_resolutions, decoder)
+  const invalidVideo = arena.status('InvalidVideo')
 
   const detailIndex = new Map(arena.readLines(wasm.image_details, decoder).map((name, i) => [name, i]))
   const textUncompiled = arena.status('TextUncompiled')
@@ -398,6 +406,10 @@ export function create(instance, loadRegistry) {
 
     static fromModel(model) {
       const index = arena.resolveModel(wasm.text_tokenizer_for_model, model)
+      if (index === textUncompiled) {
+        const [tokenizer] = arena.readLines(wasm.error_detail, decoder)
+        throw invalid(`model ${debug(model)} uses tokenizer ${debug(tokenizer)}, which this build does not include`)
+      }
       if (index < 0) throw invalid(`unknown model ${debug(model)}`)
       return TextTokenizer.#fromIndex(index)
     }
@@ -538,24 +550,24 @@ export function create(instance, loadRegistry) {
     }
 
     count(durationMs, resolution, fps, includeAudio, metadata) {
-      const code = ['default', 'low', 'medium', 'high'].indexOf(resolution ?? 'default')
+      const code = videoResolutions.indexOf(resolution ?? 'default')
       const audio = includeAudio ?? true
       if (typeof audio !== 'boolean') throw invalid('expected a boolean')
-      if (fps === 0) throw invalid('fps must be between 0.001 and 24 in steps of 0.001')
+      if (fps === 0) arena.checked(arena.status('InvalidVideoFps'))
       if (metadata != null && typeof metadata !== 'object') throw invalid('expected video metadata')
-      return arena.checked(
-        wasm.count_video(
-          this.#index,
-          number(durationMs),
-          code,
-          number(fps ?? 0),
-          audio,
-          videoField(metadata?.width),
-          videoField(metadata?.height),
-          videoField(metadata?.sourceFrames),
-          videoField(metadata?.sampledFrames),
-        ),
+      const result = wasm.count_video(
+        this.#index,
+        number(durationMs),
+        code,
+        number(fps ?? 0),
+        audio,
+        videoField(metadata?.width),
+        videoField(metadata?.height),
+        videoField(metadata?.sourceFrames),
+        videoField(metadata?.sampledFrames),
       )
+      if (result === invalidVideo) throw invalid(arena.readLines(wasm.error_detail, decoder)[0])
+      return arena.checked(result)
     }
   }
 
@@ -689,8 +701,14 @@ export function create(instance, loadRegistry) {
     const custom = customModels?.get(request.model)
     const model = new Model(custom === undefined ? request.model : models[custom.index])
     const { text, overhead, calibrated } = estimateTexts(model, custom, request)
-    const image = images.reduce((sum, [{ width, height }, detail]) => sum + model.countImage(width, height, detail), 0)
-    const audio = durations.reduce((sum, ms) => sum + model.countAudio(ms), 0)
+    if (images.length > 0 && model.image === null) {
+      throw invalid(`model ${debug(request.model)} does not support image token counting`)
+    }
+    const image = images.reduce((sum, [{ width, height }, detail]) => sum + model.image.count(width, height, detail), 0)
+    if (durations.length > 0 && model.audio === null) {
+      throw invalid(`model ${debug(request.model)} does not support audio token counting`)
+    }
+    const audio = durations.reduce((sum, ms) => sum + model.audio.count(ms), 0)
     return { total: text + image + audio + overhead, text, image, audio, overhead, calibrated }
   }
 
@@ -758,7 +776,12 @@ export function create(instance, loadRegistry) {
 
     countEstimate(model, text) {
       if (this.#bound) return this.#bound.run(1, string(model), text)
-      return TextTokenizer.fromModel(model).countEstimate(text)
+      const custom = this.#models.get(string(model))
+      const resolved = new Model(custom === undefined ? model : models[custom.index])
+      if (resolved.text === null) {
+        throw invalid(`model ${debug(model)} does not support text token counting`)
+      }
+      return resolved.text.countEstimate(text)
     }
 
     estimateMessages(body) {

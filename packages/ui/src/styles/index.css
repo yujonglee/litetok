@@ -1,3 +1,19 @@
 @import "./globals.css";
 
 @source "../**/*.{ts,tsx}";
+
+/* Override open and closed state utilities, including those on portaled popups. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="dialog-overlay"],
+  [data-slot="dialog-content"],
+  [data-slot="drawer-overlay"],
+  [data-slot="drawer-popup"],
+  [data-slot="drawer-content"],
+  [data-slot="select-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="tooltip-content"] {
+    animation: none;
+    transition: none;
+  }
+}

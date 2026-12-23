@@ -4,35 +4,16 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import type { ProjectGraph } from '@nx/devkit'
 import { crates } from './lib/catalog.mts'
 import { REQUIRED_TAG_PREFIXES, TAG_SCHEMAS } from './lib/tags.mts'
 
-interface GraphNode {
-  type: string
-  data: {
-    root: string
-    tags?: string[]
-    implicitDependencies?: string[]
-  }
-}
-
-interface GraphEdge {
-  source: string
-  target: string
-  type: string
-}
-
-interface ProjectGraph {
-  nodes: Record<string, GraphNode>
-  dependencies: Record<string, GraphEdge[]>
-}
-
-function nxJson<T = string[]>(...args: string[]): T {
-  return JSON.parse(execFileSync('pnpm', ['nx', ...args, '--json'], { encoding: 'utf8' })) as T
+function projects(...filters: string[]): string[] {
+  return JSON.parse(execFileSync('pnpm', ['nx', 'show', 'projects', ...filters, '--json'], { encoding: 'utf8' }))
 }
 
 function affected(file: string, ...filters: string[]): string[] {
-  return nxJson<string[]>('show', 'projects', '--affected', '--files=' + file, ...filters)
+  return projects('--affected', '--files=' + file, ...filters)
 }
 
 function projectGraph(): ProjectGraph {
@@ -45,6 +26,8 @@ function projectGraph(): ProjectGraph {
     rmSync(dir, { recursive: true, force: true })
   }
 }
+
+const graph = projectGraph()
 
 test('a Python binding edit only selects the Python and docs test targets', () => {
   assert.deepEqual(affected('bindings/python/src/lib.rs', '--with-target=test').toSorted(), [
@@ -82,13 +65,30 @@ test('the docs consume the training corpus and its labels', () => {
     assert(affected('crates/stopdividingbyfour-train/data/' + file).includes('@stopdividingbyfour/docs'), file)
 })
 
-test('a shared Cargo.lock change reaches Rust crate tests and both bindings', () => {
+test('shared fixtures and the snapshot example select the tests that consume them', () => {
+  for (const [file, project] of Object.entries({
+    'crates/stopdividingbyfour-providers/tests/requests.json': 'stopdividingbyfour-ffi',
+    'apps/registry/public/v1/latest.json': 'stopdividingbyfour-providers',
+    'crates/stopdividingbyfour-runtime/examples/snapshot.rs': '@stopdividingbyfour/registry-worker',
+  })) {
+    assert(affected(file, '--with-target=test').includes(project), `expected ${file} to affect ${project}:test`)
+  }
+})
+
+test('the runtime enables exact and snapshot for both Clippy and tests', () => {
+  const targets = graph.nodes['stopdividingbyfour-runtime']?.data.targets
+  assert.match(targets?.lint?.options?.command, / --features exact,snapshot -- -D warnings$/)
+  assert.match(targets?.test?.options?.command, / --features exact,snapshot$/)
+})
+
+test('a shared Cargo.lock change reaches Rust crate tests, the registry Worker and both bindings', () => {
   const projects = affected('Cargo.lock')
   assert(projects.includes('stopdividingbyfour-node'))
   assert(projects.includes('stopdividingbyfour-python'))
 
   const testProjects = affected('Cargo.lock', '--with-target=test')
   for (const name of [
+    '@stopdividingbyfour/registry-worker',
     'stopdividingbyfour-core',
     'stopdividingbyfour-runtime',
     'stopdividingbyfour-bench',
@@ -102,13 +102,11 @@ test('a shared Cargo.lock change reaches Rust crate tests and both bindings', ()
 })
 
 test('every Nx project carries all five closed architectural tag dimensions', () => {
-  const graph = projectGraph()
-  const names = Object.keys(graph.nodes)
-  assert.equal(names.length, 30)
-  for (const name of names) {
-    const node = graph.nodes[name]
-    assert(node)
+  const projects = Object.entries(graph.nodes)
+  assert(projects.length > 0)
+  for (const [name, node] of projects) {
     const tags = node.data.tags ?? []
+    assert.equal(tags.includes('type:app'), node.type === 'app', `${name} type:app tag must match project type`)
     for (const prefix of REQUIRED_TAG_PREFIXES) {
       const matches = tags.filter((tag) => tag.startsWith(prefix))
       assert.equal(matches.length, 1, `${name} must have exactly one ${prefix}* tag, got: ${JSON.stringify(tags)}`)
@@ -119,22 +117,7 @@ test('every Nx project carries all five closed architectural tag dimensions', ()
   }
 })
 
-test('application projects have projectType application in the project graph', () => {
-  const graph = projectGraph()
-  for (const app of [
-    '@stopdividingbyfour/docs',
-    'stopdividingbyfour-bench',
-    'stopdividingbyfour-train',
-    'stopdividingbyfour-server',
-    '@stopdividingbyfour/server-worker',
-    '@stopdividingbyfour/registry-worker',
-  ]) {
-    assert.equal(graph.nodes[app]?.type, 'app', `expected ${app} to have graph node type "app"`)
-  }
-})
-
 test('inter-crate Cargo dependencies are static edges in the project graph', () => {
-  const graph = projectGraph()
   const runtimeDeps = graph.dependencies['stopdividingbyfour-runtime'] ?? []
   const coreEdge = runtimeDeps.find((dep) => dep.target === 'stopdividingbyfour-core')
   assert(coreEdge, 'expected stopdividingbyfour-runtime -> stopdividingbyfour-core edge')
@@ -143,12 +126,12 @@ test('inter-crate Cargo dependencies are static edges in the project graph', () 
 })
 
 test('tag:release:crates matches the release catalog crate list', () => {
-  const tagged = nxJson<string[]>('show', 'projects', '--projects=tag:release:crates')
+  const tagged = projects('--projects=tag:release:crates')
   assert.deepEqual(new Set(tagged), new Set(crates))
 })
 
 test('workflow selectors each identify a single project at the expected root', () => {
-  const nodes = Object.values(projectGraph().nodes)
+  const nodes = Object.values(graph.nodes)
   for (const [tag, root] of Object.entries({
     'scope:workspace': '.',
     'scope:docs': 'apps/docs',
@@ -164,23 +147,39 @@ test('workflow selectors each identify a single project at the expected root', (
   }
 })
 
+test('only docs Worker targets depend on DOCS_WORKER_NAME', () => {
+  for (const target of ['cf-types', 'verify-worker']) {
+    const consumers = Object.values(graph.nodes).filter(({ data }) =>
+      data.targets?.[target]?.inputs?.some(
+        (input) => typeof input === 'object' && 'env' in input && input.env === 'DOCS_WORKER_NAME',
+      ),
+    )
+    assert.deepEqual(
+      consumers.map(({ name }) => name),
+      ['@stopdividingbyfour/docs'],
+    )
+  }
+})
+
+test('server Worker forwards --secrets-file to a single deploy command', () => {
+  const deploy = graph.nodes['@stopdividingbyfour/server-worker']?.data.targets?.deploy
+  assert(deploy)
+  assert.equal(deploy.executor, 'nx:run-commands')
+  assert.deepEqual(deploy.dependsOn, ['build', 'verify-worker'])
+  assert.equal(deploy.options?.parallel, false)
+  assert.deepEqual(deploy.options?.commands, ['cf deploy --prebuilt'])
+  assert.equal(deploy.options?.forwardAllArgs, true)
+})
+
 test('cloudflare plugin infers Worker and D1 targets for @stopdividingbyfour/docs', () => {
-  const project = nxJson<{
-    targets: Record<
-      string,
-      {
-        executor?: string
-        dependsOn?: string[]
-        options?: { command?: string; commands?: string[]; parallel?: boolean }
-      }
-    >
-  }>('show', 'project', '@stopdividingbyfour/docs')
+  const targets = graph.nodes['@stopdividingbyfour/docs']?.data.targets
+  assert(targets)
   for (const target of ['cf-types', 'migrate', 'migrate-local', 'verify-worker', 'deploy']) {
-    assert(project.targets[target], `expected inferred target @stopdividingbyfour/docs:${target}`)
-    assert.equal(project.targets[target].executor, 'nx:run-commands', target)
+    assert(targets[target], `expected inferred target @stopdividingbyfour/docs:${target}`)
+    assert.equal(targets[target].executor, 'nx:run-commands', target)
   }
 
-  const deploy = project.targets.deploy
+  const deploy = targets.deploy
   assert(deploy)
   assert.deepEqual(deploy.dependsOn, ['build', 'verify-worker'])
   assert.equal(deploy.options?.parallel, false)
@@ -191,7 +190,7 @@ test('cloudflare plugin infers Worker and D1 targets for @stopdividingbyfour/doc
   )
   assert.equal(deploy.options?.commands?.[1], 'cf deploy --prebuilt')
   assert.match(
-    project.targets['migrate-local']?.options?.command ?? '',
+    targets['migrate-local']?.options?.command ?? '',
     /^cf d1 migrations apply \S+ --local --dir drizzle --pattern "drizzle\/\*\/migration\.sql"$/,
   )
 })

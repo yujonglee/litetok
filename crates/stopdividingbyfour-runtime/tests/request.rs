@@ -68,8 +68,11 @@ fn single_user_message_matches_the_single_user_estimator(#[case] content: &str) 
         .estimate_request(Items(&[USER, text(content)]))
         .unwrap();
     assert_eq!(
-        Some(estimate.total()),
-        request_estimator(CLAUDE).unwrap().estimate(content)
+        estimate.total(),
+        request_model(CLAUDE)
+            .unwrap()
+            .try_estimate_bytes(content.as_bytes())
+            .unwrap()
     );
     assert!(estimate.calibrated);
 }
@@ -117,6 +120,16 @@ fn each_model_adds_its_own_framing(
     #[case] tools: usize,
     #[case] serial_tools: usize,
 ) {
+    let request = request_model(model).unwrap();
+    assert_eq!(
+        request.try_estimate_bytes(b"Hello, Claude"),
+        Ok(5 + one_message)
+    );
+    // The compatibility API always includes the training model's eight tokens.
+    assert_eq!(
+        request_estimator(model).unwrap().estimate("Hello, Claude"),
+        Some(13)
+    );
     let model = Model::from_id(model).unwrap();
     let overhead = |items: &[Item<'_>]| {
         let estimate = model.estimate_request(Items(items)).unwrap();
@@ -246,6 +259,38 @@ fn an_empty_chat_still_primes_the_reply() {
     let estimate = model.estimate_request(messages).unwrap();
     assert_eq!(estimate.tokens, model.count_estimate(messages).unwrap());
     assert_eq!(estimate.total(), 3);
+}
+
+#[rstest]
+fn media_errors_follow_modality_order_even_when_parts_are_reversed() {
+    use stopdividingbyfour_runtime::{AudioInput, ModelSpec, VideoInput};
+
+    let spec = ModelSpec::text("cl100k_base").unwrap();
+    let model = Model::from_spec("text-only", &spec).unwrap();
+    let parts = [
+        ContentPart::Video(VideoInput::from_secs(1)),
+        ContentPart::Audio(AudioInput::from_secs(1)),
+        ContentPart::Image(ImageInput::new(32, 32).unwrap()),
+    ];
+    let unsupported = |modality| Error::UnsupportedModality {
+        model: model.id().into(),
+        modality,
+    };
+    for (len, modality) in [
+        (3, Modality::Image),
+        (2, Modality::Audio),
+        (1, Modality::Video),
+    ] {
+        let input = &parts[..len];
+        assert_eq!(model.count_estimate(input), Err(unsupported(modality)));
+        #[cfg(feature = "exact")]
+        assert_eq!(model.count_exact(input), Err(unsupported(modality)));
+    }
+    #[cfg(feature = "sniff")]
+    assert_eq!(
+        model.count_image_bytes(&[], stopdividingbyfour_runtime::ImageDetail::Auto),
+        Err(unsupported(Modality::Image))
+    );
 }
 
 #[rstest]

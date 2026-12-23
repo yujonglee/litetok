@@ -16,7 +16,7 @@
         "{projectRoot}/build-wasm.js",
         "{projectRoot}/package.json"
       ],
-      "outputs": ["{projectRoot}/stopdividingbyfour.wasm", "{projectRoot}/registry.wasm", "{projectRoot}/wasm-bytes.js", "{projectRoot}/estimator-catalog.toml"]
+      "outputs": ["{projectRoot}/stopdividingbyfour.wasm", "{projectRoot}/registry.wasm", "{projectRoot}/wasm-bytes.js", "{projectRoot}/catalog-snapshot.json"]
     },
     "build:node": {
       "cache": false,
@@ -43,8 +43,10 @@
         "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/requests.json",
         "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/custom-models.json",
         "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/registry.json",
+        "{workspaceRoot}/apps/registry/public/v1/latest.json",
         { "env": "NAPI_RS_NATIVE_LIBRARY_PATH" },
         { "env": "REQUEST_CASES" },
+        { "env": "PUBLISHED_REGISTRY" },
         { "env": "CUSTOM_MODEL_CASES" },
         { "env": "REGISTRY_FILE" }
       ]

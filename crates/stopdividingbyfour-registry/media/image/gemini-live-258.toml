@@ -3,7 +3,14 @@ note = "Vertex Live API conversion per still image."
 models = [
     "gemini-3.8-live",
     "google/gemini-3.8-live",
+    "models/gemini-3.8-live",
     "publishers/google/models/gemini-3.8-live",
+]
+prefixes = [
+    "gemini-3.8-live-",
+    "google/gemini-3.8-live-",
+    "models/gemini-3.8-live-",
+    "publishers/google/models/gemini-3.8-live-",
 ]
 
 [formula]

@@ -14,9 +14,7 @@ registerHooks({
 });
 
 const {
-  computeNaiveErrorPercent,
   DEFAULT_SAMPLE_TEXT,
-  formatNaiveDelta,
   getEstimatorDraft,
   resetEstimatorDraft,
   setEstimatorModel,
@@ -65,16 +63,6 @@ test('updating text marks draft touched and notifies subscribers', () => {
   unsubscribe();
   setShareDialogOpen(false);
   assert.equal(notifications, 3);
-});
-
-test('computeNaiveErrorPercent and formatNaiveDelta describe len/4 drift', () => {
-  assert.equal(computeNaiveErrorPercent(0, 0), 0);
-  assert.equal(computeNaiveErrorPercent(40, 20), -50);
-  assert.equal(computeNaiveErrorPercent(40, 50), 25);
-
-  assert.equal(formatNaiveDelta(0), 'Matches len/4');
-  assert.equal(formatNaiveDelta(-50), 'len/4 is 50% under');
-  assert.equal(formatNaiveDelta(25), 'len/4 is +25% over');
 });
 
 test('validateShareText rejects empty and oversized text', () => {

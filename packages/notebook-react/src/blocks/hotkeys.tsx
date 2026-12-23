@@ -2,6 +2,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@stopdivi
 import { Kbd } from '@stopdividingbyfour/ui/components/kbd';
 import { useFormatForDisplay, useHotkey, type RegisterableHotkey } from '@tanstack/react-hotkeys';
 import { useEffect, useRef, useState } from 'react';
+import { focusCell, notebookCells, notebookRoot } from '../components/cell-dom';
 
 type ShortcutEntry = {
   keys: readonly RegisterableHotkey[];
@@ -37,15 +38,6 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   },
 ];
 
-function getNotebookRoot(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('[data-slot="notebook"]');
-}
-
-function getCells(): HTMLElement[] {
-  const root = getNotebookRoot() ?? document;
-  return Array.from(root.querySelectorAll<HTMLElement>('[data-slot="cell"]'));
-}
-
 function getActiveCell(): HTMLElement | null {
   const active = document.activeElement;
   if (active instanceof HTMLElement) {
@@ -53,12 +45,6 @@ function getActiveCell(): HTMLElement | null {
     if (cell) return cell;
   }
   return null;
-}
-
-function focusCell(cell: HTMLElement | undefined) {
-  if (!cell) return;
-  cell.focus({ preventScroll: true });
-  cell.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function isVisibleElement(element: HTMLElement): boolean {
@@ -81,7 +67,7 @@ function runCell(cell: HTMLElement | null): boolean {
 }
 
 function runAllCells() {
-  const root = getNotebookRoot() ?? document;
+  const root = notebookRoot();
   const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-slot="cell-run-button"]')).filter(
     isVisibleElement,
   );
@@ -126,7 +112,7 @@ function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void 
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent data-slot="notebook-shortcuts-modal" className="gap-0 p-0 sm:max-w-lg">
+      <DialogContent className="gap-0 p-0 sm:max-w-lg">
         <div className="border-b border-border px-5 py-3.5 pr-12">
           <DialogTitle className="text-sm font-semibold tracking-tight">Keyboard shortcuts</DialogTitle>
           <DialogDescription className="sr-only">
@@ -182,9 +168,9 @@ export function NotebookHotkeys() {
   const resolveCell = () => getActiveCell() ?? (lastCellRef.current?.isConnected ? lastCellRef.current : null);
 
   const moveCell = (delta: -1 | 1) => {
-    const cells = getCells();
-    if (cells.length === 0) return;
     const current = resolveCell();
+    const cells = notebookCells(current ?? undefined);
+    if (cells.length === 0) return;
     const index = current ? cells.indexOf(current) : -1;
     const nextIndex =
       index === -1 ? (delta > 0 ? 0 : cells.length - 1) : Math.max(0, Math.min(cells.length - 1, index + delta));
@@ -210,7 +196,7 @@ export function NotebookHotkeys() {
       const cell = resolveCell();
       if (!cell) return;
       runCell(cell);
-      const cells = getCells();
+      const cells = notebookCells(cell);
       const index = cells.indexOf(cell);
       const next = index >= 0 ? cells[index + 1] : undefined;
       if (next) {

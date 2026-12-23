@@ -8,9 +8,44 @@ use rstest::rstest;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use stopdividingbyfour_registry::{LabelSource, ModelCatalog};
-use stopdividingbyfour_server::{router, App, HfCache};
+use stopdividingbyfour_server::{router, App, HfCache, Upstreams};
 use stopdividingbyfour_tokenizers::count_raw;
 use tempfile::TempDir;
+
+#[test]
+fn dockerfile_caches_pinned_tokenizers_by_digest() {
+    let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+    let mut checked = 0;
+    for line in include_str!("../Dockerfile").lines() {
+        let Some(add) = line.trim().strip_prefix("ADD --checksum=sha256:") else {
+            continue;
+        };
+        let mut fields = add.split_whitespace();
+        let checksum = fields.next().unwrap();
+        let destination = fields.next_back().unwrap();
+        assert_eq!(destination, format!("/tokenizers/{checksum}"));
+        let (repository, _) = fields
+            .next_back()
+            .unwrap()
+            .strip_prefix("https://huggingface.co/")
+            .and_then(|path| path.split_once("/resolve/"))
+            .expect("expected a Hugging Face tokenizer URL");
+        assert!(
+            catalog.tokenizer_files().any(|(digest, _, pins)| {
+                digest == checksum
+                    && pins.iter().any(|pin| {
+                        matches!(pin, LabelSource::HuggingFace { repo, .. } if repo == repository)
+                    })
+            }),
+            "no catalog pin for {repository} with digest {checksum}"
+        );
+        checked += 1;
+    }
+    assert!(
+        checked > 0,
+        "expected pinned tokenizers in the server image"
+    );
+}
 
 #[rstest]
 #[tokio::test]
@@ -29,7 +64,6 @@ async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempD
             r#"
         evidence = "measured"
         label_source = "org/example"
-        text_counts_sha256 = "{digest}"
         [[source]]
         kind = 'huggingface'
         file = "tokenizer.json"
@@ -54,19 +88,7 @@ async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempD
     assert!(mirrors.iter().all(
         |pin| matches!(pin, LabelSource::HuggingFace { sha256, .. } if *sha256 == variant_digest)
     ));
-    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
-    let app = router(Arc::new(
-        App::new(
-            catalog,
-            cache,
-            32,
-            2 * 1024 * 1024,
-            Duration::from_secs(30),
-            None,
-            None,
-        )
-        .unwrap(),
-    ));
+    let app = router(Arc::new(common::app(catalog, &dir)));
     let (status, body) = request(
         &app,
         json!({"model": "org/example", "mode": "exact", "text": "hello there"}),
@@ -133,6 +155,7 @@ async fn private_registry_precedes_local_and_hub_fallback(
     let custom = |id: &str| -> std::io::Result<Option<ModelSpec>> {
         match id {
             "private/chat" | "gpt-4o" => Ok(ModelSpec::text("cl100k_base")),
+            "private/unbound" => Ok(ModelSpec::text("missing-tokenizer")),
             "private/broken" => Err(std::io::ErrorKind::TimedOut.into()),
             _ => Ok(None),
         }
@@ -153,6 +176,47 @@ async fn private_registry_precedes_local_and_hub_fallback(
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["tokenizer"], tokenizer);
     }
+    for mode in ["auto", "estimate"] {
+        let (status, body) = request(
+            &app,
+            json!({"model":"private/unbound","mode":mode,"text":"hello"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["fallback"], "no_estimator");
+        assert_eq!(body["estimator"], "o200k_base");
+    }
+    let (status, _) = request(
+        &app,
+        json!({"model":"private/unbound","mode":"exact","text":"hello"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     let (status, _) = request(&app, json!({"model":"private/broken","text":"hello"})).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[test]
+fn startup_accepts_custom_framing_but_rejects_uncompiled_request_models() {
+    let dir = tempfile::tempdir().unwrap();
+    let family = "unknown/claude-4.7-5.x.toml";
+    let manifest = fs::read_to_string(ModelCatalog::bundled_dir().join(family))
+        .unwrap()
+        .replace("per_message = 2", "per_message = 3");
+    fs::create_dir(dir.path().join("unknown")).unwrap();
+    let start = |contents: &str| {
+        fs::write(dir.path().join(family), contents).unwrap();
+        App::new(
+            ModelCatalog::read(dir.path()).unwrap(),
+            HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2),
+            1,
+            1024,
+            Duration::from_secs(30),
+            Upstreams::default(),
+        )
+    };
+    start(&manifest).unwrap();
+    let extra = manifest.replacen("models = [", "models = [\"claude-uncompiled\",", 1);
+    let error = start(&extra).err().expect("uncompiled request model");
+    assert!(error.to_string().contains("claude-uncompiled"), "{error}");
 }

@@ -6,6 +6,8 @@
 int main(void) {
     assert(stopdividingbyfour_tokenizer_count() > 0);
     assert(strcmp(stopdividingbyfour_status_message(STOP_DIVIDING_BY_FOUR_STATUS_OK), "ok") == 0);
+    assert(STOP_DIVIDING_BY_FOUR_IMAGE_DETAIL_HIGH == 2);
+    assert(STOP_DIVIDING_BY_FOUR_VIDEO_RESOLUTION_DEFAULT == 0);
 
     size_t idx = 0;
     const char *name = "o200k_base";

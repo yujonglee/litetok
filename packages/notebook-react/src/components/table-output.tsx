@@ -1,13 +1,12 @@
 import type { Table as TableDisplay, TableCell as Cell } from '@stopdividingbyfour/notebook-core';
 import { DataTable, type ColumnDef, type SortingFn } from '@stopdividingbyfour/ui/components/data-table';
-import { MotionProvider, quickFade } from '@stopdividingbyfour/ui/lib/motion';
+import { MotionProvider, quickFade, useHydrated } from '@stopdividingbyfour/ui/lib/motion';
 import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
 import { cn, cva } from '@stopdividingbyfour/ui/lib/utils';
 import { ChevronRight } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useId, useMemo, useState } from 'react';
-import { useIsClient } from 'usehooks-ts';
 
 const tableCellVariants = cva(
   'px-2 py-1.5 text-right font-normal first:pl-0 first:text-left last:pr-0 sm:px-3 sm:py-2',
@@ -115,7 +114,7 @@ function Grid({ display }: { display: TableDisplay }) {
 }
 
 export function TableOutput({ display }: { display: TableDisplay }) {
-  const hydrated = useIsClient();
+  const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
   const panelId = useId();
 

@@ -131,14 +131,16 @@ pub enum Exact {
     ExternalEncoding { encoding: String },
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+/// A provider with an endpoint that counts the input tokens of a request.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CountProvider {
     Anthropic,
     OpenAi,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+/// The provider endpoint and measured overhead published for an exact model ID.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Provider {
     pub provider: CountProvider,
@@ -154,6 +156,12 @@ pub struct Media<F> {
     pub prefixes: Vec<String>,
 }
 
+impl<F> Media<F> {
+    fn records(&self) -> usize {
+        1 + self.models.len() + self.prefixes.len()
+    }
+}
+
 #[derive(Debug)]
 pub struct Rules<T> {
     models: BTreeMap<String, T>,
@@ -161,6 +169,10 @@ pub struct Rules<T> {
 }
 
 impl<T> Rules<T> {
+    fn is_empty(&self) -> bool {
+        self.models.is_empty() && self.prefixes.is_empty()
+    }
+
     fn new() -> Self {
         Self {
             models: BTreeMap::new(),
@@ -183,11 +195,7 @@ impl<T> Rules<T> {
 
     pub fn lookup(&self, id: &str) -> Option<&T> {
         self.models.get(id).or_else(|| {
-            self.prefixes
-                .iter()
-                .filter(|(prefix, _)| crate::boundary::prefix_matches(id, prefix))
-                .max_by_key(|(prefix, _)| prefix.len())
-                .map(|(_, value)| value)
+            crate::boundary::longest_prefix(id, self.prefixes.iter()).map(|(_, value)| value)
         })
     }
 
@@ -234,8 +242,11 @@ impl Exact {
     }
 }
 
-fn digest(value: &str) -> bool {
-    value.len() == 64 && value.bytes().all(|b| matches!(b,b'0'..=b'9'|b'a'..=b'f'))
+pub(crate) fn hex(value: &str, length: usize) -> bool {
+    value.len() == length
+        && value
+            .bytes()
+            .all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 fn valid_model(value: &str) -> bool {
@@ -281,16 +292,8 @@ impl Snapshot {
         let records = self.models.len()
             + self.tokenizers.len()
             + self.fits.len()
-            + self
-                .images
-                .iter()
-                .map(|m| 1 + m.models.len() + m.prefixes.len())
-                .sum::<usize>()
-            + self
-                .audio
-                .iter()
-                .map(|m| 1 + m.models.len() + m.prefixes.len())
-                .sum::<usize>();
+            + self.images.iter().map(Media::records).sum::<usize>()
+            + self.audio.iter().map(Media::records).sum::<usize>();
         if records == 0 || records > MAX_RECORDS {
             return Err("invalid record count".into());
         }
@@ -300,14 +303,14 @@ impl Snapshot {
                 Training::RawText {
                     source,
                     counts_sha256,
-                } => valid_model(source) && counts_sha256.as_deref().is_none_or(digest),
+                } => valid_model(source) && counts_sha256.as_deref().is_none_or(|s| hex(s, 64)),
                 Training::SingleUserRequest { model, trained } => {
                     valid_model(model) && trained.0.is_valid()
                 }
             };
             if fit.id.len() > MAX_ID_BYTES
                 || EstimatorId::new(&fit.id).is_none()
-                || !digest(&fit.source_sha256)
+                || !hex(&fit.source_sha256, 64)
                 || fit.coefficients_sha256 != Fit::digest(&fit.bits)
                 || !valid_training
                 || fits.contains_key(&fit.id)
@@ -356,7 +359,7 @@ impl Snapshot {
             let request = matches!(tokenizer.assignment, Assignment::SingleUserRequest { .. });
             let exact = match &rule.exact {
                 Exact::Unsupported => true,
-                Exact::Checkpoint { sha256 } => digest(sha256),
+                Exact::Checkpoint { sha256 } => hex(sha256, 64),
                 Exact::ExternalEncoding { encoding } => {
                     encoding.len() <= MAX_ID_BYTES && TokenizerId::new(encoding).is_some()
                 }
@@ -396,13 +399,7 @@ impl Snapshot {
         // to another tokenizer while siblings still use the original fit.
         let images = media(self.images, |name| ImageSpecId::new(name).is_some())?;
         let audio = media(self.audio, |name| AudioSpecId::new(name).is_some())?;
-        if text.models.is_empty()
-            && text.prefixes.is_empty()
-            && images.models.is_empty()
-            && images.prefixes.is_empty()
-            && audio.models.is_empty()
-            && audio.prefixes.is_empty()
-        {
+        if text.is_empty() && images.is_empty() && audio.is_empty() {
             return Err("empty catalog".into());
         }
         Ok(Catalog {

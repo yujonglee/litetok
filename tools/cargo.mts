@@ -16,12 +16,7 @@ import type { CrateNxMetadata, ReleaseTag } from './lib/tags.mts'
 
 export const name = 'stopdividingbyfour-cargo'
 
-export interface CargoPluginOptions {
-  testTargetName?: string
-  lintTargetName?: string
-}
-
-const CACHE_VERSION = 2
+const CACHE_VERSION = 3
 
 const DiskCacheSchema = z.object({
   version: z.literal(CACHE_VERSION),
@@ -101,11 +96,9 @@ function hasTests(pkg: CargoPackage): boolean {
   return pkg.targets.some((t) => t.test || t.doctest)
 }
 
-export const createNodes: CreateNodes<CargoPluginOptions> = [
+export const createNodes: CreateNodes = [
   '**/Cargo.toml',
   (configFiles, options, context) => {
-    const testTargetName = options?.testTargetName ?? 'test'
-    const lintTargetName = options?.lintTargetName ?? 'lint'
     const cargoMeta = getCachedMetadata(context.workspaceRoot, configFiles)
     const packagesByManifest = new Map<string, CargoPackage>()
 
@@ -150,13 +143,14 @@ export const createNodes: CreateNodes<CargoPluginOptions> = [
           if (needsPythonRuntime(pkg)) {
             baseInputs.push('pythonRuntime')
           }
-          if (nxMeta.testInputExclusions) {
-            baseInputs.push(...nxMeta.testInputExclusions)
+          if (nxMeta.testInputs) {
+            baseInputs.push(...nxMeta.testInputs)
           }
+          const features = nxMeta.testFeatures?.length ? ` --features ${nxMeta.testFeatures.join(',')}` : ''
 
           const targets: NonNullable<ProjectConfiguration['targets']> = {
-            [lintTargetName]: {
-              command: `cargo clippy --locked -p ${pkg.name} --all-targets -- -D warnings`,
+            lint: {
+              command: `cargo clippy --locked -p ${pkg.name} --all-targets${features} -- -D warnings`,
               cache: true,
               inputs: [...baseInputs, { runtime: 'cargo clippy -V' }],
               metadata: {
@@ -167,8 +161,8 @@ export const createNodes: CreateNodes<CargoPluginOptions> = [
           }
 
           if (hasTests(pkg)) {
-            targets[testTargetName] = {
-              command: `cargo test --locked -p ${pkg.name}`,
+            targets.test = {
+              command: `cargo test --locked -p ${pkg.name}${features}`,
               cache: true,
               inputs: baseInputs,
               metadata: {
@@ -190,7 +184,7 @@ export const createNodes: CreateNodes<CargoPluginOptions> = [
   },
 ]
 
-export const createDependencies: CreateDependencies<CargoPluginOptions> = (_options, context) => {
+export const createDependencies: CreateDependencies = (_options, context) => {
   const manifestFiles = Object.values(context.projects)
     .map((p) => (p.root && p.root !== '.' ? `${toPosix(p.root)}/Cargo.toml` : 'Cargo.toml'))
     .filter((f) => existsSync(join(context.workspaceRoot, f)))

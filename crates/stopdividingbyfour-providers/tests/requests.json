@@ -351,6 +351,100 @@
   },
   {
     "api": "chat_completions",
+    "name": "one call with one input",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "tools": [{"type": "function", "function": {"name": "f"}}],
+      "messages": [{
+        "role": "assistant",
+        "tool_calls": [{"type": "function", "function": {"name": "f", "arguments": "{\"a\": 1}"}}]
+      }]
+    },
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 333, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "legacy function call with non-object arguments",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "messages": [{"role": "assistant", "function_call": {"name": "f", "arguments": "[1]"}}]
+    },
+    "estimate": {"text": 5, "image": 0, "audio": 0, "overhead": 32, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "parallel calls count only top-level inputs",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "messages": [{
+        "role": "assistant",
+        "tool_calls": [
+          {"type": "function", "function": {"name": "f", "arguments": "{\"a\":{\"b\":1},\"c\":2}"}},
+          {"type": "custom", "custom": {"name": "run", "input": "ls"}}
+        ]
+      }]
+    },
+    "estimate": {"text": 14, "image": 0, "audio": 0, "overhead": 129, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "required choice takes precedence over serial",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "tools": [{"type": "function", "function": {"name": "f"}}],
+      "tool_choice": "required",
+      "parallel_tool_calls": false,
+      "messages": [{"role": "user", "content": "Hi"}]
+    },
+    "estimate": {"text": 17, "image": 0, "audio": 0, "overhead": 414, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "named function",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "tools": [{"type": "function", "function": {"name": "f"}}],
+      "tool_choice": {"type": "function", "function": {"name": "f"}},
+      "messages": [{"role": "user", "content": "Hi"}]
+    },
+    "estimate": {"text": 17, "image": 0, "audio": 0, "overhead": 416, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "named custom tool",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "tools": [{"type": "custom", "custom": {"name": "f"}}],
+      "tool_choice": {"type": "custom", "custom": {"name": "f"}},
+      "messages": [{"role": "user", "content": "Hi"}]
+    },
+    "estimate": {"text": 15, "image": 0, "audio": 0, "overhead": 416, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "JSON response format",
+    "body": {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": "Hi"}], "response_format": {"type": "json_object"}},
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "reasoning effort",
+    "body": {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": "Hi"}], "reasoning_effort": "high"},
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "text format and null effort",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "messages": [{"role": "user", "content": "Hi"}],
+      "response_format": {"type": "text"},
+      "reasoning_effort": null
+    },
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": true}
+  },
+  {
+    "api": "chat_completions",
     "name": "model with a request estimator",
     "body": {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": "Hello, Claude"}]},
     "estimate": {"text": 5, "image": 0, "audio": 0, "overhead": 8, "calibrated": true}
@@ -443,6 +537,73 @@
       "input": null
     },
     "estimate": {"text": 0, "image": 0, "audio": 0, "overhead": 3, "calibrated": false}
+  },
+  {
+    "api": "responses",
+    "name": "consecutive calls keep OpenAI message boundaries",
+    "body": {
+      "model": "gpt-4o",
+      "input": [
+        {"type": "function_call", "name": "f", "arguments": "{\"a\": 1}"},
+        {"type": "custom_tool_call", "name": "run", "input": "ls"}
+      ]
+    },
+    "estimate": {"text": 12, "image": 0, "audio": 0, "overhead": 9, "calibrated": false}
+  },
+  {
+    "api": "responses",
+    "name": "parallel calls then a separate call with incomplete arguments",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "input": [
+        {"type": "function_call", "name": "f", "arguments": "{\"a\": 1}"},
+        {"type": "custom_tool_call", "name": "run", "input": "ls"},
+        {"type": "function_call_output", "output": "OK"},
+        {"type": "function_call", "name": "f", "arguments": "{"}
+      ]
+    },
+    "estimate": {"text": 10, "image": 0, "audio": 0, "overhead": 142, "calibrated": false}
+  },
+  {
+    "api": "responses",
+    "name": "named function takes precedence over serial",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "input": "Hi",
+      "tools": [{"type": "function", "name": "f"}],
+      "tool_choice": {"type": "function", "name": "f"},
+      "parallel_tool_calls": false
+    },
+    "estimate": {"text": 13, "image": 0, "audio": 0, "overhead": 416, "calibrated": false}
+  },
+  {
+    "api": "responses",
+    "name": "named custom tool with one JSON input key",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "input": [{"type": "custom_tool_call", "name": "run", "input": "{\"a\": 1}"}],
+      "tools": [{"type": "custom", "name": "run"}],
+      "tool_choice": {"type": "custom", "name": "run"}
+    },
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 455, "calibrated": false}
+  },
+  {
+    "api": "responses",
+    "name": "JSON schema format",
+    "body": {"model": "claude-sonnet-5-5", "input": "Hi", "text": {"format": {"type": "json_schema"}}},
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+  },
+  {
+    "api": "responses",
+    "name": "reasoning",
+    "body": {"model": "claude-sonnet-5-5", "input": "Hi", "reasoning": {"effort": "low"}},
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+  },
+  {
+    "api": "responses",
+    "name": "text format and null reasoning",
+    "body": {"model": "claude-sonnet-5-5", "input": "Hi", "text": {"format": {"type": "text"}}, "reasoning": null},
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": true}
   },
   {
     "api": "responses",
@@ -738,6 +899,25 @@
       ]
     },
     "estimate": {"text": 2, "image": 85, "audio": 3, "overhead": 6, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "120 ms PCM WAV piped from ffmpeg with unknown RIFF and data sizes",
+    "body": {
+      "model": "gpt-4o-audio-preview",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "input_audio",
+              "input_audio": {"data": "UklGRv////9XQVZFZm10IBAAAAABAAEAZAAAAGQAAAABAAgAZGF0Yf////+AgICAgICAgICAgIA=", "format": "wav"}
+            }
+          ]
+        }
+      ]
+    },
+    "estimate": {"text": 1, "image": 0, "audio": 2, "overhead": 6, "calibrated": false}
   },
   {
     "api": "chat_completions",

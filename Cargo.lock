@@ -2599,8 +2599,8 @@ dependencies = [
  "fearless_simd",
  "rstest",
  "stopdividingbyfour-registry",
- "stopdividingbyfour-text",
  "strum",
+ "thiserror",
 ]
 
 [[package]]
@@ -2656,6 +2656,7 @@ dependencies = [
  "rstest",
  "serde",
  "serde_json",
+ "stopdividingbyfour-registry",
  "stopdividingbyfour-runtime",
  "thiserror",
  "ureq",
@@ -2740,13 +2741,6 @@ dependencies = [
  "tokio",
  "tower",
  "ureq",
-]
-
-[[package]]
-name = "stopdividingbyfour-text"
-version = "0.0.1"
-dependencies = [
- "rstest",
 ]
 
 [[package]]
