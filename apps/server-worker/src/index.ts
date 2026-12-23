@@ -15,12 +15,8 @@ const tokenizerServer: ContainerSpec = {
     // Parsing several large tokenizers at once can exhaust the 1 GiB of a `basic` instance.
     env: {
       MAX_CONCURRENT_LOADS: '1',
-      OPENAI_API_KEY: env.OPENAI_API_KEY,
-      ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
-      GEMINI_API_KEY: env.GEMINI_API_KEY,
-      MISTRAL_API_KEY: env.MISTRAL_API_KEY,
-      GROK_API_KEY: env.GROK_API_KEY,
-      HF_TOKEN: env.HF_TOKEN,
+      // Forward every key validated in env.ts.
+      ...env,
     },
   }),
   timeouts: {
@@ -58,7 +54,7 @@ export class TokenizerServer extends DurableObject implements TokenizerService {
     request: ExactCountRequest,
     { startupWaitMs }: { startupWaitMs: number },
   ): Promise<ExactCountResult> {
-    if ('passthrough' in request && request.passthrough === 'grok' && !env.GROK_API_KEY) {
+    if (request.passthrough === 'grok' && !env.GROK_API_KEY) {
       return { status: 'unsupported' };
     }
     const state = await this.#server.ready(startupWaitMs);
