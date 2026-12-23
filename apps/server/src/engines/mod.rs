@@ -146,17 +146,26 @@ impl App {
         {
             return local.bind(spec).map(Arc::new).ok_or(ApiError::Unsupported);
         }
-        if let Some(mut resolved) = local.lookup(id).map_err(|_| ApiError::Internal)? {
-            if let Ok(image) = ImageCounter::from_model(id) {
-                resolved.spec = resolved.spec.with_image(image.id());
-            }
-            if let Ok(audio) = AudioCounter::from_model(id) {
-                resolved.spec = resolved.spec.with_audio(audio.id());
-            }
-            return Ok(Arc::new(resolved));
-        }
-        self.hf_cache.resolve(&self.catalog, id, mode).await
+        let resolved = match local.lookup(id).map_err(|_| ApiError::Internal)? {
+            Some(model) => Arc::new(model),
+            None => self.hf_cache.resolve(&self.catalog, id, mode).await?,
+        };
+        Ok(with_bundled_media(id, resolved))
     }
+}
+
+// Hub verification can replace the text spec. Attach media to the final selection
+// and keep sharing the cached model when there are no bundled media rules.
+fn with_bundled_media(id: &str, mut model: Arc<ResolvedModel>) -> Arc<ResolvedModel> {
+    if let Ok(image) = ImageCounter::from_model(id) {
+        let spec = &mut Arc::make_mut(&mut model).spec;
+        *spec = std::mem::take(spec).with_image(image.id());
+    }
+    if let Ok(audio) = AudioCounter::from_model(id) {
+        let spec = &mut Arc::make_mut(&mut model).spec;
+        *spec = std::mem::take(spec).with_audio(audio.id());
+    }
+    model
 }
 
 fn estimator(resolved: &ResolvedModel, id: Option<&str>) -> Option<EstimateCounter> {
@@ -297,7 +306,7 @@ async fn count_local(
     Ok(result)
 }
 
-fn media_tokens(request: &ProviderRequest, spec: &ModelSpec) -> Result<usize, ApiError> {
+fn media_tokens(request: &impl Request, spec: &ModelSpec) -> Result<usize, ApiError> {
     let images = spec
         .image()
         .and_then(|name| ImageCounter::from_name(name).ok());
@@ -314,7 +323,13 @@ fn media_tokens(request: &ProviderRequest, spec: &ModelSpec) -> Result<usize, Ap
             Item::Part(ContentPart::Audio(input)) => audio
                 .map(|counter| counter.count(input))
                 .ok_or("audio cannot be counted for this model"),
-            _ => return,
+            Item::Part(ContentPart::Video(_)) => Err("video cannot be counted for this model"),
+            Item::Part(ContentPart::Text(_))
+            | Item::System
+            | Item::Message { .. }
+            | Item::Tool(_)
+            | Item::ToolChoice(_)
+            | Item::ToolCall { .. } => return,
         };
         total = tokens.map(|n| count.saturating_add(n));
     });
@@ -363,4 +378,29 @@ fn text_bytes(input: &impl Request) -> usize {
     let mut bytes = 0;
     Flattened(input).texts(&mut |text| bytes += text.len());
     bytes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stopdividingbyfour::{Framing, VideoInput};
+
+    #[test]
+    fn video_rejects_the_entire_request() {
+        struct WithVideo;
+        impl Request for WithVideo {
+            fn framing(&self) -> Framing {
+                Framing::NONE
+            }
+
+            fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
+                each(Item::Part(ContentPart::Video(VideoInput::from_secs(1))));
+                each(Item::Part(ContentPart::Text("describe this clip")));
+            }
+        }
+        assert!(matches!(
+            media_tokens(&WithVideo, &ModelSpec::default()),
+            Err(ApiError::UnsupportedContent(message)) if message.contains("video")
+        ));
+    }
 }
