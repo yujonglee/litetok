@@ -8,6 +8,9 @@ import * as native from 'stopdividingbyfour/node'
 const file =
   process.env.REQUEST_CASES ?? new URL('../../crates/stopdividingbyfour-providers/tests/requests.json', import.meta.url)
 const cases = JSON.parse(readFileSync(file, 'utf8'))
+const snapshot = process.env.PUBLISHED_REGISTRY ?? new URL('../../apps/registry/public/v1/latest.json', import.meta.url)
+const registry = wasm.Registry.fromJson(readFileSync(snapshot, 'utf8'))
+const targets = { wasm, native, 'wasm with registry': new wasm.Estimator({ registry }) }
 const methods = {
   messages: 'estimateMessages',
   chat_completions: 'estimateChatCompletions',
@@ -16,7 +19,7 @@ const methods = {
 const malformed = { code: 'InvalidArg', message: /^invalid request body: / }
 
 assert.ok(cases.length > 0)
-for (const [target, api] of Object.entries({ wasm, native })) {
+for (const [target, api] of Object.entries(targets)) {
   for (const { api: name, name: title, body, estimate, error } of cases) {
     test(`${target}, ${name}: ${title}`, () => {
       const run = () => api[methods[name]](body)
@@ -28,7 +31,9 @@ for (const [target, api] of Object.entries({ wasm, native })) {
       }
     })
   }
+}
 
+for (const [target, api] of Object.entries({ wasm, native })) {
   test(`${target}: bodies that are not objects, and lone surrogates`, () => {
     for (const body of [undefined, null, 'Hi']) {
       for (const method of Object.values(methods)) assert.throws(() => api[method](body), malformed)
