@@ -1,3 +1,4 @@
+import hashlib
 import json
 import unittest
 from pathlib import Path
@@ -5,11 +6,44 @@ from tempfile import TemporaryDirectory
 
 from check_corpus import check, check_fixtures
 from collect_corpus import SPLIT_SIZES, collect, document_line
+from corpus import DATA, labelled_texts, read_corpus
 from groups import Candidate, Group
 
 
 def document(split):
     return dict(source=split, domain="example", split=split, samples=[["excerpt", split]])
+
+
+class LabelOrderTest(unittest.TestCase):
+    def test_fixtures_append_only_new_text_across_splits(self):
+        with TemporaryDirectory() as temp:
+            data = Path(temp)
+            (data / "corpus").mkdir()
+            (data / "corpus/a.jsonl").write_bytes(document_line(document("train")))
+            (data / "fixtures.jsonl").write_text(
+                '{"split":"test","tag":"a","text":" Train "}\n'
+                '{"split":"train","tag":"b","text":"New text"}\n'
+                '{"split":"test","tag":"c","text":"new  TEXT"}\n'
+            )
+            splits, _, _ = labelled_texts(data)
+            self.assertEqual(splits, {"train": ["train", "New text"]})
+
+    def test_checked_in_tiktoken_labels(self):
+        labels = json.loads((DATA / "labels/o200k_base.json").read_bytes())
+        splits, corpus_sha256, fixtures_sha256 = labelled_texts()
+        self.assertEqual(corpus_sha256, labels["corpus_sha256"])
+        self.assertEqual(fixtures_sha256, labels["fixtures_sha256"])
+        self.assertEqual(splits.keys(), labels["counts"].keys())
+        for split, texts in splits.items():
+            counts = labels["counts"][split]
+            self.assertEqual(len(texts), len(counts), split)
+            # o200k_base encodes ASCII digits in groups of up to three, one token each.
+            # Check label positions without downloading tokenizer ranks.
+            numeric = [i for i, text in enumerate(texts) if text.isascii() and text.isdecimal()]
+            if not split.startswith("legacy_"):
+                self.assertTrue(numeric, split)
+            for i in numeric:
+                self.assertEqual(counts[i], (len(texts[i]) + 2) // 3, (split, i))
 
 
 class CorpusTest(unittest.TestCase):
@@ -22,6 +56,11 @@ class CorpusTest(unittest.TestCase):
         self.other = self.directory / "b.jsonl"
         splits = ("test", "calibration", "validation")
         self.other.write_bytes(b"".join(document_line(document(s)) for s in splits))
+
+    def test_texts_follow_the_label_order(self):
+        rows, _ = read_corpus(self.directory)
+        ordered = sorted(SPLIT_SIZES, key=lambda s: hashlib.sha256(s.encode()).hexdigest())
+        self.assertEqual(rows, [(s, "example", s) for s in ordered])
 
     def test_formatter_preserves_text_and_is_idempotent(self):
         doc = document("train")

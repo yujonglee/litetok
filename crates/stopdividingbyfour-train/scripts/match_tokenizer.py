@@ -9,27 +9,20 @@ import argparse
 import csv
 import hashlib
 import json
-import time
-import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from calibrate_overhead import count, measure
+from corpus import DATA, read_corpus
 
-DATA = Path(__file__).resolve().parents[1] / "data"
 SPLIT = "test"
 
 
-def split_samples(lines, split=SPLIT):
-    """Domain and text in label order: documents by the SHA-256 of their source, then samples."""
-    documents = [json.loads(line) for line in lines]
-    documents.sort(key=lambda document: hashlib.sha256(document["source"].encode()).hexdigest())
-    return [
-        (document["domain"], text)
-        for document in documents
-        if document["split"] == split
-        for _, text in document["samples"]
-    ]
+def read_labels(path, corpus_sha256):
+    labels = json.loads(path.read_bytes())
+    if labels.get("corpus_sha256") != corpus_sha256:
+        raise ValueError(f"{path}: corpus_sha256 mismatch")
+    return labels["counts"][SPLIT]
 
 
 def stratified(samples):
@@ -57,16 +50,6 @@ def rank(counts, labels):
     return sorted(matches, key=lambda match: (-match[0], match[1]))
 
 
-def count_with_retry(provider, model, text, attempts=6):
-    for attempt in range(attempts):
-        try:
-            return count(provider, model, text)
-        except urllib.error.HTTPError as error:
-            if error.code != 429 or attempt == attempts - 1:
-                raise
-            time.sleep(float(error.headers.get("retry-after") or 2**attempt))
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("provider", choices=["openai", "anthropic"])
@@ -80,16 +63,17 @@ def main():
     if args.samples < 1:
         parser.error("--samples must be positive")
 
-    samples = split_samples(line for path in sorted(DATA.glob("corpus/*.jsonl")) for line in path.open(encoding="utf-8"))
+    rows, corpus_sha256 = read_corpus()
+    samples = [(domain, text) for split, domain, text in rows if split == SPLIT]
     texts = [text for _, text in samples]
-    labels = {path.stem: json.loads(path.read_text())["counts"][SPLIT] for path in DATA.glob("labels/*.json")}
-    overhead = measure(lambda text: count_with_retry(args.provider, args.model, text))
+    labels = {path.stem: read_labels(path, corpus_sha256) for path in DATA.glob("labels/*.json")}
+    overhead = measure(lambda text: count(args.provider, args.model, text))
     if args.stratified:
         chosen = stratified(samples)
     else:
         chosen = spread(len(texts), len(texts) if args.all else args.samples)
     with ThreadPoolExecutor(4) as pool:
-        totals = pool.map(lambda i: count_with_retry(args.provider, args.model, texts[i]), chosen)
+        totals = pool.map(lambda i: count(args.provider, args.model, texts[i]), chosen)
         counts = {i: total - overhead for i, total in zip(chosen, totals)}
 
     ranked = rank(counts, labels)

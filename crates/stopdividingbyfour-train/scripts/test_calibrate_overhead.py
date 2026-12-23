@@ -1,7 +1,7 @@
 import tomllib
 import unittest
 
-from calibrate_overhead import PROBES, add_overhead, measure, uncalibrated
+from calibrate_overhead import PROBES, add_overhead, measure, request, uncalibrated
 
 MANIFEST = """evidence = "documented"
 
@@ -23,6 +23,10 @@ models = ["c"]
 
 
 class CalibrateOverheadTest(unittest.TestCase):
+    def test_unknown_provider_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "unknown provider"):
+            request("other", "model", "text")
+
     def test_overhead_is_what_does_not_grow_with_the_text(self):
         self.assertEqual(measure(lambda text: 7 + len(text)), 7)
 

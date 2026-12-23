@@ -16,7 +16,13 @@
     "test-scripts": {
       "command": "python -m unittest discover -s crates/stopdividingbyfour-train/scripts",
       "cache": true,
-      "inputs": ["{projectRoot}/scripts/*.py", "pythonRuntime"]
+      "inputs": [
+        "{projectRoot}/data/corpus/*.jsonl",
+        "{projectRoot}/data/fixtures.jsonl",
+        "{projectRoot}/data/labels/o200k_base.json",
+        "{projectRoot}/scripts/*.py",
+        "pythonRuntime"
+      ]
     },
     "fmt-corpus": { "command": "python crates/stopdividingbyfour-train/scripts/check_corpus.py --write" },
     "collect-corpus": { "command": "python crates/stopdividingbyfour-train/scripts/collect_corpus.py" },
