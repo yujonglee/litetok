@@ -62,7 +62,7 @@ Most servers only need a token budget—for routing, rate limiting, prompt trimm
 </ProseCell>
 
 <ContentCell id="try" body={{ variant: 'editable' }}>
-  <TryEstimator client:load />
+  <div data-slot="estimator"><TryEstimator client:load /></div>
 </ContentCell>
 
 <ProseCell id="load">

@@ -1,0 +1,12 @@
+---
+import { TryEstimator } from '../../components/notebook/TryEstimator';
+
+// `renderEstimator` renders this island for the share a request opens.
+export const prerender = false;
+export const partial = true;
+
+const { share } = Astro.locals;
+if (!share) return new Response(null, { status: 404 });
+const { text, model, exactTokens } = share;
+---
+<TryEstimator client:load saved={{ text, model, exactTokens }} />
