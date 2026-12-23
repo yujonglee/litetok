@@ -16,6 +16,7 @@ function inputType(schema) {
   if (Array.isArray(schema.type)) return schema.type.map((type) => inputType({ ...schema, type })).join(' | ')
   if (schema.type === 'array') return `ReadonlyArray<${inputType(schema.items)}>`
   if (schema.type === 'object' && schema.properties) return `{ ${fields(schema).join('; ')} }`
+  if (schema.type === 'integer') return 'number'
   if (['string', 'number', 'boolean', 'object', 'null'].includes(schema.type)) return schema.type
   throw new Error(`Unsupported request schema: ${JSON.stringify(schema)}`)
 }

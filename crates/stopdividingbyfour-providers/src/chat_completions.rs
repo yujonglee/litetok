@@ -41,7 +41,7 @@ impl ChatCompletions {
 }
 
 #[apply(wire_type)]
-#[cfg_attr(feature = "schemars", schemars(inline))]
+#[cfg_attr(feature = "schemars", schemars(inline, transform = crate::types::chat_completions))]
 struct Body {
     model: String,
     messages: Vec<Object<Message>>,

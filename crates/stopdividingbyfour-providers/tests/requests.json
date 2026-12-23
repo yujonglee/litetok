@@ -313,6 +313,8 @@
     "name": "full body",
     "body": {
       "model": "gpt-4o",
+      "max_completion_tokens": 100,
+      "metadata": {"key": "value"},
       "tools": [
         {
           "type": "function",
@@ -524,7 +526,7 @@
   {
     "api": "responses",
     "name": "text input",
-    "body": {"model": "gpt-4o", "instructions": "Be brief.", "input": "Hi there"},
+    "body": {"model": "gpt-4o", "instructions": "Be brief.", "input": "Hi there", "max_output_tokens": 100, "metadata": {"key": "value"}},
     "estimate": {"text": 8, "image": 0, "audio": 0, "overhead": 9, "calibrated": false}
   },
   {
@@ -553,7 +555,7 @@
     "body": {
       "model": "gpt-4o",
       "input": [
-        {"type": "function_call", "name": "f", "arguments": "{\"a\": 1}"},
+        {"type": "function_call", "name": "f", "arguments": "{\"a\": 1}", "call_id": "call_1", "id": null, "status": null, "namespace": null},
         {"type": "custom_tool_call", "name": "run", "input": "ls"}
       ]
     },

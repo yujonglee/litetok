@@ -70,7 +70,7 @@ impl Responses {
 }
 
 #[apply(wire_type)]
-#[cfg_attr(feature = "schemars", schemars(inline))]
+#[cfg_attr(feature = "schemars", schemars(inline, transform = crate::types::responses))]
 struct Body {
     model: String,
     input: Option<Input>,

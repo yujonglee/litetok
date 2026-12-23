@@ -21,7 +21,7 @@ class Messages(TypedDict):
     tool_choice: NotRequired[str | dict[str, Any] | None]
     thinking: NotRequired[dict[str, Any] | None]
     output_config: NotRequired[dict[str, Any] | None]
-    max_tokens: NotRequired[float]
+    max_tokens: NotRequired[int]
 
 
 class FunctionCall(TypedDict):
@@ -59,8 +59,8 @@ class ResponseItem1(TypedDict):
     role: str
     content: NotRequired[str | list[dict[str, Any]] | None]
     call_id: NotRequired[str]
-    id: NotRequired[str]
-    status: NotRequired[str]
+    id: NotRequired[str | None]
+    status: NotRequired[str | None]
 
 
 class ResponseItem2(TypedDict):
@@ -68,16 +68,17 @@ class ResponseItem2(TypedDict):
     name: str
     arguments: str
     call_id: NotRequired[str]
-    id: NotRequired[str]
-    status: NotRequired[str]
+    id: NotRequired[str | None]
+    status: NotRequired[str | None]
+    namespace: NotRequired[str | None]
 
 
 class ResponseItem3(TypedDict):
     type: Literal['function_call_output']
     output: str | list[dict[str, Any]]
     call_id: NotRequired[str]
-    id: NotRequired[str]
-    status: NotRequired[str]
+    id: NotRequired[str | None]
+    status: NotRequired[str | None]
 
 
 class ResponseItem4(TypedDict):
@@ -85,16 +86,16 @@ class ResponseItem4(TypedDict):
     name: str
     input: str
     call_id: NotRequired[str]
-    id: NotRequired[str]
-    status: NotRequired[str]
+    id: NotRequired[str | None]
+    status: NotRequired[str | None]
 
 
 class ResponseItem5(TypedDict):
     type: Literal['custom_tool_call_output']
     output: str | list[dict[str, Any]]
     call_id: NotRequired[str]
-    id: NotRequired[str]
-    status: NotRequired[str]
+    id: NotRequired[str | None]
+    status: NotRequired[str | None]
 
 
 ResponseItem: TypeAlias = (
@@ -125,6 +126,9 @@ class ChatCompletions(TypedDict):
     response_format: NotRequired[dict[str, Any] | None]
     reasoning_effort: NotRequired[str | None]
     functions: NotRequired[list[Any] | None]
+    max_completion_tokens: NotRequired[int | None]
+    metadata: NotRequired[dict[str, Any] | None]
+    max_tokens: NotRequired[int | None]
 
 
 class Responses(TypedDict):
@@ -139,6 +143,8 @@ class Responses(TypedDict):
     previous_response_id: NotRequired[None]
     conversation: NotRequired[None]
     prompt: NotRequired[None]
+    max_output_tokens: NotRequired[int | None]
+    metadata: NotRequired[dict[str, Any] | None]
 
 
 Request: TypeAlias = Messages | ChatCompletions | Responses

@@ -24,7 +24,22 @@ pub(crate) enum ToolChoice {
 // The estimator ignores the output limit and replay metadata, but callers
 // can include them in request literals in either SDK.
 pub(crate) fn messages(schema: &mut Schema) {
-    schema.ensure_object()["properties"]["max_tokens"] = json!({"type": "number"});
+    schema.ensure_object()["properties"]["max_tokens"] = json!({"type": "integer"});
+}
+
+fn openai_options(schema: &mut Schema, output_limit: &str) {
+    let fields = &mut schema.ensure_object()["properties"];
+    fields[output_limit] = json!({"type": ["integer", "null"]});
+    fields["metadata"] = json!({"type": ["object", "null"]});
+}
+
+pub(crate) fn chat_completions(schema: &mut Schema) {
+    openai_options(schema, "max_completion_tokens");
+    schema.ensure_object()["properties"]["max_tokens"] = json!({"type": ["integer", "null"]});
+}
+
+pub(crate) fn responses(schema: &mut Schema) {
+    openai_options(schema, "max_output_tokens");
 }
 
 pub(crate) fn chat_message(schema: &mut Schema) {
@@ -46,8 +61,12 @@ pub(crate) fn tool_call(schema: &mut Schema) {
 pub(crate) fn response_item(schema: &mut Schema) {
     for variant in variants(schema) {
         let fields = &mut variant["properties"];
-        for key in ["call_id", "id", "status"] {
-            fields[key] = json!({"type": "string"});
+        fields["call_id"] = json!({"type": "string"});
+        for key in ["id", "status"] {
+            fields[key] = json!({"type": ["string", "null"]});
+        }
+        if fields["type"]["const"] == "function_call" {
+            fields["namespace"] = json!({"type": ["string", "null"]});
         }
         // InputItem::deserialize defaults a missing or null tag to a message.
         if fields["type"]["const"] == "message" {
