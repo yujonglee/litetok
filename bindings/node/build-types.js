@@ -26,9 +26,10 @@ function inputType(type) {
     const name = type.typeName.text
     const definition = definitions.get(name)
     if (!definition) throw new Error(`Missing Specta definition for ${name}`)
-    // The provider ignores IDs when counting the text of tool calls.
+    // The provider ignores replay metadata when counting the text of tool calls.
     if (name === 'ChatMessage') return `{ ${definition.members.map(inputField).join('; ')}; tool_call_id?: string }`
-    if (name === 'ResponseItem') return `(${inputType(definition)}) & { call_id?: string }`
+    if (name === 'ResponseItem')
+      return `(${inputType(definition)}) & { call_id?: string; id?: string; status?: string }`
     if (name === 'ToolCall') return `(${inputType(definition)}) & { id?: string }`
     return inputType(definition)
   }

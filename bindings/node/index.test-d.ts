@@ -74,6 +74,14 @@ estimator.estimateChatCompletions({ model: 'gpt-4o', messages, functions: [{ nam
 requests.estimateResponses({ model: 'gpt-4o', input: 'Hi', instructions: 'Be brief' })
 estimator.estimateResponses({ model: 'gpt-4o', input: messages, instructions: 'Be brief' })
 estimator.estimateResponses({ model: 'gpt-4o', input: [{ type: null, role: 'user' }], parallel_tool_calls: false })
+requests.estimateResponses({
+  model: 'gpt-4o',
+  input: [{ type: 'function_call', id: 'fc_1', call_id: 'call_1', status: 'completed', name: 'look', arguments: '{}' }],
+})
+estimator.estimateResponses({
+  model: 'gpt-4o',
+  input: [{ type: 'function_call_output', id: 'out_1', call_id: 'call_1', status: 'completed', output: 'ok' }],
+})
 // @ts-expect-error An Anthropic message requires content.
 requests.estimateMessages({ model: 'claude-next', messages: [{ role: 'user' }] })
 // @ts-expect-error Chat messages require a role even when they have content.

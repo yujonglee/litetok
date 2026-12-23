@@ -54,7 +54,7 @@ export declare class Estimator {
   /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
   estimateResponses(body: {
     model: string
-    input?: string | ReadonlyArray<(({ type?: "message" | null } & { role: string; content?: string | ReadonlyArray<object> | null }) | { type: "function_call"; name: string; arguments: string } | { type: "function_call_output"; output: string | ReadonlyArray<object> } | { type: "custom_tool_call"; name: string; input: string } | { type: "custom_tool_call_output"; output: string | ReadonlyArray<object> }) & { call_id?: string }> | null
+    input?: string | ReadonlyArray<(({ type?: "message" | null } & { role: string; content?: string | ReadonlyArray<object> | null }) | { type: "function_call"; name: string; arguments: string } | { type: "function_call_output"; output: string | ReadonlyArray<object> } | { type: "custom_tool_call"; name: string; input: string } | { type: "custom_tool_call_output"; output: string | ReadonlyArray<object> }) & { call_id?: string; id?: string; status?: string }> | null
     instructions?: string | null
     tools?: ReadonlyArray<unknown> | null
     tool_choice?: string | object | null
@@ -196,7 +196,7 @@ export declare function estimateMessages(body: {
 /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
 export declare function estimateResponses(body: {
   model: string
-  input?: string | ReadonlyArray<(({ type?: "message" | null } & { role: string; content?: string | ReadonlyArray<object> | null }) | { type: "function_call"; name: string; arguments: string } | { type: "function_call_output"; output: string | ReadonlyArray<object> } | { type: "custom_tool_call"; name: string; input: string } | { type: "custom_tool_call_output"; output: string | ReadonlyArray<object> }) & { call_id?: string }> | null
+  input?: string | ReadonlyArray<(({ type?: "message" | null } & { role: string; content?: string | ReadonlyArray<object> | null }) | { type: "function_call"; name: string; arguments: string } | { type: "function_call_output"; output: string | ReadonlyArray<object> } | { type: "custom_tool_call"; name: string; input: string } | { type: "custom_tool_call_output"; output: string | ReadonlyArray<object> }) & { call_id?: string; id?: string; status?: string }> | null
   instructions?: string | null
   tools?: ReadonlyArray<unknown> | null
   tool_choice?: string | object | null
