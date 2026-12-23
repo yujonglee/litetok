@@ -12,6 +12,8 @@ reference = "https://github.com/openai/tiktoken/blob/main/tiktoken/model.py"
 models = ["gpt-4.1", "gpt-4o", "gpt-5", "o1", "o3", "o4-mini"]
 prefixes = [
     "chatgpt-4o-",
+    # tiktoken lists GPT-4.1 but omits its fine-tunes, which inherit the base encoding.
+    "ft:gpt-4.1",
     "ft:gpt-4o",
     "gpt-4.1-",
     "gpt-4.5-",

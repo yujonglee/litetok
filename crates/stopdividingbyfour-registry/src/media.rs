@@ -688,6 +688,11 @@ mod tests {
             ("gpt-4o", "openai-tile-85-170"),
             ("gpt-4o-mini", "openai-tile-2833-5667"),
             ("ft:gpt-4o-mini:acme", "openai-tile-2833-5667"),
+            ("ft:gpt-4.1:acme", "openai-tile-85-170"),
+            ("ft:gpt-4.1-mini-2025-04-14:acme", "openai-patch-6144-x162"),
+            ("ft:gpt-4.1-nano:acme", "openai-patch-1536-x246"),
+            ("gpt-4o-mini:batch", "openai-tile-2833-5667"),
+            ("gpt-4.1-mini:batch", "openai-patch-6144-x162"),
             ("o3", "openai-tile-75-150"),
             ("gpt-5", "openai-tile-70-140"),
             ("gpt-5.1", "openai-tile-70-140"),
@@ -703,9 +708,26 @@ mod tests {
             ("claude-opus-4-20250514", "anthropic-patch-1568"),
             ("claude-opus-4-6", "anthropic-patch-1568"),
             ("claude-opus-4-7", "anthropic-patch-4784"),
+            ("claude-haiku-4.5", "anthropic-patch-1568"),
+            ("claude-opus-4.1", "anthropic-patch-1568"),
+            ("claude-opus-4.5", "anthropic-patch-1568"),
+            ("claude-opus-4.6:batch", "anthropic-patch-1568"),
+            ("claude-opus-4.7", "anthropic-patch-4784"),
+            ("claude-opus-4.8", "anthropic-patch-4784"),
+            ("claude-sonnet-4.5", "anthropic-patch-1568"),
+            ("claude-sonnet-4.6", "anthropic-patch-1568"),
             ("claude-sonnet-5-5", "anthropic-patch-4784"),
+            ("gemini-2.0-flash-exp", "gemini-crop-258"),
             ("gemini-2.5-flash", "gemini-tile-258"),
             ("gemini-3.1-pro-preview", "gemini-fixed-1120"),
+            ("gemini-3-pro-image-20260528", "gemini-pro-image-560"),
+            ("gemini-3.8-live-preview", "gemini-live-258"),
+            ("gemini-3.1-flash-image-20260528", "gemini-flash-image-1120"),
+            (
+                "gemini-3.1-flash-lite-image:batch",
+                "gemini-flash-image-1120",
+            ),
+            ("pixtral-large-latest", "mistral-patch-1024"),
         ] {
             let resolved = images.resolve(ModelId::new(model).unwrap());
             assert_eq!(resolved.map(|id| id.as_str()), Some(spec), "{model}");
@@ -731,6 +753,92 @@ mod tests {
             Some("gemini-audio-25tps")
         );
     }
+
+    #[test]
+    fn image_suffixes_do_not_fall_back_to_a_different_formula() {
+        let images = ImageCatalog::read(ImageCatalog::bundled_dir()).unwrap();
+        for (model, spec) in images.models() {
+            // These original Claude 4 spellings can fall through to the newer generation.
+            if model.contains('/')
+                || matches!(
+                    model,
+                    "claude-opus-4"
+                        | "claude-opus-4@20250514"
+                        | "claude-sonnet-4@20250514"
+                        | "claude-4-opus-20250514"
+                        | "claude-4-sonnet-20250514"
+                )
+            {
+                continue;
+            }
+            let variant = format!("{model}-x");
+            if let Some(actual) = images.resolve(ModelId::new(&variant).unwrap()) {
+                assert_eq!(actual, spec, "{variant}");
+            }
+        }
+    }
+
+    #[test]
+    fn bare_image_ids_agree_with_vendor_ids_when_supported() {
+        let images = ImageCatalog::read(ImageCatalog::bundled_dir()).unwrap();
+        for (model, spec) in images.models() {
+            let Some((_, bare)) = model.split_once('/') else {
+                continue;
+            };
+            // The checkpoint uses a grid, while the bare ID uses Cohere Chat tiles.
+            if model == "cohere/command-a-plus-05-2026" {
+                continue;
+            }
+            if let Some(actual) = images.resolve(ModelId::new(bare).unwrap()) {
+                assert_eq!(actual, spec, "{model}");
+            }
+        }
+    }
+
+    #[test]
+    fn qualified_gemini_models_agree_with_bare_media_rules() {
+        let images = ImageCatalog::read(ImageCatalog::bundled_dir()).unwrap();
+        let audio = AudioCatalog::read(AudioCatalog::bundled_dir()).unwrap();
+        let video = VideoCatalog::read(VideoCatalog::bundled_dir()).unwrap();
+        let namespaces = ["google/", "models/", "publishers/google/models/"];
+        let check = |model: &str, bare: &str| {
+            let qualified = ModelId::new(model).unwrap();
+            let base = ModelId::new(bare).unwrap();
+            assert_eq!(images.resolve(qualified), images.resolve(base), "{model}");
+            assert_eq!(audio.resolve(qualified), audio.resolve(base), "{model}");
+            // Embedding video limits depend on the Developer API vs. Vertex AI.
+            if bare == "gemini-embedding-2" {
+                assert_eq!(video.resolve(qualified), None, "{model}");
+            } else {
+                assert_eq!(video.resolve(qualified), video.resolve(base), "{model}");
+            }
+        };
+        // Include Gemini 2.5, whose image rules use only prefixes.
+        for (model, _) in video.models() {
+            if model.starts_with("gemini-") && model != "gemini-embedding-2" {
+                for ns in namespaces {
+                    check(&format!("{ns}{model}"), model);
+                }
+            }
+        }
+        for (model, _) in images.models() {
+            let Some(bare) = namespaces.iter().find_map(|ns| model.strip_prefix(ns)) else {
+                continue;
+            };
+            if !bare.starts_with("gemini-") {
+                continue;
+            }
+            // Batch uses the same media rules. These dated image IDs exist only on Google.
+            let bare = match bare.strip_suffix(":batch").unwrap_or(bare) {
+                "gemini-helium-20261218" => "gemini-helium",
+                "gemini-nano-banana-2.1-20261006" => "gemini-nano-banana-2.1",
+                "gemini-nano-banana-3-20261208" => "gemini-nano-banana-3",
+                id => id,
+            };
+            check(model, bare);
+        }
+    }
+
     #[rstest]
     #[case("type = \"gemini_tile\"\nsmall_threshold = 384\nsmall_tokens = 258\ntile_size = 0\ntile_tokens = 258")]
     #[case("type = \"anthropic_patch\"\npatch_size = 28\nmax_edge = 1568\nmax_patches = 0")]

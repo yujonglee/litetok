@@ -1175,6 +1175,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn fine_tunes_resolve_to_the_base_model_encoder() {
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        for (model, tokenizer) in [
+            ("ft:gpt-4:acme", "cl100k_base"),
+            ("ft:gpt-4o:acme", "o200k_base"),
+            ("ft:gpt-4.1:acme", "o200k_base"),
+            ("ft:gpt-4.1-mini-2025-04-14:acme", "o200k_base"),
+            ("ft:gpt-4.1-nano:acme", "o200k_base"),
+        ] {
+            let id = ModelId::new(model).unwrap();
+            assert_eq!(catalog.resolve(id).unwrap().as_str(), tokenizer, "{model}");
+            assert!(catalog.allows_exact(id), "{model}");
+        }
+    }
+
+    #[test]
     fn reuse_requires_evidence_for_the_receiving_files() {
         let mut catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
         let policy = catalog.get("llama3.3").unwrap().estimator.clone();
@@ -1497,6 +1513,7 @@ reference = 'https://example.com'
 
     #[rstest]
     #[case::tokenizer_and_estimator("gpt-5", true, true, None)]
+    #[case::pixtral_alias("pixtral-large-latest", true, true, None)]
     #[case::hosted_raw_counts("grok-4.20-non-reasoning", false, true, None)]
     #[case::hosted_raw_alias("grok-build-latest", false, true, None)]
     #[case::checkpoint_and_estimator("Qwen/Qwen3-8B", true, true, None)]

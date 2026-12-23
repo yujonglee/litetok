@@ -46,6 +46,7 @@ models = [
     "publishers/google/models/gemini-2.0-flash-lite",
     "publishers/google/models/gemini-2.0-flash-lite-001",
 ]
+prefixes = ["gemini-2.0-"]
 
 [formula]
 type = "gemini_crop"

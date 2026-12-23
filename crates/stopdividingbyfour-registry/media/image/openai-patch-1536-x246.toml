@@ -5,7 +5,7 @@ models = [
     "openai/gpt-4.1-nano",
     "openai/gpt-4.1-nano-2025-04-14",
 ]
-prefixes = ["gpt-4.1-nano-"]
+prefixes = ["ft:gpt-4.1-nano", "gpt-4.1-nano-"]
 
 [formula]
 type = "patch"

@@ -1,6 +1,15 @@
 reference = "https://ai.google.dev/gemini-api/docs/audio#technical-details"
 note = "Gemini 2.x audio input: 32 tokens/second."
-prefixes = ["gemini-2.0-", "gemini-2.5-"]
+prefixes = [
+    "gemini-2.0-",
+    "gemini-2.5-",
+    "google/gemini-2.0-",
+    "google/gemini-2.5-",
+    "models/gemini-2.0-",
+    "models/gemini-2.5-",
+    "publishers/google/models/gemini-2.0-",
+    "publishers/google/models/gemini-2.5-",
+]
 
 [formula]
 type = "linear_rate"

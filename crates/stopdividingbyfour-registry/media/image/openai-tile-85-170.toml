@@ -21,7 +21,7 @@ models = [
     "openai/gpt-4o-2024-11-20",
     "openai/gpt-4o:batch",
 ]
-prefixes = ["chatgpt-4o-", "ft:gpt-4o", "gpt-4o-", "gpt-4.1-", "gpt-4.5-"]
+prefixes = ["chatgpt-4o-", "ft:gpt-4.1", "ft:gpt-4o", "gpt-4o-", "gpt-4.1-", "gpt-4.5-"]
 
 [formula]
 type = "open_ai_tile"
