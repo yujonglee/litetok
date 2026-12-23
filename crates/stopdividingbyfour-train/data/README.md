@@ -22,6 +22,8 @@ A group is one file in `corpus/` with one `domain`, such as a language or a kind
    ```
 3. Score the installed weights on the test split, then retrain. Both commands print the error of each group, worst first.
 
+   The pair table is frozen under `linear-v1`. Keep it when the corpus changes. A new table requires a new contract ID, SDK support and retraining.
+
    ```sh
    mise exec -- pnpm nx run stopdividingbyfour-train:evaluate --all
    mise exec -- pnpm nx run stopdividingbyfour-train:train --all

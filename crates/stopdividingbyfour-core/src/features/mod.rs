@@ -29,20 +29,62 @@ pub fn features(s: &[u8]) -> [f32; FEATURE_COUNT] {
 mod tests {
     use rstest::rstest;
 
-    use super::state::FeatureState;
+    use super::{class, features, FeatureState, FEATURE_COUNT, FEATURE_NAMES};
 
     #[rstest]
-    fn feature_names_are_distinct() {
-        let mut names = super::FEATURE_NAMES.to_vec();
-        assert!(names.iter().all(|n| !n.is_empty()));
-        names.sort_unstable();
-        names.dedup();
-        assert_eq!(names.len(), super::FEATURE_COUNT);
+    fn linear_v1_feature_order() {
+        let names = "bias lower newlines case_changes space_runs punct_runs digit_groups \
+                     pair_surprise latin_other han hiragana katakana hangul cyrillic arabic \
+                     emoji greek hebrew devanagari bengali tamil thai other_bytes";
+        assert_eq!(
+            FEATURE_NAMES.as_slice(),
+            names.split_whitespace().collect::<Vec<_>>(),
+            "Snapshots store weights by position. Changing feature order or meaning requires \
+             a new contract ID instead of linear-v1."
+        );
+    }
+
+    #[rstest]
+    fn scan_diagram_example() {
+        // ScanDiagram.tsx repeats these rounded values and pattern indices. Update them together.
+        let values = features("Hello, 世界 2026!".as_bytes());
+        let nonzero: Vec<_> = FEATURE_NAMES
+            .into_iter()
+            .zip(values.map(|value| value.round() as i32))
+            .filter(|&(_, value)| value != 0)
+            .collect();
+        assert_eq!(
+            nonzero,
+            [
+                ("bias", 1),
+                ("lower", 4),
+                ("space_runs", 2),
+                ("punct_runs", 2),
+                ("digit_groups", 2),
+                ("pair_surprise", 21),
+                ("han", 2),
+            ]
+        );
+        let patterns = [
+            class::CASE_CHANGES,
+            class::SPACE_RUNS,
+            class::PUNCT_RUNS,
+            class::DIGIT_GROUPS as usize,
+            class::PAIR_SURPRISE,
+        ];
+        assert_eq!(patterns, [3, 4, 5, 6, 7]);
+    }
+
+    #[rstest]
+    fn linear_v1_scores_georgian_leads_as_accented_latin() {
+        // Both Georgian letters start with 0xE1, after a space and a continuation respectively.
+        let values = features(" აბ".as_bytes());
+        assert_eq!(values[class::PAIR_SURPRISE], (195.0 + 118.0) / 16.0);
     }
 
     #[rstest]
     fn other_latin_languages_surprise_more_than_english() {
-        let surprise = |text: &str| super::features(text.as_bytes())[super::class::PAIR_SURPRISE];
+        let surprise = |text: &str| features(text.as_bytes())[class::PAIR_SURPRISE];
         let english = surprise("the weather has been changing");
         let polish = surprise("szczegóły są już wystarczające");
         assert!(polish > 1.3 * english);
@@ -59,9 +101,13 @@ mod tests {
         let mut check = |bytes: &[u8]| {
             append(&mut state, bytes);
             reference.append_scalar(bytes, bytes.len());
-            // Letter pairs are counted outside both scans.
-            let counts = |s: &FeatureState| s.counts[..super::class::PAIR_SURPRISE].to_vec();
-            assert_eq!(counts(&state), counts(&reference), "input {bytes:?}");
+            // Only the scalar scan counts helper classes (UPPER, SPACES, PUNCT) past
+            // FEATURE_COUNT. Pair scores live outside counts in PairScore.
+            assert_eq!(
+                state.counts[..FEATURE_COUNT],
+                reference.counts[..FEATURE_COUNT],
+                "input {bytes:?}"
+            );
             assert_eq!(state.prev, reference.prev);
             assert_eq!(state.digits, reference.digits);
         };
@@ -81,7 +127,7 @@ mod tests {
         // other scripts crossing blocks, partial blocks and appends.
         let pieces = [
             "7", "a", "B", " ", "\n", ".", "(", "é", "한", "я", "🐾", "aa", "12", "λ", "ש", "ह",
-            "ไ", "ế",
+            "ไ", "ế", "世", "あ", "カ", "ع", "ব", "த", "ა",
         ];
         for _ in 0..4000 {
             let mut input = String::new();
