@@ -2,7 +2,7 @@
 //! reweighted least squares. Every round is an exact weighted ridge solve, so the result is
 //! deterministic. Sums run in row order.
 
-use ndarray::{s, Array1, Array2, Zip};
+use ndarray::{s, Array1, Array2, Axis};
 use stopdividingbyfour_core::{LinearV1Weights, FEATURE_COUNT};
 
 /// Gauss-Jordan elimination with partial pivoting. The last column holds the right-hand side.
@@ -48,18 +48,21 @@ pub(super) fn solve(mut system: Array2<f64>) -> Array1<f64> {
 
 /// Ridge on columns scaled to unit weighted RMS. Columns in `free` (the bias) are unpenalized.
 fn weighted_ridge(
-    xs: &Array2<f64>,
+    rows: &[Vec<(usize, f64)>],
     ys: &Array1<f64>,
     weights: &Array1<f64>,
     free: &Array1<bool>,
 ) -> Array1<f64> {
-    let d = xs.ncols();
+    let d = free.len();
     // Accumulate the Gram matrix and right-hand side together, in corpus order.
     let mut system = Array2::<f64>::zeros((d, d + 1));
-    for ((x, &y), &w) in xs.rows().into_iter().zip(ys).zip(weights) {
-        for (mut row, &xi) in system.rows_mut().into_iter().zip(x) {
+    for ((x, &y), &w) in rows.iter().zip(ys).zip(weights) {
+        for &(i, xi) in x {
+            let mut row = system.row_mut(i);
             let xw = xi * w;
-            row.slice_mut(s![..d]).scaled_add(xw, &x);
+            for &(j, xj) in x {
+                row[j] += xw * xj;
+            }
             row[d] += xw * y;
         }
     }
@@ -101,24 +104,49 @@ pub fn fit(xs: &Array2<f64>, ys: &Array1<f64>) -> Array1<f64> {
 pub fn fit_weighted(xs: &Array2<f64>, ys: &Array1<f64>, importance: &Array1<f64>) -> Array1<f64> {
     assert_eq!(xs.nrows(), ys.len());
     assert_eq!(xs.nrows(), importance.len());
+    // A column with no support has an independent ridge equation with solution zero.
+    // Keep column zero in place so pruning cannot turn another constant into a free bias.
+    let active: Vec<_> = (0..xs.ncols())
+        .filter(|&i| i == 0 || xs.column(i).iter().any(|&v| v != 0.0))
+        .collect();
+    if active.len() == xs.ncols() {
+        return irls(xs, ys, importance);
+    }
+    let fitted = irls(&xs.select(Axis(1), &active), ys, importance);
+    let mut coeffs = Array1::zeros(xs.ncols());
+    for (i, value) in active.into_iter().zip(fitted) {
+        coeffs[i] = value;
+    }
+    coeffs
+}
+
+fn irls(xs: &Array2<f64>, ys: &Array1<f64>, importance: &Array1<f64>) -> Array1<f64> {
+    // Cache the nonzero terms once for all 61 solves, preserving feature order.
+    let rows: Vec<Vec<_>> = xs
+        .rows()
+        .into_iter()
+        .map(|row| {
+            row.iter()
+                .copied()
+                .enumerate()
+                .filter(|&(_, v)| v != 0.0)
+                .collect()
+        })
+        .collect();
     // Only the leading intercept is free. A small dataset may have other constant columns.
     let free = Array1::from_shape_fn(xs.ncols(), |i| {
         i == 0 && xs.column(0).iter().all(|&v| v == 1.0)
     });
     let scale = ys.mapv(|y| y.max(1.0));
     let mut weights = importance / &scale.mapv(|s| s * s);
-    let mut coeffs = weighted_ridge(xs, ys, &weights, &free);
+    let mut coeffs = weighted_ridge(&rows, ys, &weights, &free);
     for _ in 0..STEPS {
-        Zip::from(&mut weights)
-            .and(xs.rows())
-            .and(ys)
-            .and(&scale)
-            .and(importance)
-            .for_each(|w, x, &y, &s, &n| {
-                let prediction: f64 = x.iter().zip(&coeffs).map(|(a, b)| a * b).sum();
-                *w = n / (s * (y - prediction).abs().max(0.05 * s));
-            });
-        coeffs = weighted_ridge(xs, ys, &weights, &free);
+        for (i, x) in rows.iter().enumerate() {
+            let prediction: f64 = x.iter().map(|&(j, value)| value * coeffs[j]).sum();
+            let residual = (ys[i] - prediction).abs().max(0.05 * scale[i]);
+            weights[i] = importance[i] / (scale[i] * residual);
+        }
+        coeffs = weighted_ridge(&rows, ys, &weights, &free);
     }
     coeffs
 }
@@ -177,6 +205,22 @@ mod tests {
                 "expected <2% error, got {rel_err} ({pred} vs {y})"
             );
         }
+    }
+
+    #[rstest]
+    fn pruning_unsupported_columns_preserves_later_weights() {
+        let xs = array![
+            [1.0, 0.0, 10.0, 0.0, 2.0],
+            [1.0, 0.0, 20.0, 0.0, 3.0],
+            [1.0, 0.0, 40.0, 0.0, 1.0],
+            [1.0, 0.0, 80.0, 0.0, 8.0],
+        ];
+        let ys = array![12.0, 22.0, 42.0, 82.0];
+        let importance = array![1.0, 3.0, 10.0, 1.0];
+        assert_eq!(
+            fit_weighted(&xs, &ys, &importance),
+            irls(&xs, &ys, &importance)
+        );
     }
 
     #[rstest]

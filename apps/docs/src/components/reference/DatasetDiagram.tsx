@@ -4,11 +4,11 @@ import corpus from '../../lib/corpus-samples.ts?summary';
 const number = (value: number) => value.toLocaleString('en-US');
 
 export function DatasetDiagram() {
-  const { groups, documents, splits, samples, kinds, lengths, maxLength } = corpus;
+  const { groups, documents, splits, samples, kinds, bands: lengths, maxLength } = corpus;
   const bands = [
-    { label: '≤ 32', value: number(lengths.short) },
-    { label: '33–127', value: number(lengths.medium) },
-    { label: '≥ 128', value: number(lengths.long) },
+    { label: '≤ 32', value: number(lengths[0]!.samples) },
+    { label: '33–127', value: number(lengths[1]!.samples) },
+    { label: '≥ 128', value: number(lengths.slice(2).reduce((sum, band) => sum + band.samples, 0)) },
   ];
   const summary = [
     `${groups} groups with ${documents} documents`,

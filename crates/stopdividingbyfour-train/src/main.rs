@@ -36,6 +36,10 @@ mod training;
 mod workspace;
 
 #[cfg(test)]
+#[path = "../research/ablation.rs"]
+mod ablation;
+
+#[cfg(test)]
 #[path = "../research/weight_sharing.rs"]
 mod weight_sharing;
 

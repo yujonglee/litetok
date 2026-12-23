@@ -25,9 +25,36 @@ test('training diagrams count whole documents, individual samples and Unicode co
   ]);
   assert.equal(summary.groups, 2);
   assert.equal(summary.documentsPerGroup, undefined);
-  assert.deepEqual(summary.sources, [{ name: 'wikipedia', documents: 3, samples: 4 }]);
-  assert.deepEqual(summary.splits[0], { name: 'train', documents: 1, samples: 2 });
-  assert.deepEqual(summary.lengths, { short: 1, medium: 2, long: 1 });
+  assert.deepEqual(summary.sources.wikipedia, { documents: 3, samples: 4 });
+  assert.deepEqual(summary.splits[0]?.editions, { en: { documents: 1, samples: 2 } });
+  assert.deepEqual(summary.editions.ko, { documents: 2, samples: 2 });
+  assert.deepEqual(
+    summary.bands.map(({ samples }) => samples),
+    [1, 2, 1, 0, 0, 0, 0, 0],
+  );
+  assert.deepEqual(summary.splits[0]?.bands[0]?.kinds, { title: 1 });
+});
+
+test('the length distribution separates full prompts from excerpts at the ceiling', () => {
+  const summary = summarizeCorpus([
+    { source: 'a', domain: 'python', split: 'train', samples: [['excerpt', 'a'.repeat(950)]] },
+    {
+      source: 'b',
+      domain: 'summary',
+      split: 'test',
+      samples: [
+        ['prompt', '🌍'.repeat(951)],
+        ['prompt', 'b'.repeat(4097)],
+      ],
+    },
+  ]);
+  assert.deepEqual(
+    summary.bands.map(({ samples }) => samples),
+    [0, 0, 0, 0, 1, 1, 0, 1],
+  );
+  assert.deepEqual(summary.beyondExcerpt, { summary: 2 });
+  assert.deepEqual(summary.splits[0]?.beyondExcerpt, {});
+  assert.deepEqual(summary.editions, {});
 });
 
 test('every corpus file contributes one sample from the test split', async () => {

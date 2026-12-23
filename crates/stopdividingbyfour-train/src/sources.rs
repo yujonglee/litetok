@@ -35,7 +35,7 @@ fn corpus() -> Result<dataset::Corpus> {
 }
 
 impl Reference {
-    fn parse(path: &Path, bytes: &[u8], corpus: &dataset::Corpus) -> Result<Self> {
+    pub(crate) fn parse(path: &Path, bytes: &[u8], corpus: &dataset::Corpus) -> Result<Self> {
         let reference: Reference = serde_json::from_slice(bytes)?;
         if reference.corpus_sha256 != corpus.sha256
             || reference.fixtures_sha256 != sha256_hex(include_bytes!("../data/fixtures.jsonl"))

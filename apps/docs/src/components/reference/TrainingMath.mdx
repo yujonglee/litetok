@@ -24,7 +24,8 @@ $$
 \alpha_i^{(t)} = \frac{a_i}{d_i \cdot \max\!\left(|y_i - \mathbf{x}_i^\top \mathbf{w}^{(t-1)}|,\; 0.05\,d_i\right)}
 $$
 
-Each round solves a $23 \times 23$ linear system. The ridge penalty uses
+Each round solves a linear system with one equation per supported feature.
+The raw fits use 23 and the single-user fit uses 16. The ridge penalty uses
 $\lambda = 0.01$ and leaves the intercept $w_0$ unpenalized.
 
 $$
@@ -34,7 +35,8 @@ $$
 $$
 
 The scale $\sigma_j^{(t)}$ is the weighted root mean square of feature $j$.
-If the feature is zero throughout the training set, the trainer uses a scale of one.
+If a feature is zero throughout training, the trainer drops its equation and restores
+a zero weight in the original position. Within a row, only nonzero terms enter the sums.
 
 $$
 \sigma_j^{(t)} = \sqrt{\frac{\sum_i \alpha_i^{(t)} x_{ij}^2}{\sum_i \alpha_i^{(t)}}}
@@ -42,7 +44,7 @@ $$
 
 ### From weights to a token count
 
-The trainer stores the 23 fitted weights as 32-bit floats, taking $23 \times 4 = 92$ bytes.
+The trainer stores all 23 weight slots as 32-bit floats, taking $23 \times 4 = 92$ bytes.
 At runtime the raw text estimator returns zero for empty input. Otherwise it
 rounds the dot product to the nearest integer, rounding halves up, and clamps the result.
 
