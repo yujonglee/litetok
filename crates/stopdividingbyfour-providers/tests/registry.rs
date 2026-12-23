@@ -667,6 +667,18 @@ fn raw_frames_bind_by_id_even_without_an_endpoint_or_trained_weights() {
             assert_eq!(overhead(&body), 7 + system + tools - 208);
             body["tool_choice"] = json!({"type":"any"});
             assert_eq!(overhead(&body), 7 + system + tools + 92);
+            body["tool_choice"] = json!({"type":"tool","name":"f"});
+            assert_eq!(overhead(&body), 7 + system + tools + 95);
+            body["tool_choice"] = json!({"type":"auto"});
+            let call = json!({"type":"tool_use","name":"f","input":{"a":1}});
+            body["messages"] = json!([
+                {"role":"user","content":"Hello, world 7"},
+                {"role":"assistant","content":[call]},
+                {"role":"user","content":[{"type":"tool_result","content":"ok"}]}
+            ]);
+            assert_eq!(overhead(&body), 13 + system + tools + 39 + 13);
+            body["messages"][1]["content"] = json!([call, call]);
+            assert_eq!(overhead(&body), 13 + system + tools + 25 + 2 * (38 + 13));
         }
     }
 }
@@ -713,4 +725,25 @@ fn downloaded_raw_frames_are_validated_and_generation_local() {
     file["models"][index]["raw_frame"] = json!({"grok":42});
     file["request_rule"] = json!("provider-events-v1");
     assert!(registry(&file).is_err());
+}
+
+#[test]
+fn legacy_snapshots_retain_only_their_original_templates() {
+    use serde_json::{json, Value};
+    let mut file: Value = serde_json::from_str(PUBLISHED).unwrap();
+    file["request_rule"] = json!("provider-events-v1");
+    for model in file["models"].as_array_mut().unwrap() {
+        model.as_object_mut().unwrap().remove("raw_frame");
+    }
+    let legacy = generation(&file);
+    for (model, expected) in [
+        ("grok-4.7", 6),
+        ("gpt-4o", 6),
+        ("gpt-6.3-astra", 6),
+        ("mistral-large-4", 15),
+    ] {
+        let body = json!({"model":model,"input":"Hello"});
+        let estimate = legacy.estimate_responses(&body.to_string()).unwrap();
+        assert_eq!(estimate.tokens.overhead, expected, "{model}");
+    }
 }
