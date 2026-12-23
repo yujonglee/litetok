@@ -12,6 +12,7 @@ import sys
 import tomllib
 from http.client import IncompleteRead
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from provider_api import post_json
 
@@ -74,24 +75,53 @@ def uncalibrated(manifest):
 
 
 def add_overhead(text, provider, overhead):
-    """Adds overhead to the provider's [[count_api]] table and leaves the rest of the file as it is."""
-    lines = text.splitlines()
-    tables = [i for i, line in enumerate(lines) if line.startswith("[")] + [len(lines)]
-    entries = [f"{json.dumps(model)} = {tokens}" for model, tokens in sorted(overhead.items())]
-    for start, end in zip(tables, tables[1:]):
-        if lines[start] != "[[count_api]]" or f'provider = "{provider}"' not in lines[start:end]:
+    """Insert measurements in their models' tables and verify the complete document."""
+    expected = tomllib.loads(text)
+    pending = set(uncalibrated(expected))
+    for model, tokens in overhead.items():
+        if (provider, model) not in pending:
+            raise ValueError(f"no uncalibrated {provider} entry for {model}")
+        if type(tokens) is not int or not 0 <= tokens <= 65535:
+            raise ValueError(f"{model}: overhead must fit the registry's u16 field")
+
+    updates = []
+    for api in expected["count_api"]:
+        values = {}
+        if api["provider"] == provider:
+            values = {model: overhead[model] for model in api["models"] if model in overhead}
+        if values:
+            api.setdefault("single_message_overhead", {}).update(values)
+        updates.append(values)
+
+    result = insert_overheads(text, updates)
+    if tomllib.loads(result) != expected:
+        raise ValueError("generated TOML differs from the expected calibration")
+    return result
+
+
+def insert_overheads(text, updates):
+    """Apply one set of insertions per [[count_api]], retaining comments and formatting."""
+    lines = text.splitlines(keepends=True)
+    newline = "\r\n" if "\r\n" in text else "\n"
+    headers = [(i, line.partition("#")[0].strip()) for i, line in enumerate(lines) if line.lstrip().startswith("[")]
+    headers.append((len(lines), ""))
+    ends = [headers[i + 1] for i, (_, name) in enumerate(headers) if name == "[[count_api]]"]
+    # TOML arrays of tables preserve document order. Edit backwards to keep line offsets stable.
+    for values, (end, following) in zip(reversed(updates), reversed(ends), strict=True):
+        if not values:
             continue
-        if end < len(lines) and lines[end] == "[count_api.gemini_framing]":
-            continue
-        if end < len(lines) and lines[end] == "[count_api.single_message_overhead]":
+        entries = [f"{json.dumps(model, ensure_ascii=False)} = {tokens}" for model, tokens in sorted(values.items())]
+        if following == "[count_api.single_message_overhead]":
             at = end + 1
         else:
             at = end
-            while not lines[at - 1].strip():
+            while not lines[at - 1].partition("#")[0].strip():
                 at -= 1
             entries = ["", "[count_api.single_message_overhead]", *entries]
-        return "\n".join(lines[:at] + entries + lines[at:]) + "\n"
-    raise ValueError(f"no [[count_api]] table for {provider}")
+        if not lines[at - 1].endswith("\n"):
+            lines[at - 1] += newline
+        lines.insert(at, newline.join(entries) + newline)
+    return "".join(lines)
 
 
 def main():
@@ -100,7 +130,7 @@ def main():
     args = parser.parse_args()
     failed = False
     for path in sorted(FAMILIES.glob("*/*.toml")):
-        text = path.read_text(encoding="utf-8")
+        text = path.read_bytes().decode("utf-8")
         measured = {}
         for provider, model in uncalibrated(tomllib.loads(text)):
             if not os.environ.get(f"{provider.upper()}_API_KEY"):
@@ -114,11 +144,19 @@ def main():
                 continue
             print(f"{model}: {overhead}")
             measured.setdefault(provider, {})[model] = overhead
-        if args.write:
-            for provider, overhead in measured.items():
-                text = add_overhead(text, provider, overhead)
-            if measured:
-                path.write_text(text, encoding="utf-8")
+        if args.write and measured:
+            try:
+                for provider, overhead in measured.items():
+                    text = add_overhead(text, provider, overhead)
+            except ValueError as error:
+                failed = True
+                print(f"{path}: {error}", file=sys.stderr)
+                continue
+            with TemporaryDirectory(dir=path.parent) as temp:
+                candidate = Path(temp) / path.name
+                candidate.write_bytes(text.encode("utf-8"))
+                candidate.chmod(path.stat().st_mode)
+                candidate.replace(path)
     return failed
 
 
