@@ -224,7 +224,7 @@ Set these variables to control every download in the process, including those of
 | Variable | Effect |
 |---|---|
 | `STOPDIVIDINGBYFOUR_REGISTRY_URL` | The base URL when the code gives none |
-| `STOPDIVIDINGBYFOUR_OFFLINE` | `1` stops every download, even with your own HTTP client |
+| `STOPDIVIDINGBYFOUR_OFFLINE` | Any nonempty value other than `0` stops every download, even with your own HTTP client |
 
 New counting algorithms require SDK support.
 
