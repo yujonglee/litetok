@@ -115,9 +115,12 @@ async fn send(
     })
     .await
     .map_err(|_| ApiError::Internal)?
-    .map_err(|err| {
-        eprintln!("Request to {path} failed: {err}");
-        ApiError::ProviderUnavailable
+    .map_err(|err| match err {
+        ureq::Error::BodyExceedsLimit(limit) => ApiError::ProviderResponseTooLarge(limit),
+        _ => {
+            eprintln!("Request to {path} failed: {err}");
+            ApiError::ProviderUnavailable
+        }
     })
 }
 

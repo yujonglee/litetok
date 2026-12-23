@@ -40,18 +40,30 @@ test('Grok passthrough sends the alias and counts tokens even across a split UTF
   assert.deepEqual(await countExact(server, grok), { status: 'counted', tokens: 2 });
 });
 
-test('Grok replies must account for the entire input and missing keys are unsupported', async (t) => {
-  t.mock.method(console, 'error', () => {});
+function countGrok(response: Response) {
   const grok = { model: 'grok-4.7', text: 'hi', passthrough: 'grok' as const };
-  const count = (response: Response) => countExact({ fetch: async () => response }, grok);
-  assert.deepEqual(await count(new Response(null, { status: 404 })), { status: 'unsupported' });
+  return countExact({ fetch: async () => response }, grok);
+}
+
+test('Grok distinguishes a missing route from a provider rejection', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  assert.deepEqual(await countGrok(new Response(null, { status: 404 })), { status: 'unsupported' });
+  assert.deepEqual(await countGrok(new Response(null, { status: 422 })), { status: 'failed' });
+  for (const status of [400, 404, 422, 429]) {
+    const headers = { 'X-Token-Count-Engine': 'passthrough' };
+    const response = Response.json({ error: 'text rejected' }, { status, headers });
+    assert.deepEqual(await countGrok(response), { status: 'failed' });
+    assert.equal(response.bodyUsed, true);
+  }
+});
+
+test('Grok replies must account for the entire input', async () => {
   for (const response of [
-    new Response(null, { status: 429 }),
     Response.json({ token_ids: [42] }),
     Response.json({ token_ids: [{ token_id: 1, token_bytes: [104] }] }),
     Response.json({ token_ids: [{ token_id: 1, token_bytes: [104, 104] }] }),
   ]) {
-    assert.deepEqual(await count(response), { status: 'failed' });
+    assert.deepEqual(await countGrok(response), { status: 'failed' });
   }
 });
 

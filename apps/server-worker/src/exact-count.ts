@@ -26,9 +26,6 @@ function grokCount(body: unknown, text: string): ExactCountResult {
   return { status: 'counted', tokens: result.data.token_ids.length };
 }
 
-// The server answers these when it does not know the model or has no exact tokenizer for it.
-const UNSUPPORTED = new Set([404, 422]);
-
 /** Translates the server's HTTP answers into the contract. `fetch` resolves to `undefined` when the server stops. */
 export async function countExact(
   server: { fetch(request: Request): Promise<Response | undefined> },
@@ -52,7 +49,14 @@ export async function countExact(
       return { status: 'counted', tokens: countResponse.parse(data).count };
     }
     await response?.body?.cancel();
-    if (response && UNSUPPORTED.has(response.status)) return { status: 'unsupported' };
+    // A missing route returns 404. Only /count uses 422 for an unavailable tokenizer.
+    if (
+      response &&
+      response.headers.get('x-token-count-engine') !== 'passthrough' &&
+      (response.status === 404 || (!grok && response.status === 422))
+    ) {
+      return { status: 'unsupported' };
+    }
     console.error({ message: 'count failed', status: response?.status });
   } catch (error) {
     console.error({ message: 'count failed', error: String(error) });
