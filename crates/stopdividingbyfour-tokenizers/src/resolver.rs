@@ -1,7 +1,7 @@
 //! Model lookup shared by the trainer and the counting server.
 use crate::{hf, hub::HuggingFace, Error};
 use stopdividingbyfour_registry::{
-    sources::MatchReason, CountApi, EstimatorPolicy, LabelSource, ModelCatalog, ModelId,
+    sources::MatchReason, CountApi, EstimatorPolicy, Framing, LabelSource, ModelCatalog, ModelId,
     ModelRegistry, ModelSpec, Scope, TokenizerFamily,
 };
 
@@ -49,8 +49,8 @@ pub struct Local<'a>(pub &'a ModelCatalog);
 
 impl Local<'_> {
     /// A raw alias has only the selected tokenizer's own capabilities. Request
-    /// overrides keep the chosen base's estimator but never inherit its API.
-    pub fn bind(&self, spec: ModelSpec) -> Option<ResolvedModel> {
+    /// aliases inherit the base's estimator and default framing, but never its API.
+    pub fn bind(&self, mut spec: ModelSpec) -> Option<ResolvedModel> {
         let (entry, sources) = if let Some(name) = spec.tokenizer() {
             let entry = self.0.get(name)?;
             if entry
@@ -70,6 +70,9 @@ impl Local<'_> {
             let base = self.0.resolve_text(ModelId::new(spec.base()?)?)?;
             if base.tokenizer.estimator.as_ref()?.scope != Scope::SingleUserRequest {
                 return None;
+            }
+            if spec.framing().is_none() {
+                spec = spec.with_framing(base.framing.unwrap_or(Framing::NONE))?;
             }
             (base.tokenizer, Vec::new())
         };
