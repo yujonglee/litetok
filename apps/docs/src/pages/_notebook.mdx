@@ -13,8 +13,6 @@ import ContentCell from '../components/notebook/ContentCell.astro';
 import DocsExcerpt from '../components/notebook/DocsExcerpt.astro';
 import { EstimateDiagram } from '../components/notebook/EstimateDiagram';
 import { FramingComparison } from '../components/notebook/FramingComparison';
-import { ImageTokens } from '../components/notebook/ImageTokens';
-import { AudioTokens, VideoTokens } from '../components/notebook/MediaTokens';
 import ProseCell from '../components/notebook/ProseCell.astro';
 import { Quickstart } from '../components/notebook/Quickstart';
 import { ScanDiagram } from '../components/notebook/ScanDiagram';
@@ -279,45 +277,21 @@ table({
 
 ## Beyond text
 
-For text, stopdividingbyfour estimates tokens from 23 features. For images, audio, and video, it applies the model's rules locally using media metadata. These estimates can differ from billed usage.
+For media, the SDK applies the model’s rules to dimensions and duration. Try the [modality calculators](/docs/modality) to compare models on the same input.
 
-### Images by size and detail
-
-[OpenAI](https://developers.openai.com/api/docs/guides/images-vision#calculating-costs) and [Claude](https://platform.claude.com/docs/en/build-with-claude/vision#evaluate-image-size) divide images into tiles or patches. Try changing the width below to see where the count jumps. [Gemini 3](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts) uses a fixed token budget at each detail level.
-
-The SDK reads image dimensions as stored in the file, without applying EXIF orientation. The preview below uses the pixel dimensions after your browser applies that orientation.
-
-</ProseCell>
-
-<ContentCell id="image-tokens" body={{ variant: 'editable' }}>
-  <ImageTokens client:visible={{ rootMargin: '200px' }} />
-</ContentCell>
-
-<ProseCell id="audio-tokens">
-
-### Audio by duration
-
-[Gemini 2.5](https://ai.google.dev/gemini-api/docs/audio#technical-details) uses 32 tokens per second, [Gemini 3](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts) uses 25, and [OpenAI Realtime](https://developers.openai.com/api/docs/guides/realtime-costs) uses 10 for user audio. `countAudio` takes the duration in milliseconds.
+<ul>
+  <li id="images-by-size-and-detail">
+    <a id="image-tokens" href="/docs/modality#images">Images</a> can cost more when one extra pixel adds a whole row of patches.
+  </li>
+  <li id="audio-by-duration">
+    <a id="audio-tokens" href="/docs/modality#audio">Audio</a> costs <span id="audio-tokens-table">1,500 tokens per minute</span> on Gemini 3.8 Flash.
+  </li>
+  <li id="video-by-frame-rate-and-resolution">
+    <a id="video-tokens" href="/docs/modality#video">Video</a> on the same model costs <span id="video-tokens-table">6,000 tokens per minute</span> at default resolution and 1 fps, including audio.
+  </li>
+</ul>
 
 </ProseCell>
-
-<ContentCell id="audio-tokens-table" body={{ variant: 'editable' }}>
-  <AudioTokens client:visible={{ rootMargin: '200px' }} />
-</ContentCell>
-
-<ProseCell id="video-tokens">
-
-### Video by frame rate and resolution
-
-[Gemini](https://ai.google.dev/gemini-api/docs/video-understanding) samples one frame per second by default. Each frame costs tokens for the image and its timestamp. The soundtrack adds tokens for the duration of the clip.
-
-For Gemini 3.8 Flash at default resolution, the SDK estimates 70 tokens per frame and 5 per timestamp. A one-minute clip uses 60 × (70 + 5) = **4,500 tokens**, plus **1,500** for audio. Switch to 2 fps to double the frame count and watch the audio cost stay fixed.
-
-</ProseCell>
-
-<ContentCell id="video-tokens-table" body={{ variant: 'editable' }}>
-  <VideoTokens client:visible={{ rootMargin: '200px' }} />
-</ContentCell>
 
 <ProseCell id="performance" data-nav>
 

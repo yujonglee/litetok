@@ -13,6 +13,7 @@ export const docsNav: NavGroup[] = [
     title: 'Documentation',
     links: [
       { label: 'Getting started', href: '/docs' },
+      { label: 'Modality', href: '/docs/modality' },
       { label: 'Model registry', href: '/docs/registry' },
       { label: 'Training', href: '/docs/training' },
       { label: 'Inference', href: '/docs/inference' },
