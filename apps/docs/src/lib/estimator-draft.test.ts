@@ -75,8 +75,9 @@ test('editing a share replaces its ID with a reloadable draft and keeps section 
     location: link,
     history: {
       state: { existing: true },
-      replaceState(state: unknown, _title: string, url: URL) {
-        assert.equal(state, this.state);
+      replaceState(state: { existing: boolean }, _title: string, url: URL) {
+        assert.equal(state.existing, true);
+        this.state = state;
         browser.location = url;
       },
     },
@@ -91,8 +92,9 @@ test('editing a share replaces its ID with a reloadable draft and keeps section 
     Reflect.deleteProperty(globalThis, 'window');
     Reflect.deleteProperty(globalThis, 'document');
   });
-  function navigate(url: URL) {
+  function navigate(url: URL, state = { existing: true }) {
     browser.location = url;
+    browser.history.state = state;
     browser.dispatchEvent(new Event('popstate'));
   }
 
@@ -125,9 +127,20 @@ test('editing a share replaces its ID with a reloadable draft and keeps section 
   assert.equal(browser.location.hash, '#why');
   const clearedLink = browser.location;
   navigate(link);
-  setEstimatorText('あ'.repeat(3000));
+  const longText = 'あ'.repeat(3000);
+  setEstimatorText(longText);
+  setEstimatorModel('gpt-4o');
   assert.equal(browser.location.search, '?ref=test');
   assert.equal(getEstimatorDraft().exceedsUrlLimit, true);
+  const longEntry = { url: browser.location, state: browser.history.state };
+  navigate(link);
+  assert.equal(getEstimatorDraft().text, saved.text);
+  navigate(longEntry.url, longEntry.state);
+  assert.equal(getEstimatorDraft().text, longText);
+  assert.equal(getEstimatorDraft().model, 'gpt-4o');
+  assert.equal(getEstimatorDraft().exceedsUrlLimit, true);
+  setEstimatorText('short');
+  assert.deepEqual(browser.history.state, { existing: true });
   navigate(clearedLink);
   assert.equal(getEstimatorDraft().text, '');
 });

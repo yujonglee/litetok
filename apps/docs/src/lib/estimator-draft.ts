@@ -29,11 +29,11 @@ const INITIAL_DRAFT: EstimatorDraft = {
   shareDialogOpen: false,
 };
 
-const sharedDraft = z.object({
+const draftInput = z.object({
   text: z.string(),
   model: z.string(),
-  exactTokens: z.int().nonnegative().nullable(),
 });
+const sharedDraft = draftInput.extend({ exactTokens: z.int().nonnegative().nullable() });
 
 function readDraft(): EstimatorDraft {
   const params = new URLSearchParams(window.location.search);
@@ -49,7 +49,11 @@ function readDraft(): EstimatorDraft {
 
   const models = params.getAll('model');
   const texts = params.getAll('text');
-  if (!models.length && !texts.length) return INITIAL_DRAFT;
+  if (!models.length && !texts.length) {
+    const local = draftInput.safeParse(window.history.state?.estimatorDraft);
+    if (!local.success || !resolveModel(catalog, local.data.model)) return INITIAL_DRAFT;
+    return { ...INITIAL_DRAFT, ...local.data, touched: true, exceedsUrlLimit: true };
+  }
   const model = models[0] ?? DEFAULT_MODEL;
   if (models.length > 1 || texts.length > 1 || !resolveModel(catalog, model)) return INITIAL_DRAFT;
   return { ...INITIAL_DRAFT, model, text: texts[0] ?? DEFAULT_SAMPLE_TEXT, touched: true };
@@ -71,8 +75,16 @@ function replaceSearch(search: string, retryDelay = 1000) {
   clearTimeout(pendingReplace);
   const url = new URL(window.location.href);
   url.search = search;
+  // Keep oversized drafts on the same history entry as their section, outside the request URL.
+  let state = window.history.state;
+  if (draft.exceedsUrlLimit) {
+    state = { ...state, estimatorDraft: { text: draft.text, model: draft.model } };
+  } else if (state?.estimatorDraft) {
+    state = { ...state };
+    delete state.estimatorDraft;
+  }
   try {
-    window.history.replaceState(window.history.state, '', url);
+    window.history.replaceState(state, '', url);
   } catch (error) {
     // Browsers may rate-limit History writes during sustained typing.
     if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
@@ -84,7 +96,7 @@ function replaceSearch(search: string, retryDelay = 1000) {
 }
 
 function restoreDraft() {
-  if (window.location.search === currentSearch) return;
+  if (window.location.search === currentSearch && !window.history.state?.estimatorDraft) return;
   clearTimeout(pendingReplace);
   currentSearch = window.location.search;
   draft = readDraft();
