@@ -81,6 +81,17 @@ describe('docs Worker routes', () => {
     expect(html).not.toContain('name="robots"');
   });
 
+  it('indexes the notebook and docs at /llms.txt with absolute links to available Markdown', async () => {
+    const response = await get('/llms.txt');
+    expect(response.headers.get('content-type')).toContain('text/plain');
+    const index = await response.text();
+    expect(index).toMatch(/^# stopdividingbyfour\n\n> .+/);
+    expect(index).toContain(`[Notebook](${site}/md)`);
+    for (const { label, href, markdownHref } of docsPages) {
+      expect(index).toContain(`[${label}](${site}${markdownHref ?? href})`);
+    }
+  });
+
   it('serves the full notebook source with snippets in both Markdown and MDX', async () => {
     const notebookMdx = readNotebook();
     expect(notebookMdx).not.toMatch(/^<<</m);
@@ -119,6 +130,8 @@ describe('docs Worker routes', () => {
   });
 
   it.each([
+    ['/inference', '/docs/inference'],
+    ['/inference/', '/docs/inference'],
     ['/api', '/docs'],
     ['/api/', '/docs'],
     ['/api/python', '/docs/python'],
@@ -163,6 +176,19 @@ describe('docs Worker routes', () => {
           'id="splits"',
           'id="training-math"',
           'katex-display',
+        ],
+      },
+    ],
+    [
+      '/docs/inference',
+      {
+        has: [
+          'id="extractor"',
+          'data-node-id="estimate"',
+          'id="simd"',
+          'id="dispatch"',
+          'id="estimate"',
+          'pair_surprise',
         ],
       },
     ],

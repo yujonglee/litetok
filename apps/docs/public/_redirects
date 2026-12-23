@@ -1,4 +1,5 @@
 # Astro generates only slashless rules with trailingSlash: 'never'.
+/inference/       /docs/inference   301
 /api/             /docs             301
 /api/python/      /docs/python      301
 /api/typescript/  /docs/typescript  301

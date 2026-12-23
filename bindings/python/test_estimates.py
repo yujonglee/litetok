@@ -15,6 +15,11 @@ import pytest
 import stopdividingbyfour
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+RAW_TOKENIZERS = {
+    entry["id"]: entry
+    for entry in json.loads((REPO_ROOT / "apps/registry/public/v1/latest.json").read_bytes())["tokenizers"]
+    if "raw_text" in entry["assignment"]
+}
 REQUEST_CASES = json.loads(
     (REPO_ROOT / "crates/stopdividingbyfour-providers/tests/requests.json").read_text(encoding="utf-8")
 )
@@ -181,14 +186,15 @@ def test_error_paths():
         stopdividingbyfour.PrefixEstimate()
 
 
-@pytest.mark.parametrize("name", stopdividingbyfour.tokenizers())
+def test_bundled_tokenizers():
+    assert sorted(stopdividingbyfour.tokenizers()) == sorted(RAW_TOKENIZERS)
+
+
+@pytest.mark.parametrize("name", RAW_TOKENIZERS)
 def test_tokenizer_surface(name):
     tokenizer = stopdividingbyfour.TextTokenizer.from_name(name)
     assert tokenizer.name == name
-    if name in {"grok-4.20", "grok-4.7"}:
-        assert tokenizer.family == "unknown"
-    else:
-        assert tokenizer.family in {"bpe", "wordpiece", "unigram", "wordlevel"}
+    assert tokenizer.family == RAW_TOKENIZERS[name]["family"]
 
 
 def test_provider_bodies():
@@ -421,9 +427,8 @@ def test_golden_parity(name):
         import tomli as tomllib
 
     texts_path = REPO_ROOT / "crates/stopdividingbyfour-runtime/tests/golden.toml"
-    golden_path = REPO_ROOT / "crates/stopdividingbyfour-registry/tokenizers" / name / "generated/golden.toml"
-    if not golden_path.is_file():
-        pytest.skip(f"{name} has no golden estimates")
+    fit = RAW_TOKENIZERS[name]["assignment"]["raw_text"]["fit"]
+    golden_path = REPO_ROOT / "crates/stopdividingbyfour-registry/tokenizers" / fit / "generated/golden.toml"
     texts = tomllib.loads(texts_path.read_text(encoding="utf-8"))["texts"]
     expected = tomllib.loads(golden_path.read_text(encoding="utf-8"))["estimates"]
     tokenizer = stopdividingbyfour.TextTokenizer(name)

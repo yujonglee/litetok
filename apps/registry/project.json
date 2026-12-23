@@ -4,6 +4,14 @@
   "projectType": "application",
   "tags": ["scope:registry", "type:app", "lang:ts", "runtime:node", "release:private"],
   "implicitDependencies": ["stopdividingbyfour-runtime"],
+  "namedInputs": {
+    "snapshotFiles": [
+      "{workspaceRoot}/crates/stopdividingbyfour-runtime/examples/snapshot.rs",
+      "{workspaceRoot}/crates/stopdividingbyfour/Cargo.toml",
+      "{workspaceRoot}/crates/stopdividingbyfour-ffi/Cargo.toml",
+      "{workspaceRoot}/crates/stopdividingbyfour/README.md"
+    ]
+  },
   "targets": {
     "build": {
       "command": "cf build",
@@ -27,16 +35,24 @@
         "^production",
         "rust",
         "jsRuntime",
+        "snapshotFiles",
         "{workspaceRoot}/bindings/node/registry.js",
         "{workspaceRoot}/bindings/node/build-types.js",
         "{workspaceRoot}/crates/stopdividingbyfour-providers/src/registry.rs",
-        "{workspaceRoot}/crates/stopdividingbyfour-registry/src/snapshot.rs",
-        "{workspaceRoot}/crates/stopdividingbyfour-runtime/examples/snapshot.rs"
+        "{workspaceRoot}/crates/stopdividingbyfour-registry/src/snapshot.rs"
       ]
     },
     "snapshot": {
       "command": "node scripts/snapshot.ts",
       "options": { "cwd": "{projectRoot}" },
+      "inputs": ["default", "^production", "rust", "jsRuntime", "snapshotFiles"],
+      "outputs": [
+        "{projectRoot}/public/v1/latest.json",
+        "{workspaceRoot}/crates/stopdividingbyfour-runtime/Cargo.toml",
+        "{workspaceRoot}/crates/stopdividingbyfour/Cargo.toml",
+        "{workspaceRoot}/crates/stopdividingbyfour-ffi/Cargo.toml",
+        "{workspaceRoot}/crates/stopdividingbyfour/README.md"
+      ],
       "cache": false
     },
     "apply-waf": {

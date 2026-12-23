@@ -49,6 +49,7 @@
         "^production",
         "rust",
         "pythonRuntime",
+        "{workspaceRoot}/apps/registry/public/v1/latest.json",
         "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/requests.json",
         "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/custom-models.json",
         "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/registry.json",
