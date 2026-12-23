@@ -165,10 +165,12 @@ The package is ESM-only and has two builds of the same Rust code with the same A
 
 | Import                                          | Build                                           | Runs in                                       |
 | ----------------------------------------------- | ----------------------------------------------- | --------------------------------------------- |
-| `stopdividingbyfour`, `stopdividingbyfour/wasm` | WebAssembly, about 10 KB, inlined               | Node, Bun, Deno, browsers, Cloudflare Workers |
+| `stopdividingbyfour`, `stopdividingbyfour/wasm` | WebAssembly with separate registry support     | Node, Bun, Deno, browsers, Cloudflare Workers |
 | `stopdividingbyfour/node`                       | Native addon, one optional package per platform | Node, Bun                                     |
 
 The WebAssembly build is the default because it needs nothing from the platform. Neither is faster throughout: the native addon is about 1.5 times faster on long text, and the WebAssembly build is faster on short strings, where its lower call overhead shows. The WebAssembly build uses WebAssembly SIMD, which every current runtime has. On Cloudflare Workers the `workerd` export condition imports `stopdividingbyfour.wasm` as a module, since Workers cannot compile WebAssembly from bytes.
+
+Bundlers with tree shaking can omit the registry WebAssembly module when you only import core APIs such as `TextTokenizer` or `estimateMessages`. Importing `Estimator` or `Registry` includes registry support.
 
 The package is estimate-only. Exact encoding is in the Rust crate, behind its `exact` feature.
 

@@ -1,21 +1,7 @@
 // Custom models. `parseModels` mirrors `definition.rs` in `crates/stopdividingbyfour-providers`, which the
 // native addon uses. Both must pass that crate's `tests/custom-models.json`.
 
-import { isRegistry } from './registry.js'
-import { invalid, isObject, toJson } from './requests.js'
-
-/** Checks the `options` of `new Estimator(options)`, and returns the `models` as JSON. */
-export function modelsJson(options = {}) {
-  if (!isObject(options)) throw invalid('invalid custom models: options must be an object')
-  for (const key of Object.keys(options)) {
-    if (key !== 'models' && key !== 'registry')
-      throw invalid(`invalid custom models: options.${key} is not a known field`)
-  }
-  if (options.registry !== undefined && !isRegistry(options.registry)) {
-    throw invalid('registry must be a Registry')
-  }
-  return options.models === undefined ? '[]' : toJson(options.models)
-}
+import { invalid, isObject } from './requests.js'
 
 // In the order the module lays them out: `Framing`, then its `ToolFraming`.
 const FRAMING = ['perMessage', 'perName', 'reply', 'system']

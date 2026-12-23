@@ -63,6 +63,18 @@ for (const [target, api] of Object.entries({ wasm, native })) {
     assert.equal(new api.Estimator().countEstimate('gpt-4o', 'hello world'), 3)
   })
 
+  test(`${target}: custom estimators still count strings and byte slices for built-in text models`, () => {
+    const estimator = new api.Estimator({ models: [{ id: 'mine', base }] })
+    const tokenizer = api.TextTokenizer.fromModel('gpt-4o')
+    for (const text of ['é안녕', 'a\ud800b', '語'.repeat(30000), 'a'.repeat(1500000)]) {
+      const bytes = new TextEncoder().encode(text)
+      const expected = tokenizer.countEstimate(bytes)
+      assert.equal(estimator.countEstimate('gpt-4o', text), expected)
+      const slice = bytes.subarray(1)
+      assert.equal(estimator.countEstimate('gpt-4o', slice), tokenizer.countEstimate(slice))
+    }
+  })
+
   test(`${target}: single user messages use the custom framing`, () => {
     const estimator = new api.Estimator({ models: [{ id: 'claude-next', base, framing: { reply: 106 } }] })
     const message = (model, content) => ({ model, messages: [{ role: 'user', content }] })

@@ -16,7 +16,13 @@
         "{projectRoot}/build-wasm.js",
         "{projectRoot}/package.json"
       ],
-      "outputs": ["{projectRoot}/stopdividingbyfour.wasm", "{projectRoot}/registry.wasm", "{projectRoot}/wasm-bytes.js", "{projectRoot}/catalog-snapshot.json"]
+      "outputs": [
+        "{projectRoot}/stopdividingbyfour.wasm",
+        "{projectRoot}/registry.wasm",
+        "{projectRoot}/wasm-bytes.js",
+        "{projectRoot}/registry-bytes.js",
+        "{projectRoot}/catalog-snapshot.json"
+      ]
     },
     "build:node": {
       "cache": false,

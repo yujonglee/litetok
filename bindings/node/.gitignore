@@ -2,6 +2,7 @@ node_modules/
 *.node
 stopdividingbyfour.wasm
 registry.wasm
+registry-bytes.js
 wasm-bytes.js
 npm/
 artifacts/
