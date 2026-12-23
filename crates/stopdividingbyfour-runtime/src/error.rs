@@ -13,6 +13,10 @@ pub type Result<T, E = Error> = core::result::Result<T, E>;
 /// Why a model, tokenizer, or media operation failed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
+    /// A text estimate failed, including when a request exceeds the byte limit.
+    #[cfg(feature = "estimate")]
+    #[error(transparent)]
+    Estimate(#[from] crate::EstimateError),
     /// Invalid or missing metadata for the selected video rule.
     #[error("{0}")]
     InvalidVideo(&'static str),
@@ -108,6 +112,8 @@ impl Error {
     /// The tokenizer, spec, or model name that was asked for, if applicable.
     pub fn name(&self) -> &str {
         match self {
+            #[cfg(feature = "estimate")]
+            Self::Estimate(_) => "",
             Self::UnknownTokenizer { name }
             | Self::UnknownImageSpec { name }
             | Self::UnknownAudioSpec { name }

@@ -1,6 +1,7 @@
 use stopdividingbyfour_core::{EstimateError, SingleUserEstimator};
 use stopdividingbyfour_registry::{Framing, ModelId};
 
+use crate::model_handle::sum_texts;
 use crate::{model, ContentPart, FramedItems, Item, Model, Request, Result, TokenBreakdown};
 
 /// Measured text framing for a Gemini model in the bundled catalog.
@@ -124,9 +125,8 @@ impl Model {
     /// and adds the model's own [`RequestModel::framing`]. Any other model counts each text with its
     /// tokenizer and applies its [`crate::RequestFrame`], defaulting to [`Request::framing`].
     ///
-    /// # Panics
-    ///
-    /// If the texts are longer than `i32::MAX` bytes.
+    /// Returns [`crate::Error::Estimate`] if the input exceeds `i32::MAX` bytes per
+    /// independent text or in total for texts scored together.
     pub fn estimate_request(&self, request: impl Request) -> Result<RequestEstimate> {
         self.estimate_request_with_frame(request, self.request_frame)
     }
@@ -155,9 +155,7 @@ impl Model {
     ) -> Result<RequestEstimate> {
         if let Some(texts) = request.raw_texts() {
             let spec = self.raw_batch_spec()?;
-            let text = texts.iter().fold(0usize, |total, text| {
-                total.saturating_add(spec.estimate_bytes(text.as_bytes()))
-            });
+            let text = sum_texts(texts, |text| Ok(spec.try_estimate_bytes(text.as_bytes())?))?;
             return Ok(RequestEstimate {
                 tokens: TokenBreakdown {
                     text,
@@ -182,20 +180,7 @@ impl Model {
         frame: crate::RequestFrame,
     ) -> Result<RequestEstimate> {
         let mut joint = model.estimator.joint();
-        let mut shape = Shape::default();
-        request.visit_framed(frame, true, &mut |item| {
-            shape.see(item);
-            let text = match item {
-                Item::Part(ContentPart::Text(text)) | Item::Tool(text) => text,
-                Item::Message {
-                    name: Some(name), ..
-                } => name,
-                _ => return,
-            };
-            joint
-                .try_add(text)
-                .expect("text is longer than the estimator accepts");
-        });
+        let shape = Shape::collect(&request, frame, |text| joint.try_add(text))?;
 
         let eligible = request.calibration_eligible();
         let total = joint.total();
@@ -228,6 +213,31 @@ struct Shape {
 }
 
 impl Shape {
+    fn collect(
+        request: &impl Request,
+        frame: crate::RequestFrame,
+        mut add: impl FnMut(&str) -> Result<(), EstimateError>,
+    ) -> Result<Self> {
+        let mut shape = Self::default();
+        let mut result = Ok(());
+        request.visit_framed(frame, true, &mut |item| {
+            if result.is_err() {
+                return;
+            }
+            shape.see(item);
+            let text = match item {
+                Item::Part(ContentPart::Text(text)) | Item::Tool(text) => text,
+                Item::Message {
+                    name: Some(name), ..
+                } => name,
+                _ => return,
+            };
+            result = add(text);
+        });
+        result?;
+        Ok(shape)
+    }
+
     fn see(&mut self, item: Item<'_>) {
         self.framed.see(item);
         match item {
@@ -242,5 +252,55 @@ impl Shape {
 
     fn is_single_user_text(&self) -> bool {
         self.framed.messages == 1 && self.texts == 1 && !self.other
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{binding, Error, Message, Messages, RequestFrame};
+
+    // Simulate the estimator's byte limit without allocating multi-gigabyte texts.
+    #[test]
+    fn raw_texts_apply_the_limit_independently_and_keep_the_first_error() {
+        let count = |text: &str| {
+            if text.len() > 2 {
+                return Err(EstimateError::TextTooLong.into());
+            }
+            Ok(1)
+        };
+        assert_eq!(sum_texts(["é", "é"], count), Ok(2));
+        assert_eq!(
+            sum_texts(["é", "éx", "x"], count),
+            Err(Error::Estimate(EstimateError::TextTooLong))
+        );
+    }
+
+    #[test]
+    fn joint_limit_includes_names_and_stops_scoring_after_overflow() {
+        let request = Messages {
+            messages: &[Message {
+                role: "user",
+                name: Some("é"),
+                content: "x",
+            }; 2],
+            framing: Framing::OPENAI,
+        };
+        let mut bytes = 0;
+        let result = Shape::collect(&request, RequestFrame::default(), |text| {
+            bytes += text.len();
+            if bytes > 2 {
+                return Err(EstimateError::TextTooLong);
+            }
+            Ok(())
+        });
+        assert_eq!(bytes, 3);
+        let error = result.err().unwrap();
+        assert_eq!(error, Error::Estimate(EstimateError::TextTooLong));
+        assert_eq!(error.to_string(), binding::messages::TEXT_TOO_LONG);
+        assert_eq!(
+            binding::Error::from(error).kind(),
+            binding::ErrorKind::TextTooLong
+        );
     }
 }

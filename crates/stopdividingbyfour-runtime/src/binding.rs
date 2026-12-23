@@ -119,6 +119,8 @@ impl Error {
     pub fn kind(&self) -> ErrorKind {
         match self {
             Self::Runtime(error) => match error {
+                #[cfg(feature = "estimate")]
+                crate::Error::Estimate(error) => Self::from(*error).kind(),
                 crate::Error::UnknownTokenizer { .. } => ErrorKind::UnknownTokenizer,
                 crate::Error::UnsupportedTokenizer { .. } => ErrorKind::UnsupportedTokenizer,
                 crate::Error::UnknownImageSpec { .. } => ErrorKind::UnknownImageSpec,

@@ -443,33 +443,18 @@ impl Model {
 
     /// Estimates tokens across all modalities present in `input`.
     ///
-    /// # Panics
-    ///
-    /// If a text is longer than `i32::MAX` bytes.
+    /// Returns [`Error::Estimate`] if any individual text exceeds `i32::MAX` bytes.
     #[cfg(feature = "estimate")]
     pub fn count_estimate(&self, input: impl Countable) -> Result<TokenBreakdown> {
         let mut breakdown = TokenBreakdown {
             overhead: input.overhead(),
+            text: sum_texts(&input, |text| {
+                Ok(self
+                    .require_raw_spec()?
+                    .try_estimate_bytes(text.as_bytes())?)
+            })?,
             ..TokenBreakdown::default()
         };
-        let mut err: Option<Error> = None;
-
-        input.texts(&mut |text| {
-            if err.is_some() {
-                return;
-            }
-            match self.require_raw_spec() {
-                Ok(tok) => {
-                    breakdown.text = breakdown
-                        .text
-                        .saturating_add(tok.estimate_bytes(text.as_bytes()))
-                }
-                Err(error) => err = Some(error),
-            }
-        });
-        if let Some(e) = err {
-            return Err(e);
-        }
 
         self.add_media(&input, &mut breakdown)?;
         Ok(breakdown)
@@ -521,6 +506,20 @@ impl Model {
         tokens.video = sum_parts(|each| input.video(each), |video| self.count_video(video))?;
         Ok(())
     }
+}
+
+#[cfg(feature = "estimate")]
+pub(crate) fn sum_texts(
+    input: impl Countable,
+    mut count: impl FnMut(&str) -> Result<usize>,
+) -> Result<usize> {
+    let mut sum = Ok(0usize);
+    input.texts(&mut |text| {
+        if let Ok(total) = sum {
+            sum = count(text).map(|tokens| total.saturating_add(tokens));
+        }
+    });
+    sum
 }
 
 #[cfg(any(feature = "estimate", feature = "exact"))]
