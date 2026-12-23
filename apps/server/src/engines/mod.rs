@@ -11,7 +11,7 @@ use stopdividingbyfour::{
     AudioCounter, ContentPart, Countable, Flattened, ImageCounter, Item, ModelRegistry, ModelSpec,
     Request,
 };
-use stopdividingbyfour_registry::{CountProvider, LabelSource, ModelId};
+use stopdividingbyfour_registry::{CountProvider, ModelId};
 use stopdividingbyfour_tokenizers::resolver::{Local, ResolvedModel};
 use strum::{EnumString, IntoStaticStr};
 use tokio::{sync::OwnedSemaphorePermit, task::spawn_blocking};
@@ -115,11 +115,6 @@ pub struct ProviderBody<B> {
     pub headers: AnthropicHeaders,
 }
 
-enum ExactSource<'a> {
-    Tiktoken(TiktokenCounter),
-    File(FilePin<'a>),
-}
-
 impl App {
     /// Resolve the selection once for every counting mode, including API fallback.
     pub(crate) async fn resolve(
@@ -168,11 +163,48 @@ fn with_bundled_media(id: &str, mut model: Arc<ResolvedModel>) -> Arc<ResolvedMo
     model
 }
 
-fn estimator(resolved: &ResolvedModel, id: Option<&str>) -> Option<EstimateCounter> {
-    EstimateCounter::resolve(
-        resolved.estimator.as_ref()?,
-        id.map(|id| (id, &resolved.spec)),
-    )
+enum Plan<'a> {
+    Ready(Counter),
+    Load(FilePin<'a>),
+}
+
+fn plan<'a>(
+    resolved: &'a ResolvedModel,
+    selector: Selector<'_>,
+    mode: Mode,
+) -> Result<Plan<'a>, ApiError> {
+    if mode == Mode::Estimate {
+        if resolved.verification_pending() {
+            return Err(ApiError::Unavailable);
+        }
+    } else {
+        if let Some(tokenizer) = &resolved.loaded {
+            let file = FileCounter::HuggingFace(tokenizer.clone());
+            return Ok(Plan::Ready(Counter::File(file)));
+        }
+        if let Some(counter) = TiktokenCounter::from_sources(&resolved.sources) {
+            return Ok(Plan::Ready(Counter::Tiktoken(counter)));
+        }
+        if let Some(pin) = FilePin::from_sources(&resolved.sources) {
+            return Ok(Plan::Load(pin));
+        }
+        if mode == Mode::Exact {
+            return Err(ApiError::Unsupported);
+        }
+    }
+
+    let policy = resolved.estimator.as_ref().ok_or(ApiError::Unsupported)?;
+    let model = match selector {
+        Selector::Model(id) => Some((id, &resolved.spec)),
+        Selector::Tokenizer(_) => None,
+    };
+    let counter = EstimateCounter::resolve(policy, model).ok_or(ApiError::Unsupported)?;
+    Ok(Plan::Ready(Counter::Estimate(counter)))
+}
+
+/// A pinned file keeps the request local even if loading it later fails.
+fn has_local_counter(resolved: &ResolvedModel, model: &str) -> bool {
+    plan(resolved, Selector::Model(model), Mode::Auto).is_ok()
 }
 
 pub async fn resolve_counter(
@@ -181,70 +213,18 @@ pub async fn resolve_counter(
     selector: Selector<'_>,
     mode: Mode,
 ) -> Result<(String, Counter), ApiError> {
-    let name = resolved.tokenizer.clone();
-    if mode != Mode::Estimate {
-        if let Some(tokenizer) = &resolved.loaded {
-            return Ok((
-                name,
-                Counter::File(FileCounter::HuggingFace(tokenizer.clone())),
-            ));
-        }
-    } else if resolved.verification_pending() {
-        return Err(ApiError::Unavailable);
-    }
-    let sources = resolved.sources.as_slice();
-    let estimate = || {
-        estimator(
-            resolved,
-            match selector {
-                Selector::Model(id) => Some(id),
-                Selector::Tokenizer(_) => None,
-            },
-        )
+    let counter = match plan(resolved, selector, mode)? {
+        Plan::Ready(counter) => counter,
+        Plan::Load(pin) => hf_cache
+            .load(pin)
+            .await
+            .map(Counter::File)
+            .map_err(|error| {
+                eprintln!("Failed to load {}: {error}", resolved.tokenizer);
+                ApiError::Unavailable
+            })?,
     };
-
-    if mode == Mode::Estimate {
-        return estimate()
-            .map(|counter| (name, Counter::Estimate(counter)))
-            .ok_or(ApiError::Unsupported);
-    }
-
-    if let Some(source) = select_exact_source(sources) {
-        let counter = match source {
-            ExactSource::Tiktoken(counter) => Counter::Tiktoken(counter),
-            ExactSource::File(pin) => {
-                hf_cache
-                    .load(pin)
-                    .await
-                    .map(Counter::File)
-                    .map_err(|error| {
-                        eprintln!("Failed to load {name}: {error}");
-                        ApiError::Unavailable
-                    })?
-            }
-        };
-        return Ok((name, counter));
-    }
-
-    if mode == Mode::Auto {
-        return estimate()
-            .map(|counter| (name, Counter::Estimate(counter)))
-            .ok_or(ApiError::Unsupported);
-    }
-
-    Err(ApiError::Unsupported)
-}
-
-/// Whether [`resolve_counter`] has a tokenizer or estimator for a model.
-fn has_local_counter(resolved: &ResolvedModel, model: &str) -> bool {
-    select_exact_source(&resolved.sources).is_some() || estimator(resolved, Some(model)).is_some()
-}
-
-fn select_exact_source(sources: &[LabelSource]) -> Option<ExactSource<'_>> {
-    if let Some(counter) = TiktokenCounter::from_sources(sources) {
-        return Some(ExactSource::Tiktoken(counter));
-    }
-    FilePin::from_sources(sources).map(ExactSource::File)
+    Ok((resolved.tokenizer.clone(), counter))
 }
 
 /// Chat Completions has no matching upstream count endpoint. The Responses
@@ -266,7 +246,7 @@ pub async fn count_provider_request<B>(
     provider: CountProvider,
     ProviderBody { body, raw, headers }: ProviderBody<B>,
     mode: Mode,
-    mut permit: OwnedSemaphorePermit,
+    permit: OwnedSemaphorePermit,
 ) -> Result<CountResult, ApiError>
 where
     B: RequestBody,
@@ -275,10 +255,9 @@ where
     let model = body.model();
     let resolved = app.resolve(Selector::Model(model), mode).await?;
     if resolved.api.is_some_and(|api| api.provider == provider) {
-        permit = match ApiCounter::resolve(app, &resolved, model, mode, permit) {
-            Ok(counter) => return counter.count_body(&raw, headers).await,
-            Err(permit) => permit,
-        };
+        if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode) {
+            return counter.count_body(&raw, headers, permit).await;
+        }
     }
     let request = body.try_into().map_err(provider_error)?;
     count_local(app, request, &resolved, mode, permit).await

@@ -429,7 +429,15 @@ mod tests {
             .entries
             .insert(id.into(), Loaded::Discovered(discovery.clone()))
             .await;
-        let app = App::new(catalog, cache, 1, 1024, Duration::from_secs(30), None, None).unwrap();
+        let app = App::new(
+            catalog,
+            cache,
+            1,
+            1024,
+            Duration::from_secs(30),
+            crate::Upstreams::default(),
+        )
+        .unwrap();
         let text = json!({"type":"text", "text":"hello"});
         let image = json!({"type":"image_url", "image_url":{
             "url":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
