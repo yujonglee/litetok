@@ -18,6 +18,20 @@ use tempfile::TempDir;
 
 const CHAT_COUNT: &str = "/v1/chat/completions/input_tokens";
 
+#[rstest]
+#[tokio::test]
+async fn unknown_gemini_model_returns_not_found(server: (Router, TempDir)) {
+    let (app, _dir) = server;
+    for version in ["v1", "v1beta"] {
+        let path = format!("/{version}/models/gemini-unlisted:countTokens");
+        let body = json!({"contents":[{"parts":[{"text":"Hello"}]}]});
+        let (status, _, reply) = post_json(&app, &path, body, &[]).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(reply["error"]["code"], 404);
+        assert_eq!(reply["error"]["status"], "NOT_FOUND");
+    }
+}
+
 #[tokio::test]
 async fn gemini_counts_use_the_selected_catalog_for_aliases_and_overrides() {
     let dir = tempfile::tempdir().unwrap();
