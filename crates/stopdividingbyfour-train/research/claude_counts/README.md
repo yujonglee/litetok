@@ -12,7 +12,9 @@ On the test set, a successful count request took 237 ms at the median from the m
 
 ## Workload
 
-The [frozen public corpus](../../data/README.md) has ten domains covering six Wikipedia languages, Python, JavaScript, JSON, and English instructions. With a fixed seed we sampled one passage per document, using 24 documents per domain to fit coefficients, eight to calibrate a one-sided margin, and twelve for testing. The separate length stress set contains two messages per domain. Each joins the longest available excerpt from six unused documents with blank lines. The corpus digest and message digests pin the exact inputs.
+The study uses the ten original groups of the [public corpus](../../data/README.md). Six contain Wikipedia excerpts (`english`, `arabic`, `japanese`, `korean`, `russian`, `chinese`). The other four are `prompts`, `python`, `javascript`, and `json`. The collector checks the digest of just these files so later additions to the corpus stay outside the study.
+
+With a fixed seed we sampled one passage per document, using 24 documents per domain to fit coefficients, eight to calibrate a one-sided margin, and twelve for testing. The separate length stress set contains two messages per domain. Each joins the longest available excerpt from six unused documents with blank lines. The corpus digest and message digests pin the exact inputs.
 
 ## Fitting and scoring
 
@@ -24,12 +26,22 @@ API timing measures successful HTTP attempts from this client with connection re
 
 ## Reproduce
 
-The cached CSV provides all labels for offline replay. From the repository root, with Python 3, NumPy, and the Rust dependencies available:
+The recorded `results.json` used the earlier 26-feature SDK. The current SDK has 23 features, so running the evaluation at HEAD gives different estimates for the same messages.
+
+For a 26-feature replay, run the evaluation at commit `5ab02ab`, just before the corpus expanded. Both that revision and the original import (`c20d17e`) reproduced the feature-only test error of 5.84 tokens. The combined predictor, which also uses the SDK's `o200k_base` estimate, averaged 5.78 tokens of absolute error in both replays. The study omits the exact SDK revision that produced the recorded 5.53. Local timing varies by machine.
+
+The cached CSV provides all 460 labels for offline replay. From the repository root at HEAD or `5ab02ab`, run the following with Python 3, NumPy, and the checkout's Rust dependencies cached. The script prints the results to standard output.
 
 ```sh
 python3 crates/stopdividingbyfour-train/research/claude_counts/evaluate.py
 ```
 
-To collect missing labels, run `collect.py` with `ANTHROPIC_API_KEY` in the environment. It verifies the public corpus digest before sending excerpts and checkpoints successful requests. The CSV contains only content hashes, counts, and timings.
+To check the sample hashes and split sizes at HEAD with Python alone, run
+
+```sh
+python3 -m unittest discover -s crates/stopdividingbyfour-train/research/claude_counts
+```
+
+To collect missing labels, run `collect.py` with `ANTHROPIC_API_KEY` in the environment. It verifies the study digest before sending excerpts and checkpoints successful requests. The CSV contains only content hashes, counts, and timings.
 
 Anthropic describes the endpoint's count as an estimate of actual message usage. [Token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting)
