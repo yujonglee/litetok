@@ -3,4 +3,4 @@ family = "unknown"
 [source]
 type = "raw_text_counts"
 model = "grok-4.7"
-sha256 = "55396e23901f6c4b4a388217d8f201954b4c7a56463cb97a097ac0d3fba8c532"
+sha256 = "b46a3ee52ab16f92ce133d83e0ad025d3f278ed63b9cdd7753c12a97806ff1f7"

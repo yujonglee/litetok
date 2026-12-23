@@ -6,6 +6,10 @@
   Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: public, max-age=300
 
+/docs/training
+  Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: public, max-age=300
+
 /docs/python
   Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: public, max-age=300

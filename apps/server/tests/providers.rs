@@ -361,7 +361,7 @@ async fn raw_aliases_replace_bundled_role_and_tool_framing() {
                     "/v1/responses/input_tokens",
                     json!({"model":model,"input":"x","tools":[tool]}),
                     "input_tokens",
-                    23,
+                    if mode == "estimate" { 22 } else { 23 },
                 ),
             ] {
                 let (status, _, reply) =

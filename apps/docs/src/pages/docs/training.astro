@@ -1,0 +1,157 @@
+---
+import { TrainingDiagram } from '../../components/notebook/TrainingDiagram';
+import { DatasetDiagram } from '../../components/reference/DatasetDiagram';
+import TrainingMath from '../../components/reference/TrainingMath.mdx';
+import Docs from '../../layouts/Docs.astro';
+import corpus from '../../lib/corpus-samples.ts?summary';
+import '../../styles/math.css';
+
+export const prerender = true;
+
+const title = 'Training';
+const description = 'Explore the dataset, document splits and offline fit behind each token count estimator.';
+const nav = [{
+  title: 'On this page',
+  links: [
+    { label: 'Dataset', href: '#dataset' },
+    { label: 'Document splits', href: '#splits' },
+    { label: 'Fitting and evaluation', href: '#fit' },
+    { label: 'Training equations', href: '#training-math' },
+    { label: 'Adding a group', href: '#expand' },
+  ],
+}];
+const repository = `https://github.com/${__NOTEBOOK_PROJECT__.repository}`;
+const training = `${repository}/tree/main/crates/stopdividingbyfour-train`;
+const fixtures = `${repository}/blob/main/crates/stopdividingbyfour-train/data/fixtures.jsonl`;
+const number = (n: number) => n.toLocaleString('en-US');
+const names = new Intl.DisplayNames('en', { type: 'language' });
+const languages = corpus.languages.map(code => names.of(code)).sort().join(', ');
+const sources: Record<string, string> = {
+  wikipedia: `Wikipedia · ${corpus.languages.length} languages`,
+  python: 'Python · CPython',
+  c: 'C · CPython',
+  rst: 'reStructuredText · CPython',
+  javascript: 'JavaScript · npm CLI',
+  json: 'JSON · npm manifests',
+  prompt: 'Standalone prompts · Dolly',
+  summary: 'Summarization · Dolly',
+};
+const purposes: Record<string, string> = {
+  train: 'Fit the weights',
+  validation: 'Compare raw text fits',
+  calibration: 'Check single-user request estimates',
+  test: 'Measure held-out error',
+};
+---
+<Docs title={title} description={description} nav={nav}>
+  <h1>{title}</h1>
+  <p class="mt-3">
+    Each tokenizer counts the same texts differently. We use its exact counts to fit a small
+    set of weights that estimates token counts from patterns in the text.
+  </p>
+
+  <h2 id="dataset">Dataset</h2>
+  <p>
+    The <a href={`${training}/data/corpus`}>frozen corpus</a> contains <strong>{number(corpus.samples)} samples</strong> from {number(corpus.documents)} documents.
+    A Wikipedia article can supply a title and several
+    excerpts. Each Dolly prompt contains either a standalone instruction or a summarization
+    request with the full passage to summarize.
+  </p>
+  <div class="my-4"><DatasetDiagram /></div>
+
+  <figure class="rounded-xl border border-border bg-card p-4 sm:p-6">
+    <figcaption class="mb-4 font-medium">Share of all samples</figcaption>
+    <ul class="space-y-3 text-sm">
+      {corpus.sources.map(({ name, samples, documents }) => (
+        <li class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[14rem_1fr_auto]">
+          <span>{sources[name] ?? name}</span>
+          <span class="col-span-2 row-start-2 h-2 overflow-hidden rounded-sm bg-muted sm:col-span-1 sm:col-start-2 sm:row-start-1" aria-hidden="true">
+            <span class="block h-full bg-primary" style={{ width: `${100 * samples / corpus.samples}%` }}></span>
+          </span>
+          <span class="text-right font-mono text-xs tabular-nums">
+            <span class="sr-only">{number(documents)} documents, </span>
+            {number(samples)} <span class="sr-only">samples</span>
+            <span class="inline-block w-14 text-muted-foreground">{(100 * samples / corpus.samples).toFixed(1)}%</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+    <details class="mt-5 border-t border-border pt-3 text-sm">
+      <summary class="cursor-pointer font-medium">Wikipedia languages</summary>
+      <p class="mt-2 text-muted-foreground">{languages}</p>
+    </details>
+  </figure>
+  <p class="mt-4">
+    {corpus.documentsPerGroup && `Each group contributes ${corpus.documentsPerGroup} documents. `}
+    The collector draws excerpts of different lengths from
+    articles and files, so groups can contribute different numbers of samples. It removes duplicate
+    texts after collapsing whitespace and lowercasing. Excerpts span up to 950 Unicode code
+    points. Complete prompts can be longer.
+  </p>
+
+  <h2 id="splits">Document splits</h2>
+  <p>
+    The collector assigns each document to a split before sampling. Two excerpts from one document
+    can overlap, but they always stay in the same split.
+  </p>
+  <table class="my-5 w-full text-left text-sm tabular-nums">
+    <thead class="text-muted-foreground">
+      <tr>
+        <th scope="col" class="py-2 font-medium">Split</th>
+        <th scope="col" class="text-right font-medium">Documents</th>
+        <th scope="col" class="text-right font-medium">Samples</th>
+        <th scope="col" class="hidden pl-6 font-medium sm:table-cell">Use</th>
+      </tr>
+    </thead>
+    <tbody>
+      {corpus.splits.map(({ name, documents, samples }) => (
+        <tr class="border-t border-border">
+          <th scope="row" class="py-2 font-normal">
+            <span class="capitalize">{name}</span>
+            <span class="block text-xs text-muted-foreground sm:hidden">{purposes[name]}</span>
+          </th>
+          <td class="text-right font-mono">{number(documents)}</td>
+          <td class="text-right font-mono">{number(samples)}</td>
+          <td class="hidden pl-6 sm:table-cell">{purposes[name]}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <p>
+    The trainer adds <a href={fixtures}>handwritten examples</a> to
+    the training split and uses others for separate checks on short and long inputs.
+    The table counts corpus samples only.
+  </p>
+
+  <h2 id="fit">Fitting and evaluation</h2>
+  <p>
+    For raw text, the exact tokenizer counts each sample without chat formatting. The trainer
+    uses iteratively reweighted least squares (IRLS) to minimize mean absolute percentage error
+    (MAPE). English Wikipedia, Python, JavaScript and JSON samples get three times the usual
+    weight. Standalone prompts get ten times the weight.
+  </p>
+  <div class="my-4"><TrainingDiagram /></div>
+  <p>
+    Single-user request estimators learn from the subset of messages with recorded provider
+    counts. Each labeled training message has equal weight. Both kinds of estimator must reach
+    a test MAPE of 25% or less to pass the training gate.
+    Check the <a href="/#accuracy">errors by group</a> for the kinds of text you use.
+  </p>
+
+  <h2 id="training-math">Training equations</h2>
+  <div class="[&_h3]:mt-7 [&_h3]:mb-2"><TrainingMath /></div>
+
+  <h2 id="expand">Adding a group</h2>
+  <p>
+    Start with a separate corpus directory. Add a group with stable source URLs, keep the
+    original splits fixed and compare the installed and refitted weights on both the original
+    and new test groups. A lower overall error can hide a regression in one language.
+  </p>
+  <p class="mt-3">
+    The <a href={`${training}/data`}>collection and labeling guide</a> lists the sources,
+    licenses and commands. Changing the corpus requires new raw text labels, including fresh
+    counts for hosted tokenizers. Match the <code>corpus</code> field in a training report to
+    this snapshot’s SHA-256 digest.
+  </p>
+  <p class="mt-3 break-all"><code>{corpus.digest}</code></p>
+</Docs>

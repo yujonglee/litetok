@@ -149,6 +149,19 @@ describe('docs Worker routes', () => {
       { has: ['https://registry.stopdividingbyfour.com/v1/latest.json', 'STOPDIVIDINGBYFOUR_OFFLINE'] },
     ],
     [
+      '/docs/training',
+      {
+        has: [
+          'id="dataset"',
+          'data-node-id="samples"',
+          'Share of all samples',
+          'id="splits"',
+          'id="training-math"',
+          'katex-display',
+        ],
+      },
+    ],
+    [
       '/docs/python',
       {
         has: [

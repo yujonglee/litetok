@@ -151,11 +151,7 @@ Try changing the length of one user message. Each model gets the same number of 
 
 ### One scan, 23 features, 92 bytes
 
-- **Runtime**: one UTF-8 scan extracts a feature vector $\phi(s) \in \mathbb{R}^{23}$—an intercept ($\phi_0 = 1$), 17 character and script counts, 4 run/transition counts, and a score for how unusual the text's letter pairs are in English—then takes a single dot product with the tokenizer's 23 `f32` weights $\mathbf{w} \in \mathbb{R}^{23}$ ($23 \times 4 = 92\text{ B}$).
-
-$$
-\hat{y}(s) = \begin{cases} 0 & s = \varepsilon \\ \operatorname{clamp}\!\left(\left\lfloor \mathbf{w}^\top \phi(s) + \tfrac{1}{2} \right\rfloor,\, 1,\, 2^{31}-1\right) & s \neq \varepsilon \end{cases}
-$$
+One scan turns the text into 23 numbers. The estimator multiplies each number by its tokenizer-specific weight, adds the results and rounds to a token count. The 23 weights take up 92 bytes.
 
 </ProseCell>
 
@@ -177,9 +173,9 @@ Characters alone miss how text splits into tokens, so the scan also counts patte
 
 <ProseCell id="training">
 
-### Offline training (IRLS for MAPE)
+### Offline training
 
-The exact tokenizer is only needed offline. Its counts train the weights, and only the weights ship.
+An exact tokenizer counts each sample in the [training dataset](/docs/training#dataset). The trainer fits the weights to those counts once, so the estimator can run without a vocabulary.
 
 </ProseCell>
 
@@ -189,23 +185,7 @@ The exact tokenizer is only needed offline. Its counts train the weights, and on
 
 <ProseCell id="training-math">
 
-Exact tokenizers label a multilingual training corpus with true counts $y_i$. Because the model is linear with 23 weights, stopdividingbyfour minimizes training MAPE directly—no gradient descent or ML framework:
-
-$$
-\min_{\mathbf{w} \in \mathbb{R}^{23}} \sum_{i=1}^{n} \frac{|y_i - \mathbf{x}_i^\top \mathbf{w}|}{s_i}, \qquad s_i = \max(1, y_i)
-$$
-
-The trainer solves this deterministically via $60$ rounds of Iteratively Reweighted Least Squares (IRLS). Each step updates sample weights with a $5\%$ residual floor and solves a column-RMS-scaled weighted ridge system ($\lambda = 0.01$, intercept $w_0$ unpenalized):
-
-$$
-\alpha_i^{(t)} = \frac{1}{s_i \cdot \max\!\left(|y_i - \mathbf{x}_i^\top \mathbf{w}^{(t-1)}|,\; 0.05\,s_i\right)}
-$$
-
-$$
-\mathbf{w}^{(t)} = \arg\min_{\mathbf{w} \in \mathbb{R}^{23}} \sum_{i=1}^{n} \alpha_i^{(t)} \bigl(y_i - \mathbf{x}_i^\top \mathbf{w}\bigr)^2 + \lambda \sum_{j=1}^{22} \bigl(\sigma_j^{(t)} w_j\bigr)^2
-$$
-
-where $\sigma_j^{(t)} = \sqrt{\sum_i \alpha_i^{(t)} x_{ij}^2 \big/ \sum_i \alpha_i^{(t)}}$ is the weighted RMS of feature $j$. Each round is an exact $23 \times 23$ linear solve; the fitted weights are stored as `f32` ($92\text{ B}$).
+See [how the weights are fitted](/docs/training#training-math) for the equations and rounding rules.
 
 </ProseCell>
 
