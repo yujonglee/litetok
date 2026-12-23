@@ -247,16 +247,17 @@ fn generate(target: &Path, options: &Options) {
 
     writeln!(
         out,
-        "pub static MISTRAL_FRAMINGS: &[(&str, &str, u16)] = &["
+        "pub static RAW_FRAMINGS: &[(&str, &str, crate::RawFrame)] = &["
     )
     .unwrap();
     for (model, tokenizer) in catalog.models() {
-        if let Some(api) = catalog.count_api(model) {
-            if api.provider == stopdividingbyfour_registry::CountProvider::Mistral {
-                if let Some(first_user) = api.single_message_overhead {
-                    writeln!(out, "({model:?}, {:?}, {first_user}),", tokenizer.as_str()).unwrap();
-                }
-            }
+        if let Some(frame) = catalog.count_api(model).and_then(|api| api.raw_frame()) {
+            writeln!(
+                out,
+                "({model:?}, {:?}, crate::RawFrame::{frame:?}),",
+                tokenizer.as_str()
+            )
+            .unwrap();
         }
     }
     writeln!(out, "];").unwrap();

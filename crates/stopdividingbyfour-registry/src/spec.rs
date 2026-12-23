@@ -11,11 +11,20 @@ pub struct ModelSpec {
     request: Option<String>,
     assignment: Assignment,
     framing: Option<Framing>,
-    mistral_first_user: Option<u16>,
+    raw_frame: Option<RawFrame>,
     image: Option<String>,
     audio: Option<String>,
     video: Option<String>,
     checkpoint: bool,
+}
+
+/// Measured local rendering for a raw tokenizer, independent of hosted API access.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RawFrame {
+    /// First user turn of the Mistral role and tool template.
+    Mistral(u16),
+    /// Entire wrapper around a single OpenAI user text.
+    OpenAi(u16),
 }
 
 /// Unbound aliases defer to the receiving registry. A resolved assignment
@@ -94,16 +103,30 @@ impl ModelSpec {
         Some(self)
     }
 
+    /// Carry a raw tokenizer's measured request format through aliases.
+    #[must_use]
+    pub fn with_raw_frame(mut self, frame: RawFrame) -> Self {
+        self.raw_frame = Some(frame);
+        self
+    }
+
+    /// Local request format selected for a raw tokenizer.
+    pub fn raw_frame(&self) -> Option<RawFrame> {
+        self.raw_frame
+    }
+
     /// Select the local Mistral role and tool format without granting API access.
     #[must_use]
-    pub fn with_mistral_framing(mut self, first_user: u16) -> Self {
-        self.mistral_first_user = Some(first_user);
-        self
+    pub fn with_mistral_framing(self, first_user: u16) -> Self {
+        self.with_raw_frame(RawFrame::Mistral(first_user))
     }
 
     /// Measured first-user cost for Mistral-compatible requests.
     pub fn mistral_first_user(&self) -> Option<u16> {
-        self.mistral_first_user
+        match self.raw_frame {
+            Some(RawFrame::Mistral(cost)) => Some(cost),
+            _ => None,
+        }
     }
 
     /// Assign an image formula independently of text.

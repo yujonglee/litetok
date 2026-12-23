@@ -23,7 +23,7 @@ pub use stopdividingbyfour_core::{EstimateError, JointEstimate, SingleUserEstima
 pub use stopdividingbyfour_registry::{
     Assignment, Audio, AudioFormula, AudioSpecId, CountProvider, EstimatorAssignment, EstimatorId,
     Framing, GeminiFraming, GeminiRole, Image, ImageFormula, ImageSpecId, Modality, ModelId,
-    ModelRegistry, ModelResolver, ModelSpec, PatchLimits, SmallSide, TargetFrame, Text,
+    ModelRegistry, ModelResolver, ModelSpec, PatchLimits, RawFrame, SmallSide, TargetFrame, Text,
     TokenizerFamily, TokenizerId, ToolFraming, TrainedFrame, Video, VideoFormula, VideoSpecId,
 };
 
