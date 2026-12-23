@@ -65,7 +65,6 @@ export function ImageTokens() {
   async function open(file: File | undefined) {
     if (!file) return;
     const request = ++selection.current;
-    let url: string | undefined;
     try {
       const size = imageDimensions(new Uint8Array(await file.arrayBuffer()));
       if (request !== selection.current) return;
@@ -73,19 +72,16 @@ export function ImageTokens() {
         setError(`Use an image up to ${MAX_SIDE.toLocaleString('en-US')} pixels per side.`);
         return;
       }
-      // The browser applies EXIF orientation when it decodes the stored pixels.
-      url = URL.createObjectURL(file);
-      const image = new Image();
-      image.src = url;
-      await image.decode();
+      // A decoded bitmap applies EXIF orientation and keeps pixel dimensions even at high DPI.
+      const bitmap = await createImageBitmap(file);
+      const { width, height } = bitmap;
+      bitmap.close();
       if (request !== selection.current) return;
-      resize(String(image.naturalWidth), String(image.naturalHeight));
+      const url = URL.createObjectURL(file);
+      resize(String(width), String(height));
       setPreview(url);
-      url = undefined;
     } catch {
       if (request === selection.current) setError('Could not read the image. Use a PNG, JPEG, WebP, or GIF.');
-    } finally {
-      if (url) URL.revokeObjectURL(url);
     }
   }
 
