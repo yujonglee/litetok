@@ -24,7 +24,9 @@ impl AudioFormat {
 fn wav(bytes: &[u8]) -> Option<(u64, u32)> {
     let riff = bytes.strip_prefix(b"RIFF")?;
     let (size, body) = riff.split_first_chunk::<4>()?;
-    if u32::from_le_bytes(*size) as usize != body.len() {
+    // Non-seekable writers such as ffmpeg use all ones for unknown lengths.
+    let size = u32::from_le_bytes(*size);
+    if size != u32::MAX && size as usize != body.len() {
         return None;
     }
     let mut chunks = body.strip_prefix(b"WAVE")?;
@@ -33,7 +35,10 @@ fn wav(bytes: &[u8]) -> Option<(u64, u32)> {
     while !chunks.is_empty() {
         let (id, rest) = chunks.split_first_chunk::<4>()?;
         let (size, rest) = rest.split_first_chunk::<4>()?;
-        let size = u32::from_le_bytes(*size) as usize;
+        let size = match u32::from_le_bytes(*size) {
+            u32::MAX if id == b"data" => rest.len(),
+            size => size as usize,
+        };
         let (chunk, rest) = rest.split_at_checked(size)?;
         // RIFF chunks are word-aligned. Some writers omit the final pad byte.
         chunks = if rest.is_empty() {
@@ -199,6 +204,7 @@ fn encoder_padding(tag: &[u8]) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::AudioFormat::{Mp3, Wav};
+    use rstest::rstest;
 
     #[test]
     fn wav_counts_complete_sample_frames_and_skips_padded_metadata() {
@@ -216,6 +222,27 @@ mod tests {
             broken[offset] = 0;
             assert_eq!(Wav.duration_ms(&broken), None);
         }
+    }
+
+    #[test]
+    fn wav_accepts_unknown_stream_sizes_only_for_riff_and_data() {
+        let mut clip = *b"RIFF\xff\xff\xff\xffWAVEfmt \x10\0\0\0\
+                          \x01\0\x01\0\xe8\x03\0\0\xd0\x07\0\0\x02\0\x10\0data\xff\xff\xff\xffabcd";
+        assert_eq!(Wav.duration_ms(&clip), Some(2));
+        assert_eq!(Wav.duration_ms(&clip[..44]), None); // No samples.
+        assert_eq!(Wav.duration_ms(&clip[..47]), None); // Partial sample.
+        for (offset, size) in [(4, 40u32), (40, 4)] {
+            let mut known = clip;
+            known[offset..offset + 4].copy_from_slice(&size.to_le_bytes());
+            assert_eq!(Wav.duration_ms(&known), Some(2));
+            for size in [0, u32::MAX - 1] {
+                let mut broken = clip;
+                broken[offset..offset + 4].copy_from_slice(&size.to_le_bytes());
+                assert_eq!(Wav.duration_ms(&broken), None);
+            }
+        }
+        clip[16..20].fill(0xff);
+        assert_eq!(Wav.duration_ms(&clip), None);
     }
 
     #[test]
@@ -256,6 +283,16 @@ mod tests {
     }
 
     #[test]
+    fn mp3_skips_multibyte_id3v24_tag_and_footer() {
+        let mut clip = b"ID3\x04\0\x10\0\0\x01\x01".to_vec();
+        clip.extend([0; 129]);
+        clip.extend(b"3DI\x04\0\x10\0\0\x01\x01");
+        clip.extend([0xff, 0xfb, 0x14, 0xc0]);
+        clip.extend([0; 92]);
+        assert_eq!(Mp3.duration_ms(&clip), Some(24));
+    }
+
+    #[test]
     fn mp3_accepts_bounded_ape_metadata_before_id3v1() {
         let mut clip = vec![0; 96];
         clip[..4].copy_from_slice(&[0xff, 0xfb, 0x14, 0xc0]);
@@ -275,19 +312,33 @@ mod tests {
         assert_eq!(Mp3.duration_ms(&clip), None);
     }
 
-    #[test]
-    fn mp3_excludes_info_frame_and_encoder_padding() {
-        let mut clip = [0; 192];
-        for frame in clip.chunks_mut(96) {
-            frame[..4].copy_from_slice(&[0xff, 0xfb, 0x14, 0xc0]);
+    // Each header gives a 192-byte frame. After the Info frame, trim 576 leading
+    // and 96 trailing samples from two audio frames at 48, 24 or 12 kHz.
+    #[rstest]
+    #[case::mpeg1_stereo([0xff, 0xfb, 0x54, 0], 32, 34)]
+    #[case::mpeg1_mono([0xff, 0xfb, 0x54, 0xc0], 17, 34)]
+    #[case::mpeg2_stereo([0xff, 0xf3, 0x84, 0], 17, 20)]
+    #[case::mpeg2_mono([0xff, 0xf3, 0x84, 0xc0], 9, 20)]
+    #[case::mpeg25_mono([0xff, 0xe3, 0x44, 0xc0], 9, 40)]
+    fn mp3_excludes_info_frame_and_encoder_padding(
+        #[case] header: [u8; 4],
+        #[case] side_info: usize,
+        #[case] ms: u64,
+        #[values(0, 0x0f)] flags: u8,
+    ) {
+        let mut clip = [0; 3 * 192];
+        for frame in clip.chunks_mut(192) {
+            frame[..4].copy_from_slice(&header);
         }
-        clip[21..25].copy_from_slice(b"Info");
-        // 576 leading and 96 trailing samples leave 480 samples at 48 kHz.
-        clip[50..53].copy_from_slice(&[0x24, 0, 96]);
+        let tag = 4 + side_info;
+        clip[tag..tag + 4].copy_from_slice(b"Info");
+        clip[tag + 7] = flags;
+        let extension = tag + if flags == 0 { 8 } else { 120 };
+        clip[extension + 21..extension + 24].copy_from_slice(&[0x24, 0, 96]);
         for encoder in [b"LAME", b"Lavc", b"Lavf"] {
-            clip[29..33].copy_from_slice(encoder);
-            assert_eq!(Mp3.duration_ms(&clip), Some(10));
+            clip[extension..extension + 4].copy_from_slice(encoder);
+            assert_eq!(Mp3.duration_ms(&clip), Some(ms));
         }
-        assert_eq!(Mp3.duration_ms(&clip[..96]), None);
+        assert_eq!(Mp3.duration_ms(&clip[..192]), None);
     }
 }

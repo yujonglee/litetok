@@ -23,7 +23,7 @@ estimate = []
 snapshot = ["std", "estimate", "stopdividingbyfour-registry/wire"]
 # `TextTokenizer::encode` and `TextTokenizer::count_exact`: the tokenizer's real vocabulary.
 exact = ["std", "dep:tiktoken-rs"]
-# Zero-dep, `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
+# Zero-dep, `no_std` image header (PNG, JPEG, WebP, GIF) and WAV/MP3 duration readers.
 sniff = ["stopdividingbyfour-core/sniff"]
 # Every tokenizer in the registry. Without it, only the tokenizers named below are compiled in.
 all-tokenizers = []

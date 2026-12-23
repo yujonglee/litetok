@@ -25,7 +25,7 @@ std = ["stopdividingbyfour-runtime/std"]
 estimate = ["stopdividingbyfour-runtime/estimate", "stopdividingbyfour-pyo3?/estimate", "stopdividingbyfour-napi?/estimate"]
 # `TextTokenizer::encode` and `TextTokenizer::count_exact`: the tokenizer's real vocabulary.
 exact = ["stopdividingbyfour-runtime/exact", "stopdividingbyfour-pyo3?/exact", "stopdividingbyfour-napi?/exact"]
-# Zero-dep, `no_std` image header sniffers (PNG, JPEG, WebP, GIF).
+# Zero-dep, `no_std` image header (PNG, JPEG, WebP, GIF) and WAV/MP3 duration readers.
 sniff = ["stopdividingbyfour-runtime/sniff", "stopdividingbyfour-pyo3?/sniff", "stopdividingbyfour-napi?/sniff"]
 # `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies.
 providers = ["std", "estimate", "sniff", "dep:stopdividingbyfour-providers", "stopdividingbyfour-napi?/providers", "stopdividingbyfour-pyo3?/providers"]

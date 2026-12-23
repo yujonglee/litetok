@@ -49,6 +49,48 @@ impl VideoInput {
     }
 }
 
+struct Accepts {
+    resolution: bool,
+    sampled: bool,
+    source: bool,
+}
+
+const fn accepts(formula: VideoFormula) -> Accepts {
+    use VideoFormula::*;
+    match formula {
+        Static { .. } => Accepts {
+            resolution: true,
+            sampled: false,
+            source: true,
+        },
+        MiMo => Accepts {
+            resolution: true,
+            sampled: false,
+            source: false,
+        },
+        OpenAiRead | Frames { .. } | Grid { .. } | Gemma => Accepts {
+            resolution: false,
+            sampled: true,
+            source: false,
+        },
+        Voyage | Jina | Qwen { .. } | QwenOmni { .. } => Accepts {
+            resolution: false,
+            sampled: true,
+            source: true,
+        },
+        Seed { .. } | GeminiEmbedding { .. } => Accepts {
+            resolution: false,
+            sampled: false,
+            source: true,
+        },
+        Nova { .. } | Perceptron | Marengo => Accepts {
+            resolution: false,
+            sampled: false,
+            source: false,
+        },
+    }
+}
+
 /// Estimates one clip, one tool read, or a processor's selected frames.
 /// Incomplete metadata and unsupported overrides are errors.
 pub fn count_video_formula(formula: VideoFormula, input: VideoInput) -> Result<usize, MediaError> {
@@ -63,36 +105,14 @@ pub fn count_video_formula(formula: VideoFormula, input: VideoInput) -> Result<u
     {
         return Err(INVALID_SAMPLING);
     }
-    if input.resolution != VideoResolution::Default && !matches!(formula, Static { .. } | MiMo) {
+    let accepted = accepts(formula);
+    if input.resolution != VideoResolution::Default && !accepted.resolution {
         return Err(InvalidVideo("video model requires default resolution"));
     }
-    if input.sampled_frames.is_some()
-        && !matches!(
-            formula,
-            OpenAiRead
-                | Frames { .. }
-                | Grid { .. }
-                | Gemma
-                | Voyage
-                | Jina
-                | Qwen { .. }
-                | QwenOmni { .. }
-        )
-    {
+    if input.sampled_frames.is_some() && !accepted.sampled {
         return Err(INVALID_SAMPLING);
     }
-    if input.source_frames.is_some()
-        && !matches!(
-            formula,
-            Static { .. }
-                | Qwen { .. }
-                | QwenOmni { .. }
-                | Seed { .. }
-                | Voyage
-                | Jina
-                | GeminiEmbedding { .. }
-        )
-    {
+    if input.source_frames.is_some() && !accepted.source {
         return Err(INVALID_SAMPLING);
     }
     let ms = u128::from(input.duration_ms);
@@ -151,7 +171,7 @@ pub fn count_video_formula(formula: VideoFormula, input: VideoInput) -> Result<u
             }
             let frames = qwen_samples(input, input.rate(2000, 2000, 2000)?, 2, max_frames)?;
             let mut tokens = qwen_grid(input, frames, budget)?;
-            if input.include_audio {
+            if input.include_audio && ms > 0 {
                 tokens += (ms.max(1000) * u128::from(audio_milli_rate)).div_ceil(1_000_000);
             }
             tokens

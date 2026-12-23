@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Internal feature extraction and scoring for token count estimates. Depend on `stopdividingbyfour` instead."
+description = "Internal text feature extraction and scoring, analytical image, audio and video token counters, and optional image dimension and audio duration readers for stopdividingbyfour."
 
 [package.metadata.nx]
 scope = "scope:core"
