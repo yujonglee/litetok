@@ -10,6 +10,7 @@
     "@cloudflare/vite-plugin": "catalog:",
     "@types/node": "catalog:",
     "cf": "catalog:",
+    "smol-toml": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "zod": "catalog:"

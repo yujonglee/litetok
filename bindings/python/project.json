@@ -44,7 +44,7 @@
     "test": {
       "cache": false,
       "dependsOn": ["build"],
-      "inputs": ["default", "^production", "rust", "pythonRuntime"],
+      "inputs": ["default", "^production", "rust", "pythonRuntime", "{workspaceRoot}/apps/registry/public/v1/latest.json"],
       "command": "python -m pip install --quiet --disable-pip-version-check --group bindings/python/pyproject.toml:test && python -I -m pytest bindings/python/test_estimates.py"
     },
     "typecheck": {

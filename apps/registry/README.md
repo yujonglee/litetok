@@ -34,6 +34,9 @@ bytes for digest verification. Exact counting requires an available local encode
 ## Publish a revision
 
 Regenerate after changing the catalog and commit `public/v1/latest.json`.
+The same command syncs the per-tokenizer Cargo features in the runtime, facade and
+FFI crates and the feature list in the facade README. Commit those changes when
+adding or removing a bundled estimator under `crates/stopdividingbyfour-registry/tokenizers/`.
 CI compares it with the Rust projection and checks that the revision advances when
 the catalog changes. A push to main deploys the Worker.
 
