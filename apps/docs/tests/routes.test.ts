@@ -172,7 +172,11 @@ describe('docs Worker routes', () => {
         has: [
           'id="dataset"',
           'data-node-id="samples"',
-          'Share of all samples',
+          'id="distributions"',
+          'All splits',
+          'Text length by sample type',
+          'Wikipedia languages',
+          'Urdu',
           'id="splits"',
           'id="training-math"',
           'katex-display',

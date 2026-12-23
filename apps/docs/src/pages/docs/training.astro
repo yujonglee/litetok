@@ -1,5 +1,6 @@
 ---
 import { TrainingDiagram } from '../../components/notebook/TrainingDiagram';
+import { DatasetDistributions } from '../../components/reference/DatasetDistributions';
 import { DatasetDiagram } from '../../components/reference/DatasetDiagram';
 import TrainingMath from '../../components/reference/TrainingMath.mdx';
 import Docs from '../../layouts/Docs.astro';
@@ -14,6 +15,7 @@ const nav = [{
   title: 'On this page',
   links: [
     { label: 'Dataset', href: '#dataset' },
+    { label: 'Distributions', href: '#distributions' },
     { label: 'Document splits', href: '#splits' },
     { label: 'Fitting and evaluation', href: '#fit' },
     { label: 'Training equations', href: '#training-math' },
@@ -24,18 +26,6 @@ const repository = `https://github.com/${__NOTEBOOK_PROJECT__.repository}`;
 const training = `${repository}/tree/main/crates/stopdividingbyfour-train`;
 const fixtures = `${repository}/blob/main/crates/stopdividingbyfour-train/data/fixtures.jsonl`;
 const number = (n: number) => n.toLocaleString('en-US');
-const names = new Intl.DisplayNames('en', { type: 'language' });
-const languages = corpus.languages.map(code => names.of(code)).sort().join(', ');
-const sources: Record<string, string> = {
-  wikipedia: `Wikipedia · ${corpus.languages.length} languages`,
-  python: 'Python · CPython',
-  c: 'C · CPython',
-  rst: 'reStructuredText · CPython',
-  javascript: 'JavaScript · npm CLI',
-  json: 'JSON · npm manifests',
-  prompt: 'Standalone prompts · Dolly',
-  summary: 'Summarization · Dolly',
-};
 const purposes: Record<string, string> = {
   train: 'Fit the weights',
   validation: 'Compare raw text fits',
@@ -59,35 +49,16 @@ const purposes: Record<string, string> = {
   </p>
   <div class="my-4"><DatasetDiagram /></div>
 
-  <figure class="rounded-xl border border-border bg-card p-4 sm:p-6">
-    <figcaption class="mb-4 font-medium">Share of all samples</figcaption>
-    <ul class="space-y-3 text-sm">
-      {corpus.sources.map(({ name, samples, documents }) => (
-        <li class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[14rem_1fr_auto]">
-          <span>{sources[name] ?? name}</span>
-          <span class="col-span-2 row-start-2 h-2 overflow-hidden rounded-sm bg-muted sm:col-span-1 sm:col-start-2 sm:row-start-1" aria-hidden="true">
-            <span class="block h-full bg-primary" style={{ width: `${100 * samples / corpus.samples}%` }}></span>
-          </span>
-          <span class="text-right font-mono text-xs tabular-nums">
-            <span class="sr-only">{number(documents)} documents, </span>
-            {number(samples)} <span class="sr-only">samples</span>
-            <span class="inline-block w-14 text-muted-foreground">{(100 * samples / corpus.samples).toFixed(1)}%</span>
-          </span>
-        </li>
-      ))}
-    </ul>
-    <details class="mt-5 border-t border-border pt-3 text-sm">
-      <summary class="cursor-pointer font-medium">Wikipedia languages</summary>
-      <p class="mt-2 text-muted-foreground">{languages}</p>
-    </details>
-  </figure>
   <p class="mt-4">
     {corpus.documentsPerGroup && `Each group contributes ${corpus.documentsPerGroup} documents. `}
     The collector draws excerpts of different lengths from
     articles and files, so groups can contribute different numbers of samples. It removes duplicate
-    texts after collapsing whitespace and lowercasing. Excerpts span up to 950 Unicode code
+    texts after collapsing whitespace and lowercasing. Excerpts span up to {corpus.excerptLimit} Unicode code
     points. Complete prompts can be longer.
   </p>
+
+  <h2 id="distributions">Distributions</h2>
+  <DatasetDistributions client:visible />
 
   <h2 id="splits">Document splits</h2>
   <p>
