@@ -2656,6 +2656,7 @@ dependencies = [
  "rstest",
  "serde",
  "serde_json",
+ "stopdividingbyfour-registry",
  "stopdividingbyfour-runtime",
  "thiserror",
  "ureq",

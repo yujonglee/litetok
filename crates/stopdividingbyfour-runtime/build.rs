@@ -17,9 +17,9 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use stopdividingbyfour_core::FEATURE_NAMES;
 use stopdividingbyfour_registry::{
-    AudioCatalog, AudioFormula, EstimatorAssignment, Framing, ImageCatalog, ImageFormula,
-    LabelSource, ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, Source, VideoCatalog,
-    VideoFormula,
+    AudioCatalog, AudioFormula, BuiltInEncoding, EstimatorAssignment, Framing, ImageCatalog,
+    ImageFormula, LabelSource, ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, Source,
+    VideoCatalog, VideoFormula,
 };
 use toml::{Table, Value};
 
@@ -40,10 +40,9 @@ struct Options<'a> {
 }
 
 /// The exact encoder for a registry source, as a variant of the runtime's `exact::Encoding`.
-fn exact_encoding(source: &Source) -> Option<&'static str> {
+fn exact_encoding(source: &Source) -> Option<BuiltInEncoding> {
     match source {
-        Source::Tiktoken { encoding, .. } if encoding == "cl100k_base" => Some("Cl100kBase"),
-        Source::Tiktoken { encoding, .. } if encoding == "o200k_base" => Some("O200kBase"),
+        Source::Tiktoken { encoding, .. } => BuiltInEncoding::from_name(encoding),
         _ => None,
     }
 }
@@ -105,12 +104,12 @@ fn generate(target: &Path, options: &Options) {
             continue;
         }
         if let Some(encoding) = exact_encoding(&entry.source) {
-            encoders.push(format!("({name:?}, crate::exact::Encoding::{encoding})"));
+            encoders.push(format!("({name:?}, crate::exact::Encoding::{encoding:?})"));
         }
         let request = entry.request_model();
         let exact = match exact_encoding(&entry.source) {
             _ if !options.exact => String::new(),
-            Some(encoding) => format!(", exact: Some(crate::exact::Encoding::{encoding})"),
+            Some(encoding) => format!(", exact: Some(crate::exact::Encoding::{encoding:?})"),
             None => ", exact: None".to_string(),
         };
         let identity = format!(
@@ -276,8 +275,10 @@ fn generate(target: &Path, options: &Options) {
         }
         // Models share one static per distinct framing.
         let mut framings: Vec<Framing> = Vec::new();
-        let mut framing = |value: Option<Framing>| {
-            let framing = value.unwrap_or(Framing::NONE);
+        let mut framing = |model: &str| {
+            let framing = catalog
+                .framing(model)
+                .unwrap_or_else(|| panic!("missing framing for request model {model}"));
             let i = framings.iter().position(|f| *f == framing);
             i.unwrap_or_else(|| {
                 framings.push(framing);
@@ -289,7 +290,7 @@ fn generate(target: &Path, options: &Options) {
             .map(|(model, i)| {
                 format!(
                     "crate::RequestModel {{ id: crate::ModelId::new({model:?}).unwrap(), estimator: REQUESTS[{i}], framing: &FRAMINGS[{}] }}",
-                    framing(catalog.framing(model)),
+                    framing(model),
                 )
             })
             .collect();
