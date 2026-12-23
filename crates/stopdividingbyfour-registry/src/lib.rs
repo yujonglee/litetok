@@ -37,7 +37,7 @@ pub use family::{BuiltInEncoding, TokenizerFamily};
 pub use framing::{Framing, TargetFrame, ToolFraming, TrainedFrame};
 pub use id::{AudioSpecId, EstimatorId, ImageSpecId, Modality, ModelId, TokenizerId, VideoSpecId};
 #[cfg(feature = "catalog")]
-pub use media::{
+pub use media::catalog::{
     AudioCatalog, AudioCatalogEntry, ImageCatalog, ImageCatalogEntry, VideoCatalog,
     VideoCatalogEntry,
 };
