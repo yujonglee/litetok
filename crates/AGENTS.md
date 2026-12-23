@@ -1,8 +1,8 @@
 # crates
 
 - Every workspace crate must declare `[package.metadata.nx]` (`scope`, `type`, `runtime`) in `Cargo.toml`, validated against closed Zod enums in `tools/lib/tags.mts`. For both Clippy and tests, use optional `testInputs` for extra paths or exclusions and `testFeatures` for Cargo features to enable alongside defaults.
-- Respect the Cargo layer order enforced by `nx.json`: `type:data` (`stopdividingbyfour-registry`) -> `type:core` (`stopdividingbyfour-text`, `stopdividingbyfour-core`, `stopdividingbyfour-runtime`, `stopdividingbyfour-providers`) -> `type:bridge` (`stopdividingbyfour-ffi`, `stopdividingbyfour-napi`, `stopdividingbyfour-pyo3`) -> `type:facade` (`stopdividingbyfour`).
-- `runtime:nostd` crates (`stopdividingbyfour-registry`, `stopdividingbyfour-text`, `stopdividingbyfour-core`, `stopdividingbyfour-runtime`, `stopdividingbyfour`) may only depend on other `runtime:nostd` crates.
-- `release:crates` packages may only depend on other `release:crates` packages; `type:app` crates (`stopdividingbyfour-train`, `stopdividingbyfour-bench`) are `release:private` and never depended on.
-- `stopdividingbyfour-bench` (`scope:bench`) may only depend on `type:facade` (`stopdividingbyfour`); `stopdividingbyfour-train` (`scope:training`) may not depend on `type:facade` or `type:bridge`.
+- Follow the dependency rules in `nx.json`. `type:data` may depend only on `type:data`. `type:core` may depend on core and data, `type:bridge` only on core, and `type:facade` on core and bridge.
+- `runtime:nostd` crates may depend only on other `runtime:nostd` crates. The `stopdividingbyfour` facade is `runtime:std` and may depend on both `runtime:std` and `runtime:nostd`.
+- `release:crates` packages may depend only on other `release:crates` packages. Keep `type:app` crates `release:private` and free of incoming dependencies.
+- Outside `scope:bench`, benchmarks may depend only on `type:facade`. `scope:training` may depend only on training and core projects and must exclude `type:facade` and `type:bridge`.
 - Verify crate changes with `mise exec -- pnpm nx run <crate>:lint` and `mise exec -- pnpm nx run <crate>:test`.
