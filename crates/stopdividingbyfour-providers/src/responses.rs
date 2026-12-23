@@ -43,7 +43,8 @@ impl RequestBody for Responses {
         request.openai_choice(body.tool_choice, body.parallel_tool_calls);
         request.openai_settings(
             body.text.as_ref().map(|text| &text["format"]),
-            body.reasoning,
+            body.reasoning
+                .filter(|value| !value.as_object().is_some_and(Map::is_empty)),
         );
         match body.input {
             None => {}

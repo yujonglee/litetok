@@ -33,6 +33,7 @@ pub struct ProviderRequest {
     frame: RequestFrame,
     items: Vec<Entry>,
     default_settings: bool,
+    has_prompt_settings: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -56,6 +57,7 @@ impl ProviderRequest {
             framing,
             items: Vec::new(),
             default_settings: true,
+            has_prompt_settings: false,
         }
     }
 
@@ -147,6 +149,7 @@ impl ProviderRequest {
     /// Records settings that add tokens this crate does not count.
     pub(crate) fn uses_settings(&mut self) {
         self.default_settings = false;
+        self.has_prompt_settings = true;
     }
 
     pub(crate) fn system(&mut self) {
@@ -211,10 +214,13 @@ impl ProviderRequest {
     }
 
     pub(crate) fn openai_settings(&mut self, format: Option<&Value>, reasoning: Option<Value>) {
-        if reasoning.is_some()
-            || format.is_some_and(|f| !f["type"].is_null() && f["type"] != "text")
-        {
+        if format.is_some_and(|f| !f["type"].is_null() && f["type"] != "text") {
             self.uses_settings();
+        }
+        // Astra counts the same prompt across reasoning efforts and summaries.
+        // A joint estimator still needs default settings to claim calibration.
+        if reasoning.is_some() {
+            self.default_settings = false;
         }
     }
 
@@ -314,6 +320,10 @@ impl Request for ProviderRequest {
 
     fn framing(&self) -> Framing {
         self.framing
+    }
+
+    fn has_prompt_settings(&self) -> bool {
+        self.has_prompt_settings
     }
 
     fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {

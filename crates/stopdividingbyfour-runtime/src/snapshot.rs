@@ -1,8 +1,8 @@
 //! Bind a validated catalog once. Handles clone only the selected immutable
 //! fit and parameters, never a global registry or an index into a later one.
 use crate::{
-    AudioFormula, EstimatorId, ImageFormula, LinearV1Weights, Model, ModelId, RequestModel,
-    SingleUserEstimator, Spec, TargetFrame, TokenizerFamily, TrainedFrame,
+    AudioFormula, EstimatorId, ImageFormula, LinearV1Weights, Model, ModelId, RawFrame,
+    RequestModel, SingleUserEstimator, Spec, TargetFrame, TokenizerFamily, TrainedFrame,
 };
 use std::{collections::BTreeMap, sync::Arc};
 use stopdividingbyfour_registry::snapshot::{Assignment, Catalog, Rules, Snapshot, Training};
@@ -148,9 +148,22 @@ impl BoundSnapshot {
         binding.image = image;
         binding.audio = audio;
         let mut model = Model::from_binding(id, binding);
-        if let (Some(name), None) = (model.tokenizer_id(), model.provider()) {
-            model.request_frame = crate::RequestFrame::for_selection(id, Some(name));
-        }
+        model.request_frame.raw = match model.provider() {
+            Some(Provider {
+                provider: CountProvider::OpenAi,
+                single_message_overhead,
+            }) => single_message_overhead.map(RawFrame::OpenAi),
+            // Schema v1 omits Mistral. Only reuse its template for the same tokenizer.
+            None => match crate::RequestFrame::bundled(id) {
+                Some((name, frame @ RawFrame::Mistral(_)))
+                    if model.tokenizer_id() == Some(name) =>
+                {
+                    Some(frame)
+                }
+                _ => None,
+            },
+            _ => None,
+        };
         Some(model)
     }
 }

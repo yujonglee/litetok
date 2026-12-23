@@ -19,7 +19,7 @@ mod media;
 #[cfg(feature = "wire")]
 pub mod snapshot;
 mod spec;
-pub use spec::{Assignment, ModelSpec};
+pub use spec::{Assignment, ModelSpec, RawFrame};
 #[cfg(feature = "catalog")]
 mod models;
 #[cfg(feature = "catalog")]

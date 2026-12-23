@@ -14,7 +14,7 @@ use crate::{
         SourceLock,
     },
     CountProvider, Error, EstimatorAssignment, EstimatorId, Framing, GeminiFraming, ModelId,
-    ModelResolver, Result, TokenizerFamily, TokenizerId,
+    ModelResolver, RawFrame, Result, TokenizerFamily, TokenizerId,
 };
 use sha2::{Digest, Sha256};
 
@@ -142,15 +142,9 @@ impl ResolvedText<'_> {
         let spec = crate::ModelSpec::text(self.tokenizer.id().as_str())
             .expect("validated tokenizer")
             .with_assignment(self.tokenizer.estimator_id());
-        let spec = match self.api {
-            Some(CountApi {
-                provider: CountProvider::Mistral,
-                single_message_overhead: Some(cost),
-                ..
-            }) => {
-                spec.with_mistral_framing(u16::try_from(cost).expect("validated provider overhead"))
-            }
-            _ => spec,
+        let spec = match self.api.and_then(CountApi::raw_frame) {
+            Some(frame) => spec.with_raw_frame(frame),
+            None => spec,
         };
         if self.allows_exact() {
             spec
@@ -201,6 +195,16 @@ pub struct CountApi {
 }
 
 impl CountApi {
+    /// Local formatting supported by raw tokenizer counters.
+    pub fn raw_frame(self) -> Option<RawFrame> {
+        let cost = u16::try_from(self.single_message_overhead?).ok()?;
+        match self.provider {
+            CountProvider::Mistral => Some(RawFrame::Mistral(cost)),
+            CountProvider::OpenAi => Some(RawFrame::OpenAi(cost)),
+            CountProvider::Anthropic | CountProvider::Gemini => None,
+        }
+    }
+
     /// Remove the measured single-user frame from a hosted raw-text probe.
     pub fn raw_text_tokens(self, total: usize) -> Option<usize> {
         Some(total.saturating_sub(self.single_message_overhead?))

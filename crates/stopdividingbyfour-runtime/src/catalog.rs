@@ -55,8 +55,8 @@ impl BundledCatalog {
         } else {
             return None;
         };
-        if let Some(cost) = crate::RequestFrame::for_model(id).mistral_first_user {
-            spec = spec.with_mistral_framing(cost);
+        if let Some(frame) = crate::RequestFrame::for_model(id).raw {
+            spec = spec.with_raw_frame(frame);
         }
         if let Some(image) = image {
             spec = spec.with_image(image);

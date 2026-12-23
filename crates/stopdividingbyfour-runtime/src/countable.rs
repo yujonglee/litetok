@@ -6,7 +6,7 @@ use alloc::{string::String, vec::Vec};
 use core::convert::Infallible;
 
 use stopdividingbyfour_core::{AudioInput, ImageInput, VideoInput};
-use stopdividingbyfour_registry::Framing;
+use stopdividingbyfour_registry::{Framing, RawFrame};
 
 /// Something that counts tokens in any [`Countable`] input, abstracting over estimated counts,
 /// exact tokenization, or caller-supplied test doubles.
@@ -444,6 +444,11 @@ pub trait Request {
     /// Calls `each` with every item, in order.
     fn visit(&self, each: &mut dyn FnMut(Item<'_>));
 
+    /// Whether settings add prompt content beyond the items emitted by `visit`.
+    fn has_prompt_settings(&self) -> bool {
+        false
+    }
+
     /// Visits items grouped into turns for a whole-request estimator. A provider may
     /// represent parallel calls as separate messages when counting each text on its own.
     fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
@@ -468,6 +473,10 @@ impl<T: Request + ?Sized> Request for &T {
     #[inline]
     fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
         (**self).visit(each)
+    }
+
+    fn has_prompt_settings(&self) -> bool {
+        (**self).has_prompt_settings()
     }
 
     fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
@@ -584,46 +593,67 @@ fn visit_texts(request: &impl Request, roles: bool, each: &mut dyn FnMut(&str)) 
 /// the request format's framing and counts role labels as text.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct RequestFrame {
-    pub(crate) mistral_first_user: Option<u16>,
+    pub(crate) raw: Option<RawFrame>,
 }
 
 impl RequestFrame {
     /// Select the measured framing of a bundled model, if available.
     pub fn for_model(model: &str) -> Self {
-        Self::for_selection(model, None)
+        Self {
+            raw: Self::bundled(model).map(|(_, frame)| frame),
+        }
     }
 
-    // Schema v1 has no Mistral frame field. Only reuse the measured template
-    // when the downloaded model still selects the same tokenizer.
-    pub(crate) fn for_selection(model: &str, tokenizer: Option<&str>) -> Self {
-        let frames = crate::model::MISTRAL_FRAMINGS;
-        let mistral_first_user = frames
-            .binary_search_by_key(&model, |&(id, _, _)| id)
-            .ok()
-            .filter(|&i| tokenizer.is_none_or(|name| name == frames[i].1))
-            .map(|i| frames[i].2);
-        Self { mistral_first_user }
+    pub(crate) fn bundled(model: &str) -> Option<(&'static str, RawFrame)> {
+        let frames = crate::model::RAW_FRAMINGS;
+        let i = frames.binary_search_by_key(&model, |&(id, _, _)| id).ok()?;
+        Some((frames[i].1, frames[i].2))
     }
 
     /// Preserve an explicit catalog selection, including aliases with no provider.
     pub fn from_spec(spec: &crate::ModelSpec) -> Self {
         Self {
-            mistral_first_user: spec.mistral_first_user(),
+            raw: spec.raw_frame(),
         }
     }
 
     /// Mistral renders roles as controls and wraps function definitions in an array.
     pub fn is_mistral(self) -> bool {
-        self.mistral_first_user.is_some()
+        matches!(self.raw, Some(RawFrame::Mistral(_)))
     }
 
     /// Present the same text and overhead to both estimators and exact tokenizers.
-    pub fn flatten<R: Request>(self, request: R) -> impl Countable {
+    pub fn flatten<R: Request>(mut self, request: R) -> impl Countable {
+        // The OpenAI probe includes the role and reply. It gives no per-turn
+        // increment for longer conversations or other request formats.
+        if matches!(self.raw, Some(RawFrame::OpenAi(_)))
+            && (request.framing() != Framing::OPENAI
+                || request.has_prompt_settings()
+                || !single_user_text(&request))
+        {
+            self.raw = None;
+        }
+
         FramedRequest {
             request,
             frame: self,
         }
     }
+}
+
+fn single_user_text(request: &impl Request) -> bool {
+    let mut messages = 0;
+    let mut texts = 0;
+    let mut other = false;
+    request.visit(&mut |item| match item {
+        Item::Message {
+            role: "user",
+            name: None,
+        } if texts == 0 => messages += 1,
+        Item::Part(ContentPart::Text(text)) if !text.is_empty() => texts += 1,
+        _ => other = true,
+    });
+    messages == 1 && texts == 1 && !other
 }
 
 struct FramedRequest<R> {
@@ -633,7 +663,7 @@ struct FramedRequest<R> {
 
 impl<R: Request> Countable for FramedRequest<R> {
     fn texts(&self, each: &mut dyn FnMut(&str)) {
-        visit_texts(&self.request, !self.frame.is_mistral(), each);
+        visit_texts(&self.request, self.frame.raw.is_none(), each);
     }
 
     fn images(&self, each: &mut dyn FnMut(ImageInput)) {
@@ -649,8 +679,10 @@ impl<R: Request> Countable for FramedRequest<R> {
     }
 
     fn overhead(&self) -> usize {
-        let Some(first_user) = self.frame.mistral_first_user else {
-            return Flattened(&self.request).overhead();
+        let first_user = match self.frame.raw {
+            None => return Flattened(&self.request).overhead(),
+            Some(RawFrame::OpenAi(cost)) => return usize::from(cost),
+            Some(RawFrame::Mistral(cost)) => cost,
         };
         // Responses probes: two user controls, one assistant terminator.
         // Adjacent user turns share a boundary. Loose parts have no frame.
