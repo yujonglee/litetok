@@ -14,66 +14,21 @@ import {
 import { easeOut, MotionProvider, useHydrated } from "../lib/motion"
 import { cn, cva, type VariantProps } from "../lib/utils"
 
-export interface DiagramBox {
-  readonly width: number
-  readonly height: number
-}
+const NODE_WIDTH = 170
+const NODE_HEIGHT = { regular: 140, tall: 176 }
+const COLUMN_PITCH = 230
+const ROW_PADDING = 20
+const INSET = 16
+const EDGE_START = 0.08
+const EDGE_STEP = 0.22
+const CONTENT_OFFSET = 0.12
 
-export interface DiagramPitch {
-  readonly x: number
-  readonly y: number
-}
-
-export interface DiagramTiming {
-  readonly start: number
-  readonly step: number
-  readonly contentOffset: number
-}
-
-export interface DiagramNodeDescriptor {
-  readonly id: string
-  readonly x?: number
-  readonly y?: number
-  readonly width?: number
-  readonly height?: number
-}
-
-export interface PositionedDiagramNode {
+interface PositionedNode {
   readonly id: string
   readonly index: number
   readonly x: number
   readonly y: number
-  readonly width: number
   readonly height: number
-}
-
-export interface DiagramLayout {
-  readonly nodes: readonly PositionedDiagramNode[]
-  readonly byId: ReadonlyMap<string, PositionedDiagramNode>
-  readonly width: number
-  readonly height: number
-  readonly box: DiagramBox
-}
-
-export interface ConnectorGeometry {
-  readonly d: string
-  readonly labelX: number
-  readonly labelY: number
-}
-
-const SIZES = {
-  regular: { box: { width: 170, height: 140 }, pitch: { x: 230, y: 180 } },
-  tall: { box: { width: 170, height: 176 }, pitch: { x: 230, y: 216 } },
-} as const satisfies Record<string, { box: DiagramBox; pitch: DiagramPitch }>
-
-export type DiagramSize = keyof typeof SIZES
-
-const { box: DEFAULT_BOX, pitch: DEFAULT_PITCH } = SIZES.regular
-const INSET = 16
-const DEFAULT_TIMING: DiagramTiming = {
-  start: 0.08,
-  step: 0.22,
-  contentOffset: 0.12,
 }
 
 /** Fill for text and marks. `primary` is the subject and `baseline` is what it is compared with. */
@@ -90,7 +45,7 @@ export const toneVariants = cva("", {
   },
 })
 
-export type DiagramTone = NonNullable<VariantProps<typeof toneVariants>["tone"]>
+type DiagramTone = NonNullable<VariantProps<typeof toneVariants>["tone"]>
 
 const textVariants = cva("", {
   variants: {
@@ -102,150 +57,70 @@ const textVariants = cva("", {
   },
 })
 
-export type DiagramTextSize = NonNullable<
-  VariantProps<typeof textVariants>["size"]
->
+type DiagramTextSize = NonNullable<VariantProps<typeof textVariants>["size"]>
 
-type EdgeTone = "default" | "accent" | "muted"
-
-const EDGE_MARKER_FILLS: Record<EdgeTone, string> = {
-  default: "fill-muted-foreground",
-  accent: "fill-primary",
-  muted: "fill-border",
+function collectNodeIds(children: ReactNode): string[] {
+  const ids: string[] = []
+  Children.forEach(children, (child) => {
+    if (!isValidElement(child)) return
+    if (child.type === Fragment) {
+      ids.push(
+        ...collectNodeIds((child.props as { children?: ReactNode }).children)
+      )
+    } else if (child.type === Node) {
+      ids.push((child.props as DiagramNodeProps).id)
+    }
+  })
+  return ids
 }
 
-function edgeMarkerId(markerId: string, tone: EdgeTone): string {
-  return tone === "default" ? markerId : `${markerId}-${tone}`
-}
-
-export function layoutNodes(
-  descriptors: readonly DiagramNodeDescriptor[],
-  options: {
-    readonly columns: number
-    readonly box?: DiagramBox
-    readonly pitch?: DiagramPitch
-    readonly topPadding?: number
-  }
-): DiagramLayout {
-  const box = options.box ?? DEFAULT_BOX
-  const pitch = options.pitch ?? DEFAULT_PITCH
-  const topPadding = options.topPadding ?? 20
-  const columns = Math.max(1, options.columns)
-  const usedColumns = Math.min(columns, Math.max(1, descriptors.length))
-  const rows = Math.max(1, Math.ceil(descriptors.length / columns))
-
-  const nodes: PositionedDiagramNode[] = descriptors.map(
-    (descriptor, index) => ({
-      id: descriptor.id,
-      index,
-      x: descriptor.x ?? (index % columns) * pitch.x,
-      y: descriptor.y ?? topPadding + Math.floor(index / columns) * pitch.y,
-      width: descriptor.width ?? box.width,
-      height: descriptor.height ?? box.height,
-    })
-  )
-
-  const byId = new Map(nodes.map((node) => [node.id, node]))
-  const gridWidth = usedColumns * pitch.x - (pitch.x - box.width)
-  const gridHeight = rows * pitch.y
-  const maxRight = nodes.reduce(
-    (max, node) => Math.max(max, node.x + node.width),
-    gridWidth
-  )
-  const maxBottom = nodes.reduce(
-    (max, node) => Math.max(max, node.y + node.height + topPadding),
-    gridHeight
-  )
-
-  return { nodes, byId, width: maxRight, height: maxBottom, box }
-}
-
-export function connectorGeometry(
-  from: PositionedDiagramNode,
-  to: PositionedDiagramNode
-): ConnectorGeometry {
-  const fromCx = from.x + from.width / 2
-  const toCx = to.x + to.width / 2
-  const fromCy = from.y + from.height / 2
-
-  if (from.y === to.y) {
-    if (to.x >= from.x) {
-      const x1 = from.x + from.width + 8
-      const x2 = to.x - 8
-      return {
-        d: `M${x1} ${fromCy}H${x2}`,
-        labelX: (x1 + x2) / 2,
-        labelY: fromCy - 8,
-      }
-    }
-    const x1 = from.x - 8
-    const x2 = to.x + to.width + 8
-    return {
-      d: `M${x1} ${fromCy}H${x2}`,
-      labelX: (x1 + x2) / 2,
-      labelY: fromCy - 8,
-    }
-  }
-
-  if (fromCx === toCx) {
-    if (to.y > from.y) {
-      const y1 = from.y + from.height + 6
-      const y2 = to.y - 6
-      return {
-        d: `M${fromCx} ${y1}V${y2}`,
-        labelX: fromCx + 8,
-        labelY: (y1 + y2) / 2,
-      }
-    }
-    const y1 = from.y - 6
-    const y2 = to.y + to.height + 6
-    return {
-      d: `M${fromCx} ${y1}V${y2}`,
-      labelX: fromCx + 8,
-      labelY: (y1 + y2) / 2,
-    }
-  }
-
-  if (to.y > from.y) {
-    const gap = to.y - (from.y + from.height)
-    const midY = from.y + from.height + Math.max(10, Math.round(gap / 2))
-    return {
-      d: `M${fromCx} ${from.y + from.height + 4}V${midY}H${toCx}V${to.y - 6}`,
-      labelX: (fromCx + toCx) / 2,
-      labelY: midY - 6,
-    }
-  }
-
-  const gap = from.y - (to.y + to.height)
-  const midY = from.y - Math.max(10, Math.round(gap / 2))
+function layoutNodes(ids: readonly string[], columns: 2 | 4, height: number) {
+  const rowPitch = height + 2 * ROW_PADDING
+  const nodes: PositionedNode[] = ids.map((id, index) => ({
+    id,
+    index,
+    x: (index % columns) * COLUMN_PITCH,
+    y: ROW_PADDING + Math.floor(index / columns) * rowPitch,
+    height,
+  }))
+  const usedColumns = Math.min(columns, Math.max(1, ids.length))
+  const rows = Math.max(1, Math.ceil(ids.length / columns))
   return {
-    d: `M${fromCx} ${from.y - 4}V${midY}H${toCx}V${to.y + to.height + 6}`,
-    labelX: (fromCx + toCx) / 2,
-    labelY: midY - 6,
+    nodes,
+    byId: new Map(nodes.map((node) => [node.id, node])),
+    nodeHeight: height,
+    width: NODE_WIDTH + (usedColumns - 1) * COLUMN_PITCH,
+    height: rows * rowPitch,
   }
 }
 
-export function connectorPath(
-  from: PositionedDiagramNode,
-  to: PositionedDiagramNode
-): string {
-  return connectorGeometry(from, to).d
+function flowPath(from: PositionedNode, to: PositionedNode): string {
+  if (from.y === to.y) {
+    const y = from.y + from.height / 2
+    return `M${from.x + NODE_WIDTH + 8} ${y}H${to.x - 8}`
+  }
+
+  // Wrap through the space between rows, from the last column back to the first.
+  const bottom = from.y + from.height
+  const start = from.x + NODE_WIDTH / 2
+  const end = to.x + NODE_WIDTH / 2
+  return `M${start} ${bottom + 4}V${bottom + ROW_PADDING}H${end}V${to.y - 6}`
 }
 
-export interface DiagramContextValue {
-  readonly layout: DiagramLayout
+interface DiagramContextValue {
+  readonly layout: ReturnType<typeof layoutNodes>
   readonly markerId: string
-  readonly timing: DiagramTiming
 }
 
-export interface DiagramNodeContextValue extends PositionedDiagramNode {
+interface DiagramNodeContextValue {
+  readonly height: number
   readonly delay: number
 }
 
 const DiagramContext = createContext<DiagramContextValue | null>(null)
 const DiagramNodeContext = createContext<DiagramNodeContextValue | null>(null)
 
-export function useDiagram(): DiagramContextValue {
+function useDiagram(): DiagramContextValue {
   const ctx = useContext(DiagramContext)
   if (!ctx) {
     throw new Error(
@@ -255,64 +130,13 @@ export function useDiagram(): DiagramContextValue {
   return ctx
 }
 
-export function useDiagramNode(): DiagramNodeContextValue | null {
-  return useContext(DiagramNodeContext)
-}
-
-export type DiagramGroupProps = ComponentProps<"g">
-
-export function Group({ className, ...props }: DiagramGroupProps) {
-  return <g data-slot="diagram-group" className={className} {...props} />
-}
-
-function collectNodes(children: ReactNode): DiagramNodeDescriptor[] {
-  const result: DiagramNodeDescriptor[] = []
-  Children.forEach(children, (child) => {
-    if (!isValidElement(child)) return
-    if (child.type === Fragment || child.type === Group) {
-      result.push(
-        ...collectNodes((child.props as { children?: ReactNode }).children)
-      )
-      return
-    }
-    if (child.type === Node) {
-      const props = child.props as DiagramNodeProps
-      result.push({
-        id: props.id,
-        x: props.x,
-        y: props.y,
-        width: props.width,
-        height: props.height,
-      })
-    }
-  })
-  return result
-}
-
-function resolveNodeDelay(index: number, timing: DiagramTiming): number {
-  if (index <= 0) return 0
-  return timing.start + (index - 1) * timing.step + timing.contentOffset
-}
-
-type DiagramCanvasProps = Omit<SVGMotionProps<SVGSVGElement>, "children"> & {
-  columns?: number
-  size?: DiagramSize
-  box?: DiagramBox
-  pitch?: DiagramPitch
-  topPadding?: number
-  timing?: Partial<DiagramTiming>
-  nodes?: readonly DiagramNodeDescriptor[]
+type DiagramRootProps = Omit<SVGMotionProps<SVGSVGElement>, "children"> & {
+  size?: keyof typeof NODE_HEIGHT
   label: string
   children?: ReactNode
 }
 
-export type DiagramRootProps = Omit<DiagramCanvasProps, "columns"> & {
-  /** Nodes per row. Defaults to two on narrow screens and four from `sm` up. */
-  columns?: number
-}
-
-export function Root({ columns, ...props }: DiagramRootProps) {
-  if (columns !== undefined) return <Canvas columns={columns} {...props} />
+export function Root(props: DiagramRootProps) {
   return (
     <>
       <div className="sm:hidden">
@@ -326,35 +150,24 @@ export function Root({ columns, ...props }: DiagramRootProps) {
 }
 
 function Canvas({
-  columns = 4,
+  columns,
   size = "regular",
-  box = SIZES[size].box,
-  pitch = SIZES[size].pitch,
-  topPadding,
-  timing: timingProp,
-  nodes: explicitNodes,
   label,
   className,
   children,
   ...props
-}: DiagramRootProps) {
+}: DiagramRootProps & { columns: 2 | 4 }) {
   const hydrated = useHydrated()
   const markerId = `diagram-arrow-${useId().replace(/:/g, "")}`
-  const layout = layoutNodes(explicitNodes ?? collectNodes(children), {
+  const layout = layoutNodes(
+    collectNodeIds(children),
     columns,
-    box,
-    pitch,
-    topPadding,
-  })
-  const timing: DiagramTiming = {
-    start: timingProp?.start ?? DEFAULT_TIMING.start,
-    step: timingProp?.step ?? DEFAULT_TIMING.step,
-    contentOffset: timingProp?.contentOffset ?? DEFAULT_TIMING.contentOffset,
-  }
+    NODE_HEIGHT[size]
+  )
 
   return (
     <MotionProvider>
-      <DiagramContext.Provider value={{ layout, markerId, timing }}>
+      <DiagramContext.Provider value={{ layout, markerId }}>
         <m.svg
           data-slot="diagram"
           key={hydrated ? "live" : "ssr"}
@@ -368,22 +181,17 @@ function Canvas({
           {...props}
         >
           <defs>
-            {(Object.entries(EDGE_MARKER_FILLS) as [EdgeTone, string][]).map(
-              ([tone, fillClass]) => (
-                <marker
-                  key={tone}
-                  id={edgeMarkerId(markerId, tone)}
-                  viewBox="0 0 8 8"
-                  refX="7"
-                  refY="4"
-                  markerWidth="8"
-                  markerHeight="8"
-                  orient="auto"
-                >
-                  <path d="M0 0L8 4L0 8z" className={fillClass} />
-                </marker>
-              )
-            )}
+            <marker
+              id={markerId}
+              viewBox="0 0 8 8"
+              refX="7"
+              refY="4"
+              markerWidth="8"
+              markerHeight="8"
+              orient="auto"
+            >
+              <path d="M0 0L8 4L0 8z" className="fill-muted-foreground" />
+            </marker>
           </defs>
           {children}
         </m.svg>
@@ -392,7 +200,7 @@ function Canvas({
   )
 }
 
-export const nodeFrameVariants = cva("transition-colors", {
+const nodeFrameVariants = cva("transition-colors", {
   variants: {
     tone: {
       default: "fill-card stroke-border",
@@ -406,71 +214,53 @@ export const nodeFrameVariants = cva("transition-colors", {
   },
 })
 
-export type DiagramNodeFrameProps = ComponentProps<"rect"> &
-  VariantProps<typeof nodeFrameVariants>
+type NodeFrameProps = VariantProps<typeof nodeFrameVariants> & {
+  height: number
+}
 
-export function NodeFrame({
-  width,
-  height,
-  rx = 12,
-  tone = "default",
-  className,
-  ...props
-}: DiagramNodeFrameProps) {
-  const node = useContext(DiagramNodeContext)
+function NodeFrame({ height, tone }: NodeFrameProps) {
   return (
     <rect
       data-slot="diagram-node-frame"
       data-tone={tone ?? "default"}
-      width={width ?? node?.width ?? DEFAULT_BOX.width}
-      height={height ?? node?.height ?? DEFAULT_BOX.height}
-      rx={rx}
-      className={cn(nodeFrameVariants({ tone }), className)}
-      {...props}
+      width={NODE_WIDTH}
+      height={height}
+      rx={12}
+      className={nodeFrameVariants({ tone })}
     />
   )
 }
 
-export type DiagramNodeProps = Omit<ComponentProps<"g">, "title"> & {
+type DiagramNodeProps = Omit<
+  ComponentProps<"g">,
+  "title" | "x" | "y" | "width" | "height" | "radius"
+> & {
   id: string
   title?: ReactNode
   note?: ReactNode
-  x?: number
-  y?: number
-  width?: number
-  height?: number
-  radius?: number
-  tone?: DiagramNodeFrameProps["tone"]
-  frame?: ReactNode
+  tone?: NodeFrameProps["tone"]
 }
 
 export function Node({
   id,
   title,
   note,
-  x,
-  y,
-  width,
-  height,
-  radius = 12,
   tone,
-  frame,
   className,
   children,
   ...props
 }: DiagramNodeProps) {
-  const { layout, timing } = useDiagram()
-  const positioned = layout.byId.get(id) ?? {
-    id,
+  const { layout } = useDiagram()
+  const { index, x, y, height } = layout.byId.get(id) ?? {
     index: 0,
-    x: x ?? 0,
-    y: y ?? 0,
-    width: width ?? layout.box.width,
-    height: height ?? layout.box.height,
+    x: 0,
+    y: 0,
+    height: layout.nodeHeight,
   }
-  const value: DiagramNodeContextValue = {
-    ...positioned,
-    delay: resolveNodeDelay(positioned.index, timing),
+  const value = {
+    height,
+    delay:
+      index === 0 ? 0 : EDGE_START + (index - 1) * EDGE_STEP + CONTENT_OFFSET,
   }
 
   return (
@@ -478,209 +268,141 @@ export function Node({
       <g
         data-slot="diagram-node"
         data-node-id={id}
-        transform={`translate(${positioned.x} ${positioned.y})`}
+        transform={`translate(${x} ${y})`}
         className={className}
         {...props}
       >
-        {frame !== undefined ? frame : <NodeFrame rx={radius} tone={tone} />}
+        <NodeFrame height={height} tone={tone} />
         {title !== undefined && <NodeTitle>{title}</NodeTitle>}
         {children}
-        {note !== undefined && <NodeNote>{note}</NodeNote>}
+        {note !== undefined && <NodeNote height={height}>{note}</NodeNote>}
       </g>
     </DiagramNodeContext.Provider>
   )
 }
 
-export type DiagramNodeTitleProps = ComponentProps<"text">
-
-export function NodeTitle({
-  x = INSET,
-  y = 28,
-  className,
-  ...props
-}: DiagramNodeTitleProps) {
+function NodeTitle({ children }: { children: ReactNode }) {
   return (
     <text
       data-slot="diagram-node-title"
-      x={x}
-      y={y}
-      className={cn("fill-foreground text-[16px]", className)}
-      {...props}
-    />
+      x={INSET}
+      y={28}
+      className="fill-foreground text-[16px]"
+    >
+      {children}
+    </text>
   )
 }
 
-export type DiagramNodeContentProps = SVGMotionProps<SVGGElement> & {
-  delay?: number
+function NodeContent({
+  stagger: step,
+  children,
+}: {
   stagger?: number
-}
-
-export function NodeContent({
-  delay,
-  stagger: staggerStep,
-  variants,
-  className,
-  ...props
-}: DiagramNodeContentProps) {
-  const node = useContext(DiagramNodeContext)
-  const resolvedDelay = delay ?? node?.delay ?? 0
-  const resolvedVariants =
-    variants ??
-    ({
-      hidden: {},
-      visible: {
-        transition: {
-          delayChildren:
-            staggerStep !== undefined
-              ? stagger(staggerStep, { startDelay: resolvedDelay })
-              : resolvedDelay,
-        },
-      },
-    } as const)
-
+  children: ReactNode
+}) {
+  const delay = useContext(DiagramNodeContext)?.delay ?? 0
+  const delayChildren =
+    step === undefined ? delay : stagger(step, { startDelay: delay })
   return (
     <m.g
       data-slot="diagram-node-content"
-      variants={resolvedVariants}
-      className={className}
-      {...props}
-    />
+      variants={{ hidden: {}, visible: { transition: { delayChildren } } }}
+    >
+      {children}
+    </m.g>
   )
 }
 
-export type DiagramNodeNoteProps = ComponentProps<"text">
-
-export function NodeNote({
-  x = INSET,
-  y,
-  className,
-  ...props
-}: DiagramNodeNoteProps) {
-  const node = useContext(DiagramNodeContext)
-  const resolvedY = y ?? (node ? node.height - 12 : DEFAULT_BOX.height - 12)
+function NodeNote({
+  height,
+  children,
+}: {
+  height: number
+  children: ReactNode
+}) {
   return (
     <text
       data-slot="diagram-node-note"
-      x={x}
-      y={resolvedY}
+      x={INSET}
+      y={height - 12}
       className={cn(
         toneVariants({ tone: "muted" }),
-        textVariants({ size: "label" }),
-        className
+        textVariants({ size: "label" })
       )}
-      {...props}
-    />
+    >
+      {children}
+    </text>
   )
 }
 
-export type DiagramRevealProps = SVGMotionProps<SVGGElement> & {
-  y?: number
-  duration?: number
-  delay?: number
-}
-
-export function Reveal({
-  y = 4,
-  duration = 0.28,
-  delay,
-  variants,
-  className,
-  ...props
-}: DiagramRevealProps) {
-  const resolvedVariants = variants ?? {
-    hidden: { opacity: 0, y },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: {
-        duration,
-        ...(delay !== undefined ? { delay } : {}),
-        ease: easeOut,
-      },
-    },
-  }
-
+function Reveal({ children }: { children: ReactNode }) {
   return (
     <m.g
       data-slot="diagram-reveal"
-      variants={resolvedVariants}
-      className={className}
-      {...props}
-    />
+      variants={{
+        hidden: { opacity: 0, y: 4 },
+        visible: {
+          opacity: 1,
+          y: 0,
+          transition: { duration: 0.28, ease: easeOut },
+        },
+      }}
+    >
+      {children}
+    </m.g>
   )
 }
 
-export type DiagramBarsProps = Omit<
-  ComponentProps<"g">,
-  "children" | "values"
-> & {
+type DiagramBarsProps = {
   values: readonly number[]
-  x?: number
   baseline?: number
-  step?: number
-  barWidth?: number
-  radius?: number
-  minHeight?: number
   showBaseline?: boolean
-  baselineClassName?: string
   tone?: DiagramTone | ((value: number, index: number) => DiagramTone)
-  stagger?: number
-  duration?: number
 }
 
 export function Bars({
   values,
-  x = INSET,
   baseline,
-  step = 5.2,
-  barWidth = 3.2,
-  radius = 1,
-  minHeight = 1,
   showBaseline = false,
-  baselineClassName,
   tone = "primary",
-  stagger: staggerStep = 0.01,
-  duration = 0.25,
-  className,
-  ...props
 }: DiagramBarsProps) {
   const node = useContext(DiagramNodeContext)
-  const nodeWidth = node?.width ?? DEFAULT_BOX.width
-  const baselineY = baseline ?? (node?.height ?? DEFAULT_BOX.height) - 30
+  const baselineY = baseline ?? (node?.height ?? NODE_HEIGHT.regular) - 30
   const barVariants = {
     hidden: { scaleY: 0 },
     visible: {
       scaleY: 1,
-      transition: { duration, ease: easeOut },
+      transition: { duration: 0.25, ease: easeOut },
     },
   }
 
   return (
-    <g data-slot="diagram-bars" className={className} {...props}>
+    <g data-slot="diagram-bars">
       {showBaseline && (
         <line
           data-slot="diagram-bars-baseline"
-          x1={Math.max(0, x - 2)}
+          x1={INSET - 2}
           y1={baselineY}
-          x2={Math.max(x, nodeWidth - x + 2)}
+          x2={NODE_WIDTH - INSET + 2}
           y2={baselineY}
-          className={cn("stroke-border", baselineClassName)}
+          className="stroke-border"
         />
       )}
-      <NodeContent stagger={staggerStep}>
+      <NodeContent stagger={0.01}>
         {values.map((value, index) => {
           const positive = value >= 0
-          const height = Math.max(minHeight, Math.abs(value))
+          const height = Math.max(1, Math.abs(value))
           const barTone = typeof tone === "function" ? tone(value, index) : tone
           return (
             <m.rect
               key={index}
               data-slot="diagram-bar"
-              x={x + index * step}
+              x={INSET + index * 5.2}
               y={positive ? baselineY - height : baselineY}
-              width={barWidth}
+              width={3.2}
               height={height}
-              rx={radius}
+              rx={1}
               className={toneVariants({ tone: barTone })}
               style={{
                 transformBox: "fill-box",
@@ -695,7 +417,7 @@ export function Bars({
   )
 }
 
-export type DiagramTextProps = ComponentProps<"text"> & {
+type DiagramTextProps = ComponentProps<"text"> & {
   size?: DiagramTextSize
   tone?: DiagramTone
 }
@@ -715,19 +437,7 @@ export function Text({
   )
 }
 
-export type DiagramSpanProps = ComponentProps<"tspan"> & { tone: DiagramTone }
-
-export function Span({ tone, className, ...props }: DiagramSpanProps) {
-  return (
-    <tspan
-      data-slot="diagram-span"
-      className={cn(toneVariants({ tone }), className)}
-      {...props}
-    />
-  )
-}
-
-export interface DiagramRow {
+interface DiagramRow {
   readonly label: string
   readonly value: ReactNode
 }
@@ -738,20 +448,25 @@ function LabeledValue({
   y,
   tone,
 }: DiagramRow & { y: number; tone: DiagramTone }) {
-  const width = useContext(DiagramNodeContext)?.width ?? DEFAULT_BOX.width
   return (
     <>
       <Text x={INSET} y={y} size="label" tone="muted">
         {label}
       </Text>
-      <Text x={width - INSET} y={y} size="label" tone={tone} textAnchor="end">
+      <Text
+        x={NODE_WIDTH - INSET}
+        y={y}
+        size="label"
+        tone={tone}
+        textAnchor="end"
+      >
         {value}
       </Text>
     </>
   )
 }
 
-export type DiagramRowsProps = {
+type DiagramRowsProps = {
   rows: readonly DiagramRow[]
   tone?: DiagramTone
 }
@@ -768,16 +483,15 @@ export function Rows({ rows, tone = "default" }: DiagramRowsProps) {
   )
 }
 
-export interface DiagramMeter extends DiagramRow {
+interface DiagramMeter extends DiagramRow {
   /** Filled share of the track, from 0 to 1. */
   readonly fraction: number
   readonly tone: DiagramTone
 }
 
-export type DiagramMetersProps = { meters: readonly DiagramMeter[] }
+type DiagramMetersProps = { meters: readonly DiagramMeter[] }
 
 export function Meters({ meters }: DiagramMetersProps) {
-  const width = useContext(DiagramNodeContext)?.width ?? DEFAULT_BOX.width
   return (
     <NodeContent stagger={0.08}>
       {meters.map(({ label, value, fraction, tone }, index) => {
@@ -793,7 +507,7 @@ export function Meters({ meters }: DiagramMetersProps) {
             <m.rect
               x={INSET}
               y={y + 8}
-              width={(width - 2 * INSET) * fraction}
+              width={(NODE_WIDTH - 2 * INSET) * fraction}
               height="8"
               rx="2"
               className={toneVariants({ tone })}
@@ -813,7 +527,7 @@ export function Meters({ meters }: DiagramMetersProps) {
   )
 }
 
-export type DiagramStatProps = {
+type DiagramStatProps = {
   value: ReactNode
   caption?: ReactNode
   tone?: DiagramTone
@@ -836,7 +550,7 @@ export function Stat({ value, caption, tone = "primary" }: DiagramStatProps) {
   )
 }
 
-export type DiagramTextStackProps = ComponentProps<"g"> & {
+type DiagramTextStackProps = ComponentProps<"g"> & {
   x?: number
   y?: number
   lineHeight?: number
@@ -878,159 +592,37 @@ export function TextStack({
   )
 }
 
-export const edgeVariants = cva("fill-none", {
-  variants: {
-    tone: {
-      default: "stroke-muted-foreground",
-      accent: "stroke-primary",
-      muted: "stroke-border",
-    },
-    line: {
-      solid: "",
-      dashed: "[stroke-dasharray:4_3]",
-    },
-  },
-  defaultVariants: {
-    tone: "default",
-    line: "solid",
-  },
-})
-
-export type DiagramEdgeLabelProps = SVGMotionProps<SVGTextElement> & {
-  delay?: number
-}
-
-export function EdgeLabel({
-  delay = 0,
-  variants,
-  className,
-  ...props
-}: DiagramEdgeLabelProps) {
-  const resolvedVariants = variants ?? {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: { duration: 0.22, delay, ease: easeOut },
-    },
-  }
-
+export function Flow() {
+  const { layout, markerId } = useDiagram()
   return (
-    <m.text
-      data-slot="diagram-edge-label"
-      textAnchor="middle"
-      variants={resolvedVariants}
-      className={cn("fill-muted-foreground text-[11px]", className)}
-      {...props}
-    />
-  )
-}
-
-export type DiagramEdgeProps = SVGMotionProps<SVGPathElement> &
-  VariantProps<typeof edgeVariants> & {
-    from: string
-    to: string
-    delay?: number
-    label?: ReactNode
-    labelProps?: DiagramEdgeLabelProps
-  }
-
-export function Edge({
-  from,
-  to,
-  d,
-  delay,
-  tone = "default",
-  line = "solid",
-  markerEnd,
-  variants,
-  label,
-  labelProps,
-  className,
-  ...props
-}: DiagramEdgeProps) {
-  const { layout, markerId, timing } = useDiagram()
-  const source = layout.byId.get(from)
-  const target = layout.byId.get(to)
-  if (!source || !target) return null
-
-  const geo = connectorGeometry(source, target)
-  const resolvedDelay = delay ?? timing.start + source.index * timing.step
-  const resolvedTone: EdgeTone = tone ?? "default"
-  const resolvedMarker =
-    markerEnd ?? `url(#${edgeMarkerId(markerId, resolvedTone)})`
-  const resolvedVariants = variants ?? {
-    hidden: { pathLength: 0, opacity: 0 },
-    visible: {
-      pathLength: 1,
-      opacity: 1,
-      transition: { duration: 0.28, delay: resolvedDelay, ease: easeOut },
-    },
-  }
-
-  const path = (
-    <m.path
-      data-slot="diagram-edge"
-      data-from={from}
-      data-to={to}
-      data-tone={resolvedTone}
-      data-line={line ?? "solid"}
-      d={d ?? geo.d}
-      className={cn(edgeVariants({ tone, line }), className)}
-      strokeWidth="1.5"
-      markerEnd={resolvedMarker}
-      variants={resolvedVariants}
-      {...props}
-    />
-  )
-
-  if (label === undefined) return path
-
-  return (
-    <g data-slot="diagram-edge-group" data-from={from} data-to={to}>
-      {path}
-      <EdgeLabel
-        x={geo.labelX}
-        y={geo.labelY}
-        delay={resolvedDelay + 0.08}
-        {...labelProps}
-      >
-        {label}
-      </EdgeLabel>
-    </g>
-  )
-}
-
-export type DiagramFlowProps = ComponentProps<"g"> & {
-  delayStart?: number
-  delayStep?: number
-  tone?: DiagramEdgeProps["tone"]
-  line?: DiagramEdgeProps["line"]
-}
-
-export function Flow({
-  delayStart,
-  delayStep,
-  tone,
-  line,
-  className,
-  ...props
-}: DiagramFlowProps) {
-  const { layout, timing } = useDiagram()
-  const start = delayStart ?? timing.start
-  const step = delayStep ?? timing.step
-  return (
-    <g data-slot="diagram-flow" className={className} {...props}>
-      {layout.nodes.slice(0, -1).map((from, index) => {
-        const to = layout.nodes[index + 1]
-        if (!to) return null
+    <g data-slot="diagram-flow">
+      {layout.nodes.slice(1).map((to, index) => {
+        const from = layout.nodes[index]
+        if (!from) return null
         return (
-          <Edge
-            key={`${from.id}-${to.id}`}
-            from={from.id}
-            to={to.id}
-            tone={tone}
-            line={line}
-            delay={start + index * step}
+          <m.path
+            key={to.id}
+            data-slot="diagram-edge"
+            data-from={from.id}
+            data-to={to.id}
+            data-tone="default"
+            data-line="solid"
+            d={flowPath(from, to)}
+            className="fill-none stroke-muted-foreground"
+            strokeWidth="1.5"
+            markerEnd={`url(#${markerId})`}
+            variants={{
+              hidden: { pathLength: 0, opacity: 0 },
+              visible: {
+                pathLength: 1,
+                opacity: 1,
+                transition: {
+                  duration: 0.28,
+                  delay: EDGE_START + index * EDGE_STEP,
+                  ease: easeOut,
+                },
+              },
+            }}
           />
         )
       })}

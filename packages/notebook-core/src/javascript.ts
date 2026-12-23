@@ -140,31 +140,10 @@ function createPostJson(fetchFn: typeof globalThis.fetch) {
   };
 }
 
-function isKernelOptions(value: Modules | KernelOptions): value is KernelOptions {
-  const keys = Object.keys(value);
-  if (keys.length === 0) return false;
-  if (!keys.every((key) => key === 'modules' || key === 'fetch' || key === 'notebook' || key === 'catalog')) {
-    return false;
-  }
-  if ('fetch' in value && value.fetch !== undefined && typeof value.fetch !== 'function') return false;
-  return true;
-}
-
 // Runs JavaScript cells that may import only 'notebook' and the modules given here, keyed by
 // import specifier. With `fetch`, 'notebook' also exports `fetch` and `postJson`, so cells call
 // the consumer's router and never the network.
-export function javascriptKernel(options: KernelOptions): Kernel;
-export function javascriptKernel(modules: Modules, fetch?: typeof globalThis.fetch): Kernel;
-export function javascriptKernel(
-  modulesOrOptions: Modules | KernelOptions,
-  legacyFetch?: typeof globalThis.fetch,
-): Kernel {
-  const options: KernelOptions =
-    legacyFetch !== undefined
-      ? { modules: modulesOrOptions as Modules, fetch: legacyFetch }
-      : isKernelOptions(modulesOrOptions)
-        ? modulesOrOptions
-        : { modules: modulesOrOptions };
+export function javascriptKernel(options: KernelOptions = {}): Kernel {
   const fetchFn = options.fetch;
   const catalog = options.catalog ?? builtinCatalog;
   const builtinNotebook: Module = {
