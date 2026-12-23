@@ -1,4 +1,4 @@
-/// Measured text-only countTokens framing. The first turn includes request-wide overhead.
+/// Text-only countTokens framing. The first turn includes request-wide overhead.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "wire", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "wire", serde(deny_unknown_fields))]
@@ -31,6 +31,18 @@ impl<'de> serde::Deserialize<'de> for GeminiRole {
 }
 
 impl GeminiFraming {
+    /// Approximate unmeasured requests with one role token per turn, as in
+    /// the measured Gemini Flash templates. System text is counted separately.
+    pub const FALLBACK: Self = Self {
+        first_user: 1,
+        first_model: 1,
+        user_to_user: 1,
+        user_to_model: 1,
+        model_to_user: 1,
+        model_to_model: 1,
+        system: 0,
+    };
+
     /// Fixed tokens for a nonempty list of turns, excluding all text parts.
     /// A system instruction is separate from the turns and charged once.
     pub fn overhead(

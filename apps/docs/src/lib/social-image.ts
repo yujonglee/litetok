@@ -13,7 +13,7 @@ const excerptFont = Buffer.from(excerptFontUrl.slice(excerptFontUrl.indexOf(',')
 
 const EXCERPT_CHARACTERS = 240;
 
-type SocialImageShare = Pick<Share, 'text' | 'model' | 'tokenizer' | 'exactTokens'>;
+type SocialImageShare = Pick<Share, 'text' | 'model' | 'tokenizer' | 'exactTokens'> & { estimatedTokens?: number };
 
 function excerpt(text: string) {
   const collapsed = text.slice(0, 1000).replace(/\s+/g, ' ').trim();
@@ -29,7 +29,7 @@ function cardShare(share: SocialImageShare): SocialCardShare {
     chars,
     model: share.model,
     naive,
-    estimate: tokens,
+    estimate: share.estimatedTokens ?? tokens,
     exact: share.exactTokens,
   };
 }

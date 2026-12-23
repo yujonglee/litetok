@@ -61,7 +61,7 @@ for (const [target, api] of Object.entries({ wasm, native })) {
     assert.equal(fetched.estimateMessages(hi(mythos)).total, expected + 100)
     assert.equal(fetched.estimateMessages(hi('claude-next')).total, expected + 200)
     for (const id of ['new-base', 'new-field', 'camel-case', 'too-large']) {
-      assert.throws(() => fetched.estimateMessages(hi(id)), { code: 'InvalidArg' })
+      assert.deepEqual(fetched.estimateMessages(hi(id)), api.estimateMessages(hi('unlisted')))
     }
     const body = { model: base, messages: [{ role: 'user', content: 'Hi' }] }
     assert.equal(fetched.estimateMessages(body).calibrated, true)

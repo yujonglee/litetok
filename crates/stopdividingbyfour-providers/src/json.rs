@@ -58,7 +58,7 @@ pub(crate) fn tagged<T: DeserializeOwned, E: Error>(object: Map<String, Value>) 
 pub(crate) fn to_string(value: &Value) -> String {
     let mut json = Vec::new();
     value
-        .serialize(&mut Serializer::with_formatter(&mut json, JsNumbers))
+        .serialize(&mut Serializer::with_formatter(&mut json, JsJson::Compact))
         .expect("a `Value` is always valid JSON");
     String::from_utf8(json).expect("JSON is UTF-8")
 }
@@ -83,21 +83,28 @@ pub(crate) fn mistral_tools(mut tools: Vec<Value>, legacy: bool) -> String {
     }
     let mut output = Vec::new();
     tools
-        .serialize(&mut Serializer::with_formatter(&mut output, Spaced))
+        .serialize(&mut Serializer::with_formatter(&mut output, JsJson::Spaced))
         .expect("JSON tool definitions serialize");
     String::from_utf8(output).expect("JSON is UTF-8")
 }
 
-struct Spaced;
+// Both tool templates use the same number spelling across host languages.
+enum JsJson {
+    Compact,
+    Spaced,
+}
 
-impl Formatter for Spaced {
+impl Formatter for JsJson {
     fn begin_array_value<W: ?Sized + io::Write>(
         &mut self,
         writer: &mut W,
         first: bool,
     ) -> io::Result<()> {
         if !first {
-            writer.write_all(b", ")?;
+            writer.write_all(match self {
+                Self::Compact => b",",
+                Self::Spaced => b", ",
+            })?;
         }
         Ok(())
     }
@@ -111,13 +118,12 @@ impl Formatter for Spaced {
     }
 
     fn begin_object_value<W: ?Sized + io::Write>(&mut self, writer: &mut W) -> io::Result<()> {
-        writer.write_all(b": ")
+        writer.write_all(match self {
+            Self::Compact => b":",
+            Self::Spaced => b": ",
+        })
     }
-}
 
-struct JsNumbers;
-
-impl Formatter for JsNumbers {
     fn write_u64<W: ?Sized + io::Write>(&mut self, writer: &mut W, value: u64) -> io::Result<()> {
         self.write_f64(writer, value as f64)
     }

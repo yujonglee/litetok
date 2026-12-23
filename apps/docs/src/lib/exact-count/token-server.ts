@@ -1,4 +1,4 @@
-import type { ExactCountResult, TokenizerService } from '@stopdividingbyfour/tokenizer-contract';
+import type { CountResult, TokenizerService } from '@stopdividingbyfour/tokenizer-contract';
 import { hostedProvider, type EstimatorCatalog } from '../model-catalog.ts';
 import type { CounterBackend } from './counter.ts';
 
@@ -7,17 +7,17 @@ export function tokenServerCounter(server: TokenizerService, catalog: EstimatorC
   return {
     supports({ model, tokenizer }) {
       if (hostedProvider(catalog, model)) return catalog.models[model] === tokenizer;
-      return catalog.estimators[tokenizer]?.kind === 'text' && !catalog.withoutExactSource.includes(model);
+      return catalog.estimators[tokenizer]?.kind === 'text';
     },
     async count({ text, model }, { startupWaitMs, timeoutMs }) {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const timeout = new Promise<ExactCountResult>((resolve) => {
+      const timeout = new Promise<CountResult>((resolve) => {
         timer = setTimeout(resolve, timeoutMs, { status: 'failed' });
       });
       try {
         const passthrough = hostedProvider(catalog, model);
         const request = passthrough ? { text, model, passthrough } : { text, model };
-        return await Promise.race([server.countExact(request, { startupWaitMs }), timeout]);
+        return await Promise.race([server.count(request, { startupWaitMs }), timeout]);
       } catch (error) {
         console.error(error);
         return { status: 'failed' };

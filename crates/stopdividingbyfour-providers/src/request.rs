@@ -9,8 +9,8 @@ use macro_rules_attribute::apply;
 use serde_json::Value;
 use stopdividingbyfour_runtime::{
     binding::messages, image_dimensions, AudioFormat, AudioInput, ContentPart, Framing,
-    ImageDetail, ImageInput, Item, Model, ModelSpec, Request, RequestEstimate, RequestFrame,
-    TextTokenizer, ToolChoice,
+    ImageDetail, ImageInput, Item, Model, Request, RequestEstimate, RequestFrame, TextTokenizer,
+    ToolChoice,
 };
 
 use crate::{json, Error, Result};
@@ -117,19 +117,10 @@ impl ProviderRequest {
         self.estimate_with(Model::from_id)
     }
 
-    /// Substitute raw weights for a request with known Mistral framing but no
-    /// local tokenizer (Codestral). Call only after normal resolution misses.
+    /// Substitute raw weights after a local counter miss, independently of framing.
     pub fn substitute_estimator(&self, tokenizer: &str) -> Option<TextTokenizer> {
-        if !self.frame().is_mistral() {
-            return None;
-        }
         stopdividingbyfour_runtime::fallback_text_estimator(Some(tokenizer))
             .map(|(weights, _)| weights)
-    }
-
-    fn substitute_model(&self, tokenizer: &str) -> Option<Model> {
-        let weights = self.substitute_estimator(tokenizer)?;
-        Model::from_spec(&self.model, &ModelSpec::text(weights.name())?).ok()
     }
 
     /// [`estimate`](Self::estimate), with `resolve` finding the model by its ID.
@@ -137,22 +128,11 @@ impl ProviderRequest {
         &self,
         resolve: impl FnOnce(&str) -> stopdividingbyfour_runtime::Result<Model>,
     ) -> Result<RequestEstimate> {
-        let (model, frame) = match resolve(&self.model) {
-            Err(error @ stopdividingbyfour_runtime::Error::UnknownModel { .. }) => (
-                self.substitute_model(&self.model).ok_or(error)?,
-                self.frame(),
-            ),
-            result => {
-                let model = result?;
-                let frame = self.frame.unwrap_or_else(|| model.request_frame());
-                let model = if frame.is_mistral() {
-                    model.with_substitute_text()
-                } else {
-                    model
-                };
-                (model, frame)
-            }
-        };
+        self.estimate_resolved(&Model::resolve_request(&self.model, resolve)?)
+    }
+
+    pub(crate) fn estimate_resolved(&self, model: &Model) -> Result<RequestEstimate> {
+        let frame = self.frame.unwrap_or_else(|| model.request_frame());
         self.check_text_size(frame, i32::MAX as usize)?;
         let mut estimate = model.estimate_request_with_frame(self, frame)?;
         estimate.calibrated &= self.default_settings;

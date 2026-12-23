@@ -1,4 +1,4 @@
-import type { ExactCountResult } from '@stopdividingbyfour/tokenizer-contract';
+import type { CountResult } from '@stopdividingbyfour/tokenizer-contract';
 
 export interface CountNotice {
   text: string;
@@ -7,7 +7,7 @@ export interface CountNotice {
 }
 
 interface CountQuery {
-  data?: ExactCountResult;
+  data?: CountResult;
   error: Error | null;
   isFetching: boolean;
 }
@@ -19,13 +19,15 @@ export function countNotice({ data, error, isFetching }: CountQuery, model: stri
       return COUNTING;
     case 'starting':
       return { text: 'Starting the tokenizer server…', busy: true };
+    case 'estimated':
+      return { text: `Estimate: ${data.tokens.toLocaleString('en-US')} ${data.tokens === 1 ? 'token' : 'tokens'}` };
     case 'counted':
       return { text: `Exact count: ${data.tokens.toLocaleString('en-US')} ${data.tokens === 1 ? 'token' : 'tokens'}` };
     case 'unsupported':
       return { text: `${model} has no public tokenizer, so this is an estimate.` };
     case 'failed':
-      return { text: 'Exact count unavailable right now.', retry: true };
+      return { text: 'Token count unavailable right now.', retry: true };
   }
 }
 
-const COUNTING: CountNotice = { text: 'Counting exact tokens…', busy: true };
+const COUNTING: CountNotice = { text: 'Counting tokens…', busy: true };

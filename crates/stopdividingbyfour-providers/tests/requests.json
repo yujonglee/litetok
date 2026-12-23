@@ -1,5 +1,94 @@
 [
   {
+    "api": "chat_completions",
+    "name": "Mistral conversation with 0 tools",
+    "benchmark": "tools-0",
+    "body": {
+      "model": "mistral-large-4",
+      "messages": [
+        {"role": "user", "content": "서울 날씨?"},
+        {"role": "assistant", "content": "When?"},
+        {"role": "user", "content": "Tomorrow"}
+      ]
+    },
+    "estimate": {"text": 9, "image": 0, "audio": 0, "overhead": 18, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "Mistral conversation with 1 tool",
+    "benchmark": "tools-1",
+    "body": {
+      "model": "mistral-large-4",
+      "messages": [
+        {"role": "user", "content": "서울 날씨?"},
+        {"role": "assistant", "content": "When?"},
+        {"role": "user", "content": "Tomorrow"}
+      ],
+      "tools": [
+        {"type": "function", "function": {"name": "city_0", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}}
+      ]
+    },
+    "estimate": {"text": 54, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "Mistral conversation with 2 tools",
+    "body": {
+      "model": "mistral-large-4",
+      "messages": [
+        {"role": "user", "content": "서울 날씨?"},
+        {"role": "assistant", "content": "When?"},
+        {"role": "user", "content": "Tomorrow"}
+      ],
+      "tools": [
+        {"type": "function", "function": {"name": "city_0", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}},
+        {"type": "function", "function": {"name": "city_1", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}}
+      ]
+    },
+    "estimate": {"text": 99, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
+  },
+  {
+    "api": "responses",
+    "name": "Mistral conversation with 2 tools",
+    "body": {
+      "model": "mistral-large-4",
+      "input": [
+        {"role": "user", "content": "서울 날씨?"},
+        {"role": "assistant", "content": "When?"},
+        {"role": "user", "content": "Tomorrow"}
+      ],
+      "tools": [
+        {"type": "function", "name": "city_0", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}},
+        {"type": "function", "name": "city_1", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}
+      ]
+    },
+    "estimate": {"text": 99, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
+    "name": "Mistral conversation with 8 tools",
+    "benchmark": "tools-8",
+    "body": {
+      "model": "mistral-large-4",
+      "messages": [
+        {"role": "user", "content": "서울 날씨?"},
+        {"role": "assistant", "content": "When?"},
+        {"role": "user", "content": "Tomorrow"}
+      ],
+      "tools": [
+        {"type": "function", "function": {"name": "city_0", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}},
+        {"type": "function", "function": {"name": "city_1", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}},
+        {"type": "function", "function": {"name": "city_2", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}},
+        {"type": "function", "function": {"name": "city_3", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}},
+        {"type": "function", "function": {"name": "city_4", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}},
+        {"type": "function", "function": {"name": "city_5", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}},
+        {"type": "function", "function": {"name": "city_6", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}},
+        {"type": "function", "function": {"name": "city_7", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}}
+      ]
+    },
+    "estimate": {"text": 369, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
+  },
+  {
     "api": "messages",
     "name": "one user message",
     "body": {
@@ -769,9 +858,9 @@
   },
   {
     "api": "messages",
-    "name": "unknown model",
-    "body": {"model": "no-such-model", "messages": []},
-    "error": "unknown model \"no-such-model\""
+    "name": "unknown model uses substitute text weights",
+    "body": {"model": "no-such-model", "messages": [{"role": "user", "content": "Hi"}]},
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 3, "calibrated": false}
   },
   {
     "api": "chat_completions",
@@ -1116,7 +1205,7 @@
   },
   {
     "api": "responses",
-    "name": "unknown model",
+    "name": "invalid model ID",
     "body": {"model": "no \"such\"\nmodel", "input": "Hi"},
     "error": "unknown model \"no \\\"such\\\"\\nmodel\""
   },
@@ -1124,7 +1213,7 @@
     "api": "responses",
     "name": "model without a tokenizer",
     "body": {"model": "gemini-2.5-flash", "input": "Hi"},
-    "error": "model \"gemini-2.5-flash\" does not support text token counting"
+    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
   },
   {
     "api": "messages",

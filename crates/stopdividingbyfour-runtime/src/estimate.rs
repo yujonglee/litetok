@@ -63,15 +63,16 @@ pub fn fallback_text_estimator(tokenizer: Option<&str>) -> Option<(TextTokenizer
     Some((TextTokenizer::by_index(index)?, reason))
 }
 
+// Ordered by preference. A missing source applies to every tokenizer.
+// On the validation corpus Llama 3 has less aggregate bias on Qwen3.
+// o200k_base has the lowest mean percentage error across the catalog.
+const SUBSTITUTES: &[(Option<&str>, &str)] = &[(Some("qwen3"), "llama3"), (None, "o200k_base")];
+
 fn fallback_index(tokenizer: Option<&str>) -> Option<(usize, TextFallback)> {
-    // On the validation corpus Llama 3 has less aggregate bias on Qwen3.
-    // o200k_base has the lowest mean percentage error across the catalog.
-    let preferred = match tokenizer {
-        Some("qwen3") => TextTokenizer::index_of("llama3"),
-        _ => None,
-    };
-    let substitute = preferred
-        .or_else(|| TextTokenizer::index_of("o200k_base"))
+    let substitute = SUBSTITUTES
+        .iter()
+        .filter(|(source, _)| source.is_none() || *source == tokenizer)
+        .find_map(|(_, target)| TextTokenizer::index_of(target))
         .or_else(|| TextTokenizer::all().next().map(|_| 0))?;
     let reason = if tokenizer.is_some() {
         TextFallback::NoEstimator
@@ -123,6 +124,9 @@ pub fn text_estimator(model: &str) -> crate::Result<(TextTokenizer, Option<TextF
 pub fn text_estimator_for_spec(
     spec: &crate::ModelSpec,
 ) -> Option<(TextTokenizer, Option<TextFallback>)> {
+    if matches!(spec.assignment(), crate::Assignment::Disabled) {
+        return None;
+    }
     if let Some(name) = spec.tokenizer() {
         let weights = match spec.estimator() {
             Some(id) => TextTokenizer::all().find(|t| t.estimator().as_str() == id),

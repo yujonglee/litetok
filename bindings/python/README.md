@@ -41,7 +41,7 @@ estimate.total       # also .text, .image, .audio and .overhead
 estimate.calibrated  # False when the estimator was not measured on this model and shape of request
 ```
 
-The model comes from the body. Content whose tokens cannot be known from the body, such as an image URL, raises a `ValueError` naming its place.
+The model comes from the body. Missing text weights and unknown model IDs use the same substitutes as `estimate_text` and return `calibrated=False`. An explicit registry exclusion still prevents text estimation. Framing and media resolve independently. Content whose tokens cannot be known from the body, such as an image URL, raises a `ValueError` naming its place.
 
 In Chat Completions, send `{"type": "input_audio", "input_audio": {"format": "wav", "data": base64_string}}` in message content. WAV (integer PCM or IEEE float) and MP3 clips contribute to `.audio` and `.total` using the model's audio rule for each clip.
 

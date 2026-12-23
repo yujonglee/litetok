@@ -54,6 +54,10 @@ pub struct Model {
     video: Option<VideoCounter>,
     #[cfg(feature = "estimate")]
     request: Option<&'static RequestModel<'static>>,
+    // A media-only spec can explicitly exclude text. Keep that restriction
+    // even though it has no raw tokenizer or request fit to bind.
+    #[cfg(feature = "estimate")]
+    pub(crate) text_disabled: bool,
     #[cfg(feature = "snapshot")]
     pub(crate) binding: Option<alloc::boxed::Box<crate::snapshot::Binding>>,
     #[cfg(feature = "estimate")]
@@ -87,6 +91,7 @@ impl Model {
     pub(crate) fn from_binding(id: &str, binding: crate::snapshot::Binding) -> Self {
         Self {
             id: id.to_string(),
+            text_disabled: binding.disabled(),
             binding: Some(alloc::boxed::Box::new(binding)),
             text: None,
             request: None,
@@ -199,6 +204,8 @@ impl Model {
             #[cfg(feature = "estimate")]
             request,
             #[cfg(feature = "estimate")]
+            text_disabled: matches!(spec.assignment(), crate::Assignment::Disabled),
+            #[cfg(feature = "estimate")]
             custom_framing: spec.framing(),
             #[cfg(feature = "estimate")]
             request_frame: crate::RequestFrame::from_spec(spec),
@@ -298,7 +305,7 @@ impl Model {
     }
 
     #[cfg(feature = "estimate")]
-    fn missing_estimator(&self) -> Error {
+    pub(crate) fn missing_estimator(&self) -> Error {
         #[cfg(feature = "snapshot")]
         if self.estimation_disabled() {
             return Error::EstimationDisabled {
@@ -408,11 +415,20 @@ impl Model {
     /// Returns [`Error::Estimate`] if any individual text exceeds `i32::MAX` bytes.
     #[cfg(feature = "estimate")]
     pub fn count_estimate(&self, input: impl Countable) -> Result<TokenBreakdown> {
+        self.count_with_spec(input, self.raw_spec())
+    }
+
+    #[cfg(feature = "estimate")]
+    pub(crate) fn count_with_spec(
+        &self,
+        input: impl Countable,
+        spec: Option<crate::Spec<'_>>,
+    ) -> Result<TokenBreakdown> {
         let mut breakdown = TokenBreakdown {
             overhead: input.overhead(),
             text: sum_texts(&input, |text| {
-                Ok(self
-                    .require_raw_spec()?
+                Ok(spec
+                    .ok_or_else(|| self.missing_estimator())?
                     .try_estimate_bytes(text.as_bytes())?)
             })?,
             ..TokenBreakdown::default()

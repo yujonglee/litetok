@@ -54,6 +54,19 @@ fn an_alias_of_a_custom_handle_inherits_its_effective_frame() {
 }
 
 #[test]
+fn disabling_text_keeps_only_the_assigned_media() {
+    use stopdividingbyfour_runtime::{text_estimator_for_spec, ModelSpec};
+    let image = Model::from_id("gpt-4o").unwrap().image().unwrap();
+    let spec = ModelSpec::default()
+        .with_image(image.id())
+        .with_assignment(None);
+    assert!(text_estimator_for_spec(&spec).is_none());
+    let model = Model::from_spec("gpt-4o", &spec).unwrap();
+    assert!(model.image().is_some());
+    assert!(model.estimate_request(Items(&[USER, text("hi")])).is_err());
+}
+
+#[test]
 fn custom_spec_preserves_explicit_media_independently_of_the_request_fit() {
     use stopdividingbyfour_runtime::{CustomModel, ModelSpec};
     let text_only = ModelSpec::request(CLAUDE).unwrap();

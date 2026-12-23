@@ -1,5 +1,5 @@
 import { mockFetch, type Handler } from '@stopdividingbyfour/notebook-core';
-import { estimateResponses, requestModels } from 'stopdividingbyfour/wasm';
+import { estimateResponses } from 'stopdividingbyfour/wasm';
 import { messageTokens } from './estimate-with.ts';
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -52,10 +52,7 @@ export const fetch = mockFetch({
   'POST https://api.anthropic.com/v1/messages/count_tokens': countTokens({
     field: 'messages',
     text: loneUserText,
-    count: (model, text) => {
-      if (!requestModels().includes(model)) throw new Error(`Unsupported Claude model: ${model}`);
-      return messageTokens(model, text);
-    },
+    count: messageTokens,
     counted: (inputTokens) => ({ input_tokens: inputTokens }),
     failed: (message) => ({ type: 'error', error: { type: 'invalid_request_error', message } }),
   }),

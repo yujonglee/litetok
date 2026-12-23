@@ -32,7 +32,7 @@ estimateResponses(body) // POST /v1/responses
 // { total, text, image, audio, overhead, calibrated }
 ```
 
-The model comes from the body. `calibrated` is `false` when the estimator was not measured on this model and shape of request. Content whose tokens cannot be known from the body, such as an image URL, throws an error naming its place: `messages[0].content[1]`.
+The model comes from the body. `calibrated` is `false` when the estimator was not measured on this model and shape of request. Missing text weights and unknown model IDs use the same substitutes as `estimateText`. An explicit registry exclusion still prevents text estimation. Framing and media resolve independently. Content whose tokens cannot be known from the body, such as an image URL, throws an error naming its place: `messages[0].content[1]`.
 
 In Chat Completions, send `{ type: 'input_audio', input_audio: { format: 'wav', data: base64 } }` in message content. WAV (integer PCM or IEEE float) and MP3 clips contribute to `.audio` and `.total` using the model's audio rule for each clip.
 

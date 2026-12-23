@@ -106,6 +106,7 @@
       "files": [
         "bindings/node/*.test.{js,mjs,ts}",
         "bindings/node/*.test-d.ts",
+        "bindings/node/replay.mjs",
         "bindings/node/bench.js"
       ],
       "rules": {

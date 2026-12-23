@@ -45,7 +45,7 @@ The survey allows literal strings to match special tokens already in Hugging Fac
 
 ## Adding a model
 
-The server and trainer resolve public Hugging Face IDs on demand. The adapter reads the Hub revision, then fetches that revision’s `tokenizer.json`. A known SHA-256 selects its tokenizer immediately. For new bytes, `cardData.base_model` or a `model_type` and `vocab_size` rule in [sources.toml](sources.toml) can nominate a family. Candidates must agree, use the same algorithm, and match every generated raw count probe. Probes distinguish known count patterns but cannot guarantee identical behavior on unseen text. Exact counting always uses the requested checkpoint’s bytes.
+The trainer resolves public Hugging Face IDs on demand. The adapter reads the Hub revision, then fetches that revision’s `tokenizer.json`. A known SHA-256 selects its tokenizer immediately. For new bytes, `cardData.base_model` or a `model_type` and `vocab_size` rule in [sources.toml](sources.toml) can nominate a family. Candidates must agree, use the same algorithm, and match every generated raw count probe. Probes distinguish known count patterns but cannot guarantee identical behavior on unseen text. Exact counting always uses the requested checkpoint’s bytes.
 
 To make a checkpoint available for training or offline lookup, run the following from the repository root.
 
@@ -73,9 +73,9 @@ reuse = "matching_raw_counts"
 | `ranks`, `vocabulary` | Only part of the tokenizer is pinned. [Kimi](bpe/kimi-k2.toml) illustrates why its wrapper matters. |
 | `documented` | A provider or SDK identifies a tokenizer. Check the linked reference for its scope. |
 
-A snapshot’s `exact.checkpoint` identifies a complete tokenizer by digest. Hosted support also depends on the source. The trainer can read Hugging Face `.model` files such as [mT5](unigram/mt5.toml) as SentencePiece when the evidence is `measured` or `file`. The server returns HTTP 422 (`mode_unavailable`) in exact mode for these checkpoints. Rank-only pins such as [Kimi K2](bpe/kimi-k2.toml) and [GLM-4-9B](bpe/glm-4-9b.toml) fall back to estimates in auto mode.
+A snapshot’s `exact.checkpoint` identifies a complete tokenizer by digest. The trainer can read Hugging Face `.model` files such as [mT5](unigram/mt5.toml) as SentencePiece when the evidence is `measured` or `file`. The HTTP server uses local estimates for these checkpoints.
 
-For hosted SentencePiece counts, set `serve = true` on a direct `sentencepiece` URL, as in [Mistral](bpe/mistral-sp-v7.toml). The [Gemma](bpe/gemma3-sp.toml) URLs are for labels only. The trainer and server both use the Tekken file’s split pattern and reserve the configured number of special tokens before selecting ordinary ranks.
+To mark a SentencePiece file as servable, set `serve = true` on a direct `sentencepiece` URL, as in [Mistral](bpe/mistral-sp-v7.toml). The [Gemma](bpe/gemma3-sp.toml) URLs are for labels only. The trainer uses the Tekken file’s split pattern and reserve the configured number of special tokens before selecting ordinary ranks.
 
 Each `[[source]]` declares a `kind`. Use `tiktoken` for an encoding, `sentencepiece` or `tekken` for a direct URL, `huggingface` for repository files, and `provider` for documented model IDs. `sha256` hashes file bytes. `git_blob` is the Git object ID for metadata-only evidence.
 
@@ -103,7 +103,7 @@ models = ["claude-sonnet-4-6"]
 
 `single_message_overhead` is what the endpoint adds to a request with one user message and nothing else, so subtracting it counts the text alone. A model with `[source.framing]` derives that value from `per_message + reply`.
 
-Group Gemini IDs with the same measured text framing under one [`[count_api.gemini_framing]`](unknown/gemini.toml). The first role includes request overhead. Each additional turn uses the cost for its previous and current role. Add `system` once for a system instruction, regardless of its number of parts. For example, a user → model → user chat on Carbon adds `34 + 1 + 9 = 44` tokens plus 5 if it has a system instruction. The server subtracts only `first_user` for raw texts and keeps Google's full total for conversations.
+Group Gemini IDs with the same measured text framing under one [`[count_api.gemini_framing]`](unknown/gemini.toml). The first role includes request overhead. Each additional turn uses the cost for its previous and current role. Add `system` once for a system instruction, regardless of its number of parts. For example, a user → model → user chat on Carbon adds `34 + 1 + 9 = 44` tokens plus 5 if it has a system instruction. The local Gemini route uses this framing for conversations. Raw text on `/count` has no role overhead.
 
 To measure models without framing or single-message overhead, set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `MISTRAL_API_KEY` or `GEMINI_API_KEY` and run this from the repository root. It sends four fixed sentences, each once and then doubled, and saves a value only if all four agree.
 
@@ -121,4 +121,4 @@ Count each string independently with no padding, truncation, or automatic specia
 
 Hash the ordered list of counts for each set separately as SHA-256 over compact UTF-8 JSON, equivalent to `json.dumps(counts, separators=(",", ":")).encode()`. The survey’s text digests are in Git history. Record `controls_sha256` on each variant. The input digest uses the same serialization with `ensure_ascii=False` on the concatenated list of text and control strings.
 
-The trainer records a digest of the reference counts, training source, corpus, fixtures and counting version for each file that shares weights. Run the `sources` command after changing an assignment. It verifies new files against every reference count before writing the snapshot. A file with matching counts still needs its own encoder for exact counting. The SDK uses the assigned weights for local estimates. The server resolves the encoder separately.
+The trainer records a digest of the reference counts, training source, corpus, fixtures and counting version for each file that shares weights. Run the `sources` command after changing an assignment. It verifies new files against every reference count before writing the snapshot. A file with matching counts still needs its own encoder for exact counting. The SDK uses the assigned weights for local estimates.

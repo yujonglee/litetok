@@ -83,7 +83,10 @@ for (const [target, api] of Object.entries({ wasm, native })) {
       assert.equal(estimator.estimateMessages(message('claude-next', text)).total, expected + 100)
       assert.equal(estimator.estimateMessages(message(base, text)).total, expected)
     }
-    assert.throws(() => estimator.estimateMessages(message('claude-other', 'Hi')), { code: 'InvalidArg' })
+    const fallback = estimator.estimateMessages(message('claude-other', 'Hi'))
+    assert.deepEqual(fallback, api.estimateMessages(message('claude-next', 'Hi')))
+    assert.equal(fallback.calibrated, false)
+    assert(fallback.text > 0)
   })
 
   test(`${target}: custom models stay in their estimator`, () => {

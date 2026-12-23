@@ -1,185 +1,193 @@
-use std::{borrow::Cow, sync::Arc};
+use std::sync::Arc;
 
 use axum::{extract::State, response::Response};
 use serde::{Deserialize, Serialize};
 use stopdividingbyfour::{
-    fallback_text_estimator,
-    providers::{ChatMessage, CountInput as Input, GenerateContent, JsonObject},
-    Message, ModelId,
+    binding, providers::JsonObject, AudioCounter, ImageCounter, VideoCounter,
 };
-use tokio::sync::OwnedSemaphorePermit;
 
 use crate::{
     api::{
-        extract::{NativeFormat, RequestPermit, TimedJson},
+        extract::{EstimateOnly, NativeFormat, RequestPermit, TimedJson},
         json_with_metadata,
     },
-    engines::{
-        api::ApiCounter, estimate::EstimateCounter, resolve_counter, run_count, CountResult,
-        Counter, Mode, Selector,
-    },
     error::{ApiError, ErrorFormat, FormattedError},
+    estimate::{unsupported, Selection},
     App,
 };
+
+/// Missing, scalar and array are distinct even for zero or one item.
+#[derive(Default, Deserialize, Serialize)]
+#[serde(untagged)]
+enum Input<T> {
+    #[default]
+    #[serde(skip)]
+    Missing,
+    One(T),
+    Many(Vec<T>),
+}
+
+impl<T> Input<T> {
+    fn missing(&self) -> bool {
+        matches!(self, Self::Missing)
+    }
+
+    fn estimate(
+        self,
+        mut count: impl FnMut(T) -> Result<usize, ApiError>,
+    ) -> Result<Input<usize>, ApiError> {
+        match self {
+            Self::Missing => Ok(Input::Missing),
+            Self::One(value) => count(value).map(Input::One),
+            Self::Many(items) => items
+                .into_iter()
+                .map(count)
+                .collect::<Result<_, _>>()
+                .map(Input::Many),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Image {
+    width: u32,
+    height: u32,
+    detail: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Audio {
+    duration_ms: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Video {
+    duration_ms: u64,
+    resolution: Option<String>,
+    fps: Option<f64>,
+    include_audio: Option<bool>,
+    width: Option<u32>,
+    height: Option<u32>,
+    source_frames: Option<u32>,
+    sampled_frames: Option<u32>,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CountRequest {
-    model: Option<String>,
-    tokenizer: Option<String>,
+    model: String,
     #[serde(default)]
-    mode: Mode,
-    text: Option<String>,
-    texts: Option<Vec<String>>,
-    messages: Option<Vec<ChatMessage>>,
+    text: Input<String>,
+    #[serde(default)]
+    image: Input<JsonObject<Image>>,
+    #[serde(default)]
+    audio: Input<JsonObject<Audio>>,
+    #[serde(default)]
+    video: Input<JsonObject<Video>>,
 }
 
 #[derive(Serialize)]
-pub(super) struct CountResponse {
-    #[serde(flatten)]
-    pub(super) result: CountResult,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) estimator: Option<std::borrow::Cow<'static, str>>,
-    pub(super) fallback: Option<&'static str>,
+struct Counts {
+    #[serde(skip_serializing_if = "Input::missing")]
+    text: Input<usize>,
+    #[serde(skip_serializing_if = "Input::missing")]
+    image: Input<usize>,
+    #[serde(skip_serializing_if = "Input::missing")]
+    audio: Input<usize>,
+    #[serde(skip_serializing_if = "Input::missing")]
+    video: Input<usize>,
 }
 
-async fn substitute(
-    tokenizer: Option<&str>,
-    frame: stopdividingbyfour::RequestFrame,
-    input: Input,
-    permit: OwnedSemaphorePermit,
-) -> Result<CountResponse, ApiError> {
-    let (weights, reason) = fallback_text_estimator(tokenizer).ok_or(ApiError::Unsupported)?;
-    let counter = Counter::Estimate(EstimateCounter::Tokenizer(weights));
-    Ok(CountResponse {
-        result: run_count(weights.name().to_owned(), counter, frame, input, permit).await?,
-        estimator: Some(weights.estimator().as_str().into()),
-        fallback: Some(reason.as_str()),
-    })
-}
-
-async fn count(
-    app: &App,
-    selector: Selector<'_>,
-    mode: Mode,
-    input: Input,
-    permit: OwnedSemaphorePermit,
-) -> Result<CountResponse, ApiError> {
-    // Only valid model IDs can use substitute weights. Explicit tokenizer names
-    // and exact requests keep their strict resolution semantics.
-    let best_effort = mode != Mode::Exact
-        && matches!(selector, Selector::Model(id) if ModelId::new(id).is_some());
-    let resolved = match app.resolve(selector, mode).await {
-        Err(ApiError::Unknown) if best_effort => {
-            return substitute(None, Default::default(), input, permit).await
-        }
-        Err(ApiError::Unsupported) if best_effort => {
-            // The registry knows the model, but binding produced no tokenizer name.
-            // Some("") selects the generic substitute and reports no_estimator.
-            return substitute(Some(""), Default::default(), input, permit).await;
-        }
-        result => result?,
-    };
-    if let Selector::Model(model) = selector {
-        if mode != Mode::Exact && resolved.api.is_some_and(|api| api.gemini_framing.is_some()) {
-            if let Input::Messages(messages) = input {
-                let body = GenerateContent::from_messages(messages)
-                    .map_err(|err| ApiError::UnsupportedContent(err.to_string().into()))?;
-                return super::gemini::estimate(model.to_owned(), &resolved, body, permit).await;
-            }
-        }
-        if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode)
-            .filter(|api| matches!(input, Input::Texts(_)) || api.supports_messages())
+impl CountRequest {
+    fn estimate(self, selected: Selection) -> Result<Response, ApiError> {
+        if self.text.missing()
+            && self.image.missing()
+            && self.audio.missing()
+            && self.video.missing()
         {
-            return Ok(CountResponse {
-                result: count_with_api(counter, &input, permit).await?,
-                estimator: None,
-                fallback: None,
-            });
+            return Err(ApiError::InvalidRequest(
+                "provide text, image, audio or video".into(),
+            ));
         }
-    }
-    let frame = match &input {
-        Input::Messages(_) => stopdividingbyfour::RequestFrame::from_spec(&resolved.spec),
-        Input::Texts(_) => Default::default(),
-    };
-    let (tokenizer, counter) = match resolve_counter(&resolved, &app.hf_cache, selector, mode).await
-    {
-        Err(ApiError::Unsupported) if best_effort => {
-            return substitute(Some(&resolved.tokenizer), frame, input, permit).await;
+        let raw = (!self.text.missing()).then(|| selected.raw()).transpose()?;
+        let image = selected
+            .spec
+            .image()
+            .and_then(|id| ImageCounter::from_name(id).ok());
+        let audio = selected
+            .spec
+            .audio()
+            .and_then(|id| AudioCounter::from_name(id).ok());
+        let video = selected
+            .spec
+            .video()
+            .and_then(|id| VideoCounter::from_name(id).ok());
+        let counts = Counts {
+            text: self.text.estimate(|text| {
+                let (weights, _) = raw.ok_or(ApiError::Unsupported)?;
+                binding::count_estimate(weights, text).map_err(unsupported)
+            })?,
+            image: self.image.estimate(|JsonObject(input)| {
+                let detail = binding::parse_image_detail(input.detail.as_deref().unwrap_or("auto"))
+                    .map_err(unsupported)?;
+                image
+                    .ok_or_else(|| unsupported("images cannot be counted for this model"))?
+                    .count_dims(input.width, input.height, detail)
+                    .map_err(unsupported)
+            })?,
+            audio: self.audio.estimate(|JsonObject(input)| {
+                Ok(audio
+                    .ok_or_else(|| unsupported("audio cannot be counted for this model"))?
+                    .count_ms(input.duration_ms))
+            })?,
+            video: self.video.estimate(|JsonObject(input)| {
+                let clip = binding::video_input(
+                    input.duration_ms,
+                    input.resolution.as_deref().unwrap_or("default"),
+                    input.fps,
+                    input.include_audio.unwrap_or(true),
+                )
+                .map_err(unsupported)?;
+                let clip = binding::video_metadata(
+                    clip,
+                    input.width,
+                    input.height,
+                    input.source_frames,
+                    input.sampled_frames,
+                )
+                .map_err(unsupported)?;
+                video
+                    .ok_or_else(|| unsupported("video cannot be counted for this model"))?
+                    .count(clip)
+                    .map_err(unsupported)
+            })?,
+        };
+        let mut response = json_with_metadata(counts, raw.map(|(weights, _)| weights.name()));
+        if let Some((_, Some(reason))) = raw {
+            response.headers_mut().insert(
+                "x-token-count-fallback",
+                axum::http::HeaderValue::from_static(reason.as_str()),
+            );
         }
-        result => result?,
-    };
-    // A request fit includes its training frame. Raw text uses the SDK's substitute weights.
-    if matches!(input, Input::Texts(_))
-        && matches!(counter, Counter::Estimate(EstimateCounter::Request(_)))
-    {
-        return substitute(Some(&resolved.tokenizer), frame, input, permit).await;
-    }
-    let estimator = match &counter {
-        Counter::Estimate(EstimateCounter::Tokenizer(t)) => Some(t.estimator().as_str().into()),
-        Counter::Estimate(EstimateCounter::Request(model)) => model
-            .request_model()
-            .map(|m| m.estimator.id.as_str().to_owned().into()),
-        _ => None,
-    };
-    Ok(CountResponse {
-        result: run_count(tokenizer, counter, frame, input, permit).await?,
-        estimator,
-        fallback: None,
-    })
-}
-
-async fn count_with_api(
-    counter: ApiCounter<'_>,
-    input: &Input,
-    permit: OwnedSemaphorePermit,
-) -> Result<CountResult, ApiError> {
-    match input {
-        Input::Texts(texts) => counter.count_texts(texts, permit).await,
-        Input::Messages(messages) => {
-            let messages: Vec<_> = messages
-                .iter()
-                .map(|message| Message {
-                    role: &message.role,
-                    name: message.name.as_deref(),
-                    content: &message.content,
-                })
-                .collect();
-            counter.count_messages(&messages, permit).await
-        }
+        Ok(response)
     }
 }
 
 pub async fn handler(
     State(app): State<Arc<App>>,
     RequestPermit(permit, _): RequestPermit<NativeFormat>,
+    _: EstimateOnly<NativeFormat>,
     TimedJson(JsonObject(body), _): TimedJson<JsonObject<CountRequest>, NativeFormat>,
 ) -> Result<Response, FormattedError> {
-    let selector = match (body.model.as_deref(), body.tokenizer.as_deref()) {
-        (Some(model), None) => Selector::Model(model),
-        (None, Some(tokenizer)) => Selector::Tokenizer(tokenizer),
-        _ => {
-            return Err(ApiError::InvalidRequest(Cow::Borrowed(
-                "provide exactly one of model or tokenizer",
-            ))
-            .format(ErrorFormat::Native));
-        }
-    };
-
-    let input = match (body.text, body.texts, body.messages) {
-        (Some(text), None, None) => Input::Texts(vec![text]),
-        (None, Some(texts), None) => Input::Texts(texts),
-        (None, None, Some(messages)) => Input::Messages(messages),
-        _ => {
-            return Err(ApiError::InvalidRequest(Cow::Borrowed(
-                "provide exactly one of text, texts, or messages",
-            ))
-            .format(ErrorFormat::Native));
-        }
-    };
-
-    let response = count(&app, selector, body.mode, input, permit)
-        .await
-        .map_err(|err| err.format(ErrorFormat::Native))?;
-    Ok(json_with_metadata(&response, &response.result))
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        let selected = app.select(&body.model)?;
+        body.estimate(selected)
+    })
+    .await
+    .unwrap_or(Err(ApiError::Internal))
+    .map_err(|err| err.format(ErrorFormat::Native))
 }

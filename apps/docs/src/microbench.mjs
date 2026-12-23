@@ -27,6 +27,12 @@ const groups = [
     cases: ['claude-sonnet-5-5/1024'],
   },
   { suite: 'api', title: 'Chat estimate · 16 messages', group: 'messages/o200k_base/16', cases: [''] },
+  {
+    suite: 'api',
+    title: 'Chat Completions · Mistral with 0, 1 or 8 tools',
+    group: 'chat_completions',
+    cases: ['tools-0', 'tools-1', 'tools-8'],
+  },
   { suite: 'count', title: 'Repeat · one warm prompt', group: `${count}/repeat`, throughput: true, cases: limits },
   { suite: 'count', title: 'Replay · 32 warm prompts', group: `${count}/replay`, throughput: true, cases: limits },
   { suite: 'count', title: 'Full history · one conversation', group: `${count}/growing/full`, cases: turns },
@@ -39,10 +45,13 @@ const groups = [
   { suite: 'count', title: 'Append suffix · one conversation', group: `${count}/growing/append`, cases: turns },
 ];
 
-export function groupBenchmarks(benchmarks) {
+export function groupBenchmarks(benchmarks, { legacySnapshot = false } = {}) {
   const remaining = new Map(benchmarks.map((row) => [row.fullId, row]));
   if (remaining.size !== benchmarks.length) throw new Error('Duplicate Criterion ID');
-  const sections = groups.map(({ suite, title, group, cases, throughput }) => {
+  // The original snapshot measured exact counting before the SDK dropped it.
+  const excluded = legacySnapshot ? 'chat_completions' : 'exact';
+  const expected = groups.filter(({ group }) => group !== excluded);
+  const sections = expected.map(({ suite, title, group, cases, throughput }) => {
     const rows = cases.map((param) => {
       const id = param === '' ? group : `${group}/${param}`;
       const row = remaining.get(id);

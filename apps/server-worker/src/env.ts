@@ -16,7 +16,6 @@ export const env = createEnv({
     GEMINI_API_KEY: z.string().trim().default(''),
     MISTRAL_API_KEY: z.string().trim().default(''),
     GROK_API_KEY: z.string().trim().default(''),
-    HF_TOKEN: z.string().trim().default(''),
   },
   runtimeEnvStrict: {
     OPENAI_API_KEY: workerEnv.OPENAI_API_KEY,
@@ -24,7 +23,6 @@ export const env = createEnv({
     GEMINI_API_KEY: optional('GEMINI_API_KEY'),
     MISTRAL_API_KEY: optional('MISTRAL_API_KEY'),
     GROK_API_KEY: optional('GROK_API_KEY'),
-    HF_TOKEN: optional('HF_TOKEN'),
   },
   emptyStringAsUndefined: true,
 });

@@ -1,4 +1,4 @@
-import type { ExactCountResult } from '@stopdividingbyfour/tokenizer-contract';
+import type { CountResult } from '@stopdividingbyfour/tokenizer-contract';
 import type { Share } from '../shares.ts';
 
 export type CountInput = Pick<Share, 'text' | 'model' | 'tokenizer'>;
@@ -10,18 +10,18 @@ export interface CountLimits {
   timeoutMs: number;
 }
 
-export interface ExactCounter {
+export interface ShareCounter {
   /** Never rejects: an outage is a `failed` result. */
-  count(input: CountInput, limits: CountLimits): Promise<ExactCountResult>;
+  count(input: CountInput, limits: CountLimits): Promise<CountResult>;
 }
 
 /** A counter for some inputs. `supports` is synchronous so that choosing one never starts a container. */
-export interface CounterBackend extends ExactCounter {
+export interface CounterBackend extends ShareCounter {
   supports(input: CountInput): boolean;
 }
 
 /** Uses the first backend that supports the input. */
-export function firstSupported(...backends: CounterBackend[]): ExactCounter {
+export function firstSupported(...backends: CounterBackend[]): ShareCounter {
   return {
     async count(input, limits) {
       const backend = backends.find((candidate) => candidate.supports(input));

@@ -1,8 +1,8 @@
 import { ManagedContainer, type ContainerSpec } from '@stopdividingbyfour/managed-container';
-import type { ExactCountRequest, ExactCountResult, TokenizerService } from '@stopdividingbyfour/tokenizer-contract';
+import type { CountRequest, CountResult, TokenizerService } from '@stopdividingbyfour/tokenizer-contract';
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import { env } from './env.ts';
-import { countExact } from './exact-count.ts';
+import { count } from './count.ts';
 
 const tokenizerServer: ContainerSpec = {
   port: 3000,
@@ -10,18 +10,13 @@ const tokenizerServer: ContainerSpec = {
   start: (images) => ({
     image: images.server!,
     instance: 'basic',
-    // Tokenizers missing from the image are downloaded from Hugging Face.
+    // Only explicit passthrough routes need network access.
     enableInternet: true,
-    // Parsing several large tokenizers at once can exhaust the 1 GiB of a `basic` instance.
-    env: {
-      MAX_CONCURRENT_LOADS: '1',
-      // Forward every key validated in env.ts.
-      ...env,
-    },
+    env: { ...env },
   }),
   timeouts: {
     idleMs: 10 * 60_000,
-    // Allow for the server's 20 s provider timeout and the 25 s countExact deadline.
+    // Allow for the server's 20 s provider timeout and the 25 s count deadline.
     drainMs: 30_000,
     // A new image may still have to be pulled.
     startupMs: 60_000,
@@ -51,16 +46,13 @@ export class TokenizerServer extends DurableObject implements TokenizerService {
     return (await this.#server.fetch(request)) ?? unavailableResponse('failed');
   }
 
-  async countExact(
-    request: ExactCountRequest,
-    { startupWaitMs }: { startupWaitMs: number },
-  ): Promise<ExactCountResult> {
+  async count(request: CountRequest, { startupWaitMs }: { startupWaitMs: number }): Promise<CountResult> {
     if (request.passthrough === 'grok' && !env.GROK_API_KEY) {
       return { status: 'unsupported' };
     }
     const state = await this.#server.ready(startupWaitMs);
     if (state !== 'ready') return { status: state };
-    return countExact(this.#server, request);
+    return count(this.#server, request);
   }
 }
 
@@ -74,7 +66,7 @@ export default class Tokenizer extends WorkerEntrypoint implements TokenizerServ
     return this.#server.fetch(request);
   }
 
-  countExact(request: ExactCountRequest, options: { startupWaitMs: number }): Promise<ExactCountResult> {
-    return this.#server.countExact(request, options);
+  count(request: CountRequest, options: { startupWaitMs: number }): Promise<CountResult> {
+    return this.#server.count(request, options);
   }
 }

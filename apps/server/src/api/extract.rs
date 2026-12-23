@@ -1,18 +1,15 @@
-use std::{borrow::Cow, marker::PhantomData, str::FromStr, sync::Arc};
+use std::{marker::PhantomData, sync::Arc};
 
 use axum::{
-    body::{Body, Bytes},
+    body::Bytes,
     extract::{FromRequest, FromRequestParts, Query, Request},
-    http::{request::Parts, HeaderName, HeaderValue},
+    http::request::Parts,
     Json,
 };
-use axum_extra::{typed_header::TypedHeaderRejectionReason, TypedHeader};
-use headers::{Error as HeaderError, Header};
 use serde::{de::DeserializeOwned, Deserialize};
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::{
-    engines::Mode,
     error::{ApiError, ErrorFormat, FormattedError},
     upstream::AnthropicHeaders,
     App,
@@ -41,8 +38,6 @@ pub struct GeminiFormat;
 impl Format for GeminiFormat {
     const FORMAT: ErrorFormat = ErrorFormat::Gemini;
 }
-
-static TOKEN_COUNT_MODE_HEADER: HeaderName = HeaderName::from_static("x-token-count-mode");
 
 impl<S: Send + Sync> FromRequestParts<S> for AnthropicHeaders {
     type Rejection = FormattedError;
@@ -79,32 +74,6 @@ fn anthropic_header(parts: &Parts, name: &'static str) -> Result<Option<String>,
     Ok(header)
 }
 
-pub struct TokenCountModeHeader(pub Mode);
-
-impl Header for TokenCountModeHeader {
-    fn name() -> &'static HeaderName {
-        &TOKEN_COUNT_MODE_HEADER
-    }
-
-    fn decode<'i, I>(values: &mut I) -> Result<Self, HeaderError>
-    where
-        I: Iterator<Item = &'i HeaderValue>,
-    {
-        let value = values.next().ok_or_else(HeaderError::invalid)?;
-        let raw = value.to_str().map_err(|_| HeaderError::invalid())?.trim();
-        Mode::from_str(raw)
-            .map(Self)
-            .map_err(|_| HeaderError::invalid())
-    }
-
-    fn encode<E>(&self, values: &mut E)
-    where
-        E: Extend<HeaderValue>,
-    {
-        values.extend(std::iter::once(HeaderValue::from_static(self.0.into())));
-    }
-}
-
 /// Acquires a request concurrency permit during part extraction, before any body is buffered.
 pub struct RequestPermit<F>(pub OwnedSemaphorePermit, pub PhantomData<F>);
 
@@ -124,36 +93,29 @@ impl<F: Format + Send> FromRequestParts<Arc<App>> for RequestPermit<F> {
     }
 }
 
+// Reject retired overrides so callers cannot mistake estimates for exact counts.
 #[derive(Deserialize)]
-struct ModeQuery {
-    mode: Option<Mode>,
+struct CountQuery {
+    mode: Option<String>,
 }
 
-/// Extracts an optional `?mode=...` query parameter or `x-token-count-mode` typed header.
-pub struct ModeOverride<F>(pub Mode, pub PhantomData<F>);
+pub struct EstimateOnly<F>(PhantomData<F>);
 
-impl<S: Send + Sync, F: Format + Send> FromRequestParts<S> for ModeOverride<F> {
+impl<S: Send + Sync, F: Format + Send> FromRequestParts<S> for EstimateOnly<F> {
     type Rejection = FormattedError;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let Query(query) = Query::<ModeQuery>::from_request_parts(parts, state)
+        let invalid = || {
+            ApiError::InvalidRequest("counting routes only provide estimates, omit mode".into())
+                .format(F::FORMAT)
+        };
+        let Query(query) = Query::<CountQuery>::from_request_parts(parts, state)
             .await
-            .map_err(|_| {
-                ApiError::InvalidRequest(Cow::Borrowed("invalid mode parameter")).format(F::FORMAT)
-            })?;
-        if let Some(mode) = query.mode {
-            return Ok(Self(mode, PhantomData));
+            .map_err(|_| invalid())?;
+        if query.mode.is_some() || parts.headers.contains_key("x-token-count-mode") {
+            return Err(invalid());
         }
-
-        match TypedHeader::<TokenCountModeHeader>::from_request_parts(parts, state).await {
-            Ok(TypedHeader(TokenCountModeHeader(mode))) => Ok(Self(mode, PhantomData)),
-            Err(err) if matches!(err.reason(), TypedHeaderRejectionReason::Missing) => {
-                Ok(Self(Mode::Auto, PhantomData))
-            }
-            Err(_) => Err(
-                ApiError::InvalidRequest(Cow::Borrowed("invalid mode header")).format(F::FORMAT),
-            ),
-        }
+        Ok(Self(PhantomData))
     }
 }
 
@@ -173,30 +135,6 @@ where
             .map_err(|_| ApiError::Timeout.format(F::FORMAT))?;
         let Json(payload) = body.map_err(|err| ApiError::Body(err.status()).format(F::FORMAT))?;
         Ok(Self(payload, PhantomData))
-    }
-}
-
-/// Like [`TimedJson`], and keeps the bytes the body was read from.
-pub struct TimedRawJson<T, F> {
-    pub body: T,
-    pub raw: Bytes,
-    pub format: PhantomData<F>,
-}
-
-impl<T, F> FromRequest<Arc<App>> for TimedRawJson<T, F>
-where
-    T: DeserializeOwned + Send,
-    F: Format + Send,
-{
-    type Rejection = FormattedError;
-
-    async fn from_request(req: Request, state: &Arc<App>) -> Result<Self, Self::Rejection> {
-        let (parts, body) = req.into_parts();
-        let req = Request::from_parts(parts.clone(), body);
-        let TimedBytes(raw, format) = TimedBytes::<F>::from_request(req, state).await?;
-        let req = Request::from_parts(parts, Body::from(raw.clone()));
-        let TimedJson(body, _) = TimedJson::<T, F>::from_request(req, state).await?;
-        Ok(Self { body, raw, format })
     }
 }
 

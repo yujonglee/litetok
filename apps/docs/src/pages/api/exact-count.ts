@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
-import { exactCounter } from '../../lib/exact-count';
+import { shareCounter } from '../../lib/exact-count';
 import { hostedProvider } from '../../lib/model-estimates';
 import { noStore, readShareRequest } from '../../lib/share-request';
 import { shares } from '../../lib/share-store';
@@ -13,7 +13,7 @@ const savedShare = z.object({ shareId: z.uuid().optional().catch(undefined) });
 export const POST: APIRoute = async (context) => {
   const draft = await readShareRequest(context, env.EXACT_COUNTS);
   if (draft instanceof Response) return draft;
-  const result = await exactCounter.count(draft.input, LIMITS);
+  const result = await shareCounter.count(draft.input, LIMITS);
   // A Grok share can be created while the tokenizer is still starting. Only the author-side
   // request can finish its count, since opening a saved image cannot send text to xAI.
   const { shareId } = savedShare.parse(draft.body);

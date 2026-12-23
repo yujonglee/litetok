@@ -1,7 +1,5 @@
 use serde::de::DeserializeOwned;
-use stopdividingbyfour_runtime::{
-    binding, CustomModel, CustomModelError, Model, RequestEstimate, RequestFrame,
-};
+use stopdividingbyfour_runtime::{binding, CustomModel, CustomModelError, Model, RequestEstimate};
 
 use crate::definition::{self, FieldCase};
 use crate::{ChatCompletions, Messages, Registry, RequestBody, Responses, Result};
@@ -141,11 +139,8 @@ impl Estimator {
     {
         // Parsing through Value also bounds nesting in ignored fields.
         let body = serde_json::from_value::<T>(serde_json::from_str(json)?)?;
-        let model = self.model(body.model());
-        let frame = match &model {
-            Ok(model) => model.request_frame(),
-            Err(_) => RequestFrame::for_model(body.model()),
-        };
-        body.into_request(frame)?.estimate_with(|_| model)
+        let model = Model::resolve_request(body.model(), |id| self.model(id))?;
+        body.into_request(model.request_frame())?
+            .estimate_resolved(&model)
     }
 }

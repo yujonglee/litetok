@@ -140,6 +140,11 @@
         "command": "python tools/size/measure.py",
         "cache": false
       },
+      "properties": {
+        "cache": false,
+        "dependsOn": [{ "projects": ["tag:type:binding"], "target": "build" }],
+        "command": "cargo test --locked -p stopdividingbyfour --features providers --test properties -- --ignored"
+      },
       "test-default": {
         "command": "cargo test --locked"
       },
@@ -172,6 +177,7 @@
         "executor": "nx:noop",
         "dependsOn": [
           "check-workspace",
+          "properties",
           {
             "projects": ["tag:lang:ts", "tag:lang:python"],
             "target": "test"

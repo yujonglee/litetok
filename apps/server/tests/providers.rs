@@ -13,22 +13,33 @@ use rstest::rstest;
 use serde_json::{json, Value};
 use stopdividingbyfour_registry::ModelCatalog;
 use stopdividingbyfour_server::{router, App, Upstreams};
-use stopdividingbyfour_tokenizers::tiktoken;
-use tempfile::TempDir;
 
 const CHAT_COUNT: &str = "/v1/chat/completions/input_tokens";
 
 #[rstest]
 #[tokio::test]
-async fn unknown_gemini_model_returns_not_found(server: (Router, TempDir)) {
-    let (app, _dir) = server;
+async fn unlisted_models_use_local_estimates(server: Router) {
+    let app = server;
+    let chat = json!({"model":"unlisted", "messages":[{"role":"user","content":"Hello"}]});
+    let input = json!({"model":"unlisted", "input":"Hello"});
+    for (path, body) in [
+        (CHAT_COUNT, chat.clone()),
+        ("/v1/messages/count_tokens", chat),
+        ("/v1/responses/input_tokens", input),
+    ] {
+        let (status, headers, reply) = post_json(&app, path, body.clone(), &[]).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers["x-token-count-engine"], "estimate");
+        assert!(reply["input_tokens"].as_u64().unwrap() > 0);
+        let (status, _, _) = post_json(&app, path, body, &[("x-token-count-mode", "exact")]).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
     for version in ["v1", "v1beta"] {
         let path = format!("/{version}/models/gemini-unlisted:countTokens");
         let body = json!({"contents":[{"parts":[{"text":"Hello"}]}]});
         let (status, _, reply) = post_json(&app, &path, body, &[]).await;
-        assert_eq!(status, StatusCode::NOT_FOUND);
-        assert_eq!(reply["error"]["code"], 404);
-        assert_eq!(reply["error"]["status"], "NOT_FOUND");
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(reply["totalTokens"], 2);
     }
 }
 
@@ -43,44 +54,36 @@ async fn gemini_counts_use_the_selected_catalog_for_aliases_and_overrides() {
         .replace("first_user = 34", "first_user = 17");
     std::fs::write(families.join("gemini.toml"), manifest).unwrap();
     let catalog = ModelCatalog::read(dir.path()).unwrap();
-    let app = router(Arc::new(common::app(catalog, &dir)));
+    let app = router(Arc::new(common::app(catalog)));
     for model in ["gemini-4-carbon", "custom-gemini"] {
-        let chat = json!({"model":model, "messages":[{"role":"user","content":"Hello"}]});
-        let (_, _, native) = post_json(&app, "/count", chat, &[]).await;
-        assert_eq!(native["count"], 18, "{native}");
         let path = format!("/v1/models/{model}:countTokens");
         let body = json!({"contents":[{"parts":[{"text":"Hello"}]}]});
         let (_, _, reply) = post_json(&app, &path, body, &[]).await;
-        assert_eq!(reply["totalTokens"], native["count"], "{reply}");
+        assert_eq!(reply["totalTokens"], 18, "{reply}");
     }
 }
 
 #[rstest]
+#[case("gemini-2.5-pro", 2, 7)]
 #[case("gemini-4-carbon", 35, 53)]
 #[case("gemini-3.8-flash", 2, 7)]
 #[tokio::test]
-async fn local_gemini_messages_use_the_same_frame_as_count_tokens(
-    server: (Router, TempDir),
+async fn gemini_counts_single_and_multi_turn_requests(
+    server: Router,
     #[case] model: &str,
     #[case] single: usize,
     #[case] total: usize,
 ) {
-    let (app, _dir) = server;
-    let user = json!({"role":"user","content":"Hello"});
+    let app = server;
+    let path = format!("/v1/models/{model}:countTokens");
     let (_, _, reply) = post_json(
         &app,
-        "/count",
-        json!({"model": model, "messages": [user]}),
+        &path,
+        json!({"contents":[{"parts":[{"text":"Hello"}]}]}),
         &[],
     )
     .await;
-    assert_eq!(reply["count"], single);
-    assert_eq!(reply["fallback"], "no_estimator");
-    let chat = json!({"model": model, "mode":"estimate", "messages": [
-        {"role":"system","content":"Hello"}, user, {"role":"assistant","content":"Hello"}, user
-    ]});
-    let (_, _, reply) = post_json(&app, "/count", chat, &[]).await;
-    assert_eq!(reply["count"], total);
+    assert_eq!(reply["totalTokens"], single);
     let part = json!({"text":"Hello"});
     let body = json!({"generateContentRequest":{
         "model":format!("models/{model}"),
@@ -101,9 +104,9 @@ async fn local_gemini_messages_use_the_same_frame_as_count_tokens(
             &[("x-token-count-mode", "exact")],
         )
         .await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(reply["error"]["status"], "INVALID_ARGUMENT");
-        assert_eq!(reply["error"]["code"], 422);
+        assert_eq!(reply["error"]["code"], 400);
     }
 }
 
@@ -115,8 +118,8 @@ async fn local_gemini_messages_use_the_same_frame_as_count_tokens(
 #[case::inline(json!({"contents":[{"parts":[{"text":"Hello","inlineData":null}]}]}))]
 #[case::aliases(json!({"generate_content_request":null,"contents":[{"role":null,"parts":[{"text":"Hello","inline_data":null}]}]}))]
 #[tokio::test]
-async fn gemini_null_fields_count_like_omissions(server: (Router, TempDir), #[case] body: Value) {
-    let (app, _dir) = server;
+async fn gemini_null_fields_count_like_omissions(server: Router, #[case] body: Value) {
+    let app = server;
     for version in ["v1", "v1beta"] {
         let path = format!("/{version}/models/gemini-4-carbon:countTokens");
         let (status, _, reply) = post_json(&app, &path, body.clone(), &[]).await;
@@ -131,11 +134,8 @@ async fn gemini_null_fields_count_like_omissions(server: (Router, TempDir), #[ca
 #[case(json!({"responseJsonSchema":{"type":"object"}}))]
 #[case(json!({"response_json_schema":{"type":"object"}}))]
 #[tokio::test]
-async fn structured_output_requires_gemini_passthrough(
-    server: (Router, TempDir),
-    #[case] config: Value,
-) {
-    let (app, _dir) = server;
+async fn structured_output_requires_gemini_passthrough(server: Router, #[case] config: Value) {
+    let app = server;
     let body = json!({"generateContentRequest":{
         "model":"models/gemini-4-carbon",
         "generationConfig":config,
@@ -153,40 +153,16 @@ async fn structured_output_requires_gemini_passthrough(
     }
 }
 
-#[rstest]
-#[case(json!([]))]
-#[case(json!([{"role":"system","content":"hi"}]))]
-#[case(json!([{"role":"user","content":"hi"},{"role":"system","content":"late"}]))]
-#[case(json!([{"role":"tool","content":"hi"}]))]
-#[case(json!([{"role":"user","name":"x","content":"hi"}]))]
-#[tokio::test]
-async fn gemini_rejects_unsupported_native_messages(
-    server: (Router, TempDir),
-    #[case] messages: Value,
-) {
-    let (app, _dir) = server;
-    let body = json!({"model":"gemini-4-carbon", "messages":messages});
-    let (status, _, _) = post_json(&app, "/count", body, &[]).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-}
-
 const MISTRAL_PASSTHROUGH: &str = "/v1/passthrough/mistral/responses/input_tokens";
 // One second of mono 8-bit PCM at 10 Hz.
 const WAV: &str = "UklGRi4AAABXQVZFZm10IBAAAAABAAEACgAAAAoAAAABAAgAZGF0YQoAAACAgICAgICAgICA";
 
 #[rstest]
-#[case::auto("auto", "tiktoken")]
-#[case::exact("exact", "tiktoken")]
-#[case::estimate("estimate", "estimate")]
 #[tokio::test]
-async fn chat_counts_each_clip_alongside_text_and_images(
-    server: (Router, TempDir),
-    #[case] mode: &str,
-    #[case] engine: &str,
-) {
+async fn chat_counts_each_clip_alongside_text_and_images(server: Router) {
     use stopdividingbyfour::AudioCounter;
 
-    let (app, _dir) = server;
+    let app = server;
     let model = "gpt-4o-audio-preview";
     let text = json!({"type": "text", "text": "Describe this."});
     let image = json!({"type": "image_url", "image_url": {
@@ -200,11 +176,11 @@ async fn chat_counts_each_clip_alongside_text_and_images(
             &app,
             CHAT_COUNT,
             json!({"model": model, "messages": [{"role": "user", "content": content}]}),
-            &[("x-token-count-mode", mode)],
+            &[],
         )
         .await;
         assert_eq!(status, StatusCode::OK, "{body}");
-        assert_eq!(headers["x-token-count-engine"], engine);
+        assert_eq!(headers["x-token-count-engine"], "estimate");
         assert_eq!(body["object"], "chat.completion.input_tokens");
         counts.push(body["input_tokens"].as_u64().unwrap() as usize);
     }
@@ -214,10 +190,10 @@ async fn chat_counts_each_clip_alongside_text_and_images(
 
 #[rstest]
 #[tokio::test]
-async fn chat_respects_explicit_audio_bindings(state: (Arc<App>, TempDir)) {
+async fn chat_respects_explicit_audio_bindings(state: Arc<App>) {
     use stopdividingbyfour::{AudioCounter, ModelSpec};
 
-    let (app, _dir) = state;
+    let app = state;
     let audio = AudioCounter::from_model("gemini-2.5-flash").unwrap();
     let registry = move |id: &str| -> Result<_, ()> {
         let spec = ModelSpec::text("o200k_base").unwrap();
@@ -252,11 +228,11 @@ async fn chat_respects_explicit_audio_bindings(state: (Arc<App>, TempDir)) {
 #[case::messages("/v1/messages/count_tokens", json!(["claude-api", null, [], null, null, null, null]))]
 #[tokio::test]
 async fn provider_routes_reject_positional_arrays(
-    server: (Router, TempDir),
+    server: Router,
     #[case] path: &str,
     #[case] body: Value,
 ) {
-    let (app, _dir) = server;
+    let app = server;
     let (status, _, reply) = post_json(&app, path, body, &[]).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(reply["error"]["type"], "invalid_request_error");
@@ -265,8 +241,8 @@ async fn provider_routes_reject_positional_arrays(
 
 #[rstest]
 #[tokio::test]
-async fn wrong_content_type_returns_a_media_type_error(server: (Router, TempDir)) {
-    let (app, _dir) = server;
+async fn wrong_content_type_returns_a_media_type_error(server: Router) {
+    let app = server;
     let request = Request::post(CHAT_COUNT)
         .header("content-type", "text/plain")
         .body(Body::from("{}"))
@@ -290,11 +266,11 @@ async fn wrong_content_type_returns_a_media_type_error(server: (Router, TempDir)
 #[case::unsupported_format(json!({"format": "flac", "data": WAV}), "unsupported_content")]
 #[tokio::test]
 async fn chat_rejects_uncountable_audio(
-    server: (Router, TempDir),
+    server: Router,
     #[case] input_audio: Value,
     #[case] code: &str,
 ) {
-    let (app, _dir) = server;
+    let app = server;
     let body = json!({"model": "gpt-4o-audio-preview", "messages": [{"role": "user", "content": [
         {"type": "text", "text": "Listen."},
         {"type": "input_audio", "input_audio": input_audio}
@@ -328,52 +304,40 @@ async fn raw_aliases_replace_bundled_role_and_tool_framing() {
         .unwrap()
         .with_sources(&source)
         .unwrap();
-    let app = router(Arc::new(common::app(catalog, &dir)));
+    let app = router(Arc::new(common::app(catalog)));
     let user = json!({"role":"user","content":"x"});
     let tool = json!({"type":"function","name":"a","parameters":{"type":"object"}});
-    for mode in ["estimate", "exact"] {
-        for model in [
-            "acme/test",
-            "mistral-large-4",
-            "codestral-2508",
-            "gemini-4-carbon",
+    for model in [
+        "acme/test",
+        "mistral-large-4",
+        "codestral-2508",
+        "gemini-4-carbon",
+    ] {
+        for (path, body, field, expected) in [
+            ("/count", json!({"model":model,"text":"x"}), "text", 1),
+            (
+                CHAT_COUNT,
+                json!({"model":model,"messages":[user]}),
+                "input_tokens",
+                8,
+            ),
+            (
+                "/v1/responses/input_tokens",
+                json!({"model":model,"input":"x","tools":[tool]}),
+                "input_tokens",
+                22,
+            ),
         ] {
-            for (path, body, field, expected) in [
-                (
-                    "/count",
-                    json!({"model":model,"mode":mode,"text":"x"}),
-                    "count",
-                    1,
-                ),
-                (
-                    "/count",
-                    json!({"model":model,"mode":mode,"messages":[user]}),
-                    "count",
-                    8,
-                ),
-                (
-                    CHAT_COUNT,
-                    json!({"model":model,"messages":[user]}),
-                    "input_tokens",
-                    8,
-                ),
-                (
-                    "/v1/responses/input_tokens",
-                    json!({"model":model,"input":"x","tools":[tool]}),
-                    "input_tokens",
-                    if mode == "estimate" { 22 } else { 23 },
-                ),
-            ] {
-                let (status, _, reply) =
-                    post_json(&app, path, body, &[("x-token-count-mode", mode)]).await;
-                assert_eq!(status, StatusCode::OK, "{reply}");
-                assert_eq!(reply[field], expected, "{model} {path} {mode}");
-            }
+            let (status, _, reply) = post_json(&app, path, body, &[]).await;
+            assert_eq!(status, StatusCode::OK, "{reply}");
+            assert_eq!(reply[field], expected, "{model} {path}");
         }
     }
     let body = json!({"contents":[{"parts":[{"text":"Hello"}]}]});
-    let (status, _, _) = post_json(&app, "/v1/models/gemini-4-carbon:countTokens", body, &[]).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, _, reply) =
+        post_json(&app, "/v1/models/gemini-4-carbon:countTokens", body, &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(reply["totalTokens"], 2);
 }
 
 #[rstest]
@@ -381,15 +345,14 @@ async fn raw_aliases_replace_bundled_role_and_tool_framing() {
 #[case("codestral-latest", 4)]
 #[tokio::test]
 async fn mistral_local_estimates_distinguish_text_and_user_turns(
-    server: (Router, TempDir),
+    server: Router,
     #[case] model: &str,
     #[case] framed: usize,
 ) {
-    let (app, _dir) = server;
+    let app = server;
     let user = json!({"role":"user","content":"x"});
     for (path, input, field, expected) in [
-        ("/count", json!({"text":"x"}), "count", 1),
-        ("/count", json!({"messages":[user]}), "count", framed),
+        ("/count", json!({"text":"x"}), "text", 1),
         (
             CHAT_COUNT,
             json!({"messages":[user]}),
@@ -405,11 +368,7 @@ async fn mistral_local_estimates_distinguish_text_and_user_turns(
     ] {
         let mut body = input;
         body["model"] = json!(model);
-        if path == "/count" {
-            body["mode"] = json!("estimate");
-        }
-        let (status, headers, reply) =
-            post_json(&app, path, body, &[("x-token-count-mode", "estimate")]).await;
+        let (status, headers, reply) = post_json(&app, path, body, &[]).await;
         assert_eq!(status, StatusCode::OK, "{reply}");
         assert_eq!(headers["x-token-count-engine"], "estimate");
         assert_eq!(reply[field], expected);
@@ -418,10 +377,8 @@ async fn mistral_local_estimates_distinguish_text_and_user_turns(
 
 #[rstest]
 #[tokio::test]
-async fn openai_responses_shape_counts_text_conversations_instructions_and_tools(
-    server: (Router, TempDir),
-) {
-    let (app, _dir) = server;
+async fn openai_responses_shape_counts_text_conversations_instructions_and_tools(server: Router) {
+    let app = server;
 
     let (status, headers, body) = post_json(
         &app,
@@ -435,20 +392,19 @@ async fn openai_responses_shape_counts_text_conversations_instructions_and_tools
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(headers["x-tokenizer"], "o200k_base");
-    assert_eq!(headers["x-token-count-mode"], "exact");
-    assert_eq!(headers["x-token-count-engine"], "tiktoken");
-    let encoding = tiktoken("o200k_base").unwrap();
-    let text = encoding.encode_ordinary("Tell me a joke.").len();
-    let role = encoding.encode_ordinary("user").len();
-    let framing = 3 + 3;
+    assert_eq!(headers["x-token-count-engine"], "estimate");
+    let estimate = stopdividingbyfour::providers::estimate_responses(
+        r#"{"model":"gpt-4o","input":"Tell me a joke."}"#,
+    )
+    .unwrap();
     assert_eq!(
         body,
-        json!({"object": "response.input_tokens", "input_tokens": text + role + framing})
+        json!({"object":"response.input_tokens","input_tokens":estimate.total()})
     );
 
     let (status, headers, body) = post_json(
         &app,
-        "/v1/responses/input_tokens?mode=estimate",
+        "/v1/responses/input_tokens",
         json!({
             "model": "gpt-4o",
             "instructions": "You are a helpful assistant.",
@@ -468,7 +424,6 @@ async fn openai_responses_shape_counts_text_conversations_instructions_and_tools
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(headers["x-token-count-mode"], "estimate");
     assert_eq!(headers["x-token-count-engine"], "estimate");
     assert_eq!(body["object"], "response.input_tokens");
     assert!(body["input_tokens"].as_u64().unwrap() > 10);
@@ -495,10 +450,8 @@ async fn openai_responses_shape_counts_text_conversations_instructions_and_tools
 
 #[rstest]
 #[tokio::test]
-async fn anthropic_messages_shape_counts_blocks_and_returns_anthropic_errors(
-    server: (Router, TempDir),
-) {
-    let (app, _dir) = server;
+async fn anthropic_messages_shape_counts_blocks_and_returns_anthropic_errors(server: Router) {
+    let app = server;
 
     let (status, headers, body) = post_json(
         &app,
@@ -526,7 +479,6 @@ async fn anthropic_messages_shape_counts_blocks_and_returns_anthropic_errors(
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(headers["x-token-count-mode"], "estimate");
     assert_eq!(headers["x-token-count-engine"], "estimate");
     assert!(body["input_tokens"].as_u64().unwrap() > 10);
 
@@ -540,7 +492,7 @@ async fn anthropic_messages_shape_counts_blocks_and_returns_anthropic_errors(
         &[("x-token-count-mode", "exact")],
     )
     .await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["type"], "error");
     assert_eq!(body["error"]["type"], "invalid_request_error");
 
@@ -571,10 +523,10 @@ async fn anthropic_messages_shape_counts_blocks_and_returns_anthropic_errors(
 #[case::longer_framing("claude-opus-4-7")]
 #[tokio::test]
 async fn claude_messages_include_framing_and_raw_text_matches_the_sdk(
-    server: (Router, TempDir),
+    server: Router,
     #[case] model: &str,
 ) {
-    let (app, _dir) = server;
+    let app = server;
     let expected = stopdividingbyfour::request_model(model)
         .unwrap()
         .try_estimate_bytes(b"Hello, Claude")
@@ -589,40 +541,20 @@ async fn claude_messages_include_framing_and_raw_text_matches_the_sdk(
         assert_eq!(body["input_tokens"], expected);
     }
 
-    let messages =
-        json!({"model": model, "messages": [{"role": "user", "content": "Hello, Claude"}]});
-    let (_, _, body) = post_json(&app, "/count", messages, &[]).await;
-    assert_eq!(body["count"], expected);
-
     let raw = stopdividingbyfour::estimate_text(model, "Hello, Claude").unwrap();
     let text = json!({"model": model, "text": "Hello, Claude"});
-    let (_, _, body) = post_json(&app, "/count", text, &[]).await;
-    assert_eq!(body["count"], raw.count);
-    assert_eq!(body["estimator"], raw.estimator);
-    assert_eq!(body["fallback"], "no_estimator");
-
-    for (texts, count) in [
-        (json!([]), 0),
-        (json!(["Hello, Claude", "", "Hello, Claude"]), 2 * raw.count),
-    ] {
-        let (_, _, body) =
-            post_json(&app, "/count", json!({"model": model, "texts": texts}), &[]).await;
-        assert_eq!(body["count"], count);
-    }
+    let (_, headers, body) = post_json(&app, "/count", text, &[]).await;
+    assert_eq!(body["text"], raw.count);
+    assert_eq!(headers["x-tokenizer"], raw.estimator);
+    assert_eq!(headers["x-token-count-fallback"], "no_estimator");
 }
 
 #[rstest]
-#[case::exact("exact", "tiktoken")]
-#[case::estimate("estimate", "estimate")]
 #[tokio::test]
-async fn inline_images_are_counted_with_every_engine(
-    server: (Router, TempDir),
-    #[case] mode: &str,
-    #[case] engine: &str,
-) {
+async fn inline_images_are_included_in_estimates(server: Router) {
     use stopdividingbyfour::{ImageInput, Model};
 
-    let (app, _dir) = server;
+    let app = server;
     let model = "gpt-4o";
     let text = json!({"type": "input_text", "text": "What is this?"});
     // The first bytes of a 1x1 PNG, through its dimensions.
@@ -636,11 +568,11 @@ async fn inline_images_are_counted_with_every_engine(
             &app,
             "/v1/responses/input_tokens",
             json!({"model": model, "input": [{"role": "user", "content": content}]}),
-            &[("x-token-count-mode", mode)],
+            &[],
         )
         .await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(headers["x-token-count-engine"], engine);
+        assert_eq!(headers["x-token-count-engine"], "estimate");
         counts.push(body["input_tokens"].as_u64().unwrap() as usize);
     }
     let expected = Model::from_id(model)
@@ -674,7 +606,7 @@ async fn passthrough_reports_provider_outage(#[case] path: &str, #[case] expecte
     let socket = tokio::net::TcpSocket::new_v4().unwrap();
     socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
     let base_url = format!("http://{}", socket.local_addr().unwrap());
-    let (app, _dir) = passthrough_app(Upstreams {
+    let app = passthrough_app(Upstreams {
         openai: Some(upstream(&base_url, "test-openai-key")),
         mistral: Some(upstream(&base_url, "test-mistral-key")),
         grok: Some(upstream(&base_url, "test-grok-key")),
@@ -705,7 +637,7 @@ async fn passthrough_does_not_follow_provider_redirects() {
             }),
         );
     let base_url = serve(mock).await;
-    let (app, _dir) = passthrough_app(Upstreams {
+    let app = passthrough_app(Upstreams {
         anthropic: Some(upstream(&base_url, "test-anthropic-key")),
         ..Default::default()
     });
@@ -718,10 +650,8 @@ async fn passthrough_does_not_follow_provider_redirects() {
 
 #[rstest]
 #[tokio::test]
-async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured(
-    server: (Router, TempDir),
-) {
-    let (app, _dir) = server;
+async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured(server: Router) {
+    let app = server;
     let (status, _, _) = post_json(
         &app,
         "/v1/passthrough/responses/input_tokens",
@@ -777,7 +707,7 @@ async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured
             record(&requests, |_| (StatusCode::OK, json!({"input_tokens": 88}))),
         );
     let base_url = serve(mock).await;
-    let (configured, _dir) = passthrough_app(Upstreams {
+    let configured = passthrough_app(Upstreams {
         openai: Some(upstream(&base_url, "test-openai-key")),
         grok: Some(upstream(&base_url, "test-grok-key")),
         anthropic: Some(upstream(&base_url, "test-anthropic-key")),
@@ -855,12 +785,11 @@ async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured
     );
 }
 
-fn passthrough_app(upstreams: Upstreams) -> (Router, TempDir) {
-    let dir = tempfile::tempdir().unwrap();
+fn passthrough_app(upstreams: Upstreams) -> Router {
     let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
-    let mut app = common::app(catalog, &dir);
+    let mut app = common::app(catalog);
     app.upstreams = upstreams;
-    (router(Arc::new(app)), dir)
+    router(Arc::new(app))
 }
 
 #[tokio::test]
@@ -879,7 +808,7 @@ async fn mistral_passthrough_uses_its_own_key_and_preserves_upstream_replies() {
         }),
     );
     let base_url = serve(mock).await;
-    let (app, _dir) = passthrough_app(Upstreams {
+    let app = passthrough_app(Upstreams {
         mistral: Some(upstream(&format!("{base_url}/"), "test-mistral-key")),
         ..Default::default()
     });
@@ -927,8 +856,8 @@ async fn mistral_passthrough_uses_its_own_key_and_preserves_upstream_replies() {
 
 #[rstest]
 #[tokio::test]
-async fn gemini_passthrough_only_forwards_count_tokens(server: (Router, TempDir)) {
-    let (unconfigured, _dir) = server;
+async fn gemini_passthrough_only_forwards_count_tokens(server: Router) {
+    let unconfigured = server;
     let path = "/v1beta/passthrough/models/gemini-2.5-flash:countTokens";
     let request = json!({"contents": [{"parts": [
         {"text": "Describe this."},
@@ -964,7 +893,7 @@ async fn gemini_passthrough_only_forwards_count_tokens(server: (Router, TempDir)
             }),
         );
     let base_url = serve(mock).await;
-    let (configured, _dir) = passthrough_app(Upstreams {
+    let configured = passthrough_app(Upstreams {
         gemini: Some(upstream(&format!("{base_url}/"), "test-gemini-key")),
         ..Default::default()
     });

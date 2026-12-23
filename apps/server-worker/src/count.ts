@@ -1,4 +1,4 @@
-import type { ExactCountRequest, ExactCountResult } from '@stopdividingbyfour/tokenizer-contract';
+import type { CountRequest, CountResult } from '@stopdividingbyfour/tokenizer-contract';
 import { z } from 'zod';
 
 // Allow the server's 20 s provider timeout to fire before the RPC deadline and 30 s drain.
@@ -6,7 +6,7 @@ const COUNT_TIMEOUT_MS = 25_000;
 // The RPC needs the whole JSON document. Keep its previous limit now that HTTP streams.
 const MAX_GROK_RESPONSE_BYTES = 16 << 20;
 
-const countResponse = z.object({ mode: z.literal('exact'), count: z.int().nonnegative() });
+const countResponse = z.object({ text: z.int().nonnegative() });
 const grokResponse = z.object({
   token_ids: z.array(
     z.object({ token_id: z.int().nonnegative(), token_bytes: z.array(z.int().min(0).max(255)).nonempty() }),
@@ -36,7 +36,7 @@ async function readGrokResponse(response: Response): Promise<unknown> {
 }
 
 // Tokens can split a UTF-8 character. Check the bytes before accepting a count for a saved share.
-function grokCount(body: unknown, text: string): ExactCountResult {
+function grokCount(body: unknown, text: string): CountResult {
   const result = grokResponse.safeParse(body);
   if (!result.success) return { status: 'failed' };
   const bytes = new TextEncoder().encode(text);
@@ -51,14 +51,14 @@ function grokCount(body: unknown, text: string): ExactCountResult {
 }
 
 /** Translates the server's HTTP answers into the contract. `fetch` resolves to `undefined` when the server stops. */
-export async function countExact(
+export async function count(
   server: { fetch(request: Request): Promise<Response | undefined> },
-  request: ExactCountRequest,
-): Promise<ExactCountResult> {
+  request: CountRequest,
+): Promise<CountResult> {
   try {
     const grok = request.passthrough === 'grok';
     const path = grok ? '/v1/passthrough/tokenize-text' : '/count';
-    const body = grok ? { model: request.model, text: request.text } : { ...request, mode: 'exact' };
+    const body = { model: request.model, text: request.text };
     const response = await server.fetch(
       new Request(`http://container${path}`, {
         method: 'POST',
@@ -70,10 +70,10 @@ export async function countExact(
     if (response?.ok) {
       if (grok) return grokCount(await readGrokResponse(response), request.text);
       const data: unknown = await response.json();
-      return { status: 'counted', tokens: countResponse.parse(data).count };
+      return { status: 'estimated', tokens: countResponse.parse(data).text };
     }
     await response?.body?.cancel();
-    // A missing route returns 404. Only /count uses 422 for an unavailable tokenizer.
+    // A missing route returns 404. The local estimator can explicitly exclude a model.
     if (
       response &&
       response.headers.get('x-token-count-engine') !== 'passthrough' &&

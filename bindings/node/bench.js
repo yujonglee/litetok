@@ -29,6 +29,8 @@ function repeated(sample, chars) {
 
 const bench = withCodSpeed(new Bench({ time: 200 }))
 const encoder = new TextEncoder()
+const requests = new URL('../../crates/stopdividingbyfour-providers/tests/requests.json', import.meta.url)
+const chats = JSON.parse(readFileSync(requests, 'utf8')).filter((input) => input.benchmark)
 
 for (const [entryName, stopdividingbyfour] of entries) {
   const tokenizer = new stopdividingbyfour.TextTokenizer('o200k_base')
@@ -54,6 +56,12 @@ for (const [entryName, stopdividingbyfour] of entries) {
   bench.add(`${entryName}/estimateMessages/${body.model}/1024`, () => {
     stopdividingbyfour.estimateMessages(body)
   })
+
+  for (const { benchmark, body } of chats) {
+    bench.add(`${entryName}/estimateChatCompletions/${benchmark}`, () =>
+      stopdividingbyfour.estimateChatCompletions(body),
+    )
+  }
 
   const turns = Array.from({ length: 8 }, (_, i) => repeated(shapes[i % shapes.length][1], 1 << 10))
   bench.add(`${entryName}/prefix/8`, () => {

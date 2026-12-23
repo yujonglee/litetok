@@ -44,7 +44,18 @@
     "test": {
       "cache": false,
       "dependsOn": ["build"],
-      "inputs": ["default", "^production", "rust", "pythonRuntime", "{workspaceRoot}/apps/registry/public/v1/latest.json"],
+      "inputs": [
+        "default",
+        "^production",
+        "rust",
+        "pythonRuntime",
+        "{workspaceRoot}/apps/registry/public/v1/latest.json",
+        "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/requests.json",
+        "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/custom-models.json",
+        "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/registry.json",
+        "{workspaceRoot}/crates/stopdividingbyfour-runtime/tests/golden.toml",
+        "{workspaceRoot}/crates/stopdividingbyfour-registry/tokenizers/*/generated/golden.toml"
+      ],
       "command": "python -m pip install --quiet --disable-pip-version-check --group bindings/python/pyproject.toml:test && python -I -m pytest bindings/python/test_estimates.py"
     },
     "typecheck": {
