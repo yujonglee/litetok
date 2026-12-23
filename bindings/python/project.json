@@ -20,8 +20,7 @@
     },
     "check-generated-types": {
       "command": "python -m pip install --quiet --disable-pip-version-check --group codegen && python -m datamodel_code_generator --check",
-      "options": { "cwd": "{projectRoot}" },
-      "inputs": ["...", "pythonRuntime", { "externalDependencies": [] }]
+      "options": { "cwd": "{projectRoot}" }
     },
     "build:wheel": {
       "command": "python -c \"import shutil; shutil.rmtree('dist', ignore_errors=True)\" && maturin build --locked --release --auditwheel skip --out dist",

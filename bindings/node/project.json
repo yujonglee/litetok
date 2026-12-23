@@ -6,12 +6,13 @@
   "implicitDependencies": ["stopdividingbyfour-wasm", "stopdividingbyfour-registry-wasm"],
   "targets": {
     "generate-types": {
+      "dependsOn": ["...", "build:node"],
       "command": "node bindings/node/build-types.js",
       "outputs": ["{projectRoot}/index.d.ts"]
     },
     "check-generated-types": {
-      "command": "node bindings/node/build-types.js --check",
-      "inputs": ["...", "jsRuntime", { "externalDependencies": [] }]
+      "dependsOn": ["...", "build:node"],
+      "command": "node bindings/node/build-types.js --check"
     },
     "build:wasm": {
       "cache": true,
@@ -33,15 +34,11 @@
       ]
     },
     "build:node": {
-      "command": "node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --esm --js native.js --dts native.d.ts && node build-types.js",
-      "options": { "cwd": "{projectRoot}" },
-      "dependsOn": ["check-generated-types"],
       "cache": false,
       "inputs": ["production", "^production", "rust", "jsRuntime", { "externalDependencies": ["@napi-rs/cli"] }],
       "outputs": [
         "{projectRoot}/native.js",
         "{projectRoot}/native.d.ts",
-        "{projectRoot}/index.d.ts",
         "{projectRoot}/*.node"
       ]
     },
@@ -75,7 +72,7 @@
       "cache": false
     },
     "pack": {
-      "dependsOn": ["test", "typecheck", "pack-native"],
+      "dependsOn": ["test", "typecheck", "pack-native", "check-generated-types"],
       "command": "cd bindings/node && node ../../.github/scripts/pack.mts main",
       "cache": false
     },
