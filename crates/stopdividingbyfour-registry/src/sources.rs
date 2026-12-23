@@ -7,10 +7,7 @@ use std::{
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-use crate::{
-    models::{hex, valid_path},
-    Error, Result, TokenizerFamily, TokenizerId,
-};
+use crate::{snapshot::hex, Error, Result, TokenizerFamily, TokenizerId};
 
 pub const LOCK: &str = "sources.lock.toml";
 
@@ -22,6 +19,14 @@ pub fn tokenizer_json(file: &str) -> bool {
 
 pub fn tekken_json(file: &str) -> bool {
     file.rsplit('/').next() == Some("tekken.json")
+}
+
+pub(crate) fn valid_path(value: &str) -> bool {
+    value.split('/').all(|s| {
+        !matches!(s, "" | "." | "..")
+            && s.bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+    })
 }
 
 pub fn repository(id: &str) -> bool {

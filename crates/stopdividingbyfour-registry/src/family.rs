@@ -1,5 +1,6 @@
 use alloc::borrow::ToOwned;
 use core::fmt;
+use strum::VariantArray;
 
 use crate::{Error, Result};
 
@@ -21,7 +22,7 @@ impl BuiltInEncoding {
 }
 
 /// Segmentation algorithm used by a tokenizer, independent of its file format.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, VariantArray)]
 #[cfg_attr(
     feature = "wire",
     derive(serde::Deserialize, serde::Serialize),
@@ -63,15 +64,22 @@ impl core::str::FromStr for TokenizerFamily {
     type Err = Error;
 
     fn from_str(name: &str) -> Result<Self> {
-        [
-            Self::Bpe,
-            Self::WordPiece,
-            Self::Unigram,
-            Self::WordLevel,
-            Self::Unknown,
-        ]
-        .into_iter()
-        .find(|family| family.as_str() == name)
-        .ok_or_else(|| Error::UnknownFamily(name.to_owned()))
+        Self::VARIANTS
+            .iter()
+            .copied()
+            .find(|family| family.as_str() == name)
+            .ok_or_else(|| Error::UnknownFamily(name.to_owned()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn family_names_round_trip() {
+        for &family in TokenizerFamily::VARIANTS {
+            assert_eq!(family.as_str().parse::<TokenizerFamily>().unwrap(), family);
+        }
     }
 }

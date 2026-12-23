@@ -6,7 +6,7 @@ use std::{
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
 use strum::{IntoStaticStr, VariantArray};
 
-use crate::{Error, ModelId, Result, TokenizerFamily, TokenizerId};
+use crate::{snapshot::hex, Error, ModelId, Result, TokenizerFamily, TokenizerId};
 
 /// The pinned inputs needed to reproduce the tokenizer's labels.
 #[derive(Debug, Deserialize, Serialize)]
@@ -90,11 +90,7 @@ fn nonempty<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<S
 
 fn sha256<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<String, D::Error> {
     let value = String::deserialize(deserializer)?;
-    if value.len() != 64
-        || !value
-            .bytes()
-            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-    {
+    if !hex(&value, 64) {
         return Err(D::Error::custom("expected 64 lowercase hex digits"));
     }
     Ok(value)

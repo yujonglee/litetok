@@ -25,6 +25,8 @@ mod models;
 #[cfg(feature = "catalog")]
 pub mod sources;
 
+#[doc(hidden)]
+pub use boundary::prefix_matches;
 pub use boundary::{
     Audio, EstimatorAssignment, Image, ModalityTarget, ModelRegistry, ModelResolver, Text, Video,
 };
