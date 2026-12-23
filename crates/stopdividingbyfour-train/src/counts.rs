@@ -246,20 +246,16 @@ mod tests {
     ) {
         let bpe = temp_dir.path().join("bpe");
         fs::create_dir(&bpe).unwrap();
-        let manifest = format!(
-            r#"
+        let manifest = r#"
 evidence = "measured"
 label_source = "p50k_base"
-text_counts_sha256 = "{}"
 
 [[source]]
 kind = 'tiktoken'
 encoding = "p50k_base"
 models = ["first", "second"]
 prefixes = ["first-"]
-"#,
-            "c".repeat(64)
-        );
+"#;
         fs::write(bpe.join("example.toml"), manifest).unwrap();
         fs::write(
             bpe.join("other.toml"),

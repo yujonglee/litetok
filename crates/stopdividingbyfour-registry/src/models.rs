@@ -236,7 +236,9 @@ struct Manifest {
     _note: Option<String>,
     #[serde(rename = "reference")]
     _reference: Option<String>,
-    text_counts_sha256: Option<String>,
+    // Older catalogs include the survey digest. Only its format was ever checked.
+    #[serde(rename = "text_counts_sha256")]
+    legacy_text_digest: Option<String>,
     label_source: Option<String>,
     #[serde(default)]
     source: Vec<SourceSpec>,
@@ -396,9 +398,9 @@ impl Manifest {
         let pin = match (
             &*self.evidence,
             &self.label_source,
-            &self.text_counts_sha256,
+            &self.legacy_text_digest,
         ) {
-            ("measured", Some(pin), Some(digest)) if hex(digest, 64) => pin,
+            ("measured", Some(pin), digest) if digest.as_ref().is_none_or(|d| hex(d, 64)) => pin,
             ("provider_counts", Some(model), None) => {
                 if !self.estimator.as_ref().is_some_and(|policy| {
                     policy.scope == Scope::RawText
@@ -524,7 +526,7 @@ impl ModelCatalog {
             let manifest = Manifest {
                 evidence: "file".into(),
                 label_source: None,
-                text_counts_sha256: None,
+                legacy_text_digest: None,
                 _note: None,
                 _reference: None,
                 source: vec![],
@@ -1172,6 +1174,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_bundled_measured_family_has_probe_counts() {
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        for (id, entry) in &catalog.entries {
+            // Only measured families have both a complete tokenizer and a label source.
+            if entry.complete && entry.label_source.is_some() {
+                assert!(
+                    catalog.probes.counts.contains_key(id),
+                    "missing probe counts for {id}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn fine_tunes_resolve_to_the_base_model_encoder() {
         let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
         for (model, tokenizer) in [
@@ -1355,13 +1371,11 @@ tokenizer="llama3.3"
                 r#"
 evidence = "measured"
 label_source = "{id}"
-text_counts_sha256 = "{}"
 [[source]]
 kind = 'tiktoken'
 encoding = "{id}"
 prefixes = ["{prefix}"]
-"#,
-                "a".repeat(64)
+"#
             );
             fs::write(kind.join(format!("{id}.toml")), manifest).unwrap();
         }
@@ -1381,10 +1395,7 @@ prefixes = ["{prefix}"]
     ) {
         let (dir, kind) = bpe_dir;
         let file = kind.join("sample.toml");
-        let header = format!(
-            "evidence = 'measured'\nlabel_source = 'org/model'\ntext_counts_sha256 = '{}'\n",
-            "a".repeat(64)
-        );
+        let header = "evidence = 'measured'\nlabel_source = 'org/model'\n";
         let pin = format!(
             r#"
 [[source]]
@@ -1397,7 +1408,7 @@ sha256 = "{}"
             "b".repeat(64),
             "c".repeat(40)
         );
-        fs::write(&file, &header).unwrap();
+        fs::write(&file, header).unwrap();
         assert!(ModelCatalog::read(dir.path()).is_err());
         fs::write(&file, format!("{header}{pin}{pin}")).unwrap();
         assert!(ModelCatalog::read(dir.path()).is_err());
@@ -1413,6 +1424,11 @@ sha256 = "{}"
                 sha256: "b".repeat(64),
             })
         );
+        for (digest, valid) in [("a".repeat(64), true), ("g".repeat(64), false)] {
+            let legacy = format!("{header}text_counts_sha256 = '{digest}'\n{pin}");
+            fs::write(&file, legacy).unwrap();
+            assert_eq!(ModelCatalog::read(dir.path()).is_ok(), valid);
+        }
     }
 
     #[rstest]
@@ -1444,7 +1460,6 @@ sha256 = "{}"
         let file = bpe.join("sample.toml");
         let manifest = format!(
             "evidence = 'measured'
-text_counts_sha256 = '{}'
 label_source = 'sample'
 [[source]]
 kind = 'tiktoken'
@@ -1458,8 +1473,7 @@ models = ['m']
 id = 'sample'
 scope = 'raw_text'
 train_on = 'sample'
-",
-            "a".repeat(64)
+"
         );
         fs::write(&file, &manifest).unwrap();
         assert!(ModelCatalog::read(dir.path()).is_err());

@@ -29,7 +29,6 @@ async fn model_and_tokenizer_share_the_same_pinned_vocabulary(vocabulary: (TempD
             r#"
         evidence = "measured"
         label_source = "org/example"
-        text_counts_sha256 = "{digest}"
         [[source]]
         kind = 'huggingface'
         file = "tokenizer.json"
