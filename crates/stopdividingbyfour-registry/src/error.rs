@@ -45,6 +45,10 @@ pub enum Error {
         tokenizer: String,
         estimator: String,
     },
+    /// A catalog model cannot bind to the compiled request estimator.
+    #[cfg(feature = "catalog")]
+    #[error("request model {0:?} cannot bind to the compiled estimators")]
+    UncompiledRequestModel(String),
     /// A manifest that parses but breaks a registry rule.
     #[cfg(feature = "catalog")]
     #[error("{}: {reason}", path.display())]

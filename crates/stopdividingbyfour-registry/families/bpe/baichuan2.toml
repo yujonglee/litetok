@@ -1,6 +1,5 @@
 evidence = "measured"
 label_source = "baichuan-inc/Baichuan2-7B-Chat"
-text_counts_sha256 = "e6ebe168a21af63931af3c204acf38a5ca2c8aba2a6a364c1872f3ef3ab193ac"
 
 [[source]]
 kind = "huggingface"

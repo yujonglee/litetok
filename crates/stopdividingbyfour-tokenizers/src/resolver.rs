@@ -21,6 +21,8 @@ pub struct ResolvedModel {
     pub family: TokenizerFamily,
     pub estimator: Option<EstimatorPolicy>,
     pub reason: MatchReason,
+    /// Partial evidence still identifies the family and its pins for inspection.
+    pub(crate) complete: bool,
     pub sources: Vec<LabelSource>,
     pub api: Option<CountApi>,
     /// Discovery has already parsed the requested file. Use it for exact counts.
@@ -29,6 +31,14 @@ pub struct ResolvedModel {
 }
 
 impl ResolvedModel {
+    pub fn exact_sources(&self) -> &[LabelSource] {
+        if self.complete {
+            &self.sources
+        } else {
+            &[]
+        }
+    }
+
     /// A transient config failure still permits exact counts from the parsed file.
     pub fn verification_pending(&self) -> bool {
         self.pending.is_some()
@@ -78,6 +88,7 @@ impl Local<'_> {
             family: entry.family(),
             estimator,
             reason: MatchReason::Explicit,
+            complete: entry.is_complete(),
             sources,
             api: None,
             loaded: None,
@@ -97,6 +108,7 @@ impl ModelRegistry<ResolvedModel, Error> for Local<'_> {
                 family: resolved.tokenizer.family(),
                 estimator: resolved.tokenizer.estimator.clone(),
                 reason: resolved.reason,
+                complete: resolved.tokenizer.is_complete(),
                 sources: resolved.sources.to_vec(),
                 api: resolved.api,
                 loaded: None,

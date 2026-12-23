@@ -6,7 +6,7 @@ use tokio::{sync::OwnedSemaphorePermit, task::spawn_blocking};
 use crate::{error::ApiError, UpstreamConfig};
 
 const TIMEOUT: Duration = Duration::from_secs(60);
-const DEFAULT_ANTHROPIC_VERSION: &str = "2023-06-01";
+pub(crate) const DEFAULT_ANTHROPIC_VERSION: &str = "2023-06-01";
 
 pub struct UpstreamReply {
     pub status: StatusCode,

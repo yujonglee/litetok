@@ -1,4 +1,3 @@
 evidence = "measured"
 label_source = "zai-org/GLM-4.5-Air"
-text_counts_sha256 = "1064d72a95c088c89651243243c7ae22dfc7ca2c26d1770a7439e7e9f23091a8"
 note = "GLM 4.7 Flash uses the glm-5 export. The two groups differ on 18 corpus samples."

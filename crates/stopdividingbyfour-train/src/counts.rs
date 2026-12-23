@@ -6,7 +6,8 @@ use rayon::prelude::*;
 use sentencepiece::SentencePieceProcessor;
 use serde::Serialize;
 use stopdividingbyfour_registry::{
-    CatalogEntry, LabelSource, ModelCatalog, ModelId, ModelRegistry, Registry, TokenizerId,
+    sources::TokenizerFile, CatalogEntry, LabelSource, ModelCatalog, ModelId, ModelRegistry,
+    Registry, TokenizerId,
 };
 use stopdividingbyfour_tokenizers::{count_raw, fetch_from_mirrors, tiktoken};
 
@@ -101,7 +102,11 @@ impl RawCounter for stopdividingbyfour_tokenizers::Tekken {
     }
 }
 
-fn counter(source: &LabelSource, cache: &Path) -> Result<Box<dyn RawCounter>> {
+fn counter(
+    entry: &CatalogEntry,
+    source: &LabelSource,
+    cache: &Path,
+) -> Result<Box<dyn RawCounter>> {
     if let LabelSource::RawTextCounts { model } = source {
         return Err(Error::NoLabelSource(model.clone()));
     }
@@ -112,38 +117,38 @@ fn counter(source: &LabelSource, cache: &Path) -> Result<Box<dyn RawCounter>> {
         })?;
         return Ok(Box::new(Tiktoken(bpe)));
     }
-    file_counter(std::slice::from_ref(source), cache)
+    file_counter(entry, std::slice::from_ref(source), cache)
 }
 
 /// The catalog groups mirrors by digest. Use the same parser for label generation
 /// and for checking whether a second file can reuse a fit.
-pub(crate) fn file_counter(pins: &[LabelSource], cache: &Path) -> Result<Box<dyn RawCounter>> {
+pub(crate) fn file_counter(
+    entry: &CatalogEntry,
+    pins: &[LabelSource],
+    cache: &Path,
+) -> Result<Box<dyn RawCounter>> {
+    let file = pins
+        .first()
+        .and_then(|pin| entry.tokenizer_file(pin))
+        .ok_or_else(|| {
+            Error::Discovery(format!(
+                "{}: missing or unsupported tokenizer file pin",
+                entry.id()
+            ))
+        })?;
     let urls: Vec<_> = pins.iter().filter_map(LabelSource::url).collect();
     let fetch = |sha: &str| fetch_from_mirrors(cache, &urls, sha);
-    let data = match pins.first() {
-        Some(LabelSource::HuggingFace {
-            repo, file, sha256, ..
-        }) => {
-            let data = fetch(sha256)?;
-            if stopdividingbyfour_registry::sources::tokenizer_json(file) {
-                return Ok(Box::new(HuggingFace(labels::raw_tokenizer(repo, &data)?)));
-            }
-            if stopdividingbyfour_registry::sources::tekken_json(file) {
-                return Ok(Box::new(stopdividingbyfour_tokenizers::tekken(&data)?));
-            }
-            data
-        }
-        Some(LabelSource::Tekken { sha256, .. }) => {
-            return Ok(Box::new(stopdividingbyfour_tokenizers::tekken(&fetch(
-                sha256,
-            )?)?));
-        }
-        Some(LabelSource::SentencePiece { sha256, .. }) => fetch(sha256)?,
-        _ => return Err(Error::Discovery("missing tokenizer file pin".into())),
-    };
-    Ok(Box::new(SentencePieceProcessor::from_serialized_proto(
-        &data,
-    )?))
+    match file {
+        TokenizerFile::HuggingFace { repo, sha256 } => Ok(Box::new(HuggingFace(
+            labels::raw_tokenizer(repo, &fetch(sha256)?)?,
+        ))),
+        TokenizerFile::Tekken { sha256 } => Ok(Box::new(stopdividingbyfour_tokenizers::tekken(
+            &fetch(sha256)?,
+        )?)),
+        TokenizerFile::SentencePiece { sha256 } => Ok(Box::new(
+            SentencePieceProcessor::from_serialized_proto(&fetch(sha256)?)?,
+        )),
+    }
 }
 
 #[derive(Serialize)]
@@ -221,7 +226,10 @@ pub fn generate(targets: Targets, out: &Path) -> Result<()> {
             };
             return save_labels(id, &bytes, out);
         }
-        let counter = counter(source, &cache)?;
+        let entry = catalog
+            .get(id.as_str())
+            .expect("selected from this catalog");
+        let counter = counter(entry, source, &cache)?;
         write_labels(&corpus, id, source, counter.as_ref(), out)
     })
 }
@@ -240,26 +248,57 @@ mod tests {
         tempfile::tempdir().unwrap()
     }
 
+    #[test]
+    fn hub_models_require_complete_evidence_and_unknown_files_fail_before_fetch() {
+        let catalog = catalog().unwrap();
+        for model in ["google/mt5-small", "AI-Sweden-Models/gpt-sw3-126m"] {
+            let entry = lookup(&catalog, model).unwrap();
+            let pin = &catalog.checkpoints(model)[0];
+            assert!(matches!(
+                entry.tokenizer_file(pin),
+                Some(TokenizerFile::SentencePiece { .. })
+            ));
+        }
+
+        let cache = tempfile::tempdir().unwrap();
+        for model in ["zai-org/glm-4-9b-chat", "moonshotai/Kimi-K2-Instruct"] {
+            let entry = lookup(&catalog, model).unwrap();
+            let pins = catalog.checkpoints(model);
+            assert!(!pins.is_empty());
+            assert!(matches!(
+                file_counter(entry, pins, cache.path()),
+                Err(Error::Discovery(_))
+            ));
+        }
+
+        let entry = lookup(&catalog, "google/mt5-small").unwrap();
+        let mut pin = entry.label_source.clone().unwrap();
+        let LabelSource::HuggingFace { file, .. } = &mut pin else {
+            unreachable!()
+        };
+        *file = "unknown.bin".into();
+        assert!(matches!(
+            counter(entry, &pin, cache.path()),
+            Err(Error::Discovery(_))
+        ));
+    }
+
     #[rstest]
     fn model_aliases_select_one_source_and_unmeasured_models_cannot_generate_labels(
         temp_dir: tempfile::TempDir,
     ) {
         let bpe = temp_dir.path().join("bpe");
         fs::create_dir(&bpe).unwrap();
-        let manifest = format!(
-            r#"
+        let manifest = r#"
 evidence = "measured"
 label_source = "p50k_base"
-text_counts_sha256 = "{}"
 
 [[source]]
 kind = 'tiktoken'
 encoding = "p50k_base"
 models = ["first", "second"]
 prefixes = ["first-"]
-"#,
-            "c".repeat(64)
-        );
+"#;
         fs::write(bpe.join("example.toml"), manifest).unwrap();
         fs::write(
             bpe.join("other.toml"),
@@ -304,7 +343,8 @@ prefixes = ["first-"]
             encoding: "p50k_base".into(),
         };
         let out = temp_dir.path();
-        let counter = counter(&source, out).unwrap();
+        let catalog = catalog().unwrap();
+        let counter = counter(catalog.get("p50k_base").unwrap(), &source, out).unwrap();
         write_labels(&corpus, id, &source, counter.as_ref(), out).unwrap();
         let bytes = fs::read(out.join("example.json")).unwrap();
         let data: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
@@ -462,7 +502,8 @@ prefixes = ["first-"]
             sha256: sha256_hex(&bytes),
         };
         fs::write(temp_dir.path().join(sha256_hex(&bytes)), bytes).unwrap();
-        let counter = counter(&source, temp_dir.path()).unwrap();
+        let catalog = catalog().unwrap();
+        let counter = counter(catalog.get("qwen3").unwrap(), &source, temp_dir.path()).unwrap();
         assert_eq!(counter.count("a<ref>b c d").unwrap(), 3);
         assert_eq!(counter.count(" ").unwrap(), 0);
     }

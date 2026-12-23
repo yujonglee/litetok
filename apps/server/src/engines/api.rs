@@ -61,40 +61,32 @@ pub struct ApiCounter<'a> {
     tokenizer: String,
     api: CountApi,
     upstream: &'a UpstreamConfig,
-    permit: Arc<OwnedSemaphorePermit>,
 }
 
 impl<'a> ApiCounter<'a> {
-    /// Returns the permit when the request must be counted locally or rejected.
     pub fn resolve(
         app: &'a App,
         resolved: &super::ResolvedModel,
         model: &'a str,
         mode: Mode,
-        permit: OwnedSemaphorePermit,
-    ) -> Result<Self, OwnedSemaphorePermit> {
+    ) -> Option<Self> {
         if !app.count_api_fallback || mode != Mode::Auto {
-            return Err(permit);
+            return None;
         }
-        let target = || {
-            let api = resolved.api?;
-            let tokenizer = &resolved.tokenizer;
-            let upstream = match api.provider {
-                CountProvider::OpenAi => app.openai_upstream.as_ref(),
-                CountProvider::Anthropic => app.anthropic_upstream.as_ref(),
-            }?;
-            (!has_local_counter(resolved, model)).then(|| (api, tokenizer.to_string(), upstream))
-        };
-        match target() {
-            Some((api, tokenizer, upstream)) => Ok(Self {
-                model,
-                tokenizer,
-                api,
-                upstream,
-                permit: Arc::new(permit),
-            }),
-            None => Err(permit),
+        let api = resolved.api?;
+        let upstream = match api.provider {
+            CountProvider::OpenAi => app.upstreams.openai.as_ref(),
+            CountProvider::Anthropic => app.upstreams.anthropic.as_ref(),
+        }?;
+        if has_local_counter(resolved, model) {
+            return None;
         }
+        Some(Self {
+            model,
+            tokenizer: resolved.tokenizer.clone(),
+            api,
+            upstream,
+        })
     }
 
     /// Counts a request body in the provider's own format.
@@ -102,17 +94,22 @@ impl<'a> ApiCounter<'a> {
         self,
         body: &[u8],
         headers: AnthropicHeaders,
+        permit: OwnedSemaphorePermit,
     ) -> Result<CountResult, ApiError> {
         let mut fields: BTreeMap<String, &RawValue> =
             serde_json::from_slice(body).map_err(|_| ApiError::Internal)?;
         fields.retain(|name, _| !GenerationField::contains(name));
         let body = serde_json::to_vec(&fields).map_err(|_| ApiError::Internal)?;
-        let count = self.send(body, headers).await?;
+        let count = self.send(body, headers, Arc::new(permit)).await?;
         Ok(self.result(count))
     }
 
     /// Counts independent texts, without the framing of a message.
-    pub async fn count_texts(self, texts: &[String]) -> Result<CountResult, ApiError> {
+    pub async fn count_texts(
+        self,
+        texts: &[String],
+        permit: OwnedSemaphorePermit,
+    ) -> Result<CountResult, ApiError> {
         let overhead = self
             .api
             .single_message_overhead
@@ -122,6 +119,7 @@ impl<'a> ApiCounter<'a> {
                 format!("provider counting accepts at most {MAX_TEXTS} texts").into(),
             ));
         }
+        let permit = Arc::new(permit);
         let mut total = 0;
         for text in texts.iter().filter(|text| !text.is_empty()) {
             let message = Message {
@@ -129,16 +127,24 @@ impl<'a> ApiCounter<'a> {
                 content: text,
             };
             let body = self.body(&[message]);
-            let count = self.send(body, AnthropicHeaders::default()).await?;
+            let count = self
+                .send(body, AnthropicHeaders::default(), permit.clone())
+                .await?;
             total += count.saturating_sub(overhead);
         }
         Ok(self.result(total))
     }
 
     /// Counts one conversation, framing included.
-    pub async fn count_messages(self, messages: &[Message<'_>]) -> Result<CountResult, ApiError> {
+    pub async fn count_messages(
+        self,
+        messages: &[Message<'_>],
+        permit: OwnedSemaphorePermit,
+    ) -> Result<CountResult, ApiError> {
         let body = self.body(messages);
-        let count = self.send(body, AnthropicHeaders::default()).await?;
+        let count = self
+            .send(body, AnthropicHeaders::default(), Arc::new(permit))
+            .await?;
         Ok(self.result(count))
     }
 
@@ -170,7 +176,12 @@ impl<'a> ApiCounter<'a> {
         body.to_string().into_bytes()
     }
 
-    async fn send(&self, body: Vec<u8>, headers: AnthropicHeaders) -> Result<usize, ApiError> {
+    async fn send(
+        &self,
+        body: Vec<u8>,
+        headers: AnthropicHeaders,
+        permit: Arc<OwnedSemaphorePermit>,
+    ) -> Result<usize, ApiError> {
         #[derive(Deserialize)]
         struct Counted {
             input_tokens: usize,
@@ -185,7 +196,6 @@ impl<'a> ApiCounter<'a> {
         }
 
         let body = Bytes::from(body);
-        let permit = self.permit.clone();
         let reply = match self.api.provider {
             CountProvider::OpenAi => upstream::responses(self.upstream, body, permit).await,
             CountProvider::Anthropic => {

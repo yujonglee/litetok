@@ -1,6 +1,4 @@
 evidence = "measured"
-label_source = "mistralai/NemoChonk-Flash-422B-A24B-Preview"
-text_counts_sha256 = "53f3d4c3560310d985e4c33e17931d00ef78fba2a0e28a550796059a0708a8ff"
 
 [[source]]
 kind = "huggingface"

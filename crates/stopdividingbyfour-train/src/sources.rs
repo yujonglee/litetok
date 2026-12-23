@@ -248,7 +248,7 @@ fn measure_reuse(lock: &mut SourceLock, catalog: &ModelCatalog, cache: &Path) ->
         };
         measured.insert(key.to_owned(), digest.clone());
         if sha != key && lock.raw_counts.get(sha) != Some(&digest) {
-            let counter = crate::counts::file_counter(pins, cache)?;
+            let counter = crate::counts::file_counter(entry, pins, cache)?;
             let counts = raw_counts(&corpus, counter.as_ref())?;
             if counts
                 .iter()

@@ -83,6 +83,14 @@ mod tests {
     }
 
     #[rstest]
+    fn linear_v1_scores_truncated_utf8_by_byte() {
+        // Decoding falls back to two Latin bytes. Pair scoring still sees the accented lead.
+        let values = features(b"\xe1\x80");
+        assert_eq!(values[class::LATIN_OTHER as usize], 2.0);
+        assert_eq!(values[class::PAIR_SURPRISE], 195.0 / 16.0);
+    }
+
+    #[rstest]
     fn other_latin_languages_surprise_more_than_english() {
         let surprise = |text: &str| features(text.as_bytes())[class::PAIR_SURPRISE];
         let english = surprise("the weather has been changing");

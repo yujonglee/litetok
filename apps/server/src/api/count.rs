@@ -100,7 +100,7 @@ async fn count(
     selector: Selector<'_>,
     mode: Mode,
     input: Input,
-    mut permit: OwnedSemaphorePermit,
+    permit: OwnedSemaphorePermit,
 ) -> Result<CountResponse, ApiError> {
     // Only valid model IDs can use substitute weights. Explicit tokenizer names
     // and exact requests keep their strict resolution semantics.
@@ -108,19 +108,21 @@ async fn count(
         && matches!(selector, Selector::Model(id) if ModelId::new(id).is_some());
     let resolved = match app.resolve(selector, mode).await {
         Err(ApiError::Unknown) if best_effort => return substitute(None, input, permit).await,
+        Err(ApiError::Unsupported) if best_effort => {
+            // The registry knows the model, but binding produced no tokenizer name.
+            // Some("") selects the generic substitute and reports no_estimator.
+            return substitute(Some(""), input, permit).await;
+        }
         result => result?,
     };
     if let Selector::Model(model) = selector {
-        permit = match ApiCounter::resolve(app, &resolved, model, mode, permit) {
-            Ok(counter) => {
-                return Ok(CountResponse {
-                    result: count_with_api(counter, &input).await?,
-                    estimator: None,
-                    fallback: None,
-                })
-            }
-            Err(permit) => permit,
-        };
+        if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode) {
+            return Ok(CountResponse {
+                result: count_with_api(counter, &input, permit).await?,
+                estimator: None,
+                fallback: None,
+            });
+        }
     }
     let (tokenizer, counter) = match resolve_counter(&resolved, &app.hf_cache, selector, mode).await
     {
@@ -143,9 +145,13 @@ async fn count(
     })
 }
 
-async fn count_with_api(counter: ApiCounter<'_>, input: &Input) -> Result<CountResult, ApiError> {
+async fn count_with_api(
+    counter: ApiCounter<'_>,
+    input: &Input,
+    permit: OwnedSemaphorePermit,
+) -> Result<CountResult, ApiError> {
     match input {
-        Input::Texts(texts) => counter.count_texts(texts).await,
+        Input::Texts(texts) => counter.count_texts(texts, permit).await,
         Input::Messages(messages) => {
             if messages.iter().any(|message| message.name.is_some()) {
                 return Err(ApiError::UnsupportedContent(Cow::Borrowed(
@@ -159,7 +165,7 @@ async fn count_with_api(counter: ApiCounter<'_>, input: &Input) -> Result<CountR
                     content: &message.content,
                 })
                 .collect();
-            counter.count_messages(&messages).await
+            counter.count_messages(&messages, permit).await
         }
     }
 }

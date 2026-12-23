@@ -1,6 +1,5 @@
 evidence = "measured"
 label_source = "https://storage.googleapis.com/gemma-data/tokenizers/tokenizer_gemma2.model"
-text_counts_sha256 = "459398477252c936f479763ef4131f3c735881127539e30a4245b1d8e06e47c9"
 
 [[source]]
 kind = "sentencepiece"

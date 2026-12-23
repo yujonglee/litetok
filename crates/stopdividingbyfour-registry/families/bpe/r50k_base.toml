@@ -1,6 +1,5 @@
 evidence = "measured"
 label_source = "r50k_base"
-text_counts_sha256 = "0c76764514fa4f6eff291cb7abd7a9fdb34435e3685760ce5f03c26acf796b8c"
 
 [[source]]
 kind = "tiktoken"

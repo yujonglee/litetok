@@ -3,7 +3,7 @@
 use super::class::*;
 use super::pair_table::ENGLISH_PAIRS;
 use super::FEATURE_COUNT;
-use stopdividingbyfour_text::{decode_3byte, decode_non_ascii, pairs::PairScore};
+use crate::text::{decode_3byte, decode_non_ascii, pairs::PairScore};
 
 #[derive(Clone)]
 pub(crate) struct FeatureState {

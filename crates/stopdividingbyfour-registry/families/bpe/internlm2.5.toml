@@ -1,6 +1,5 @@
 evidence = "measured"
 label_source = "internlm/internlm2_5-7b-chat"
-text_counts_sha256 = "0fc8be64b86a9f873e0ea4ef7238dfbb5a219eb55624086da7b58d594d0dd2c2"
 
 [[source]]
 kind = "huggingface"

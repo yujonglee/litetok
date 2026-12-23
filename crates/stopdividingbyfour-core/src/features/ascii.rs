@@ -1,7 +1,7 @@
 use super::class::*;
 use super::state::{is_space, FeatureState};
+use crate::text::{runs, script, Script};
 use fearless_simd::{dispatch, prelude::*, u8x16, u8x32, Level};
-use stopdividingbyfour_text::{runs, script, Script};
 
 /// The SIMD level to scan with. Without `std`, only wasm32 can ask for it, which it knows when
 /// compiled; other targets use what they were compiled for.

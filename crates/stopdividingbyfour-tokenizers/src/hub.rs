@@ -237,6 +237,7 @@ impl HuggingFace<'_> {
             family,
             estimator,
             reason,
+            complete: true,
             sources: vec![LabelSource::HuggingFace {
                 repo: repo.into(),
                 revision: revision.clone(),

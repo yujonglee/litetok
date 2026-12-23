@@ -1,6 +1,6 @@
 //! Character classes and the feature indices they share.
 
-use stopdividingbyfour_text::Script;
+use crate::text::Script;
 
 // Feature indices. A character class that is a feature doubles as its count's index.
 pub(super) const BIAS: u8 = 0;
