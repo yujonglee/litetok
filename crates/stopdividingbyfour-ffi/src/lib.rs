@@ -45,7 +45,7 @@ pub use media::{
     stopdividingbyfour_video_count, stopdividingbyfour_video_count_with_metadata,
     stopdividingbyfour_video_spec_count, stopdividingbyfour_video_spec_find,
     stopdividingbyfour_video_spec_find_for_model, stopdividingbyfour_video_spec_name,
-    StopDividingByFourImageDetail,
+    StopDividingByFourImageDetail, StopDividingByFourVideoResolution,
 };
 #[cfg(feature = "estimate")]
 pub use prefix::{

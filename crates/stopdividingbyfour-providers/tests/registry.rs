@@ -61,6 +61,56 @@ fn a_file_of_another_shape_is_an_error() {
 }
 
 #[test]
+fn a_v1_registry_keeps_bundled_video_for_models_and_custom_specs() {
+    use stopdividingbyfour_runtime::{Error, Modality, Model, ModelSpec, VideoInput};
+
+    let json = include_str!("../../../apps/registry/public/v1/latest.json");
+    let registry = Registry::from_json(json).unwrap();
+    let id = "gemini-3.5-flash";
+    let clip = VideoInput::from_ms(1500);
+    let expected = Model::from_id(id).unwrap().count_video(clip).unwrap();
+    let fetched = registry.model(id).unwrap();
+    assert!(fetched.supports(Modality::Video));
+    let estimator = Estimator::builder().registry(registry).build().unwrap();
+    let model = estimator.model(id).unwrap();
+    assert_eq!(model.registry_version(), fetched.registry_version());
+    assert_eq!(model.count_video(clip).unwrap(), expected);
+
+    let spec = ModelSpec::default().with_video(fetched.video().unwrap().id());
+    let custom = Model::from_spec("private/video", &spec).unwrap();
+    assert_eq!(custom.count_video(clip).unwrap(), expected);
+    assert!(matches!(
+        estimator.model("gpt-4o").unwrap().count_video(clip),
+        Err(Error::UnsupportedModality {
+            modality: Modality::Video,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn custom_request_models_inherit_the_registry_bases_video_rule() {
+    use stopdividingbyfour_runtime::{Model, VideoInput};
+
+    // CustomModel requires a request fit. Give the fixture's request alias a
+    // video-capable ID, since the published Gemini entry has a raw-text fit.
+    let id = "gemini-3.5-flash";
+    let registry = Registry::from_json(&FILE.replace("claude-next", id)).unwrap();
+    let estimator = Estimator::from_json(
+        r#"[{"id":"private/video","base":"gemini-3.5-flash"}]"#,
+        FieldCase::Snake,
+        Some(registry),
+    )
+    .unwrap();
+    let clip = VideoInput::from_secs(2);
+    let custom = estimator.model("private/video").unwrap();
+    assert_eq!(
+        custom.count_video(clip).unwrap(),
+        Model::from_id(id).unwrap().count_video(clip).unwrap()
+    );
+}
+
+#[test]
 fn expanded_image_formulas_require_media_v2() {
     let json = include_str!("../../../apps/registry/public/v1/latest.json");
     let registry = Registry::from_json(json).unwrap();

@@ -110,6 +110,16 @@ impl Model {
         }
     }
 
+    #[cfg(feature = "snapshot")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_bundled_video(mut self) -> Self {
+        if self.video.is_none() {
+            self.video = VideoCounter::from_model(&self.id).ok();
+        }
+        self
+    }
+
     /// Resolve across all modalities in the offline catalog.
     pub fn from_id(model: &str) -> Result<Self> {
         Ok(Self::from_registry(model, &BundledCatalog)?)
@@ -279,8 +289,9 @@ impl Model {
         self.video
     }
 
-    /// The single-user-message request estimator for this model, if any. Its
-    /// [`id`](SingleUserEstimator::id) is the model it was trained on.
+    /// The single-user-message estimator, if any. Its totals include the framing of the
+    /// [training model](SingleUserEstimator::id). Use [`Self::estimate_request`] for this
+    /// model's framing, including custom overrides.
     #[cfg(feature = "estimate")]
     #[inline]
     pub fn single_user(&self) -> Option<SingleUserEstimator<'_>> {
@@ -323,9 +334,13 @@ impl Model {
                 model: self.id.clone(),
             };
         }
+        self.unsupported(Modality::Text)
+    }
+
+    fn unsupported(&self, modality: Modality) -> Error {
         Error::UnsupportedModality {
             model: self.id.clone(),
-            modality: Modality::Text,
+            modality,
         }
     }
 
@@ -377,10 +392,7 @@ impl Model {
     pub fn count_image(&self, input: ImageInput) -> Result<usize> {
         let counter = self
             .image_formula()
-            .ok_or_else(|| Error::UnsupportedModality {
-                model: self.id.clone(),
-                modality: Modality::Image,
-            })?;
+            .ok_or_else(|| self.unsupported(Modality::Image))?;
         Ok(crate::count_image_formula(counter, input))
     }
 
@@ -390,10 +402,7 @@ impl Model {
     pub fn count_image_bytes(&self, bytes: &[u8], detail: ImageDetail) -> Result<usize> {
         let counter = self
             .image_formula()
-            .ok_or_else(|| Error::UnsupportedModality {
-                model: self.id.clone(),
-                modality: Modality::Image,
-            })?;
+            .ok_or_else(|| self.unsupported(Modality::Image))?;
         {
             let dimensions = crate::image_dimensions(bytes)?;
             Ok(crate::count_image_formula(
@@ -413,10 +422,7 @@ impl Model {
     pub fn count_audio(&self, input: AudioInput) -> Result<usize> {
         let counter = self
             .audio_formula()
-            .ok_or_else(|| Error::UnsupportedModality {
-                model: self.id.clone(),
-                modality: Modality::Audio,
-            })?;
+            .ok_or_else(|| self.unsupported(Modality::Audio))?;
         Ok(crate::count_audio_formula(counter, input))
     }
 
@@ -426,10 +432,7 @@ impl Model {
     pub fn count_video(&self, input: VideoInput) -> Result<usize> {
         let counter = self
             .video_formula()
-            .ok_or_else(|| Error::UnsupportedModality {
-                model: self.id.clone(),
-                modality: Modality::Video,
-            })?;
+            .ok_or_else(|| self.unsupported(Modality::Video))?;
         crate::count_video_formula(counter, input).map_err(Into::into)
     }
 
@@ -486,12 +489,7 @@ impl Model {
                     Ok(tokens) => breakdown.text += tokens,
                     Err(e) => err = Some(e),
                 },
-                None => {
-                    err = Some(Error::UnsupportedModality {
-                        model: self.id.clone(),
-                        modality: Modality::Text,
-                    });
-                }
+                None => err = Some(self.unsupported(Modality::Text)),
             }
         });
         if let Some(e) = err {
@@ -502,68 +500,32 @@ impl Model {
         Ok(breakdown)
     }
 
-    /// Adds the image, audio and video tokens of `input`.
+    /// Fills the media totals in a new breakdown, reporting the first error in modality order.
     #[cfg(any(feature = "estimate", feature = "exact"))]
     pub(crate) fn add_media(
         &self,
         input: &impl Countable,
         tokens: &mut TokenBreakdown,
     ) -> Result<()> {
-        let mut err: Option<Error> = None;
-
-        input.images(&mut |img| {
-            if err.is_some() {
-                return;
-            }
-            match self.image_formula() {
-                Some(counter) => {
-                    tokens.image = tokens
-                        .image
-                        .saturating_add(crate::count_image_formula(counter, img));
-                }
-                None => {
-                    err = Some(Error::UnsupportedModality {
-                        model: self.id.clone(),
-                        modality: Modality::Image,
-                    });
-                }
-            }
-        });
-        if let Some(e) = err {
-            return Err(e);
-        }
-
-        input.audio(&mut |aud| {
-            if err.is_some() {
-                return;
-            }
-            match self.audio_formula() {
-                Some(counter) => {
-                    tokens.audio = tokens
-                        .audio
-                        .saturating_add(crate::count_audio_formula(counter, aud));
-                }
-                None => {
-                    err = Some(Error::UnsupportedModality {
-                        model: self.id.clone(),
-                        modality: Modality::Audio,
-                    });
-                }
-            }
-        });
-        if let Some(e) = err {
-            return Err(e);
-        }
-        input.video(&mut |video| {
-            if err.is_none() {
-                match self.count_video(video) {
-                    Ok(count) => tokens.video = tokens.video.saturating_add(count),
-                    Err(e) => err = Some(e),
-                }
-            }
-        });
-        err.map_or(Ok(()), Err)
+        tokens.image = sum_parts(|each| input.images(each), |image| self.count_image(image))?;
+        tokens.audio = sum_parts(|each| input.audio(each), |audio| self.count_audio(audio))?;
+        tokens.video = sum_parts(|each| input.video(each), |video| self.count_video(video))?;
+        Ok(())
     }
+}
+
+#[cfg(any(feature = "estimate", feature = "exact"))]
+fn sum_parts<T>(
+    visit: impl FnOnce(&mut dyn FnMut(T)),
+    mut count: impl FnMut(T) -> Result<usize>,
+) -> Result<usize> {
+    let mut sum = Ok(0usize);
+    visit(&mut |part| {
+        if let Ok(total) = sum {
+            sum = count(part).map(|tokens| total.saturating_add(tokens));
+        }
+    });
+    sum
 }
 
 impl fmt::Display for Model {

@@ -132,7 +132,7 @@ pub enum SniffStep {
 }
 
 /// Reads `(width, height)` and format from PNG, JPEG, WebP, or GIF header bytes without decoding
-/// pixel data.
+/// pixel data. Dimensions are returned as stored in the file, without applying EXIF orientation.
 pub fn image_dimensions(bytes: &[u8]) -> Result<ImageDimensions, SniffError> {
     let mut offset = 0;
     loop {
@@ -566,6 +566,10 @@ mod tests {
     #[case::vp8l(webp(b"VP8L\0\0\0\0\x2f\x02\x40\0\0"))]
     #[case::vp8x(webp(b"VP8X\0\0\0\0\0\0\0\0\x02\0\0\x01\0\0"))]
     #[case::jpeg(jpeg(&[]))]
+    // APP1 with a little-endian TIFF orientation tag set to 6 (90° clockwise).
+    #[case::jpeg_rotated(jpeg(
+        b"\xff\xe1\0\x22Exif\0\0II\x2a\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0"
+    ))]
     #[case::jpeg_segments(jpeg(&[segment(2), segment(700), segment(40)].concat()))]
     #[case::jpeg_fill(jpeg(&[0xFF; 1200]))]
     fn every_shorter_prefix_is_truncated(#[case] file: Vec<u8>) {
