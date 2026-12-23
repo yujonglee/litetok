@@ -171,6 +171,18 @@ describe('docs Worker routes', () => {
   it.each<[path: string, content: { has: string[]; lacks?: RegExp }]>([
     ['/docs', { has: ['pip install stopdividingbyfour', 'npm install stopdividingbyfour'] }],
     [
+      '/docs/framing',
+      {
+        has: [
+          'data-node-id="model-frame"',
+          'data-node-id="assistant-turn"',
+          'data-node-id="tool-frame"',
+          'estimate_responses',
+          'estimateResponses',
+        ],
+      },
+    ],
+    [
       '/docs/modality',
       {
         has: [

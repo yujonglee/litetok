@@ -2,6 +2,10 @@
   Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: public, max-age=300
 
+/docs/framing
+  Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: public, max-age=300
+
 /docs/modality
   Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: public, max-age=300
