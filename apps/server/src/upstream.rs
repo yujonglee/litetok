@@ -42,7 +42,7 @@ pub struct UpstreamReply {
 }
 
 impl UpstreamReply {
-    /// Internal counts and provider errors must be available in full before replying.
+    /// Provider errors must be available in full before replying.
     pub async fn buffered(self) -> Result<Vec<u8>, ApiError> {
         spawn_blocking(move || {
             let _permit = self.permit;

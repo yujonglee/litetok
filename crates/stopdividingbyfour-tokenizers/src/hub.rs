@@ -258,7 +258,6 @@ impl HuggingFace<'_> {
                 file: "tokenizer.json".into(),
                 sha256: hash,
             }],
-            message_provider: None,
             api: None,
             loaded: None,
             file_bytes: bytes.len() as u32,

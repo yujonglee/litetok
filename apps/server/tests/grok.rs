@@ -11,7 +11,6 @@ use axum::{
 use common::{serve, state, upstream};
 use rstest::rstest;
 use stopdividingbyfour_server::{router, App};
-use tempfile::TempDir;
 use tokio::{sync::Semaphore, time::timeout};
 use tower::ServiceExt;
 
@@ -45,10 +44,10 @@ fn request() -> Request<Body> {
 #[case(32 * 1024 * 1024)]
 #[tokio::test]
 async fn large_success_preserves_status_content_type_and_bytes(
-    state: (Arc<App>, TempDir),
+    state: Arc<App>,
     #[case] size: usize,
 ) {
-    let (app, _dir) = state;
+    let app = state;
     let mut payload = br#"{"token_ids":["#.to_vec();
     payload.resize(size - 2, b' ');
     payload.extend_from_slice(b"]}");
@@ -70,8 +69,8 @@ async fn large_success_preserves_status_content_type_and_bytes(
 
 #[rstest]
 #[tokio::test]
-async fn dropping_a_backpressured_body_releases_the_slot(state: (Arc<App>, TempDir)) {
-    let (app, _dir) = state;
+async fn dropping_a_backpressured_body_releases_the_slot(state: Arc<App>) {
+    let app = state;
     let (server, permits) = grok(app, StatusCode::OK, Bytes::from(vec![0; 1024 * 1024])).await;
     let response = server.clone().oneshot(request()).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -86,8 +85,8 @@ async fn dropping_a_backpressured_body_releases_the_slot(state: (Arc<App>, TempD
 
 #[rstest]
 #[tokio::test]
-async fn provider_errors_are_still_bounded(state: (Arc<App>, TempDir)) {
-    let (app, _dir) = state;
+async fn provider_errors_are_still_bounded(state: Arc<App>) {
+    let app = state;
     let oversized = Bytes::from(vec![0; (16 << 20) + 1]);
     let (server, _) = grok(app, StatusCode::UNPROCESSABLE_ENTITY, oversized).await;
     let response = server.oneshot(request()).await.unwrap();

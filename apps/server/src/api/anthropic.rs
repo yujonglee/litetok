@@ -3,17 +3,14 @@ use std::sync::Arc;
 use axum::{extract::State, response::Response};
 use serde::Serialize;
 use stopdividingbyfour::providers::Messages;
-use stopdividingbyfour_registry::CountProvider;
 
 use crate::{
     api::{
-        extract::{AnthropicFormat, ModeOverride, RequestPermit, TimedRawJson},
+        extract::{AnthropicFormat, EstimateOnly, RequestPermit, TimedJson},
         json_with_metadata,
     },
-    engines::{count_provider_request, ProviderBody},
     error::{ErrorFormat, FormattedError},
-    upstream::AnthropicHeaders,
-    App,
+    estimate, App,
 };
 
 #[derive(Serialize)]
@@ -24,17 +21,13 @@ struct AnthropicCountResponse {
 pub async fn handler(
     State(app): State<Arc<App>>,
     RequestPermit(permit, _): RequestPermit<AnthropicFormat>,
-    ModeOverride(mode, _): ModeOverride<AnthropicFormat>,
-    headers: AnthropicHeaders,
-    TimedRawJson { body, raw, .. }: TimedRawJson<Messages, AnthropicFormat>,
+    _: EstimateOnly<AnthropicFormat>,
+    TimedJson(body, _): TimedJson<Messages, AnthropicFormat>,
 ) -> Result<Response, FormattedError> {
-    let body = ProviderBody { body, raw, headers };
-    let result = count_provider_request(&app, &[CountProvider::Anthropic], body, mode, permit)
+    let (tokenizer, input_tokens) = estimate::provider(&app, body, permit)
         .await
         .map_err(|err| err.format(ErrorFormat::Anthropic))?;
 
-    let response = AnthropicCountResponse {
-        input_tokens: result.count,
-    };
-    Ok(json_with_metadata(response, &result))
+    let response = AnthropicCountResponse { input_tokens };
+    Ok(json_with_metadata(response, Some(&tokenizer)))
 }

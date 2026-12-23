@@ -12,24 +12,16 @@ runtime = "runtime:std"
 
 [dependencies]
 axum = { workspace = true }
-axum-extra = { workspace = true }
-backon = { workspace = true }
 envy = { workspace = true }
 futures-util = { workspace = true }
-headers = { workspace = true }
-moka = { workspace = true }
-sentencepiece.workspace = true
 serde = { workspace = true }
-serde_json = { workspace = true, features = ["raw_value"] }
+serde_json.workspace = true
 stopdividingbyfour = { workspace = true, features = ["providers"] }
 stopdividingbyfour-registry = { workspace = true, features = ["catalog"] }
-stopdividingbyfour-tokenizers = { workspace = true }
-strum = { workspace = true, features = ["std"] }
 tokio = { workspace = true }
 ureq = { workspace = true }
 
 [dev-dependencies]
 rstest = { workspace = true }
-sha2 = { workspace = true }
 tempfile = { workspace = true }
 tower = { workspace = true }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ExactCountRequest, TokenizerService } from '@stopdividingbyfour/tokenizer-contract';
+import type { CountRequest, TokenizerService } from '@stopdividingbyfour/tokenizer-contract';
 import { readEstimatorCatalog } from '../../../plugins/vite/estimator-models.ts';
 import { firstSupported, type CounterBackend } from './counter.ts';
 import { openAiCounter } from './openai.ts';
@@ -10,10 +10,10 @@ const llama = { text: 'hello', model: 'meta-llama/Llama-3.1-8B', tokenizer: 'lla
 const limits = { startupWaitMs: 5, timeoutMs: 20 };
 
 const { catalog } = await readEstimatorCatalog();
-const counterFor = (countExact: TokenizerService['countExact']) => tokenServerCounter({ countExact }, catalog);
+const counterFor = (count: TokenizerService['count']) => tokenServerCounter({ count }, catalog);
 
 test('only registered Grok models opt into xAI passthrough and preserve the requested alias', async () => {
-  const requests: ExactCountRequest[] = [];
+  const requests: CountRequest[] = [];
   const counter = firstSupported(
     counterFor(async (request) => {
       requests.push(request);
@@ -43,21 +43,21 @@ test('firstSupported picks the first match and is unsupported without one', asyn
   assert.deepEqual(await firstSupported(backend(false, 1)).count(llama, limits), { status: 'unsupported' });
 });
 
-test('count matches without exact sources skip RPC while checkpoints still use the server', async () => {
-  const requests: ExactCountRequest[] = [];
+test('text models use server estimates even without an exact source', async () => {
+  const requests: CountRequest[] = [];
   const server = counterFor(async (request, { startupWaitMs }) => {
     assert.equal(startupWaitMs, limits.startupWaitMs);
     requests.push(request);
-    return { status: 'starting' };
+    return { status: 'estimated', tokens: 1 };
   });
   const counter = firstSupported(openAiCounter(catalog), server);
   const model = 'gpt-6-astra';
   assert.equal(catalog.models[model], 'o200k_base');
   const input = { text: 'hello', model, tokenizer: catalog.models[model] };
-  assert.deepEqual(await counter.count(input, limits), { status: 'unsupported' });
-  assert.deepEqual(requests, []);
-  assert.deepEqual(await counter.count(llama, limits), { status: 'starting' });
-  assert.deepEqual(requests, [{ model: 'meta-llama/Llama-3.1-8B', text: 'hello' }]);
+  for (const draft of [input, llama]) {
+    assert.deepEqual(await counter.count(draft, limits), { status: 'estimated', tokens: 1 });
+    assert.deepEqual(requests.pop(), { model: draft.model, text: draft.text });
+  }
 });
 
 test('an unreachable or slow token server is a failure', async (t) => {

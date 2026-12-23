@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countExact } from './exact-count.ts';
+import { count } from './count.ts';
 
 const request = { model: 'meta-llama/Llama-3.1-8B', text: 'hello' };
-const answer = (response: Response | undefined) => countExact({ fetch: async () => response }, request);
+const answer = (response: Response | undefined) => count({ fetch: async () => response }, request);
 
-test('asks the server for an exact count', async () => {
+test('uses the public text shape and identifies the answer as an estimate', async () => {
   let body: unknown;
   const server = {
     async fetch(sent: Request) {
+      assert.equal(new URL(sent.url).pathname, '/count');
       body = await sent.json();
-      return Response.json({ tokenizer: 'llama3', mode: 'exact', count: 7 });
+      return Response.json({ text: 7 });
     },
   };
-  assert.deepEqual(await countExact(server, request), { status: 'counted', tokens: 7 });
-  assert.deepEqual(body, { ...request, mode: 'exact' });
+  assert.deepEqual(await count(server, request), { status: 'estimated', tokens: 7 });
+  assert.deepEqual(body, request);
 });
 
 test('a missing tokenizer is unsupported', async () => {
@@ -37,12 +38,12 @@ test('Grok passthrough sends the alias and counts tokens even across a split UTF
       });
     },
   };
-  assert.deepEqual(await countExact(server, grok), { status: 'counted', tokens: 2 });
+  assert.deepEqual(await count(server, grok), { status: 'counted', tokens: 2 });
 });
 
 function countGrok(response: Response) {
   const grok = { model: 'grok-4.7', text: 'hi', passthrough: 'grok' as const };
-  return countExact({ fetch: async () => response }, grok);
+  return count({ fetch: async () => response }, grok);
 }
 
 test('Grok distinguishes a missing route from a provider rejection', async (t) => {
@@ -83,15 +84,11 @@ test('Grok replies must account for the entire input', async () => {
   }
 });
 
-test('an outage, a stopped server or an estimate is a failure', async (t) => {
+test('an outage, a stopped server or a malformed response is a failure', async (t) => {
   t.mock.method(console, 'error', () => {});
-  for (const response of [
-    new Response(null, { status: 503 }),
-    undefined,
-    Response.json({ mode: 'estimate', count: 7 }),
-  ]) {
+  for (const response of [new Response(null, { status: 503 }), undefined, Response.json({ text: [7] })]) {
     assert.deepEqual(await answer(response), { status: 'failed' });
   }
   const unreachable = { fetch: () => Promise.reject(new Error('unreachable')) };
-  assert.deepEqual(await countExact(unreachable, request), { status: 'failed' });
+  assert.deepEqual(await count(unreachable, request), { status: 'failed' });
 });

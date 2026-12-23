@@ -1,7 +1,7 @@
 mod api;
 pub mod config;
-pub mod engines;
 mod error;
+mod estimate;
 mod upstream;
 
 use std::{sync::Arc, time::Duration};
@@ -17,24 +17,19 @@ use stopdividingbyfour_registry::{Error, ModelCatalog, ModelId, Registry, Scope}
 use tokio::sync::Semaphore;
 
 pub use config::{Config, UpstreamConfig, Upstreams};
-pub use engines::hf::HfCache;
 
 pub struct App {
     registry: Box<dyn ModelRegistry<ModelSpec, ()> + Send + Sync>,
     pub catalog: Arc<ModelCatalog>,
-    pub hf_cache: HfCache,
     pub requests: Arc<Semaphore>,
     pub body_timeout: Duration,
     pub body_limit_bytes: usize,
     pub upstreams: Upstreams,
-    /// Send requests that nothing local can count to the model's provider.
-    pub count_api_fallback: bool,
 }
 
 impl App {
     pub fn new(
         catalog: ModelCatalog,
-        hf_cache: HfCache,
         max_concurrent_requests: usize,
         body_limit_bytes: usize,
         body_timeout: Duration,
@@ -59,27 +54,20 @@ impl App {
         Ok(Self {
             registry: Box::new(|_: &str| Ok(None)),
             catalog: Arc::new(catalog),
-            hf_cache,
             requests: Arc::new(Semaphore::new(max_concurrent_requests.max(1))),
             body_timeout,
             body_limit_bytes,
             upstreams,
-            count_api_fallback: false,
         })
     }
 
-    /// Install a fast, local lookup before provider rules and public discovery.
-    /// Store failures become service errors and never disclose a private ID to the Hub.
+    /// Install a fast, local lookup before the local catalog.
+    /// Store failures become service errors.
     pub fn with_registry<E: 'static>(
         mut self,
         registry: impl ModelRegistry<ModelSpec, E> + Send + Sync + 'static,
     ) -> Self {
         self.registry = Box::new(registry.map_err(|_| ()));
-        self
-    }
-
-    pub fn with_count_api_fallback(mut self, enabled: bool) -> Self {
-        self.count_api_fallback = enabled;
         self
     }
 }

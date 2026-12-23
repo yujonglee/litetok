@@ -14,6 +14,7 @@
         "jsRuntime",
         { "input": "production", "projects": "stopdividingbyfour-server" },
         { "input": "production", "projects": "stopdividingbyfour-server", "dependencies": true },
+        "{workspaceRoot}/.dockerignore",
         "{workspaceRoot}/Cargo.toml",
         "{workspaceRoot}/Cargo.lock",
         "{workspaceRoot}/.cargo/**/*"

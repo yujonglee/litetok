@@ -1,4 +1,4 @@
-import { exactCountResult } from '@stopdividingbyfour/tokenizer-contract';
+import { countResult } from '@stopdividingbyfour/tokenizer-contract';
 import { mutationOptions, queryOptions, skipToken } from '@tanstack/react-query';
 import { z } from 'zod';
 import { notebookUrl, shareId, shareImageUrl } from './share-links';
@@ -75,10 +75,10 @@ export function shareQueries(worker: string) {
           const response = await post(
             new URL('api/exact-count', base()),
             { text, model, shareId: saved?.id },
-            'Exact count unavailable right now.',
+            'Token count unavailable right now.',
             signal,
           );
-          return exactCountResult.parse(await response.json());
+          return countResult.parse(await response.json());
         },
         refetchInterval: ({ state }) =>
           state.status === 'success' && state.data?.status === 'starting' && STARTING_POLL_MS,

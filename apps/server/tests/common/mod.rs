@@ -1,7 +1,6 @@
 #![allow(dead_code)]
 
 use std::{
-    fs,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -14,18 +13,10 @@ use axum::{
 };
 use rstest::fixture;
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use stopdividingbyfour_registry::ModelCatalog;
-use stopdividingbyfour_server::{router, App, HfCache, UpstreamConfig, Upstreams};
-use tempfile::TempDir;
+use stopdividingbyfour_server::{router, App, UpstreamConfig, Upstreams};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
-
-pub const WORDS: &[u8] = br#"{
-    "version":"1.0",
-    "pre_tokenizer":{"type":"WhitespaceSplit"},
-    "model":{"type":"WordLevel","vocab":{"[UNK]":0,"hello":1},"unk_token":"[UNK]"}
-}"#;
 
 pub async fn post_json(
     app: &Router,
@@ -89,11 +80,9 @@ pub fn record(
     )
 }
 
-pub fn app(catalog: ModelCatalog, dir: &TempDir) -> App {
-    let cache = HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2);
+pub fn app(catalog: ModelCatalog) -> App {
     App::new(
         catalog,
-        cache,
         32,
         2 * 1024 * 1024,
         Duration::from_secs(30),
@@ -103,21 +92,12 @@ pub fn app(catalog: ModelCatalog, dir: &TempDir) -> App {
 }
 
 #[fixture]
-pub fn state() -> (Arc<App>, TempDir) {
-    let dir = tempfile::tempdir().unwrap();
+pub fn state() -> Arc<App> {
     let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
-    (Arc::new(app(catalog, &dir)), dir)
+    Arc::new(app(catalog))
 }
 
 #[fixture]
-pub fn server(state: (Arc<App>, TempDir)) -> (Router, TempDir) {
-    (router(state.0), state.1)
-}
-
-#[fixture]
-pub fn vocabulary() -> (TempDir, String) {
-    let dir = tempfile::tempdir().unwrap();
-    let digest = format!("{:x}", Sha256::digest(WORDS));
-    fs::write(dir.path().join(&digest), WORDS).unwrap();
-    (dir, digest)
+pub fn server(state: Arc<App>) -> Router {
+    router(state)
 }
