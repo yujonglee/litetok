@@ -17,6 +17,7 @@ import { join, resolve } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import semver from 'semver'
 import { parse } from 'smol-toml'
+import { runtimeModules } from './lib/packages.mts'
 import {
   checkReleaseTag,
   crates,
@@ -232,6 +233,9 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
     const cwd = join(dir, name)
     const root = join(cwd, 'package')
     mkdirSync(root, { recursive: true })
+    if (name === packageName) {
+      for (const file of runtimeModules) writeFileSync(join(root, file), name)
+    }
     const main = name.replace(packageName + '-', packageName + '.') + '.node'
     const fields =
       name === packageName

@@ -1,14 +1,10 @@
-// Cloudflare Workers cannot compile WebAssembly from bytes, so the module is imported.
-import { create } from './glue.js'
-import module from './stopdividingbyfour.wasm'
+import core from './core.workerd.js'
 
-import registry from './registry.wasm'
+export { Estimator, Registry } from './providers.workerd.js'
 
 export const {
   AudioCounter,
   VideoCounter,
-  Estimator,
-  Registry,
   ImageCounter,
   Model,
   PrefixEstimate,
@@ -23,4 +19,4 @@ export const {
   imageSpecs,
   requestModels,
   tokenizers,
-} = create(new WebAssembly.Instance(module), () => registry)
+} = core

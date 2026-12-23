@@ -12,8 +12,13 @@
   "license": "MIT",
   "repository": "github:yujonglee/stopdividingbyfour",
   "files": [
+    "core.js",
+    "core.workerd.js",
     "glue.js",
     "models.js",
+    "providers.js",
+    "providers.workerd.js",
+    "registry-bytes.js",
     "registry.js",
     "requests.js",
     "index.d.ts",
@@ -21,7 +26,9 @@
     "stopdividingbyfour.wasm",
     "native.js",
     "addon.js",
+    "utf8.js",
     "wasm-bytes.js",
+    "wasm-registry.js",
     "wasm.js",
     "wasm.workerd.js"
   ],
@@ -55,6 +62,7 @@
     "@codspeed/tinybench-plugin": "6.1.1",
     "@napi-rs/cli": "3.11.1",
     "binaryen": "132.0.0",
+    "rolldown": "1.5.1",
     "tinybench": "6.2.5",
     "typescript": "catalog:"
   },

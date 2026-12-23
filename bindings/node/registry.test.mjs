@@ -29,10 +29,26 @@ after(() => {
   server.close()
 })
 
-for (const [target, { Estimator, Registry, estimateMessages }] of Object.entries({ wasm, native })) {
+for (const [target, api] of Object.entries({ wasm, native })) {
+  const { Estimator, Registry, estimateMessages } = api
   const hi = (model) => ({ model, messages: [{ role: 'user', content: 'Hi' }] })
   const expected = estimateMessages(hi(base)).total
   const mythos = 'claude-mythos-5'
+
+  test(`${target}: registry sessions route Chat Completions and Responses bodies`, () => {
+    const estimator = new Estimator({ registry: Registry.fromJson(json) })
+    const chat = {
+      model: base,
+      tools: [{ type: 'function', function: { name: 'weather', description: 'Local weather' } }],
+      messages: [
+        { role: 'user', content: 'Hi' },
+        { role: 'assistant', tool_calls: [{ type: 'function', function: { name: 'weather', arguments: '{}' } }] },
+      ],
+    }
+    const responses = { model: base, input: 'Hello.', instructions: 'Be brief.' }
+    assert.deepEqual(estimator.estimateChatCompletions(chat), api.estimateChatCompletions(chat))
+    assert.deepEqual(estimator.estimateResponses(responses), api.estimateResponses(responses))
+  })
 
   test(`${target}: fetched models override built-in ones, and custom models override both`, async () => {
     const url = `${origin}/v1`

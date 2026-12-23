@@ -1,14 +1,10 @@
 // The stopdividingbyfour API over an instance of the WebAssembly module built from `bindings/wasm`.
 
-import { modelsJson, parseModels } from './models.js'
-import { fetchEstimator, registryClass } from './registry.js'
+import { parseModels } from './models.js'
 import { chatCompletions, invalid, messages, responses, toJson } from './requests.js'
+import { ENCODE_INTO_MAX, SHORT_UTF8_MAX, encodeShortUtf8 } from './utf8.js'
 
 const PAGE = 1 << 16
-const ENCODE_INTO_MAX = 4 << 20
-// Short strings encode directly into WASM memory in JS, avoiding utf8Write / TextEncoder.encodeInto
-// call overhead and (for TextEncoder) result object allocation.
-const SHORT_UTF8_MAX = 24
 // Node/Bun/Compat runtimes expose `Buffer.prototype.utf8Write`, which writes UTF-8 directly into
 // a zero-copy view over WASM linear memory without allocating a `{ read, written }` result object.
 const FastBuffer =
@@ -19,7 +15,7 @@ const FastBuffer =
     ? globalThis.Buffer
     : null
 
-function string(value) {
+export function string(value) {
   if (typeof value !== 'string') throw new TypeError('expected a string or a Uint8Array')
   return value
 }
@@ -74,28 +70,6 @@ class Statuses {
     if (n >= 0) return n
     throw invalid(this.#messages.get(n) || `unexpected status ${n}`)
   }
-}
-
-// Encodes a short BMP string directly into `dst` as UTF-8, returning the byte count, or `-1`
-// when a surrogate is encountered so the caller can fall back to `TextEncoder.encodeInto`.
-function encodeShortUtf8(text, dst) {
-  let pos = 0
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i)
-    if (c < 0x80) {
-      dst[pos++] = c
-    } else if (c < 0x800) {
-      dst[pos++] = 0xc0 | (c >> 6)
-      dst[pos++] = 0x80 | (c & 0x3f)
-    } else if (c < 0xd800 || c >= 0xe000) {
-      dst[pos++] = 0xe0 | (c >> 12)
-      dst[pos++] = 0x80 | ((c >> 6) & 0x3f)
-      dst[pos++] = 0x80 | (c & 0x3f)
-    } else {
-      return -1
-    }
-  }
-  return pos
 }
 
 // Items a model's framing adds tokens for, by their code in the module's `joint_item`.
@@ -330,7 +304,7 @@ class Arena {
   }
 }
 
-export function create(instance, loadRegistry) {
+export function create(instance) {
   const wasm = instance.exports
   const arena = new Arena(wasm, FastBuffer !== null ? null : new TextEncoder())
   const decoder = new TextDecoder()
@@ -681,8 +655,8 @@ export function create(instance, loadRegistry) {
     }
   }
 
-  const estimateWith = (read, customModels) => (body) => {
-    const parsed = JSON.parse(toJson(body))
+  function estimateWith(read, json, customModels) {
+    const parsed = JSON.parse(json)
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       throw invalid('invalid request body: expected an object')
     }
@@ -720,100 +694,37 @@ export function create(instance, loadRegistry) {
     return { count: arena.countEstimate(index, text), estimator: rows[index][2], fallback: fallbackReasons[result & 3] }
   }
 
-  // Keep the allocator and serde separate from the no_std counting ABI. Compile
-  // once on first fetch, and let GC reclaim the entire generation with its owner.
-  let registryModule
-  function bind(json, models) {
-    registryModule ??= loadRegistry()
-    const sdk = new WebAssembly.Instance(registryModule).exports
-    const encoder = new TextEncoder()
-    const decoder = new TextDecoder()
-    function write(index, value) {
-      const bytes = value instanceof Uint8Array ? value : encoder.encode(string(value))
-      if (bytes.length > 0x7fffffff) throw invalid('input too long')
-      const ptr = sdk.input(index, bytes.length)
-      new Uint8Array(sdk.memory.buffer, ptr, bytes.length).set(bytes)
-    }
-    function run(operation, first, second) {
-      write(0, first)
-      write(1, operation >= 3 ? '' : second)
-      const length = sdk.run(operation)
-      const result = JSON.parse(decoder.decode(new Uint8Array(sdk.memory.buffer, sdk.output(), length)))
-      if (result.error) throw invalid(result.error)
-      return result
-    }
-    return { version: run(0, json, models), run }
-  }
-
-  const Registry = registryClass((json) => bind(json, '[]').version)
-
-  class Estimator {
-    #bound
-    #models
-    #registryVersion
-    #registryError
-
-    constructor(options, fetchError = null) {
-      const json = modelsJson(options)
-      const registry = options?.registry
-      if (registry) this.#bound = bind(registry.json, json)
-      else this.#models = parseModels(json, modelIndex, debug)
-      this.#registryVersion = registry?.version ?? null
-      this.#registryError = fetchError
-    }
-
-    static fetch(options) {
-      return fetchEstimator(Estimator, Registry, options)
-    }
-
-    get registryVersion() {
-      return this.#registryVersion
-    }
-
-    get registryError() {
-      return this.#registryError
-    }
-
-    countEstimate(model, text) {
-      if (this.#bound) return this.#bound.run(1, string(model), text)
-      const custom = this.#models.get(string(model))
-      const resolved = new Model(custom === undefined ? model : models[custom.index])
-      if (resolved.text === null) {
-        throw invalid(`model ${debug(model)} does not support text token counting`)
-      }
-      return resolved.text.countEstimate(text)
-    }
-
-    estimateMessages(body) {
-      if (this.#bound) return this.#bound.run(3, toJson(body))
-      return estimateWith(messages, this.#models)(body)
-    }
-
-    estimateChatCompletions(body) {
-      if (this.#bound) return this.#bound.run(4, toJson(body))
-      return estimateWith(chatCompletions, this.#models)(body)
-    }
-
-    estimateResponses(body) {
-      if (this.#bound) return this.#bound.run(5, toJson(body))
-      return estimateWith(responses, this.#models)(body)
+  function openOffline(modelsJson) {
+    const customModels = parseModels(modelsJson, modelIndex, debug)
+    return {
+      registryVersion: null,
+      countEstimate(model, text) {
+        const custom = customModels.get(string(model))
+        const resolved = new Model(custom === undefined ? model : models[custom.index])
+        if (resolved.text === null) {
+          throw invalid(`model ${debug(model)} does not support text token counting`)
+        }
+        return resolved.text.countEstimate(text)
+      },
+      estimateChatCompletions: (json) => estimateWith(chatCompletions, json, customModels),
+      estimateMessages: (json) => estimateWith(messages, json, customModels),
+      estimateResponses: (json) => estimateWith(responses, json, customModels),
     }
   }
 
   return {
     AudioCounter,
     VideoCounter,
-    Estimator,
-    Registry,
+    openOffline,
     ImageCounter,
     Model,
     PrefixEstimate,
     TextTokenizer,
     audioSpecs: () => [...audSpecs],
     videoSpecs: () => [...videoSpecs],
-    estimateChatCompletions: estimateWith(chatCompletions),
-    estimateMessages: estimateWith(messages),
-    estimateResponses: estimateWith(responses),
+    estimateChatCompletions: (body) => estimateWith(chatCompletions, toJson(body)),
+    estimateMessages: (body) => estimateWith(messages, toJson(body)),
+    estimateResponses: (body) => estimateWith(responses, toJson(body)),
     estimateText,
     imageDimensions: (bytes) => arena.imageDimensions(bytes),
     imageSpecs: () => [...imgSpecs],

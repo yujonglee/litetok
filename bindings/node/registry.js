@@ -1,7 +1,7 @@
 // The model data `apps/registry` serves. `REGISTRY_URL` and the variables are also in `registry.rs`
 // in `crates/stopdividingbyfour-providers`.
 
-import { invalid, isObject } from './requests.js'
+import { invalid, isObject, toJson } from './requests.js'
 
 const REGISTRY_URL = 'https://registry.stopdividingbyfour.com/v1'
 
@@ -35,7 +35,6 @@ async function readSnapshot(response) {
 }
 
 const registries = new WeakSet()
-export const isRegistry = (value) => registries.has(value)
 
 export function registryClass(validate) {
   return class Registry {
@@ -90,17 +89,65 @@ function checked(options) {
   return options
 }
 
-/** `Estimator.fetch(options)`, for either `Estimator` class. */
-export async function fetchEstimator(Estimator, RegistryClass, options = {}) {
-  if (!isObject(options)) throw invalid('options must be an object')
-  const { models, ...request } = options
-  checked(request)
-  let registry
-  let reason
-  try {
-    registry = await RegistryClass.fetch(request)
-  } catch (error) {
-    reason = error.message
+/** Checks the `options` of `new Estimator(options)`, and returns the `models` as JSON. */
+function modelsJson(options = {}) {
+  if (!isObject(options)) throw invalid('invalid custom models: options must be an object')
+  for (const key of Object.keys(options)) {
+    if (key !== 'models' && key !== 'registry')
+      throw invalid(`invalid custom models: options.${key} is not a known field`)
   }
-  return new Estimator({ models, registry }, reason)
+  if (options.registry !== undefined && !registries.has(options.registry)) {
+    throw invalid('registry must be a Registry')
+  }
+  return options.models === undefined ? '[]' : toJson(options.models)
+}
+
+export function estimatorClass(Registry, open) {
+  return class Estimator {
+    #session
+    #fetchError
+
+    constructor(options, fetchError = null) {
+      this.#session = open(modelsJson(options), options?.registry?.json)
+      this.#fetchError = fetchError
+    }
+
+    static async fetch(options = {}) {
+      if (!isObject(options)) throw invalid('options must be an object')
+      const { models, ...request } = options
+      checked(request)
+      let registry
+      let reason
+      try {
+        registry = await Registry.fetch(request)
+      } catch (error) {
+        reason = error.message
+      }
+      return new Estimator({ models, registry }, reason)
+    }
+
+    get registryVersion() {
+      return this.#session.registryVersion
+    }
+
+    get registryError() {
+      return this.#fetchError
+    }
+
+    countEstimate(model, text) {
+      return this.#session.countEstimate(model, text)
+    }
+
+    estimateMessages(body) {
+      return this.#session.estimateMessages(toJson(body))
+    }
+
+    estimateChatCompletions(body) {
+      return this.#session.estimateChatCompletions(toJson(body))
+    }
+
+    estimateResponses(body) {
+      return this.#session.estimateResponses(toJson(body))
+    }
+  }
 }

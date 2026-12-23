@@ -27,6 +27,21 @@ const Package = z.discriminatedUnion('name', [
   z.object({ name: z.literal(nativeNames), version: Version, main: z.string() }),
 ])
 
+export const runtimeModules = [
+  'core.js',
+  'core.workerd.js',
+  'glue.js',
+  'models.js',
+  'providers.js',
+  'providers.workerd.js',
+  'registry-bytes.js',
+  'registry.js',
+  'requests.js',
+  'utf8.js',
+  'wasm-registry.js',
+  'wasm.workerd.js',
+]
+
 export function verify(file: string, name: PackageName, version: Version) {
   const tar = (...args: string[]) => execFileSync('tar', args, { encoding: 'utf8' })
   const pkg = Package.parse(JSON.parse(tar('-xOf', file, 'package/package.json')))
@@ -39,6 +54,9 @@ export function verify(file: string, name: PackageName, version: Version) {
     const targets = Object.values(pkg.exports).flatMap((entry) => Object.values(entry).map((path) => path.slice(2)))
     for (const entry of [wasmFile, 'registry.wasm', 'wasm-bytes.js', 'native.js', ...targets]) {
       assert(files.includes('package/' + entry), entry)
+    }
+    for (const module of runtimeModules) {
+      assert(files.includes('package/' + module), module)
     }
     assert(!files.some((f) => f.endsWith('.node')))
   } else {
