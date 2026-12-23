@@ -34,7 +34,7 @@ pub struct ProviderRequest {
     model: String,
     framing: Framing,
     // TryFrom has no catalog yet. An explicit into_request frame is authoritative.
-    frame: Option<RequestFrame>,
+    pub(crate) frame: Option<RequestFrame>,
     items: Vec<Entry>,
     default_settings: bool,
     has_prompt_settings: bool,
@@ -66,6 +66,14 @@ struct PendingTools {
 
 impl PendingTools {
     fn visit(&self, frame: RequestFrame, each: &mut dyn FnMut(Item<'_>)) {
+        if let Some((prefix, expanded)) = frame.openai_functions() {
+            if self.values.iter().all(simple_function) {
+                for (i, tool) in self.values.iter().enumerate() {
+                    visit_function(tool, if i == 0 { prefix } else { 0 }, expanded, each);
+                }
+                return;
+            }
+        }
         if frame.is_mistral() {
             let tools = self
                 .mistral
@@ -82,10 +90,83 @@ impl PendingTools {
     }
 }
 
+// Responses gives function fields directly, Chat nests them under "function".
+// Keep the full JSON for schemas beyond the measured flat, scalar subset.
+fn simple_function(tool: &Value) -> bool {
+    if tool["type"] != "function" {
+        return false;
+    }
+    let function = tool.get("function").unwrap_or(tool);
+    let parameters = &function["parameters"];
+    if !function["name"].is_string() || parameters["type"] != "object" {
+        return false;
+    }
+    let Some(object) = parameters.as_object() else {
+        return false;
+    };
+    if object.keys().any(|key| {
+        !matches!(
+            key.as_str(),
+            "type" | "properties" | "required" | "additionalProperties"
+        )
+    }) {
+        return false;
+    }
+    object.get("properties").is_none_or(|properties| {
+        properties
+            .as_object()
+            .is_some_and(|fields| fields.values().all(scalar_field))
+    })
+}
+
+fn scalar_field(field: &Value) -> bool {
+    matches!(
+        field["type"].as_str(),
+        Some("string" | "number" | "integer" | "boolean")
+    ) && field.as_object().is_some_and(|object| {
+        object
+            .keys()
+            .all(|key| matches!(key.as_str(), "type" | "description"))
+    })
+}
+
+fn visit_description(field: &Value, each: &mut dyn FnMut(Item<'_>)) {
+    if let Some(text) = field["description"].as_str().filter(|s| !s.is_empty()) {
+        each(Item::FunctionField { text, overhead: 2 });
+    }
+}
+
+fn visit_function(tool: &Value, prefix: usize, expanded: bool, each: &mut dyn FnMut(Item<'_>)) {
+    let function = tool.get("function").unwrap_or(tool);
+    let fields = function["parameters"]["properties"].as_object();
+    let expanded = expanded && fields.is_some();
+    // A bare function costs seven tokens including its one-token name.
+    // The expanded template adds thirteen for the properties block.
+    each(Item::FunctionField {
+        text: function["name"].as_str().expect("checked function"),
+        overhead: prefix + if expanded { 19 } else { 6 },
+    });
+    visit_description(function, each);
+    if let Some(fields) = fields {
+        for (i, (name, field)) in fields.iter().enumerate() {
+            let overhead = match (i, expanded) {
+                (0, true) => 2,
+                (0, false) => 5,
+                _ => 3,
+            };
+            each(Item::FunctionField {
+                text: name,
+                overhead,
+            });
+            visit_description(field, each);
+        }
+    }
+}
+
 impl ProviderRequest {
     pub(crate) fn new(model: String, framing: Framing) -> Self {
         Self {
-            frame: Some(RequestFrame::default()),
+            frame: None,
             model,
             framing,
             items: Vec::new(),
@@ -103,8 +184,16 @@ impl ProviderRequest {
 
     /// The explicit frame, or the bundled frame before model resolution.
     pub fn frame(&self) -> RequestFrame {
-        self.frame
-            .unwrap_or_else(|| RequestFrame::for_model(&self.model))
+        self.resolved_frame(RequestFrame::for_model(&self.model))
+    }
+
+    fn resolved_frame(&self, selected: RequestFrame) -> RequestFrame {
+        let frame = self.frame.unwrap_or(selected);
+        if self.framing == Framing::OPENAI || frame.is_anthropic() {
+            frame
+        } else {
+            RequestFrame::default()
+        }
     }
 
     /// The body's `model`.
@@ -132,7 +221,7 @@ impl ProviderRequest {
     }
 
     pub(crate) fn estimate_resolved(&self, model: &Model) -> Result<RequestEstimate> {
-        let frame = self.frame.unwrap_or_else(|| model.request_frame());
+        let frame = self.resolved_frame(model.request_frame());
         self.check_text_size(frame, i32::MAX as usize)?;
         let mut estimate = model.estimate_request_with_frame(self, frame)?;
         estimate.calibrated &= self.default_settings;
@@ -145,6 +234,7 @@ impl ProviderRequest {
         self.visit_framed(frame, false, &mut |entry| {
             if let Item::Part(ContentPart::Text(text))
             | Item::Tool(text)
+            | Item::FunctionField { text, .. }
             | Item::Message {
                 name: Some(text), ..
             } = entry
@@ -212,7 +302,10 @@ impl ProviderRequest {
             }
         }
         let legacy = field == "functions";
-        if self.frame.is_none() {
+        if self
+            .frame
+            .is_none_or(|frame| frame.openai_functions().is_some())
+        {
             self.items.push(Entry::PendingTools(Box::new(PendingTools {
                 values: tools,
                 legacy,

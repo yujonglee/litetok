@@ -18,6 +18,33 @@ const CHAT_COUNT: &str = "/v1/chat/completions/input_tokens";
 
 #[rstest]
 #[tokio::test]
+async fn local_routes_apply_the_catalog_frame_before_text_substitution(server: Router) {
+    let user = json!({"role":"user","content":"Hello, world 7"});
+    for (path, body, tokens) in [
+        (
+            CHAT_COUNT,
+            json!({"model":"grok-4.7","messages":[user]}),
+            1256,
+        ),
+        (
+            "/v1/responses/input_tokens",
+            json!({"model":"grok-4.20","input":[user,user]}),
+            197,
+        ),
+        (
+            "/v1/messages/count_tokens",
+            json!({"model":"claude-sonnet-4-6","system":"Hello, world 7","messages":[user]}),
+            18,
+        ),
+    ] {
+        let (status, _, reply) = post_json(&server, path, body, &[]).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(reply["input_tokens"], tokens);
+    }
+}
+
+#[rstest]
+#[tokio::test]
 async fn unlisted_models_use_local_estimates(server: Router) {
     let app = server;
     let chat = json!({"model":"unlisted", "messages":[{"role":"user","content":"Hello"}]});

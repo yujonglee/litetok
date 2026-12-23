@@ -165,6 +165,7 @@ pub fn media_tokens(request: &impl Request, spec: &ModelSpec) -> Result<usize, &
             Item::Part(ContentPart::Text(_))
             | Item::System
             | Item::Message { .. }
+            | Item::FunctionField { .. }
             | Item::Tool(_)
             | Item::ToolChoice(_)
             | Item::ToolCall { .. } => return,

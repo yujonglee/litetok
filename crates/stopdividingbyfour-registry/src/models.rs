@@ -114,6 +114,7 @@ pub struct ResolvedText<'a> {
     pub reason: MatchReason,
     pub framing: Option<Framing>,
     pub api: Option<CountApi>,
+    pub raw_frame: Option<RawFrame>,
 }
 
 impl ResolvedText<'_> {
@@ -142,7 +143,7 @@ impl ResolvedText<'_> {
         let spec = crate::ModelSpec::text(self.tokenizer.id().as_str())
             .expect("validated tokenizer")
             .with_assignment(self.tokenizer.estimator_id());
-        let spec = match self.api.and_then(CountApi::raw_frame) {
+        let spec = match self.raw_frame {
             Some(frame) => spec.with_raw_frame(frame),
             None => spec,
         };
@@ -237,6 +238,7 @@ pub struct ModelCatalog {
     models: BTreeMap<String, ModelTarget>,
     prefixes: BTreeMap<String, ModelTarget>,
     framings: BTreeMap<String, Framing>,
+    raw_frames: BTreeMap<String, RawFrame>,
     count_apis: BTreeMap<String, CountApi>,
 }
 
@@ -265,6 +267,15 @@ struct Manifest {
     estimator: Option<EstimatorPolicy>,
     #[serde(default)]
     count_api: Vec<CountApiManifest>,
+    #[serde(default)]
+    raw_frame: Vec<RawFrameManifest>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawFrameManifest {
+    models: Vec<String>,
+    frame: RawFrame,
 }
 
 #[derive(Deserialize)]
@@ -538,6 +549,7 @@ impl ModelCatalog {
                 source: vec![],
                 estimator: None,
                 count_api: vec![],
+                raw_frame: vec![],
             };
             catalog.insert(&path, manifest, artifacts)?;
         }
@@ -581,6 +593,7 @@ impl ModelCatalog {
                             return Err(invalid("invalid or duplicate alias"));
                         }
                         self.framings.remove(&model);
+                        self.raw_frames.remove(&model);
                         self.count_apis.remove(&model);
                         self.models.insert(
                             model,
@@ -913,6 +926,27 @@ impl ModelCatalog {
                 ));
             }
         }
+        for RawFrameManifest { models, frame } in manifest.raw_frame {
+            if models.is_empty()
+                || !frame.is_valid()
+                || entry
+                    .estimator
+                    .as_ref()
+                    .is_some_and(|p| p.scope == Scope::SingleUserRequest)
+            {
+                return Err(invalid("invalid raw request framing"));
+            }
+            for model in models {
+                if self
+                    .models
+                    .get(&model)
+                    .is_none_or(|target| target.tokenizer != entry.name)
+                    || self.raw_frames.insert(model, frame).is_some()
+                {
+                    return Err(invalid("unknown or duplicate raw frame model"));
+                }
+            }
+        }
         if self.entries.insert(entry.name.clone(), entry).is_some() {
             return Err(invalid("duplicate tokenizer ID"));
         }
@@ -1074,19 +1108,18 @@ impl ModelCatalog {
         let target = self.models.get(model).or_else(|| {
             crate::boundary::longest_prefix(model, self.prefixes.iter()).map(|(_, target)| target)
         })?;
-        self.bind(target, self.framing(model), self.count_api(model))
+        self.bind(target, Some(model))
     }
 
     /// Bind a declared prefix independently of any exact ID with the same spelling.
     pub fn resolve_prefix(&self, prefix: &str) -> Option<ResolvedText<'_>> {
-        self.bind(self.prefixes.get(prefix)?, None, None)
+        self.bind(self.prefixes.get(prefix)?, None)
     }
 
     fn bind<'a>(
         &'a self,
         target: &'a ModelTarget,
-        framing: Option<Framing>,
-        api: Option<CountApi>,
+        model: Option<&str>,
     ) -> Option<ResolvedText<'a>> {
         let tokenizer = self.get(&target.tokenizer)?;
         Some(ResolvedText {
@@ -1096,8 +1129,9 @@ impl ModelCatalog {
                 .as_deref()
                 .unwrap_or(&tokenizer.default_sources),
             reason: target.reason,
-            framing,
-            api,
+            framing: model.and_then(|id| self.framing(id)),
+            api: model.and_then(|id| self.count_api(id)),
+            raw_frame: model.and_then(|id| self.raw_frame(id)),
         })
     }
 
@@ -1111,6 +1145,14 @@ impl ModelCatalog {
     /// The framing measured for an exact model ID, if any.
     pub fn framing(&self, model: &str) -> Option<Framing> {
         self.framings.get(model).copied()
+    }
+
+    /// An exact-ID template can exist even without a provider counting endpoint.
+    pub fn raw_frame(&self, model: &str) -> Option<RawFrame> {
+        self.raw_frames
+            .get(model)
+            .copied()
+            .or_else(|| self.count_api(model)?.raw_frame())
     }
 
     /// The provider endpoint that counts an exact model ID, if any.

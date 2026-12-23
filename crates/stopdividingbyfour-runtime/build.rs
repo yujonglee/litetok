@@ -214,10 +214,16 @@ fn generate(target: &Path, options: &Options) {
     )
     .unwrap();
     for (model, tokenizer) in catalog.models() {
-        if let Some(frame) = catalog.count_api(model).and_then(|api| api.raw_frame()) {
+        if let Some(frame) = catalog.raw_frame(model) {
+            let template = match frame {
+                stopdividingbyfour_registry::RawFrame::Anthropic(f) => {
+                    format!("Anthropic({})", format_framing(f))
+                }
+                _ => format!("{frame:?}"),
+            };
             writeln!(
                 out,
-                "({model:?}, {:?}, crate::RawFrame::{frame:?}),",
+                "({model:?}, {:?}, crate::RawFrame::{template}),",
                 tokenizer.as_str()
             )
             .unwrap();

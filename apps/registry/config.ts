@@ -3,7 +3,7 @@ export const domain = `registry.${zone}`;
 export const snapshotPath = '/v1';
 export const snapshotContract = {
   schema_major: 1,
-  request_rule: 'provider-events-v1',
+  request_rule: 'provider-events-v2',
   media_rule: 'media-v2',
   tokenizerFamilies: ['bpe', 'unigram', 'unknown', 'wordlevel', 'wordpiece'],
   framing: {

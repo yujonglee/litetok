@@ -46,6 +46,7 @@ pub(crate) struct Binding {
     estimate: Estimate,
     reason: Option<MatchReason>,
     pub provider: Option<Provider>,
+    pub raw_frame: Option<RawFrame>,
     pub image: Option<ImageFormula>,
     pub audio: Option<AudioFormula>,
 }
@@ -93,12 +94,32 @@ impl BoundSnapshot {
                 Assignment::Disabled => Estimate::Disabled,
                 Assignment::Unsupported => Estimate::Unsupported,
             };
+            let rule = selection.rule;
+            let raw_frame = rule.raw_frame.or_else(|| match rule.provider {
+                Some(Provider {
+                    provider: CountProvider::OpenAi,
+                    single_message_overhead,
+                }) => single_message_overhead.map(RawFrame::OpenAi),
+                // Old snapshots omitted Mistral. Never inherit by prefix or across tokenizers.
+                None if catalog.legacy_requests && !rule.prefix => {
+                    match crate::RequestFrame::bundled(&rule.id) {
+                        Some((name, frame @ RawFrame::Mistral(_)))
+                            if selection.tokenizer.id == name =>
+                        {
+                            Some(frame)
+                        }
+                        _ => None,
+                    }
+                }
+                _ => None,
+            });
             Binding {
+                raw_frame,
                 version: catalog.version,
                 estimate,
                 tokenizer: Some(selection.tokenizer.id.clone()),
-                reason: Some(selection.rule.reason),
-                provider: selection.rule.provider,
+                reason: Some(rule.reason),
+                provider: rule.provider,
                 image: None,
                 audio: None,
             }
@@ -138,29 +159,13 @@ impl BoundSnapshot {
             tokenizer: None,
             reason: None,
             provider: None,
+            raw_frame: None,
             image: None,
             audio: None,
         });
         binding.image = image;
         binding.audio = audio;
-        let mut model = Model::from_binding(id, binding);
-        model.request_frame.raw = match model.provider() {
-            Some(Provider {
-                provider: CountProvider::OpenAi,
-                single_message_overhead,
-            }) => single_message_overhead.map(RawFrame::OpenAi),
-            // Schema v1 omits Mistral. Only reuse its template for the same tokenizer.
-            None => match crate::RequestFrame::bundled(id) {
-                Some((name, frame @ RawFrame::Mistral(_)))
-                    if model.tokenizer_id() == Some(name) =>
-                {
-                    Some(frame)
-                }
-                _ => None,
-            },
-            _ => None,
-        };
-        Some(model)
+        Some(Model::from_binding(id, binding))
     }
 }
 

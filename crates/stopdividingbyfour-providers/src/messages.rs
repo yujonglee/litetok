@@ -1,7 +1,7 @@
 use macro_rules_attribute::apply;
 use serde::Deserialize;
 use serde_json::Value;
-use stopdividingbyfour_runtime::{Framing, ImageDetail, ToolChoice};
+use stopdividingbyfour_runtime::{Framing, ImageDetail, RequestFrame, ToolChoice};
 
 use crate::{
     json::{Object, Tagged},
@@ -24,6 +24,12 @@ impl RequestBody for Messages {
     fn model(&self) -> &str {
         let Self(Object(body)) = self;
         &body.model
+    }
+
+    fn into_request(self, frame: RequestFrame) -> Result<ProviderRequest> {
+        let mut request = ProviderRequest::try_from(self)?;
+        request.frame = Some(frame);
+        Ok(request)
     }
 }
 

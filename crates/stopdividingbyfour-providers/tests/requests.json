@@ -1,6 +1,29 @@
 [
   {
     "api": "chat_completions",
+    "name": "Grok default system prompt and role transitions",
+    "body": {
+      "model": "grok-4.7",
+      "messages": [
+        {"role": "user", "content": "Hello, world 7"},
+        {"role": "assistant", "content": "Hello, world 7"},
+        {"role": "user", "content": "Hello, world 7"}
+      ]
+    },
+    "estimate": {"text": 15, "image": 0, "audio": 0, "overhead": 1259, "calibrated": false}
+  },
+  {
+    "api": "messages",
+    "name": "Claude tools with substitute raw weights",
+    "body": {
+      "model": "claude-sonnet-4-6",
+      "messages": [{"role": "user", "content": "Hello, world 7"}],
+      "tools": [{"name": "f", "input_schema": {"type": "object"}}]
+    },
+    "estimate": {"text": 18, "image": 0, "audio": 0, "overhead": 511, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
     "name": "Mistral conversation with 0 tools",
     "benchmark": "tools-0",
     "body": {
@@ -616,7 +639,7 @@
     "api": "responses",
     "name": "text input",
     "body": {"model": "gpt-4o", "instructions": "Be brief.", "input": "Hi there", "max_output_tokens": 100, "metadata": {"key": "value"}},
-    "estimate": {"text": 8, "image": 0, "audio": 0, "overhead": 9, "calibrated": false}
+    "estimate": {"text": 5, "image": 0, "audio": 0, "overhead": 11, "calibrated": false}
   },
   {
     "api": "responses",
@@ -709,7 +732,7 @@
     "api": "responses",
     "name": "item with a null type",
     "body": {"model": "gpt-4o", "input": [{"type": null, "role": "user", "content": "Hi"}]},
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
+    "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 7, "calibrated": false}
   },
   {
     "api": "responses",

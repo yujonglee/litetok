@@ -9,7 +9,7 @@ Save the downloaded JSON locally to reuse the same catalog later.
 
 - **Data revision** (`version`). The publisher increments this number when the catalog changes. Callers can use it to identify the data in memory.
 - **Wire schema** (`schema_major`). The current schema is **1** at `/v1`. A breaking format needs a new major, a separate URL namespace and readers for that major. Readers reject unknown fields, incompatible required rules and invalid references atomically.
-- **SDK behavior**. The SDK implements `linear-v1`, `provider-events-v1` and `media-v2`. Readers that support only `media-v1` reject the expanded catalog. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support.
+- **SDK behavior**. The SDK implements `linear-v1`, `provider-events-v2` and `media-v2`. Readers that support only `media-v1` reject the expanded catalog. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support.
 
 ## How the data binds
 

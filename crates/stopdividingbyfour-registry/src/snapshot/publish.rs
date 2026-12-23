@@ -164,6 +164,7 @@ impl Snapshot {
                 tokenizer: resolved.tokenizer.id().to_string(),
                 exact: exact(&resolved),
                 framing: resolved.framing.map(TargetFrame),
+                raw_frame: resolved.raw_frame,
                 provider: resolved.api.and_then(Provider::from_catalog),
             });
         };

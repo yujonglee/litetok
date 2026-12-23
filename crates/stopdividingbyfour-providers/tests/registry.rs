@@ -617,3 +617,100 @@ fn audio_only_catalog_needs_no_weights_or_tokenizers() {
     let body = r#"{"model":"mine","messages":[{"role":"user","content":"Hello world"}]}"#;
     assert_eq!(custom.estimate_messages(body).unwrap().total(), 12);
 }
+
+#[test]
+fn raw_frames_bind_by_id_even_without_an_endpoint_or_trained_weights() {
+    use serde_json::json;
+    let fetched = Estimator::builder()
+        .registry(Registry::from_json(PUBLISHED).unwrap())
+        .build()
+        .unwrap();
+    for estimator in [Estimator::default(), fetched] {
+        for (id, first) in [
+            ("grok-4.20-0309-non-reasoning", 184),
+            ("grok-4.20", 186),
+            ("grok-4.3-latest", 192),
+            ("grok-build-latest", 1251),
+        ] {
+            let user = json!({"role":"user","content":"Hello, world 7"});
+            let system = json!({"role":"system","content":"Hello, world 7"});
+            for (input, overhead) in [
+                (json!([user]), first),
+                (json!([user, user]), first + 1),
+                (json!([system, user]), first + 3),
+            ] {
+                let body = json!({"model":id,"input":input});
+                let estimate = estimator.estimate_responses(&body.to_string()).unwrap();
+                assert_eq!(estimate.tokens.overhead, overhead, "{id}");
+                assert!(!estimate.calibrated);
+            }
+        }
+        for (model, system, tools) in [
+            ("claude-haiku-4-5-20251001", 0, 503),
+            ("claude-sonnet-4-6", 1, 504),
+        ] {
+            let mut body =
+                json!({"model":model,"messages":[{"role":"user","content":"Hello, world 7"}]});
+            let overhead = |body: &serde_json::Value| {
+                estimator
+                    .estimate_messages(&body.to_string())
+                    .unwrap()
+                    .tokens
+                    .overhead
+            };
+            assert_eq!(overhead(&body), 7);
+            body["system"] = json!("Hello, world 7");
+            assert_eq!(overhead(&body), 7 + system);
+            body["tools"] = json!([{"name":"f","input_schema":{"type":"object"}}]);
+            assert_eq!(overhead(&body), 7 + system + tools);
+            body["tool_choice"] = json!({"type":"auto","disable_parallel_tool_use":true});
+            assert_eq!(overhead(&body), 7 + system + tools - 208);
+            body["tool_choice"] = json!({"type":"any"});
+            assert_eq!(overhead(&body), 7 + system + tools + 92);
+        }
+    }
+}
+
+#[test]
+fn downloaded_raw_frames_are_validated_and_generation_local() {
+    use serde_json::{json, Value};
+    let mut file: Value = serde_json::from_str(PUBLISHED).unwrap();
+    let index = file["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|m| m["id"] == "grok-4.7")
+        .unwrap();
+    let registry = |file: &Value| Registry::from_json(&file.to_string());
+    let before = registry(&file).unwrap().model("grok-4.7").unwrap();
+    file["models"][index]["raw_frame"] = json!({"grok":42});
+    let after = registry(&file).unwrap().model("grok-4.7").unwrap();
+    let body: stopdividingbyfour_providers::Responses =
+        serde_json::from_value(json!({"model":"grok-4.7","input":"Hello"})).unwrap();
+    let request = stopdividingbyfour_providers::ProviderRequest::try_from(body).unwrap();
+    assert_eq!(
+        after.estimate_request(&request).unwrap().tokens.overhead,
+        42
+    );
+    assert_eq!(
+        before.estimate_request(&request).unwrap().tokens.overhead,
+        1251
+    );
+    file["models"][index]["raw_frame"] = Value::Null;
+    assert_eq!(
+        registry(&file)
+            .unwrap()
+            .model("grok-4.7")
+            .unwrap()
+            .estimate_request(&request)
+            .unwrap()
+            .tokens
+            .overhead,
+        6
+    );
+    file["models"][index]["raw_frame"] = json!({"grok":65536});
+    assert!(registry(&file).is_err());
+    file["models"][index]["raw_frame"] = json!({"grok":42});
+    file["request_rule"] = json!("provider-events-v1");
+    assert!(registry(&file).is_err());
+}
