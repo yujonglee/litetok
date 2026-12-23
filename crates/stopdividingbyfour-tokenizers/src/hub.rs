@@ -1,5 +1,5 @@
 //! Public Hugging Face Hub adapter. Only metadata and tokenizer data are fetched.
-use std::time::Duration;
+use std::{sync::LazyLock, time::Duration};
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -14,6 +14,8 @@ use crate::{hf, resolver::ResolvedModel, Error};
 const METADATA_LIMIT: u64 = 4 << 20;
 const TOKENIZER_LIMIT: u64 = 64 << 20;
 
+static AGENT: LazyLock<ureq::Agent> = LazyLock::new(ureq::Agent::new_with_defaults);
+
 pub(crate) fn get(url: &str) -> Result<RequestBuilder<WithoutBody>, Error> {
     request(url, std::env::var("HF_TOKEN").ok().as_deref())
 }
@@ -21,7 +23,7 @@ pub(crate) fn get(url: &str) -> Result<RequestBuilder<WithoutBody>, Error> {
 // Pinned sources can also be direct URLs outside the Hub. Keep ureq's default
 // policy of stripping Authorization on redirects, including CDN downloads.
 fn request(url: &str, token: Option<&str>) -> Result<RequestBuilder<WithoutBody>, Error> {
-    let request = ureq::get(url);
+    let request = AGENT.get(url);
     let hub = request.uri_ref().is_some_and(|uri| {
         uri.scheme_str() == Some("https")
             && uri

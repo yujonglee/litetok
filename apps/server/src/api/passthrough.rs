@@ -39,7 +39,7 @@ pub async fn grok_handler(
     let upstream = app
         .grok_upstream
         .as_ref()
-        .ok_or_else(|| ApiError::Unavailable.format(ErrorFormat::Native))?;
+        .ok_or_else(|| ApiError::ProviderUnavailable.format(ErrorFormat::Native))?;
     let reply = upstream::grok(upstream, body, Arc::new(permit))
         .await
         .map_err(|err| err.format(ErrorFormat::Native))?;
@@ -56,7 +56,7 @@ pub async fn anthropic_handler(
     let upstream = app
         .anthropic_upstream
         .as_ref()
-        .ok_or_else(|| ApiError::Unavailable.format(ErrorFormat::Anthropic))?;
+        .ok_or_else(|| ApiError::ProviderUnavailable.format(ErrorFormat::Anthropic))?;
 
     let headers = AnthropicHeaders {
         version: version.map(|TypedHeader(AnthropicVersion(value))| value),
@@ -95,7 +95,7 @@ pub async fn gemini_handler(
         .ok_or_else(|| ApiError::ProviderUnavailable.format(ErrorFormat::Gemini))?;
     let reply = upstream::gemini(upstream, version, model, body, Arc::new(permit))
         .await
-        .map_err(|_| ApiError::ProviderUnavailable.format(ErrorFormat::Gemini))?;
+        .map_err(|err| err.format(ErrorFormat::Gemini))?;
     Ok(passthrough_response(reply))
 }
 

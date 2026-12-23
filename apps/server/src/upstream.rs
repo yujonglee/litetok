@@ -1,12 +1,27 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 
 use axum::{body::Bytes, http::StatusCode};
 use tokio::{sync::OwnedSemaphorePermit, task::spawn_blocking};
 
 use crate::{error::ApiError, UpstreamConfig};
 
-const TIMEOUT: Duration = Duration::from_secs(60);
+// Keep each provider call below the Worker's COUNT_TIMEOUT_MS (25 s) and drainMs (30 s).
+const TIMEOUT: Duration = Duration::from_secs(20);
 const DEFAULT_ANTHROPIC_VERSION: &str = "2023-06-01";
+
+static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
+    ureq::Agent::config_builder()
+        .user_agent("stopdividingbyfour-server")
+        .http_status_as_error(false)
+        // ureq strips Authorization on redirects but forwards x-api-key and x-goog-api-key.
+        .max_redirects(0)
+        .timeout_global(Some(TIMEOUT))
+        .build()
+        .into()
+});
 
 pub struct UpstreamReply {
     pub status: StatusCode,
@@ -94,7 +109,7 @@ async fn send(
     .map_err(|_| ApiError::Internal)?
     .map_err(|err| {
         eprintln!("Request to {path} failed: {err}");
-        ApiError::Unavailable
+        ApiError::ProviderUnavailable
     })
 }
 
@@ -103,13 +118,7 @@ fn post_json(
     headers: &[(&'static str, String)],
     body: &[u8],
 ) -> Result<UpstreamReply, ureq::Error> {
-    let mut request = ureq::post(url)
-        .header("Content-Type", "application/json")
-        .header("User-Agent", "stopdividingbyfour-server")
-        .config()
-        .http_status_as_error(false)
-        .timeout_global(Some(TIMEOUT))
-        .build();
+    let mut request = AGENT.post(url).header("Content-Type", "application/json");
     for (name, value) in headers {
         request = request.header(*name, value);
     }

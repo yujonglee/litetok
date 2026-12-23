@@ -1,6 +1,7 @@
 import type { ExactCountRequest, ExactCountResult } from '@stopdividingbyfour/tokenizer-contract';
 import { z } from 'zod';
 
+// Allow the server's 20 s provider timeout to fire before the RPC deadline and 30 s drain.
 const COUNT_TIMEOUT_MS = 25_000;
 
 const countResponse = z.object({ mode: z.literal('exact'), count: z.int().nonnegative() });

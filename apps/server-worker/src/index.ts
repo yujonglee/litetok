@@ -25,6 +25,7 @@ const tokenizerServer: ContainerSpec = {
   }),
   timeouts: {
     idleMs: 10 * 60_000,
+    // Allow for the server's 20 s provider timeout and the 25 s countExact deadline.
     drainMs: 30_000,
     // A new image may still have to be pulled.
     startupMs: 60_000,
