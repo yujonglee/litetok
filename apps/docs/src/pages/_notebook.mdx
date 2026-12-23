@@ -7,6 +7,7 @@ description: Estimate token counts from UTF-8 text with 92 bytes per tokenizer.
 import { byteLimit, fileSize, number } from '@stopdividingbyfour/notebook-core/format';
 import { AccuracyDiagram } from '../components/notebook/AccuracyDiagram';
 import CodeFence from '../components/notebook/CodeFence.astro';
+import { ComparisonBar } from '../components/notebook/ComparisonBar';
 import Contents from '../components/notebook/Contents.astro';
 import ContentCell from '../components/notebook/ContentCell.astro';
 import DocsExcerpt from '../components/notebook/DocsExcerpt.astro';
@@ -30,6 +31,7 @@ import { packageSize } from '../data/size';
 export const benchStatus = snapshotStatus(bench, __BENCHMARK_INPUTS__.bench);
 export const microbenchStatus = snapshotStatus(microbench, __BENCHMARK_INPUTS__.microbench);
 export const stopdividingbyfourPassage = passages.find(row => row.engine === 'stopdividingbyfour');
+export const firstPassMax = Math.max(cheapestExactPassage.firstPassMsPerMB, stopdividingbyfourPassage.firstPassMsPerMB);
 export const selectedReport = tokenizerReports.find(report => report.tokenizer === bench.tokenizer);
 export const accuracyDomains = [
   ['English', 'wiki-en'],
@@ -55,17 +57,43 @@ export const dataBase = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 
 ## Why
 
-Most servers only need a token budget—for routing, rate limiting, prompt trimming, or cost estimates—not an exact BPE parse.
-
-- **Closed-source tokenizers** (Claude, newer OpenAI models): no local vocabulary, so exact counts mean a network round-trip.
-- **Local BPE tokenizers**: burn CPU, spike p99 latency, and drag megabytes of vocabulary tables into memory and package bundles.
-- **`len(text) / 4`**: fast, but wrong—drifts sharply on code, punctuation, and non-ASCII text.
-- **stopdividingbyfour**: one UTF-8 scan, 23 features, and **92 bytes** of weights per tokenizer. No network call, no vocabulary, and one shared 1 KB table.
+**Dividing the character count by four** can undercount tokens in code, JSON and multilingual text.
+**Exact counting** adds CPU work or a network round trip.
+**stopdividingbyfour** estimates tokens locally in one UTF-8 scan.
 
 </ProseCell>
 
 <ContentCell id="try" body={{ variant: 'editable' }}>
   <div data-slot="estimator"><TryEstimator client:load /></div>
+</ContentCell>
+
+<ContentCell id="counting-cost" body={{ className: '@container' }}>
+  <div className="grid items-center gap-5 p-4 @3xl:grid-cols-2 @3xl:gap-0 @3xl:p-0">
+    <div className="space-y-2 @3xl:p-6">
+      <h3 className="font-heading text-xl font-semibold tracking-tight">
+        Exact counting used <span className="text-primary">{number(cheapestExactPassage.firstPassMsPerMB / stopdividingbyfourPassage.firstPassMsPerMB)}×</span> as much CPU time
+      </h3>
+      <p className="text-sm">
+        First pass over the same {number(bench.heldOut.requests)} held-out passages with {bench.tokenizer}.
+        {' '}{cheapestExactPassage.label} was the fastest exact counter we tested.
+      </p>
+      <p className="text-xs text-muted-foreground">{benchStatus.note}</p>
+    </div>
+    <div className="space-y-5 @3xl:p-7">
+      <ComparisonBar
+        label={`Exact · ${cheapestExactPassage.label}`}
+        value={`${number(cheapestExactPassage.firstPassMsPerMB, 2)} ms/MB`}
+        fraction={cheapestExactPassage.firstPassMsPerMB / firstPassMax}
+        tone="exact"
+      />
+      <ComparisonBar
+        label="stopdividingbyfour"
+        value={`${number(stopdividingbyfourPassage.firstPassMsPerMB, 2)} ms/MB`}
+        fraction={stopdividingbyfourPassage.firstPassMsPerMB / firstPassMax}
+        tone="estimate"
+      />
+    </div>
+  </div>
 </ContentCell>
 
 <ProseCell id="load">

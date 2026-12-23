@@ -18,10 +18,10 @@ import {
   validateShareText,
 } from '../../lib/estimator-draft';
 import { computeLiveEstimate } from '../../lib/model-estimates';
-import { formatNaiveDelta } from '../../lib/naive';
 import { MAX_TEXT_BYTES, TEXT_LIMIT, TEXT_TOO_LONG } from '../../lib/shares';
 import { ModelSelect } from './ModelSelect';
 import { SampleSelect } from './SampleSelect';
+import { TokenComparison } from './TokenComparison';
 
 /** `saved` is the share a page was rendered for. It must be a prop, since the Worker serves many visitors. */
 export function TryEstimator({ saved }: { saved?: SavedDraft }) {
@@ -31,13 +31,11 @@ export function TryEstimator({ saved }: { saved?: SavedDraft }) {
 
   const sample = findSample(draft.text);
   const estimate = computeLiveEstimate(draft, sample);
-  const { exact } = estimate;
   const validationError = validateShareText(draft.text);
   const canShare = !validationError;
-  const significantDrift = estimate.nonEmpty && Math.round(Math.abs(estimate.deltaPercent)) >= 15;
 
   return (
-    <Cell.Content data-slot="try-estimator" className="flex flex-col">
+    <Cell.Content data-slot="try-estimator" className="@container">
       <Cell.Header>
         <div className="flex flex-wrap items-center gap-1.5">
           <label htmlFor={ESTIMATOR_TEXT_ID} className="mr-1 text-xs font-medium text-foreground">
@@ -63,61 +61,37 @@ export function TryEstimator({ saved }: { saved?: SavedDraft }) {
         <ModelSelect value={draft.model} onChange={setEstimatorModel} />
       </Cell.Header>
 
-      <Textarea
-        ref={textareaRef}
-        id={ESTIMATOR_TEXT_ID}
-        rows={4}
-        value={draft.text}
-        onChange={(event) => setEstimatorText(event.target.value)}
-        aria-invalid={estimate.bytes > MAX_TEXT_BYTES}
-        placeholder="Paste a prompt, code snippet, JSON, or non-ASCII text…"
-        className="field-sizing-fixed resize-y rounded-none border-0 px-3.5 py-3 font-mono text-xs leading-5.5 focus-visible:ring-inset sm:text-[13px] md:text-[13px] dark:bg-transparent"
-      />
-      {sample && (
-        <p data-slot="try-estimator-source" className="px-3.5 pt-1.5 pb-2.5 text-[11px] text-muted-foreground">
-          From our held-out test set, not used for training. Source:{' '}
-          <a
-            href={sample.source.href}
-            target="_blank"
-            rel="noreferrer"
-            className={cn('break-words rounded-sm underline underline-offset-2 hover:text-foreground', focusRing)}
-          >
-            {sample.source.name}
-          </a>
-        </p>
-      )}
+      <div className="grid @3xl:grid-cols-2">
+        <div className="flex min-w-0 flex-col">
+          <Textarea
+            ref={textareaRef}
+            id={ESTIMATOR_TEXT_ID}
+            rows={8}
+            value={draft.text}
+            onChange={(event) => setEstimatorText(event.target.value)}
+            aria-invalid={estimate.bytes > MAX_TEXT_BYTES}
+            placeholder="Paste a prompt, code snippet, JSON, or non-ASCII text…"
+            className="field-sizing-fixed grow resize-y rounded-none border-0 px-4 py-3 font-mono text-sm leading-5.5 focus-visible:ring-inset @3xl:h-[calc(15lh+1.5rem)] dark:bg-transparent"
+          />
+          {sample && (
+            <p data-slot="try-estimator-source" className="px-4 pt-1.5 pb-3 text-xs text-muted-foreground">
+              Held-out sample from{' '}
+              <a
+                href={sample.source.href}
+                target="_blank"
+                rel="noreferrer"
+                className={cn('wrap-anywhere rounded-sm underline underline-offset-2 hover:text-foreground', focusRing)}
+              >
+                {sample.source.name}
+              </a>
+            </p>
+          )}
+        </div>
+        <TokenComparison estimate={estimate} />
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-3.5 py-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 tabular-nums">
-            <span
-              data-slot="try-estimator-tokens"
-              className="font-heading text-xl font-semibold tracking-tight text-primary sm:text-2xl"
-            >
-              ~{estimate.tokens.toLocaleString('en-US')}{' '}
-              <span className="text-sm font-medium sm:text-base">{estimate.tokens === 1 ? 'token' : 'tokens'}</span>
-            </span>
-            {exact !== undefined && (
-              <span data-slot="try-estimator-exact" className="text-xs text-muted-foreground">
-                exact: <span className="font-mono font-medium text-foreground">{exact.toLocaleString('en-US')}</span>
-              </span>
-            )}
-            <span className="text-xs text-muted-foreground">
-              vs <code className="font-mono text-[11px] text-foreground">len/4</code>:{' '}
-              <span className="font-mono font-medium text-foreground">{estimate.naive.toLocaleString('en-US')}</span>
-            </span>
-            {estimate.nonEmpty && (
-              <span
-                className={cn(
-                  'rounded-full px-2 py-0.5 text-[11px] font-medium',
-                  significantDrift ? 'bg-warning/15 text-warning' : 'bg-muted text-muted-foreground',
-                )}
-              >
-                {formatNaiveDelta(estimate.deltaPercent)}
-              </span>
-            )}
-          </div>
-
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums">
             {estimate.framed && (
               <>
@@ -125,8 +99,6 @@ export function TryEstimator({ saved }: { saved?: SavedDraft }) {
                 <span aria-hidden="true">·</span>
               </>
             )}
-            <span>{estimate.chars.toLocaleString('en-US')} chars</span>
-            <span aria-hidden="true">·</span>
             <span className={cn('font-mono', estimate.bytes > MAX_TEXT_BYTES && 'font-medium text-destructive')}>
               {estimate.bytes.toLocaleString('en-US')} B / {TEXT_LIMIT}
             </span>

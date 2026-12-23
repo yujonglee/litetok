@@ -3,7 +3,7 @@ import type { SavedDraft } from './draft-url.ts';
 import { estimateWith } from './estimate-with.ts';
 import { groupModels, hostedProvider as providerFor, resolveModel } from './model-catalog.ts';
 import catalog from './model-catalog.ts?estimators';
-import { computeNaiveErrorPercent, naiveTokens } from './naive.ts';
+import { naiveTokens } from './naive.ts';
 
 export const MODEL_GROUPS = groupModels(catalog);
 
@@ -37,7 +37,5 @@ export function computeLiveEstimate({ text, model, exactTokens }: SavedDraft, sa
   // A model can reuse a tokenizer's estimator without sharing its exact counts.
   const canUseSample = sample && tokenizer !== undefined && !catalog.withoutExactSource.includes(model);
   const exact = exactTokens ?? (canUseSample ? sample.exact[tokenizer] : undefined);
-  const deltaPercent = nonEmpty ? computeNaiveErrorPercent(tokens, naive, exact) : 0;
-
-  return { bytes, chars, naive, tokens, framed, exact, deltaPercent, nonEmpty };
+  return { bytes, chars, naive, tokens, framed, exact, nonEmpty };
 }
