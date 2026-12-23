@@ -1,7 +1,8 @@
 import json
 import unittest
+from http.client import IncompleteRead
 from io import BytesIO
-from unittest.mock import call, patch
+from unittest.mock import MagicMock, call, patch
 from urllib.error import HTTPError
 
 from provider_api import post_json
@@ -25,6 +26,13 @@ class ProviderApiTest(unittest.TestCase):
         self.assertEqual(json.loads(request.data), body)
         self.assertEqual(request.get_header("Content-type"), "application/json")
         self.assertEqual(request.get_header("X-test"), "yes")
+
+    def test_truncated_response_body_is_retried(self, urlopen, sleep):
+        truncated = MagicMock()
+        truncated.__enter__.return_value.read.side_effect = IncompleteRead(b'{"input_tokens":')
+        urlopen.side_effect = [truncated, BytesIO(b'{"input_tokens": 3}')]
+        self.assertEqual(post_json(URL, {}, {}), {"input_tokens": 3})
+        sleep.assert_called_once_with(1)
 
     def test_server_error_honors_retry_after_and_stops_at_attempt_limit(self, urlopen, sleep):
         urlopen.side_effect = [HTTPError(URL, 529, "overloaded", {"Retry-After": "5"}, None), OSError()]

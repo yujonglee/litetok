@@ -5,6 +5,7 @@ import math
 import time
 import urllib.error
 import urllib.request
+from http.client import IncompleteRead
 
 
 def retry_delay(headers, backoff):
@@ -26,7 +27,7 @@ def post_json(url, body, headers, attempts=8):
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
                 return json.load(response)
-        except OSError as error:
+        except (OSError, IncompleteRead) as error:
             if attempt == attempts - 1:
                 raise
             delay = 2**attempt

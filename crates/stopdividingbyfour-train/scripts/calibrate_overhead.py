@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import tomllib
+from http.client import IncompleteRead
 from pathlib import Path
 
 from provider_api import post_json
@@ -93,7 +94,7 @@ def main():
                 continue
             try:
                 overhead = measure(lambda probe: count(provider, model, probe))
-            except (OSError, ValueError) as error:
+            except (OSError, IncompleteRead, ValueError) as error:
                 failed = True
                 print(f"{model}: {error}", file=sys.stderr)
                 continue
