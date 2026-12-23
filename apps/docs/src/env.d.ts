@@ -14,11 +14,10 @@ declare namespace App {
 declare const __NOTEBOOK_PROJECT__: {
   packageName: string;
   repository: string;
-  /** Whether docs.rs has the Rust reference. */
-  rustDocsLive: boolean;
   site: string;
 };
 
+declare const __DOCS_NAV__: typeof import('./lib/docs-pages').docsNav;
 declare const __SOCIAL_CARD_COLORS__: typeof import('../theme-colors.mjs').socialCardColors;
 declare const __BENCHMARK_INPUTS__: ReturnType<typeof import('../plugins/benchmark-inputs').benchmarkInputs>;
 

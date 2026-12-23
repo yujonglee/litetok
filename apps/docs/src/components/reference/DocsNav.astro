@@ -1,18 +1,13 @@
 ---
-import { docsPages } from '../../lib/docs-pages';
-
-export type NavGroup = {
-  title: string;
-  links: { label: string; href: string; children?: { label: string; href: string }[] }[];
-};
+import { ArrowUpRight } from 'lucide-react';
+import type { NavGroup } from '../../lib/docs-pages';
 
 interface Props {
   nav: NavGroup[];
 }
 
-const pages: NavGroup = { title: 'Documentation', links: docsPages };
-const path = Astro.url.pathname.replace(/\/?$/, '/');
-const nav = [pages, ...Astro.props.nav];
+const path = Astro.url.pathname;
+const { nav } = Astro.props;
 ---
 {nav.map((group) => (
   <div class="mb-6">
@@ -20,7 +15,10 @@ const nav = [pages, ...Astro.props.nav];
     <ul class="space-y-1">
       {group.links.map((link) => (
         <li>
-          <a href={link.href} aria-current={path === link.href ? 'page' : undefined} class="aria-[current=page]:font-medium aria-[current=page]:text-primary">{link.label}</a>
+          <a href={link.href} aria-current={path === link.href ? 'page' : undefined} class="aria-[current=page]:font-medium aria-[current=page]:text-primary">
+            {link.label}
+            {link.external && <ArrowUpRight aria-hidden="true" className="ml-0.5 inline size-3 opacity-60" />}
+          </a>
           {link.children && link.children.length > 0 && (
             <ul class="my-1 ml-1.5 space-y-1 border-l border-border pl-4">
               {link.children.map((child) => <li><a href={child.href}>{child.label}</a></li>)}

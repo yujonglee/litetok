@@ -33,8 +33,8 @@ const snapshot = 'https://registry.stopdividingbyfour.com/v1/latest.json';
   </p>
   <Snippet name="fetch-registry" />
   <p class="mt-4">
-    The revision is <code>None</code> in <a href="/docs/python/#Estimator.fetch">Python</a> or
-    <code>null</code> in <a href="/docs/typescript/#Estimator.fetch">TypeScript</a> when the estimator
+    The revision is <code>None</code> in <a href="/docs/python#Estimator.fetch">Python</a> or
+    <code>null</code> in <a href="/docs/typescript#Estimator.fetch">TypeScript</a> when the estimator
     uses only bundled data. Fetch again to create a new estimator. Existing instances keep their
     original data.
   </p>
@@ -43,13 +43,13 @@ const snapshot = 'https://registry.stopdividingbyfour.com/v1/latest.json';
   <p>
     The public registry serves only the latest revision. To reproduce counts, pin the SDK version
     and save the snapshot alongside your application. <code>Registry.fetch()</code> raises an
-    exception in <a href="/docs/python/#Registry.fetch">Python</a> or rejects the promise in
-    <a href="/docs/typescript/#Registry.fetch">TypeScript</a> if it cannot load a valid snapshot.
+    exception in <a href="/docs/python#Registry.fetch">Python</a> or rejects the promise in
+    <a href="/docs/typescript#Registry.fetch">TypeScript</a> if it cannot load a valid snapshot.
   </p>
   <Snippet name="pin-registry" />
   <p class="mt-4">
-    <a href="/docs/python/#Registry.from_json">Registry.from_json</a> and
-    <a href="/docs/typescript/#Registry.fromJson">Registry.fromJson</a> validate the entire JSON
+    <a href="/docs/python#Registry.from_json">Registry.from_json</a> and
+    <a href="/docs/typescript#Registry.fromJson">Registry.fromJson</a> validate the entire JSON
     string before use. In a browser, pass the snapshot as a bundled string.
   </p>
 

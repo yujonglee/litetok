@@ -16,7 +16,8 @@ import { imageRules } from './plugins/vite/image-rules.ts';
 import { notebookFences } from './plugins/vite/notebook-fences.ts';
 import { notebookSections } from './plugins/markdown/notebook-sections.ts';
 import { benchmarkInputs } from './plugins/benchmark-inputs.ts';
-import { packageName, repository, rustDocsLive, site } from './project.mjs';
+import { packageName, repository, site } from './project.mjs';
+import { docsNav } from './src/lib/docs-pages.ts';
 import { socialCardColors } from './theme-colors.mjs';
 
 const installed = fontProviders.npm({ remote: false });
@@ -25,10 +26,11 @@ const latin = { provider: installed, subsets: ['latin'], styles: ['normal'] };
 export default defineConfig({
   site,
   output: 'server',
+  trailingSlash: 'never',
   redirects: {
-    '/api': '/docs/',
-    '/api/python': '/docs/python/',
-    '/api/typescript': '/docs/typescript/',
+    '/api': '/docs',
+    '/api/python': '/docs/python',
+    '/api/typescript': '/docs/typescript',
     '/api/python.md': '/docs/python.md',
     '/api/python.mdx': '/docs/python.mdx',
     '/api/typescript.md': '/docs/typescript.md',
@@ -91,7 +93,8 @@ export default defineConfig({
     // Read the package manifest and theme at build time, outside the Workers runtime.
     define: {
       __BENCHMARK_INPUTS__: JSON.stringify(benchmarkInputs()),
-      __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, rustDocsLive, site }),
+      __DOCS_NAV__: JSON.stringify(docsNav),
+      __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, site }),
       __SOCIAL_CARD_COLORS__: JSON.stringify(socialCardColors),
     },
     plugins: [tailwindcss(), notebookFences(), estimatorModels(), imageRules(), corpusSamples(), apiDocs()],

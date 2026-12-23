@@ -73,7 +73,7 @@ describe('docs Worker routes', () => {
     expect(html).toContain('aria-controls="header-sdk" aria-expanded="false"');
     expect(html).toContain('data-slot="notebook-canvas"');
     expect(html).toContain('data-slot="try-estimator"');
-    expect(html).toContain('href="/docs/"');
+    expect(html).toContain('href="/docs"');
     expect(html).toContain(`property="og:image" content="${site}/og.png"`);
     expect(html).toContain(`name="twitter:image" content="${site}/og.png"`);
     expect(html).not.toContain('name="robots"');
@@ -116,12 +116,12 @@ describe('docs Worker routes', () => {
   });
 
   it.each([
-    ['/api', '/docs/'],
-    ['/api/', '/docs/'],
-    ['/api/python', '/docs/python/'],
-    ['/api/python/', '/docs/python/'],
-    ['/api/typescript', '/docs/typescript/'],
-    ['/api/typescript/', '/docs/typescript/'],
+    ['/api', '/docs'],
+    ['/api/', '/docs'],
+    ['/api/python', '/docs/python'],
+    ['/api/python/', '/docs/python'],
+    ['/api/typescript', '/docs/typescript'],
+    ['/api/typescript/', '/docs/typescript'],
     ['/api/python.md', '/docs/python.md'],
     ['/api/typescript.mdx', '/docs/typescript.mdx'],
     ['/api/ts.md', '/docs/ts.md'],
@@ -133,22 +133,25 @@ describe('docs Worker routes', () => {
   });
 
   it.each(docsPages)('serves $href with its cache policy, canonical URL and navigation', async ({ href }) => {
-    const html = await (await get(href, page)).text();
+    const response = await get(href, page);
+    expect(response.redirected).toBe(false);
+    const html = await response.text();
     expect(html).toContain(`rel="canonical" href="${site}${href}"`);
     expect(html).toContain(`href="${href}" aria-current="page"`);
     for (const other of docsPages) expect(html).toContain(`href="${other.href}"`);
-    // Without a trailing slash, the page is the same.
-    expect(await (await get(href.slice(0, -1), page)).text()).toBe(html);
+    const redirect = await fetch(`${preview}${href}/?ref=test`, { redirect: 'manual' });
+    expect(redirect.status).toBe(307);
+    expect(new URL(redirect.headers.get('location')!, preview).href).toBe(`${preview}${href}?ref=test`);
   });
 
   it.each<[path: string, content: { has: string[]; lacks?: RegExp }]>([
-    ['/docs/', { has: ['pip install stopdividingbyfour', 'npm install stopdividingbyfour'] }],
+    ['/docs', { has: ['pip install stopdividingbyfour', 'npm install stopdividingbyfour'] }],
     [
-      '/docs/registry/',
+      '/docs/registry',
       { has: ['https://registry.stopdividingbyfour.com/v1/latest.json', 'STOPDIVIDINGBYFOUR_OFFLINE'] },
     ],
     [
-      '/docs/python/',
+      '/docs/python',
       {
         has: [
           'name="twitter:card" content="summary_large_image"',
@@ -159,7 +162,7 @@ describe('docs Worker routes', () => {
       },
     ],
     [
-      '/docs/typescript/',
+      '/docs/typescript',
       {
         has: [
           'aria-controls="header-sections" aria-expanded="true"',
@@ -181,7 +184,7 @@ describe('docs Worker routes', () => {
   });
 
   it('serves the alternative SDK examples in one static file per selection', async () => {
-    const page = await fetch(`${preview}/docs/typescript/`);
+    const page = await fetch(`${preview}/docs/typescript`);
     const html = await page.text();
     const names = [...html.matchAll(/<api-example [^>]*data-name="([^"]+)"/g)].map((match) => match[1]);
     expect(names.length).toBeGreaterThan(0);
@@ -275,7 +278,7 @@ describe('docs Worker routes', () => {
   });
 
   it('does not serve the shared estimator on its own', async () => {
-    await get('/notebook/estimator/', { status: 404, ...uncached });
+    await get('/notebook/estimator', { status: 404, ...uncached });
   });
 
   it('serves inline drafts without indexing or reflecting their text into metadata', async () => {

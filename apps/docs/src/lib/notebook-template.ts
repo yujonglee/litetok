@@ -7,7 +7,7 @@ import type { Share } from './shares';
 
 async function notebookTemplate(context: APIContext) {
   const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-  const path = base + 'notebook/edit/';
+  const path = base + 'notebook/edit';
   const response = import.meta.env.DEV
     ? await fetch(new URL(path, context.url))
     : await env.ASSETS.fetch(new URL(path, context.url));
@@ -19,7 +19,7 @@ async function notebookTemplate(context: APIContext) {
 /** Render the island for one share. `rewrite` takes no props, so the page reads the share from `locals`. */
 async function renderEstimator(context: APIContext, share: Share) {
   context.locals.share = share;
-  const response = await context.rewrite('/notebook/estimator/');
+  const response = await context.rewrite('/notebook/estimator');
   if (response.status !== 200) throw new Error(`Shared estimator returned ${response.status}`);
   return response.text();
 }

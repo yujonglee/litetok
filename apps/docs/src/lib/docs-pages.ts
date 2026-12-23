@@ -1,9 +1,35 @@
 import { languages } from '@stopdividingbyfour/doc-typescript/schema';
+import { packageName, repository, rustDocsLive } from '../../project.mjs';
 import { languageNames } from './api/reference.ts';
 
-/** The pages of the docs section. The navigation, the link check and the route tests all use this list. */
-export const docsPages = [
-  { label: 'Getting started', href: '/docs/' },
-  { label: 'Model registry', href: '/docs/registry/' },
-  ...languages.map((language) => ({ label: languageNames[language], href: `/docs/${language}/` })),
+type Link = { label: string; href: string };
+export type NavGroup = {
+  title: string;
+  links: (Link & { external?: boolean; children?: Link[] })[];
+};
+
+export const docsNav: NavGroup[] = [
+  {
+    title: 'Documentation',
+    links: [
+      { label: 'Getting started', href: '/docs' },
+      { label: 'Model registry', href: '/docs/registry' },
+    ],
+  },
+  {
+    title: 'SDK',
+    links: [
+      ...languages.map((language) => ({ label: languageNames[language], href: `/docs/${language}` })),
+      {
+        label: 'Rust',
+        href: rustDocsLive
+          ? `https://docs.rs/${packageName}`
+          : `https://github.com/${repository}/tree/main/crates/${packageName}`,
+        external: true,
+      },
+    ],
+  },
 ];
+
+/** Only local pages have HTML files and Worker routes to check. */
+export const docsPages = docsNav.flatMap(({ links }) => links.filter((link) => !link.external));
