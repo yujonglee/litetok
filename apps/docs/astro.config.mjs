@@ -40,7 +40,8 @@ export default defineConfig({
   adapter: cloudflare({ imageService: 'passthrough' }),
   cache: { provider: cacheCloudflare() },
   routeRules: {
-    '/': { maxAge: 300 },
+    // Serve a stale notebook while refreshing it. Every deploy starts with an empty cache.
+    '/': { maxAge: 300, swr: 86400 },
     '/og.png': { maxAge: 86400 },
     '/s/[id]/og.png': { maxAge: 86400 },
     '/a/script.js': { maxAge: 300 },

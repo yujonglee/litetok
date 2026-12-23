@@ -40,7 +40,13 @@ async function get(path: string, expected: { status?: number; browser?: string; 
 }
 
 const page = { browser: 'no-store', edge: 'public, max-age=300' };
+const notebook = { browser: 'no-store', edge: 'public, max-age=300, stale-while-revalidate=86400' };
 const uncached = { browser: 'no-store', edge: 'no-store' };
+
+function estimatorHtml(html: string) {
+  const start = html.indexOf('<div data-slot="estimator">');
+  return html.slice(start, html.indexOf('</astro-island>', start));
+}
 
 async function fetchWithRetry(url: string, attempts = 30, delayMs = 250): Promise<Response> {
   let lastError: unknown;
@@ -62,12 +68,7 @@ describe('docs Worker routes', () => {
   });
 
   it('serves the notebook homepage with browser no-store and edge cache headers', async () => {
-    const res = await fetch(`${preview}/`);
-    expect(res.status).toBe(200);
-    expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
-
-    const html = await res.text();
+    const html = await (await get('/', notebook)).text();
     expect(html).toContain('aria-controls="header-sections" aria-expanded="true"');
     expect(html).toContain('aria-controls="header-sdk" aria-expanded="false"');
     expect(html).toContain('data-slot="notebook-canvas"');
@@ -222,12 +223,7 @@ describe('docs Worker routes', () => {
     await get(`/s/${id}`, { status: 404 });
     const link = notebookUrl(new URL(preview), id);
     expect(link.href).toBe(`${preview}/?state=${id}#try`);
-    const shareRes = await fetch(link);
-    expect(shareRes.status).toBe(200);
-    expect(shareRes.headers.get('cache-control')).toBe('no-store');
-    expect(shareRes.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
-
-    const shareHtml = await shareRes.text();
+    const shareHtml = await (await get(link.href, notebook)).text();
     expect(shareHtml).toContain('id="try"');
     expect(shareHtml).toContain('data-slot="try-estimator"');
     expect(shareHtml).toContain('href="#why"');
@@ -248,6 +244,38 @@ describe('docs Worker routes', () => {
     expect(ogRes.status).toBe(200);
     expect(ogRes.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=86400');
     expectPng1200x630(Buffer.from(await ogRes.arrayBuffer()));
+  });
+
+  it('renders the shared text, model and exact count before hydration', async () => {
+    const text = 'Count tokens in any language. <b>&amp;</b>';
+    const response = await fetch(`${preview}/api/shares`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, model: 'gpt-4o' }),
+    });
+    expect(response.status).toBe(201);
+    const { id } = (await response.json()) as { id: string };
+    const [shared, home] = await Promise.all(
+      [`/?state=${id}`, '/'].map(async (path) => (await get(path, notebook)).text()),
+    );
+
+    const { exactTokens } = sharedDraft(shared!);
+    expect(exactTokens).toBeGreaterThan(0);
+    const estimator = estimatorHtml(shared!);
+    expect(estimator).toContain('>Count tokens in any language. &lt;b&gt;&amp;amp;&lt;/b&gt;</textarea>');
+    expect(estimator).toMatch(/<option[^>]* selected=""[^>]*>gpt-4o</);
+    expect(estimator.replace(/<[^>]*>/g, '')).toContain(`exact: ${exactTokens}`);
+
+    // Only the estimator and the share's metadata differ from the prerendered notebook.
+    const rest = (html: string) => html.slice(html.indexOf('<body')).replace(estimatorHtml(html), '');
+    expect(rest(shared!)).toBe(rest(home!));
+    // Astro numbers React's ID prefixes separately in the island and the notebook around it.
+    const ids = Array.from(shared!.matchAll(/ id="([^"]+)"/g), ([, value]) => value);
+    expect(ids.filter((value, index) => ids.indexOf(value) !== index)).toEqual([]);
+  });
+
+  it('does not serve the shared estimator on its own', async () => {
+    await get('/notebook/estimator/', { status: 404, ...uncached });
   });
 
   it('serves inline drafts without indexing or reflecting their text into metadata', async () => {

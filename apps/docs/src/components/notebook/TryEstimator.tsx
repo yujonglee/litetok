@@ -4,12 +4,13 @@ import { Textarea } from '@stopdividingbyfour/ui/components/textarea';
 import { focusRing } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { Share2 } from 'lucide-react';
-import { useRef, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
+import type { SavedDraft } from '../../lib/draft-url';
 import {
+  draftFrom,
   ESTIMATOR_TEXT_ID,
   findSample,
   getEstimatorDraft,
-  getServerEstimatorDraft,
   setEstimatorModel,
   setEstimatorText,
   setShareDialogOpen,
@@ -40,8 +41,10 @@ function computeLiveEstimate(text: string, model: string, savedCount?: number | 
   return { bytes, chars, naive, tokens, framed, sample, exact, deltaPercent, nonEmpty };
 }
 
-export function TryEstimator() {
-  const draft = useSyncExternalStore(subscribeEstimatorDraft, getEstimatorDraft, getServerEstimatorDraft);
+/** `saved` is the share a page was rendered for. It must be a prop, since the Worker serves many visitors. */
+export function TryEstimator({ saved }: { saved?: SavedDraft }) {
+  const [renderedDraft] = useState(() => draftFrom(saved));
+  const draft = useSyncExternalStore(subscribeEstimatorDraft, getEstimatorDraft, () => renderedDraft);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const estimate = computeLiveEstimate(draft.text, draft.model, draft.exactTokens);

@@ -25,20 +25,26 @@ const INITIAL_DRAFT: EstimatorDraft = {
   shareDialogOpen: false,
 };
 
-function openedDraft(): EstimatorDraft {
-  const saved = readDraft(
-    {
-      search: window.location.search,
-      shared: document.getElementById('shared-draft')?.textContent,
-      historyState: window.history.state,
-    },
-    INITIAL_DRAFT,
-    (model) => resolveModel(catalog, model) !== undefined,
-  );
+/** The state of the estimator showing a saved draft, or the sample without one. */
+export function draftFrom(saved?: SavedDraft): EstimatorDraft {
   return saved ? { ...INITIAL_DRAFT, ...saved, touched: true } : INITIAL_DRAFT;
 }
 
-// Both prerendered islands hydrate with INITIAL_DRAFT, then read this same client snapshot.
+function openedDraft(): EstimatorDraft {
+  return draftFrom(
+    readDraft(
+      {
+        search: window.location.search,
+        shared: document.getElementById('shared-draft')?.textContent,
+        historyState: window.history.state,
+      },
+      INITIAL_DRAFT,
+      (model) => resolveModel(catalog, model) !== undefined,
+    ),
+  );
+}
+
+// Islands hydrate with the draft they were rendered with, then read this same client snapshot.
 let draft = typeof window === 'undefined' ? INITIAL_DRAFT : openedDraft();
 const listeners = new Set<() => void>();
 

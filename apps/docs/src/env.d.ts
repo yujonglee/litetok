@@ -4,6 +4,13 @@ declare namespace Cloudflare {
   }
 }
 
+declare namespace App {
+  interface Locals {
+    /** The share this request opens. `/notebook/estimator` renders it. */
+    share?: import('./lib/shares').Share;
+  }
+}
+
 declare const __NOTEBOOK_PROJECT__: {
   packageName: string;
   repository: string;

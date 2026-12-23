@@ -48,6 +48,16 @@ export async function renderNotebook(context: APIContext, share?: Share | null) 
       attribute('content', image.href),
     );
   if (share) {
+    // Only the estimator depends on the share, so render that island and keep the rest prerendered.
+    context.locals.share = share;
+    const response = await context.rewrite('/notebook/estimator/');
+    if (response.status !== 200) throw new Error(`Shared estimator returned ${response.status}`);
+    const estimator = await response.text();
+    rewrite.on('[data-slot="estimator"]', {
+      element(tag) {
+        tag.setInnerContent(estimator, { html: true });
+      },
+    });
     const { text, model, exactTokens } = share;
     const { chars, tokens, naive } = estimateShare(share);
     const title = `~${tokens.toLocaleString('en-US')} tokens (${model}) · stopdividingbyfour`;
