@@ -341,7 +341,11 @@ test('wasm and node agree', () => {
     let counted = false
     for (const args of clips) {
       const actual = outcome(() => a.count(...args))
-      assert.deepEqual(actual, outcome(() => b.count(...args)), `${spec} ${JSON.stringify(args)}`)
+      assert.deepEqual(
+        actual,
+        outcome(() => b.count(...args)),
+        `${spec} ${JSON.stringify(args)}`,
+      )
       if (typeof actual === 'number') counted = true
     }
     assert.ok(counted, `no successful video count for ${spec}`)
