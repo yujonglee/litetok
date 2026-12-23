@@ -147,6 +147,26 @@
     "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": true}
   },
   {
+    "name": "a custom model without an audio rule",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5"}],
+    "api": "chat_completions",
+    "body": {
+      "model": "claude-next",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "input_audio",
+              "input_audio": {"data": "UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA", "format": "wav"}
+            }
+          ]
+        }
+      ]
+    },
+    "error": "model \"claude-next\" does not support audio token counting"
+  },
+  {
     "name": "an unregistered model",
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
     "api": "messages",

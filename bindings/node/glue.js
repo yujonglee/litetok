@@ -689,8 +689,14 @@ export function create(instance, loadRegistry) {
     const custom = customModels?.get(request.model)
     const model = new Model(custom === undefined ? request.model : models[custom.index])
     const { text, overhead, calibrated } = estimateTexts(model, custom, request)
-    const image = images.reduce((sum, [{ width, height }, detail]) => sum + model.countImage(width, height, detail), 0)
-    const audio = durations.reduce((sum, ms) => sum + model.countAudio(ms), 0)
+    if (images.length > 0 && model.image === null) {
+      throw invalid(`model ${debug(request.model)} does not support image token counting`)
+    }
+    const image = images.reduce((sum, [{ width, height }, detail]) => sum + model.image.count(width, height, detail), 0)
+    if (durations.length > 0 && model.audio === null) {
+      throw invalid(`model ${debug(request.model)} does not support audio token counting`)
+    }
+    const audio = durations.reduce((sum, ms) => sum + model.audio.count(ms), 0)
     return { total: text + image + audio + overhead, text, image, audio, overhead, calibrated }
   }
 
@@ -758,7 +764,12 @@ export function create(instance, loadRegistry) {
 
     countEstimate(model, text) {
       if (this.#bound) return this.#bound.run(1, string(model), text)
-      return TextTokenizer.fromModel(model).countEstimate(text)
+      const custom = this.#models.get(string(model))
+      const resolved = new Model(custom === undefined ? model : models[custom.index])
+      if (resolved.text === null) {
+        throw invalid(`model ${debug(model)} does not support text token counting`)
+      }
+      return resolved.text.countEstimate(text)
     }
 
     estimateMessages(body) {

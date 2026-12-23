@@ -222,6 +222,7 @@ jobs:
           NATIVE_PACKAGE: ${{ matrix.native }}
           NAPI_RS_ENFORCE_VERSION_CHECK: '1'
           REQUEST_CASES: ../crates/stopdividingbyfour-providers/tests/requests.json
+          PUBLISHED_REGISTRY: ../apps/registry/public/v1/latest.json
           CUSTOM_MODEL_CASES: ../crates/stopdividingbyfour-providers/tests/custom-models.json
           REGISTRY_FILE: ../crates/stopdividingbyfour-providers/tests/registry.json
         run: |
