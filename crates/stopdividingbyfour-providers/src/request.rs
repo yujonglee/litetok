@@ -104,6 +104,12 @@ fn simple_function(tool: &Value) -> bool {
     let Some(object) = parameters.as_object() else {
         return false;
     };
+    if object
+        .get("additionalProperties")
+        .is_some_and(|value| !value.is_boolean())
+    {
+        return false;
+    }
     if object.keys().any(|key| {
         !matches!(
             key.as_str(),

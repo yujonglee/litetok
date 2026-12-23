@@ -148,6 +148,25 @@ fn flat_function_schemas_follow_the_selected_template() {
 }
 
 #[test]
+fn nested_additional_properties_keep_the_full_schema() {
+    let estimator = Estimator::default();
+    let count = |description: &str| {
+        let body = json!({
+            "model": MODEL, "input": "Hello",
+            "tools": [{"type":"function","name":"f","parameters":{
+                "type":"object","properties":{},
+                "additionalProperties":{"type":"string","description":description}
+            }}]
+        });
+        estimator
+            .estimate_responses(&body.to_string())
+            .unwrap()
+            .total()
+    };
+    assert!(count(&"extra data ".repeat(100)) > count("") + 100);
+}
+
+#[test]
 fn other_shapes_keep_the_generic_role_and_framing_costs() {
     let estimator = Estimator::default();
     // Same tokenizer, without a measured wrapper.
