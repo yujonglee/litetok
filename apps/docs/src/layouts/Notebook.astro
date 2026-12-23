@@ -5,8 +5,6 @@ import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
 import type { NotebookSection } from '@stopdividingbyfour/notebook-react/notebook';
 import { SectionMenu } from '@stopdividingbyfour/notebook-react/section-menu';
 import { Share } from '../components/notebook/Share';
-import { Share2 } from 'lucide-react';
-import OpenNotebook from '../components/OpenNotebook.astro';
 import PageHead from '../components/PageHead.astro';
 import SectionMenuPreload from '../components/SectionMenuPreload.astro';
 import SiteHeader from '../components/SiteHeader.astro';
@@ -17,38 +15,24 @@ interface Props {
     description: string;
     sections?: NotebookSection[];
   };
-  shareMode?: boolean;
-  pageTitle?: string;
-  canonical?: string;
-  ogImage?: string;
 }
 
 const { sections = [], title: notebookTitle, description } = Astro.props.frontmatter;
-const shareMode = Astro.props.shareMode ?? false;
-const pageTitle = Astro.props.pageTitle ?? notebookTitle;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const canonical = Astro.props.canonical ?? new URL(base, Astro.site ?? Astro.url).href;
-const ogImageUrl = Astro.props.ogImage ?? new URL('og.png', canonical).href;
-const worker = base;
+const canonical = new URL(base, Astro.site ?? Astro.url).href;
+const ogImageUrl = new URL('og.png', canonical).href;
 ---
 <!doctype html>
 <html lang="en">
 <head>
-  <PageHead title={pageTitle} description={description} canonical={canonical} image={ogImageUrl} noindex />
+  <meta name="referrer" content="strict-origin" />
+  <PageHead title={notebookTitle} description={description} canonical={canonical} image={ogImageUrl} noindex />
 </head>
 <body>
   <Notebook.Root>
-    <SiteHeader title={notebookTitle} home={base} isHome={!shareMode} logoHref={shareMode ? base : '#top'}>
-      {shareMode && (
-        <span slot="badge" class="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground lg:inline-flex">
-          <Share2 aria-hidden="true" className="size-3" />
-          Shared
-        </span>
-      )}
+    <SiteHeader title={notebookTitle} home={base} isHome logoHref="#top">
       {sections.length > 0 && <SectionMenu slot="sections" client:parsed sections={sections} />}
-      <Fragment slot="cta">
-        {shareMode ? <OpenNotebook href={base} /> : <Share client:load worker={worker} />}
-      </Fragment>
+      <Share slot="cta" client:load worker={base} />
     </SiteHeader>
 
     {sections.length > 0 && <SectionMenuPreload />}
@@ -60,7 +44,7 @@ const worker = base;
         </Notebook.Content>
       </Notebook.Canvas>
     </Notebook.Body>
-    {!shareMode && <NotebookHotkeys client:load />}
+    <NotebookHotkeys client:load />
   </Notebook.Root>
 </body>
 </html>

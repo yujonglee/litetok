@@ -2,15 +2,18 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { beforeEach, test } from 'node:test';
 import { readCorpusSamples } from '../../plugins/vite/corpus-samples.ts';
+import { readEstimatorCatalog } from '../../plugins/vite/estimator-models.ts';
 import { DEFAULT_MODEL } from './model-catalog.ts';
 import { MAX_TEXT_BYTES } from './shares.ts';
 
 const { samples } = await readCorpusSamples();
+const { catalog } = await readEstimatorCatalog();
 registerHooks({
-  load: (url, context, next) =>
-    url.endsWith('?samples')
-      ? { format: 'module', source: 'export default ' + JSON.stringify(samples), shortCircuit: true }
-      : next(url, context),
+  load(url, context, next) {
+    if (!url.endsWith('?samples') && !url.endsWith('?estimators')) return next(url, context);
+    const data = url.endsWith('?samples') ? samples : catalog;
+    return { format: 'module', source: 'export default ' + JSON.stringify(data), shortCircuit: true };
+  },
 });
 
 const {
@@ -63,6 +66,70 @@ test('updating text marks draft touched and notifies subscribers', () => {
   unsubscribe();
   setShareDialogOpen(false);
   assert.equal(notifications, 3);
+});
+
+test('editing a share replaces its ID with a reloadable draft and keeps section history', (t) => {
+  const saved = { text: 'original', model: 'gpt-5', exactTokens: 12 };
+  const link = new URL('https://example.org/?ref=test&state=' + crypto.randomUUID() + '#try');
+  const browser = Object.assign(new EventTarget(), {
+    location: link,
+    history: {
+      state: { existing: true },
+      replaceState(state: unknown, _title: string, url: URL) {
+        assert.equal(state, this.state);
+        browser.location = url;
+      },
+    },
+  });
+  Object.assign(globalThis, {
+    window: browser,
+    document: { getElementById: () => ({ textContent: JSON.stringify(saved) }) },
+  });
+  const unsubscribe = subscribeEstimatorDraft(() => {});
+  t.after(() => {
+    unsubscribe();
+    Reflect.deleteProperty(globalThis, 'window');
+    Reflect.deleteProperty(globalThis, 'document');
+  });
+  function navigate(url: URL) {
+    browser.location = url;
+    browser.dispatchEvent(new Event('popstate'));
+  }
+
+  navigate(link);
+  assert.equal(getEstimatorDraft().exactTokens, 12);
+  setShareDialogOpen(true);
+  setShareDialogOpen(false);
+  setEstimatorText(saved.text);
+  assert.equal(browser.location, link);
+  const edited = 'a+b & #?=\nこんにちは';
+  setEstimatorText(edited);
+  assert.deepEqual(Object.fromEntries(browser.location.searchParams), { ref: 'test', model: 'gpt-5', text: edited });
+  assert.equal(browser.location.hash, '#try');
+  assert.equal(getEstimatorDraft().exactTokens, undefined);
+  const editedLink = new URL('#why', browser.location);
+  navigate(link);
+  assert.equal(getEstimatorDraft().exactTokens, 12);
+  setEstimatorModel('gpt-4o');
+  assert.deepEqual(Object.fromEntries(browser.location.searchParams), {
+    ref: 'test',
+    model: 'gpt-4o',
+    text: 'original',
+  });
+  assert.equal(getEstimatorDraft().exactTokens, undefined);
+  navigate(editedLink);
+  assert.equal(getEstimatorDraft().text, edited);
+  assert.equal(getEstimatorDraft().model, 'gpt-5');
+  setEstimatorText('');
+  assert.equal(browser.location.searchParams.get('text'), '');
+  assert.equal(browser.location.hash, '#why');
+  const clearedLink = browser.location;
+  navigate(link);
+  setEstimatorText('あ'.repeat(3000));
+  assert.equal(browser.location.search, '?ref=test');
+  assert.equal(getEstimatorDraft().exceedsUrlLimit, true);
+  navigate(clearedLink);
+  assert.equal(getEstimatorDraft().text, '');
 });
 
 test('validateShareText rejects empty and oversized text', () => {

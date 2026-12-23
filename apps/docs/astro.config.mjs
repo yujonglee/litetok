@@ -39,7 +39,6 @@ export default defineConfig({
   cache: { provider: cacheCloudflare() },
   routeRules: {
     '/': { maxAge: 300 },
-    '/s/[id]': { maxAge: 300 },
     '/og.png': { maxAge: 86400 },
     '/s/[id]/og.png': { maxAge: 86400 },
     '/a/script.js': { maxAge: 300 },

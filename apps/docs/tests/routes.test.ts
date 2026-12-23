@@ -16,6 +16,11 @@ function expectPng1200x630(buf: Buffer) {
   expect(buf.readUInt32BE(20)).toBe(630);
 }
 
+function sharedDraft(html: string) {
+  const json = html.match(/<script type="application\/json" id="shared-draft">(.*?)<\/script>/s)?.[1];
+  return JSON.parse(json!);
+}
+
 async function fetchWithRetry(url: string, attempts = 30, delayMs = 250): Promise<Response> {
   let lastError: unknown;
   for (let i = 0; i < attempts; i++) {
@@ -171,8 +176,8 @@ describe('docs Worker routes', () => {
     expectPng1200x630(Buffer.from(await res.arrayBuffer()));
   });
 
-  it('deduplicates concurrent shares and serves the shared page and Open Graph PNG', async () => {
-    const text = `<script>example</script> ${crypto.randomUUID()}`;
+  it('opens deduplicated shares in the notebook and preserves their Open Graph PNG', async () => {
+    const text = `</script><script>example</script> & こんにちは\n${crypto.randomUUID()}`;
     const create = (locale?: string) =>
       fetch(`${preview}/api/shares`, {
         method: 'POST',
@@ -186,23 +191,31 @@ describe('docs Worker routes', () => {
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(await second.json()).toEqual({ id });
 
-    const shareRes = await fetch(`${preview}/s/${id}`);
+    const legacy = await fetch(`${preview}/s/${id}`, { redirect: 'manual' });
+    expect(legacy.status).toBe(301);
+    const link = new URL(legacy.headers.get('location')!, preview);
+    expect(link.href).toBe(`${preview}/?state=${id}#try`);
+    const shareRes = await fetch(link);
     expect(shareRes.status).toBe(200);
     expect(shareRes.headers.get('cache-control')).toBe('no-store');
     expect(shareRes.headers.get('cloudflare-cdn-cache-control')).toBe('public, max-age=300');
 
     const shareHtml = await shareRes.text();
-    expect(shareHtml).not.toContain('aria-controls="header-sections"');
-    expect(shareHtml).toContain('aria-controls="header-sdk" aria-expanded="true"');
-    expect(shareHtml).toContain('&lt;script&gt;example&lt;/script&gt;');
-    const copyLink = shareHtml.match(/<button[^>]*data-copy-url[^>]*>.*?<\/button>/s);
-    expect(copyLink?.[0]).toContain('>Copy link</span>');
-    expect(shareHtml).toContain('o200k_base');
-    expect(shareHtml).not.toContain('Saved ');
-    expect(shareHtml).not.toContain('data-slot="cell-run-button"');
+    expect(shareHtml).toContain('id="try"');
+    expect(shareHtml).toContain('data-slot="try-estimator"');
+    expect(shareHtml).toContain('href="#why"');
+    expect(new URL('#why', link).search).toBe(`?state=${id}`);
+    expect(shareHtml).not.toContain('<script>example</script>');
+    expect(sharedDraft(shareHtml)).toMatchObject({ text, model: 'gpt-5' });
+    expect(shareHtml).toContain(`rel="canonical" href="${site}/?state=${id}"`);
+    expect(shareHtml).toContain(`property="og:url" content="${site}/?state=${id}"`);
     expect(shareHtml).toContain(`property="og:image" content="${site}/s/${id}/og.png"`);
     expect(shareHtml).toContain(`name="twitter:image" content="${site}/s/${id}/og.png"`);
     expect(shareHtml).toContain('name="robots" content="noindex, follow"');
+    const plain = await (await fetch(`${preview}/?utm_source=test`)).text();
+    expect(plain).not.toContain('id="shared-draft"');
+    expect(plain).not.toContain(id);
+    expect(plain).not.toContain('name="robots"');
 
     const ogRes = await fetch(`${preview}/s/${id}/og.png`);
     expect(ogRes.status).toBe(200);
@@ -210,7 +223,21 @@ describe('docs Worker routes', () => {
     expectPng1200x630(Buffer.from(await ogRes.arrayBuffer()));
   });
 
-  it('compares len/4 with the exact token count on the shared page', async () => {
+  it('serves inline drafts without indexing or reflecting their text into metadata', async () => {
+    const link = new URL('/?model=gpt-5#try', preview);
+    const text = 'draft-' + crypto.randomUUID();
+    link.searchParams.set('text', text);
+    const response = await fetch(link);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cloudflare-cdn-cache-control')).toBe('no-store');
+    const html = await response.text();
+    expect(html).toContain('name="referrer" content="strict-origin"');
+    expect(html).toContain('name="robots" content="noindex, follow"');
+    expect(html).not.toContain(text);
+    expect(html).not.toContain('id="shared-draft"');
+  });
+
+  it('loads the saved exact count for the notebook comparison', async () => {
     const response = await fetch(`${preview}/api/shares`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -218,17 +245,19 @@ describe('docs Worker routes', () => {
     });
     expect(response.status).toBe(201);
     const { id } = (await response.json()) as { id: string };
-    const html = await (await fetch(`${preview}/s/${id}`)).text();
-    // len/4 gives 8 tokens and o200k_base counts 6.
-    expect(html).toContain('len/4 is +33% over');
+    const html = await (await fetch(`${preview}/?state=${id}#why`)).text();
+    expect(sharedDraft(html)).toEqual({ text: 'Count tokens in any language.', model: 'gpt-5', exactTokens: 6 });
   });
 
-  it('returns 404 with no-store headers for missing shares', async () => {
-    const res = await fetch(`${preview}/s/nonexistent`);
-    expect(res.status).toBe(404);
-    expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('no-store');
-  });
+  it.each(['/s/nonexistent', '/?state=', '/?state=bad', '/?state=bad&state=other', `/?state=${crypto.randomUUID()}`])(
+    'returns 404 with no-store headers for %s',
+    async (path) => {
+      const res = await fetch(`${preview}${path}`);
+      expect(res.status).toBe(404);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(res.headers.get('cloudflare-cdn-cache-control')).toBe('no-store');
+    },
+  );
 
   it('renders multilingual draft text and emoji with local fonts', async () => {
     const res = await fetch(`${preview}/api/shares/og.png`, {

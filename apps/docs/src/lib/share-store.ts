@@ -3,6 +3,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { sharesTable } from '../db/schema';
 import { shareHash } from './share-hash';
+import { shareId } from './share-links';
 import type { ShareStore } from './shares';
 
 const db = () => drizzle(env.SHARES);
@@ -21,8 +22,9 @@ export const shares: ShareStore = {
     return share!;
   },
   async get(id) {
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) return null;
-    const row = await db().select().from(sharesTable).where(eq(sharesTable.id, id)).get();
+    const parsed = shareId.safeParse(id);
+    if (!parsed.success) return null;
+    const row = await db().select().from(sharesTable).where(eq(sharesTable.id, parsed.data)).get();
     return row ?? null;
   },
   async setExactTokens(id, exactTokens, input) {

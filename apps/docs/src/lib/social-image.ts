@@ -23,13 +23,13 @@ function excerpt(text: string) {
 }
 
 function cardShare(share: SocialImageShare): SocialCardShare {
-  const { chars, primary, naiveDiv4 } = estimateShare(share);
+  const { chars, tokens, naive } = estimateShare(share);
   return {
     excerpt: excerpt(share.text),
     chars,
-    model: primary.name,
-    naive: naiveDiv4,
-    estimate: primary.tokens,
+    model: share.model,
+    naive,
+    estimate: tokens,
     exact: share.exactTokens,
   };
 }

@@ -1,5 +1,7 @@
+import { z } from 'zod';
 import samples from './corpus-samples.ts?samples';
-import { DEFAULT_MODEL } from './model-catalog.ts';
+import { DEFAULT_MODEL, resolveModel } from './model-catalog.ts';
+import catalog from './model-catalog.ts?estimators';
 import { MAX_TEXT_BYTES, TEXT_TOO_LONG } from './shares.ts';
 
 export const DEFAULT_SAMPLE_TEXT = samples.find((sample) => sample.id === 'json')!.text;
@@ -14,6 +16,8 @@ export function findSample(text: string) {
 export interface EstimatorDraft {
   readonly text: string;
   readonly model: string;
+  readonly exactTokens?: number | null;
+  readonly exceedsUrlLimit?: boolean;
   readonly touched: boolean;
   readonly shareDialogOpen: boolean;
 }
@@ -25,17 +29,74 @@ const INITIAL_DRAFT: EstimatorDraft = {
   shareDialogOpen: false,
 };
 
-let draft: EstimatorDraft = INITIAL_DRAFT;
+const sharedDraft = z.object({
+  text: z.string(),
+  model: z.string(),
+  exactTokens: z.int().nonnegative().nullable(),
+});
+
+function readDraft(): EstimatorDraft {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('state')) {
+    const json = document.getElementById('shared-draft')?.textContent;
+    if (!json) return INITIAL_DRAFT;
+    try {
+      return { ...INITIAL_DRAFT, ...sharedDraft.parse(JSON.parse(json)), touched: true };
+    } catch {
+      return INITIAL_DRAFT;
+    }
+  }
+
+  const models = params.getAll('model');
+  const texts = params.getAll('text');
+  if (!models.length && !texts.length) return INITIAL_DRAFT;
+  const model = models[0] ?? DEFAULT_MODEL;
+  if (models.length > 1 || texts.length > 1 || !resolveModel(catalog, model)) return INITIAL_DRAFT;
+  return { ...INITIAL_DRAFT, model, text: texts[0] ?? DEFAULT_SAMPLE_TEXT, touched: true };
+}
+
+// Both prerendered islands hydrate with INITIAL_DRAFT, then read this same client snapshot.
+let draft = typeof window === 'undefined' ? INITIAL_DRAFT : readDraft();
 const listeners = new Set<() => void>();
 
 function notify() {
   for (const listener of listeners) listener();
 }
 
+// Section links can leave earlier versions of the query in the Back/Forward history.
+let currentSearch = typeof window === 'undefined' ? '' : window.location.search;
+let pendingReplace: ReturnType<typeof setTimeout> | undefined;
+
+function replaceSearch(search: string, retryDelay = 1000) {
+  clearTimeout(pendingReplace);
+  const url = new URL(window.location.href);
+  url.search = search;
+  try {
+    window.history.replaceState(window.history.state, '', url);
+  } catch (error) {
+    // Browsers may rate-limit History writes during sustained typing.
+    if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
+  }
+  currentSearch = window.location.search;
+  if (currentSearch !== search && retryDelay <= 16000) {
+    pendingReplace = setTimeout(() => replaceSearch(search, retryDelay * 2), retryDelay);
+  }
+}
+
+function restoreDraft() {
+  if (window.location.search === currentSearch) return;
+  clearTimeout(pendingReplace);
+  currentSearch = window.location.search;
+  draft = readDraft();
+  notify();
+}
+
 export function subscribeEstimatorDraft(listener: () => void): () => void {
   listeners.add(listener);
+  if (typeof window !== 'undefined') window.addEventListener('popstate', restoreDraft);
   return () => {
     listeners.delete(listener);
+    if (!listeners.size && typeof window !== 'undefined') window.removeEventListener('popstate', restoreDraft);
   };
 }
 
@@ -47,16 +108,33 @@ export function getServerEstimatorDraft(): EstimatorDraft {
   return INITIAL_DRAFT;
 }
 
+function editDraft(text: string, model: string) {
+  draft = { ...draft, text, model, touched: true, exactTokens: undefined };
+  if (typeof window !== 'undefined') {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('state');
+    url.searchParams.set('model', model);
+    url.searchParams.set('text', text);
+    // Cloudflare rejects request URLs over 16 KiB. Keep large edits local until Share is used.
+    const exceedsUrlLimit = url.href.length - url.hash.length > 16 * 1024;
+    if (exceedsUrlLimit) {
+      url.searchParams.delete('model');
+      url.searchParams.delete('text');
+    }
+    draft = { ...draft, exceedsUrlLimit };
+    replaceSearch(url.search);
+  }
+  notify();
+}
+
 export function setEstimatorText(text: string): void {
   if (draft.text === text && draft.touched) return;
-  draft = { ...draft, text, touched: true };
-  notify();
+  editDraft(text, draft.model);
 }
 
 export function setEstimatorModel(model: string): void {
   if (draft.model === model) return;
-  draft = { ...draft, model };
-  notify();
+  editDraft(draft.text, model);
 }
 
 export function setShareDialogOpen(shareDialogOpen: boolean): void {

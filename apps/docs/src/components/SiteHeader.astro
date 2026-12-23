@@ -47,7 +47,6 @@ const sections = await Astro.slots.render('sections');
       >
         <Star aria-hidden="true" className="size-4.5 fill-current text-warning" />
       </a>
-      <slot name="badge" />
     </Notebook.Title>
     <HeaderMenus class="[--toc:4.5rem] [--sdk:3rem]">
       {sections && (

@@ -1,6 +1,7 @@
 import { exactCountResult } from '@stopdividingbyfour/tokenizer-contract';
 import { mutationOptions, queryOptions, skipToken } from '@tanstack/react-query';
 import { z } from 'zod';
+import { notebookUrl, shareId, shareImageUrl } from './share-links';
 import { TEXT_TOO_LONG } from './shares';
 
 export interface ShareDraft {
@@ -8,7 +9,7 @@ export interface ShareDraft {
   model: string;
 }
 
-const createShareResponse = z.object({ id: z.string(), exactTokens: z.int().nonnegative().nullish() });
+const createShareResponse = z.object({ id: shareId, exactTokens: z.int().nonnegative().nullish() });
 type SavedShare = z.infer<typeof createShareResponse>;
 
 const TYPING_PAUSE_MS = 250;
@@ -108,17 +109,17 @@ export function shareQueries(worker: string) {
         retry,
       }),
     /** The public card uses all fonts and is redrawn when the exact count arrives. */
-    savedCard: (shareUrl: string | undefined, exactTokens: number | null) =>
+    savedCard: (id: string | undefined, exactTokens: number | null) =>
       queryOptions({
-        queryKey: ['saved-card', shareUrl, exactTokens],
-        queryFn: shareUrl
+        queryKey: ['saved-card', worker, id, exactTokens],
+        queryFn: id
           ? async ({ signal }) => {
-              const response = await fetch(`${shareUrl}/og.png`, { signal });
+              const response = await fetch(shareImageUrl(base(), id), { signal });
               if (!response.ok) throw new ApiError(response.status, 'Could not load the final image.');
               return dataUrl(await response.blob());
             }
           : skipToken,
-        placeholderData: (previous, query) => (query?.queryKey[1] === shareUrl ? previous : undefined),
+        placeholderData: (previous, query) => (query?.queryKey[2] === id ? previous : undefined),
         staleTime: Infinity,
         retry,
       }),
@@ -131,7 +132,7 @@ export function shareQueries(worker: string) {
             'Could not create share link. Try again.',
           );
           const saved = createShareResponse.parse(await response.json());
-          return { ...saved, url: new URL('s/' + saved.id, base()).href };
+          return { ...saved, url: notebookUrl(base(), saved.id).href };
         },
       }),
   };
