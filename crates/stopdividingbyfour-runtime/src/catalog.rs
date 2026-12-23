@@ -1,6 +1,5 @@
 use stopdividingbyfour_registry::{
-    Audio, AudioSpecId, EstimatorAssignment, EstimatorId, Image, ImageSpecId, ModelResolver, Text,
-    TokenizerId, Video, VideoSpecId,
+    Audio, EstimatorAssignment, EstimatorId, Image, ModelResolver, Text, TokenizerId, Video,
 };
 
 use crate::TextTokenizer;
@@ -98,51 +97,6 @@ impl ModelResolver<Text> for BundledCatalog {
         crate::model::PREFIXES
             .iter()
             .map(|&(prefix, id)| (prefix, TokenizerId::new(id).unwrap()))
-    }
-}
-
-impl ModelResolver<Image> for BundledCatalog {
-    fn exact(&self, model: &str) -> Option<ImageSpecId<'_>> {
-        crate::model::IMAGE_MODELS
-            .binary_search_by_key(&model, |&(name, _)| name)
-            .ok()
-            .and_then(|i| ImageSpecId::new(crate::model::IMAGE_MODELS[i].1))
-    }
-
-    fn prefixes(&self) -> impl Iterator<Item = (&str, ImageSpecId<'_>)> {
-        crate::model::IMAGE_PREFIXES
-            .iter()
-            .map(|&(prefix, id)| (prefix, ImageSpecId::new(id).unwrap()))
-    }
-}
-
-impl ModelResolver<Audio> for BundledCatalog {
-    fn exact(&self, model: &str) -> Option<AudioSpecId<'_>> {
-        crate::model::AUDIO_MODELS
-            .binary_search_by_key(&model, |&(name, _)| name)
-            .ok()
-            .and_then(|i| AudioSpecId::new(crate::model::AUDIO_MODELS[i].1))
-    }
-
-    fn prefixes(&self) -> impl Iterator<Item = (&str, AudioSpecId<'_>)> {
-        crate::model::AUDIO_PREFIXES
-            .iter()
-            .map(|&(prefix, id)| (prefix, AudioSpecId::new(id).unwrap()))
-    }
-}
-
-impl ModelResolver<Video> for BundledCatalog {
-    fn exact(&self, model: &str) -> Option<VideoSpecId<'_>> {
-        crate::model::VIDEO_MODELS
-            .binary_search_by_key(&model, |&(name, _)| name)
-            .ok()
-            .and_then(|i| VideoSpecId::new(crate::model::VIDEO_MODELS[i].1))
-    }
-
-    fn prefixes(&self) -> impl Iterator<Item = (&str, VideoSpecId<'_>)> {
-        crate::model::VIDEO_PREFIXES
-            .iter()
-            .map(|&(prefix, id)| (prefix, VideoSpecId::new(id).unwrap()))
     }
 }
 

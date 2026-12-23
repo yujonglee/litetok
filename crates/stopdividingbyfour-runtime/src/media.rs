@@ -16,87 +16,146 @@ use stopdividingbyfour_registry::{
 
 use crate::{model, BundledCatalog, Error, Result};
 
-/// A supported image token counter. Cheap to copy.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ImageCounter {
-    spec: &'static ImageSpec<'static>,
+macro_rules! media_counter {
+    (
+        $counter:ident, $kind:ident, $spec:ident, $id:ident, $formula:ident, $unknown:ident;
+        tables: $specs:ident, $models:ident, $prefixes:ident;
+        docs: $article:literal, $noun:literal, $spec_example:literal, $model_example:literal;
+    ) => {
+        #[doc = concat!("A supported ", $noun, " token counter. Cheap to copy.")]
+        #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+        pub struct $counter {
+            spec: &'static $spec<'static>,
+        }
+
+        impl $counter {
+            #[doc = concat!("Looks up ", $article, " ", $noun,
+                " counter by its registry spec name, such as `", stringify!($spec_example), "`.")]
+            #[inline]
+            pub fn from_name(name: &str) -> Result<Self> {
+                Self::index_of(name)
+                    .map(|i| Self {
+                        spec: &model::$specs[i],
+                    })
+                    .ok_or_else(|| Error::$unknown {
+                        name: name.to_string(),
+                    })
+            }
+
+            #[doc = concat!("Looks up ", $article, " ", $noun, " counter by its spec ID.")]
+            #[inline]
+            pub fn from_id(id: $id<'_>) -> Result<Self> {
+                Self::from_name(id.as_str())
+            }
+
+            #[doc = concat!("Looks up ", $article, " ", $noun,
+                " counter by provider or checkpoint model ID, such as `", stringify!($model_example), "`.")]
+            #[inline]
+            pub fn from_model(model_id: &str) -> Result<Self> {
+                Self::from_model_with(model_id, &BundledCatalog)
+            }
+
+            #[doc = concat!("Looks up ", $article, " ", $noun,
+                " counter by model ID using a caller-supplied [`ModelResolver<", stringify!($kind), ">`].")]
+            #[inline]
+            pub fn from_model_with(
+                model_id: &str,
+                resolver: &impl ModelResolver<$kind>,
+            ) -> Result<Self> {
+                let id = ModelId::new(model_id)
+                    .and_then(|id| resolver.resolve(id))
+                    .ok_or_else(|| Error::UnsupportedModality {
+                        model: model_id.to_string(),
+                        modality: Modality::$kind,
+                    })?;
+                Self::from_id(id)
+            }
+
+            #[doc = concat!("Returns the ", $noun, " counter at `index` in [`",
+                stringify!($counter), "::all`], or `None` if out of bounds.")]
+            #[inline]
+            pub fn by_index(index: usize) -> Option<Self> {
+                model::$specs.get(index).map(|spec| Self { spec })
+            }
+
+            #[doc = concat!("Returns the index of the spec named `name` in [`",
+                stringify!($counter), "::all`], or `None` if unknown.")]
+            #[inline]
+            pub fn index_of(name: &str) -> Option<usize> {
+                model::$specs
+                    .binary_search_by(|spec| spec.id.as_str().cmp(name))
+                    .ok()
+            }
+
+            #[doc = concat!("Every compiled-in ", $noun, " counter, sorted by spec name.")]
+            #[inline]
+            pub fn all() -> impl ExactSizeIterator<Item = Self> {
+                model::$specs.iter().map(|spec| Self { spec })
+            }
+
+            /// The spec ID.
+            #[inline]
+            pub fn id(self) -> $id<'static> {
+                self.spec.id
+            }
+
+            #[doc = concat!("The spec name, such as `", stringify!($spec_example), "`.")]
+            #[inline]
+            pub fn name(self) -> &'static str {
+                self.spec.id.as_str()
+            }
+
+            /// The analytical formula used by this counter.
+            #[inline]
+            pub fn formula(self) -> $formula {
+                self.spec.formula
+            }
+        }
+
+        impl fmt::Debug for $counter {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.debug_tuple(stringify!($counter)).field(&self.name()).finish()
+            }
+        }
+
+        impl fmt::Display for $counter {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str(self.name())
+            }
+        }
+
+        impl FromStr for $counter {
+            type Err = Error;
+
+            fn from_str(name: &str) -> Result<Self> {
+                Self::from_name(name)
+            }
+        }
+
+        impl ModelResolver<$kind> for BundledCatalog {
+            fn exact(&self, model: &str) -> Option<$id<'_>> {
+                model::$models
+                    .binary_search_by_key(&model, |&(name, _)| name)
+                    .ok()
+                    .and_then(|i| $id::new(model::$models[i].1))
+            }
+
+            fn prefixes(&self) -> impl Iterator<Item = (&str, $id<'_>)> {
+                model::$prefixes
+                    .iter()
+                    .map(|&(prefix, id)| (prefix, $id::new(id).unwrap()))
+            }
+        }
+    };
+}
+
+media_counter! {
+    ImageCounter, Image, ImageSpec, ImageSpecId, ImageFormula, UnknownImageSpec;
+    tables: IMAGE_SPECS, IMAGE_MODELS, IMAGE_PREFIXES;
+    docs: "an", "image", "openai-tile-85-170", "gpt-4o";
 }
 
 impl ImageCounter {
-    /// Looks up an image counter by its registry spec name, such as `"openai-tile-85-170"`.
-    #[inline]
-    pub fn from_name(name: &str) -> Result<Self> {
-        Self::index_of(name)
-            .map(|i| Self {
-                spec: &model::IMAGE_SPECS[i],
-            })
-            .ok_or_else(|| Error::UnknownImageSpec {
-                name: name.to_string(),
-            })
-    }
-
-    /// Looks up an image counter by its spec ID.
-    #[inline]
-    pub fn from_id(id: ImageSpecId<'_>) -> Result<Self> {
-        Self::from_name(id.as_str())
-    }
-
-    /// Looks up an image counter by provider or checkpoint model ID, such as `"gpt-4o"`.
-    #[inline]
-    pub fn from_model(model_id: &str) -> Result<Self> {
-        Self::from_model_with(model_id, &BundledCatalog)
-    }
-
-    /// Looks up an image counter by model ID using a caller-supplied [`ModelResolver<Image>`].
-    #[inline]
-    pub fn from_model_with(model_id: &str, resolver: &impl ModelResolver<Image>) -> Result<Self> {
-        let id = ModelId::new(model_id)
-            .and_then(|id| resolver.resolve(id))
-            .ok_or_else(|| Error::UnsupportedModality {
-                model: model_id.to_string(),
-                modality: Modality::Image,
-            })?;
-        Self::from_id(id)
-    }
-
-    /// Returns the image counter at `index` in [`ImageCounter::all`], or `None` if out of bounds.
-    #[inline]
-    pub fn by_index(index: usize) -> Option<Self> {
-        model::IMAGE_SPECS.get(index).map(|spec| Self { spec })
-    }
-
-    /// Returns the index of the spec named `name` in [`ImageCounter::all`], or `None` if unknown.
-    #[inline]
-    pub fn index_of(name: &str) -> Option<usize> {
-        model::IMAGE_SPECS
-            .binary_search_by(|spec| spec.id.as_str().cmp(name))
-            .ok()
-    }
-
-    /// Every compiled-in image counter, sorted by spec name.
-    #[inline]
-    pub fn all() -> impl ExactSizeIterator<Item = Self> {
-        model::IMAGE_SPECS.iter().map(|spec| Self { spec })
-    }
-
-    /// The spec ID.
-    #[inline]
-    pub fn id(self) -> ImageSpecId<'static> {
-        self.spec.id
-    }
-
-    /// The spec name, such as `"openai-tile-85-170"`.
-    #[inline]
-    pub fn name(self) -> &'static str {
-        self.spec.id.as_str()
-    }
-
-    /// The analytical formula used by this counter.
-    #[inline]
-    pub fn formula(self) -> ImageFormula {
-        self.spec.formula
-    }
-
     /// Counts tokens for an [`ImageInput`].
     #[inline]
     pub fn count(self, input: ImageInput) -> usize {
@@ -118,107 +177,13 @@ impl ImageCounter {
     }
 }
 
-impl fmt::Debug for ImageCounter {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("ImageCounter").field(&self.name()).finish()
-    }
-}
-
-impl fmt::Display for ImageCounter {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.name())
-    }
-}
-
-impl FromStr for ImageCounter {
-    type Err = Error;
-
-    fn from_str(name: &str) -> Result<Self> {
-        Self::from_name(name)
-    }
-}
-
-/// A supported audio token counter. Cheap to copy.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct AudioCounter {
-    spec: &'static AudioSpec<'static>,
+media_counter! {
+    AudioCounter, Audio, AudioSpec, AudioSpecId, AudioFormula, UnknownAudioSpec;
+    tables: AUDIO_SPECS, AUDIO_MODELS, AUDIO_PREFIXES;
+    docs: "an", "audio", "gemini-audio-32tps", "gemini-2.5-flash";
 }
 
 impl AudioCounter {
-    /// Looks up an audio counter by its registry spec name, such as `"gemini-audio-32tps"`.
-    #[inline]
-    pub fn from_name(name: &str) -> Result<Self> {
-        Self::index_of(name)
-            .map(|i| Self {
-                spec: &model::AUDIO_SPECS[i],
-            })
-            .ok_or_else(|| Error::UnknownAudioSpec {
-                name: name.to_string(),
-            })
-    }
-
-    /// Looks up an audio counter by its spec ID.
-    #[inline]
-    pub fn from_id(id: AudioSpecId<'_>) -> Result<Self> {
-        Self::from_name(id.as_str())
-    }
-
-    /// Looks up an audio counter by provider or checkpoint model ID, such as `"gemini-2.5-flash"`.
-    #[inline]
-    pub fn from_model(model_id: &str) -> Result<Self> {
-        Self::from_model_with(model_id, &BundledCatalog)
-    }
-
-    /// Looks up an audio counter by model ID using a caller-supplied [`ModelResolver<Audio>`].
-    #[inline]
-    pub fn from_model_with(model_id: &str, resolver: &impl ModelResolver<Audio>) -> Result<Self> {
-        let id = ModelId::new(model_id)
-            .and_then(|id| resolver.resolve(id))
-            .ok_or_else(|| Error::UnsupportedModality {
-                model: model_id.to_string(),
-                modality: Modality::Audio,
-            })?;
-        Self::from_id(id)
-    }
-
-    /// Returns the audio counter at `index` in [`AudioCounter::all`], or `None` if out of bounds.
-    #[inline]
-    pub fn by_index(index: usize) -> Option<Self> {
-        model::AUDIO_SPECS.get(index).map(|spec| Self { spec })
-    }
-
-    /// Returns the index of the spec named `name` in [`AudioCounter::all`], or `None` if unknown.
-    #[inline]
-    pub fn index_of(name: &str) -> Option<usize> {
-        model::AUDIO_SPECS
-            .binary_search_by(|spec| spec.id.as_str().cmp(name))
-            .ok()
-    }
-
-    /// Every compiled-in audio counter, sorted by spec name.
-    #[inline]
-    pub fn all() -> impl ExactSizeIterator<Item = Self> {
-        model::AUDIO_SPECS.iter().map(|spec| Self { spec })
-    }
-
-    /// The spec ID.
-    #[inline]
-    pub fn id(self) -> AudioSpecId<'static> {
-        self.spec.id
-    }
-
-    /// The spec name, such as `"gemini-audio-32tps"`.
-    #[inline]
-    pub fn name(self) -> &'static str {
-        self.spec.id.as_str()
-    }
-
-    /// The analytical formula used by this counter.
-    #[inline]
-    pub fn formula(self) -> AudioFormula {
-        self.spec.formula
-    }
-
     /// Counts tokens for an [`AudioInput`].
     #[inline]
     pub fn count(self, input: AudioInput) -> usize {
@@ -232,107 +197,13 @@ impl AudioCounter {
     }
 }
 
-impl fmt::Debug for AudioCounter {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("AudioCounter").field(&self.name()).finish()
-    }
-}
-
-impl fmt::Display for AudioCounter {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.name())
-    }
-}
-
-impl FromStr for AudioCounter {
-    type Err = Error;
-
-    fn from_str(name: &str) -> Result<Self> {
-        Self::from_name(name)
-    }
-}
-
-/// A supported video token counter. Cheap to copy.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct VideoCounter {
-    spec: &'static VideoSpec<'static>,
+media_counter! {
+    VideoCounter, Video, VideoSpec, VideoSpecId, VideoFormula, UnknownVideoSpec;
+    tables: VIDEO_SPECS, VIDEO_MODELS, VIDEO_PREFIXES;
+    docs: "a", "video", "gemini-video-2", "gemini-2.5-flash";
 }
 
 impl VideoCounter {
-    /// Looks up a video counter by its registry spec name, such as `"gemini-video-2"`.
-    #[inline]
-    pub fn from_name(name: &str) -> Result<Self> {
-        Self::index_of(name)
-            .map(|i| Self {
-                spec: &model::VIDEO_SPECS[i],
-            })
-            .ok_or_else(|| Error::UnknownVideoSpec {
-                name: name.to_string(),
-            })
-    }
-
-    /// Looks up a video counter by its spec ID.
-    #[inline]
-    pub fn from_id(id: VideoSpecId<'_>) -> Result<Self> {
-        Self::from_name(id.as_str())
-    }
-
-    /// Looks up a video counter by provider or checkpoint model ID, such as `"gemini-2.5-flash"`.
-    #[inline]
-    pub fn from_model(model_id: &str) -> Result<Self> {
-        Self::from_model_with(model_id, &BundledCatalog)
-    }
-
-    /// Looks up a video counter by model ID using a caller-supplied [`ModelResolver<Video>`].
-    #[inline]
-    pub fn from_model_with(model_id: &str, resolver: &impl ModelResolver<Video>) -> Result<Self> {
-        let id = ModelId::new(model_id)
-            .and_then(|id| resolver.resolve(id))
-            .ok_or_else(|| Error::UnsupportedModality {
-                model: model_id.to_string(),
-                modality: Modality::Video,
-            })?;
-        Self::from_id(id)
-    }
-
-    /// Returns the video counter at `index` in [`VideoCounter::all`], or `None` if out of bounds.
-    #[inline]
-    pub fn by_index(index: usize) -> Option<Self> {
-        model::VIDEO_SPECS.get(index).map(|spec| Self { spec })
-    }
-
-    /// Returns the index of the spec named `name` in [`VideoCounter::all`], or `None` if unknown.
-    #[inline]
-    pub fn index_of(name: &str) -> Option<usize> {
-        model::VIDEO_SPECS
-            .binary_search_by(|spec| spec.id.as_str().cmp(name))
-            .ok()
-    }
-
-    /// Every compiled-in video counter, sorted by spec name.
-    #[inline]
-    pub fn all() -> impl ExactSizeIterator<Item = Self> {
-        model::VIDEO_SPECS.iter().map(|spec| Self { spec })
-    }
-
-    /// The spec ID.
-    #[inline]
-    pub fn id(self) -> VideoSpecId<'static> {
-        self.spec.id
-    }
-
-    /// The spec name, such as `"gemini-video-2"`.
-    #[inline]
-    pub fn name(self) -> &'static str {
-        self.spec.id.as_str()
-    }
-
-    /// The analytical formula used by this counter.
-    #[inline]
-    pub fn formula(self) -> VideoFormula {
-        self.spec.formula
-    }
-
     /// Estimates one clip, tool read or sequence of selected frames.
     #[inline]
     pub fn count(self, input: VideoInput) -> Result<usize> {
@@ -343,25 +214,5 @@ impl VideoCounter {
     #[inline]
     pub fn count_ms(self, duration_ms: u64) -> Result<usize> {
         self.count(VideoInput::from_ms(duration_ms))
-    }
-}
-
-impl fmt::Debug for VideoCounter {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("VideoCounter").field(&self.name()).finish()
-    }
-}
-
-impl fmt::Display for VideoCounter {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.name())
-    }
-}
-
-impl FromStr for VideoCounter {
-    type Err = Error;
-
-    fn from_str(name: &str) -> Result<Self> {
-        Self::from_name(name)
     }
 }
