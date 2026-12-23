@@ -78,10 +78,25 @@ const pageTitle = `${title} | ${packageName}`;
     </Notebook.Body>
   </Notebook.Root>
   <script>
-    // Links to a heading on this page do not navigate away, so they must close the menu themselves.
     const menu = document.getElementById('docs-menu');
+    const trigger = document.querySelector('[popovertarget="docs-menu"]');
+    if (menu && trigger && !('popover' in HTMLElement.prototype)) {
+      // Older browsers render a popover inline. Reuse the trigger and links in a native disclosure.
+      const disclosure = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.className = trigger.className;
+      while (trigger.firstChild) summary.appendChild(trigger.firstChild);
+      trigger.replaceWith(disclosure);
+      disclosure.appendChild(summary);
+      disclosure.appendChild(menu);
+    }
+
+    // Links to a heading on this page do not navigate away, so they must close the menu themselves.
     menu?.addEventListener('click', (event) => {
-      if ((event.target as Element).closest('a')) menu.hidePopover();
+      if (!(event.target as Element).closest('a')) return;
+      const disclosure = menu.closest('details');
+      if (disclosure) disclosure.open = false;
+      else menu.hidePopover();
     });
   </script>
 </body>
