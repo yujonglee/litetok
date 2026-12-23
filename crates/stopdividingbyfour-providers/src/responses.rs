@@ -20,6 +20,12 @@ impl RequestBody for Responses {
     }
 
     fn into_request(self, frame: RequestFrame) -> Result<ProviderRequest> {
+        self.request(Some(frame))
+    }
+}
+
+impl Responses {
+    fn request(self, frame: Option<RequestFrame>) -> Result<ProviderRequest> {
         let Self(Object(body)) = self;
         for (path, present) in [
             ("previous_response_id", body.previous_response_id.is_some()),
@@ -148,8 +154,7 @@ impl TryFrom<Responses> for ProviderRequest {
     type Error = Error;
 
     fn try_from(body: Responses) -> Result<Self> {
-        let frame = RequestFrame::for_model(body.model());
-        body.into_request(frame)
+        body.request(None)
     }
 }
 

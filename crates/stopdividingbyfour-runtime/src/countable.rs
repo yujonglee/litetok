@@ -439,6 +439,16 @@ pub trait Request {
     fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
         self.visit(each);
     }
+
+    /// Visit items after model resolution. Providers can render tool schemas for
+    /// the selected frame, keeping the same turn grouping as `visit_joint`.
+    fn visit_framed(&self, _frame: RequestFrame, joint: bool, each: &mut dyn FnMut(Item<'_>)) {
+        if joint {
+            self.visit_joint(each);
+        } else {
+            self.visit(each);
+        }
+    }
 }
 
 impl<T: Request + ?Sized> Request for &T {
@@ -454,6 +464,10 @@ impl<T: Request + ?Sized> Request for &T {
 
     fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
         (**self).visit_joint(each)
+    }
+
+    fn visit_framed(&self, frame: RequestFrame, joint: bool, each: &mut dyn FnMut(Item<'_>)) {
+        (**self).visit_framed(frame, joint, each)
     }
 }
 
@@ -530,6 +544,21 @@ fn visit_texts(request: &impl Request, roles: bool, each: &mut dyn FnMut(&str)) 
     });
 }
 
+struct Rendered<R> {
+    request: R,
+    frame: RequestFrame,
+}
+
+impl<R: Request> Request for Rendered<R> {
+    fn framing(&self) -> Framing {
+        self.request.framing()
+    }
+
+    fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
+        self.request.visit_framed(self.frame, false, each);
+    }
+}
+
 /// Model-specific request rendering for a raw-text counter. The default uses
 /// the request format's framing and counts role labels as text.
 #[derive(Clone, Copy, Debug, Default)]
@@ -570,7 +599,10 @@ impl RequestFrame {
     /// Present the same text and overhead to both estimators and exact tokenizers.
     pub fn flatten<R: Request>(self, request: R) -> impl Countable {
         FramedRequest {
-            request,
+            request: Rendered {
+                request,
+                frame: self,
+            },
             frame: self,
         }
     }

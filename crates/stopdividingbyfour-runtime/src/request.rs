@@ -1,9 +1,7 @@
 use stopdividingbyfour_core::{EstimateError, SingleUserEstimator};
 use stopdividingbyfour_registry::{Framing, ModelId};
 
-use crate::{
-    model, ContentPart, Flattened, FramedItems, Item, Model, Request, Result, TokenBreakdown,
-};
+use crate::{model, ContentPart, FramedItems, Item, Model, Request, Result, TokenBreakdown};
 
 /// Measured text framing for a Gemini model in the bundled catalog.
 pub fn gemini_framing(model: &str) -> Option<crate::GeminiFraming> {
@@ -138,7 +136,7 @@ impl Model {
         frame: crate::RequestFrame,
     ) -> Result<RequestEstimate> {
         match self.request_model() {
-            Some(model) => self.estimate_joint(&model, request),
+            Some(model) => self.estimate_joint(&model, request, frame),
             None => Ok(RequestEstimate {
                 tokens: self.count_estimate(frame.flatten(request))?,
                 calibrated: false,
@@ -150,10 +148,11 @@ impl Model {
         &self,
         model: &RequestModel,
         request: impl Request,
+        frame: crate::RequestFrame,
     ) -> Result<RequestEstimate> {
         let mut joint = model.estimator.joint();
         let mut shape = Shape::default();
-        request.visit_joint(&mut |item| {
+        request.visit_framed(frame, true, &mut |item| {
             shape.see(item);
             let text = match item {
                 Item::Part(ContentPart::Text(text)) | Item::Tool(text) => text,
@@ -177,7 +176,7 @@ impl Model {
                 .saturating_sub(text),
             ..TokenBreakdown::default()
         };
-        self.add_media(&Flattened(request), &mut tokens)?;
+        self.add_media(&frame.flatten(request), &mut tokens)?;
         Ok(RequestEstimate {
             tokens,
             calibrated: self.custom_framing().is_none()
