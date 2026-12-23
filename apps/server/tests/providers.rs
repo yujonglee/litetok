@@ -94,7 +94,7 @@ async fn local_gemini_messages_use_the_same_frame_as_count_tokens(
         assert_eq!(status, StatusCode::OK, "{reply}");
         assert_eq!(headers["x-token-count-engine"], "estimate");
         assert_eq!(reply, json!({"totalTokens": total}));
-        let (status, _, _) = post_json(
+        let (status, _, reply) = post_json(
             &app,
             &path,
             body.clone(),
@@ -102,6 +102,26 @@ async fn local_gemini_messages_use_the_same_frame_as_count_tokens(
         )
         .await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(reply["error"]["status"], "INVALID_ARGUMENT");
+        assert_eq!(reply["error"]["code"], 422);
+    }
+}
+
+#[rstest]
+#[case::control(json!({"contents":[{"parts":[{"text":"Hello"}]}]}))]
+#[case::direct(json!({"generateContentRequest":null,"contents":[{"parts":[{"text":"Hello"}]}]}))]
+#[case::wrapped(json!({"contents":null,"generateContentRequest":{"contents":[{"parts":[{"text":"Hello"}]}]}}))]
+#[case::tools(json!({"generateContentRequest":{"tools":null,"contents":[{"parts":[{"text":"Hello"}]}]}}))]
+#[case::inline(json!({"contents":[{"parts":[{"text":"Hello","inlineData":null}]}]}))]
+#[case::aliases(json!({"generate_content_request":null,"contents":[{"role":null,"parts":[{"text":"Hello","inline_data":null}]}]}))]
+#[tokio::test]
+async fn gemini_null_fields_count_like_omissions(server: (Router, TempDir), #[case] body: Value) {
+    let (app, _dir) = server;
+    for version in ["v1", "v1beta"] {
+        let path = format!("/{version}/models/gemini-4-carbon:countTokens");
+        let (status, _, reply) = post_json(&app, &path, body.clone(), &[]).await;
+        assert_eq!(status, StatusCode::OK, "{reply}");
+        assert_eq!(reply, json!({"totalTokens":35}));
     }
 }
 
@@ -125,6 +145,7 @@ async fn structured_output_requires_gemini_passthrough(
         let path = format!("/{version}/models/gemini-4-carbon:countTokens");
         let (status, _, reply) = post_json(&app, &path, body.clone(), &[]).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{reply}");
+        assert_eq!(reply["error"]["status"], "INVALID_ARGUMENT");
         assert!(reply["error"]["message"]
             .as_str()
             .unwrap()

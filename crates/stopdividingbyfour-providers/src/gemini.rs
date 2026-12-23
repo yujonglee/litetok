@@ -13,12 +13,16 @@ use crate::{json::Object, ChatMessage, Error, Result};
 #[serde(transparent)]
 pub struct GenerateContent(Payload);
 
+// ProtoJSON treats null as unset. Unit fields accept only null or omission,
+// so populated alternatives and unknown fields still fail deserialization.
 #[derive(Debug, Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 enum Payload {
     Wrapped {
         #[serde(rename = "generateContentRequest", alias = "generate_content_request")]
         request: Object<Body>,
+        #[serde(default, rename = "contents")]
+        _contents: (),
     },
     Direct(Object<Body>),
 }
@@ -26,6 +30,14 @@ enum Payload {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Body {
+    #[serde(
+        default,
+        rename = "generateContentRequest",
+        alias = "generate_content_request"
+    )]
+    _request: (),
+    #[serde(default, rename = "tools")]
+    _tools: (),
     model: Option<String>,
     #[serde(alias = "generation_config")]
     generation_config: Option<BTreeMap<String, Option<IgnoredAny>>>,
@@ -45,6 +57,8 @@ struct Content {
 #[serde(deny_unknown_fields)]
 struct TextPart {
     text: String,
+    #[serde(default, rename = "inlineData", alias = "inline_data")]
+    _inline_data: (),
 }
 
 impl GenerateContent {
@@ -61,6 +75,7 @@ impl GenerateContent {
             }
             let part = Object(TextPart {
                 text: message.content,
+                _inline_data: (),
             });
             let role =
                 match message.role.as_str() {
@@ -82,6 +97,8 @@ impl GenerateContent {
             }));
         }
         Ok(Self(Payload::Direct(Object(Body {
+            _request: (),
+            _tools: (),
             model: None,
             generation_config: None,
             system_instruction: (!system.is_empty()).then_some(Object(Content {
@@ -110,7 +127,7 @@ impl GenerateContent {
         tokenizer: TextTokenizer,
     ) -> Result<RequestEstimate> {
         let Object(body) = match &self.0 {
-            Payload::Wrapped { request } | Payload::Direct(request) => request,
+            Payload::Wrapped { request, .. } | Payload::Direct(request) => request,
         };
         if let Some(name) = &body.model {
             if name.strip_prefix("models/").unwrap_or(name) != model {

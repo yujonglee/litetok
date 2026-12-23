@@ -4,7 +4,7 @@ use axum::{extract::State, response::Response};
 use serde::{Deserialize, Serialize};
 use stopdividingbyfour::{
     fallback_text_estimator,
-    providers::{ChatMessage, CountInput as Input, GenerateContent},
+    providers::{ChatMessage, CountInput as Input, GenerateContent, JsonObject},
     Message, ModelId,
 };
 use tokio::sync::OwnedSemaphorePermit;
@@ -153,7 +153,7 @@ async fn count_with_api(
 pub async fn handler(
     State(app): State<Arc<App>>,
     RequestPermit(permit, _): RequestPermit<NativeFormat>,
-    TimedJson(body, _): TimedJson<CountRequest, NativeFormat>,
+    TimedJson(JsonObject(body), _): TimedJson<JsonObject<CountRequest>, NativeFormat>,
 ) -> Result<Response, FormattedError> {
     let selector = match (body.model.as_deref(), body.tokenizer.as_deref()) {
         (Some(model), None) => Selector::Model(model),
