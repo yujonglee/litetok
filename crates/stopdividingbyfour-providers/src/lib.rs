@@ -18,6 +18,8 @@ mod messages;
 mod registry;
 mod request;
 mod responses;
+#[cfg(feature = "specta")]
+mod types;
 
 pub use chat_completions::ChatCompletions;
 pub use count::{count_messages_body, count_text_body, media_tokens, ChatMessage, CountInput};

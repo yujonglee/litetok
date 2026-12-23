@@ -60,6 +60,58 @@ export const _registryVersion: Promise<number | null> = _fetched.then((estimator
 // @ts-expect-error A custom model needs an ID.
 new EstimatorClass({ models: [{ base: 'claude-sonnet-5-5' }] })
 
+declare const requests: typeof import('stopdividingbyfour')
+declare const estimator: Estimator
+const messages = [{ role: 'user', content: 'Hi' }] as const
+requests.estimateMessages({ model: 'claude-sonnet-5-5', messages, system: 'Be brief' })
+estimator.estimateMessages({ model: 'claude-next', messages, system: [{ type: 'text', text: 'Be brief' }] })
+requests.estimateChatCompletions({
+  model: 'gpt-4o',
+  messages,
+  tools: [{ type: 'function', function: { name: 'look' } }],
+})
+estimator.estimateChatCompletions({ model: 'gpt-4o', messages, functions: [{ name: 'look' }] })
+requests.estimateResponses({ model: 'gpt-4o', input: 'Hi', instructions: 'Be brief' })
+estimator.estimateResponses({ model: 'gpt-4o', input: messages, instructions: 'Be brief' })
+estimator.estimateResponses({ model: 'gpt-4o', input: [{ type: null, role: 'user' }], parallel_tool_calls: false })
+requests.estimateResponses({
+  model: 'gpt-4o',
+  input: [{ type: 'function_call', id: 'fc_1', call_id: 'call_1', status: 'completed', name: 'look', arguments: '{}' }],
+})
+estimator.estimateResponses({
+  model: 'gpt-4o',
+  input: [{ type: 'function_call_output', id: 'out_1', call_id: 'call_1', status: 'completed', output: 'ok' }],
+})
+// @ts-expect-error An Anthropic message requires content.
+requests.estimateMessages({ model: 'claude-next', messages: [{ role: 'user' }] })
+// @ts-expect-error Chat messages require a role even when they have content.
+estimator.estimateChatCompletions({ model: 'gpt-4o', messages: [{ content: 'Hi' }] })
+// @ts-expect-error A Responses function call requires arguments.
+requests.estimateResponses({ model: 'gpt-4o', input: [{ type: 'function_call', name: 'look' }] })
+// @ts-expect-error Responses accepts input items in an array.
+estimator.estimateResponses({ model: 'gpt-4o', input: { role: 'user', content: 'Hi' } })
+requests.estimateChatCompletions({
+  model: 'gpt-4o',
+  // @ts-expect-error A call needs a function or custom tool payload.
+  messages: [{ role: 'assistant', tool_calls: [{ type: 'function' }] }],
+})
+// @ts-expect-error Parallel tool calls is a boolean option.
+requests.estimateChatCompletions({ model: 'gpt-4o', messages, parallel_tool_calls: 'false' })
+// @ts-expect-error Stored prompts cannot be counted.
+estimator.estimateResponses({ model: 'gpt-4o', prompt: { id: 'stored' } })
+// @ts-expect-error Responses requires a model even for plain text.
+requests.estimateResponses({ input: 'Hi' })
+// @ts-expect-error An Estimator also needs a model in the request.
+estimator.estimateResponses({ input: 'Hi' })
+// @ts-expect-error Instructions must be text when provided.
+requests.estimateResponses({ model: 'gpt-4o', instructions: messages })
+// @ts-expect-error Chat Completions requires messages.
+requests.estimateChatCompletions({ model: 'gpt-4o' })
+// @ts-expect-error Chat Completions takes system prompts in messages.
+estimator.estimateChatCompletions({ model: 'gpt-4o', messages, system: 'Be brief' })
+// @ts-expect-error A system prompt does not replace messages.
+estimator.estimateMessages({ model: 'claude-next', system: 'Be brief' })
+
 declare const RegistryClass: typeof Registry
 export const _registry: Promise<Registry> = RegistryClass.fetch({ url: 'https://models.internal/v1', fetch })
 export const _fromRegistry: Estimator = new EstimatorClass({ registry: RegistryClass.fromJson('') })

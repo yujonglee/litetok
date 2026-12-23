@@ -22,6 +22,7 @@ const BASE64: GeneralPurpose = GeneralPurpose::new(
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(untagged)]
+#[cfg_attr(feature = "specta", derive(specta::Type), specta(inline))]
 pub(crate) enum Content<P> {
     Text(String),
     Parts(Vec<P>),

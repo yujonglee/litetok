@@ -30,6 +30,8 @@ exact = ["stopdividingbyfour-runtime/exact", "stopdividingbyfour-pyo3?/exact", "
 sniff = ["stopdividingbyfour-runtime/sniff", "stopdividingbyfour-pyo3?/sniff", "stopdividingbyfour-napi?/sniff"]
 # `stopdividingbyfour::providers`: estimates for OpenAI and Anthropic request bodies.
 providers = ["std", "estimate", "sniff", "dep:stopdividingbyfour-providers", "stopdividingbyfour-napi?/providers", "stopdividingbyfour-pyo3?/providers"]
+# Specta metadata for generating the Node request declarations.
+provider-types = ["providers", "stopdividingbyfour-providers/specta"]
 # `stopdividingbyfour::providers::Registry::fetch`: downloads current model data, with `ureq`.
 fetch = ["providers", "stopdividingbyfour-providers/fetch"]
 # `stopdividingbyfour::pyo3`: Python classes and functions to register in a PyO3 extension module.

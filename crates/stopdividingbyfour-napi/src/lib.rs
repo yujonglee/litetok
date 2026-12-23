@@ -7,6 +7,10 @@
 //! so the JavaScript surface always matches the runtime the host compiled,
 //! whatever features the host crate has itself.
 
+// The #[napi] macros write declarations while compiling this crate. Track the CLI's
+// output folder here too, so a new declaration cache rebuilds the bridge with the addon.
+const _: Option<&str> = option_env!("NAPI_TYPE_DEF_TMP_FOLDER");
+
 mod error;
 mod functions;
 mod media;
