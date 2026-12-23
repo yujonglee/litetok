@@ -16,7 +16,7 @@ pub enum Error {
         reason: &'static str,
     },
     /// The texts are longer than `i32::MAX` bytes in total.
-    #[error("text is longer than the estimator accepts")]
+    #[error("{}", stopdividingbyfour_runtime::binding::messages::TEXT_TOO_LONG)]
     TextTooLong,
     /// A definition of custom models has the wrong shape.
     #[error("invalid custom models: {0}")]

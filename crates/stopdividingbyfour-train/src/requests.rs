@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use ndarray::{Array1, Array2};
 use serde::Serialize;
-use stopdividingbyfour_core::{features, SingleUserEstimator, FEATURE_COUNT};
+use stopdividingbyfour_core::{features, LinearV1Weights, SingleUserEstimator, FEATURE_COUNT};
 use stopdividingbyfour_registry::{Entry, Source, TokenizerFamily};
 
 use crate::{
@@ -78,6 +78,18 @@ fn score(spec: &SingleUserEstimator<'_>, rows: &[(&Row, usize)]) -> Metrics {
     )
 }
 
+fn estimator(entry: &Entry, weights: [f32; FEATURE_COUNT]) -> SingleUserEstimator<'_> {
+    SingleUserEstimator {
+        id: entry
+            .request_model()
+            .expect("SingleUserCounts entry has a request model"),
+        family: entry.family,
+        source_sha256: entry.source.sha256(),
+        trained: entry.trained_frame().unwrap(),
+        weights: LinearV1Weights::new(weights).expect("finite coefficients"),
+    }
+}
+
 /// Scores installed weights on the labeled test rows.
 pub fn evaluate(
     entry: &Entry,
@@ -85,16 +97,7 @@ pub fn evaluate(
     corpus: &Corpus,
     weights: [f32; FEATURE_COUNT],
 ) -> Result<Metrics> {
-    let spec = SingleUserEstimator {
-        id: entry
-            .request_model()
-            .expect("SingleUserCounts entry has a request model"),
-        family: entry.family,
-        source_sha256: entry.source.sha256(),
-        trained: entry.trained_frame().unwrap(),
-        weights: stopdividingbyfour_core::LinearV1Weights::new(weights)
-            .expect("finite coefficients"),
-    };
+    let spec = estimator(entry, weights);
     Ok(score(&spec, &label(entry, pin, corpus)?["test"]))
 }
 
@@ -110,19 +113,7 @@ pub fn train<'a>(entry: &'a Entry, pin: &str, corpus: &'a Corpus) -> Result<Targ
     }
     let ys = Array1::from_iter(train.iter().map(|(_, n)| *n as f64));
     let coeffs = fit::fit(&xs, &ys);
-    let model = entry
-        .request_model()
-        .expect("SingleUserCounts entry has a request model");
-    let spec = SingleUserEstimator {
-        id: model,
-        family: entry.family,
-        source_sha256: entry.source.sha256(),
-        trained: entry.trained_frame().unwrap(),
-        weights: stopdividingbyfour_core::LinearV1Weights::new(std::array::from_fn(|i| {
-            coeffs[i] as f32
-        }))
-        .expect("finite coefficients"),
-    };
+    let spec = estimator(entry, std::array::from_fn(|i| coeffs[i] as f32));
     let evaluate = |split: &str| score(&spec, &splits[split]);
     let test = evaluate("test");
     let passed = passes_mape_gate(test.mape());
@@ -136,7 +127,7 @@ pub fn train<'a>(entry: &'a Entry, pin: &str, corpus: &'a Corpus) -> Result<Targ
         return Ok(TargetOutcome::FailedGate);
     }
     let report = Box::new(RequestReport {
-        model: model.as_str(),
+        model: spec.id.as_str(),
         family: entry.family,
         count: "one nonempty user text message, default settings",
         source: &entry.source,
