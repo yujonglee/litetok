@@ -428,11 +428,6 @@ impl FramedItems {
 /// Unlike [`Countable`], a counter can tell framing from content, so a model whose estimate
 /// already includes framing does not charge it again for every text.
 pub trait Request {
-    /// Independent, unframed texts to estimate separately instead of scoring a conversation.
-    fn raw_texts(&self) -> Option<&[String]> {
-        None
-    }
-
     /// Whether the request uses settings covered by the single-user training data.
     fn calibration_eligible(&self) -> bool {
         true
@@ -440,6 +435,11 @@ pub trait Request {
 
     /// The fixed tokens this request format adds, for models without a framing of their own.
     fn framing(&self) -> Framing;
+
+    /// Independent, unframed texts to estimate separately instead of scoring a conversation.
+    fn raw_texts(&self) -> Option<&[String]> {
+        None
+    }
 
     /// Calls `each` with every item, in order.
     fn visit(&self, each: &mut dyn FnMut(Item<'_>));
@@ -452,10 +452,6 @@ pub trait Request {
 }
 
 impl<T: Request + ?Sized> Request for &T {
-    fn raw_texts(&self) -> Option<&[String]> {
-        (**self).raw_texts()
-    }
-
     fn calibration_eligible(&self) -> bool {
         (**self).calibration_eligible()
     }
@@ -463,6 +459,10 @@ impl<T: Request + ?Sized> Request for &T {
     #[inline]
     fn framing(&self) -> Framing {
         (**self).framing()
+    }
+
+    fn raw_texts(&self) -> Option<&[String]> {
+        (**self).raw_texts()
     }
 
     #[inline]
