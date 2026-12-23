@@ -14,8 +14,9 @@ const guides = path('../src/snippets/guides/');
 const snapshot = await readFile(path('../../registry/public/v1/latest.json'));
 const { version } = JSON.parse(snapshot.toString()) as { version: number };
 
-/** What each snippet on `/docs` and `/docs/registry` prints, in both languages. Training can change a count. */
+/** What each guide snippet prints in both languages. Training can change a text count. */
 const output: Record<string, { online: RegExp; offline: RegExp }> = {
+  'count-media': { online: /^910\n1500\n6000\n9000\n$/, offline: /^910\n1500\n6000\n9000\n$/ },
   'estimate-text': { online: /^\d+ o200k_base null\n$/, offline: /^\d+ o200k_base null\n$/ },
   'fetch-registry': {
     online: new RegExp(`^${version}\\n\\d+\\n$`),

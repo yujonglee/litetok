@@ -6,6 +6,11 @@
 @source "../pages/docs";
 @source "../components/*.astro";
 @source "../components/reference";
+@source "../components/notebook/ImageTokens.tsx";
+@source "../components/notebook/MediaTokens.tsx";
+@source "../components/notebook/TokenBar.tsx";
+@source "../../../../packages/notebook-react/src/components/cell.tsx";
+@source "../../../../packages/ui/src/generated/input.tsx";
 @source "../../../../packages/ui/src/components/diagram.tsx";
 
 @layer components {

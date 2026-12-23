@@ -1,0 +1,127 @@
+---
+import { ImageTokens } from '../../components/notebook/ImageTokens';
+import { AudioTokens, VideoTokens } from '../../components/notebook/MediaTokens';
+import Snippet from '../../components/reference/Snippet.astro';
+import Docs from '../../layouts/Docs.astro';
+
+export const prerender = true;
+
+const title = 'Modality';
+const description = 'Compare token estimates for text, images, audio and video. Try different image sizes, durations and frame rates across models.';
+const nav = [{
+  title: 'On this page',
+  links: [
+    { label: 'Text', href: '#text' },
+    { label: 'Images', href: '#images' },
+    { label: 'Audio', href: '#audio' },
+    { label: 'Video', href: '#video' },
+    { label: 'Count media in the SDK', href: '#sdk' },
+    { label: 'Mixed requests', href: '#requests' },
+  ],
+}];
+---
+<Docs title={title} description={description} nav={nav}>
+  <h1>{title}</h1>
+  <p class="mt-3">
+    A minute of speech and its transcript can use very different numbers of tokens.
+    For a transcript, the SDK scans the words and punctuation. For a recording, it applies
+    the model’s audio rule to the duration. Both estimates run locally and can differ from billed usage.
+  </p>
+
+  <h2 id="text">Text</h2>
+  <p>
+    The SDK measures 23 features of the UTF-8 text, including digit runs and changes in letter case.
+    It combines them with weights learned for a particular tokenizer. Two strings of the same
+    length can therefore have different counts. Follow a <a href="/docs/inference">worked example</a>
+    to see how each feature contributes.
+  </p>
+  <p class="mt-3">
+    If a model lacks text weights, <a href="/docs#text">the text estimator</a> reports which
+    substitute it used. For images, audio and video, each modality needs its own rule in the
+    <a href="/docs/registry#versions">model registry</a>. Calling a missing counter raises an error.
+  </p>
+
+  <h2 id="images">Images</h2>
+  <p>
+    Start with the same 1,920 × 1,080 image at high detail. Select a model below to see
+    how it divides the image, then change the width or detail level.
+  </p>
+  <div class="my-4 rounded-lg border border-border bg-card">
+    <ImageTokens client:visible />
+  </div>
+  <ul class="list-disc space-y-3 pl-5">
+    <li>
+      <a href="https://developers.openai.com/api/docs/guides/images-vision#calculating-costs">GPT-5.1</a>
+      resizes the image to 1,365 × 768 and covers it with six 512 × 512 tiles.
+      The estimate is 70 + 6 × 140 = <strong>910 tokens</strong>. Low detail costs just the 70 base tokens.
+    </li>
+    <li>
+      <a href="https://platform.claude.com/docs/en/build-with-claude/vision#evaluate-image-size">Claude Haiku 4.5</a>
+      fits the image within its size and patch limits. At 1,456 × 819, it takes 52 columns
+      and 30 rows of 28 × 28 patches, or <strong>1,560 tokens</strong>. A partial row counts as a full row.
+    </li>
+    <li>
+      <a href="https://ai.google.dev/gemini-api/docs/media-resolution#token-counts">Gemini 3.8 Flash</a>
+      uses a fixed budget per image at each detail level. Changing the width leaves the estimate
+      at <strong>1,120 tokens</strong>. Switching to low detail reduces it to 280.
+    </li>
+  </ul>
+  <p class="mt-4">
+    When you choose a file, the preview uses the dimensions after the browser applies EXIF
+    orientation. The SDK reads the dimensions stored in the image header.
+  </p>
+
+  <h2 id="audio">Audio</h2>
+  <p>
+    Pass the clip duration in milliseconds. For 60,000 ms of user audio,
+    <a href="https://ai.google.dev/gemini-api/docs/audio#technical-details">Gemini 2.5 Flash</a>
+    uses 32 tokens per second, Gemini 3.8 Flash uses 25 and
+    <a href="https://developers.openai.com/api/docs/guides/realtime-costs">OpenAI Realtime</a>
+    uses 10. Moving the slider changes the duration for all three models.
+  </p>
+  <div class="my-4 rounded-lg border border-border bg-card">
+    <AudioTokens client:visible />
+  </div>
+
+  <h2 id="video">Video</h2>
+  <p>
+    <a href="https://ai.google.dev/gemini-api/docs/video-understanding">Gemini</a> samples one frame
+    per second by default. Resolution sets the budget for each frame. At default resolution,
+    Gemini 3.8 Flash uses about 70 tokens per frame and 5 per timestamp. For one minute,
+    that’s 60 × (70 + 5) = 4,500 tokens, plus 1,500 for the soundtrack.
+  </p>
+  <div class="my-4 rounded-lg border border-border bg-card">
+    <VideoTokens client:visible />
+  </div>
+  <p>
+    Switch to 2 fps. The visual count doubles to 9,000 while the audio stays at 1,500
+    because the clip still lasts one minute. Clear <strong>Include audio</strong> for a silent
+    clip or if you count the soundtrack separately.
+  </p>
+  <p class="mt-3">
+    Use the duration after clipping. Some models need more information. For example,
+    <code>qwen3-vl-plus</code> needs the width, height and original frame count to estimate
+    how many frames it samples from a video file.
+  </p>
+
+  <h2 id="sdk">Count media in the SDK</h2>
+  <p>
+    These calls reproduce the GPT-5.1 image and Gemini 3.8 Flash examples above.
+    Each returns the token count for one input. The video count includes audio by default.
+  </p>
+  <Snippet name="guides/count-media" />
+
+  <h2 id="requests">Mixed requests</h2>
+  <p>
+    For a caption and an image in one prompt, pass the <a href="/docs#requests">full request body</a>.
+    The SDK reads the dimensions from the inline base64 image and counts the caption as text.
+    Read <code>total</code> for the whole prompt, including message framing. The
+    <code>text</code>, <code>image</code>, <code>audio</code> and <code>overhead</code> fields
+    show the breakdown.
+  </p>
+  <p class="mt-3">
+    A remote image URL or file ID leaves the dimensions unknown, so the SDK reports an error
+    at that content part. For Chat Completions, you can also include base64 WAV or MP3
+    data in <code>input_audio</code>. The SDK reads each clip’s duration and applies the model’s audio rule.
+  </p>
+</Docs>
