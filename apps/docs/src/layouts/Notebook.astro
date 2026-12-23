@@ -1,7 +1,5 @@
 ---
 import '../styles/notebook.css';
-import { Font } from 'astro:assets';
-import { SEO, type SEOProps } from 'astro-seo';
 import { NotebookHotkeys } from '@stopdividingbyfour/notebook-react/hotkeys';
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
 import type { NotebookSection } from '@stopdividingbyfour/notebook-react/notebook';
@@ -9,17 +7,15 @@ import { SectionMenu } from '@stopdividingbyfour/notebook-react/section-menu';
 import { Share } from '../components/notebook/Share';
 import { Share2 } from 'lucide-react';
 import OpenNotebook from '../components/OpenNotebook.astro';
-import Plausible from '../components/Plausible.astro';
+import PageHead from '../components/PageHead.astro';
 import SectionMenuPreload from '../components/SectionMenuPreload.astro';
 import SiteHeader from '../components/SiteHeader.astro';
-import ThemeManager from '../components/ThemeManager.astro';
 
 interface Props {
   frontmatter: {
     title: string;
     description: string;
     sections?: NotebookSection[];
-    seo?: SEOProps;
   };
   shareMode?: boolean;
   pageTitle?: string;
@@ -27,13 +23,10 @@ interface Props {
   ogImage?: string;
 }
 
-const { sections = [], seo } = Astro.props.frontmatter;
+const { sections = [], title: notebookTitle, description } = Astro.props.frontmatter;
 const shareMode = Astro.props.shareMode ?? false;
-const notebookTitle = Astro.props.frontmatter.title;
 const pageTitle = Astro.props.pageTitle ?? notebookTitle;
-const description = Astro.props.frontmatter.description;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const faviconSvg = `${base}favicon.svg`;
 const canonical = Astro.props.canonical ?? new URL(base, Astro.site ?? Astro.url).href;
 const ogImageUrl = Astro.props.ogImage ?? new URL('og.png', canonical).href;
 const worker = base;
@@ -41,50 +34,7 @@ const worker = base;
 <!doctype html>
 <html lang="en">
 <head>
-  <SEO
-    charset="utf-8"
-    canonical={canonical}
-    title={pageTitle}
-    description={description}
-    {...seo}
-    noindex={true}
-    openGraph={{
-      ...seo?.openGraph,
-      basic: {
-        title: pageTitle,
-        type: 'article',
-        url: canonical,
-        image: ogImageUrl,
-        ...seo?.openGraph?.basic,
-      },
-      optional: {
-        description,
-        ...seo?.openGraph?.optional,
-      },
-      image: {
-        width: 1200,
-        height: 630,
-        alt: description,
-        ...seo?.openGraph?.image,
-      },
-    }}
-    twitter={{
-      card: 'summary_large_image',
-      title: pageTitle,
-      description,
-      image: ogImageUrl,
-      imageAlt: description,
-      ...seo?.twitter,
-    }}
-  />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" type="image/png" sizes="256x256" href={`${base}favicon-256.png`} />
-  <link rel="icon" type="image/svg+xml" href={faviconSvg} />
-  <ThemeManager />
-  <Plausible />
-  <Font cssVariable="--font-geist" preload />
-  <Font cssVariable="--font-bricolage-grotesque" preload />
-  <Font cssVariable="--font-geist-mono" />
+  <PageHead title={pageTitle} description={description} canonical={canonical} image={ogImageUrl} noindex />
 </head>
 <body>
   <Notebook.Root>

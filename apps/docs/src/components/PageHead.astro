@@ -1,0 +1,45 @@
+---
+import { Font } from 'astro:assets';
+import { SEO } from 'astro-seo';
+import Plausible from './Plausible.astro';
+import ThemeManager from './ThemeManager.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  canonical: string;
+  image: string;
+  noindex?: boolean;
+  preloadMono?: boolean;
+}
+
+const { title, description, canonical, image, noindex = false, preloadMono = false } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<SEO
+  charset="utf-8"
+  canonical={canonical}
+  title={title}
+  description={description}
+  noindex={noindex}
+  openGraph={{
+    basic: { title, type: 'article', url: canonical, image },
+    optional: { description },
+    image: { width: 1200, height: 630, alt: description },
+  }}
+  twitter={{
+    card: 'summary_large_image',
+    title,
+    description,
+    image,
+    imageAlt: description,
+  }}
+/>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/png" sizes="256x256" href={`${base}favicon-256.png`} />
+<link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+<ThemeManager />
+<Plausible />
+<Font cssVariable="--font-geist" preload />
+<Font cssVariable="--font-bricolage-grotesque" preload />
+<Font cssVariable="--font-geist-mono" preload={preloadMono} />

@@ -12,23 +12,12 @@ import {
   SelectValue,
   useFilter,
 } from '@stopdividingbyfour/ui/components/select';
-import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { useState } from 'react';
 import { MODEL_GROUPS, tokenizerForModel } from '../../lib/model-estimates';
 
 const LISTED_MODELS = new Set(MODEL_GROUPS.flatMap((group) => group.models));
 
-export function ModelSelect({
-  value,
-  onChange,
-  onBlur,
-  className,
-}: {
-  value: string;
-  onChange: (model: string) => void;
-  onBlur?: () => void;
-  className?: string;
-}) {
+export function ModelSelect({ value, onChange }: { value: string; onChange: (model: string) => void }) {
   const { contains } = useFilter({ sensitivity: 'base' });
   const [query, setQuery] = useState('');
   const typed = query.trim();
@@ -47,8 +36,7 @@ export function ModelSelect({
       onOpenChange={(open) => {
         if (!open) setQuery('');
       }}
-      onBlur={onBlur}
-      className={cn('w-56 max-w-full min-w-0', className)}
+      className="w-56 max-w-full min-w-0"
     >
       <SelectTrigger size="sm" className="bg-card px-3 font-mono text-xs">
         <SelectValue className="min-w-0">{() => <span className="truncate">{value}</span>}</SelectValue>

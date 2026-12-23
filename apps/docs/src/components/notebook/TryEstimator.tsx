@@ -6,10 +6,8 @@ import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { Share2 } from 'lucide-react';
 import { useRef, useSyncExternalStore } from 'react';
 import {
-  computeNaiveErrorPercent,
   ESTIMATOR_TEXT_ID,
   findSample,
-  formatNaiveDelta,
   getEstimatorDraft,
   getServerEstimatorDraft,
   setEstimatorModel,
@@ -19,7 +17,8 @@ import {
   validateShareText,
 } from '../../lib/estimator-draft';
 import { estimateTokens, includesMessageFraming, tokenizerForModel } from '../../lib/model-estimates';
-import { MAX_TEXT_BYTES } from '../../lib/shares';
+import { computeNaiveErrorPercent, formatNaiveDelta, naiveTokens } from '../../lib/naive';
+import { MAX_TEXT_BYTES, TEXT_LIMIT, TEXT_TOO_LONG } from '../../lib/shares';
 import { ModelSelect } from './ModelSelect';
 import { SampleSelect } from './SampleSelect';
 
@@ -28,7 +27,7 @@ const ENCODER = new TextEncoder();
 function computeLiveEstimate(text: string, model: string) {
   const bytes = ENCODER.encode(text).byteLength;
   const chars = Array.from(text).length;
-  const naive = Math.ceil(chars / 4);
+  const naive = naiveTokens(chars);
   const nonEmpty = text.trim().length > 0;
 
   const tokenizer = tokenizerForModel(model);
@@ -36,7 +35,7 @@ function computeLiveEstimate(text: string, model: string) {
   const framed = tokenizer !== undefined && includesMessageFraming(tokenizer);
   const sample = findSample(text);
   const exact = tokenizer === undefined ? undefined : sample?.exact[tokenizer];
-  const deltaPercent = nonEmpty ? computeNaiveErrorPercent(exact ?? tokens, naive) : 0;
+  const deltaPercent = nonEmpty ? computeNaiveErrorPercent(tokens, naive, exact) : 0;
 
   return { bytes, chars, naive, tokens, framed, sample, exact, deltaPercent, nonEmpty };
 }
@@ -49,7 +48,7 @@ export function TryEstimator() {
   const { sample, exact } = estimate;
   const validationError = validateShareText(draft.text);
   const canShare = !validationError;
-  const significantDrift = estimate.nonEmpty && Math.abs(estimate.deltaPercent) >= 15;
+  const significantDrift = estimate.nonEmpty && Math.round(Math.abs(estimate.deltaPercent)) >= 15;
 
   return (
     <Cell.Content data-slot="try-estimator" className="flex flex-col">
@@ -58,14 +57,14 @@ export function TryEstimator() {
           <label htmlFor={ESTIMATOR_TEXT_ID} className="mr-1 text-xs font-medium text-foreground">
             Try your own text
           </label>
-          <SampleSelect value={sample} onChange={(text) => setEstimatorText(text, true)} />
+          <SampleSelect value={sample} onChange={setEstimatorText} />
           {draft.text.length > 0 && (
             <Button
               type="button"
               variant="ghost"
               size="xs"
               onClick={() => {
-                setEstimatorText('', true);
+                setEstimatorText('');
                 textareaRef.current?.focus();
               }}
               className="rounded-full font-normal focus-visible:outline-hidden text-muted-foreground"
@@ -83,7 +82,7 @@ export function TryEstimator() {
         id={ESTIMATOR_TEXT_ID}
         rows={4}
         value={draft.text}
-        onChange={(event) => setEstimatorText(event.target.value, true)}
+        onChange={(event) => setEstimatorText(event.target.value)}
         aria-invalid={estimate.bytes > MAX_TEXT_BYTES}
         placeholder="Paste a prompt, code snippet, JSON, or non-ASCII text…"
         className="field-sizing-fixed resize-y rounded-none border-0 px-3.5 py-3 font-mono text-xs leading-5.5 focus-visible:ring-inset sm:text-[13px] md:text-[13px] dark:bg-transparent"
@@ -143,13 +142,13 @@ export function TryEstimator() {
             <span>{estimate.chars.toLocaleString('en-US')} chars</span>
             <span aria-hidden="true">·</span>
             <span className={cn('font-mono', estimate.bytes > MAX_TEXT_BYTES && 'font-medium text-destructive')}>
-              {estimate.bytes.toLocaleString('en-US')} B / 32 KiB
+              {estimate.bytes.toLocaleString('en-US')} B / {TEXT_LIMIT}
             </span>
           </div>
 
           {estimate.bytes > MAX_TEXT_BYTES && (
             <p role="alert" className="text-xs text-destructive">
-              Keep shared text under 32 KiB.
+              {TEXT_TOO_LONG}
             </p>
           )}
         </div>

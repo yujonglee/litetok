@@ -1,13 +1,10 @@
 ---
 import '../styles/reference.css';
-import { Font } from 'astro:assets';
-import { SEO } from 'astro-seo';
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
 import DocsNav, { type NavGroup } from '../components/reference/DocsNav.astro';
 import OpenNotebook from '../components/OpenNotebook.astro';
-import Plausible from '../components/Plausible.astro';
+import PageHead from '../components/PageHead.astro';
 import SiteHeader from '../components/SiteHeader.astro';
-import ThemeManager from '../components/ThemeManager.astro';
 import sections from '../pages/_notebook.mdx?sections';
 
 interface Props {
@@ -26,21 +23,7 @@ const pageTitle = `${title} | ${packageName}`;
 <!doctype html>
 <html lang="en">
 <head>
-  <SEO
-    charset="utf-8"
-    canonical={canonical}
-    title={pageTitle}
-    description={description}
-    openGraph={{ basic: { title: pageTitle, type: 'article', url: canonical, image }, optional: { description } }}
-  />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" type="image/png" sizes="256x256" href="/favicon-256.png" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <ThemeManager />
-  <Plausible />
-  <Font cssVariable="--font-geist" preload />
-  <Font cssVariable="--font-bricolage-grotesque" preload />
-  <Font cssVariable="--font-geist-mono" preload />
+  <PageHead title={pageTitle} description={description} canonical={canonical} image={image} preloadMono />
 </head>
 <body>
   <Notebook.Root>

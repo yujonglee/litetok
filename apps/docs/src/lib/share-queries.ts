@@ -1,6 +1,7 @@
 import { exactCountResult } from '@stopdividingbyfour/tokenizer-contract';
 import { mutationOptions, queryOptions, skipToken } from '@tanstack/react-query';
 import { z } from 'zod';
+import { TEXT_TOO_LONG } from './shares';
 
 export interface ShareDraft {
   text: string;
@@ -22,7 +23,7 @@ class ApiError extends Error {
 }
 
 const messages: Record<number, string> = {
-  413: 'Keep shared text under 32 KiB.',
+  413: TEXT_TOO_LONG,
   429: 'Too many requests. Try again in a minute.',
 };
 
@@ -30,7 +31,7 @@ async function post(url: URL, body: object, failure: string, signal?: AbortSigna
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...body, locale: navigator.language }),
+    body: JSON.stringify(body),
     signal,
   });
   if (!response.ok) throw new ApiError(response.status, messages[response.status] ?? failure);
@@ -106,8 +107,7 @@ export function shareQueries(worker: string) {
         staleTime: Infinity,
         retry,
       }),
-    /** The public card of a created share, drawn with every font the draft card leaves out. */
-    /** Drawn again once the exact count arrives, since an image drawn without it is not cached. */
+    /** The public card uses all fonts and is redrawn when the exact count arrives. */
     savedCard: (shareUrl: string | undefined, exactTokens: number | null) =>
       queryOptions({
         queryKey: ['saved-card', shareUrl, exactTokens],

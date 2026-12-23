@@ -1,8 +1,10 @@
 ---
+import { fileSize } from '@stopdividingbyfour/notebook-core/format';
 import { buttonVariants } from '@stopdividingbyfour/ui/components/button';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { ArrowLeft, Copy, Link2 } from 'lucide-react';
 import Notebook from '../../layouts/Notebook.astro';
+import { computeNaiveErrorPercent, formatNaiveDelta } from '../../lib/naive';
 import { estimateShare } from '../../lib/share-estimates';
 import { shares } from '../../lib/share-store';
 
@@ -18,15 +20,7 @@ if (!share) {
 
 const summary = share ? estimateShare(share) : null;
 
-function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  return `${(bytes / 1024).toFixed(1)} KiB`;
-}
-
-function formatDeltaBadge(percent: number) {
-  if (percent === 0) return 'Matches len/4';
-  return percent > 0 ? `len/4 is +${percent}% over` : `len/4 is ${Math.abs(percent)}% under`;
-}
+const copyButtonClass = 'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
 
 const pageTitle = summary
   ? `~${summary.primary.tokens.toLocaleString('en-US')} tokens (${summary.primary.name}) · stopdividingbyfour`
@@ -45,33 +39,6 @@ const description = summary
   canonical={canonical}
   ogImage={share ? ogImage : undefined}
 >
-  <div
-    slot="toolbar"
-    class="col-span-full row-start-2 flex min-h-8 items-center justify-between gap-2 rounded-2xl bg-muted px-3 py-1 text-xs text-muted-foreground sm:min-h-10 sm:rounded-3xl sm:px-4 sm:text-sm"
-  >
-    {share && summary ? (
-      <>
-        <div class="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap">
-          <span class="truncate font-medium text-foreground">Shared estimate</span>
-          <span aria-hidden="true" class="shrink-0">·</span>
-          <span class="truncate font-mono text-xs text-foreground">{summary.primary.name}</span>
-        </div>
-        <button
-          type="button"
-          data-copy-url
-          class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-foreground/10"
-        >
-          <Link2 aria-hidden="true" className="size-3.5" />
-          <span data-copy-label>Copy link</span>
-        </button>
-      </>
-    ) : (
-      <div class="flex items-center gap-2">
-        <span class="font-medium text-foreground">Share not found</span>
-      </div>
-    )}
-  </div>
-
   {share && summary ? (
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-5 sm:gap-6">
       <h1 class="sr-only">
@@ -103,7 +70,7 @@ const description = summary
             {summary.naiveDiv4.toLocaleString('en-US')}
           </div>
           <span class="text-xs font-medium text-muted-foreground">
-            {formatDeltaBadge(summary.naiveErrorPercent)}
+            {formatNaiveDelta(computeNaiveErrorPercent(summary.primary.tokens, summary.naiveDiv4, share.exactTokens))}
           </span>
         </div>
 
@@ -113,25 +80,27 @@ const description = summary
             {summary.chars.toLocaleString('en-US')}
           </div>
           <span class="text-xs text-muted-foreground">
-            chars · {formatBytes(summary.bytes)} · {summary.lines} {summary.lines === 1 ? 'line' : 'lines'}
+            chars · {fileSize(summary.bytes)} · {summary.lines} {summary.lines === 1 ? 'line' : 'lines'}
           </span>
         </div>
       </section>
 
       <section aria-label="Shared text" class="overflow-hidden rounded-xl border border-border bg-card">
-        <div class="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-4 py-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/50 px-4 py-2.5">
           <div class="flex items-center gap-2 text-xs font-medium text-foreground">
             <span>Shared text</span>
-            <span class="font-mono text-muted-foreground">{formatBytes(summary.bytes)}</span>
+            <span class="font-mono text-muted-foreground">{fileSize(summary.bytes)}</span>
           </div>
-          <button
-            type="button"
-            data-copy-text
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <Copy aria-hidden="true" className="size-3.5" />
-            <span data-copy-label>Copy text</span>
-          </button>
+          <div class="flex items-center gap-1">
+            <button type="button" data-copy-url class={copyButtonClass}>
+              <Link2 aria-hidden="true" className="size-3.5" />
+              <span data-copy-label>Copy link</span>
+            </button>
+            <button type="button" data-copy-text class={copyButtonClass}>
+              <Copy aria-hidden="true" className="size-3.5" />
+              <span data-copy-label>Copy text</span>
+            </button>
+          </div>
         </div>
         <pre
           data-shared-text

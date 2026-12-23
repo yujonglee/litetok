@@ -1,6 +1,6 @@
 import samples from './corpus-samples.ts?samples';
 import { DEFAULT_MODEL } from './model-catalog.ts';
-import { MAX_TEXT_BYTES } from './shares.ts';
+import { MAX_TEXT_BYTES, TEXT_TOO_LONG } from './shares.ts';
 
 export const DEFAULT_SAMPLE_TEXT = samples.find((sample) => sample.id === 'json')!.text;
 
@@ -47,10 +47,9 @@ export function getServerEstimatorDraft(): EstimatorDraft {
   return INITIAL_DRAFT;
 }
 
-export function setEstimatorText(text: string, markTouched = true): void {
-  const nextTouched = markTouched ? true : draft.touched;
-  if (draft.text === text && draft.touched === nextTouched) return;
-  draft = { ...draft, text, touched: nextTouched };
+export function setEstimatorText(text: string): void {
+  if (draft.text === text && draft.touched) return;
+  draft = { ...draft, text, touched: true };
   notify();
 }
 
@@ -71,17 +70,8 @@ export function resetEstimatorDraft(): void {
   notify();
 }
 
-export function computeNaiveErrorPercent(tokens: number, naive: number): number {
-  return tokens > 0 ? Math.round(((naive - tokens) / tokens) * 100) : 0;
-}
-
-export function formatNaiveDelta(percent: number): string {
-  if (percent === 0) return 'Matches len/4';
-  return percent > 0 ? `len/4 is +${percent}% over` : `len/4 is ${Math.abs(percent)}% under`;
-}
-
 export function validateShareText(text: string): string | undefined {
   if (text.trim().length === 0) return 'Enter text to share.';
-  if (new TextEncoder().encode(text).byteLength > MAX_TEXT_BYTES) return 'Keep shared text under 32 KiB.';
+  if (new TextEncoder().encode(text).byteLength > MAX_TEXT_BYTES) return TEXT_TOO_LONG;
   return undefined;
 }
