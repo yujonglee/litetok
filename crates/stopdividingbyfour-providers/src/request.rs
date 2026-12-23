@@ -1,3 +1,5 @@
+use std::sync::OnceLock;
+
 use base64::{
     alphabet,
     engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig},
@@ -30,7 +32,8 @@ pub(crate) enum Content<P> {
 pub struct ProviderRequest {
     model: String,
     framing: Framing,
-    frame: RequestFrame,
+    // TryFrom has no catalog yet. An explicit into_request frame is authoritative.
+    frame: Option<RequestFrame>,
     items: Vec<Entry>,
     default_settings: bool,
     has_prompt_settings: bool,
@@ -45,14 +48,43 @@ enum Entry {
     Image(ImageInput),
     Audio(AudioInput),
     Tool(String),
+    PendingTools(Box<PendingTools>),
     ToolChoice(ToolChoice),
     ToolCall { inputs: usize },
+}
+
+// A preconverted request can be reused with different model handles. Cache
+// each rendering on first use since counting visits the request several times.
+#[derive(Clone, Debug)]
+struct PendingTools {
+    values: Vec<Value>,
+    legacy: bool,
+    compact: OnceLock<Vec<String>>,
+    mistral: OnceLock<String>,
+}
+
+impl PendingTools {
+    fn visit(&self, frame: RequestFrame, each: &mut dyn FnMut(Item<'_>)) {
+        if frame.is_mistral() {
+            let tools = self
+                .mistral
+                .get_or_init(|| json::mistral_tools(self.values.clone(), self.legacy));
+            each(Item::Tool(tools));
+        } else {
+            let tools = self
+                .compact
+                .get_or_init(|| self.values.iter().map(json::to_string).collect());
+            for tool in tools {
+                each(Item::Tool(tool));
+            }
+        }
+    }
 }
 
 impl ProviderRequest {
     pub(crate) fn new(model: String, framing: Framing) -> Self {
         Self {
-            frame: RequestFrame::default(),
+            frame: Some(RequestFrame::default()),
             model,
             framing,
             items: Vec::new(),
@@ -61,16 +93,17 @@ impl ProviderRequest {
         }
     }
 
-    pub(crate) fn chat(model: String, frame: RequestFrame) -> Self {
+    pub(crate) fn chat(model: String, frame: Option<RequestFrame>) -> Self {
         Self {
             frame,
             ..Self::new(model, Framing::OPENAI)
         }
     }
 
-    /// Use the same role format for counting as for tool rendering.
+    /// The explicit frame, or the bundled frame before model resolution.
     pub fn frame(&self) -> RequestFrame {
         self.frame
+            .unwrap_or_else(|| RequestFrame::for_model(&self.model))
     }
 
     /// The body's `model`.
@@ -86,7 +119,7 @@ impl ProviderRequest {
     /// Substitute raw weights for a request with known Mistral framing but no
     /// local tokenizer (Codestral). Call only after normal resolution misses.
     pub fn substitute_estimator(&self, tokenizer: &str) -> Option<TextTokenizer> {
-        if !self.frame.is_mistral() {
+        if !self.frame().is_mistral() {
             return None;
         }
         stopdividingbyfour_runtime::fallback_text_estimator(Some(tokenizer))
@@ -103,43 +136,41 @@ impl ProviderRequest {
         &self,
         resolve: impl FnOnce(&str) -> stopdividingbyfour_runtime::Result<Model>,
     ) -> Result<RequestEstimate> {
-        self.check_text_size(i32::MAX as usize)?;
-        let model = match resolve(&self.model) {
-            Err(error @ stopdividingbyfour_runtime::Error::UnknownModel { .. }) => {
-                self.substitute_model(&self.model).ok_or(error)?
+        let (model, frame) = match resolve(&self.model) {
+            Err(error @ stopdividingbyfour_runtime::Error::UnknownModel { .. }) => (
+                self.substitute_model(&self.model).ok_or(error)?,
+                self.frame(),
+            ),
+            result => {
+                let model = result?;
+                let frame = self.frame.unwrap_or_else(|| model.request_frame());
+                let model = if frame.is_mistral() {
+                    model.with_substitute_text()
+                } else {
+                    model
+                };
+                (model, frame)
             }
-            Ok(model)
-                if self.frame.is_mistral()
-                    && !model.estimation_disabled()
-                    && model.raw_spec().is_none()
-                    && model.request_model().is_none() =>
-            {
-                // An API-only Codestral entry exists in the v1 snapshot, but has no fit.
-                model
-                    .tokenizer_id()
-                    .and_then(|id| self.substitute_model(id))
-                    .unwrap_or(model)
-            }
-            result => result?,
         };
-        let mut estimate = model.estimate_request_with_frame(self, self.frame)?;
+        self.check_text_size(frame, i32::MAX as usize)?;
+        let mut estimate = model.estimate_request_with_frame(self, frame)?;
         estimate.calibrated &= self.default_settings;
         Ok(estimate)
     }
 
-    fn check_text_size(&self, limit: usize) -> Result<()> {
+    fn check_text_size(&self, frame: RequestFrame, limit: usize) -> Result<()> {
         // Include every text that Model::estimate_joint adds to its estimator.
         let mut bytes = 0usize;
-        for entry in &self.items {
-            if let Entry::Text(text)
-            | Entry::Tool(text)
-            | Entry::Message {
+        self.visit_framed(frame, false, &mut |entry| {
+            if let Item::Part(ContentPart::Text(text))
+            | Item::Tool(text)
+            | Item::Message {
                 name: Some(text), ..
             } = entry
             {
                 bytes = bytes.saturating_add(text.len());
             }
-        }
+        });
         if bytes > limit {
             return Err(Error::TextTooLong);
         }
@@ -199,8 +230,17 @@ impl ProviderRequest {
                     .unsupported("the tools of an MCP server are not in the request"));
             }
         }
-        if self.frame.is_mistral() {
-            self.items.push(Entry::Tool(json::mistral_tools(tools)));
+        let legacy = field == "functions";
+        if self.frame.is_none() {
+            self.items.push(Entry::PendingTools(Box::new(PendingTools {
+                values: tools,
+                legacy,
+                compact: OnceLock::new(),
+                mistral: OnceLock::new(),
+            })));
+        } else if self.frame().is_mistral() {
+            self.items
+                .push(Entry::Tool(json::mistral_tools(tools, legacy)));
         } else {
             for tool in tools {
                 self.items.push(Entry::Tool(json::to_string(&tool)));
@@ -327,16 +367,14 @@ impl Request for ProviderRequest {
     }
 
     fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
-        self.visit_items(false, each);
+        self.visit_framed(self.frame(), false, each);
     }
 
     fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
-        self.visit_items(true, each);
+        self.visit_framed(self.frame(), true, each);
     }
-}
 
-impl ProviderRequest {
-    fn visit_items(&self, joint: bool, each: &mut dyn FnMut(Item<'_>)) {
+    fn visit_framed(&self, frame: RequestFrame, joint: bool, each: &mut dyn FnMut(Item<'_>)) {
         let mut in_calls = false;
         for entry in &self.items {
             each(match entry {
@@ -361,6 +399,10 @@ impl ProviderRequest {
                 Entry::Image(image) => Item::Part(ContentPart::Image(*image)),
                 Entry::Audio(audio) => Item::Part(ContentPart::Audio(*audio)),
                 Entry::Tool(tool) => Item::Tool(tool),
+                Entry::PendingTools(tools) => {
+                    tools.visit(frame, each);
+                    continue;
+                }
                 Entry::ToolChoice(choice) => Item::ToolChoice(*choice),
                 Entry::ToolCall { inputs } => Item::ToolCall { inputs: *inputs },
             });
@@ -410,9 +452,9 @@ mod tests {
         let mut request = ProviderRequest::new("claude-sonnet-5-5".into(), Framing::OPENAI);
         request.message("user", Some("Zoë".into()));
         request.text("Hi".into());
-        request.check_text_size(6).unwrap();
+        request.check_text_size(request.frame(), 6).unwrap();
         assert!(matches!(
-            request.check_text_size(5),
+            request.check_text_size(request.frame(), 5),
             Err(Error::TextTooLong)
         ));
     }

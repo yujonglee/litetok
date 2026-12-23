@@ -37,6 +37,7 @@ enum Estimate {
     Unsupported,
     Disabled,
     Raw(Arc<RawFit>),
+    Substitute(crate::TextTokenizer),
     Request(Arc<RequestFit>, TargetFrame, TokenizerFamily),
 }
 
@@ -187,17 +188,34 @@ impl Binding {
     }
 
     pub fn raw(&self) -> Option<Spec<'_>> {
-        let Estimate::Raw(fit) = &self.estimate else {
-            return None;
-        };
-        Some(Spec {
-            id: EstimatorId::new(&fit.id)?,
-            weights: fit.weights,
-        })
+        match &self.estimate {
+            Estimate::Raw(fit) => Some(Spec {
+                id: EstimatorId::new(&fit.id)?,
+                weights: fit.weights,
+            }),
+            Estimate::Substitute(tokenizer) => Some(*tokenizer.model),
+            _ => None,
+        }
     }
 }
 
 impl Model {
+    /// Fill an unsupported text assignment for a provider request while keeping
+    /// the snapshot's media formulas and explicit exclusions.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_substitute_text(mut self) -> Self {
+        let Some(binding) = &mut self.binding else {
+            return self;
+        };
+        if let (Estimate::Unsupported, Some(id)) = (&binding.estimate, &binding.tokenizer) {
+            if let Some((weights, _)) = crate::fallback_text_estimator(Some(id)) {
+                binding.estimate = Estimate::Substitute(weights);
+            }
+        }
+        self
+    }
+
     /// Data revision for a downloaded model, or None for the SDK tables.
     pub fn registry_version(&self) -> Option<u32> {
         self.binding.as_ref().map(|b| b.version)
