@@ -17,7 +17,7 @@ const { nav } = Astro.props;
         <li>
           <a href={link.href} aria-current={path === link.href ? 'page' : undefined} class="aria-[current=page]:font-medium aria-[current=page]:text-primary">
             {link.label}
-            {link.external && <ArrowUpRight aria-hidden="true" className="ml-0.5 inline size-3 opacity-60" />}
+            {link.external && <ArrowUpRight aria-hidden="true" className="ml-0.5 inline size-3" />}
           </a>
           {link.children && link.children.length > 0 && (
             <ul class="my-1 ml-1.5 space-y-1 border-l border-border pl-4">

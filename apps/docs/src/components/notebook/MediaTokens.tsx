@@ -2,7 +2,9 @@ import { number } from '@stopdividingbyfour/notebook-core/format';
 import * as Cell from '@stopdividingbyfour/notebook-react/cell';
 import { useState } from 'react';
 import { Model } from 'stopdividingbyfour/wasm';
-import { NumberChoice, TokenBar, TokenLegend } from './TokenBar';
+import { tokenCount } from '../../lib/naive';
+import { LiveSummary } from './LiveSummary';
+import { Choice, TokenBar, TokenLegend } from './TokenBar';
 
 const videoModels = [new Model('gemini-2.5-flash'), new Model('gemini-3.8-flash')];
 const audioModels = [...videoModels, new Model('gpt-realtime')];
@@ -32,7 +34,10 @@ export function AudioTokens() {
         </label>
         <span className="font-medium">Input tokens</span>
       </Cell.Header>
-      <div aria-live="polite" className="space-y-4 p-3.5 sm:p-5">
+      <LiveSummary>
+        {audioModels.map((model) => `${model.id}: ${tokenCount(model.countAudio(seconds * 1000))}`).join('. ')}
+      </LiveSummary>
+      <div className="space-y-4 p-3.5 sm:p-5">
         {audioModels.map((model) => (
           <TokenBar key={model.id} maximum={audioMaximum} primary={model.countAudio(seconds * 1000)}>
             <div className="font-mono font-medium">{model.id}</div>
@@ -60,7 +65,7 @@ export function VideoTokens() {
     <Cell.Content data-slot="video-tokens" className="@container text-xs tabular-nums">
       <Cell.Header>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <NumberChoice label="Frames per second" options={frameRates} value={fps} onChange={setFps} />
+          <Choice label="Frames per second" options={frameRates} value={fps} onChange={setFps} />
           <label className="flex cursor-pointer items-center gap-1.5 font-medium">
             <input
               type="checkbox"
@@ -73,7 +78,17 @@ export function VideoTokens() {
         </div>
         <TokenLegend primary="Frames and timestamps" extra="Audio" />
       </Cell.Header>
-      <div aria-live="polite" className="space-y-4 p-3.5 sm:p-5">
+      <LiveSummary>
+        {videoModels
+          .map((model) => {
+            const totals = resolutions.map(
+              (resolution) => `${resolution} ${tokenCount(model.countVideo(durationMs, resolution, fps, audio))}`,
+            );
+            return `${model.id}: ${totals.join(', ')}`;
+          })
+          .join('. ')}
+      </LiveSummary>
+      <div className="space-y-4 p-3.5 sm:p-5">
         <p className="font-medium">
           {durationMs / 1000} seconds × {fps} fps = {frames} frames
         </p>

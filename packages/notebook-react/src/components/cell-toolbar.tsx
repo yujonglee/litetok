@@ -6,6 +6,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@stopdividingbyfour/ui/components/dropdown-menu';
+import { Toolbar as ToolbarRoot, ToolbarButton as ToolbarItem } from '@stopdividingbyfour/ui/components/toolbar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
 import { cn, mergeRefs } from '@stopdividingbyfour/ui/lib/utils';
 import {
@@ -19,14 +20,15 @@ import {
   RotateCcw,
   type LucideIcon,
 } from 'lucide-react';
-import { AnimatePresence, type HTMLMotionProps } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useRef, useState, type ComponentProps } from 'react';
 import { useCopyToClipboard, useTimeout } from 'usehooks-ts';
-import { MotionProvider, quickFade } from '@stopdividingbyfour/ui/lib/motion';
+import { MotionProvider, quickFade, useHydrated } from '@stopdividingbyfour/ui/lib/motion';
 import { focusCell, notebookCells } from './cell-dom';
 
-export type CellToolbarProps = Omit<HTMLMotionProps<'div'>, 'children'> & {
+export type CellToolbarProps = Omit<ComponentProps<typeof ToolbarRoot>, 'children' | 'className'> & {
+  className?: string;
   copyText?: string;
   codeCollapsed?: boolean;
   editing?: boolean;
@@ -41,7 +43,8 @@ const action = cn(
   'cursor-pointer rounded text-muted-foreground hover:bg-muted hover:text-foreground dark:hover:bg-muted data-popup-open:bg-muted data-popup-open:text-foreground [&_svg:not([class*="size-"])]:size-4',
 );
 
-type ToolbarButtonProps = ComponentProps<'button'> & {
+type ToolbarButtonProps = Omit<ComponentProps<typeof ToolbarItem>, 'className'> & {
+  className?: string;
   label: string;
   tooltip?: string;
   icon: LucideIcon;
@@ -50,9 +53,7 @@ type ToolbarButtonProps = ComponentProps<'button'> & {
 function ToolbarButton({ label, tooltip = label, icon: Icon, className, ...buttonProps }: ToolbarButtonProps) {
   return (
     <Tooltip>
-      <TooltipTrigger
-        render={<button type="button" aria-label={label} className={cn(action, className)} {...buttonProps} />}
-      >
+      <TooltipTrigger render={<ToolbarItem aria-label={label} className={cn(action, className)} {...buttonProps} />}>
         <Icon aria-hidden="true" />
       </TooltipTrigger>
       <TooltipContent>{tooltip}</TooltipContent>
@@ -82,6 +83,7 @@ export function Toolbar({
   ...props
 }: CellToolbarProps) {
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const hydrated = useHydrated();
   const [status, setStatus] = useState<'Copied' | 'Copy failed' | 'Reset'>();
   const [, write] = useCopyToClipboard();
   useTimeout(() => setStatus(undefined), status ? 1500 : null);
@@ -111,15 +113,14 @@ export function Toolbar({
   return (
     <MotionProvider>
       <TooltipProvider delay={200}>
-        <m.div
+        <ToolbarRoot
           ref={mergeRefs(toolbarRef, ref)}
-          role="toolbar"
           aria-label="Cell actions"
           data-slot="cell-toolbar"
           className={cn(
             'absolute -top-4 right-3 z-10 flex items-center gap-1 rounded-lg bg-popover px-1.5 py-1 text-muted-foreground shadow-sm ring-1 ring-border [&_svg]:size-4',
             'group-has-data-[slot=cell-header]/cell:-top-7',
-            // Keep the actions in the tab order even in cells with no other focusable content.
+            // Keep the toolbar in the tab order even in cells with no other focusable content.
             'pointer-events-none opacity-0 group-hover/cell:pointer-events-auto group-hover/cell:opacity-100',
             'group-focus-within/cell:pointer-events-auto group-focus-within/cell:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100',
             className,
@@ -145,7 +146,13 @@ export function Toolbar({
               )
             )}
           </AnimatePresence>
-          <ToolbarButton label="Previous cell" icon={ArrowUp} onClick={() => focusAdjacentCell(-1)} />
+          <ToolbarButton
+            label="Previous cell"
+            icon={ArrowUp}
+            onClick={() => focusAdjacentCell(-1)}
+            // The toolbar sets its tab stop on the client. Until then, Tab must still reach offscreen cells.
+            {...(!hydrated && { tabIndex: 0 })}
+          />
           <ToolbarButton label="Next cell" icon={ArrowDown} onClick={() => focusAdjacentCell(1)} />
           <ToolbarButton label="Copy link to cell" icon={Link} onClick={copyLink} />
           {onToggleCode && (
@@ -179,9 +186,7 @@ export function Toolbar({
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <DropdownMenuTrigger
-                    render={<button type="button" aria-label="More cell actions" className={action} />}
-                  />
+                  <DropdownMenuTrigger render={<ToolbarItem aria-label="More cell actions" className={action} />} />
                 }
               >
                 <EllipsisVertical aria-hidden="true" />
@@ -198,7 +203,7 @@ export function Toolbar({
               {onReset && <DropdownMenuItem onClick={handleReset}>Reset cell</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
-        </m.div>
+        </ToolbarRoot>
       </TooltipProvider>
     </MotionProvider>
   );

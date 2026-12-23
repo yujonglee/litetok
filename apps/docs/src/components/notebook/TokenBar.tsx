@@ -1,7 +1,7 @@
 import { number } from '@stopdividingbyfour/notebook-core/format';
 import { type ReactNode, useId } from 'react';
 
-export function NumberChoice<T extends number>({
+export function Choice<T extends string | number>({
   label,
   options,
   value,
@@ -14,7 +14,7 @@ export function NumberChoice<T extends number>({
 }) {
   const name = useId();
   return (
-    <fieldset className="flex items-center gap-1 font-medium">
+    <fieldset className="flex items-center gap-1 text-xs font-medium">
       <legend className="sr-only">{label}</legend>
       <span aria-hidden="true" className="mr-1">
         {label}

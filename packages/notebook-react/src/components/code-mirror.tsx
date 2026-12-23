@@ -55,6 +55,31 @@ const layout = EditorView.theme({
   '.cm-scroller': { fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit' },
   '.cm-content': { padding: '0' },
   '.cm-line': { padding: '0' },
+  // The base theme has fixed light and dark colors, but the page theme can change while an editor is open.
+  '.cm-tooltip': {
+    border: '1px solid var(--border)',
+    borderRadius: 'var(--radius)',
+    backgroundColor: 'var(--popover)',
+    color: 'var(--foreground)',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': { borderRadius: 'inherit', fontFamily: 'inherit' },
+  '.cm-tooltip-autocomplete ul li[aria-selected]': {
+    backgroundColor: 'var(--primary)',
+    color: 'var(--primary-foreground)',
+  },
+  '.cm-panels': { backgroundColor: 'var(--muted)', color: 'var(--foreground)' },
+  '.cm-panels-top': { borderBottom: '1px solid var(--border)' },
+  '.cm-panels-bottom': { borderTop: '1px solid var(--border)' },
+  '.cm-button, .cm-textfield': {
+    border: '1px solid var(--input)',
+    borderRadius: 'calc(var(--radius) - 4px)',
+    backgroundColor: 'var(--background)',
+    backgroundImage: 'none',
+  },
+  '.cm-button:active': { backgroundColor: 'var(--muted)', backgroundImage: 'none' },
+  '.cm-panels :is(button, input):focus-visible': { outline: '2px solid var(--ring)' },
+  '.cm-searchMatch': { backgroundColor: 'color-mix(in oklab, var(--warning) 20%, transparent)' },
+  '.cm-searchMatch-selected': { outline: '1px solid var(--warning)' },
 });
 
 const basicSetup = {

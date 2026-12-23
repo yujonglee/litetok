@@ -68,85 +68,87 @@ export function DatasetDistributions() {
 
       <figure>
         <figcaption className="mb-2 text-base font-medium">Source</figcaption>
-        <table className="w-full text-right">
-          <thead className="text-xs text-muted-foreground">
-            <tr>
-              <th scope="col" className="py-2 text-left font-normal">
-                Collection
-              </th>
-              <th scope="col" className="font-normal">
-                Docs
-              </th>
-              <th scope="col" className="px-2 font-normal sm:px-5">
-                Samples
-              </th>
-              <th scope="col" className="font-normal sm:w-1/3">
-                Share
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {Object.entries(data.sources)
-              .sort(([, a], [, b]) => b.samples - a.samples)
-              .map(([name, { samples, documents }]) => (
-                <tr key={name} className="border-t border-border">
-                  <th scope="row" className="py-2 pr-1 text-left font-normal">
-                    {sources[name] ?? name}
-                  </th>
-                  <td>{number(documents)}</td>
-                  <td className="px-2 sm:px-5">{number(samples)}</td>
-                  <td>
-                    <Share samples={samples} total={data.samples} />
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="text-right">
+            <thead>
+              <tr>
+                <th scope="col" className="text-left">
+                  Collection
+                </th>
+                <th scope="col">Docs</th>
+                <th scope="col" className="px-2 sm:px-5">
+                  Samples
+                </th>
+                <th scope="col" className="sm:w-1/3">
+                  Share
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(data.sources)
+                .sort(([, a], [, b]) => b.samples - a.samples)
+                .map(([name, { samples, documents }]) => (
+                  <tr key={name}>
+                    <th scope="row" className="pr-1 text-left">
+                      {sources[name] ?? name}
+                    </th>
+                    <td>{number(documents)}</td>
+                    <td className="px-2 sm:px-5">{number(samples)}</td>
+                    <td>
+                      <Share samples={samples} total={data.samples} />
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
       </figure>
 
       <figure>
         <figcaption className="mb-2 text-base font-medium">Text length by sample type</figcaption>
-        <table className="w-full text-right text-xs sm:text-sm">
-          <thead className="text-xs text-muted-foreground">
-            <tr>
-              <th scope="col" className="py-2 text-left font-normal">
-                Code points
-              </th>
-              {corpus.kinds.map(([kind]) => (
-                <th scope="col" className="px-1 font-normal sm:px-3" key={kind}>
-                  {labels[kind] ?? kind}
-                </th>
-              ))}
-              <th scope="col" className="px-1 font-normal sm:px-5">
-                Total
-              </th>
-              <th scope="col" className="hidden w-1/3 font-normal sm:table-cell">
-                Share
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.bands.map(({ samples, kinds }, index) => (
-              <tr key={range(index)} className="border-t border-border">
-                <th scope="row" className="py-2 text-left font-normal">
-                  {range(index)}
+        <div className="overflow-x-auto">
+          <table className="text-right">
+            <thead>
+              <tr>
+                <th scope="col" className="text-left">
+                  Code points
                 </th>
                 {corpus.kinds.map(([kind]) => (
-                  <td
-                    key={kind}
-                    className={kinds[kind] ? 'bg-primary/10 px-1 sm:px-3' : 'px-1 text-muted-foreground sm:px-3'}
-                  >
-                    {number(kinds[kind] ?? 0)}
-                  </td>
+                  <th scope="col" className="px-1 sm:px-3" key={kind}>
+                    {labels[kind] ?? kind}
+                  </th>
                 ))}
-                <td className="px-1 sm:px-5">{number(samples)}</td>
-                <td className="hidden sm:table-cell">
-                  <Share samples={samples} total={data.samples} />
-                </td>
+                <th scope="col" className="px-1 sm:px-5">
+                  Total
+                </th>
+                <th scope="col" className="hidden w-1/3 sm:table-cell">
+                  Share
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.bands.map(({ samples, kinds }, index) => (
+                <tr key={range(index)}>
+                  <th scope="row" className="text-left">
+                    {range(index)}
+                  </th>
+                  {corpus.kinds.map(([kind]) => (
+                    <td
+                      key={kind}
+                      className={kinds[kind] ? 'bg-primary/10 px-1 sm:px-3' : 'px-1 text-muted-foreground sm:px-3'}
+                    >
+                      {number(kinds[kind] ?? 0)}
+                    </td>
+                  ))}
+                  <td className="px-1 sm:px-5">{number(samples)}</td>
+                  <td className="hidden sm:table-cell">
+                    <Share samples={samples} total={data.samples} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p className="mt-3 text-muted-foreground">
           The longest sample has {number(data.maxLength)} Unicode code points.
           {Object.entries(data.beyondExcerpt).map(([domain, count]) => (

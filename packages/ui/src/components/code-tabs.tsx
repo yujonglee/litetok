@@ -1,5 +1,4 @@
 import { cn } from "../lib/utils"
-import * as m from "motion/react-m"
 import {
   createContext,
   useContext,
@@ -8,7 +7,8 @@ import {
   type ComponentProps,
 } from "react"
 import { useLocalStorage } from "usehooks-ts"
-import { MotionProvider, snappySpring } from "../lib/motion"
+import { MotionProvider } from "../lib/motion"
+import { PillIndicator } from "./pill-indicator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs"
 
 const raw = (value: string) => value
@@ -99,11 +99,9 @@ export function Trigger({
       {...props}
     >
       {isActive && (
-        <m.span
+        <PillIndicator
+          data-slot="code-tabs-indicator"
           layoutId={motion.indicatorId}
-          aria-hidden="true"
-          transition={snappySpring}
-          className="pointer-events-none absolute inset-0 rounded-full bg-primary/15"
         />
       )}
       <span className="relative z-10">{children}</span>

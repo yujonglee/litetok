@@ -1,4 +1,5 @@
 /* For pages that use the notebook frame and static code blocks without the interactive cells. */
+@import "./prose.css";
 @source "./blocks/notebook.tsx";
 @source "./blocks/section-nav.tsx";
 @source "./components/code-block.tsx";
