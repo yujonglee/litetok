@@ -25,7 +25,7 @@ const { id, label, defaultOpen = false, class: className, ...props } = Astro.pro
     aria-label={label}
     aria-controls={id}
     aria-expanded={defaultOpen ? 'true' : 'false'}
-    class="peer absolute inset-0 z-10 flex cursor-pointer items-center justify-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-expanded:invisible aria-expanded:opacity-0 motion-safe:transition-opacity motion-safe:duration-200 motion-safe:aria-expanded:transition-[opacity,visibility] sm:hidden"
+    class="peer absolute inset-0 z-10 flex cursor-pointer items-center justify-center gap-1 text-[13px]/4 font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-expanded:invisible aria-expanded:opacity-0 motion-safe:transition-opacity motion-safe:duration-200 motion-safe:aria-expanded:transition-[opacity,visibility] sm:hidden"
   >
     <slot name="trigger" />
   </button>

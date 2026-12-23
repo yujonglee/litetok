@@ -50,7 +50,7 @@ const sections = await Astro.slots.render('sections');
         <Star aria-hidden="true" className="size-4.5 fill-current text-warning" />
       </a>
     </Notebook.Title>
-    <HeaderMenus class="[--toc:4.5rem] [--sdk:3rem]">
+    <HeaderMenus class="[--toc:4.5rem] [--sdk:3.25rem]">
       {sections && (
         <HeaderMenu
           id="header-sections"
@@ -59,7 +59,7 @@ const sections = await Astro.slots.render('sections');
           class="max-sm:basis-(--toc) [--menu-width:calc(100cqw-var(--sdk)-0.5rem)]"
         >
           <Fragment slot="trigger"><List aria-hidden="true" className="size-4" /> TOC</Fragment>
-          <div class="mobile-toc contents max-sm:block max-sm:@container max-sm:px-2" set:html={sections} />
+          <div class="mobile-toc contents max-sm:block max-sm:@container max-sm:px-1" set:html={sections} />
         </HeaderMenu>
       )}
       <HeaderMenu
@@ -69,9 +69,9 @@ const sections = await Astro.slots.render('sections');
         class="max-sm:basis-(--sdk) max-sm:justify-end sm:hidden [--menu-width:calc(100cqw-var(--toc)-0.5rem)]"
       >
         <Fragment slot="trigger">Docs</Fragment>
-        <Notebook.Menu aria-label="Documentation and source" className="justify-around">
+        <Notebook.Menu aria-label="Documentation and source">
           {links.map(({ name, href, external }) => (
-            <a href={href} aria-current={isCurrent(href)} class={cn(pillNavLink, 'gap-0.5 px-1 py-1')}>
+            <a href={href} aria-current={isCurrent(href)} class={cn(pillNavLink, 'grow gap-0.5 px-1')}>
               {name}
               {external && <ArrowUpRight aria-hidden="true" className="size-3 opacity-60 max-[360px]:hidden" />}
             </a>
