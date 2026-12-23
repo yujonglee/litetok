@@ -36,6 +36,8 @@ const model = `${crates}/stopdividingbyfour-registry/tokenizers/o200k_base/gener
     The <a href={`${core}/features/state.rs`}>extractor</a> keeps a fixed amount of state as
     the text grows. It scores neighboring bytes, then counts characters and runs. Together
     these give the 23 inputs to the <code>linear-v1</code> model.
+    The <a href="/docs/training#feature-selection">feature selection study</a> explains why each input
+    matters and measures its effect on held-out texts.
   </p>
   <ul class="mt-3 list-disc space-y-3 pl-5">
     <li>
@@ -167,7 +169,10 @@ const model = `${crates}/stopdividingbyfour-registry/tokenizers/o200k_base/gener
     </tfoot>
   </table>
   <p>
-    The SDK multiplies and adds in feature order at <code>f32</code> precision. The table
+    The SDK adds products in feature order at <code>f32</code> precision. It skips Han through
+    Arabic when all six counts are zero. It skips emoji through Thai when all seven counts
+    or all seven weights are zero. It keeps both groups if the running sum is negative zero
+    to preserve the sign. The table
     rounds weights and products for display. The <a href={`${core}/spec.rs`}>raw text estimator</a> rounds
     the sum to the nearest integer, with halves rounding up.
     Here <strong>{score.toFixed(4)} becomes {estimate} tokens</strong>. Empty text returns zero.

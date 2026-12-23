@@ -10,6 +10,17 @@ Provider-reported single-user request counts live with their registry entry in `
 
 The trainer reads every `*.jsonl` file in `corpus/`. Ordinary Cargo builds and tests use the packaged weights and never read it. The docs build shows one `test` sample per file with its exact counts, and fails if a label file does not match the corpus.
 
+## Reproduce the feature selection study
+
+Run the offline refits from the repository root with the default corpus. The ignored test verifies the corpus and fixture hashes, reads the bundled raw label vectors and pinned request totals, and checks the full refits against every installed coefficient bit. It writes the [training guide’s feature selection data](../../../apps/docs/src/components/reference/FeatureSelection.astro) to the build directory. Review the comparison before refreshing the docs copy.
+
+```sh
+mise exec -- cargo test --locked --release -p stopdividingbyfour-train feature_ablation -- --ignored
+diff -u apps/docs/data/feature-ablation.json target/feature-ablation.json
+```
+
+The [experiment](../research/ablation.rs) omits one column at a time and refits on training rows only. It also tests joint removals and shared script coefficients. Each split reports ordinary MAPE in percent, averaged equally over bundled tokenizers. `check` uses validation for raw counts and calibration for request totals. `worstValidation` is the largest increase across individual tokenizer and domain pairs. `worstTest` first averages across tokenizers within each domain. Both changes use percentage points.
+
 ## Add a group
 
 A group is one file in `corpus/` with one `domain`, such as a language or a kind of code. Each group is sampled and split on its own, and reports show its error separately. Run these from the repository root.

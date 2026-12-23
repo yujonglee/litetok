@@ -1,6 +1,7 @@
 ---
 import { TrainingDiagram } from '../../components/notebook/TrainingDiagram';
 import { DatasetDiagram } from '../../components/reference/DatasetDiagram';
+import FeatureSelection from '../../components/reference/FeatureSelection.astro';
 import TrainingMath from '../../components/reference/TrainingMath.mdx';
 import Docs from '../../layouts/Docs.astro';
 import corpus from '../../lib/corpus-samples.ts?summary';
@@ -9,13 +10,17 @@ import '../../styles/math.css';
 export const prerender = true;
 
 const title = 'Training';
-const description = 'Explore the dataset, document splits and offline fit behind each token count estimator.';
+const description = 'Explore the dataset, feature selection experiments and offline fit behind each token count estimator.';
 const nav = [{
   title: 'On this page',
   links: [
     { label: 'Dataset', href: '#dataset' },
     { label: 'Document splits', href: '#splits' },
     { label: 'Fitting and evaluation', href: '#fit' },
+    { label: 'Feature selection', href: '#feature-selection' },
+    { label: 'Arabic script experiment', href: '#arabic-experiment' },
+    { label: 'Individual features', href: '#features' },
+    { label: 'Single-user requests', href: '#requests' },
     { label: 'Training equations', href: '#training-math' },
     { label: 'Adding a group', href: '#expand' },
   ],
@@ -137,6 +142,8 @@ const purposes: Record<string, string> = {
     a test MAPE of 25% or less to pass the training gate.
     Check the <a href="/#accuracy">errors by group</a> for the kinds of text you use.
   </p>
+
+  <FeatureSelection />
 
   <h2 id="training-math">Training equations</h2>
   <div class="[&_h3]:mt-7 [&_h3]:mb-2"><TrainingMath /></div>
