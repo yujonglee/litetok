@@ -84,6 +84,7 @@ fn cohere_settings(
     thinking: Option<Value>,
     format: Option<Value>,
 ) {
+    let documents = documents.filter(|docs| !docs.as_array().is_some_and(Vec::is_empty));
     let mut count = 0;
     if let Some(Value::Array(docs)) = &documents {
         for doc in docs {

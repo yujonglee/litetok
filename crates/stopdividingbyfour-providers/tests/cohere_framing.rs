@@ -96,6 +96,7 @@ fn single_turn_prompt_settings_select_an_alternative_wrapper() {
     let estimator = Estimator::default();
     let doc = json!({"data":{"text":"Hello"}});
     for (setting, wrapper, texts) in [
+        (json!({"documents":[]}), 1386, 1),
         (json!({"documents":[doc]}), 1654, 2),
         (json!({"documents":[doc, doc]}), 1663, 3),
         (json!({"thinking":{"type":"disabled"}}), 495, 1),
