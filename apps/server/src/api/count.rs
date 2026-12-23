@@ -45,13 +45,14 @@ pub(super) struct CountResponse {
 
 async fn substitute(
     tokenizer: Option<&str>,
+    frame: stopdividingbyfour::RequestFrame,
     input: Input,
     permit: OwnedSemaphorePermit,
 ) -> Result<CountResponse, ApiError> {
     let (weights, reason) = fallback_text_estimator(tokenizer).ok_or(ApiError::Unsupported)?;
     let counter = Counter::Estimate(EstimateCounter::Tokenizer(weights));
     Ok(CountResponse {
-        result: run_count(weights.name().to_owned(), counter, input, permit).await?,
+        result: run_count(weights.name().to_owned(), counter, frame, input, permit).await?,
         estimator: Some(weights.estimator().as_str().into()),
         fallback: Some(reason.as_str()),
     })
@@ -69,11 +70,13 @@ async fn count(
     let best_effort = mode != Mode::Exact
         && matches!(selector, Selector::Model(id) if ModelId::new(id).is_some());
     let resolved = match app.resolve(selector, mode).await {
-        Err(ApiError::Unknown) if best_effort => return substitute(None, input, permit).await,
+        Err(ApiError::Unknown) if best_effort => {
+            return substitute(None, Default::default(), input, permit).await
+        }
         Err(ApiError::Unsupported) if best_effort => {
             // The registry knows the model, but binding produced no tokenizer name.
             // Some("") selects the generic substitute and reports no_estimator.
-            return substitute(Some(""), input, permit).await;
+            return substitute(Some(""), Default::default(), input, permit).await;
         }
         result => result?,
     };
@@ -95,10 +98,14 @@ async fn count(
             });
         }
     }
+    let frame = match &input {
+        Input::Messages(_) => stopdividingbyfour::RequestFrame::from_spec(&resolved.spec),
+        Input::Texts(_) => Default::default(),
+    };
     let (tokenizer, counter) = match resolve_counter(&resolved, &app.hf_cache, selector, mode).await
     {
         Err(ApiError::Unsupported) if best_effort => {
-            return substitute(Some(&resolved.tokenizer), input, permit).await;
+            return substitute(Some(&resolved.tokenizer), frame, input, permit).await;
         }
         result => result?,
     };
@@ -106,7 +113,7 @@ async fn count(
     if matches!(input, Input::Texts(_))
         && matches!(counter, Counter::Estimate(EstimateCounter::Request(_)))
     {
-        return substitute(Some(&resolved.tokenizer), input, permit).await;
+        return substitute(Some(&resolved.tokenizer), frame, input, permit).await;
     }
     let estimator = match &counter {
         Counter::Estimate(EstimateCounter::Tokenizer(t)) => Some(t.estimator().as_str().into()),
@@ -116,7 +123,7 @@ async fn count(
         _ => None,
     };
     Ok(CountResponse {
-        result: run_count(tokenizer, counter, input, permit).await?,
+        result: run_count(tokenizer, counter, frame, input, permit).await?,
         estimator,
         fallback: None,
     })

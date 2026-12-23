@@ -29,7 +29,7 @@ pub async fn handler(
     TimedRawJson { body, raw, .. }: TimedRawJson<Messages, AnthropicFormat>,
 ) -> Result<Response, FormattedError> {
     let body = ProviderBody { body, raw, headers };
-    let result = count_provider_request(&app, CountProvider::Anthropic, body, mode, permit)
+    let result = count_provider_request(&app, &[CountProvider::Anthropic], body, mode, permit)
         .await
         .map_err(|err| err.format(ErrorFormat::Anthropic))?;
 

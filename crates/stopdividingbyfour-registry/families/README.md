@@ -89,7 +89,7 @@ Unknown fields are errors, so a misspelled one fails the build.
 
 ## Provider counting
 
-A `[[count_api]]` table lists models that their provider's endpoint can count. `provider` is `openai`, `anthropic` or `gemini`, and every model must be mapped in the same file. The v1 snapshot recognizes the Gemini model IDs but omits their provider metadata because existing readers reject unknown provider names.
+A `[[count_api]]` table lists models that their provider's endpoint can count. `provider` is `openai`, `anthropic`, `mistral` or `gemini`, and every model must be mapped in the same file. The v1 snapshot recognizes the Gemini and Mistral model IDs but omits their provider metadata because existing readers reject unknown provider names.
 
 ```toml
 [[count_api]]
@@ -105,7 +105,7 @@ models = ["claude-sonnet-4-6"]
 
 Group Gemini IDs with the same measured text framing under one [`[count_api.gemini_framing]`](unknown/gemini.toml). The first role includes request overhead. Each additional turn uses the cost for its previous and current role. Add `system` once for a system instruction, regardless of its number of parts. For example, a user → model → user chat on Carbon adds `34 + 1 + 9 = 44` tokens plus 5 if it has a system instruction. The server subtracts only `first_user` for raw texts and keeps Google's full total for conversations.
 
-To measure models without framing or single-message overhead, set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` and run this from the repository root. It sends four fixed sentences, each once and then doubled, and saves a value only if all four agree.
+To measure models without framing or single-message overhead, set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `MISTRAL_API_KEY` or `GEMINI_API_KEY` and run this from the repository root. It sends four fixed sentences, each once and then doubled, and saves a value only if all four agree.
 
 ```sh
 mise exec -- python crates/stopdividingbyfour-train/scripts/calibrate_overhead.py --write

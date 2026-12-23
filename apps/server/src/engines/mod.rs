@@ -10,7 +10,7 @@ use stopdividingbyfour::{
     providers::{
         media_tokens, ChatCompletions, Error as ProviderError, ProviderRequest, RequestBody,
     },
-    AudioCounter, Countable, Flattened, ImageCounter, ModelRegistry, Request,
+    AudioCounter, Countable, Flattened, ImageCounter, ModelRegistry, Request, RequestFrame,
 };
 use stopdividingbyfour_registry::{CountProvider, ModelId};
 use stopdividingbyfour_tokenizers::resolver::{Local, ResolvedModel};
@@ -90,12 +90,12 @@ impl Counter {
     }
 
     /// Text and framing tokens.
-    pub fn count(&self, input: &impl Request) -> Result<usize, ApiError> {
+    pub fn count(&self, frame: RequestFrame, input: &impl Request) -> Result<usize, ApiError> {
         match self {
-            Self::Estimate(counter) => counter.count(input),
-            Self::Tiktoken(counter) => Ok(counter.count(&Flattened(input))),
+            Self::Estimate(counter) => counter.count(frame, input),
+            Self::Tiktoken(counter) => Ok(counter.count(&frame.flatten(input))),
             Self::File(counter) => counter
-                .count(&Flattened(input))
+                .count(&frame.flatten(input))
                 .map_err(|_| ApiError::Internal),
         }
     }
@@ -237,15 +237,17 @@ pub(crate) async fn count_chat_completions(
     mode: Mode,
     permit: OwnedSemaphorePermit,
 ) -> Result<CountResult, ApiError> {
-    let request = ProviderRequest::try_from(body).map_err(provider_error)?;
-    let resolved = app.resolve(Selector::Model(request.model()), mode).await?;
+    let resolved = app.resolve(Selector::Model(body.model()), mode).await?;
+    let request = body
+        .into_request(RequestFrame::from_spec(&resolved.spec))
+        .map_err(provider_error)?;
     count_local(app, request, &resolved, mode, permit).await
 }
 
 /// Counts a provider body, including its media, with the model it names.
 pub async fn count_provider_request<B>(
     app: &App,
-    provider: CountProvider,
+    providers: &[CountProvider],
     ProviderBody { body, raw, headers }: ProviderBody<B>,
     mode: Mode,
     permit: OwnedSemaphorePermit,
@@ -256,12 +258,17 @@ where
     // The provider can count content that a local counter must reject, so it comes first.
     let model = body.model();
     let resolved = app.resolve(Selector::Model(model), mode).await?;
-    if resolved.api.is_some_and(|api| api.provider == provider) {
+    if resolved
+        .api
+        .is_some_and(|api| providers.contains(&api.provider))
+    {
         if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode) {
             return counter.count_body(&raw, headers, permit).await;
         }
     }
-    let request = body.try_into().map_err(provider_error)?;
+    let request = body
+        .into_request(RequestFrame::from_spec(&resolved.spec))
+        .map_err(provider_error)?;
     count_local(app, request, &resolved, mode, permit).await
 }
 
@@ -280,10 +287,23 @@ async fn count_local(
     permit: OwnedSemaphorePermit,
 ) -> Result<CountResult, ApiError> {
     let selector = Selector::Model(request.model());
-    let (tokenizer, counter) = resolve_counter(resolved, &app.hf_cache, selector, mode).await?;
+    let (tokenizer, counter) = match resolve_counter(resolved, &app.hf_cache, selector, mode).await
+    {
+        Err(ApiError::Unsupported) if mode != Mode::Exact => {
+            let weights = request
+                .substitute_estimator(&resolved.tokenizer)
+                .ok_or(ApiError::Unsupported)?;
+            (
+                weights.name().to_owned(),
+                Counter::Estimate(EstimateCounter::Tokenizer(weights)),
+            )
+        }
+        result => result?,
+    };
     let media = media_tokens(&request, &resolved.spec)
         .map_err(|reason| ApiError::UnsupportedContent(reason.into()))?;
-    let mut result = run_count(tokenizer, counter, request, permit).await?;
+    let frame = request.frame();
+    let mut result = run_count(tokenizer, counter, frame, request, permit).await?;
     result.count = result.count.saturating_add(media);
     Ok(result)
 }
@@ -291,6 +311,7 @@ async fn count_local(
 pub async fn run_count<I>(
     tokenizer: String,
     counter: Counter,
+    frame: RequestFrame,
     input: I,
     permit: OwnedSemaphorePermit,
 ) -> Result<CountResult, ApiError>
@@ -301,7 +322,7 @@ where
     let engine = counter.engine();
 
     if matches!(counter, Counter::Estimate(_)) && text_bytes(&input) <= INLINE_ESTIMATE_BYTES {
-        let count = counter.count(&input)?;
+        let count = counter.count(frame, &input)?;
         drop(permit);
         return Ok(CountResult {
             tokenizer,
@@ -313,7 +334,7 @@ where
 
     let count = spawn_blocking(move || {
         let _permit = permit;
-        counter.count(&input)
+        counter.count(frame, &input)
     })
     .await
     .map_err(|_| ApiError::Internal)??;

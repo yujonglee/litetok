@@ -7,7 +7,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use stopdividingbyfour_runtime::{
     binding::messages, image_dimensions, AudioFormat, AudioInput, ContentPart, Framing,
-    ImageDetail, ImageInput, Item, Model, Request, RequestEstimate, ToolChoice,
+    ImageDetail, ImageInput, Item, Model, ModelSpec, Request, RequestEstimate, RequestFrame,
+    TextTokenizer, ToolChoice,
 };
 
 use crate::{json, Error, Result};
@@ -29,6 +30,7 @@ pub(crate) enum Content<P> {
 pub struct ProviderRequest {
     model: String,
     framing: Framing,
+    frame: RequestFrame,
     items: Vec<Entry>,
     default_settings: bool,
 }
@@ -49,11 +51,24 @@ enum Entry {
 impl ProviderRequest {
     pub(crate) fn new(model: String, framing: Framing) -> Self {
         Self {
+            frame: RequestFrame::default(),
             model,
             framing,
             items: Vec::new(),
             default_settings: true,
         }
+    }
+
+    pub(crate) fn chat(model: String, frame: RequestFrame) -> Self {
+        Self {
+            frame,
+            ..Self::new(model, Framing::OPENAI)
+        }
+    }
+
+    /// Use the same role format for counting as for tool rendering.
+    pub fn frame(&self) -> RequestFrame {
+        self.frame
     }
 
     /// The body's `model`.
@@ -66,13 +81,46 @@ impl ProviderRequest {
         self.estimate_with(Model::from_id)
     }
 
+    /// Substitute raw weights for a request with known Mistral framing but no
+    /// local tokenizer (Codestral). Call only after normal resolution misses.
+    pub fn substitute_estimator(&self, tokenizer: &str) -> Option<TextTokenizer> {
+        if !self.frame.is_mistral() {
+            return None;
+        }
+        stopdividingbyfour_runtime::fallback_text_estimator(Some(tokenizer))
+            .map(|(weights, _)| weights)
+    }
+
+    fn substitute_model(&self, tokenizer: &str) -> Option<Model> {
+        let weights = self.substitute_estimator(tokenizer)?;
+        Model::from_spec(&self.model, &ModelSpec::text(weights.name())?).ok()
+    }
+
     /// [`estimate`](Self::estimate), with `resolve` finding the model by its ID.
     pub fn estimate_with(
         &self,
         resolve: impl FnOnce(&str) -> stopdividingbyfour_runtime::Result<Model>,
     ) -> Result<RequestEstimate> {
         self.check_text_size(i32::MAX as usize)?;
-        let mut estimate = resolve(&self.model)?.estimate_request(self)?;
+        let model = match resolve(&self.model) {
+            Err(error @ stopdividingbyfour_runtime::Error::UnknownModel { .. }) => {
+                self.substitute_model(&self.model).ok_or(error)?
+            }
+            Ok(model)
+                if self.frame.is_mistral()
+                    && !model.estimation_disabled()
+                    && model.raw_spec().is_none()
+                    && model.request_model().is_none() =>
+            {
+                // An API-only Codestral entry exists in the v1 snapshot, but has no fit.
+                model
+                    .tokenizer_id()
+                    .and_then(|id| self.substitute_model(id))
+                    .unwrap_or(model)
+            }
+            result => result?,
+        };
+        let mut estimate = model.estimate_request_with_frame(self, self.frame)?;
         estimate.calibrated &= self.default_settings;
         Ok(estimate)
     }
@@ -139,12 +187,21 @@ impl ProviderRequest {
     }
 
     pub(crate) fn tools(&mut self, tools: Option<Vec<Value>>, field: &'static str) -> Result<()> {
-        for (i, tool) in tools.into_iter().flatten().enumerate() {
+        let Some(tools) = tools.filter(|tools| !tools.is_empty()) else {
+            return Ok(());
+        };
+        for (i, tool) in tools.iter().enumerate() {
             if let Some("mcp" | "mcp_toolset") = tool["type"].as_str() {
                 return Err(Path::new(None, field, i)
                     .unsupported("the tools of an MCP server are not in the request"));
             }
-            self.items.push(Entry::Tool(json::to_string(&tool)));
+        }
+        if self.frame.is_mistral() {
+            self.items.push(Entry::Tool(json::mistral_tools(tools)));
+        } else {
+            for tool in tools {
+                self.items.push(Entry::Tool(json::to_string(&tool)));
+            }
         }
         Ok(())
     }

@@ -96,6 +96,7 @@ async fn start(fallback: bool, status: StatusCode, reply: Value) -> Server {
         "bpe/o200k_base.toml",
         "unknown/claude-4.7-5.x.toml",
         "unknown/gemini.toml",
+        "unknown/codestral-2508.toml",
     ] {
         let target = dir.path().join("families").join(name);
         fs::create_dir_all(target.parent().unwrap()).unwrap();
@@ -109,6 +110,7 @@ async fn start(fallback: bool, status: StatusCode, reply: Value) -> Server {
         Duration::from_secs(30),
         Upstreams {
             openai: Some(upstream(&base_url, "openai-key")),
+            mistral: Some(upstream(&base_url, "mistral-key")),
             anthropic: Some(upstream(&base_url, "anthropic-key")),
             gemini: Some(upstream(&base_url, "gemini-key")),
             ..Default::default()
@@ -151,10 +153,46 @@ async fn native_requests_fall_back_to_the_provider(
 }
 
 #[rstest]
+#[tokio::test]
+async fn codestral_uses_mistral_responses_and_only_subtracts_framing_for_text(
+    #[future(awt)] server: Server,
+) {
+    let model = "codestral-latest";
+    let messages = json!([{"role": "user", "content": "hi"}]);
+    let (status, text) = request(&server.app, json!({"model": model, "text": "hi"})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(text["count"], 17);
+    assert_eq!(text["engine"], "api");
+    let (status, chat) = request(&server.app, json!({"model": model, "messages": messages})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(chat["count"], 20);
+    let body = json!({"model": model, "input": "hi", "instructions": "Be brief", "stream": true});
+    let (status, headers, reply) =
+        post_json(&server.app, "/v1/responses/input_tokens", body, &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-token-count-engine"], "api");
+    assert_eq!(reply["input_tokens"], 20);
+    let input = json!({"model": model, "input": messages});
+    assert_eq!(
+        server.bodies(),
+        [
+            input.clone(),
+            input,
+            json!({"model": model, "input": "hi", "instructions": "Be brief"}),
+        ]
+    );
+    for (headers, _) in server.requests.lock().unwrap().iter() {
+        assert_eq!(headers["authorization"], "Bearer mistral-key");
+    }
+}
+
+#[rstest]
 #[case::gemini_exact(json!({"model": "gemini-4-carbon", "mode": "exact", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::gemini_estimate(json!({"model": "gemini-4-carbon", "mode": "estimate", "text": "hi"}), StatusCode::OK)]
 #[case::gemini_messages_stay_local(json!({"model": "gemini-4-carbon", "messages": [{"role":"user","content":"hi"}]}), StatusCode::OK)]
 #[case::local_tokenizer(json!({"model": "gpt-4o", "text": "hi"}), StatusCode::OK)]
+#[case::codestral_exact(json!({"model": "codestral-2508", "mode": "exact", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::codestral_estimate(json!({"model": "codestral-2508", "mode": "estimate", "text": "hi"}), StatusCode::OK)]
 #[case::file_pin(json!({"model": "org/pinned", "text": "private text"}), StatusCode::OK)]
 #[case::count_match(json!({"model": "gpt-6.3-astra", "text": "hi"}), StatusCode::OK)]
 #[case::count_match_exact(json!({"model": "gpt-6.3-astra", "mode": "exact", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
@@ -337,6 +375,10 @@ async fn oversized_bodies_return_a_size_error(#[future(awt)] server: Server, #[c
 #[rstest]
 #[tokio::test]
 async fn a_body_in_another_providers_format_is_not_forwarded(#[future(awt)] server: Server) {
+    let mistral =
+        json!({"model": "codestral-2508", "messages": [{"role": "user", "content": "hi"}]});
+    let (status, _, _) = post_json(&server.app, "/v1/messages/count_tokens", mistral, &[]).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     let body = json!({"model": "claude-api", "input": "hi"});
     let (status, _, _) = post_json(&server.app, "/v1/responses/input_tokens", body, &[]).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);

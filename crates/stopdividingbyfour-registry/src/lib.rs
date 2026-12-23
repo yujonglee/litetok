@@ -58,5 +58,6 @@ pub use models::{
 pub enum CountProvider {
     Anthropic,
     Gemini,
+    Mistral,
     OpenAi,
 }

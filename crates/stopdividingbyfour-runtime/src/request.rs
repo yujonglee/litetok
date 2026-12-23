@@ -96,7 +96,7 @@ pub fn request_estimator(model: &str) -> Option<&'static SingleUserEstimator<'st
 /// Estimated input tokens of a whole [`Request`], from [`Model::estimate_request`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct RequestEstimate {
-    /// Tokens by kind. Roles, names and tools count as text.
+    /// Tokens by kind. Mistral counts role controls as overhead instead of text.
     pub tokens: TokenBreakdown,
     /// Whether the estimator was trained on provider counts of this model for requests with this
     /// shape. When false, framing is an approximation.
@@ -112,20 +112,35 @@ impl RequestEstimate {
 }
 
 impl Model {
+    /// Local role and tool formatting for the resolved raw-text model.
+    pub fn request_frame(&self) -> crate::RequestFrame {
+        self.request_frame
+    }
+
     /// Estimates the input tokens of a whole request.
     ///
     /// A model with a [`single_user`](Self::single_user) estimator scores all the texts together,
     /// and adds the model's own [`RequestModel::framing`]. Any other model counts each text with its
-    /// tokenizer and adds [`Request::framing`].
+    /// tokenizer and applies its [`crate::RequestFrame`], defaulting to [`Request::framing`].
     ///
     /// # Panics
     ///
     /// If the texts are longer than `i32::MAX` bytes.
     pub fn estimate_request(&self, request: impl Request) -> Result<RequestEstimate> {
+        self.estimate_request_with_frame(request, self.request_frame)
+    }
+
+    /// Estimate with the caller's resolved catalog frame. Joint fits retain
+    /// their own calibrated training and target framing.
+    pub fn estimate_request_with_frame(
+        &self,
+        request: impl Request,
+        frame: crate::RequestFrame,
+    ) -> Result<RequestEstimate> {
         match self.request_model() {
             Some(model) => self.estimate_joint(&model, request),
             None => Ok(RequestEstimate {
-                tokens: self.count_estimate(Flattened(request))?,
+                tokens: self.count_estimate(frame.flatten(request))?,
                 calibrated: false,
             }),
         }

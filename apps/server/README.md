@@ -104,13 +104,23 @@ With `GROK_API_KEY`, `POST /v1/passthrough/tokenize-text` forwards the JSON body
 
 ### Provider counting fallback
 
-With `COUNT_API_FALLBACK=true`, a model that has no local tokenizer or estimator is counted by its provider. **This sends the request's text to OpenAI, Anthropic or Google.** It is off by default, and needs that provider's API key.
+With `COUNT_API_FALLBACK=true`, a model that has no local tokenizer or estimator is counted by its provider. **This sends the request's text to OpenAI, Anthropic, Mistral or Google.** It is off by default, and needs that provider's API key.
 
 It applies to `auto` mode on `/count`, Responses and Anthropic Messages, for models listed under [`[[count_api]]`](../../crates/stopdividingbyfour-registry/families/README.md#provider-counting) in the catalog. `exact` and `estimate` never send anything. The response has the engine `api` and the mode `estimate`.
 
-- **Provider endpoints** forward the body, without fields such as `max_tokens` that only affect the reply. The model must belong to the endpoint's provider.
-- **`/count` with `messages`** sends one request for OpenAI and Anthropic models. Messages with a `name` return `422` on this path. Gemini uses the local fallback for this input.
+- **Provider endpoints** forward the body, without fields such as `max_tokens` that only affect the reply. Responses routes OpenAI and Mistral models by their catalog entry. Messages accepts Anthropic models.
+- **`/count` with `messages`** sends one request for OpenAI, Mistral and Anthropic models. Messages with a `name` return `422` on this path. Gemini uses the local fallback for this input.
 - **`/count` with `text` or `texts`** sends one request per text, 32 at most, and subtracts the model's `single_message_overhead`. A model without one returns `422`.
+
+With `MISTRAL_API_KEY` and fallback enabled, `codestral-2508`, `codestral-latest`, `mistral-code-latest` and `mistral-code-fim-latest` use Mistral's Responses counter. For example, this request subtracts the three tokens measured for one user message. Use the Mistral passthrough route for a full Responses count on models that have local tokenizers.
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"model":"codestral-latest","text":"Hello, Mistral"}' \
+  http://127.0.0.1:3000/count
+```
+
+Local messages, Chat Completions and Responses use Mistral role controls for Codestral 25.08, Medium 3.5, Small 4, Large 4 and Mistral 5 Flash and Nano. The first user turn adds 3 tokens for Codestral and 15 for the other models. Each additional assistant/user pair adds 3 plus content. Local Codestral estimates use substitute text weights. Framing and function schema costs are estimates even when a local tokenizer counts the text exactly.
 
 With `GEMINI_API_KEY` and fallback enabled, `/count` uses v1beta for raw `text` or `texts` on [nine Gemini IDs](../../crates/stopdividingbyfour-registry/families/unknown/gemini.toml). For full Gemini requests with `contents` or `generateContentRequest`, use the [countTokens passthrough routes](#optional-upstream-passthrough-routes).
 

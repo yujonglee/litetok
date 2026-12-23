@@ -11,6 +11,7 @@ pub struct ModelSpec {
     request: Option<String>,
     assignment: Assignment,
     framing: Option<Framing>,
+    mistral_first_user: Option<u16>,
     image: Option<String>,
     audio: Option<String>,
     video: Option<String>,
@@ -91,6 +92,18 @@ impl ModelSpec {
         }
         self.framing = Some(framing);
         Some(self)
+    }
+
+    /// Select the local Mistral role and tool format without granting API access.
+    #[must_use]
+    pub fn with_mistral_framing(mut self, first_user: u16) -> Self {
+        self.mistral_first_user = Some(first_user);
+        self
+    }
+
+    /// Measured first-user cost for Mistral-compatible requests.
+    pub fn mistral_first_user(&self) -> Option<u16> {
+        self.mistral_first_user
     }
 
     /// Assign an image formula independently of text.

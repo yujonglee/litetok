@@ -371,6 +371,50 @@ fn generation(file: &serde_json::Value) -> Estimator {
 }
 
 #[test]
+fn resolved_models_select_the_tool_format_before_rendering() {
+    use serde_json::json;
+    let mut file: serde_json::Value = serde_json::from_str(FILE).unwrap();
+    let mut alias = file["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["id"] == "gpt-4o")
+        .unwrap()
+        .clone();
+    alias["id"] = json!("mistral-large-4");
+    file["models"].as_array_mut().unwrap().push(alias);
+    let fetched = generation(&file);
+    let custom = estimator(r#"[{"id":"mistral-large-4","base":"claude-sonnet-5-5"}]"#);
+    let tool = json!({"type":"function","name":"a","parameters":{"type":"object"}});
+    for (estimator, base) in [(&fetched, "gpt-4o"), (&custom, BASE)] {
+        let count = |model: &str| {
+            let body = json!({"model":model,"input":"x","tools":[tool]});
+            estimator
+                .estimate_responses(&body.to_string())
+                .unwrap()
+                .total()
+        };
+        assert_eq!(count("mistral-large-4"), count(base));
+    }
+}
+
+#[test]
+fn published_mistral_models_keep_their_local_frame() {
+    let registry = Registry::from_json(PUBLISHED).unwrap();
+    let estimator = Estimator::builder().registry(registry).build().unwrap();
+    for (model, expected) in [("mistral-large-4", 16), ("codestral-2508", 4)] {
+        let body = serde_json::json!({"model":model,"input":"x"});
+        assert_eq!(
+            estimator
+                .estimate_responses(&body.to_string())
+                .unwrap()
+                .total(),
+            expected
+        );
+    }
+}
+
+#[test]
 fn target_updates_do_not_move_training_or_change_old_handles() {
     let body =
         r#"{"model":"claude-sonnet-5-5","messages":[{"role":"user","content":"Hello world"}]}"#;

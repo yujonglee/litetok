@@ -62,6 +62,8 @@ pub struct Model {
     pub(crate) binding: Option<alloc::boxed::Box<crate::snapshot::Binding>>,
     #[cfg(feature = "estimate")]
     custom_framing: Option<Framing>,
+    #[cfg(feature = "estimate")]
+    pub(crate) request_frame: crate::RequestFrame,
 }
 
 /// Keeps store failures distinct from unsupported or unknown models.
@@ -101,6 +103,7 @@ impl Model {
             text: None,
             request: None,
             custom_framing: None,
+            request_frame: crate::RequestFrame::default(),
             image: None,
             audio: None,
             // A v1 snapshot cannot assign video. Keep this handle generation-local.
@@ -231,6 +234,8 @@ impl Model {
             request,
             #[cfg(feature = "estimate")]
             custom_framing: spec.framing(),
+            #[cfg(feature = "estimate")]
+            request_frame: crate::RequestFrame::from_spec(spec),
             #[cfg(feature = "snapshot")]
             binding: None,
         })

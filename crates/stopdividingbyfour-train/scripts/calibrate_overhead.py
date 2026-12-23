@@ -1,7 +1,7 @@
 """Measure the tokens a provider's counting endpoint adds to one user message.
 
 Fills [count_api.single_message_overhead] in the registry's family files for models without one. Reads
-OPENAI_API_KEY, ANTHROPIC_API_KEY and GEMINI_API_KEY, and skips a provider without a key. Only the PROBES are sent.
+OPENAI_API_KEY, ANTHROPIC_API_KEY, MISTRAL_API_KEY and GEMINI_API_KEY. Only the PROBES are sent.
 """
 
 import argparse
@@ -28,10 +28,12 @@ PROBES = [
 
 def request(provider, model, text):
     message = [{"role": "user", "content": text}]
-    if provider == "openai":
-        url = "https://api.openai.com/v1/responses/input_tokens"
+    if provider in ("openai", "mistral"):
+        host = "api.openai.com" if provider == "openai" else "api.mistral.ai"
+        url = f"https://{host}/v1/responses/input_tokens"
         body = {"model": model, "input": message}
-        headers = {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"}
+        key = os.environ[f"{provider.upper()}_API_KEY"]
+        headers = {"Authorization": f"Bearer {key}"}
     elif provider == "anthropic":
         url = "https://api.anthropic.com/v1/messages/count_tokens"
         body = {"model": model, "messages": message}

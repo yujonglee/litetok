@@ -58,8 +58,8 @@ pub use catalog::BundledCatalog;
 #[cfg(feature = "exact")]
 pub use countable::Exact;
 pub use countable::{
-    ContentPart, Countable, Flattened, FramedItems, Item, Message, Messages, Request, TokenCounter,
-    ToolChoice,
+    ContentPart, Countable, Flattened, FramedItems, Item, Message, Messages, Request, RequestFrame,
+    TokenCounter, ToolChoice,
 };
 #[cfg(feature = "estimate")]
 pub use custom::{CustomModel, CustomModelError};

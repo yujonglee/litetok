@@ -481,16 +481,7 @@ pub struct Flattened<R>(pub R);
 
 impl<R: Request> Countable for Flattened<R> {
     fn texts(&self, each: &mut dyn FnMut(&str)) {
-        self.0.visit(&mut |item| match item {
-            Item::Message { role, name } => {
-                each(role);
-                if let Some(name) = name {
-                    each(name);
-                }
-            }
-            Item::Part(ContentPart::Text(text)) | Item::Tool(text) => each(text),
-            Item::System | Item::Part(_) | Item::ToolChoice(_) | Item::ToolCall { .. } => {}
-        });
+        visit_texts(&self.0, true, each);
     }
 
     fn images(&self, each: &mut dyn FnMut(ImageInput)) {
@@ -521,5 +512,128 @@ impl<R: Request> Countable for Flattened<R> {
         let mut items = FramedItems::default();
         self.0.visit(&mut |item| items.see(item));
         items.overhead(&self.0.framing())
+    }
+}
+
+fn visit_texts(request: &impl Request, roles: bool, each: &mut dyn FnMut(&str)) {
+    request.visit(&mut |item| match item {
+        Item::Message { role, name } => {
+            if roles {
+                each(role);
+            }
+            if let Some(name) = name {
+                each(name);
+            }
+        }
+        Item::Part(ContentPart::Text(text)) | Item::Tool(text) => each(text),
+        Item::System | Item::Part(_) | Item::ToolChoice(_) | Item::ToolCall { .. } => {}
+    });
+}
+
+/// Model-specific request rendering for a raw-text counter. The default uses
+/// the request format's framing and counts role labels as text.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RequestFrame {
+    pub(crate) mistral_first_user: Option<u16>,
+}
+
+impl RequestFrame {
+    /// Select the measured framing of a bundled model, if available.
+    pub fn for_model(model: &str) -> Self {
+        Self::for_selection(model, None)
+    }
+
+    // Schema v1 has no Mistral frame field. Only reuse the measured template
+    // when the downloaded model still selects the same tokenizer.
+    pub(crate) fn for_selection(model: &str, tokenizer: Option<&str>) -> Self {
+        let frames = crate::model::MISTRAL_FRAMINGS;
+        let mistral_first_user = frames
+            .binary_search_by_key(&model, |&(id, _, _)| id)
+            .ok()
+            .filter(|&i| tokenizer.is_none_or(|name| name == frames[i].1))
+            .map(|i| frames[i].2);
+        Self { mistral_first_user }
+    }
+
+    /// Preserve an explicit catalog selection, including aliases with no provider.
+    pub fn from_spec(spec: &crate::ModelSpec) -> Self {
+        Self {
+            mistral_first_user: spec.mistral_first_user(),
+        }
+    }
+
+    /// Mistral renders roles as controls and wraps function definitions in an array.
+    pub fn is_mistral(self) -> bool {
+        self.mistral_first_user.is_some()
+    }
+
+    /// Present the same text and overhead to both estimators and exact tokenizers.
+    pub fn flatten<R: Request>(self, request: R) -> impl Countable {
+        FramedRequest {
+            request,
+            frame: self,
+        }
+    }
+}
+
+struct FramedRequest<R> {
+    request: R,
+    frame: RequestFrame,
+}
+
+impl<R: Request> Countable for FramedRequest<R> {
+    fn texts(&self, each: &mut dyn FnMut(&str)) {
+        visit_texts(&self.request, !self.frame.is_mistral(), each);
+    }
+
+    fn images(&self, each: &mut dyn FnMut(ImageInput)) {
+        Flattened(&self.request).images(each);
+    }
+
+    fn audio(&self, each: &mut dyn FnMut(AudioInput)) {
+        Flattened(&self.request).audio(each);
+    }
+
+    fn video(&self, each: &mut dyn FnMut(VideoInput)) {
+        Flattened(&self.request).video(each);
+    }
+
+    fn overhead(&self) -> usize {
+        let Some(first_user) = self.frame.mistral_first_user else {
+            return Flattened(&self.request).overhead();
+        };
+        // Responses probes: two user controls, one assistant terminator.
+        // Adjacent user turns share a boundary. Loose parts have no frame.
+        let mut total = 0;
+        let mut seen_user = false;
+        let mut previous_user = false;
+        self.request.visit(&mut |item| match item {
+            Item::Message { role: "user", .. } => {
+                total += if !seen_user {
+                    usize::from(first_user)
+                } else if previous_user {
+                    1
+                } else {
+                    2
+                };
+                seen_user = true;
+                previous_user = true;
+            }
+            Item::System
+            | Item::Message {
+                role: "system" | "developer",
+                ..
+            } => {
+                total += 2;
+                previous_user = false;
+            }
+            Item::Message { .. } => {
+                total += 1;
+                previous_user = false;
+            }
+            Item::Tool(_) => total += 2,
+            _ => {}
+        });
+        total
     }
 }

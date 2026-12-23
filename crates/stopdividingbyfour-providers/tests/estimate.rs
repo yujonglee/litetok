@@ -1,7 +1,8 @@
 use rstest::rstest;
 use serde_json::{json, Value};
 use stopdividingbyfour_providers::{
-    estimate_chat_completions, estimate_messages, estimate_responses, Error, GenerateContent,
+    estimate_chat_completions, estimate_messages, estimate_responses, Error, Estimator,
+    GenerateContent,
 };
 use stopdividingbyfour_runtime::{ImageInput, Model};
 
@@ -96,6 +97,78 @@ fn messages_counts_images_and_tool_results() {
     ]});
     let estimate = estimate_messages(&body.to_string()).unwrap();
     assert_eq!(estimate.tokens.image, 2 * png_tokens(CLAUDE));
+}
+
+#[rstest]
+#[case("mistral-medium-3-5", 15)]
+#[case("mistral-small-2603", 15)]
+#[case("mistral-large-4", 15)]
+#[case("mistral-5-flash", 15)]
+#[case("mistral-5-nano", 15)]
+#[case("codestral-2508", 3)]
+fn mistral_counts_roles_as_controls(#[case] model: &str, #[case] first: usize) {
+    let estimator = Estimator::default();
+    let raw = stopdividingbyfour_runtime::estimate_text(model, "x").unwrap();
+    assert_eq!(raw.count, 1);
+    let user = json!({"role":"user","content":"x"});
+    let assistant = json!({"role":"assistant","content":"x"});
+    let system = json!({"role":"system","content":"x"});
+    for (input, texts, overhead) in [
+        (json!("x"), 1, first),
+        (json!([user, user]), 2, first + 1),
+        (json!([system, user]), 2, first + 2),
+        (json!([user, assistant, user]), 3, first + 3),
+    ] {
+        let body = json!({"model": model, "input": input});
+        let result = estimate_responses(&body.to_string()).unwrap();
+        assert_eq!(
+            estimator.estimate_responses(&body.to_string()).unwrap(),
+            result
+        );
+        assert_eq!(result.tokens.text, texts);
+        assert_eq!(result.tokens.overhead, overhead);
+        assert!(!result.calibrated);
+        if input.is_array() {
+            let chat = json!({"model":model, "messages":input});
+            assert_eq!(
+                estimate_chat_completions(&chat.to_string()).unwrap(),
+                result
+            );
+            assert_eq!(
+                estimator
+                    .estimate_chat_completions(&chat.to_string())
+                    .unwrap(),
+                result
+            );
+        }
+    }
+    let body = json!({"model":model, "instructions":"x", "input":"x"});
+    assert_eq!(
+        estimate_responses(&body.to_string()).unwrap().total(),
+        first + 4
+    );
+}
+
+#[test]
+fn mistral_renders_both_function_shapes_as_one_tool_array() {
+    let model = "mistral-large-4";
+    let function = json!({"name":"f", "parameters":{"type":"object","properties":{}}});
+    let chat = json!({"model":model, "messages":[{"role":"user","content":"x"}],
+        "tools":[{"type":"function","function":function}]});
+    let mut tool = function;
+    tool["type"] = json!("function");
+    let count = |tools: Value| {
+        let body = json!({"model":model,"input":"x","tools":tools});
+        estimate_responses(&body.to_string()).unwrap()
+    };
+    let one = count(json!([tool]));
+    assert_eq!(estimate_chat_completions(&chat.to_string()).unwrap(), one);
+    assert_eq!(one.tokens.overhead, 17);
+    let two = count(json!([tool, tool]));
+    assert_eq!(two.tokens.overhead, one.tokens.overhead);
+    assert!(two.tokens.text > one.tokens.text);
+    tool["parameters"]["properties"]["city"] = json!({"type":"string"});
+    assert!(count(json!([tool])).tokens.text > one.tokens.text);
 }
 
 #[rstest]

@@ -1,4 +1,4 @@
-use stopdividingbyfour::{Flattened, Model, ModelSpec, Request, TextTokenizer};
+use stopdividingbyfour::{Model, ModelSpec, Request, RequestFrame, TextTokenizer};
 
 use crate::error::ApiError;
 use stopdividingbyfour_registry::{EstimatorPolicy, Scope};
@@ -28,9 +28,9 @@ impl EstimateCounter {
     }
 
     /// Text and framing tokens. Media is counted the same way for every engine.
-    pub fn count(&self, input: &impl Request) -> Result<usize, ApiError> {
+    pub fn count(&self, frame: RequestFrame, input: &impl Request) -> Result<usize, ApiError> {
         match self {
-            Self::Tokenizer(tokenizer) => Ok(tokenizer.count_estimate(Flattened(input))),
+            Self::Tokenizer(tokenizer) => Ok(tokenizer.count_estimate(frame.flatten(input))),
             Self::Request(model) => model
                 .estimate_request(input)
                 .map(|estimate| estimate.tokens.text + estimate.tokens.overhead)

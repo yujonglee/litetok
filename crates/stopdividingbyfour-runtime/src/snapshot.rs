@@ -147,7 +147,11 @@ impl BoundSnapshot {
         });
         binding.image = image;
         binding.audio = audio;
-        Some(Model::from_binding(id, binding))
+        let mut model = Model::from_binding(id, binding);
+        if let (Some(name), None) = (model.tokenizer_id(), model.provider()) {
+            model.request_frame = crate::RequestFrame::for_selection(id, Some(name));
+        }
+        Some(model)
     }
 }
 

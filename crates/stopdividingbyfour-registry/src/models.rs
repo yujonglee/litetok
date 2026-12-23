@@ -142,6 +142,16 @@ impl ResolvedText<'_> {
         let spec = crate::ModelSpec::text(self.tokenizer.id().as_str())
             .expect("validated tokenizer")
             .with_assignment(self.tokenizer.estimator_id());
+        let spec = match self.api {
+            Some(CountApi {
+                provider: CountProvider::Mistral,
+                single_message_overhead: Some(cost),
+                ..
+            }) => {
+                spec.with_mistral_framing(u16::try_from(cost).expect("validated provider overhead"))
+            }
+            _ => spec,
+        };
         if self.allows_exact() {
             spec
         } else {
@@ -1653,6 +1663,9 @@ reference = 'https://example.com'
     #[case::ranks_only("moonshotai/Kimi-K2-Instruct", false, false, None)]
     #[case::estimator_and_api("claude-sonnet-5-5", false, true, Some((CountProvider::Anthropic, Some(8))))]
     #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, Some(7))))]
+    #[case::codestral("codestral-2508", false, false, Some((CountProvider::Mistral, Some(3))))]
+    #[case::codestral_alias("mistral-code-fim-latest", false, false, Some((CountProvider::Mistral, Some(3))))]
+    #[case::mistral_medium_alias("mistral-medium-3.5", true, true, Some((CountProvider::Mistral, Some(15))))]
     #[case::gemini4("gemini-4-carbon", false, false, Some((CountProvider::Gemini, Some(34))))]
     #[case::gemini3("gemini-3.8-flash", false, false, Some((CountProvider::Gemini, Some(1))))]
     #[case::openai_api("gpt-6.3-astra", false, true, Some((CountProvider::OpenAi, Some(6))))]

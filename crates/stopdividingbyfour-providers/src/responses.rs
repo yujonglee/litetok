@@ -1,6 +1,6 @@
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
-use stopdividingbyfour_runtime::Framing;
+use stopdividingbyfour_runtime::RequestFrame;
 
 use crate::{
     json::{tagged, Object, Tagged},
@@ -8,7 +8,7 @@ use crate::{
     Error, ProviderRequest, RequestBody, Result,
 };
 
-/// An OpenAI Responses body (`POST /v1/responses` or `/v1/responses/input_tokens`).
+/// An OpenAI or Mistral Responses body (`POST /v1/responses` or `/v1/responses/input_tokens`).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(transparent)]
 pub struct Responses(Object<Body>);
@@ -17,6 +17,47 @@ impl RequestBody for Responses {
     fn model(&self) -> &str {
         let Self(Object(body)) = self;
         &body.model
+    }
+
+    fn into_request(self, frame: RequestFrame) -> Result<ProviderRequest> {
+        let Self(Object(body)) = self;
+        for (path, present) in [
+            ("previous_response_id", body.previous_response_id.is_some()),
+            ("conversation", body.conversation.is_some()),
+            ("prompt", body.prompt.is_some()),
+        ] {
+            if present {
+                return Err(Error::Unsupported {
+                    path: path.to_owned(),
+                    reason: "content stored by OpenAI cannot be counted",
+                });
+            }
+        }
+
+        let mut request = ProviderRequest::chat(body.model, frame);
+        if let Some(instructions) = body.instructions {
+            request.message("developer", None);
+            request.text(instructions);
+        }
+        request.tools(body.tools, "tools")?;
+        request.openai_choice(body.tool_choice, body.parallel_tool_calls);
+        request.openai_settings(
+            body.text.as_ref().map(|text| &text["format"]),
+            body.reasoning,
+        );
+        match body.input {
+            None => {}
+            Some(Input::Text(text)) => {
+                request.message("user", None);
+                request.text(text);
+            }
+            Some(Input::Items(items)) => {
+                for (i, InputItem(item)) in items.into_iter().enumerate() {
+                    push(&mut request, item, &Path::new(None, "input", i))?;
+                }
+            }
+        }
+        Ok(request)
     }
 }
 
@@ -106,44 +147,9 @@ enum Part {
 impl TryFrom<Responses> for ProviderRequest {
     type Error = Error;
 
-    fn try_from(Responses(Object(body)): Responses) -> Result<Self> {
-        for (path, present) in [
-            ("previous_response_id", body.previous_response_id.is_some()),
-            ("conversation", body.conversation.is_some()),
-            ("prompt", body.prompt.is_some()),
-        ] {
-            if present {
-                return Err(Error::Unsupported {
-                    path: path.to_owned(),
-                    reason: "content stored by OpenAI cannot be counted",
-                });
-            }
-        }
-
-        let mut request = Self::new(body.model, Framing::OPENAI);
-        if let Some(instructions) = body.instructions {
-            request.message("developer", None);
-            request.text(instructions);
-        }
-        request.tools(body.tools, "tools")?;
-        request.openai_choice(body.tool_choice, body.parallel_tool_calls);
-        request.openai_settings(
-            body.text.as_ref().map(|text| &text["format"]),
-            body.reasoning,
-        );
-        match body.input {
-            None => {}
-            Some(Input::Text(text)) => {
-                request.message("user", None);
-                request.text(text);
-            }
-            Some(Input::Items(items)) => {
-                for (i, InputItem(item)) in items.into_iter().enumerate() {
-                    push(&mut request, item, &Path::new(None, "input", i))?;
-                }
-            }
-        }
-        Ok(request)
+    fn try_from(body: Responses) -> Result<Self> {
+        let frame = RequestFrame::for_model(body.model());
+        body.into_request(frame)
     }
 }
 

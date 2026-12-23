@@ -26,6 +26,19 @@ impl Request for Items<'_> {
 }
 
 #[test]
+fn resolved_role_cost_is_independent_of_the_model_name() {
+    let spec = stopdividingbyfour_runtime::ModelSpec::text("cl100k_base").unwrap();
+    let turns = [USER, text("x")];
+    let overridden = Model::from_spec("mistral-large-4", &spec).unwrap();
+    assert_eq!(
+        overridden.estimate_request(Items(&turns)).unwrap().total(),
+        8
+    );
+    let private = Model::from_spec("private", &spec.with_mistral_framing(11)).unwrap();
+    assert_eq!(private.estimate_request(Items(&turns)).unwrap().total(), 12);
+}
+
+#[test]
 fn an_alias_of_a_custom_handle_inherits_its_effective_frame() {
     use stopdividingbyfour_runtime::CustomModel;
     let mut custom = CustomModel::new("private", CLAUDE).unwrap();
