@@ -12,8 +12,8 @@ use axum::{
     Extension, Json, Router,
 };
 use serde::Serialize;
-use stopdividingbyfour::{BundledCatalog, ModelRegistry, ModelSpec};
-use stopdividingbyfour_registry::{ModelCatalog, Registry};
+use stopdividingbyfour::{BundledCatalog, Model, ModelRegistry, ModelSpec};
+use stopdividingbyfour_registry::{Error, ModelCatalog, ModelId, Registry, Scope};
 use tokio::sync::Semaphore;
 
 pub use config::{Config, UpstreamConfig};
@@ -47,6 +47,20 @@ impl App {
     ) -> stopdividingbyfour_registry::Result<Self> {
         let weights = Registry::from_manifests(BundledCatalog::training_manifests())?;
         catalog.validate_estimators(&weights)?;
+        for (id, _) in catalog.models() {
+            let resolved = ModelId::new(id)
+                .and_then(|model| catalog.resolve_text(model))
+                .expect("validated catalog model");
+            if resolved
+                .tokenizer
+                .estimator
+                .as_ref()
+                .is_some_and(|policy| policy.scope == Scope::SingleUserRequest)
+                && Model::from_spec(id, &resolved.spec(id)).is_err()
+            {
+                return Err(Error::UncompiledRequestModel(id.into()));
+            }
+        }
         Ok(Self {
             registry: Box::new(|_: &str| Ok(None)),
             catalog: Arc::new(catalog),

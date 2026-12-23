@@ -108,6 +108,11 @@ async fn count(
         && matches!(selector, Selector::Model(id) if ModelId::new(id).is_some());
     let resolved = match app.resolve(selector, mode).await {
         Err(ApiError::Unknown) if best_effort => return substitute(None, input, permit).await,
+        Err(ApiError::Unsupported) if best_effort => {
+            // The registry knows the model, but binding produced no tokenizer name.
+            // Some("") selects the generic substitute and reports no_estimator.
+            return substitute(Some(""), input, permit).await;
+        }
         result => result?,
     };
     if let Selector::Model(model) = selector {

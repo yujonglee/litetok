@@ -8,6 +8,8 @@ Run from the repository root with `cargo run --locked --release -p stopdividingb
 
 Takes `mode` (`auto`, `estimate`, or `exact`, defaulting to `auto`), exactly one of `model` or `tokenizer`, and exactly one of `text`, `texts`, or `messages`.
 
+Claude’s local request estimator counts each nonempty `text` or entry in `texts` as a separate user message, including message framing. Empty strings contribute zero.
+
 ```sh
 curl -H 'Content-Type: application/json' \
   -d '{"model":"gpt-4o","mode":"exact","text":"Hello, world!"}' \
@@ -114,7 +116,7 @@ It applies to `auto` mode on `/count`, Responses and Anthropic Messages, for mod
 
 The server checks custom aliases, then bundled providers and pins, then public Hugging Face repositories. For an unlisted `owner/repo`, the first request sends the repository ID to the Hub and downloads metadata and tokenizer data at the resolved revision. The [catalog rules](../../crates/stopdividingbyfour-registry/families/README.md#adding-a-model) determine whether an estimator can be reused.
 
-Concurrent requests share a load per pinned digest or discovered repository. Parsed tokenizers expire after idle timeout or under capacity pressure. Pinned files stay on disk. After eviction the server resolves a discovered repository’s revision again.
+Concurrent requests share a load per pinned digest or discovered repository. The server caches missing repositories for up to 60 seconds, so a newly published repository may take a minute to appear. Parsed tokenizers expire after idle timeout or under capacity pressure. Pinned files stay on disk. After eviction the server resolves a discovered repository’s revision again.
 
 Set the optional `HF_TOKEN` environment variable to use [authenticated Hub rate limits](https://huggingface.co/docs/hub/rate-limits) for metadata and file requests. The server and trainer use anonymous requests when the variable is absent or blank. Discovery accepts public, ungated repositories. A failed configuration request leaves the parsed tokenizer available for exact counting. Estimate requests retry verification with exponential backoff and jitter, starting at 5–10 seconds and increasing to at most a minute.
 
@@ -128,7 +130,7 @@ tokenizer = "cl100k_base"
 ```
 
 - `BIND_ADDR` defaults to `127.0.0.1:3000`.
-- `TOKENIZER_CATALOG_DIR` defaults to the registry's `families` directory in the build checkout.
+- `TOKENIZER_CATALOG_DIR` defaults to the registry's `families` directory in the build checkout. Model IDs assigned to single-user request estimators must be compiled into the server binary. Media rules always come from the binary, including for Hub discoveries.
 - `TOKENIZER_CACHE_DIR` defaults to `target/tokenizers`. Prepopulate files named by lowercase SHA-256 digest.
 - `TOKENIZER_CACHE_BYTES` defaults to `134217728` (128 MiB).
 - `TOKENIZER_CACHE_IDLE_SECS` defaults to `900` (15 minutes).
