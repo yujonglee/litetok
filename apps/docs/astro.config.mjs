@@ -15,6 +15,7 @@ import { estimatorModels } from './plugins/vite/estimator-models.ts';
 import { imageRules } from './plugins/vite/image-rules.ts';
 import { notebookFences } from './plugins/vite/notebook-fences.ts';
 import { notebookSections } from './plugins/markdown/notebook-sections.ts';
+import { benchmarkInputs } from './plugins/benchmark-inputs.ts';
 import { packageName, repository, rustDocsLive, site } from './project.mjs';
 import { socialCardColors } from './theme-colors.mjs';
 
@@ -77,6 +78,7 @@ export default defineConfig({
   vite: {
     // Read the package manifest and theme at build time, outside the Workers runtime.
     define: {
+      __BENCHMARK_INPUTS__: JSON.stringify(benchmarkInputs()),
       __NOTEBOOK_PROJECT__: JSON.stringify({ packageName, repository, rustDocsLive, site }),
       __SOCIAL_CARD_COLORS__: JSON.stringify(socialCardColors),
     },
