@@ -86,19 +86,19 @@ function CardSkeleton() {
     <div
       role="status"
       aria-label="Rendering preview card"
-      className="flex size-full animate-pulse flex-col justify-between p-[6%] motion-reduce:animate-none"
+      className="flex size-full animate-pulse flex-col justify-between p-[6%] pb-[10%] motion-reduce:animate-none"
     >
       <div className="flex justify-between">
         <div className="h-4 w-2/5 rounded bg-muted" />
         <div className="h-4 w-1/5 rounded bg-muted" />
       </div>
       <div className="flex flex-col gap-2.5">
-        <div className="h-5 w-full rounded bg-muted" />
-        <div className="h-5 w-3/4 rounded bg-muted" />
+        <div className="h-3 w-full rounded bg-muted sm:h-5" />
+        <div className="h-3 w-3/4 rounded bg-muted sm:h-5" />
       </div>
       <div className="flex flex-col gap-2.5">
-        <div className="h-6 w-3/5 rounded bg-muted" />
-        <div className="h-6 w-1/4 rounded bg-muted" />
+        <div className="h-4 w-3/5 rounded bg-muted sm:h-6" />
+        <div className="h-4 w-1/4 rounded bg-muted sm:h-6" />
       </div>
     </div>
   );
@@ -107,12 +107,7 @@ function CardSkeleton() {
 function CountStatus({ notice, onRetry }: { notice: CountNotice; onRetry: () => void }) {
   return (
     <div data-slot="share-count-status" className="flex min-h-7 items-center gap-2 text-sm text-muted-foreground">
-      {notice.busy && (
-        <LoaderCircle aria-hidden="true" className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
-      )}
-      <span role="status" className="tabular-nums">
-        {notice.text}
-      </span>
+      <span role="status">{notice.text}</span>
       {notice.retry && (
         <Button type="button" variant="ghost" size="xs" onClick={onRetry} className="rounded-full text-foreground">
           Retry
@@ -157,6 +152,10 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const savedCard = useQuery(queries.savedCard(shareUrl, exactTokens));
   const cardUrl = savedCard.data ?? card.data?.url;
   const cardLoading = previewing && !cardUrl && (card.isFetching || savedCard.isFetching);
+  const notice = previewing && (canCount || exactTokens !== null) ? countNotice(exact, model) : null;
+  // The estimate-only image stays visible while the exact comparison renders.
+  const updatingCard = (savedCard.data ? savedCard : card).isPlaceholderData;
+  const progress = notice?.busy ? notice.text : updatingCard && 'Updating preview…';
 
   const handleCopy = async () => {
     setCopyState('idle');
@@ -248,7 +247,7 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
 
           <div
             data-slot="notebook-share-og-preview"
-            className="aspect-[1200/630] w-full overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+            className="relative aspect-[1200/630] w-full overflow-hidden rounded-xl border border-border bg-card shadow-sm"
           >
             {cardUrl ? (
               <img
@@ -263,22 +262,35 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
                 {validationError ?? card.error?.message}
               </div>
             )}
+            <div
+              role="status"
+              className={
+                progress
+                  ? 'absolute bottom-[2%] left-[6%] flex items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-xs text-foreground sm:bottom-[5%] sm:py-1'
+                  : 'sr-only'
+              }
+            >
+              {progress && (
+                <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
+              )}
+              {progress || (exactTokens !== null && notice?.text)}
+            </div>
           </div>
 
-          {!validationError &&
-            (canCount || exact.data?.status === 'counted' ? (
-              <CountStatus notice={countNotice(exact, model)} onRetry={() => void exact.refetch()} />
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={creating}
-                onClick={() => setCountRequested(draft)}
-              >
-                Count with xAI
-              </Button>
-            ))}
+          {notice && !notice.busy && exactTokens === null && (
+            <CountStatus notice={notice} onRetry={() => void exact.refetch()} />
+          )}
+          {previewing && !canCount && exactTokens === null && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={creating}
+              onClick={() => setCountRequested(draft)}
+            >
+              Count with xAI
+            </Button>
+          )}
 
           {savedCard.error && (
             <p className="text-xs text-muted-foreground">{savedCard.error.message} Your link still works.</p>

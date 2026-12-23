@@ -7,7 +7,7 @@
 
 /* Keep the dimming layer cheap even over a long notebook. */
 [data-slot="dialog-overlay"], [data-slot="drawer-overlay"] {
-  @apply bg-black/20 backdrop-filter-none;
+  @apply bg-black/35 backdrop-filter-none;
 }
 
 @media (prefers-reduced-motion: reduce) {
