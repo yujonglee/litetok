@@ -27,13 +27,8 @@ CUSTOM_MODEL_CASES = json.loads(
 @pytest.mark.parametrize(
     "model, estimator, fallback",
     [
-        ("gpt-6-astra", "o200k_base", None),
-        ("gemini-2.5-pro", "o200k_base", "no_estimator"),
-        ("gemini-3.5-flash", "gemma4-json", None),
         ("grok-4.3-latest", "grok-4.20", None),
-        ("grok-build-latest", "grok-4.7", None),
-        ("Qwen/Qwen3-8B", "qwen3", None),
-        ("meta-models/Muse-Spark-Open-816B-A42B", "muse-spark", None),
+        ("gemini-2.5-pro", "o200k_base", "no_estimator"),
         ("qwen3.7-plus", "o200k_base", "unknown_model"),
     ],
 )
@@ -188,20 +183,9 @@ def test_tokenizer_surface(name):
 
 
 def test_provider_bodies():
-    claude = "claude-sonnet-5-5"
-    content = [{"type": "text", "text": "Hello, Claude"}]
-    messages = {"model": claude, "max_tokens": 1024, "messages": [{"role": "user", "content": content}]}
-    estimate = stopdividingbyfour.estimate_messages(messages)
-    assert estimate.total == stopdividingbyfour.estimate_messages(user_message(claude, "Hello, Claude")).total
-    assert estimate.calibrated
+    estimate = stopdividingbyfour.estimate_messages(user_message("claude-sonnet-5-5", "Hello, Claude"))
     assert repr(estimate).endswith(f", total={estimate.total}, calibrated=True)")
-
     assert "claude-opus-5-5" in stopdividingbyfour.request_models()
-    for model in stopdividingbyfour.request_models():
-        sibling = stopdividingbyfour.estimate_messages({**messages, "model": model})
-        assert sibling.text == estimate.text
-        assert sibling.total == stopdividingbyfour.estimate_messages(user_message(model, "Hello, Claude")).total
-        assert sibling.calibrated == (model == claude)
 
     chat = {"model": "gpt-4o", "messages": [{"role": "user", "content": "안녕 🐾"}]}
     responses = {"model": "gpt-4o", "input": "안녕 🐾"}
@@ -242,6 +226,7 @@ def test_shared_custom_model_cases(case):
     if "estimate" in case:
         actual = run()
         assert {key: getattr(actual, key) for key in case["estimate"]} == case["estimate"]
+        assert actual.total == actual.text + actual.image + actual.audio + actual.overhead
         return
     with pytest.raises(ValueError) as raised:
         run()

@@ -40,6 +40,7 @@ mod estimate {
     #[case("grok-3", "grok-4.20", None)]
     #[case("grok-4.20-multi-agent-latest", "grok-4.20", None)]
     #[case("grok-4.3", "grok-4.20", None)]
+    #[case("grok-4.3-latest", "grok-4.20", None)]
     #[case("grok-4.7", "grok-4.7", None)]
     #[case("grok-build-latest", "grok-4.7", None)]
     #[case("grok-4.7-unmeasured", "o200k_base", Some("unknown_model"))]
@@ -57,6 +58,7 @@ mod estimate {
     #[case("Qwen/Qwen3-8B", "qwen3", None)]
     #[case("Qwen/Qwen3.5-9B", "qwen3.5", None)]
     #[case("Qwen/Qwen4-35B-A3B", "qwen4-compat", None)]
+    #[case("qwen3.7-plus", "o200k_base", Some("unknown_model"))]
     #[case("gemini-3.8-flash", "o200k_base", Some("unknown_model"))]
     fn best_effort_text(
         #[case] model: &str,

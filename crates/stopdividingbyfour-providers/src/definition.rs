@@ -2,7 +2,7 @@
 //! WebAssembly module, and both must pass `tests/custom-models.json`.
 
 use serde_json::{Map, Value};
-use stopdividingbyfour_runtime::{CustomModel, CustomModelError, Framing};
+use stopdividingbyfour_runtime::{CustomModel, CustomModelError, Framing, ToolFraming};
 
 use crate::{Error, Result};
 
@@ -105,26 +105,42 @@ fn framing_field<'a>(
     field: &str,
     case: FieldCase,
 ) -> Option<&'a mut usize> {
+    let Framing {
+        per_message,
+        per_name,
+        reply,
+        system,
+        tools: _,
+    } = framing;
     Some(match case.to_snake(field)?.as_str() {
-        "per_message" => &mut framing.per_message,
-        "per_name" => &mut framing.per_name,
-        "reply" => &mut framing.reply,
-        "system" => &mut framing.system,
+        "per_message" => per_message,
+        "per_name" => per_name,
+        "reply" => reply,
+        "system" => system,
         _ => return None,
     })
 }
 
 fn tool_field<'a>(framing: &'a mut Framing, field: &str, case: FieldCase) -> Option<&'a mut usize> {
-    let tools = &mut framing.tools;
+    let ToolFraming {
+        present,
+        present_serial,
+        choice_any,
+        choice_tool,
+        single_call,
+        parallel_turn,
+        parallel_call,
+        per_input,
+    } = &mut framing.tools;
     Some(match case.to_snake(field)?.as_str() {
-        "present" => &mut tools.present,
-        "present_serial" => &mut tools.present_serial,
-        "choice_any" => &mut tools.choice_any,
-        "choice_tool" => &mut tools.choice_tool,
-        "single_call" => &mut tools.single_call,
-        "parallel_turn" => &mut tools.parallel_turn,
-        "parallel_call" => &mut tools.parallel_call,
-        "per_input" => &mut tools.per_input,
+        "present" => present,
+        "present_serial" => present_serial,
+        "choice_any" => choice_any,
+        "choice_tool" => choice_tool,
+        "single_call" => single_call,
+        "parallel_turn" => parallel_turn,
+        "parallel_call" => parallel_call,
+        "per_input" => per_input,
         _ => return None,
     })
 }

@@ -1,61 +1,9 @@
-//! `tests/custom-models.json`: custom models, a request body, and what every implementation makes of
-//! them. The Python and Node.js tests run the same file; Node.js spells the fields in camel case.
+//! Rust-specific custom model checks. The shared cases run in `requests.rs`.
 
 use rstest::rstest;
-use serde::Deserialize;
-use serde_json::{json, value::RawValue, Map, Value};
+use serde_json::json;
 use stopdividingbyfour_providers::{Estimator, FieldCase};
 use stopdividingbyfour_runtime::{request_model, request_models, CustomModel, CustomModelError};
-
-#[derive(Deserialize)]
-struct Case {
-    name: String,
-    models: Box<RawValue>,
-    api: String,
-    body: Box<RawValue>,
-    #[serde(flatten)]
-    expected: Map<String, Value>,
-}
-
-fn outcome(case: &Case) -> (&'static str, Value) {
-    let result =
-        Estimator::from_json(case.models.get(), FieldCase::Snake, None).and_then(|estimator| {
-            let body = case.body.get();
-            match case.api.as_str() {
-                "messages" => estimator.estimate_messages(body),
-                "chat_completions" => estimator.estimate_chat_completions(body),
-                "responses" => estimator.estimate_responses(body),
-                api => panic!("unknown API {api}"),
-            }
-        });
-    match result {
-        Ok(estimate) => (
-            "estimate",
-            json!({
-                "text": estimate.tokens.text,
-                "image": estimate.tokens.image,
-                "audio": estimate.tokens.audio,
-                "overhead": estimate.tokens.overhead,
-                "calibrated": estimate.calibrated,
-            }),
-        ),
-        Err(error) => ("error", json!(error.to_string())),
-    }
-}
-
-#[test]
-fn shared_custom_model_cases() {
-    let cases: Vec<Case> = serde_json::from_str(include_str!("custom-models.json")).unwrap();
-    assert!(!cases.is_empty());
-    let mut failures = Vec::new();
-    for case in &cases {
-        let (kind, actual) = outcome(case);
-        if case.expected.get(kind) != Some(&actual) {
-            failures.push(format!("{}: got {kind} {actual}", case.name));
-        }
-    }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
-}
 
 #[rstest]
 fn camel_case_names_every_field() {

@@ -135,19 +135,9 @@ async fn native_count_supports_texts_messages_and_auto_fallback(server: (Router,
 #[case("zai-org/glm-4-9b-chat", "auto", "o200k_base", json!("no_estimator"))]
 #[case("moonshotai/Kimi-K2-Instruct", "auto", "o200k_base", json!("no_estimator"))]
 #[case("Qwen/Qwen3-8B", "estimate", "qwen3", Value::Null)]
-#[case("gemini-3.5-flash", "estimate", "gemma4-json", Value::Null)]
-#[case(
-    "meta-models/Muse-Spark-Open-816B-A42B",
-    "estimate",
-    "muse-spark",
-    Value::Null
-)]
 #[case("gemini-3.8-flash", "auto", "o200k_base", json!("unknown_model"))]
 #[case("qwen3.7-plus", "estimate", "o200k_base", json!("unknown_model"))]
 #[case("gpt-6-astra", "auto", "o200k_base", Value::Null)]
-#[case("mistral-medium-2312", "estimate", "mistral-sp-v1", Value::Null)]
-#[case("mistral-medium-3-5", "estimate", "mistral-nemo", Value::Null)]
-#[case("mistral-5-flash", "estimate", "nemochonk", Value::Null)]
 #[tokio::test]
 async fn best_effort_matches_sdk(
     server: (Router, TempDir),

@@ -20,6 +20,15 @@
   },
   {
     "api": "messages",
+    "name": "one user message on an untrained Claude sibling",
+    "body": {
+      "model": "claude-opus-5-5",
+      "messages": [{"role": "user", "content": "Hello, Claude"}]
+    },
+    "estimate": {"text": 5, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
+  },
+  {
+    "api": "messages",
     "name": "empty message",
     "body": {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": ""}]},
     "estimate": {"text": 0, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
