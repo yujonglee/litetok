@@ -434,6 +434,10 @@ impl Model {
     }
 
     /// Estimates tokens across all modalities present in `input`.
+    ///
+    /// # Panics
+    ///
+    /// If a text is longer than `i32::MAX` bytes.
     #[cfg(feature = "estimate")]
     pub fn count_estimate(&self, input: impl Countable) -> Result<TokenBreakdown> {
         let mut breakdown = TokenBreakdown {

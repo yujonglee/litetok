@@ -130,7 +130,7 @@ impl Model {
     ) -> Result<RequestEstimate> {
         let mut joint = model.estimator.joint();
         let mut shape = Shape::default();
-        request.visit(&mut |item| {
+        request.visit_joint(&mut |item| {
             shape.see(item);
             let text = match item {
                 Item::Part(ContentPart::Text(text)) | Item::Tool(text) => text,

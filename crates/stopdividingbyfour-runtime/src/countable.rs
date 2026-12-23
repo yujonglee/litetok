@@ -440,6 +440,12 @@ pub trait Request {
 
     /// Calls `each` with every item, in order.
     fn visit(&self, each: &mut dyn FnMut(Item<'_>));
+
+    /// Visits items grouped into turns for a whole-request estimator. A provider may
+    /// represent parallel calls as separate messages when counting each text on its own.
+    fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
+        self.visit(each);
+    }
 }
 
 impl<T: Request + ?Sized> Request for &T {
@@ -451,6 +457,10 @@ impl<T: Request + ?Sized> Request for &T {
     #[inline]
     fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
         (**self).visit(each)
+    }
+
+    fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
+        (**self).visit_joint(each)
     }
 }
 

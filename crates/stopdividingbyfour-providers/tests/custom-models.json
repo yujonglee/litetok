@@ -56,6 +56,21 @@
     "estimate": {"text": 20, "image": 0, "audio": 0, "overhead": 474, "calibrated": false}
   },
   {
+    "name": "serial chat calls with implicit auto choice",
+    "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"tools": {"present_serial": 500, "single_call": 81}}}],
+    "api": "chat_completions",
+    "body": {
+      "model": "claude-next",
+      "tools": [{"type": "function", "function": {"name": "f"}}],
+      "messages": [{
+        "role": "assistant",
+        "tool_calls": [{"type": "function", "function": {"name": "f", "arguments": "{\"a\": 1}"}}]
+      }],
+      "parallel_tool_calls": false
+    },
+    "estimate": {"text": 22, "image": 0, "audio": 0, "overhead": 604, "calibrated": false}
+  },
+  {
     "name": "names, through chat completions",
     "models": [{"id": "claude-next", "base": "claude-sonnet-5-5", "framing": {"per_message": 10, "per_name": 1000, "reply": 20, "system": 30, "tools": {"present": 400, "present_serial": 500, "choice_any": 60, "choice_tool": 70, "single_call": 81, "parallel_turn": 92, "parallel_call": 103, "per_input": 11}}}],
     "api": "chat_completions",
