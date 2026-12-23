@@ -73,7 +73,9 @@ reuse = "matching_raw_counts"
 | `ranks`, `vocabulary` | Only part of the tokenizer is pinned. [Kimi](bpe/kimi-k2.toml) illustrates why its wrapper matters. |
 | `documented` | A provider or SDK identifies a tokenizer. Check the linked reference for its scope. |
 
-Mistral API IDs pin native SentencePiece or Tekken files for exact server counts. Set `serve = true` on a SentencePiece source to enable it in the server. The trainer and server both use the Tekken file’s split pattern and reserve the configured number of special tokens before selecting ordinary ranks.
+A snapshot’s `exact.checkpoint` identifies a complete tokenizer by digest. Hosted support also depends on the source. The trainer can read Hugging Face `.model` files such as [mT5](unigram/mt5.toml) as SentencePiece when the evidence is `measured` or `file`. The server returns HTTP 422 (`mode_unavailable`) in exact mode for these checkpoints. Rank-only pins such as [Kimi K2](bpe/kimi-k2.toml) and [GLM-4-9B](bpe/glm-4-9b.toml) fall back to estimates in auto mode.
+
+For hosted SentencePiece counts, set `serve = true` on a direct `sentencepiece` URL, as in [Mistral](bpe/mistral-sp-v7.toml). The [Gemma](bpe/gemma3-sp.toml) URLs are for labels only. The trainer and server both use the Tekken file’s split pattern and reserve the configured number of special tokens before selecting ordinary ranks.
 
 Each `[[source]]` declares a `kind`. Use `tiktoken` for an encoding, `sentencepiece` or `tekken` for a direct URL, `huggingface` for repository files, and `provider` for documented model IDs. `sha256` hashes file bytes. `git_blob` is the Git object ID for metadata-only evidence.
 

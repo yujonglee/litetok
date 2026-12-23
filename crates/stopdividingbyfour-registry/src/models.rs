@@ -152,6 +152,11 @@ impl ResolvedText<'_> {
 }
 
 impl CatalogEntry {
+    /// Whether the evidence covers the whole tokenizer, including preprocessing.
+    pub fn is_complete(&self) -> bool {
+        self.complete
+    }
+
     pub fn estimator_id(&self) -> Option<EstimatorId<'_>> {
         self.estimator
             .as_ref()
