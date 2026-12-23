@@ -718,15 +718,24 @@ fn openai_overhead(request: &impl Request, first_user: u16, assistant_extra: u16
 fn grok_overhead(request: &impl Request, first_user: u16) -> usize {
     let mut total = 0;
     let mut previous = None;
+    let mut in_calls = false;
     request.visit(&mut |item| {
         let role = match item {
             Item::Message { role, .. } => role,
             Item::System => "system",
+            Item::ToolCall { .. } => {
+                // Each extra Chat call adds two controls around its name and input.
+                total += 2 * usize::from(in_calls);
+                in_calls = true;
+                return;
+            }
             _ => return,
         };
+        in_calls = false;
         let assistant = role == "assistant";
         total += match previous {
             None => usize::from(first_user) + 2 * usize::from(assistant),
+            Some("tool") if role == "tool" => 4,
             Some(last) if last == role => 1,
             Some(_) if assistant => 5,
             Some(_) => 3,
@@ -735,6 +744,7 @@ fn grok_overhead(request: &impl Request, first_user: u16) -> usize {
             "assistant" => "assistant",
             "user" => "user",
             "system" => "system",
+            "tool" => "tool",
             _ => "other",
         });
     });

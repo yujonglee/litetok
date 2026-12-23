@@ -692,6 +692,29 @@ fn raw_frames_bind_by_id_even_without_an_endpoint_or_trained_weights() {
 }
 
 #[test]
+fn grok_parallel_calls_and_replies_use_distinct_boundaries() {
+    use serde_json::json;
+    let estimator = Estimator::default();
+    for (id, first) in [("grok-4.7", 1251), ("grok-4.20", 186)] {
+        let call = json!({"type":"function","function":{"name":"f","arguments":"{}"}});
+        let reply = json!({"role":"tool","content":"Hello, world 7"});
+        for n in 1..=3 {
+            let mut messages = vec![
+                json!({"role":"user","content":"Hello, world 7"}),
+                json!({"role":"assistant","tool_calls":vec![call.clone(); n]}),
+            ];
+            messages.extend(vec![reply.clone(); n]);
+            let body = json!({"model":id,"messages":messages});
+            let estimate = estimator
+                .estimate_chat_completions(&body.to_string())
+                .unwrap();
+            // Live Chat usage grew by 13 per pair, including 7 content tokens.
+            assert_eq!(estimate.tokens.overhead, first + 8 + 6 * (n - 1));
+        }
+    }
+}
+
+#[test]
 fn downloaded_raw_frames_are_validated_and_generation_local() {
     use serde_json::{json, Value};
     let mut file: Value = serde_json::from_str(PUBLISHED).unwrap();
