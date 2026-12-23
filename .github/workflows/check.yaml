@@ -75,6 +75,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       package_name: ${{ steps.plan.outputs.package_name }}
       tools: ${{ steps.plan.outputs.tools }}
+      minimum: ${{ steps.plan.outputs.minimum }}
       matrix: ${{ steps.plan.outputs.matrix }}
       size_platform: ${{ steps.plan.outputs.size_platform }}
       run_python: ${{ steps.affected.outputs.run_python }}
@@ -136,8 +137,11 @@ jobs:
           python -m pip install --no-index wheels/*.whl
           python -I - <<'PY'
           import os
-          from importlib.metadata import version
-          assert version(os.environ["PACKAGE_NAME"]) == os.environ["VERSION"]
+          from importlib.metadata import distribution
+          from pathlib import Path
+          dist = distribution(os.environ["PACKAGE_NAME"])
+          assert dist.version == os.environ["VERSION"]
+          assert dist.read_text("licenses/LICENSE") == Path("LICENSE").read_text(encoding="utf-8")
           PY
       - uses: actions/upload-artifact@v4
         with:
@@ -195,6 +199,61 @@ jobs:
           path: bindings/node/artifacts/*.tgz
           if-no-files-found: error
           overwrite: true
+
+  minimum-versions:
+    needs: [plan, wheels, pack]
+    # Either artifact matrix may be skipped on PRs. Keep the initial run advisory.
+    if: ${{ !cancelled() && !failure() && github.event_name == 'pull_request' }}
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ fromJSON(needs.plan.outputs.minimum).python }}
+      - name: Check the facade and registry at their declared Rust versions
+        env:
+          MSRV: ${{ fromJSON(needs.plan.outputs.minimum).rust }}
+          REGISTRY_MSRV: ${{ fromJSON(needs.plan.outputs.minimum).registry }}
+        run: |
+          rustup toolchain install "$MSRV" "$REGISTRY_MSRV" --profile minimal --no-self-update
+          cargo +"$MSRV" check --locked -p stopdividingbyfour --features exact,providers,fetch,pyo3,napi
+          cargo +"$REGISTRY_MSRV" check --locked -p stopdividingbyfour-registry
+      - if: needs.plan.outputs.run_python == 'true'
+        uses: actions/download-artifact@v5
+        with:
+          name: wheel-linux-x64-gnu
+          path: wheels
+      - name: Test the installed wheel on the oldest supported Python
+        if: needs.plan.outputs.run_python == 'true'
+        run: |
+          python -m pip install --no-index wheels/*.whl
+          python -m pip install --upgrade 'pip>=25.1'
+          python -m pip install --group bindings/python/pyproject.toml:test
+          python -I -m pytest bindings/python/test_estimates.py
+      - if: needs.plan.outputs.run_node == 'true'
+        uses: ./.github/actions/setup-node
+        with:
+          node-version: ${{ fromJSON(needs.plan.outputs.minimum).node }}
+      - if: needs.plan.outputs.run_node == 'true'
+        uses: actions/download-artifact@v5
+        with:
+          name: packed-linux-x64-gnu
+          path: tarballs
+      - name: Load WASM and native packages on the oldest supported Node
+        if: needs.plan.outputs.run_node == 'true'
+        env:
+          PACKAGE_NAME: ${{ needs.plan.outputs.package_name }}
+          NAPI_RS_ENFORCE_VERSION_CHECK: '1'
+        run: |
+          mkdir consumer
+          cp .github/scripts/installed.mjs consumer/
+          cd consumer
+          echo '{"private":true}' > package.json
+          npm install --offline --ignore-scripts --no-audit --no-fund ../tarballs/*.tgz
+          node installed.mjs "$PACKAGE_NAME" "$PACKAGE_NAME-linux-x64-gnu"
 
   installed:
     needs: [plan, pack]

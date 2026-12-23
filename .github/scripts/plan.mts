@@ -26,7 +26,7 @@ const Mise = z.object({
 })
 
 export function plan(env: NodeJS.ProcessEnv, onMain: () => void) {
-  const { version } = manifests()
+  const { version, cargo, node, python } = manifests()
   const { target: sizeTarget } = z
     .object({ target: Platform })
     .parse(parse(readFileSync('tools/size/size.toml', 'utf8')))
@@ -55,23 +55,33 @@ export function plan(env: NodeJS.ProcessEnv, onMain: () => void) {
   }
   const { rust, ...pins } = Mise.parse(parse(readFileSync('mise.toml', 'utf8'))).tools
   const tools = { ...pins, rust: rust.version }
+  const registry = z
+    .object({ package: z.object({ 'rust-version': z.string() }) })
+    .parse(parse(readFileSync('crates/stopdividingbyfour-registry/Cargo.toml', 'utf8')))
+  const minimum = {
+    rust: cargo.workspace.package['rust-version'],
+    registry: registry.package['rust-version'],
+    node: node.engines.node.slice(2),
+    python: python.project['requires-python'].slice(2),
+  }
   const include = builders.map(({ target, runner }) => ({
     target,
     runner,
     native: nativeName(target),
     task: target === mainBuilder ? 'pack' : 'pack-native',
   }))
-  return { version, tools, matrix: { include }, sizePlatform }
+  return { version, tools, minimum, matrix: { include }, sizePlatform }
 }
 
 if (import.meta.main) {
-  const { version, tools, matrix, sizePlatform } = plan(process.env, () =>
+  const { version, tools, minimum, matrix, sizePlatform } = plan(process.env, () =>
     execFileSync('git', ['merge-base', '--is-ancestor', 'HEAD', 'origin/main']),
   )
   const lines = [
     `version=${version}`,
     `package_name=${packageName}`,
     `tools=${JSON.stringify(tools)}`,
+    `minimum=${JSON.stringify(minimum)}`,
     `matrix=${JSON.stringify(matrix)}`,
     `size_platform=${JSON.stringify(sizePlatform)}`,
   ]

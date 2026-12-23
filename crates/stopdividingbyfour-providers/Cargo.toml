@@ -8,6 +8,7 @@ repository.workspace = true
 description = "Internal provider request bodies. Depend on `stopdividingbyfour` with the `providers` feature instead."
 keywords = ["tokenizer", "tokens", "llm", "openai", "anthropic"]
 categories = ["text-processing"]
+exclude = ["tests/**"]
 
 [package.metadata.nx]
 scope = "scope:core"

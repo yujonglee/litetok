@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   appendFileSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -22,14 +23,17 @@ import {
   mainBuilder,
   names,
   nativeNames,
+  npmRegistry,
   packageName,
   platforms,
   Version,
   type Crate,
 } from './lib/catalog.mts'
-import { manifests } from './lib/manifests.mts'
+import { manifests, nodeManifest } from './lib/manifests.mts'
+import { bootstrapTarballs } from '../.github/scripts/bootstrap-npm.mts'
 import { crateIndexUrl, unpublished } from '../.github/scripts/crates.mts'
 import { plan } from '../.github/scripts/plan.mts'
+import { preflight } from '../.github/scripts/preflight.mts'
 import { pendingTarballs } from '../.github/scripts/publish.mts'
 
 function checkout(t: TestContext) {
@@ -52,7 +56,8 @@ function checkout(t: TestContext) {
 }
 
 test('preview lists all packages and leaves the checkout and tags unchanged', (t) => {
-  const { run, next, release } = checkout(t)
+  const { dir, run, current, next, release } = checkout(t)
+  appendFileSync(join(dir, 'Cargo.toml'), `\n[workspace.dependencies.example]\nversion = "${current}"\n`)
   run(
     'git',
     '-c',
@@ -61,15 +66,16 @@ test('preview lists all packages and leaves the checkout and tags unchanged', (t
     'user.email=test@example.invalid',
     'commit',
     '--quiet',
-    '--allow-empty',
     '--no-gpg-sign',
     '-m',
-    'fix: preserve empty inputs',
+    'chore: add a dependency matching the workspace version',
+    '--',
+    'Cargo.toml',
   )
   const tags = run('git', 'tag')
   const preview = release(next)
   assert(preview.includes('## ' + next))
-  assert(preview.includes('fix: preserve empty inputs'))
+  assert(preview.includes('chore: add a dependency matching the workspace version'))
   assert(preview.includes('PyPI  ' + packageName + ' ' + next))
   for (const name of names) assert(preview.includes(name + '@' + next))
   const { packages } = JSON.parse(run('cargo', 'metadata', '--locked', '--no-deps', '--format-version', '1')) as {
@@ -182,11 +188,46 @@ test('publish scripts and tools/lib only import one-way, Node, and production de
   }
 })
 
+test('the wheel and providers crate keep the MIT license when Git symlinks are disabled', () => {
+  for (const file of ['bindings/python/LICENSE', 'crates/stopdividingbyfour-providers/LICENSE']) {
+    assert(lstatSync(file).isFile())
+    assert.equal(readFileSync(file, 'utf8'), readFileSync('LICENSE', 'utf8'))
+  }
+})
+
+const publishedNpm = () => Response.json({ versions: { '0.0.0-stage': {}, '1.0.0': {} } })
+const stagedNpm = () => Response.json({ versions: { '0.0.0-stage': {} } })
+
+test('tag preflight checks every registry name and reports all missing packages', async () => {
+  const urls = [...crates.map(crateIndexUrl), ...names.map((name) => npmRegistry + name)]
+  const checked: string[] = []
+  await preflight(async (url) => {
+    checked.push(String(url))
+    return String(url).startsWith(npmRegistry) ? publishedNpm() : new Response()
+  })
+  assert.deepEqual(checked, urls)
+  const missing = [crateIndexUrl(crates[0]), npmRegistry + packageName]
+  await assert.rejects(
+    preflight(async (url) => (missing.includes(String(url)) ? new Response(null, { status: 404 }) : publishedNpm())),
+    (error: Error) => missing.every((url) => error.message.includes(url)),
+  )
+  await assert.rejects(
+    preflight(async (url) => (url === npmRegistry + packageName ? stagedNpm() : publishedNpm())),
+    /Bootstrap these names before tagging/,
+  )
+  await assert.rejects(
+    preflight(async () => new Response(null, { status: 503 })),
+    /HTTP 503/,
+  )
+})
+
 test('npm retries verify the whole batch and keep the main tarball last', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'stopdividingbyfour-npm-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const version = Version.parse('1.2.3')
   const archive = (name: string) => join(dir, name + '-' + version + '.tgz')
+  const manifest = JSON.parse(readFileSync(nodeManifest, 'utf8')) as { exports: object; files: string[] }
+  const pack = (name: string) => execFileSync('tar', ['-czf', archive(name), 'package'], { cwd: join(dir, name) })
   for (const name of names) {
     const cwd = join(dir, name)
     const root = join(cwd, 'package')
@@ -195,17 +236,15 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
     const fields =
       name === packageName
         ? {
-            exports: { './node': { default: './addon.js' } },
+            exports: manifest.exports,
             optionalDependencies: Object.fromEntries(nativeNames.map((n) => [n, version])),
           }
         : { main }
-    const files =
-      name === packageName
-        ? [packageName + '.wasm', 'registry.wasm', 'wasm-bytes.js', 'native.js', 'addon.js', 'wasm.js', 'index.d.ts']
-        : [main]
+    const files = name === packageName ? manifest.files : [main]
+    writeFileSync(join(root, 'LICENSE'), readFileSync('LICENSE'))
     for (const file of files) writeFileSync(join(root, file), name)
     writeFileSync(join(root, 'package.json'), JSON.stringify({ name, version, ...fields }))
-    execFileSync('tar', ['-czf', archive(name), 'package'], { cwd })
+    pack(name)
   }
   const missing: typeof fetch = async () => new Response(null, { status: 404 })
   const complete: typeof fetch = async (input) => {
@@ -222,6 +261,14 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
   assert.deepEqual(await pendingTarballs(dir, version, complete), [])
   const firstNative = nativeNames[0]
   assert(firstNative)
+  const newPlatform = await bootstrapTarballs(dir, version, async (url) => {
+    return url === npmRegistry + firstNative ? missing(url) : publishedNpm()
+  })
+  assert.deepEqual(newPlatform, [{ name: firstNative, file: archive(firstNative) }])
+  const replacement = await bootstrapTarballs(dir, version, async (url) =>
+    url === npmRegistry + firstNative ? stagedNpm() : publishedNpm(),
+  )
+  assert.deepEqual(replacement, newPlatform)
   const partial: typeof fetch = (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     return url.includes(firstNative) ? complete(input, init) : missing(input, init)
@@ -238,6 +285,12 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
     pendingTarballs(dir, version, async () => new Response(null, { status: 503 })),
     /Could not verify/,
   )
+  rmSync(join(dir, packageName, 'package', 'wasm.workerd.js'))
+  pack(packageName)
+  await assert.rejects(pendingTarballs(dir, version, missing), /wasm\.workerd\.js/)
+  rmSync(join(dir, firstNative, 'package', 'LICENSE'))
+  pack(firstNative)
+  await assert.rejects(pendingTarballs(dir, version, missing), /Missing LICENSE/)
 })
 
 test('crates.io sparse index paths follow the crate name', () => {
@@ -363,4 +416,12 @@ test('the release planner passes the same tool versions to hosted and container 
   const pins = JSON.parse(line.slice('tools='.length)) as Record<string, string>
   for (const name of ['node', 'npm', 'python', 'maturin']) assert.equal(pins[name], tools[name])
   assert.equal(pins.rust, tools.rust.version)
+  const minimum = lines.find((row) => row.startsWith('minimum='))
+  assert(minimum)
+  assert.deepEqual(JSON.parse(minimum.slice('minimum='.length)), {
+    rust: '1.89',
+    registry: '1.85',
+    node: '18',
+    python: '3.10',
+  })
 })

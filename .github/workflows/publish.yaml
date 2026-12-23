@@ -22,8 +22,32 @@ jobs:
     with:
       pypi_only_version: ${{ inputs.pypi_only_version }}
 
-  pypi:
+  preflight:
     needs: check
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            .github/scripts
+            tools/lib
+      - uses: ./.github/actions/setup-node
+        with:
+          node-version: ${{ fromJSON(needs.check.outputs.tools).node }}
+          pnpm-version: ${{ fromJSON(needs.check.outputs.tools).pnpm }}
+          pnpm-install: 'true'
+          pnpm-filter: .
+          pnpm-prod: 'true'
+      - run: node .github/scripts/preflight.mts
+
+  pypi:
+    needs: [check, preflight]
+    if: >-
+      !cancelled() && needs.check.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' || needs.preflight.result == 'success')
     runs-on: ubuntu-24.04
     environment: release
     concurrency: pypi-release
@@ -40,7 +64,7 @@ jobs:
           skip-existing: true
 
   npm:
-    needs: check
+    needs: [check, preflight]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     environment: release
@@ -71,7 +95,7 @@ jobs:
       - run: node .github/scripts/publish.mts tarballs "${{ needs.check.outputs.version }}"
 
   crates:
-    needs: check
+    needs: [check, preflight]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     environment: release

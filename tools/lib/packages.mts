@@ -13,12 +13,16 @@ import {
   wasmFile,
 } from './catalog.mts'
 
+const targetPath = z.string().startsWith('./')
+const conditions = z.record(z.string(), targetPath)
 const Package = z.discriminatedUnion('name', [
   z.object({
     name: z.literal(packageName),
     version: Version,
     optionalDependencies: z.record(z.string(), z.string()),
-    exports: z.object({ './node': z.object({ default: z.string().regex(/^\.\/[\w-]+\.js$/) }) }),
+    exports: z
+      .object({ './node': z.object({ default: z.string().regex(/^\.\/[\w-]+\.js$/) }).catchall(targetPath) })
+      .catchall(conditions),
   }),
   z.object({ name: z.literal(nativeNames), version: Version, main: z.string() }),
 ])
@@ -29,10 +33,11 @@ export function verify(file: string, name: PackageName, version: Version) {
   const files = tar('-tf', file).split(/\r?\n/)
   assert.equal(pkg.name, name)
   assert.equal(pkg.version, version)
+  assert(files.includes('package/LICENSE'), 'Missing LICENSE in ' + name)
   if (pkg.name === packageName) {
     assert.deepEqual(pkg.optionalDependencies, Object.fromEntries(nativeNames.map((n) => [n, version])))
-    const addon = pkg.exports['./node'].default.slice(2)
-    for (const entry of [wasmFile, 'registry.wasm', 'wasm-bytes.js', 'native.js', addon, 'wasm.js', 'index.d.ts']) {
+    const targets = Object.values(pkg.exports).flatMap((entry) => Object.values(entry).map((path) => path.slice(2)))
+    for (const entry of [wasmFile, 'registry.wasm', 'wasm-bytes.js', 'native.js', ...targets]) {
       assert(files.includes('package/' + entry), entry)
     }
     assert(!files.some((f) => f.endsWith('.node')))
