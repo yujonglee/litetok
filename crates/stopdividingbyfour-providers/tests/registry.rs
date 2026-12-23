@@ -679,6 +679,11 @@ fn raw_frames_bind_by_id_even_without_an_endpoint_or_trained_weights() {
             assert_eq!(overhead(&body), 13 + system + tools + 39 + 13);
             body["messages"][1]["content"] = json!([call, call]);
             assert_eq!(overhead(&body), 13 + system + tools + 25 + 2 * (38 + 13));
+            let parallel = overhead(&body);
+            body["messages"][1]["content"] = json!([call]);
+            let assistant = body["messages"][1].clone();
+            body["messages"].as_array_mut().unwrap().insert(2, assistant);
+            assert_eq!(overhead(&body), parallel);
         }
     }
 }

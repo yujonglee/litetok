@@ -747,20 +747,24 @@ fn grok_overhead(request: &impl Request, first_user: u16) -> usize {
 fn anthropic_overhead(request: &impl Request, framing: Framing) -> usize {
     let mut items = FramedItems::default();
     let mut previous = None;
-    let mut continuations = 0;
+    let mut continuation = false;
+    let mut separators = 0;
     request.visit(&mut |item| {
-        items.see(item);
         if let Item::Message { role, .. } = item {
             let user = role == "user";
             if previous == Some(user) {
-                continuations += 1;
+                // Preserve the turn's parallel call count across message boundaries.
+                continuation = items.calls == 0;
+                return;
             }
             previous = Some(user);
+        } else if continuation && matches!(item, Item::Part(ContentPart::Text(_))) {
+            separators += 1;
         }
+        continuation = false;
+        items.see(item);
     });
-    // Consecutive messages from one speaker share a turn, separated by one token.
-    items.messages -= continuations;
-    items.overhead(&framing).saturating_add(continuations)
+    items.overhead(&framing).saturating_add(separators)
 }
 
 struct FramedRequest<R> {
