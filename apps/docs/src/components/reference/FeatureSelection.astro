@@ -1,0 +1,288 @@
+---
+import study from '../../../data/feature-ablation.json';
+import { rationale } from '../../data/feature-rationale';
+import corpus from '../../lib/corpus-samples.ts?summary';
+
+const source = `https://github.com/${__NOTEBOOK_PROJECT__.repository}/tree/main/crates`;
+const { raw, request } = study;
+const { full, emoji, kana, group18, without_scripts, patterns, pair_surprise } = raw.results;
+const variants = [
+  ['full', 'Full fit', 23],
+  ['kana', 'Share one kana weight', 22],
+  ['group18', 'Share script weights', 18],
+  ['group16', 'Share script weights', 16],
+  ['byte_corrections', 'Drop six byte adjustments', 17],
+  ['patterns', 'Drop formatting and digits', 18],
+  ['without_scripts', 'Drop named script and symbol counts', 9],
+] as const;
+const names = Object.keys(rationale) as (keyof typeof rationale)[];
+if (study.corpus !== corpus.digest || names.join() !== study.features.join()) {
+  throw new Error('Refresh feature ablations for the current corpus and feature order');
+}
+const number = (n: number) => n.toLocaleString('en-US');
+const average = (counts: number[]) => (counts.reduce((a, b) => a + b, 0) / counts[0]!).toFixed(2);
+const percent = (n: number) => `${n.toFixed(3)}%`;
+const delta = (n: number) => (n > 0 ? '+' : '') + n.toFixed(n && Math.abs(n) < 0.001 ? 4 : 3);
+const languages = new Intl.DisplayNames('en', { type: 'language' });
+const labels: Record<string,string> = {
+  c: 'C', javascript: 'JavaScript', python: 'Python', json: 'JSON',
+  rst: 'reStructuredText', prompt: 'Prompts', summary: 'Summaries',
+};
+const domain = (name: string) => name.startsWith('wiki-') ? languages.of(name.slice(5)) : labels[name] ?? name;
+---
+<section aria-labelledby="feature-selection">
+  <h2 id="feature-selection">Feature selection</h2>
+  <p>
+    We kept 23 features for raw text. Every single removal raised validation error by
+    more than one percentage point for at least one tokenizer and text group.
+    The single-user request fit can skip seven features because all their training values are zero.
+  </p>
+  <p class="mt-3">
+    A raw text activates <strong>{average(raw.train)} of 23 counters</strong> on average in training
+    and <strong>{average(raw.test)}</strong> on the test split. Which ones matter depends on the text.
+    Removing <code>hangul</code> raises average test error by {(raw.results.hangul.test - full.test).toFixed(3)} percentage
+    points overall and {raw.results.hangul.worstTest.change.toFixed(3)} points on Korean Wikipedia.
+  </p>
+  <p class="mt-3">
+    The trainer reuses each row’s nonzero terms across all 61 solves.
+    During <a href="/docs/inference#estimate">inference</a>, the SDK scores each input once
+    using all 23 weights stored in 92 bytes.
+  </p>
+  <p class="mt-3">
+    We tested skipping a group when its counts were all zero. The two groups covered Han
+    through Arabic and emoji through Thai. Across {number(raw.test[0]!)} raw test texts,
+    1,176 could skip both groups, 980 could skip one and three needed both. That reduced
+    the average to 12.95 products per text. Checking the groups still took time. On a local
+    Node.js WebAssembly benchmark, median time for 16 ASCII characters rose from 120 to 129 ns.
+    We kept the simpler fixed loop.
+  </p>
+
+  <h3 id="refits">Comparing smaller feature sets</h3>
+  <p>
+    We refitted each of the {raw.models.length} bundled raw tokenizers on the same training texts
+    with fewer independent weights. Lower MAPE is better. The last column shows the
+    largest increase for any one tokenizer and validation group, in percentage points.
+  </p>
+  <div class="my-5 overflow-x-auto">
+    <table class="w-full text-left text-sm tabular-nums">
+      <thead><tr>
+        <th scope="col">Experiment</th><th scope="col">Weights</th><th scope="col">Train</th>
+        <th scope="col">Validation</th><th scope="col">Test</th><th scope="col">Largest increase</th>
+      </tr></thead>
+      <tbody>
+        {variants.map(([key, label, size]) => {
+          const result = raw.results[key];
+          const worst = result.worstValidation;
+          return (
+            <tr>
+              <th scope="row">{label}</th>
+              <td>{size}</td><td>{percent(result.train)}</td>
+              <td>{percent(result.check)}</td><td>{percent(result.test)}</td>
+              <td>{key === 'full' ? '—' : (
+                <>{domain(worst.domain)} {delta(worst.change)}
+                  <span class="block text-xs text-muted-foreground">{worst.tokenizer}</span>
+                </>
+              )}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+  <ul class="list-disc space-y-3 pl-5">
+    <li>
+      <strong>Writing systems.</strong> Removing the named script and symbol counts raises
+      test MAPE from {percent(full.test)} to {percent(without_scripts.test)}.
+      Sharing one kana weight comes closest to the full fit. Test error rose
+      by {(kana.test - full.test).toFixed(3)} points overall and {kana.worstTest.change.toFixed(3)} points
+      on Japanese. We kept separate weights because the SDK already distinguishes
+      both scripts and stores both slots. The 18-weight fit raises validation error
+      by {group18.worstValidation.change.toFixed(3)} points on {domain(group18.worstValidation.domain)} for <code>{group18.worstValidation.tokenizer}</code>.
+    </li>
+    <li>
+      <strong>Formatting and numbers.</strong> Separators and digit runs help distinguish
+      structured data from prose. Removing these five features together raises test error
+      on JSON by {patterns.worstTest.change.toFixed(3)} points.
+    </li>
+    <li>
+      <strong>Spelling.</strong> Two words of the same length can differ in how often their
+      letter pairs occur. Removing the pair score raises test MAPE to {percent(pair_surprise.test)}.
+    </li>
+  </ul>
+
+  <h3 id="arabic-experiment">When one script count is too coarse</h3>
+  <p>
+    <strong>Experimental alternative for <code>qwen3</code>.</strong> The shipped 23-feature
+    model gives the same weight to every character in U+0600–U+06FF.
+    Dropping that counter raises Arabic test MAPE by {raw.results.arabic.worstTest.change.toFixed(3)} points
+    across the {raw.models.length} tokenizers. Yet a single rate can overestimate Arabic
+    and underestimate Urdu and Persian.
+  </p>
+  <p class="mt-3">
+    We tried giving Arabic training rows 1.5 times their usual importance. That lowered
+    the shared coefficient and made both underestimates worse. A second experiment kept
+    the Arabic count and added two counters for letters common in Persian and Urdu.
+    We fitted on training rows and chose each design using the three languages’ validation errors.
+  </p>
+  <div class="my-5 overflow-x-auto">
+    <table class="w-full text-left text-sm tabular-nums">
+      <caption class="mb-2 text-left">qwen3 MAPE on the frozen test split</caption>
+      <thead><tr>
+        <th scope="col">Group</th><th scope="col">Texts</th><th scope="col">Shipped</th>
+        <th scope="col">Arabic rows ×1.5</th><th scope="col">Two extra counters</th>
+      </tr></thead>
+      <tbody>
+        <tr><th scope="row">Arabic</th><td>69</td><td>26.201%</td><td>16.579%</td><td>12.211%</td></tr>
+        <tr><th scope="row">Urdu</th><td>63</td><td>23.481%</td><td>28.738%</td><td>8.547%</td></tr>
+        <tr><th scope="row">Persian</th><td>70</td><td>14.861%</td><td>21.628%</td><td>8.043%</td></tr>
+        <tr><th scope="row">All groups</th><td>2,159</td><td>12.898%</td><td>12.965%</td><td>11.794%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <details class="mb-4 text-sm">
+    <summary class="cursor-pointer font-medium">How the two experimental counters work</summary>
+    <p class="mt-3">
+      Let A count Arabic-block characters. U counts occurrences of U+0679, U+0688, U+0691,
+      U+06BA, U+06BE, U+06C1 and U+06D2. E counts those plus U+067E, U+0686, U+0698,
+      U+06A9, U+06AF and U+06CC. Each marker contributes up to eight characters of
+      evidence, capped at the total block count. Quoted words can also trigger a marker.
+    </p>
+    <p class="mt-3">
+      We refitted just these three terms on training texts containing the block.
+      With rounded coefficients, the qwen3 contribution
+      was <code>0.390927 × A + 0.236649 × min(A, 8 × E) + 0.116786 × min(A, 8 × U)</code>.
+    </p>
+  </details>
+  <p>
+    On 674 separate <a href="https://github.com/UniversalDependencies/UD_Arabic-PADT/blob/r2.15/ar_padt-ud-test.conllu">Arabic PADT sentences</a>,
+    qwen3 MAPE fell from 36.834% to 10.904%, but estimates more than 10% below the
+    exact count rose from 2 to 35. On <code>qwen3.5</code>, Persian corpus test MAPE
+    rose from 12.049% to 12.477%. The two counters remain experimental. Shipping them
+    would require a new inference contract and SDK support.
+  </p>
+
+  <h3 id="features">Individual features</h3>
+  <p>
+    Each row shows a fresh fit with just that feature removed. Positive changes mean more error
+    without it. Changes are in percentage points relative to the full fit. Coverage counts texts
+    where the feature is nonzero. The last column shows the test group with the largest increase
+    after averaging across tokenizers.
+  </p>
+  <p class="mt-3">
+    Scripts identify character ranges. A Japanese sentence can contribute to Han, hiragana
+    and katakana together. Greek through Thai count bytes twice, once in <code>other_bytes</code>
+    and once in a script adjustment. Removing an adjustment can shift the shared rate,
+    affecting other languages too.
+  </p>
+  <div class="my-5 overflow-x-auto">
+    <table class="w-full text-left text-sm tabular-nums">
+      <thead><tr>
+        <th scope="col">Feature and rationale</th><th scope="col">Coverage<br/>train / test</th>
+        <th scope="col">Δ train</th><th scope="col">Δ validation</th><th scope="col">Δ test</th>
+        <th scope="col">Test group</th>
+      </tr></thead>
+      <tbody>
+        {names.map((name, i) => {
+          const result = raw.results[name];
+          return (
+            <tr id={name}>
+              <th scope="row" class="min-w-64">
+                <code>{name}</code>
+                <span class="mt-1 block text-muted-foreground">{rationale[name]}</span>
+                <span class="mt-2 block text-xs">
+                  Largest validation increase · {domain(result.worstValidation.domain)} ({result.worstValidation.tokenizer}) {delta(result.worstValidation.change)}
+                </span>
+              </th>
+              <td>{number(raw.train[i]!)} / {number(raw.test[i]!)}</td>
+              <td>{delta(result.train - full.train)}</td>
+              <td>{delta(result.check - full.check)}</td>
+              <td>{delta(result.test - full.test)}</td>
+              <td>{domain(result.worstTest.domain)}<br/>{delta(result.worstTest.change)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+  <p>
+    <strong>Why keep emoji?</strong> Only seven training texts and no test texts activate this
+    counter. The tiny test change comes from refitting other weights. On the two separate
+    emoji fixtures, removing it takes mean error from {percent(full.legacyEmoji)} to {percent(emoji.legacyEmoji)}.
+    Two examples give limited evidence about other emoji sequences.
+  </p>
+
+  <h3 id="requests">Single-user requests</h3>
+  <p>
+    The Claude fit uses {request.train[0]} labeled training messages and {request.test[0]} test messages.
+    The training data has no examples for {names.filter((_, i) => request.train[i] === 0).join(', ')}.
+    The trainer solves for <strong>{request.train.filter(Boolean).length} weights</strong> and fills
+    the unsupported slots with zero. This reproduces every stored weight and {percent(request.results.full.test)} test
+    MAPE. The 80 calibration messages and the test set
+    also lack examples of these features. More labeled messages could activate those columns.
+  </p>
+  <details class="my-5">
+    <summary class="cursor-pointer font-medium">Request error changes by feature</summary>
+    <div class="overflow-x-auto">
+      <table class="mt-3 w-full text-left text-sm tabular-nums">
+        <thead><tr>
+          <th scope="col">Omitted feature</th><th scope="col">Coverage<br/>train / test</th>
+          <th scope="col">Δ train</th><th scope="col">Δ calibration</th><th scope="col">Δ test</th>
+        </tr></thead>
+        <tbody>
+          {names.map((name, i) => {
+            const result = request.results[name];
+            const baseline = request.results.full;
+            return (
+              <tr>
+                <th scope="row"><code>{name}</code></th>
+                <td>{request.train[i]} / {request.test[i]}</td>
+                <td>{delta(result.train - baseline.train)}</td>
+                <td>{delta(result.check - baseline.check)}</td>
+                <td>{delta(result.test - baseline.test)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <h3 id="method">Reproduce the study</h3>
+  <p>
+    The <a href={`${source}/stopdividingbyfour-train/research/ablation.rs`}>offline experiment</a> verifies
+    that fitting all columns reproduces the bundled weights bit for bit.
+    It uses the <a href="#fit">production training weights</a> on {number(raw.train[0]!)} training
+    rows including fixtures. To score each split, it divides the absolute error of each
+    rounded estimate by the exact count with a minimum denominator of one, then averages equally
+    over rows and finally over tokenizers. Test results describe this frozen sample.
+  </p>
+  <p class="mt-3">
+    For the 18- and 16-weight script fits, we start from each tokenizer’s full training
+    coefficients. At each step we merge the two groups with the smallest increase in
+    within-group squared deviation (Ward’s method). Han through Arabic can merge with each
+    other, as can the six byte adjustments. We sum each group’s columns and refit.
+    The kana experiment combines only hiragana and katakana.
+    The formatting experiment drops newlines, case changes, whitespace runs, punctuation
+    runs and digit groups. The nine-weight fit keeps the first eight features and <code>other_bytes</code>.
+  </p>
+  <p class="mt-3 text-sm">Raw tokenizers · {raw.models.join(', ')}</p>
+  <p class="mt-4">
+    Follow the <a href={`${source}/stopdividingbyfour-train/data#reproduce-the-feature-selection-study`}>reproduction steps</a> or
+    inspect the <a href={`${source}/stopdividingbyfour-core/src/text/script.rs`}>script ranges</a> and
+    the <a href={`${source}/stopdividingbyfour-train/scripts/pair_table.py`}>pair table calculation</a>.
+  </p>
+</section>
+
+<style>
+  h3 { margin: 1.75rem 0 0.5rem; }
+  th, td {
+    padding: 0.75rem 0.5rem;
+    vertical-align: top;
+    text-align: right;
+    white-space: nowrap;
+  }
+  th:first-child { text-align: left; white-space: normal; padding-left: 0; }
+  tbody tr { border-top: 1px solid var(--border); }
+  tbody th { font-weight: 400; }
+  thead th { font-weight: 500; color: var(--muted-foreground); }
+</style>

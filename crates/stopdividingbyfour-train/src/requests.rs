@@ -30,7 +30,7 @@ pub struct RequestReport<'a> {
 type Labeled<'a> = BTreeMap<&'static str, Vec<(&'a Row, usize)>>;
 
 /// The corpus rows that have a recorded request count. The others are skipped.
-fn label<'a>(entry: &Entry, pin: &str, corpus: &'a Corpus) -> Result<Labeled<'a>> {
+pub(crate) fn label<'a>(entry: &Entry, pin: &str, corpus: &'a Corpus) -> Result<Labeled<'a>> {
     let id = entry.id();
     let path = entry.counts_path();
     let bytes = match std::fs::read(&path) {

@@ -152,7 +152,7 @@ impl<'a> Trainer<'a> {
 
 /// How many times a training row's error counts. Most groups are Wikipedia in other languages, which
 /// would otherwise outweigh English, code and prompts.
-fn importance(domain: &str) -> f64 {
+pub(crate) fn importance(domain: &str) -> f64 {
     match domain {
         "prompt" => 10.0,
         "wiki-en" | "python" | "javascript" | "json" => 3.0,
