@@ -6,10 +6,15 @@ import { domain, snapshotContract, snapshotPath } from '../config.ts';
 import { currentSnapshot, latest, readSnapshot } from './registry.ts';
 
 type MediaEntry = { formula: { type: string } };
+type Framing = { tools: Record<string, number> };
 type Snapshot = {
   schema_major: number;
+  version: number;
   request_rule: string;
   media_rule: string;
+  tokenizers: { id: string; family: string }[];
+  models: { id: string; framing?: Framing }[];
+  fits: { id: string; training: { single_user_request?: { trained: Framing } } }[];
   images: MediaEntry[];
   audio: MediaEntry[];
 };
@@ -18,22 +23,77 @@ function formulaTypes(entries: MediaEntry[]) {
   return [...new Set(entries.map(({ formula }) => formula.type))].sort();
 }
 
-function checkContract(json: string) {
-  const { schema_major, request_rule, media_rule, images, audio }: Snapshot = JSON.parse(json);
+function checkContract(snapshot: Snapshot) {
+  const { schema_major, request_rule, media_rule, images, audio, tokenizers, models, fits } = snapshot;
+  const { tokenizerFamilies, framing, ...rules } = snapshotContract;
+  const review = `Review SDK compatibility and the URL namespace with the owner before updating snapshotContract for ${snapshotPath}`;
   assert.deepEqual(
     { schema_major, request_rule, media_rule, images: formulaTypes(images), audio: formulaTypes(audio) },
-    snapshotContract,
-    `Review SDK compatibility and the URL namespace with the owner before updating snapshotContract for ${snapshotPath}`,
+    rules,
+    review,
   );
   assert.equal(snapshotPath, `/v${schema_major}`, 'Align snapshotPath with the published schema_major');
+
+  for (const { id, family } of tokenizers) {
+    assert.ok(tokenizerFamilies.includes(family), `Unsupported tokenizer family ${family} for ${id}. ${review}`);
+  }
+
+  function checkFrame(frame: Framing, source: string) {
+    assert.deepEqual(
+      { fields: Object.keys(frame).sort(), tools: Object.keys(frame.tools).sort() },
+      framing,
+      `Incompatible framing for ${source}. ${review}`,
+    );
+  }
+  for (const model of models) {
+    if (model.framing) checkFrame(model.framing, `model ${model.id}`);
+  }
+  for (const { id, training } of fits) {
+    if (training.single_user_request) checkFrame(training.single_user_request.trained, `fit ${id}`);
+  }
 }
 
 test('latest matches the validated Rust catalog byte for byte', () => {
   const { json, version } = readSnapshot();
-  checkContract(json);
+  checkContract(JSON.parse(json));
   const generated = currentSnapshot()(version);
-  checkContract(generated);
+  checkContract(JSON.parse(generated));
   assert.equal(json, generated, 'run mise exec -- pnpm nx run @stopdividingbyfour/registry-worker:snapshot');
+});
+
+function nextRevision(): Snapshot {
+  const snapshot: Snapshot = JSON.parse(readSnapshot().json);
+  snapshot.version++;
+  return snapshot;
+}
+
+test('a data revision can add a model with existing framing fields but cannot introduce new ones', () => {
+  const snapshot = nextRevision();
+  const model = snapshot.models.find((entry) => entry.framing);
+  assert.ok(model?.framing);
+  const framing = structuredClone(model.framing);
+  framing.tools.present = 42;
+  snapshot.models.push({ ...model, id: 'new-model', framing });
+  checkContract(snapshot);
+
+  Object.assign(framing, { per_turn: 1 });
+  assert.throws(() => checkContract(snapshot), /Incompatible framing for model new-model/);
+});
+
+test('a data revision cannot add a nested tool field to a trained frame', () => {
+  const snapshot = nextRevision();
+  const fit = snapshot.fits.find(({ training }) => training.single_user_request);
+  assert.ok(fit?.training.single_user_request);
+  fit.training.single_user_request.trained.tools.per_output = 1;
+  assert.throws(() => checkContract(snapshot), /Incompatible framing for fit/);
+});
+
+test('a data revision cannot add a tokenizer family', () => {
+  const snapshot = nextRevision();
+  const tokenizer = snapshot.tokenizers.at(-1);
+  assert.ok(tokenizer);
+  tokenizer.family = 'future';
+  assert.throws(() => checkContract(snapshot), /Unsupported tokenizer family future/);
 });
 
 test('only latest is published', () => {
