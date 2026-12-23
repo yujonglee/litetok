@@ -22,6 +22,7 @@ fn o200k_index() -> usize {
 }
 
 #[rstest]
+#[case(StopDividingByFourStatus::InvalidUtf8 as i32, c"input is not valid UTF-8")]
 #[case(StopDividingByFourStatus::InvalidVideo as i32, c"missing or invalid video metadata or unsupported sampling options")]
 #[case(1, c"unknown status")]
 #[case(-999, c"unknown status")]
@@ -61,21 +62,74 @@ fn tokenizer_discovery_and_lookup() {
         assert!(fam_len > 0);
     }
 
-    let mut found = 0;
-    let bad = b"not_a_tokenizer";
-    assert_eq!(
-        unsafe { stopdividingbyfour_tokenizer_find(bad.as_ptr(), bad.len(), &mut found) },
-        StopDividingByFourStatus::UnknownTokenizer
-    );
-    assert_eq!(
-        unsafe { stopdividingbyfour_tokenizer_find(ptr::null(), 0, &mut found) },
-        StopDividingByFourStatus::UnknownTokenizer
-    );
-    assert_eq!(
-        unsafe { stopdividingbyfour_tokenizer_find(bad.as_ptr(), bad.len(), ptr::null_mut()) },
-        StopDividingByFourStatus::NullPointer
-    );
     assert!(!stopdividingbyfour_tokenizer_supports_exact(count));
+}
+
+#[rstest]
+fn lookup_errors_preserve_output() {
+    use StopDividingByFourStatus::*;
+
+    type Find = unsafe extern "C" fn(*const u8, usize, *mut usize) -> StopDividingByFourStatus;
+    let lookups: &[(Find, StopDividingByFourStatus)] = &[
+        (stopdividingbyfour_tokenizer_find, UnknownTokenizer),
+        #[cfg(feature = "estimate")]
+        (stopdividingbyfour_request_model_find, UnknownModel),
+        (stopdividingbyfour_image_spec_find, UnknownImageSpec),
+        (stopdividingbyfour_audio_spec_find, UnknownAudioSpec),
+        (stopdividingbyfour_video_spec_find, UnknownVideoSpec),
+        (
+            stopdividingbyfour_image_spec_find_for_model,
+            UnsupportedModality,
+        ),
+        (
+            stopdividingbyfour_audio_spec_find_for_model,
+            UnsupportedModality,
+        ),
+        (
+            stopdividingbyfour_video_spec_find_for_model,
+            UnsupportedModality,
+        ),
+    ];
+    for &(find, missing) in lookups {
+        let mut index = usize::MAX;
+        let invalid = b"\xff".as_ptr();
+        let unknown = b"not_a_registry_entry";
+        unsafe {
+            assert_eq!(find(invalid, 1, ptr::null_mut()), NullPointer);
+            assert_eq!(find(ptr::null(), 1, &mut index), NullPointer);
+            assert_eq!(find(ptr::null(), 0, &mut index), missing);
+            assert_eq!(find(unknown.as_ptr(), unknown.len(), &mut index), missing);
+            assert_eq!(find(invalid, 1, &mut index), InvalidUtf8);
+        }
+        assert_eq!(index, usize::MAX);
+    }
+}
+
+#[rstest]
+fn name_errors_preserve_outputs() {
+    use StopDividingByFourStatus::*;
+
+    type Name = unsafe extern "C" fn(usize, *mut *const u8, *mut usize) -> StopDividingByFourStatus;
+    let writers: &[(Name, StopDividingByFourStatus)] = &[
+        (stopdividingbyfour_tokenizer_name, UnknownTokenizer),
+        (stopdividingbyfour_tokenizer_family, UnknownTokenizer),
+        #[cfg(feature = "estimate")]
+        (stopdividingbyfour_request_model_name, UnknownModel),
+        (stopdividingbyfour_image_spec_name, UnknownImageSpec),
+        (stopdividingbyfour_audio_spec_name, UnknownAudioSpec),
+        (stopdividingbyfour_video_spec_name, UnknownVideoSpec),
+    ];
+    for &(write, missing) in writers {
+        let mut name = ptr::null();
+        let mut len = usize::MAX;
+        unsafe {
+            assert_eq!(write(usize::MAX, ptr::null_mut(), &mut len), NullPointer);
+            assert_eq!(write(usize::MAX, &mut name, ptr::null_mut()), NullPointer);
+            assert_eq!(write(usize::MAX, &mut name, &mut len), missing);
+        }
+        assert!(name.is_null());
+        assert_eq!(len, usize::MAX);
+    }
 }
 
 #[cfg(feature = "estimate")]
