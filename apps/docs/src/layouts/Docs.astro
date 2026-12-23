@@ -1,22 +1,24 @@
 ---
 import '../styles/reference.css';
 import * as Notebook from '@stopdividingbyfour/notebook-react/notebook';
-import { pillNavLink } from '@stopdividingbyfour/ui/lib/styles';
+import { SectionNav } from '@stopdividingbyfour/notebook-react/section-nav';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
+import { ChevronDown } from 'lucide-react';
 import DocsNav from '../components/reference/DocsNav.astro';
 import OpenNotebook from '../components/OpenNotebook.astro';
 import PageHead from '../components/PageHead.astro';
 import SiteHeader from '../components/SiteHeader.astro';
+import SkipLink from '../components/SkipLink.astro';
 import type { NavGroup } from '../lib/docs-pages';
-import sections from '../pages/_notebook.mdx?sections';
 
 interface Props {
   title: string;
   description: string;
-  nav: NavGroup[];
+  sections: readonly Notebook.NotebookSection[];
+  nav?: NavGroup[];
 }
 
-const { title, description, nav: pageNav } = Astro.props;
+const { title, description, sections, nav: pageNav = [] } = Astro.props;
 const nav = [...__DOCS_NAV__, ...pageNav];
 const { packageName } = __NOTEBOOK_PROJECT__;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
@@ -30,32 +32,80 @@ const pageTitle = `${title} | ${packageName}`;
 </head>
 <body>
   <Notebook.Root>
+    <SkipLink href="#main-content" />
     <SiteHeader title={packageName} home="/">
-      <Notebook.Menu slot="sections" aria-label="Notebook sections" className="sm:hidden">
-        {sections.map(({ id, label }) => (
-          <a href={`/#${encodeURIComponent(id)}`} class={cn(pillNavLink, 'px-2.5 py-1')}>{label}</a>
-        ))}
-      </Notebook.Menu>
+      <div
+        slot="sections"
+        data-slot="docs-bar"
+        class={cn(
+          Notebook.frameRadius,
+          'group/bar col-span-full row-start-2 flex min-w-0 overflow-hidden bg-muted [anchor-name:--docs-bar]',
+          sections.length === 0 && 'lg:hidden',
+        )}
+      >
+        {sections.length > 0 && <SectionNav client:parsed sections={sections} className="min-w-0 flex-1" />}
+        <button
+          type="button"
+          popovertarget="docs-menu"
+          class="ml-auto flex shrink-0 cursor-pointer items-center gap-1 rounded-r-[inherit] border-l border-border py-2 pr-3 pl-2.5 text-[13px]/4 font-medium text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:pr-4 sm:pl-3 sm:text-sm lg:hidden"
+        >
+          Menu
+          <ChevronDown aria-hidden="true" className="size-4 transition-transform group-has-[:popover-open]/bar:rotate-180 motion-reduce:transition-none" />
+        </button>
+        <nav
+          id="docs-menu"
+          popover
+          aria-label="Documentation"
+          data-slot="docs-nav"
+          class="inset-auto top-[anchor(bottom)] right-[anchor(right)] [--menu-top:5rem] sm:[--menu-top:6.5rem] not-supports-[top:anchor(bottom)]:top-(--menu-top) not-supports-[top:anchor(bottom)]:right-2 sm:not-supports-[top:anchor(bottom)]:right-3 m-0 mt-2 max-h-[min(70dvh,100dvh_-_var(--menu-top)_-_1rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover px-5 pt-5 text-sm/5 text-foreground shadow-md [position-anchor:--docs-bar] lg:hidden"
+        >
+          <DocsNav nav={nav} />
+        </nav>
+      </div>
       <OpenNotebook slot="cta" href="/" />
     </SiteHeader>
     <Notebook.Body className="lg:flex-row">
-      <details data-slot="docs-nav" class="border-b border-border lg:hidden">
-        <summary class="cursor-pointer px-4 py-3 text-sm font-medium sm:px-6">Menu</summary>
-        <nav aria-label={title} class="max-h-[50vh] overflow-y-auto px-4 pb-4 text-sm/5 sm:px-6"><DocsNav nav={nav} /></nav>
-      </details>
       <nav
-        aria-label={title}
+        aria-label="Documentation"
         data-slot="docs-sidebar"
         class="hidden w-72 shrink-0 overflow-y-auto border-r border-border px-6 py-6 text-sm/5 lg:block"
       >
         <DocsNav nav={nav} />
       </nav>
-      <Notebook.Canvas tabIndex={0}>
-        <div data-slot="docs-content" class="mx-auto max-w-5xl pb-16 sm:pb-24">
-          <slot />
-        </div>
+      <Notebook.Canvas id="main-content" tabIndex={0}>
+        <Notebook.Content className="block max-w-5xl">
+          <div data-slot="docs-content"><slot /></div>
+        </Notebook.Content>
       </Notebook.Canvas>
     </Notebook.Body>
   </Notebook.Root>
+  <script>
+    const menu = document.getElementById('docs-menu');
+    const trigger = document.querySelector('[popovertarget="docs-menu"]');
+    if (menu && trigger && !('popover' in HTMLElement.prototype)) {
+      // Older browsers render a popover inline. Reuse the trigger and links in a native disclosure.
+      const disclosure = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.className = trigger.className;
+      while (trigger.firstChild) summary.appendChild(trigger.firstChild);
+      trigger.replaceWith(disclosure);
+      disclosure.appendChild(summary);
+      disclosure.appendChild(menu);
+    }
+
+    const closeMenu = () => {
+      const disclosure = menu?.closest('details');
+      if (disclosure) disclosure.open = false;
+      else menu?.hidePopover();
+    };
+
+    // The sidebar replaces the menu at `lg`. Close it so that it does not reappear when the window narrows.
+    window.matchMedia('(width >= 64rem)').addEventListener('change', closeMenu);
+
+    // Links to a heading on this page do not navigate away, so they must close the menu themselves.
+    menu?.addEventListener('click', (event) => {
+      if ((event.target as Element).closest('a')) closeMenu();
+    });
+  </script>
 </body>
 </html>

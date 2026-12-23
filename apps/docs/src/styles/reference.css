@@ -12,6 +12,15 @@
 @source "../../../../packages/notebook-react/src/components/cell.tsx";
 @source "../../../../packages/ui/src/generated/input.tsx";
 @source "../../../../packages/ui/src/components/diagram.tsx";
+@source "../../../../packages/ui/src/components/scroll-nav.tsx";
+
+@supports not selector(:popover-open) {
+  [data-slot="docs-bar"] > #docs-menu { display: none; }
+  [data-slot="docs-bar"] details { @apply ml-auto shrink-0 lg:hidden; }
+  [data-slot="docs-bar"] summary::-webkit-details-marker { display: none; }
+  [data-slot="docs-bar"] details[open] summary svg { @apply rotate-180; }
+  [data-slot="docs-bar"] details > nav { @apply absolute top-full right-2 mt-0; }
+}
 
 @layer components {
   [data-slot="docs-content"] :is(h1, h2, h3, h4) { @apply scroll-mt-3; }

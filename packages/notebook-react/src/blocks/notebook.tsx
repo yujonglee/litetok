@@ -1,4 +1,4 @@
-import { focusRing, iconSvg, pillNav } from '@stopdividingbyfour/ui/lib/styles';
+import { focusRing, iconSvg } from '@stopdividingbyfour/ui/lib/styles';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import type { ComponentProps } from 'react';
 
@@ -39,24 +39,8 @@ export function Title({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="notebook-title"
       className={cn(
-        'flex min-w-0 items-center gap-2 text-base font-medium tracking-tight sm:gap-3 sm:text-lg [&>span]:truncate',
+        'flex min-w-0 items-center gap-2 text-base font-medium tracking-tight sm:gap-3 sm:text-lg',
         iconSvg,
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-export function Menu({ className, ...props }: ComponentProps<'nav'>) {
-  return (
-    <nav
-      data-slot="notebook-menu"
-      className={cn(
-        frameRadius,
-        pillNav,
-        'text-[13px]/4 sm:text-sm',
-        '[&_a:not([aria-current]):hover]:bg-foreground/10 [&_a[aria-current=page]]:text-primary',
         className,
       )}
       {...props}

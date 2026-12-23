@@ -12,21 +12,18 @@ export const prerender = true;
 
 const title = 'Training';
 const description = 'Explore the dataset, feature selection experiments and offline fit behind each token count estimator.';
-const nav = [{
-  title: 'On this page',
-  links: [
-    { label: 'Dataset', href: '#dataset' },
-    { label: 'Distributions', href: '#distributions' },
-    { label: 'Document splits', href: '#splits' },
-    { label: 'Fitting and evaluation', href: '#fit' },
-    { label: 'Feature selection', href: '#feature-selection' },
-    { label: 'Arabic script experiment', href: '#arabic-experiment' },
-    { label: 'Individual features', href: '#features' },
-    { label: 'Single-user requests', href: '#requests' },
-    { label: 'Training equations', href: '#training-math' },
-    { label: 'Adding a group', href: '#expand' },
-  ],
-}];
+const sections = [
+  { id: 'dataset', label: 'Dataset' },
+  { id: 'distributions', label: 'Distributions' },
+  { id: 'splits', label: 'Document splits' },
+  { id: 'fit', label: 'Fitting and evaluation' },
+  { id: 'feature-selection', label: 'Feature selection' },
+  { id: 'arabic-experiment', label: 'Arabic script experiment' },
+  { id: 'features', label: 'Individual features' },
+  { id: 'requests', label: 'Single-user requests' },
+  { id: 'training-math', label: 'Training equations' },
+  { id: 'expand', label: 'Adding a group' },
+];
 const repository = `https://github.com/${__NOTEBOOK_PROJECT__.repository}`;
 const training = `${repository}/tree/main/crates/stopdividingbyfour-train`;
 const fixtures = `${repository}/blob/main/crates/stopdividingbyfour-train/data/fixtures.jsonl`;
@@ -38,7 +35,7 @@ const purposes: Record<string, string> = {
   test: 'Measure held-out error',
 };
 ---
-<Docs title={title} description={description} nav={nav}>
+<Docs title={title} description={description} sections={sections}>
   <h1>{title}</h1>
   <p class="mt-3">
     Each tokenizer counts the same texts differently. We use its exact counts to fit a small

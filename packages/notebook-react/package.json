@@ -10,6 +10,7 @@
     "./registry": "./src/components/registry.tsx",
     "./notebook": "./src/blocks/notebook.tsx",
     "./section-menu": "./src/blocks/section-menu.tsx",
+    "./section-nav": "./src/blocks/section-nav.tsx",
     "./runnable-fence": "./src/blocks/runnable-fence.tsx",
     "./hotkeys": "./src/blocks/hotkeys.tsx"
   },

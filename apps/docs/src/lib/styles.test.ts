@@ -40,7 +40,7 @@ test('shared style primitives compose cleanly with cn', () => {
   const merged = cn(focusRing, disabledState, iconSvg, codeText, 'text-sm');
   assert.match(merged, /\boutline-hidden\b/);
   assert.match(merged, /focus-visible:border-ring/);
-  assert.match(merged, /focus-visible:ring-ring\/50/);
+  assert.match(merged, /focus-visible:ring-ring(?!\/)/);
   assert.match(merged, /disabled:pointer-events-none/);
   assert.match(merged, /disabled:opacity-50/);
   assert.match(merged, /aria-disabled:pointer-events-none/);

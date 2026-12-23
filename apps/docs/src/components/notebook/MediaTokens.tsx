@@ -24,7 +24,7 @@ export function AudioTokens() {
             value={seconds}
             aria-valuetext={seconds === 1 ? '1 second' : `${seconds} seconds`}
             onChange={(event) => setSeconds(event.currentTarget.valueAsNumber)}
-            className="h-6 min-w-16 flex-1 cursor-pointer accent-primary focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-6 min-w-16 flex-1 cursor-pointer rounded-sm accent-primary outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           />
           <span aria-hidden="true" className="w-12 text-right font-mono text-sm font-semibold text-primary">
             {seconds} s

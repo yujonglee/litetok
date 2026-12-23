@@ -19,6 +19,7 @@ const title = `${languageNames[language]} API`;
 const { description, html } = introductions[language];
 const sections = referenceSections(references[language], language === 'typescript' ? examples : undefined);
 
+const pageSections = sections.map(({ group }) => ({ id: group, label: groupNames[group] }));
 const nav = sections.map(({ group, symbols }) => ({
   title: groupNames[group],
   links: symbols.map(({ name, members }) => ({
@@ -29,7 +30,7 @@ const nav = sections.map(({ group, symbols }) => ({
   })),
 }));
 ---
-<Docs title={title} description={description} nav={nav}>
+<Docs title={title} description={description} sections={pageSections} nav={nav}>
   <h1>{title}</h1>
   <div class="mt-3 space-y-3" set:html={html} />
   <p class="mt-3">

@@ -1,0 +1,25 @@
+---
+interface Props {
+  href: string;
+}
+
+const { href } = Astro.props;
+---
+<a
+  href={href}
+  data-slot="skip-link"
+  class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-20 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+>
+  Skip to content
+</a>
+
+<script>
+  // Stay out of the hash history, which the scroll spy uses to restore sections on Back.
+  const link = document.querySelector<HTMLAnchorElement>('[data-slot="skip-link"]');
+  link?.addEventListener('click', (event) => {
+    const target = document.getElementById(link.hash.slice(1));
+    if (!target || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    target.focus({ preventScroll: true });
+  });
+</script>

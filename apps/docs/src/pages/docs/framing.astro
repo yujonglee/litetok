@@ -7,17 +7,14 @@ export const prerender = true;
 
 const title = 'Framing';
 const description = 'See how model-specific message boundaries, roles and tools affect input token estimates.';
-const nav = [{
-  title: 'On this page',
-  links: [
-    { label: 'Choosing a request profile', href: '#selection' },
-    { label: 'Counting turns', href: '#turns' },
-    { label: 'Adding tools', href: '#tools' },
-    { label: 'Checking an estimate', href: '#checks' },
-  ],
-}];
+const sections = [
+  { id: 'selection', label: 'Choosing a request profile' },
+  { id: 'turns', label: 'Counting turns' },
+  { id: 'tools', label: 'Adding tools' },
+  { id: 'checks', label: 'Checking an estimate' },
+];
 ---
-<Docs title={title} description={description} nav={nav}>
+<Docs title={title} description={description} sections={sections}>
   <h1>{title}</h1>
   <p class="mt-3">
     The text <code>Hello, world 7</code> takes five tokens on <code>gpt-6.3-astra</code>.

@@ -8,18 +8,15 @@ export const prerender = true;
 
 const title = 'Model registry';
 const description = 'See how the SDK looks up models, fetch the latest catalog, add a custom model or pin a snapshot.';
-const nav = [{
-  title: 'On this page',
-  links: [
-    { label: 'Fetch the latest data', href: '#fetch' },
-    { label: 'Add a custom model', href: '#custom' },
-    { label: 'Pin a snapshot', href: '#pin' },
-    { label: 'Configure downloads', href: '#downloads' },
-    { label: 'Model lookup and versions', href: '#versions' },
-    { label: 'Snapshot schema', href: '#schema' },
-    { label: 'Counting capabilities', href: '#capabilities' },
-  ],
-}];
+const sections = [
+  { id: 'fetch', label: 'Fetch the latest data' },
+  { id: 'custom', label: 'Add a custom model' },
+  { id: 'pin', label: 'Pin a snapshot' },
+  { id: 'downloads', label: 'Configure downloads' },
+  { id: 'versions', label: 'Model lookup and versions' },
+  { id: 'schema', label: 'Snapshot schema' },
+  { id: 'capabilities', label: 'Counting capabilities' },
+];
 const snapshot = 'https://registry.stopdividingbyfour.com/v1/latest.json';
 const specification = `https://github.com/${__NOTEBOOK_PROJECT__.repository}/blob/main/apps/registry/SCHEMA.md`;
 const example = `{
@@ -43,7 +40,7 @@ const example = `{
   }]
 }`;
 ---
-<Docs title={title} description={description} nav={nav}>
+<Docs title={title} description={description} sections={sections}>
   <h1>{title}</h1>
   <p class="mt-3">
     Each SDK release includes a model catalog, so you can estimate tokens offline.

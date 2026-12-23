@@ -66,8 +66,7 @@ describe('docs Worker routes', () => {
 
   it('serves the notebook homepage with browser no-store and edge cache headers', async () => {
     const html = await (await get('/', notebook)).text();
-    expect(html).toContain('aria-controls="header-sections" aria-expanded="true"');
-    expect(html).toContain('aria-controls="header-sdk" aria-expanded="false"');
+    expect(html).toContain('aria-label="Notebook sections"');
     expect(html).toContain('data-slot="notebook-canvas"');
     expect(html).toContain('data-slot="try-estimator"');
     const comparison = estimatorHtml(html).replace(/<[^>]*>/g, '');
@@ -163,6 +162,12 @@ describe('docs Worker routes', () => {
     expect(html).toContain(`rel="canonical" href="${site}${href}"`);
     expect(html).toContain(`href="${href}" aria-current="page"`);
     for (const other of docsPages) expect(html).toContain(`href="${other.href}"`);
+    const menu = html.match(/<nav [^>]*aria-label="On this page"[^>]*>(.*?)<\/nav>/s)?.[1] ?? '';
+    expect(menu).toContain('href="#');
+    for (const [, id] of html.matchAll(/<h2 [^>]*id="([^"]+)"/g)) {
+      expect(menu).toContain(`href="#${id}"`);
+    }
+    expect(html).not.toContain('>On this page</p>');
     const redirect = await fetch(`${preview}${href}/?ref=test`, { redirect: 'manual' });
     expect(redirect.status).toBe(307);
     expect(new URL(redirect.headers.get('location')!, preview).href).toBe(`${preview}${href}?ref=test`);
@@ -263,7 +268,7 @@ describe('docs Worker routes', () => {
       {
         has: [
           'name="twitter:card" content="summary_large_image"',
-          'aria-controls="header-sections" aria-expanded="true"',
+          'aria-label="On this page"',
           'href="#TextTokenizer.count_estimate"',
         ],
         lacks: /href="\/docs\/typescript\/?#/,
@@ -272,11 +277,7 @@ describe('docs Worker routes', () => {
     [
       '/docs/typescript',
       {
-        has: [
-          'aria-controls="header-sections" aria-expanded="true"',
-          'href="#TextTokenizer.countEstimate"',
-          'twoslash-popup-container',
-        ],
+        has: ['aria-label="On this page"', 'href="#TextTokenizer.countEstimate"', 'twoslash-popup-container'],
         lacks: /href="\/docs\/python\/?#/,
       },
     ],

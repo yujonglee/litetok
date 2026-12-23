@@ -8,6 +8,7 @@ import { Share } from '../components/notebook/Share';
 import PageHead from '../components/PageHead.astro';
 import SectionMenuPreload from '../components/SectionMenuPreload.astro';
 import SiteHeader from '../components/SiteHeader.astro';
+import SkipLink from '../components/SkipLink.astro';
 
 interface Props {
   frontmatter: {
@@ -30,6 +31,7 @@ const ogImageUrl = new URL('og.png', canonical).href;
 </head>
 <body>
   <Notebook.Root>
+    <SkipLink href="#main-content" />
     <SiteHeader title={notebookTitle} home={base} isHome logoHref="#top">
       {sections.length > 0 && <SectionMenu slot="sections" client:parsed sections={sections} />}
       <Share slot="cta" client:load worker={base} />
@@ -38,7 +40,7 @@ const ogImageUrl = new URL('og.png', canonical).href;
     {sections.length > 0 && <SectionMenuPreload />}
 
     <Notebook.Body>
-      <Notebook.Canvas tabIndex={0} className={sections.length > 0 ? 'md:scroll-pt-6' : undefined}>
+      <Notebook.Canvas id="main-content" tabIndex={0} className={sections.length > 0 ? 'md:scroll-pt-6' : undefined}>
         <Notebook.Content>
           <slot />
         </Notebook.Content>

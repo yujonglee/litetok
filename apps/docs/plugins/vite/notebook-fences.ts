@@ -4,7 +4,6 @@ import { codeFences } from '@stopdividingbyfour/notebook-markdown/code-fences';
 import { parseFrontmatter } from 'astro/markdown';
 import { defineMdastPlugin } from 'satteri';
 import { createServer, isRunnableDevEnvironment, normalizePath, type Plugin } from 'vite';
-import { notebookSections } from '../markdown/notebook-sections.ts';
 import { notebookPage, readNotebook } from '../notebook-source.ts';
 
 // The kernel needs dynamic JavaScript execution. Run it in Node during compilation
@@ -16,11 +15,10 @@ export function notebookFences(): Plugin {
     enforce: 'pre',
     async load(id) {
       const [page, query] = id.split('?');
-      if (page !== notebookId || (query && !['fences', 'sections', 'source'].includes(query))) return;
+      if (page !== notebookId || (query && !['fences', 'source'].includes(query))) return;
       const source = readNotebook((file) => this.addWatchFile(file));
       if (!query) return source;
       if (query === 'source') return `export default ${JSON.stringify(source)}`;
-      const sectionsOnly = query === 'sections';
       const blocks: CodeFenceProps[] = [];
       const collect = defineMdastPlugin({
         name: 'collect-fences',
@@ -36,13 +34,11 @@ export function notebookFences(): Plugin {
       const { content, frontmatter } = parseFrontmatter(source);
       const processor = satteri({
         features: { math: true },
-        mdastPlugins: sectionsOnly ? [notebookSections] : [codeFences, collect],
+        mdastPlugins: [codeFences, collect],
       });
       if (!processor.createMdxRenderer) throw new Error('The Markdown processor cannot render MDX.');
       const renderer = await processor.createMdxRenderer({ syntaxHighlight: false }, { optimize: false });
       await renderer.process(content, page, frontmatter);
-      // API pages need the notebook links without the notebook kernel or its outputs.
-      if (sectionsOnly) return `export default ${JSON.stringify(frontmatter.sections)}`;
       const vite = await createServer({
         configFile: false,
         server: { middlewareMode: true, watch: null, hmr: false },

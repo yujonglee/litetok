@@ -17,19 +17,22 @@
   --font-heading: var(--font-bricolage-grotesque);
 }
 
-/* Keep whole links inside the padded TOC, including after a horizontal swipe. */
+/* Only the notebook's short labels fit equal columns. Guide links use their natural widths. */
 @variant max-sm {
-  .mobile-toc [data-slot="notebook-menu"] {
-    @apply grid auto-cols-[50%] grid-flow-col snap-x snap-mandatory scroll-px-0 gap-0 rounded-none px-0;
+  [data-slot="notebook-menu-dock"] {
+    container-type: inline-size;
 
-    @container (width >= 17.25rem) { grid-auto-columns: calc(100% / 3); }
-    @container (width >= 23rem) { grid-auto-columns: 25%; }
-    @container (width >= 28.75rem) { grid-auto-columns: 20%; }
-    @container (width >= 34.5rem) { grid-auto-columns: calc(100% / 6); }
+    [data-slot="notebook-menu"] {
+      @apply grid auto-cols-[50%] grid-flow-col snap-x snap-mandatory scroll-px-1 gap-0 px-1;
 
-    > * { @apply snap-start; }
-    /* The notebook wraps links for the dock animation. Docs renders them directly. */
-    [data-section-slot] > span { @apply grow; }
-    a { @apply w-full px-1 py-1.5; }
+      @container (width >= 17.75rem) { grid-auto-columns: calc(100% / 3); }
+      @container (width >= 23.5rem) { grid-auto-columns: 25%; }
+      @container (width >= 29.25rem) { grid-auto-columns: 20%; }
+      @container (width >= 35rem) { grid-auto-columns: calc(100% / 6); }
+
+      > * { @apply snap-start; }
+      [data-section-slot] > span { @apply grow; }
+      a { @apply w-full px-1 py-1.5; }
+    }
   }
 }
