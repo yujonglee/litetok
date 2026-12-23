@@ -195,18 +195,25 @@ test('the wheel and providers crate keep the MIT license when Git symlinks are d
   }
 })
 
+const publishedNpm = () => Response.json({ versions: { '0.0.0-stage': {}, '1.0.0': {} } })
+const stagedNpm = () => Response.json({ versions: { '0.0.0-stage': {} } })
+
 test('tag preflight checks every registry name and reports all missing packages', async () => {
   const urls = [...crates.map(crateIndexUrl), ...names.map((name) => npmRegistry + name)]
   const checked: string[] = []
   await preflight(async (url) => {
     checked.push(String(url))
-    return new Response()
+    return String(url).startsWith(npmRegistry) ? publishedNpm() : new Response()
   })
   assert.deepEqual(checked, urls)
   const missing = [crateIndexUrl(crates[0]), npmRegistry + packageName]
   await assert.rejects(
-    preflight(async (url) => new Response(null, { status: missing.includes(String(url)) ? 404 : 200 })),
+    preflight(async (url) => (missing.includes(String(url)) ? new Response(null, { status: 404 }) : publishedNpm())),
     (error: Error) => missing.every((url) => error.message.includes(url)),
+  )
+  await assert.rejects(
+    preflight(async (url) => (url === npmRegistry + packageName ? stagedNpm() : publishedNpm())),
+    /Bootstrap these names before tagging/,
   )
   await assert.rejects(
     preflight(async () => new Response(null, { status: 503 })),
@@ -255,9 +262,13 @@ test('npm retries verify the whole batch and keep the main tarball last', async 
   const firstNative = nativeNames[0]
   assert(firstNative)
   const newPlatform = await bootstrapTarballs(dir, version, async (url) => {
-    return new Response(null, { status: url === npmRegistry + firstNative ? 404 : 200 })
+    return url === npmRegistry + firstNative ? missing(url) : publishedNpm()
   })
   assert.deepEqual(newPlatform, [{ name: firstNative, file: archive(firstNative) }])
+  const replacement = await bootstrapTarballs(dir, version, async (url) =>
+    url === npmRegistry + firstNative ? stagedNpm() : publishedNpm(),
+  )
+  assert.deepEqual(replacement, newPlatform)
   const partial: typeof fetch = (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     return url.includes(firstNative) ? complete(input, init) : missing(input, init)
