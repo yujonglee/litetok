@@ -52,12 +52,22 @@ fn golden_fixture() -> GoldenFixture {
 #[cfg(all(feature = "snapshot", feature = "all-tokenizers"))]
 #[rstest]
 fn portable_fits_preserve_scores_and_counts(golden_fixture: GoldenFixture) {
-    use stopdividingbyfour_runtime::snapshot::BoundSnapshot;
+    use stopdividingbyfour_runtime::{snapshot::BoundSnapshot, AudioCounter, ImageCounter};
     let snapshot =
         BoundSnapshot::from_json(include_str!(concat!(env!("OUT_DIR"), "/snapshot.json"))).unwrap();
     let mut checked = std::collections::BTreeSet::new();
     for id in snapshot.ids() {
         let model = snapshot.model(id).unwrap();
+        assert_eq!(
+            model.image_formula(),
+            ImageCounter::from_model(id).ok().map(ImageCounter::formula),
+            "image formula for {id}"
+        );
+        assert_eq!(
+            model.audio_formula(),
+            AudioCounter::from_model(id).ok().map(AudioCounter::formula),
+            "audio formula for {id}"
+        );
         let bundled = stopdividingbyfour_runtime::Model::from_id(id);
         if let Some(raw) = model.raw_spec() {
             let reference = bundled.unwrap();

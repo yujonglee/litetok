@@ -2,6 +2,7 @@
 //! coefficients as the embedded tables. No paths or download URLs travel.
 use super::*;
 use crate::{
+    media::catalog::{MediaCatalog, MediaKind},
     AudioCatalog, BuiltInEncoding, CountApi, ImageCatalog, LabelSource, ModelCatalog,
     ModelResolver, ResolvedText, Scope, Source,
 };
@@ -89,6 +90,32 @@ fn exact(resolved: &ResolvedText<'_>) -> Exact {
     }
 }
 
+fn media_records<M: MediaKind>(catalog: &MediaCatalog<M>) -> Vec<Media<M::Formula>>
+where
+    for<'a> M::Id<'a>: Eq + std::fmt::Display,
+{
+    catalog
+        .entries()
+        .map(|entry| {
+            let spec = entry.id();
+            Media {
+                id: spec.to_string(),
+                formula: entry.formula,
+                models: catalog
+                    .models()
+                    .filter(|(_, id)| *id == spec)
+                    .map(|(name, _)| name.into())
+                    .collect(),
+                prefixes: catalog
+                    .prefixes()
+                    .filter(|(_, id)| *id == spec)
+                    .map(|(name, _)| name.into())
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
 impl Snapshot {
     pub fn bundled(
         catalog: &ModelCatalog,
@@ -141,40 +168,6 @@ impl Snapshot {
         for (prefix, _) in catalog.prefixes() {
             add_rule(prefix, true, catalog.resolve_prefix(prefix).unwrap());
         }
-        let images = images
-            .entries()
-            .map(|entry| Media {
-                id: entry.id().to_string(),
-                formula: entry.formula,
-                models: images
-                    .models()
-                    .filter(|(_, id)| *id == entry.id())
-                    .map(|(name, _)| name.into())
-                    .collect(),
-                prefixes: images
-                    .prefixes()
-                    .filter(|(_, id)| *id == entry.id())
-                    .map(|(name, _)| name.into())
-                    .collect(),
-            })
-            .collect();
-        let audio = audio
-            .entries()
-            .map(|entry| Media {
-                id: entry.id().to_string(),
-                formula: entry.formula,
-                models: audio
-                    .models()
-                    .filter(|(_, id)| *id == entry.id())
-                    .map(|(name, _)| name.into())
-                    .collect(),
-                prefixes: audio
-                    .prefixes()
-                    .filter(|(_, id)| *id == entry.id())
-                    .map(|(name, _)| name.into())
-                    .collect(),
-            })
-            .collect();
         let snapshot = Self {
             schema_major: SCHEMA_MAJOR,
             version: 1,
@@ -183,8 +176,8 @@ impl Snapshot {
             fits,
             tokenizers,
             models,
-            images,
-            audio,
+            images: media_records(images),
+            audio: media_records(audio),
         };
         let json = serde_json::to_string(&snapshot).unwrap();
         Self::decode(&json)

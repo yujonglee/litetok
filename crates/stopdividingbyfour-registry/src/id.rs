@@ -1,6 +1,6 @@
 use core::fmt;
 
-const fn is_safe_stem(name: &str) -> bool {
+pub(crate) const fn is_safe_stem(name: &str) -> bool {
     let bytes = name.as_bytes();
     if matches!(bytes, b"" | b"." | b"..") {
         return false;

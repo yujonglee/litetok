@@ -11,14 +11,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
-use std::num::NonZeroU32;
+use std::num::{NonZeroU32, NonZeroU64, NonZeroU8};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use stopdividingbyfour_core::FEATURE_NAMES;
 use stopdividingbyfour_registry::{
     AudioCatalog, AudioFormula, BuiltInEncoding, EstimatorAssignment, Framing, ImageCatalog,
-    ImageFormula, ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, Source,
+    ImageFormula, ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, SmallSide, Source,
     VideoCatalog, VideoFormula,
 };
 
@@ -69,19 +69,6 @@ fn generate(target: &Path, options: &Options) {
 
     let families = ModelCatalog::bundled_dir();
     println!("cargo::rerun-if-changed={}", families.display());
-    for kind in fs::read_dir(families).unwrap_or_else(|e| panic!("{}: {e}", families.display())) {
-        let kind = kind.unwrap().path();
-        if !kind.is_dir() {
-            continue;
-        }
-        println!("cargo::rerun-if-changed={}", kind.display());
-        for entry in fs::read_dir(&kind).unwrap_or_else(|e| panic!("{}: {e}", kind.display())) {
-            let path = entry.unwrap().path();
-            if path.extension().is_some_and(|ext| ext == "toml") {
-                println!("cargo::rerun-if-changed={}", path.display());
-            }
-        }
-    }
     let catalog =
         ModelCatalog::read(families).unwrap_or_else(|e| panic!("{}: {e}", families.display()));
     catalog.validate_estimators(&tokenizers).unwrap();
@@ -94,19 +81,20 @@ fn generate(target: &Path, options: &Options) {
     let mut specs = BTreeMap::new();
     let mut runnable = BTreeSet::new();
     for (i, entry) in tokenizers.entries().iter().enumerate() {
-        println!(
-            "cargo::rerun-if-changed={}",
-            entry.manifest_path().display()
-        );
         let name = entry.id().as_str();
         if !(options.include)(name) {
             continue;
         }
-        if let Some(encoding) = exact_encoding(&entry.source) {
+        let encoding = exact_encoding(&entry.source);
+        if let Some(encoding) = encoding {
             encoders.push(format!("({name:?}, crate::exact::Encoding::{encoding:?})"));
+            // Exact counting remains available even when raw estimation was disabled.
+            if options.exact {
+                runnable.insert(name);
+            }
         }
         let request = entry.request_model();
-        let exact = match exact_encoding(&entry.source) {
+        let exact = match encoding {
             _ if !options.exact => String::new(),
             Some(encoding) => format!(", exact: Some(crate::exact::Encoding::{encoding:?})"),
             None => ", exact: None".to_string(),
@@ -154,7 +142,6 @@ fn generate(target: &Path, options: &Options) {
             "tokenizer {name} is registered but has no trained data at {}; run `cargo run -p stopdividingbyfour-train -- tokenizer {name}`",
             path.display()
         );
-        println!("cargo::rerun-if-changed={}", path.display());
         let values = entry
             .read_weights(
                 stopdividingbyfour_core::LinearV1Weights::CONTRACT,
@@ -312,14 +299,6 @@ fn generate(target: &Path, options: &Options) {
         )
         .unwrap();
     }
-    if options.exact {
-        // Exact counting remains available even when raw estimation was disabled.
-        for entry in tokenizers.entries() {
-            if (options.include)(entry.id().as_str()) && exact_encoding(&entry.source).is_some() {
-                runnable.insert(entry.id().as_str());
-            }
-        }
-    }
     let excluded: Vec<_> = catalog
         .models()
         .filter(|(name, id)| {
@@ -378,140 +357,27 @@ fn generate(target: &Path, options: &Options) {
             .collect(),
     );
 
-    // Image specs & model rules
-    let image_dir = ImageCatalog::bundled_dir();
-    emit_dir_reruns(image_dir);
-    let image_catalog =
-        ImageCatalog::read(image_dir).unwrap_or_else(|e| panic!("{}: {e}", image_dir.display()));
-    let image_specs: Vec<String> = image_catalog
-        .entries()
-        .map(|entry| {
-            format!(
-                "crate::ImageSpec {{ id: crate::ImageSpecId::new({:?}).unwrap(), formula: {} }}",
-                entry.id().as_str(),
-                format_image_formula(entry.formula)
-            )
-        })
-        .collect();
-    let image_models: Vec<String> = image_catalog
-        .models()
-        .map(|(model, id)| format!("({model:?}, {:?})", id.as_str()))
-        .collect();
-    let image_prefixes: Vec<String> = image_catalog
-        .prefixes()
-        .map(|(prefix, id)| format!("({prefix:?}, {:?})", id.as_str()))
-        .collect();
-    writeln!(
-        out,
-        "pub static IMAGE_SPECS: [crate::ImageSpec<'static>; {}] = [{}];",
-        image_specs.len(),
-        image_specs.join(", ")
-    )
-    .unwrap();
-    writeln!(
-        out,
-        "pub static IMAGE_MODELS: [(&str, &str); {}] = [{}];",
-        image_models.len(),
-        image_models.join(", ")
-    )
-    .unwrap();
-    writeln!(
-        out,
-        "pub static IMAGE_PREFIXES: [(&str, &str); {}] = [{}];",
-        image_prefixes.len(),
-        image_prefixes.join(", ")
-    )
-    .unwrap();
-
-    // Audio specs & model rules
-    let audio_dir = AudioCatalog::bundled_dir();
-    emit_dir_reruns(audio_dir);
-    let audio_catalog =
-        AudioCatalog::read(audio_dir).unwrap_or_else(|e| panic!("{}: {e}", audio_dir.display()));
-    let audio_specs: Vec<String> = audio_catalog
-        .entries()
-        .map(|entry| {
-            format!(
-                "crate::AudioSpec {{ id: crate::AudioSpecId::new({:?}).unwrap(), formula: {} }}",
-                entry.id().as_str(),
-                format_audio_formula(entry.formula)
-            )
-        })
-        .collect();
-    let audio_models: Vec<String> = audio_catalog
-        .models()
-        .map(|(model, id)| format!("({model:?}, {:?})", id.as_str()))
-        .collect();
-    let audio_prefixes: Vec<String> = audio_catalog
-        .prefixes()
-        .map(|(prefix, id)| format!("({prefix:?}, {:?})", id.as_str()))
-        .collect();
-    writeln!(
-        out,
-        "pub static AUDIO_SPECS: [crate::AudioSpec<'static>; {}] = [{}];",
-        audio_specs.len(),
-        audio_specs.join(", ")
-    )
-    .unwrap();
-    writeln!(
-        out,
-        "pub static AUDIO_MODELS: [(&str, &str); {}] = [{}];",
-        audio_models.len(),
-        audio_models.join(", ")
-    )
-    .unwrap();
-    writeln!(
-        out,
-        "pub static AUDIO_PREFIXES: [(&str, &str); {}] = [{}];",
-        audio_prefixes.len(),
-        audio_prefixes.join(", ")
-    )
-    .unwrap();
-
-    // Video specs & model rules
-    let video_dir = VideoCatalog::bundled_dir();
-    emit_dir_reruns(video_dir);
-    let video_catalog =
-        VideoCatalog::read(video_dir).unwrap_or_else(|e| panic!("{}: {e}", video_dir.display()));
-    let video_specs: Vec<String> = video_catalog
-        .entries()
-        .map(|entry| {
-            format!(
-                "crate::VideoSpec {{ id: crate::VideoSpecId::new({:?}).unwrap(), formula: {} }}",
-                entry.id().as_str(),
-                format_video_formula(entry.formula)
-            )
-        })
-        .collect();
-    let video_models: Vec<String> = video_catalog
-        .models()
-        .map(|(model, id)| format!("({model:?}, {:?})", id.as_str()))
-        .collect();
-    let video_prefixes: Vec<String> = video_catalog
-        .prefixes()
-        .map(|(prefix, id)| format!("({prefix:?}, {:?})", id.as_str()))
-        .collect();
-    writeln!(
-        out,
-        "pub static VIDEO_SPECS: [crate::VideoSpec<'static>; {}] = [{}];",
-        video_specs.len(),
-        video_specs.join(", ")
-    )
-    .unwrap();
-    writeln!(
-        out,
-        "pub static VIDEO_MODELS: [(&str, &str); {}] = [{}];",
-        video_models.len(),
-        video_models.join(", ")
-    )
-    .unwrap();
-    writeln!(
-        out,
-        "pub static VIDEO_PREFIXES: [(&str, &str); {}] = [{}];",
-        video_prefixes.len(),
-        video_prefixes.join(", ")
-    )
-    .unwrap();
+    // Adapt the public catalog aliases here so the generic catalog stays private to the registry.
+    macro_rules! bundled_media {
+        ($catalog:ident, $kind:ident) => {{
+            let dir = $catalog::bundled_dir();
+            println!("cargo::rerun-if-changed={}", dir.display());
+            let catalog = $catalog::read(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+            emit_media(
+                &mut out,
+                stringify!($kind),
+                catalog
+                    .entries()
+                    .map(|entry| (entry.id().as_str(), entry.formula)),
+                catalog.models().map(|(name, id)| (name, id.as_str())),
+                catalog.prefixes().map(|(name, id)| (name, id.as_str())),
+            );
+            catalog
+        }};
+    }
+    let image_catalog = bundled_media!(ImageCatalog, Image);
+    let audio_catalog = bundled_media!(AudioCatalog, Audio);
+    bundled_media!(VideoCatalog, Video);
 
     if options.estimate && std::env::var_os("CARGO_FEATURE_ALL_TOKENIZERS").is_some() {
         let json = stopdividingbyfour_registry::snapshot::Snapshot::bundled(
@@ -525,169 +391,166 @@ fn generate(target: &Path, options: &Options) {
     fs::write(target, out).unwrap();
 }
 
-fn emit_dir_reruns(dir: &Path) {
-    println!("cargo::rerun-if-changed={}", dir.display());
-    for entry in fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {
-        let path = entry.unwrap().path();
-        if path.extension().is_some_and(|ext| ext == "toml") {
-            println!("cargo::rerun-if-changed={}", path.display());
+fn emit_media<'a, F: Literal>(
+    out: &mut String,
+    kind: &str,
+    entries: impl Iterator<Item = (&'a str, F)>,
+    models: impl Iterator<Item = (&'a str, &'a str)>,
+    prefixes: impl Iterator<Item = (&'a str, &'a str)>,
+) {
+    let name = kind.to_uppercase();
+    let specs: Vec<_> = entries
+        .map(|(id, formula)| {
+            format!(
+                "crate::{kind}Spec {{ id: crate::{kind}SpecId::new({id:?}).unwrap(), formula: {} }}",
+                formula.literal()
+            )
+        })
+        .collect();
+    writeln!(
+        out,
+        "pub static {name}_SPECS: [crate::{kind}Spec<'static>; {}] = [{}];",
+        specs.len(),
+        specs.join(", ")
+    )
+    .unwrap();
+    for (suffix, rules) in [
+        ("MODELS", models.collect::<Vec<_>>()),
+        ("PREFIXES", prefixes.collect()),
+    ] {
+        writeln!(
+            out,
+            "pub static {name}_{suffix}: [(&str, &str); {}] = {rules:?};",
+            rules.len()
+        )
+        .unwrap();
+    }
+}
+
+trait Literal {
+    fn literal(self) -> String;
+}
+
+macro_rules! scalar_literals {
+    ($($scalar:ident),+) => {
+        $(impl Literal for $scalar {
+            fn literal(self) -> String {
+                self.to_string()
+            }
+        })+
+    };
+}
+
+scalar_literals!(u32, u64, bool);
+
+macro_rules! nonzero_literals {
+    ($($ty:ident),+) => {
+        $(impl Literal for $ty {
+            fn literal(self) -> String {
+                format!("core::num::{}::new({self}).unwrap()", stringify!($ty))
+            }
+        })+
+    };
+}
+
+nonzero_literals!(NonZeroU8, NonZeroU32, NonZeroU64);
+
+impl Literal for Option<NonZeroU32> {
+    fn literal(self) -> String {
+        match self {
+            Some(value) => format!("core::num::NonZeroU32::new({value})"),
+            None => "None".to_owned(),
         }
     }
 }
 
-fn format_image_formula(formula: ImageFormula) -> String {
-    match formula {
-        ImageFormula::OpenAiTile {
-            low_tokens,
-            base_tokens,
-            tile_tokens,
-            max_dim,
-            short_side,
-            tile_size,
-        } => format!(
-            "crate::ImageFormula::OpenAiTile {{ low_tokens: {low_tokens}, base_tokens: {base_tokens}, tile_tokens: {tile_tokens}, max_dim: core::num::NonZeroU32::new({max_dim}).unwrap(), short_side: core::num::NonZeroU32::new({short_side}).unwrap(), tile_size: core::num::NonZeroU32::new({tile_size}).unwrap() }}"
-        ),
-        ImageFormula::Patch {
-            patch_size,
-            multiplier_num,
-            multiplier_den,
-            low,
-            high,
-            auto,
-        } => format!(
-            "crate::ImageFormula::Patch {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), multiplier_num: {multiplier_num}, multiplier_den: core::num::NonZeroU32::new({multiplier_den}).unwrap(), low: {}, high: {}, auto: {} }}",
-            format_patch_limits(low),
-            format_patch_limits(high),
-            format_patch_limits(auto),
-        ),
-        ImageFormula::AnthropicPatch {
-            patch_size,
-            max_edge,
-            max_patches,
-        } => format!(
-            "crate::ImageFormula::AnthropicPatch {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), max_edge: core::num::NonZeroU32::new({max_edge}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap() }}"
-        ),
-        ImageFormula::SmartResize {
-            patch_size,
-            min_patches,
-            max_patches,
-            small_side,
-            row_tokens,
-            boundary_tokens,
-        } => format!(
-            "crate::ImageFormula::SmartResize {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), min_patches: core::num::NonZeroU32::new({min_patches}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap(), small_side: crate::SmallSide::{small_side:?}, row_tokens: {row_tokens}, boundary_tokens: {boundary_tokens} }}"
-        ),
-        ImageFormula::Inkling { patch_size } => format!(
-            "crate::ImageFormula::Inkling {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap() }}"
-        ),
-        ImageFormula::DeepSeekV41 { min_pixels, low_max_dim } => format!(
-            "crate::ImageFormula::DeepSeekV41 {{ min_pixels: core::num::NonZeroU32::new({min_pixels}).unwrap(), low_max_dim: {} }}",
-            format_limit(low_max_dim)
-        ),
-        ImageFormula::NemotronGrid { patch_size, min_patches, max_patches } => format!(
-            "crate::ImageFormula::NemotronGrid {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), min_patches: core::num::NonZeroU32::new({min_patches}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap() }}"
-        ),
-        ImageFormula::Phi4Tile { tile_size, max_tiles, patch_size } => format!(
-            "crate::ImageFormula::Phi4Tile {{ tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), max_tiles: core::num::NonZeroU8::new({max_tiles}).unwrap(), patch_size: core::num::NonZeroU32::new({patch_size}).unwrap() }}"
-        ),
-        ImageFormula::AspectTile { tile_size, max_tiles, tile_tokens } => format!(
-            "crate::ImageFormula::AspectTile {{ tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), max_tiles: core::num::NonZeroU8::new({max_tiles}).unwrap(), tile_tokens: core::num::NonZeroU32::new({tile_tokens}).unwrap() }}"
-        ),
-        ImageFormula::LiquidTile { patch_size, min_patches, max_patches, tile_size, max_tiles } => format!(
-            "crate::ImageFormula::LiquidTile {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), min_patches: core::num::NonZeroU32::new({min_patches}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap(), tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), max_tiles: core::num::NonZeroU8::new({max_tiles}).unwrap() }}"
-        ),
-        ImageFormula::GeminiCrop { max_dim, small_threshold, min_crop, max_crop, crop_tokens } => format!(
-            "crate::ImageFormula::GeminiCrop {{ max_dim: core::num::NonZeroU32::new({max_dim}).unwrap(), small_threshold: core::num::NonZeroU32::new({small_threshold}).unwrap(), min_crop: core::num::NonZeroU32::new({min_crop}).unwrap(), max_crop: core::num::NonZeroU32::new({max_crop}).unwrap(), crop_tokens: core::num::NonZeroU32::new({crop_tokens}).unwrap() }}"
-        ),
-        ImageFormula::MoonVit {
-            patch_size,
-            max_edge,
-            max_patches,
-        } => format!(
-            "crate::ImageFormula::MoonVit {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), max_edge: core::num::NonZeroU32::new({max_edge}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap() }}"
-        ),
-        ImageFormula::BudgetGrid {
-            patch_size,
-            max_patches,
-        } => format!(
-            "crate::ImageFormula::BudgetGrid {{ patch_size: core::num::NonZeroU32::new({patch_size}).unwrap(), max_patches: core::num::NonZeroU32::new({max_patches}).unwrap() }}"
-        ),
-        ImageFormula::GeminiTile {
-            small_threshold,
-            small_tokens,
-            tile_size,
-            tile_tokens,
-        } => format!(
-            "crate::ImageFormula::GeminiTile {{ small_threshold: {small_threshold}, small_tokens: {small_tokens}, tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), tile_tokens: {tile_tokens} }}"
-        ),
-        ImageFormula::CohereTile { auto_threshold, max_dim, short_side, tile_size, tile_tokens } => format!(
-            "crate::ImageFormula::CohereTile {{ auto_threshold: core::num::NonZeroU32::new({auto_threshold}).unwrap(), max_dim: core::num::NonZeroU32::new({max_dim}).unwrap(), short_side: core::num::NonZeroU32::new({short_side}).unwrap(), tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), tile_tokens: core::num::NonZeroU32::new({tile_tokens}).unwrap() }}"
-        ),
-        ImageFormula::BestFitTile { tile_size, max_tiles, tile_tokens, boundary_tokens } => format!(
-            "crate::ImageFormula::BestFitTile {{ tile_size: core::num::NonZeroU32::new({tile_size}).unwrap(), max_tiles: core::num::NonZeroU8::new({max_tiles}).unwrap(), tile_tokens: core::num::NonZeroU32::new({tile_tokens}).unwrap(), boundary_tokens: {boundary_tokens} }}"
-        ),
-        ImageFormula::PixelArea { min_pixels, max_pixels, pixels_per_token } => format!(
-            "crate::ImageFormula::PixelArea {{ min_pixels: core::num::NonZeroU32::new({min_pixels}).unwrap(), max_pixels: core::num::NonZeroU32::new({max_pixels}).unwrap(), pixels_per_token: core::num::NonZeroU32::new({pixels_per_token}).unwrap() }}"
-        ),
-        ImageFormula::Fixed { tokens, low_tokens } => format!(
-            "crate::ImageFormula::Fixed {{ tokens: {tokens}, low_tokens: {low_tokens} }}"
-        ),
+impl Literal for PatchLimits {
+    fn literal(self) -> String {
+        format!(
+            "crate::PatchLimits {{ max_dim: {}, max_patches: {} }}",
+            self.max_dim.literal(),
+            self.max_patches.literal()
+        )
     }
 }
+
+// List each field once, using its name for both the binding and the emitted field.
+// Exhaustive patterns catch new variants and fields when the build script compiles.
+macro_rules! formula_literals {
+    (@value $path:ident) => { $path.to_owned() };
+    (@value $path:ident, $($field:ident),+) => {{
+        let fields = [$(format!("{}: {}", stringify!($field), $field.literal())),+];
+        format!("{} {{ {} }}", $path, fields.join(", "))
+    }};
+    ($ty:ident { $($variant:ident $({ $($field:ident),+ })?),+ $(,)? }) => {
+        impl Literal for $ty {
+            fn literal(self) -> String {
+                match self {
+                    $(Self::$variant $({ $($field),+ })? => {
+                        let path = concat!("crate::", stringify!($ty), "::", stringify!($variant));
+                        formula_literals!(@value path $(, $($field),+)?)
+                    }),+
+                }
+            }
+        }
+    };
+}
+
+formula_literals!(SmallSide {
+    Round,
+    Scale,
+    Clamp,
+});
+
+formula_literals!(ImageFormula {
+    OpenAiTile { low_tokens, base_tokens, tile_tokens, max_dim, short_side, tile_size },
+    Patch { patch_size, multiplier_num, multiplier_den, low, high, auto },
+    AnthropicPatch { patch_size, max_edge, max_patches },
+    SmartResize { patch_size, min_patches, max_patches, small_side, row_tokens, boundary_tokens },
+    Inkling { patch_size },
+    DeepSeekV41 { min_pixels, low_max_dim },
+    NemotronGrid { patch_size, min_patches, max_patches },
+    Phi4Tile { tile_size, max_tiles, patch_size },
+    AspectTile { tile_size, max_tiles, tile_tokens },
+    LiquidTile { patch_size, min_patches, max_patches, tile_size, max_tiles },
+    GeminiCrop { max_dim, small_threshold, min_crop, max_crop, crop_tokens },
+    MoonVit { patch_size, max_edge, max_patches },
+    BudgetGrid { patch_size, max_patches },
+    GeminiTile { small_threshold, small_tokens, tile_size, tile_tokens },
+    CohereTile { auto_threshold, max_dim, short_side, tile_size, tile_tokens },
+    BestFitTile { tile_size, max_tiles, tile_tokens, boundary_tokens },
+    PixelArea { min_pixels, max_pixels, pixels_per_token },
+    Fixed { tokens, low_tokens },
+});
+
+formula_literals!(AudioFormula {
+    LinearRate { tokens_num, tokens_den_ms, min_tokens, overhead },
+    Chunked { chunk_ms, tokens_per_chunk, overhead },
+});
+
+formula_literals!(VideoFormula {
+    Static { default_tokens, low_tokens, medium_tokens, high_tokens, timestamp_tokens, audio_tokens_per_second },
+    Nova { max_frames, resample },
+    MiMo,
+    Qwen { max_frames, max_seconds, pixel_budget },
+    QwenOmni { max_frames, max_seconds, budget, audio_milli_rate },
+    OpenAiRead,
+    Voyage,
+    Jina,
+    GeminiEmbedding { cloud },
+    Perceptron,
+    Seed { audio },
+    Marengo,
+    Frames { per_frame, overhead },
+    Grid { side, temporal, row_separator },
+    Gemma,
+});
 
 fn format_framing(framing: Framing) -> String {
     // `Debug` prints the struct literals, without their paths.
     format!("{framing:?}")
         .replace("ToolFraming {", "crate::ToolFraming {")
         .replacen("Framing {", "crate::Framing {", 1)
-}
-
-fn format_limit(value: Option<NonZeroU32>) -> String {
-    match value {
-        Some(value) => format!("core::num::NonZeroU32::new({value})"),
-        None => "None".to_owned(),
-    }
-}
-
-fn format_patch_limits(limits: PatchLimits) -> String {
-    format!(
-        "crate::PatchLimits {{ max_dim: {}, max_patches: {} }}",
-        format_limit(limits.max_dim),
-        format_limit(limits.max_patches)
-    )
-}
-
-fn format_video_formula(formula: VideoFormula) -> String {
-    if let VideoFormula::Grid {
-        side,
-        temporal,
-        row_separator,
-    } = formula
-    {
-        return format!("crate::VideoFormula::Grid {{ side: core::num::NonZeroU32::new({side}).unwrap(), temporal: core::num::NonZeroU32::new({temporal}).unwrap(), row_separator: {row_separator} }}");
-    }
-    // Remaining variants contain only numeric and boolean literals.
-    format!("crate::VideoFormula::{formula:?}")
-}
-
-fn format_audio_formula(formula: AudioFormula) -> String {
-    match formula {
-        AudioFormula::LinearRate {
-            tokens_num,
-            tokens_den_ms,
-            min_tokens,
-            overhead,
-        } => format!(
-            "crate::AudioFormula::LinearRate {{ tokens_num: {tokens_num}, tokens_den_ms: core::num::NonZeroU64::new({tokens_den_ms}).unwrap(), min_tokens: {min_tokens}, overhead: {overhead} }}"
-        ),
-        AudioFormula::Chunked {
-            chunk_ms,
-            tokens_per_chunk,
-            overhead,
-        } => format!(
-            "crate::AudioFormula::Chunked {{ chunk_ms: core::num::NonZeroU64::new({chunk_ms}).unwrap(), tokens_per_chunk: {tokens_per_chunk}, overhead: {overhead} }}"
-        ),
-    }
 }
 
 fn main() {

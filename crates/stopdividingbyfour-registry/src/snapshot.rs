@@ -156,6 +156,12 @@ pub struct Media<F> {
     pub prefixes: Vec<String>,
 }
 
+impl<F> Media<F> {
+    fn records(&self) -> usize {
+        1 + self.models.len() + self.prefixes.len()
+    }
+}
+
 #[derive(Debug)]
 pub struct Rules<T> {
     models: BTreeMap<String, T>,
@@ -163,6 +169,10 @@ pub struct Rules<T> {
 }
 
 impl<T> Rules<T> {
+    fn is_empty(&self) -> bool {
+        self.models.is_empty() && self.prefixes.is_empty()
+    }
+
     fn new() -> Self {
         Self {
             models: BTreeMap::new(),
@@ -282,16 +292,8 @@ impl Snapshot {
         let records = self.models.len()
             + self.tokenizers.len()
             + self.fits.len()
-            + self
-                .images
-                .iter()
-                .map(|m| 1 + m.models.len() + m.prefixes.len())
-                .sum::<usize>()
-            + self
-                .audio
-                .iter()
-                .map(|m| 1 + m.models.len() + m.prefixes.len())
-                .sum::<usize>();
+            + self.images.iter().map(Media::records).sum::<usize>()
+            + self.audio.iter().map(Media::records).sum::<usize>();
         if records == 0 || records > MAX_RECORDS {
             return Err("invalid record count".into());
         }
@@ -397,13 +399,7 @@ impl Snapshot {
         // to another tokenizer while siblings still use the original fit.
         let images = media(self.images, |name| ImageSpecId::new(name).is_some())?;
         let audio = media(self.audio, |name| AudioSpecId::new(name).is_some())?;
-        if text.models.is_empty()
-            && text.prefixes.is_empty()
-            && images.models.is_empty()
-            && images.prefixes.is_empty()
-            && audio.models.is_empty()
-            && audio.prefixes.is_empty()
-        {
+        if text.is_empty() && images.is_empty() && audio.is_empty() {
             return Err("empty catalog".into());
         }
         Ok(Catalog {
