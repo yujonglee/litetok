@@ -43,18 +43,21 @@ export declare class Estimator {
   /** Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`). */
   estimateChatCompletions(body: {
     model: string
-    messages: ReadonlyArray<{ role: string; name?: string | null; content?: string | ReadonlyArray<object> | null; refusal?: string | null; tool_calls?: ReadonlyArray<({ type: "function"; function: { name: string; arguments: string } } | { type: "custom"; custom: { name: string; input: string } }) & { id?: string }> | null; function_call?: { name: string; arguments: string } | null; audio?: null; tool_call_id?: string }>
+    messages: ReadonlyArray<{ role: string; name?: string | null; content?: string | ReadonlyArray<object> | null; refusal?: string | null; tool_calls?: ReadonlyArray<{ type: "function"; function: { name: string; arguments: string }; id?: string } | { type: "custom"; custom: { name: string; input: string }; id?: string }> | null; function_call?: { name: string; arguments: string } | null; audio?: null; tool_call_id?: string }>
     tools?: ReadonlyArray<unknown> | null
     tool_choice?: string | object | null
     parallel_tool_calls?: boolean | null
     response_format?: object | null
     reasoning_effort?: string | null
     functions?: ReadonlyArray<unknown> | null
+    max_completion_tokens?: number | null
+    metadata?: object | null
+    max_tokens?: number | null
   }): RequestEstimate
   /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
   estimateResponses(body: {
     model: string
-    input?: string | ReadonlyArray<(({ type?: "message" | null } & { role: string; content?: string | ReadonlyArray<object> | null }) | { type: "function_call"; name: string; arguments: string } | { type: "function_call_output"; output: string | ReadonlyArray<object> } | { type: "custom_tool_call"; name: string; input: string } | { type: "custom_tool_call_output"; output: string | ReadonlyArray<object> }) & { call_id?: string; id?: string; status?: string }> | null
+    input?: string | ReadonlyArray<{ type?: "message" | null; role: string; content?: string | ReadonlyArray<object> | null; call_id?: string; id?: string | null; status?: string | null } | { type: "function_call"; name: string; arguments: string; call_id?: string; id?: string | null; status?: string | null; namespace?: string | null } | { type: "function_call_output"; output: string | ReadonlyArray<object>; call_id?: string; id?: string | null; status?: string | null } | { type: "custom_tool_call"; name: string; input: string; call_id?: string; id?: string | null; status?: string | null } | { type: "custom_tool_call_output"; output: string | ReadonlyArray<object>; call_id?: string; id?: string | null; status?: string | null }> | null
     instructions?: string | null
     tools?: ReadonlyArray<unknown> | null
     tool_choice?: string | object | null
@@ -64,6 +67,8 @@ export declare class Estimator {
     previous_response_id?: null
     conversation?: null
     prompt?: null
+    max_output_tokens?: number | null
+    metadata?: object | null
   }): RequestEstimate
 }
 
@@ -172,13 +177,16 @@ export interface CustomModel {
 /** Estimated input tokens of an OpenAI Chat Completions body (`POST /v1/chat/completions`). */
 export declare function estimateChatCompletions(body: {
   model: string
-  messages: ReadonlyArray<{ role: string; name?: string | null; content?: string | ReadonlyArray<object> | null; refusal?: string | null; tool_calls?: ReadonlyArray<({ type: "function"; function: { name: string; arguments: string } } | { type: "custom"; custom: { name: string; input: string } }) & { id?: string }> | null; function_call?: { name: string; arguments: string } | null; audio?: null; tool_call_id?: string }>
+  messages: ReadonlyArray<{ role: string; name?: string | null; content?: string | ReadonlyArray<object> | null; refusal?: string | null; tool_calls?: ReadonlyArray<{ type: "function"; function: { name: string; arguments: string }; id?: string } | { type: "custom"; custom: { name: string; input: string }; id?: string }> | null; function_call?: { name: string; arguments: string } | null; audio?: null; tool_call_id?: string }>
   tools?: ReadonlyArray<unknown> | null
   tool_choice?: string | object | null
   parallel_tool_calls?: boolean | null
   response_format?: object | null
   reasoning_effort?: string | null
   functions?: ReadonlyArray<unknown> | null
+  max_completion_tokens?: number | null
+  metadata?: object | null
+  max_tokens?: number | null
 }): RequestEstimate
 
 /** Estimated input tokens of an Anthropic Messages body (`POST /v1/messages`). */
@@ -196,7 +204,7 @@ export declare function estimateMessages(body: {
 /** Estimated input tokens of an OpenAI Responses body (`POST /v1/responses`). */
 export declare function estimateResponses(body: {
   model: string
-  input?: string | ReadonlyArray<(({ type?: "message" | null } & { role: string; content?: string | ReadonlyArray<object> | null }) | { type: "function_call"; name: string; arguments: string } | { type: "function_call_output"; output: string | ReadonlyArray<object> } | { type: "custom_tool_call"; name: string; input: string } | { type: "custom_tool_call_output"; output: string | ReadonlyArray<object> }) & { call_id?: string; id?: string; status?: string }> | null
+  input?: string | ReadonlyArray<{ type?: "message" | null; role: string; content?: string | ReadonlyArray<object> | null; call_id?: string; id?: string | null; status?: string | null } | { type: "function_call"; name: string; arguments: string; call_id?: string; id?: string | null; status?: string | null; namespace?: string | null } | { type: "function_call_output"; output: string | ReadonlyArray<object>; call_id?: string; id?: string | null; status?: string | null } | { type: "custom_tool_call"; name: string; input: string; call_id?: string; id?: string | null; status?: string | null } | { type: "custom_tool_call_output"; output: string | ReadonlyArray<object>; call_id?: string; id?: string | null; status?: string | null }> | null
   instructions?: string | null
   tools?: ReadonlyArray<unknown> | null
   tool_choice?: string | object | null
@@ -206,6 +214,8 @@ export declare function estimateResponses(body: {
   previous_response_id?: null
   conversation?: null
   prompt?: null
+  max_output_tokens?: number | null
+  metadata?: object | null
 }): RequestEstimate
 
 /** Estimate raw text using the model's assigned weights or a local substitute. */

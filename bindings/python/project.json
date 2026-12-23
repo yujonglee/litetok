@@ -13,6 +13,15 @@
     ]
   },
   "targets": {
+    "generate-types": {
+      "command": "python -m pip install --quiet --disable-pip-version-check --group codegen && python -m datamodel_code_generator",
+      "options": { "cwd": "{projectRoot}" },
+      "outputs": ["{projectRoot}/stopdividingbyfour/_requests.pyi"]
+    },
+    "check-generated-types": {
+      "command": "python -m pip install --quiet --disable-pip-version-check --group codegen && python -m datamodel_code_generator --check",
+      "options": { "cwd": "{projectRoot}" }
+    },
     "build:wheel": {
       "command": "python -c \"import shutil; shutil.rmtree('dist', ignore_errors=True)\" && maturin build --locked --release --auditwheel skip --out dist",
       "options": { "cwd": "{projectRoot}" },
@@ -41,8 +50,8 @@
     "typecheck": {
       "cache": false,
       "dependsOn": ["build"],
-      "inputs": ["default", "^production", "rust", "pythonRuntime"],
-      "command": "python -m pip install --quiet --disable-pip-version-check --group bindings/python/pyproject.toml:typecheck && python -m mypy.stubtest stopdividingbyfour._stopdividingbyfour"
+      "inputs": ["default", "^production", "rust", "pythonRuntime", "{workspaceRoot}/crates/stopdividingbyfour-providers/tests/requests.json"],
+      "command": "python -m pip install --quiet --disable-pip-version-check --group bindings/python/pyproject.toml:typecheck && python -m mypy.stubtest stopdividingbyfour._stopdividingbyfour && python -I bindings/python/check_request_types.py"
     },
     "bench": {
       "cache": false,

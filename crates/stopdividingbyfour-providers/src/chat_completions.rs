@@ -1,3 +1,4 @@
+use macro_rules_attribute::apply;
 use serde::Deserialize;
 use serde_json::Value;
 use stopdividingbyfour_runtime::RequestFrame;
@@ -9,9 +10,8 @@ use crate::{
 };
 
 /// An OpenAI Chat Completions body (`POST /v1/chat/completions`).
-#[derive(Clone, Debug, Deserialize)]
+#[apply(wire_type)]
 #[serde(transparent)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ChatCompletions(Object<Body>);
 
 impl RequestBody for ChatCompletions {
@@ -40,39 +40,35 @@ impl ChatCompletions {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type), specta(inline))]
+#[apply(wire_type)]
+#[cfg_attr(feature = "schemars", schemars(inline, transform = crate::types::chat_completions))]
 struct Body {
     model: String,
     messages: Vec<Object<Message>>,
     tools: Option<Vec<Value>>,
-    #[cfg_attr(feature = "specta", specta(inline, type = crate::types::Choice))]
+    #[cfg_attr(feature = "schemars", schemars(with = "crate::types::Choice"))]
     tool_choice: Option<Value>,
-    #[cfg_attr(feature = "specta", specta(type = crate::types::Parallel))]
+    #[cfg_attr(feature = "schemars", schemars(with = "crate::types::Parallel"))]
     parallel_tool_calls: Option<Value>,
-    #[cfg_attr(feature = "specta", specta(type = crate::types::Settings))]
+    #[cfg_attr(feature = "schemars", schemars(with = "crate::types::Settings"))]
     response_format: Option<Value>,
-    #[cfg_attr(feature = "specta", specta(type = crate::types::Effort))]
+    #[cfg_attr(feature = "schemars", schemars(with = "crate::types::Effort"))]
     reasoning_effort: Option<Value>,
     functions: Option<Vec<Value>>,
 }
 
 /// A message in a Chat Completions request.
-#[derive(Clone, Debug, Deserialize)]
-#[cfg_attr(
-    feature = "specta",
-    derive(specta::Type),
-    specta(rename = "ChatMessage")
-)]
+#[apply(wire_type)]
+#[cfg_attr(feature = "schemars", schemars(rename = "ChatMessage", transform = crate::types::chat_message))]
 struct Message {
     role: String,
     name: Option<String>,
-    #[cfg_attr(feature = "specta", specta(inline, type = crate::types::OptionalContent))]
+    #[cfg_attr(feature = "schemars", schemars(with = "crate::types::OptionalContent"))]
     content: Option<Content>,
     refusal: Option<String>,
     tool_calls: Option<Vec<Tagged<ToolCall>>>,
     function_call: Option<Object<Function>>,
-    #[cfg_attr(feature = "specta", specta(optional, type = crate::types::Stored))]
+    #[cfg_attr(feature = "schemars", schemars(with = "crate::types::Stored"))]
     audio: Option<Value>,
 }
 
@@ -109,9 +105,9 @@ struct InputAudio {
     format: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[apply(wire_type)]
 #[serde(tag = "type", rename_all = "snake_case")]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[cfg_attr(feature = "schemars", schemars(transform = crate::types::tool_call))]
 enum ToolCall {
     Function {
         function: Object<Function>,
@@ -120,19 +116,19 @@ enum ToolCall {
         custom: Object<Custom>,
     },
     #[serde(other)]
-    #[cfg_attr(feature = "specta", specta(skip))]
+    #[cfg_attr(feature = "schemars", schemars(skip))]
     Unsupported,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type), specta(inline))]
+#[apply(wire_type)]
+#[cfg_attr(feature = "schemars", schemars(inline))]
 struct Function {
     name: String,
     arguments: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type), specta(inline))]
+#[apply(wire_type)]
+#[cfg_attr(feature = "schemars", schemars(inline))]
 struct Custom {
     name: String,
     input: String,

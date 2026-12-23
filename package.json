@@ -152,6 +152,10 @@
           "conformance",
           "sync-check",
           "tooling",
+          {
+            "projects": ["tag:type:binding"],
+            "target": "check-generated-types"
+          },
           "lint",
           "test-all",
           {

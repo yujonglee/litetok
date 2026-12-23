@@ -86,6 +86,23 @@ test('SDK registry defaults select the registry Worker in the registry workflow'
   }
 })
 
+test('only explicit generation writes the public Node declarations', () => {
+  const targets = graph.nodes['stopdividingbyfour-node']!.data.targets!
+  assert.ok(!targets['build:node']?.outputs?.includes('{projectRoot}/index.d.ts'))
+  for (const target of ['generate-types', 'check-generated-types']) {
+    assert.ok(targets[target]?.dependsOn?.includes('build:node'))
+  }
+})
+
+test('provider schema edits select both binding type checks', () => {
+  for (const file of ['src/responses.rs', 'codegen/request-schema.rs']) {
+    assert.deepEqual(
+      affected('crates/stopdividingbyfour-providers/' + file, '--with-target=check-generated-types').toSorted(),
+      ['stopdividingbyfour-node', 'stopdividingbyfour-python'],
+    )
+  }
+})
+
 test('the runtime enables exact and snapshot for both Clippy and tests', () => {
   const targets = graph.nodes['stopdividingbyfour-runtime']?.data.targets
   assert.match(targets?.lint?.options?.command, / --features exact,snapshot -- -D warnings$/)

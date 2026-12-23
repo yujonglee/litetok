@@ -19,12 +19,23 @@ tokenizer.count_estimate("Hello, world!")  # fast, approximate
 stopdividingbyfour.tokenizers()  # every supported name
 ```
 
-Pass the exact body of an OpenAI or Anthropic request to estimate all of it, including base64 images and tools:
+Pass the body of an OpenAI or Anthropic request to estimate all of it, including base64 images and tools.
+Type checkers recognize `Messages`, `ChatCompletions`, and `Responses` as annotation-only types.
+Use a quoted annotation when storing a request in a variable.
 
 ```python
-estimate = stopdividingbyfour.estimate_messages(body)    # POST /v1/messages
-stopdividingbyfour.estimate_chat_completions(body)       # POST /v1/chat/completions
-stopdividingbyfour.estimate_responses(body)              # POST /v1/responses
+import stopdividingbyfour
+
+body: "stopdividingbyfour.Messages" = {
+    "model": "claude-sonnet-5-5",
+    "messages": [{"role": "user", "content": "Hello!"}],
+}
+estimate = stopdividingbyfour.estimate_messages(body)
+stopdividingbyfour.estimate_chat_completions({
+    "model": "gpt-4o",
+    "messages": [{"role": "user", "content": "Hello!"}],
+})
+stopdividingbyfour.estimate_responses({"model": "gpt-4o", "input": "Hello!"})
 
 estimate.total       # also .text, .image, .audio and .overhead
 estimate.calibrated  # False when the estimator was not measured on this model and shape of request

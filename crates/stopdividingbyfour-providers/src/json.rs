@@ -13,7 +13,7 @@ use serde_json::{ser::Formatter, Map, Serializer, Value};
 
 /// A `T` written as an object.
 #[derive(Clone, Debug)]
-#[cfg_attr(feature = "specta", derive(specta::Type), specta(inline))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema), schemars(inline))]
 pub struct Object<T>(pub T);
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {
@@ -38,7 +38,7 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {
 
 /// A `T` written as an object whose `type` is a string.
 #[derive(Clone, Debug)]
-#[cfg_attr(feature = "specta", derive(specta::Type), specta(inline))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema), schemars(inline))]
 pub(crate) struct Tagged<T>(pub T);
 
 impl<'de, T: DeserializeOwned> Deserialize<'de> for Tagged<T> {

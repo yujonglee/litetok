@@ -29,3 +29,16 @@ empty_parameter_set_mark = "fail_at_collect"
 test = ["pytest>=8", "tomli>=2; python_version < '3.11'"]
 bench = [{ include-group = "test" }, "pytest-codspeed>=4.3.0"]
 typecheck = ["mypy==2.4.1"]
+codegen = ["datamodel-code-generator==0.110.0"]
+
+[tool.datamodel-codegen]
+input = "../../dist/request-schema/requests.json"
+input-file-type = "jsonschema"
+output = "stopdividingbyfour/_requests.pyi"
+output-model-type = "typing.TypedDict"
+target-python-version = "3.10"
+formatters = ["builtin"]
+disable-timestamp = true
+strict-nullable = true
+use-union-operator = true
+enum-field-as-literal = "all"
