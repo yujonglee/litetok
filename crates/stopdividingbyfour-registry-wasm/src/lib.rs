@@ -12,6 +12,7 @@ struct Session {
     first: Vec<u8>,
     second: Vec<u8>,
     output: Vec<u8>,
+    counts: [i32; 6],
     estimator: Estimator,
 }
 
@@ -38,18 +39,27 @@ pub extern "C" fn output() -> *const u8 {
 }
 
 #[no_mangle]
+pub extern "C" fn counts() -> *const i32 {
+    SESSION.with_borrow(|session| session.counts.as_ptr())
+}
+
+/// Returns zero for a successful provider request (read `counts`), otherwise
+/// the byte length of the JSON result or error in `output`.
+#[no_mangle]
 pub extern "C" fn run(operation: u32) -> usize {
     SESSION.with_borrow_mut(|session| {
-        let value = session
-            .execute(operation)
-            .unwrap_or_else(|error| json!({"error":error.to_string()}));
+        let value = match session.execute(operation) {
+            Ok(None) => return 0,
+            Ok(Some(value)) => value,
+            Err(error) => json!({"error":error.to_string()}),
+        };
         session.output = value.to_string().into_bytes();
         session.output.len()
     })
 }
 
 impl Session {
-    fn execute(&mut self, operation: u32) -> Result<Value, Box<dyn std::error::Error>> {
+    fn execute(&mut self, operation: u32) -> Result<Option<Value>, Box<dyn std::error::Error>> {
         let first = std::str::from_utf8(&self.first)?;
         let second = || std::str::from_utf8(&self.second);
         let result = match operation {
@@ -57,15 +67,15 @@ impl Session {
                 let registry = Registry::from_json(first)?;
                 let version = registry.version();
                 self.estimator = Estimator::from_json(second()?, FieldCase::Camel, Some(registry))?;
-                return Ok(json!(version));
+                return Ok(Some(json!(version)));
             }
             1 => {
                 let count = self.estimator.count_estimate(first, &self.second)?;
-                return Ok(json!(js_count(count)));
+                return Ok(Some(json!(js_count(count))));
             }
             2 => {
                 self.estimator = Estimator::from_json(first, FieldCase::Camel, None)?;
-                return Ok(Value::Null);
+                return Ok(Some(Value::Null));
             }
             3 => self.estimator.estimate_messages(first)?,
             4 => self.estimator.estimate_chat_completions(first)?,
@@ -81,9 +91,14 @@ impl Session {
         } = result.tokens;
         // Provider request bodies do not support video yet.
         debug_assert_eq!(video, 0);
-        Ok(json!({
-            "total": js_count(result.total()), "text": js_count(text), "image": js_count(image),
-            "audio": js_count(audio), "overhead": js_count(overhead), "calibrated": result.calibrated
-        }))
+        self.counts = [
+            js_count(result.total()),
+            js_count(text),
+            js_count(image),
+            js_count(audio),
+            js_count(overhead),
+            i32::from(result.calibrated),
+        ];
+        Ok(None)
     }
 }

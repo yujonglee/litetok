@@ -1,6 +1,7 @@
 import { string } from './glue.js'
 import { registryClass, estimatorClass } from './registry.js'
 import { invalid } from './requests.js'
+import { ENCODE_INTO_MAX } from './utf8.js'
 
 export function createProviders(loadRegistry) {
   // Keep the allocator and serde separate from the no_std counting ABI. Compile
@@ -18,9 +19,29 @@ export function createProviders(loadRegistry) {
       new Uint8Array(sdk.memory.buffer, ptr, bytes.length).set(bytes)
     }
     function run(operation, first, second) {
-      write(0, first)
-      write(1, operation >= 2 ? '' : second)
+      // For ordinary request bodies, encode directly into the session's input
+      // buffer and shrink it to the actual UTF-8 byte count before parsing.
+      if (operation >= 3 && first.length * 3 <= ENCODE_INTO_MAX) {
+        const capacity = first.length * 3
+        const ptr = sdk.input(0, capacity)
+        const buffer = new Uint8Array(sdk.memory.buffer, ptr, capacity)
+        sdk.input(0, encoder.encodeInto(first, buffer).written)
+      } else {
+        write(0, first)
+      }
+      if (operation < 2) write(1, second)
       const length = sdk.run(operation)
+      if (length === 0) {
+        const counts = new Int32Array(sdk.memory.buffer, sdk.counts(), 6)
+        return {
+          total: counts[0],
+          text: counts[1],
+          image: counts[2],
+          audio: counts[3],
+          overhead: counts[4],
+          calibrated: Boolean(counts[5]),
+        }
+      }
       const result = JSON.parse(decoder.decode(new Uint8Array(sdk.memory.buffer, sdk.output(), length)))
       if (result?.error) throw invalid(result.error)
       return result

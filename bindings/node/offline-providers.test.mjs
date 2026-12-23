@@ -88,6 +88,14 @@ test('lone surrogates in tool property names count as U+FFFD', () => {
   }
 })
 
+test('WASM reads the exact UTF-8 request length when reusing a large input buffer', () => {
+  for (const input of ['a'.repeat(1_500_000), '語'.repeat(1024), 'Hi']) {
+    const body = { model: 'gpt-4o', input }
+    const expected = native.estimateResponses(body)
+    for (const api of targets) assert.deepEqual(api.estimateResponses(body), expected)
+  }
+})
+
 test('WASM caps the total and overhead independently at the JS binding limit', () => {
   const limit = 0x7fffffff
   const messages = Array(32_768).fill({ role: 'user', content: 'hi' })
