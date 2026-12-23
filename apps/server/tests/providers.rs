@@ -3,7 +3,8 @@ mod common;
 use std::{sync::Arc, time::Duration};
 
 use axum::{
-    http::{HeaderMap, StatusCode},
+    body::Body,
+    http::{HeaderMap, Request, StatusCode},
     routing::post,
     Json, Router,
 };
@@ -90,6 +91,43 @@ async fn chat_respects_explicit_audio_bindings(state: (Arc<App>, TempDir)) {
     assert_eq!(
         result["error"]["message"],
         "audio cannot be counted for this model"
+    );
+}
+
+#[rstest]
+#[case::chat(CHAT_COUNT, json!(["gpt-4o", [], null, null]))]
+#[case::responses("/v1/responses/input_tokens", json!(["gpt-4o", "hi", null, null, null, null, null]))]
+#[case::messages("/v1/messages/count_tokens", json!(["claude-api", null, [], null, null, null, null]))]
+#[tokio::test]
+async fn provider_routes_reject_positional_arrays(
+    server: (Router, TempDir),
+    #[case] path: &str,
+    #[case] body: Value,
+) {
+    let (app, _dir) = server;
+    let (status, _, reply) = post_json(&app, path, body, &[]).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(reply["error"]["type"], "invalid_request_error");
+    assert_eq!(reply["error"]["message"], "invalid JSON request");
+}
+
+#[rstest]
+#[tokio::test]
+async fn wrong_content_type_returns_a_media_type_error(server: (Router, TempDir)) {
+    let (app, _dir) = server;
+    let request = Request::post(CHAT_COUNT)
+        .header("content-type", "text/plain")
+        .body(Body::from("{}"))
+        .unwrap();
+    let (status, _, reply) = common::post(&app, request).await;
+    assert_eq!(status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    assert_eq!(
+        reply,
+        json!({"error": {
+            "type": "invalid_request_error",
+            "code": "unsupported_media_type",
+            "message": "expected application/json"
+        }})
     );
 }
 
@@ -416,6 +454,7 @@ async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured
             post(|headers: HeaderMap, Json(body): Json<Value>| async move {
                 assert_eq!(headers["x-api-key"], "test-anthropic-key");
                 assert_eq!(headers["anthropic-version"], "2023-06-01");
+                assert_eq!(headers["anthropic-beta"], "first,second");
                 assert_eq!(body["model"], "claude-sonnet-4-6");
                 Json(json!({"input_tokens": 88}))
             }),
@@ -499,7 +538,7 @@ async fn passthrough_routes_are_omitted_without_keys_and_forward_when_configured
         &configured,
         "/v1/passthrough/messages/count_tokens",
         json!({"model": "claude-sonnet-4-6", "messages": []}),
-        &[],
+        &[("anthropic-beta", "first"), ("anthropic-beta", "second")],
     )
     .await;
     assert_eq!(status, StatusCode::OK);

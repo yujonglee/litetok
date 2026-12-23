@@ -7,7 +7,8 @@ use std::{
 };
 
 use axum::{
-    http::{HeaderMap, StatusCode},
+    body::Body,
+    http::{HeaderMap, Request, StatusCode},
     routing::post,
     Json, Router,
 };
@@ -20,6 +21,8 @@ use tempfile::TempDir;
 use tokio::net::TcpListener;
 
 type Requests = Arc<Mutex<Vec<(HeaderMap, Value)>>>;
+
+const BODY_LIMIT: usize = 2 * 1024 * 1024;
 
 const FAMILY: &str = r#"
 evidence = "documented"
@@ -93,7 +96,7 @@ async fn start(fallback: bool, status: StatusCode, reply: Value) -> Server {
         ModelCatalog::read(&dir.path().join("families")).unwrap(),
         HfCache::new(dir.path().into(), 1024, Duration::from_secs(60), 2),
         1,
-        2 * 1024 * 1024,
+        BODY_LIMIT,
         Duration::from_secs(30),
         Some(config("openai-key")),
         Some(config("anthropic-key")),
@@ -183,7 +186,12 @@ async fn provider_bodies_are_forwarded_without_generation_fields(#[future(awt)] 
     for field in ["max_tokens", "stop_sequences", "stream", "top_k", "top_p"] {
         body[field] = Value::Null;
     }
-    let headers = [("anthropic-version", "2024-01-01"), ("anthropic-beta", "b")];
+    let headers = [
+        ("anthropic-version", "2024-01-01"),
+        ("anthropic-version", "2025-01-01"),
+        ("anthropic-beta", "a "),
+        ("anthropic-beta", " b"),
+    ];
     let (status, reply_headers, reply) =
         post_json(&server.app, "/v1/messages/count_tokens", body, &headers).await;
     assert_eq!(status, StatusCode::OK);
@@ -194,7 +202,77 @@ async fn provider_bodies_are_forwarded_without_generation_fields(#[future(awt)] 
     assert_eq!(*body, counted);
     assert_eq!(sent["x-api-key"], "anthropic-key");
     assert_eq!(sent["anthropic-version"], "2024-01-01");
-    assert_eq!(sent["anthropic-beta"], "b");
+    assert_eq!(sent["anthropic-beta"], "a,b");
+}
+
+#[rstest]
+#[tokio::test]
+async fn escaped_keys_are_decoded_before_filtering_and_forwarding(#[future(awt)] server: Server) {
+    let body = r#"{"\u006dodel":"gpt-api","input":"hi","str\u0065am":true,"extra":{"a":1}}"#;
+    let request = Request::post("/v1/responses/input_tokens")
+        .header("content-type", "application/json")
+        .body(Body::from(body))
+        .unwrap();
+    let (status, headers, reply) = common::post(&server.app, request).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-token-count-engine"], "api");
+    assert_eq!(
+        reply,
+        json!({"object": "response.input_tokens", "input_tokens": 20})
+    );
+    assert_eq!(
+        server.bodies(),
+        [json!({"model": "gpt-api", "input": "hi", "extra": {"a": 1}})]
+    );
+}
+
+#[rstest]
+#[case::fallback("/v1/messages/count_tokens")]
+#[case::passthrough("/v1/passthrough/messages/count_tokens")]
+#[tokio::test]
+async fn invalid_anthropic_headers_are_reported_before_body_errors(
+    #[future(awt)] server: Server,
+    #[case] path: &str,
+) {
+    for (name, value) in [
+        ("anthropic-version", b"".as_slice()),
+        ("anthropic-beta", b"\xff"),
+    ] {
+        let request = Request::post(path)
+            .header("anthropic-beta", "a")
+            .header(name, value)
+            .body(Body::empty())
+            .unwrap();
+        let (status, _, body) = common::post(&server.app, request).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            body,
+            json!({"type": "error", "error": {
+                "type": "invalid_request_error",
+                "message": format!("invalid {name} header")
+            }})
+        );
+    }
+    assert!(server.bodies().is_empty());
+}
+
+#[rstest]
+#[case::json("/v1/chat/completions/input_tokens")]
+#[case::passthrough("/v1/passthrough/responses/input_tokens")]
+#[tokio::test]
+async fn oversized_bodies_return_a_size_error(#[future(awt)] server: Server, #[case] path: &str) {
+    let body = json!({"model": "a".repeat(BODY_LIMIT)});
+    let (status, _, reply) = post_json(&server.app, path, body, &[]).await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(
+        reply,
+        json!({"error": {
+            "type": "request_too_large",
+            "code": "request_too_large",
+            "message": "request body is too large"
+        }})
+    );
+    assert!(server.bodies().is_empty());
 }
 
 #[rstest]
