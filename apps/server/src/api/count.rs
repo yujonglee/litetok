@@ -3,7 +3,9 @@ use std::{borrow::Cow, sync::Arc};
 use axum::{extract::State, response::Response};
 use serde::{Deserialize, Serialize};
 use stopdividingbyfour::{
-    fallback_text_estimator, ContentPart, Framing, Item, Message, ModelId, Request,
+    fallback_text_estimator,
+    providers::{ChatMessage, CountInput as Input, GenerateContent},
+    Message, ModelId,
 };
 use tokio::sync::OwnedSemaphorePermit;
 
@@ -32,54 +34,13 @@ pub(crate) struct CountRequest {
     messages: Option<Vec<ChatMessage>>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ChatMessage {
-    role: String,
-    content: String,
-    name: Option<String>,
-}
-
-enum Input {
-    Texts(Vec<String>),
-    Messages(Vec<ChatMessage>),
-}
-
-impl Request for Input {
-    fn framing(&self) -> Framing {
-        match self {
-            Self::Texts(_) => Framing::NONE,
-            Self::Messages(_) => Framing::OPENAI,
-        }
-    }
-
-    fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
-        match self {
-            Self::Texts(texts) => {
-                for text in texts {
-                    each(Item::Part(ContentPart::Text(text)));
-                }
-            }
-            Self::Messages(messages) => {
-                for message in messages {
-                    each(Item::Message {
-                        role: &message.role,
-                        name: message.name.as_deref(),
-                    });
-                    each(Item::Part(ContentPart::Text(&message.content)));
-                }
-            }
-        }
-    }
-}
-
 #[derive(Serialize)]
-struct CountResponse {
+pub(super) struct CountResponse {
     #[serde(flatten)]
-    result: CountResult,
+    pub(super) result: CountResult,
     #[serde(skip_serializing_if = "Option::is_none")]
-    estimator: Option<std::borrow::Cow<'static, str>>,
-    fallback: Option<&'static str>,
+    pub(super) estimator: Option<std::borrow::Cow<'static, str>>,
+    pub(super) fallback: Option<&'static str>,
 }
 
 async fn substitute(
@@ -117,6 +78,13 @@ async fn count(
         result => result?,
     };
     if let Selector::Model(model) = selector {
+        if mode != Mode::Exact && resolved.api.is_some_and(|api| api.gemini_framing.is_some()) {
+            if let Input::Messages(messages) = input {
+                let body = GenerateContent::from_messages(messages)
+                    .map_err(|err| ApiError::UnsupportedContent(err.to_string().into()))?;
+                return super::gemini::estimate(model.to_owned(), body, permit).await;
+            }
+        }
         if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode)
             .filter(|api| matches!(input, Input::Texts(_)) || api.supports_messages())
         {

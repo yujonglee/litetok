@@ -1,7 +1,50 @@
-//! Request bodies for hosted counting endpoints. Transport and credentials belong to the caller.
+//! Native counting inputs and hosted request bodies. Transport and credentials belong to the caller.
 
 use serde_json::json;
-use stopdividingbyfour_runtime::{CountProvider, Message};
+use stopdividingbyfour_runtime::{ContentPart, CountProvider, Framing, Item, Message, Request};
+
+/// A simple text turn from the native counting API.
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatMessage {
+    pub role: String,
+    pub content: String,
+    pub name: Option<String>,
+}
+
+/// Independent raw texts or one conversation in the generic chat format.
+pub enum CountInput {
+    Texts(Vec<String>),
+    Messages(Vec<ChatMessage>),
+}
+
+impl Request for CountInput {
+    fn framing(&self) -> Framing {
+        match self {
+            Self::Texts(_) => Framing::NONE,
+            Self::Messages(_) => Framing::OPENAI,
+        }
+    }
+
+    fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
+        match self {
+            Self::Texts(texts) => {
+                for text in texts {
+                    each(Item::Part(ContentPart::Text(text)));
+                }
+            }
+            Self::Messages(messages) => {
+                for message in messages {
+                    each(Item::Message {
+                        role: &message.role,
+                        name: message.name.as_deref(),
+                    });
+                    each(Item::Part(ContentPart::Text(&message.content)));
+                }
+            }
+        }
+    }
+}
 
 /// Wrap one raw text exactly as in the single-user calibration probes.
 /// Subtract the model's measured single-user overhead from the returned count.

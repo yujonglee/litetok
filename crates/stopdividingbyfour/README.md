@@ -153,7 +153,7 @@ input-token conversion here.
 
 ## Provider request bodies
 
-With the `providers` feature, pass the exact JSON body of an OpenAI or Anthropic request:
+With the `providers` feature, pass the JSON body of an OpenAI, Anthropic or Gemini request. Gemini also takes the bare model ID from the URL.
 
 ```rust
 use stopdividingbyfour::providers;
@@ -161,6 +161,8 @@ use stopdividingbyfour::providers;
 let count = providers::estimate_messages(&body)?; // POST /v1/messages
 providers::estimate_chat_completions(&body)?;     // POST /v1/chat/completions
 providers::estimate_responses(&body)?;            // POST /v1/responses
+let gemini: providers::GenerateContent = serde_json::from_str(&body)?;
+gemini.estimate("gemini-4-carbon")?;             // Gemini countTokens (text only)
 
 count.total();    // count.tokens has text, image, audio and overhead
 count.calibrated; // false when the estimator was not measured on this model and shape of request

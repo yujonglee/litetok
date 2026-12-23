@@ -19,7 +19,7 @@
 
 pub use stopdividingbyfour_runtime::*;
 
-/// Estimates for exact OpenAI and Anthropic request bodies.
+/// Estimates for OpenAI, Anthropic and Gemini request bodies.
 #[cfg(feature = "providers")]
 pub use stopdividingbyfour_providers as providers;
 

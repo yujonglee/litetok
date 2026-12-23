@@ -65,7 +65,9 @@ pub use countable::{
 pub use custom::{CustomModel, CustomModelError};
 pub use error::{Error, Result};
 #[cfg(feature = "estimate")]
-pub use estimate::{estimate_text, fallback_text_estimator, TextEstimate, TextFallback};
+pub use estimate::{
+    estimate_text, fallback_text_estimator, text_estimator, TextEstimate, TextFallback,
+};
 pub use media::{AudioCounter, ImageCounter, VideoCounter};
 pub use model_handle::{Model, ResolveError, TokenBreakdown};
 #[cfg(feature = "estimate")]

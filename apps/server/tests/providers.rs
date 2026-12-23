@@ -17,6 +17,73 @@ use stopdividingbyfour_tokenizers::tiktoken;
 use tempfile::TempDir;
 
 const CHAT_COUNT: &str = "/v1/chat/completions/input_tokens";
+
+#[rstest]
+#[case("gemini-4-carbon", 35, 53)]
+#[case("gemini-3.8-flash", 2, 7)]
+#[tokio::test]
+async fn local_gemini_messages_use_the_same_frame_as_count_tokens(
+    server: (Router, TempDir),
+    #[case] model: &str,
+    #[case] single: usize,
+    #[case] total: usize,
+) {
+    let (app, _dir) = server;
+    let user = json!({"role":"user","content":"Hello"});
+    let (_, _, reply) = post_json(
+        &app,
+        "/count",
+        json!({"model": model, "messages": [user]}),
+        &[],
+    )
+    .await;
+    assert_eq!(reply["count"], single);
+    assert_eq!(reply["fallback"], "no_estimator");
+    let chat = json!({"model": model, "mode":"estimate", "messages": [
+        {"role":"system","content":"Hello"}, user, {"role":"assistant","content":"Hello"}, user
+    ]});
+    let (_, _, reply) = post_json(&app, "/count", chat, &[]).await;
+    assert_eq!(reply["count"], total);
+    let part = json!({"text":"Hello"});
+    let body = json!({"generateContentRequest":{
+        "model":format!("models/{model}"),
+        "systemInstruction":{"parts":[part]},
+        "contents":[{"role":"user","parts":[part]}, {"role":"model","parts":[part]}, {"role":"user","parts":[part]}]
+    }});
+    for version in ["v1", "v1beta"] {
+        let path = format!("/{version}/models/{model}:countTokens");
+        let (status, headers, reply) = post_json(&app, &path, body.clone(), &[]).await;
+        assert_eq!(status, StatusCode::OK, "{reply}");
+        assert_eq!(headers["x-token-count-engine"], "estimate");
+        assert_eq!(reply, json!({"totalTokens": total}));
+        let (status, _, _) = post_json(
+            &app,
+            &path,
+            body.clone(),
+            &[("x-token-count-mode", "exact")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+}
+
+#[rstest]
+#[case(json!([]))]
+#[case(json!([{"role":"system","content":"hi"}]))]
+#[case(json!([{"role":"user","content":"hi"},{"role":"system","content":"late"}]))]
+#[case(json!([{"role":"tool","content":"hi"}]))]
+#[case(json!([{"role":"user","name":"x","content":"hi"}]))]
+#[tokio::test]
+async fn gemini_rejects_unsupported_native_messages(
+    server: (Router, TempDir),
+    #[case] messages: Value,
+) {
+    let (app, _dir) = server;
+    let body = json!({"model":"gemini-4-carbon", "messages":messages});
+    let (status, _, _) = post_json(&app, "/count", body, &[]).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
 const MISTRAL_PASSTHROUGH: &str = "/v1/passthrough/mistral/responses/input_tokens";
 // One second of mono 8-bit PCM at 10 Hz.
 const WAV: &str = "UklGRi4AAABXQVZFZm10IBAAAAABAAEACgAAAAoAAAABAAgAZGF0YQoAAACAgICAgICAgICA";

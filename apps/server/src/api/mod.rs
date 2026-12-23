@@ -1,6 +1,7 @@
 pub mod anthropic;
 pub mod count;
 pub mod extract;
+pub mod gemini;
 pub mod openai;
 pub mod passthrough;
 

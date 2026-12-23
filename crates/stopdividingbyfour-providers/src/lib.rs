@@ -1,4 +1,4 @@
-//! Token estimates for exact OpenAI and Anthropic request bodies.
+//! Token estimates for OpenAI, Anthropic and Gemini request bodies.
 //!
 //! This crate is an implementation detail. Run `cargo add stopdividingbyfour --features providers`
 //! to use it as `stopdividingbyfour::providers`.
@@ -12,6 +12,7 @@ mod count;
 mod definition;
 mod error;
 mod estimator;
+mod gemini;
 mod json;
 mod messages;
 mod registry;
@@ -19,10 +20,11 @@ mod request;
 mod responses;
 
 pub use chat_completions::ChatCompletions;
-pub use count::{count_messages_body, count_text_body};
+pub use count::{count_messages_body, count_text_body, ChatMessage, CountInput};
 pub use definition::FieldCase;
 pub use error::{Error, Result};
 pub use estimator::{Estimator, EstimatorBuilder};
+pub use gemini::GenerateContent;
 pub use messages::Messages;
 pub use registry::{
     HttpClient, Registry, RegistryRequest, MAX_REGISTRY_BYTES, OFFLINE_VARIABLE, REGISTRY_URL,
