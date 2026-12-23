@@ -58,13 +58,6 @@ impl TextTokenizer {
         self.inner.family().as_str()
     }
 
-    /// Whether encode and count_exact work for this tokenizer.
-    #[cfg(feature = "exact")]
-    #[getter]
-    fn supports_exact(&self) -> bool {
-        self.inner.supports_exact()
-    }
-
     /// Estimated token count for text, without special tokens.
     #[cfg(feature = "estimate")]
     fn count_estimate(&self, text: &str) -> Result<usize> {
@@ -75,18 +68,6 @@ impl TextTokenizer {
     #[cfg(feature = "estimate")]
     fn prefix(&self) -> PrefixEstimate {
         PrefixEstimate::from(self.inner.prefix())
-    }
-
-    /// Token IDs for text. Special-token strings are encoded as plain text.
-    #[cfg(feature = "exact")]
-    fn encode(&self, py: Python<'_>, text: &str) -> Result<Vec<u32>> {
-        Ok(py.detach(|| self.inner.encode(text))?)
-    }
-
-    /// Exact token count for text: the length of encode(text).
-    #[cfg(feature = "exact")]
-    fn count_exact(&self, py: Python<'_>, text: &str) -> Result<usize> {
-        Ok(py.detach(|| self.inner.count_exact(text))?)
     }
 
     fn __repr__(&self) -> String {

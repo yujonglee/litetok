@@ -1,15 +1,13 @@
-#[cfg(any(feature = "estimate", feature = "exact"))]
+#![cfg(feature = "estimate")]
+
 use rstest::{fixture, rstest};
-#[cfg(any(feature = "estimate", feature = "exact"))]
 use stopdividingbyfour_runtime::{Framing, Message, Messages, TextTokenizer, TokenCounter};
 
-#[cfg(any(feature = "estimate", feature = "exact"))]
 #[fixture]
 fn all_tokenizers() -> Vec<TextTokenizer> {
     TextTokenizer::all().collect()
 }
 
-#[cfg(any(feature = "estimate", feature = "exact"))]
 #[fixture]
 fn sample_messages() -> [Message<'static>; 2] {
     [
@@ -26,7 +24,6 @@ fn sample_messages() -> [Message<'static>; 2] {
     ]
 }
 
-#[cfg(feature = "estimate")]
 mod estimate {
     use stopdividingbyfour_runtime::{Countable, TokenizerFamily, TokenizerId};
 
@@ -80,7 +77,6 @@ mod estimate {
         } else {
             let tokenizer = TextTokenizer::from_model(model).unwrap();
             assert_eq!(tokenizer.estimator().as_str(), estimator);
-            assert!(!tokenizer.supports_exact());
         }
     }
 
@@ -102,7 +98,6 @@ mod estimate {
         let reference = TextTokenizer::from_name("o200k_base").unwrap();
         let astra = TextTokenizer::from_model("gpt-6-astra").unwrap();
         assert_eq!(astra.estimator(), reference.estimator());
-        assert!(!astra.supports_exact());
         assert!(TextTokenizer::from_model("gpt-6-astra-unmeasured").is_err());
     }
 
@@ -247,106 +242,10 @@ mod estimate {
             );
         }
     }
-}
-
-#[cfg(feature = "exact")]
-mod exact {
-    use stopdividingbyfour_runtime::{
-        Countable, EstimatorAssignment, EstimatorId, ModelResolver, TokenizerId,
-    };
-
-    use super::*;
-
-    struct Request {
-        system: String,
-        turns: Vec<String>,
-    }
-
-    impl Countable for Request {
-        fn texts(&self, each: &mut dyn FnMut(&str)) {
-            each(&self.system);
-            self.turns.iter().for_each(|turn| each(turn));
-        }
-
-        fn overhead(&self) -> usize {
-            7
-        }
-    }
-
     #[rstest]
-    fn counts_every_text_and_the_overhead(sample_messages: [Message<'static>; 2]) {
-        for t in TextTokenizer::all().filter(|t| t.supports_exact()) {
-            let one = |text: &str| t.count_exact(text).unwrap();
-            // Texts are counted apart: joined, "Hello" and ", world!" would still be 4 here,
-            // but "wor" + "ld" is not "world".
-            assert_eq!(t.count_exact(["wor", "ld"]), Ok(one("wor") + one("ld")));
-            assert!(one("wor") + one("ld") > one("world"));
-            assert_eq!(
-                t.count_exact(vec![String::from("Hello, world!"); 3]),
-                Ok(12)
-            );
-            let texts: usize = ["system", "You are helpful.", "user", "Hello, world!", "ana"]
-                .map(one)
-                .iter()
-                .sum();
-            assert_eq!(
-                t.count_exact(Messages {
-                    messages: &sample_messages,
-                    framing: Framing::NONE
-                }),
-                Ok(texts)
-            );
-            // Two messages, one name and the reply: 2 * 3 + 1 + 3.
-            assert_eq!(
-                t.count_exact(Messages {
-                    messages: &sample_messages,
-                    framing: Framing::OPENAI
-                }),
-                Ok(texts + 10)
-            );
-            let request = Request {
-                system: "You are helpful.".into(),
-                turns: vec!["Hello, world!".into()],
-            };
-            assert_eq!(t.count_exact(&request), Ok(one("You are helpful.") + 4 + 7));
-        }
-    }
-
-    #[rstest]
-    #[case::cl100k("cl100k_base", [9906, 11, 1917, 0])]
-    #[case::o200k("o200k_base", [13225, 11, 2375, 0])]
-    fn encodes_known_ids(#[case] name: &str, #[case] ids: [u32; 4]) {
-        // Training tests a staged registry that may leave a tokenizer out.
-        let Ok(t) = TextTokenizer::from_name(name) else {
-            return;
-        };
-        assert!(t.supports_exact());
-        assert_eq!(t.encode("Hello, world!").unwrap(), ids);
-        assert_eq!(t.count_exact("Hello, world!"), Ok(4));
-        assert_eq!(t.count_exact(""), Ok(0));
-        // A special-token string is plain text.
-        assert!(t.count_exact("<|endoftext|>").unwrap() > 1);
-    }
-
-    #[rstest]
-    fn unsupported_is_an_error() {
-        for t in TextTokenizer::all().filter(|t| !t.supports_exact()) {
-            let err = t.encode("hello").unwrap_err();
-            assert_eq!(err.name(), t.name());
-            assert_eq!(t.count_exact("hello"), Err(err.clone()));
-            assert_eq!(t.exact().count("hello"), Err(err));
-        }
-        for t in TextTokenizer::all().filter(|t| t.supports_exact()) {
-            assert_eq!(
-                t.exact().count("Hello, world!"),
-                t.count_exact("Hello, world!")
-            );
-        }
-    }
-
-    #[rstest]
-    fn custom_assignment_preserves_resolved_exact_vocabulary() {
-        let (Ok(cl100k), Ok(_o200k)) = (
+    fn custom_assignment_uses_the_selected_weights() {
+        use stopdividingbyfour_runtime::{EstimatorAssignment, EstimatorId, ModelResolver};
+        let (Ok(cl100k), Ok(o200k)) = (
             TextTokenizer::from_name("cl100k_base"),
             TextTokenizer::from_name("o200k_base"),
         ) else {
@@ -385,34 +284,15 @@ mod exact {
         )
         .unwrap();
         assert_eq!(swapped.id(), cl100k.id());
-        #[cfg(feature = "estimate")]
-        {
-            assert_eq!(swapped.estimator(), _o200k.estimator());
-            assert_eq!(
-                swapped.count_estimate("Hello, world!"),
-                _o200k.count_estimate("Hello, world!")
-            );
-        }
+        assert_eq!(swapped.estimator(), o200k.estimator());
         assert_eq!(
-            swapped.encode("Hello, world!").unwrap(),
-            cl100k.encode("Hello, world!").unwrap()
+            swapped.count_estimate("Hello, world!"),
+            o200k.count_estimate("Hello, world!")
         );
 
         let custom =
-            TextTokenizer::from_model_with("custom-uncompiled", &CustomResolver, &CustomAssignment);
-        #[cfg(feature = "estimate")]
-        {
-            let custom = custom.unwrap();
-            assert!(!custom.supports_exact());
-            assert!(custom.encode("Hello, world!").is_err());
-        }
-        #[cfg(not(feature = "estimate"))]
-        assert_eq!(
-            custom,
-            Err(stopdividingbyfour_runtime::Error::UnsupportedTokenizer {
-                model: "custom-uncompiled".into(),
-                tokenizer: "custom_tok".into(),
-            })
-        );
+            TextTokenizer::from_model_with("custom-uncompiled", &CustomResolver, &CustomAssignment)
+                .unwrap();
+        assert_eq!(custom.estimator(), o200k.estimator());
     }
 }

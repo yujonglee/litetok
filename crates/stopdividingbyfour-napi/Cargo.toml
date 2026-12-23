@@ -13,7 +13,7 @@ categories = ["text-processing"]
 scope = "scope:core"
 type = "type:bridge"
 runtime = "runtime:std"
-testFeatures = ["estimate", "sniff", "exact", "providers"]
+testFeatures = ["estimate", "sniff", "providers"]
 
 # Node-API symbols resolve only inside a running Node process, so a test binary cannot link.
 [lib]
@@ -24,7 +24,6 @@ doctest = false
 [features]
 default = []
 estimate = ["stopdividingbyfour-runtime/estimate"]
-exact = ["stopdividingbyfour-runtime/exact"]
 sniff = ["stopdividingbyfour-runtime/sniff"]
 providers = ["estimate", "sniff", "dep:stopdividingbyfour-providers"]
 

@@ -103,10 +103,10 @@ test('provider schema edits select both binding type checks', () => {
   }
 })
 
-test('the runtime enables exact and snapshot for both Clippy and tests', () => {
+test('the runtime enables snapshot for both Clippy and tests', () => {
   const targets = graph.nodes['stopdividingbyfour-runtime']?.data.targets
-  assert.match(targets?.lint?.options?.command, / --features exact,snapshot -- -D warnings$/)
-  assert.match(targets?.test?.options?.command, / --features exact,snapshot$/)
+  assert.match(targets?.lint?.options?.command, / --features snapshot -- -D warnings$/)
+  assert.match(targets?.test?.options?.command, / --features snapshot$/)
 })
 
 test('a shared Cargo.lock change reaches Rust crate tests, the registry Worker and both bindings', () => {

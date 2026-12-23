@@ -2768,7 +2768,6 @@ dependencies = [
  "stopdividingbyfour-core",
  "stopdividingbyfour-registry",
  "thiserror",
- "tiktoken-rs",
  "toml",
 ]
 

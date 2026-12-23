@@ -6,9 +6,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-/* Before including this header, define STOPDIVIDINGBYFOUR_ESTIMATE,
- * STOPDIVIDINGBYFOUR_EXACT and STOPDIVIDINGBYFOUR_SNIFF for the corresponding
- * Cargo features enabled in the linked library (estimate, exact and sniff).
+/* Before including this header, define STOPDIVIDINGBYFOUR_ESTIMATE
+ * and STOPDIVIDINGBYFOUR_SNIFF for the corresponding
+ * Cargo features enabled in the linked library (estimate and sniff).
  * Default builds enable estimate and sniff. */
 
 
@@ -48,10 +48,6 @@ enum StopDividingByFourStatus
    * An input requiring UTF-8 received invalid bytes.
    */
   STOP_DIVIDING_BY_FOUR_STATUS_INVALID_UTF8 = -6,
-  /**
-   * Exact encoding is not supported for this tokenizer in this build.
-   */
-  STOP_DIVIDING_BY_FOUR_STATUS_EXACT_UNAVAILABLE = -7,
   /**
    * Caller-provided output or state buffer is smaller than required.
    */
@@ -257,12 +253,6 @@ StopDividingByFourStatus stopdividingbyfour_tokenizer_name(size_t index,
 StopDividingByFourStatus stopdividingbyfour_tokenizer_family(size_t index,
                                                              const uint8_t **out_ptr,
                                                              size_t *out_len);
-
-/**
- * Returns whether exact encoding (`stopdividingbyfour_count_exact`, `stopdividingbyfour_encode`) is available for
- * `index`. Returns `false` if `index` is out of range or `exact` is not compiled in.
- */
-bool stopdividingbyfour_tokenizer_supports_exact(size_t index);
 
 /**
  * Number of compiled-in image specs. Valid indices are `0..stopdividingbyfour_image_spec_count()`.
@@ -657,43 +647,6 @@ StopDividingByFourStatus stopdividingbyfour_prefix_estimate(const uint8_t *state
 StopDividingByFourStatus stopdividingbyfour_prefix_byte_len(const uint8_t *state,
                                                             size_t state_len,
                                                             size_t *out_len);
-#endif
-
-#if defined(STOPDIVIDINGBYFOUR_EXACT)
-/**
- * Computes the exact token count for UTF-8 `text` using the tokenizer at `tokenizer`.
- *
- * # Safety
- *
- * - `text` must be valid for `text_len` bytes when `text_len > 0`.
- * - `out_tokens` must be non-null and writable.
- */
-StopDividingByFourStatus stopdividingbyfour_count_exact(size_t tokenizer,
-                                                        const uint8_t *text,
-                                                        size_t text_len,
-                                                        size_t *out_tokens);
-#endif
-
-#if defined(STOPDIVIDINGBYFOUR_EXACT)
-/**
- * Encodes UTF-8 `text` into token IDs written to `out_ids`.
- *
- * Always writes the required number of token IDs to `out_len` on valid input. If `out_cap` is
- * smaller than the encoded length, returns [`StopDividingByFourStatus::BufferTooSmall`] without writing to
- * `out_ids`; callers may pass `out_ids = NULL, out_cap = 0` to measure first.
- *
- * # Safety
- *
- * - `text` must be valid for `text_len` bytes when `text_len > 0`.
- * - `out_ids` must be valid for `out_cap` `u32` elements when `out_cap > 0`.
- * - `out_len` must be non-null and writable.
- */
-StopDividingByFourStatus stopdividingbyfour_encode(size_t tokenizer,
-                                                   const uint8_t *text,
-                                                   size_t text_len,
-                                                   uint32_t *out_ids,
-                                                   size_t out_cap,
-                                                   size_t *out_len);
 #endif
 
 #ifdef __cplusplus

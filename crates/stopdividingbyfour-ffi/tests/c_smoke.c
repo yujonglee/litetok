@@ -66,30 +66,5 @@ int main(void) {
     free(state);
 #endif
 
-#ifdef STOPDIVIDINGBYFOUR_EXACT
-    assert(stopdividingbyfour_tokenizer_supports_exact(idx));
-    const char *exact_text = "Hello, world!";
-    size_t exact = 0;
-    assert(
-        stopdividingbyfour_count_exact(idx, (const uint8_t *)exact_text, strlen(exact_text), &exact)
-        == STOP_DIVIDING_BY_FOUR_STATUS_OK
-    );
-    assert(exact == 4);
-
-    size_t len = 0;
-    assert(
-        stopdividingbyfour_encode(idx, (const uint8_t *)exact_text, strlen(exact_text), NULL, 0, &len)
-        == STOP_DIVIDING_BY_FOUR_STATUS_BUFFER_TOO_SMALL
-    );
-    assert(len == 4);
-
-    uint32_t ids[4] = {0};
-    assert(
-        stopdividingbyfour_encode(idx, (const uint8_t *)exact_text, strlen(exact_text), ids, 4, &len)
-        == STOP_DIVIDING_BY_FOUR_STATUS_OK
-    );
-    assert(ids[0] == 13225 && ids[1] == 11 && ids[2] == 2375 && ids[3] == 0);
-#endif
-
     return 0;
 }

@@ -7,33 +7,6 @@ use stopdividingbyfour_bench::fixtures::{repeated, synthetic};
 
 const SIZES: [usize; 2] = [1024, 16384];
 
-fn exact(c: &mut Criterion) {
-    let mut group = c.benchmark_group("exact");
-    // Registry additions should not silently expand the regression suite.
-    for name in ["cl100k_base", "o200k_base"] {
-        let tokenizer = TextTokenizer::from_name(name).unwrap();
-        for size in SIZES {
-            let text = synthetic(0, size);
-            group.throughput(Throughput::Bytes(text.len() as u64));
-            let mut warmed = false;
-            group.bench_with_input(
-                BenchmarkId::new(tokenizer.name(), size),
-                text.as_str(),
-                |b, text| {
-                    if !warmed {
-                        // Build the vocabulary lazily so isolated CodSpeed processes only
-                        // initialize the tokenizer they measure.
-                        tokenizer.count_exact("warm up").unwrap();
-                        warmed = true;
-                    }
-                    b.iter(|| tokenizer.count_exact(black_box(text)).unwrap());
-                },
-            );
-        }
-    }
-    group.finish();
-}
-
 fn request(c: &mut Criterion) {
     let mut group = c.benchmark_group("request");
     let text = synthetic(0, 1024);
@@ -101,5 +74,5 @@ fn shapes(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, exact, request, messages, shapes);
+criterion_group!(benches, request, messages, shapes);
 criterion_main!(benches);

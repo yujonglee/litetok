@@ -20,8 +20,6 @@ pub enum StopDividingByFourStatus {
     EmptyMessage = -5,
     /// An input requiring UTF-8 received invalid bytes.
     InvalidUtf8 = -6,
-    /// Exact encoding is not supported for this tokenizer in this build.
-    ExactUnavailable = -7,
     /// Caller-provided output or state buffer is smaller than required.
     BufferTooSmall = -8,
     /// Image spec name was not found or spec index was out of bounds.
@@ -67,12 +65,10 @@ fn status_for(kind: ErrorKind) -> StopDividingByFourStatus {
             StopDividingByFourStatus::InvalidDimensions
         }
         ErrorKind::InvalidDetail => StopDividingByFourStatus::InvalidDetail,
-        ErrorKind::ExactUnavailable => StopDividingByFourStatus::ExactUnavailable,
         ErrorKind::InvalidImage => StopDividingByFourStatus::InvalidImage,
         ErrorKind::TruncatedImage => StopDividingByFourStatus::TruncatedImage,
         ErrorKind::TextTooLong => StopDividingByFourStatus::TextTooLong,
         ErrorKind::EmptyMessage => StopDividingByFourStatus::EmptyMessage,
-        ErrorKind::InvalidUtf8 => StopDividingByFourStatus::InvalidUtf8,
     }
 }
 
@@ -146,7 +142,6 @@ const MESSAGES: &[(Status, &CStr)] = &[
     ),
     (Status::EmptyMessage, c"expected a nonempty user message"),
     (Status::InvalidUtf8, c"input is not valid UTF-8"),
-    (Status::ExactUnavailable, c"tokenizer has no exact encoder"),
     (Status::BufferTooSmall, c"buffer is smaller than required"),
     (Status::UnknownImageSpec, c"unknown image spec"),
     (Status::UnknownAudioSpec, c"unknown audio spec"),

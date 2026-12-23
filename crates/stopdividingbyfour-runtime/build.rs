@@ -17,9 +17,9 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use stopdividingbyfour_core::FEATURE_NAMES;
 use stopdividingbyfour_registry::{
-    AudioCatalog, AudioFormula, BuiltInEncoding, EstimatorAssignment, Framing, ImageCatalog,
-    ImageFormula, ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, SmallSide, Source,
-    VideoCatalog, VideoFormula,
+    AudioCatalog, AudioFormula, EstimatorAssignment, Framing, ImageCatalog, ImageFormula,
+    ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, SmallSide, VideoCatalog,
+    VideoFormula,
 };
 
 /// `STOPDIVIDINGBYFOUR_*` overrides for the build.
@@ -32,18 +32,8 @@ struct Env {
 struct Options<'a> {
     /// Embed the estimator weights.
     estimate: bool,
-    /// Record which tokenizers have an exact encoder.
-    exact: bool,
     /// Whether a registered tokenizer is compiled in.
     include: &'a dyn Fn(&str) -> bool,
-}
-
-/// The exact encoder for a registry source, as a variant of the runtime's `exact::Encoding`.
-fn exact_encoding(source: &Source) -> Option<BuiltInEncoding> {
-    match source {
-        Source::Tiktoken { encoding, .. } => BuiltInEncoding::from_name(encoding),
-        _ => None,
-    }
 }
 
 /// Generate the embedded model table for the runtime build script.
@@ -75,7 +65,6 @@ fn generate(target: &Path, options: &Options) {
 
     let mut out = String::new();
     let mut manifests = Vec::new();
-    let mut encoders = Vec::new();
     let mut requests = Vec::new();
     let mut fits = Vec::new();
     let mut specs = BTreeMap::new();
@@ -85,20 +74,7 @@ fn generate(target: &Path, options: &Options) {
         if !(options.include)(name) {
             continue;
         }
-        let encoding = exact_encoding(&entry.source);
-        if let Some(encoding) = encoding {
-            encoders.push(format!("({name:?}, crate::exact::Encoding::{encoding:?})"));
-            // Exact counting remains available even when raw estimation was disabled.
-            if options.exact {
-                runnable.insert(name);
-            }
-        }
         let request = entry.request_model();
-        let exact = match encoding {
-            _ if !options.exact => String::new(),
-            Some(encoding) => format!(", exact: Some(crate::exact::Encoding::{encoding:?})"),
-            None => ", exact: None".to_string(),
-        };
         let identity = format!(
             "id: crate::TokenizerId::new({name:?}).unwrap(), family: crate::TokenizerFamily::{:?}",
             entry.family
@@ -106,10 +82,7 @@ fn generate(target: &Path, options: &Options) {
         if !options.estimate {
             if request.is_none() {
                 runnable.insert(name);
-                specs.insert(
-                    name,
-                    format!("crate::TextTokenizer {{ {identity}{exact} }}"),
-                );
+                specs.insert(name, format!("crate::TextTokenizer {{ {identity} }}"));
             }
             continue;
         }
@@ -181,7 +154,7 @@ fn generate(target: &Path, options: &Options) {
         if assigned {
             specs.insert(
                 name,
-                format!("crate::TextTokenizer {{ {identity}, model: &SPEC{i}{exact} }}"),
+                format!("crate::TextTokenizer {{ {identity}, model: &SPEC{i} }}"),
             );
         }
     }
@@ -191,15 +164,6 @@ fn generate(target: &Path, options: &Options) {
         manifests.join(", ")
     )
     .unwrap();
-    if options.exact {
-        writeln!(
-            out,
-            "pub static ENCODERS: &[(&str, crate::exact::Encoding)] = &[{}];",
-            encoders.join(", ")
-        )
-        .unwrap();
-    }
-    // A shared estimator never supplies the other tokenizer's exact encoder.
     if options.estimate {
         for family in catalog.entries() {
             let Some(estimator) = catalog.estimator(family.id()) else {
@@ -220,9 +184,8 @@ fn generate(target: &Path, options: &Options) {
                 continue;
             }
             runnable.insert(name);
-            let exact = if options.exact { ", exact: None" } else { "" };
             specs.insert(name, format!(
-                "crate::TextTokenizer {{ id: crate::TokenizerId::new({name:?}).unwrap(), family: crate::TokenizerFamily::{:?}, model: &SPEC{i}{exact} }}", family.family()
+                "crate::TextTokenizer {{ id: crate::TokenizerId::new({name:?}).unwrap(), family: crate::TokenizerFamily::{:?}, model: &SPEC{i} }}", family.family()
             ));
         }
     }
@@ -593,7 +556,6 @@ fn main() {
         &target,
         &Options {
             estimate: on("estimate"),
-            exact: on("exact"),
             include: &|name| all || on(name),
         },
     );

@@ -77,10 +77,3 @@ pub unsafe extern "C" fn stopdividingbyfour_tokenizer_family(
         StopDividingByFourStatus::UnknownTokenizer,
     )
 }
-
-/// Returns whether exact encoding (`stopdividingbyfour_count_exact`, `stopdividingbyfour_encode`) is available for
-/// `index`. Returns `false` if `index` is out of range or `exact` is not compiled in.
-#[no_mangle]
-pub extern "C" fn stopdividingbyfour_tokenizer_supports_exact(index: usize) -> bool {
-    tokenizer_at(index).is_some_and(TextTokenizer::supports_exact)
-}

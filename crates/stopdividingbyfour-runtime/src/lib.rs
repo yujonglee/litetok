@@ -1,5 +1,4 @@
-//! Model and per-modality token counting (text, image, audio, video), exact encoding, and embedded
-//! registry data.
+//! Token estimates for text, images, audio and video, with embedded registry data.
 //!
 //! This crate is an implementation detail. For the public Rust API, add
 //! [`stopdividingbyfour`](https://docs.rs/stopdividingbyfour/) with `cargo add stopdividingbyfour`.
@@ -40,8 +39,6 @@ mod custom;
 mod error;
 #[cfg(feature = "estimate")]
 mod estimate;
-#[cfg(feature = "exact")]
-mod exact;
 mod media;
 mod model_handle;
 #[cfg(feature = "estimate")]
@@ -55,8 +52,6 @@ mod model {
 }
 
 pub use catalog::BundledCatalog;
-#[cfg(feature = "exact")]
-pub use countable::Exact;
 pub use countable::{
     ContentPart, Countable, Flattened, FramedItems, Item, Message, Messages, Request, RequestFrame,
     TokenCounter, ToolChoice,

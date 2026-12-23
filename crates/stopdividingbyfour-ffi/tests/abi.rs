@@ -1,7 +1,7 @@
 use core::ffi::CStr;
 use core::ptr;
 
-#[cfg(any(feature = "estimate", feature = "exact"))]
+#[cfg(feature = "estimate")]
 use rstest::fixture;
 use rstest::rstest;
 use stopdividingbyfour_ffi::*;
@@ -9,7 +9,7 @@ use stopdividingbyfour_ffi::*;
 use stopdividingbyfour_runtime::request_models;
 use stopdividingbyfour_runtime::TextTokenizer;
 
-#[cfg(any(feature = "estimate", feature = "exact"))]
+#[cfg(feature = "estimate")]
 #[fixture]
 fn o200k_index() -> usize {
     let mut idx = 0;
@@ -61,8 +61,6 @@ fn tokenizer_discovery_and_lookup() {
         );
         assert!(fam_len > 0);
     }
-
-    assert!(!stopdividingbyfour_tokenizer_supports_exact(count));
 }
 
 #[rstest]
@@ -380,56 +378,6 @@ fn invalid_messages_leave_output_untouched() {
         );
     }
     assert_eq!(out.total, 42);
-}
-
-#[cfg(feature = "exact")]
-#[rstest]
-fn exact_count_and_encode(o200k_index: usize) {
-    let idx = o200k_index;
-    assert!(stopdividingbyfour_tokenizer_supports_exact(idx));
-
-    let text = b"Hello, world!";
-    let mut count = 0;
-    assert_eq!(
-        unsafe { stopdividingbyfour_count_exact(idx, text.as_ptr(), text.len(), &mut count) },
-        StopDividingByFourStatus::Ok
-    );
-    assert_eq!(count, 4);
-
-    // Measure first with null buffer and zero cap.
-    let mut len = 0;
-    assert_eq!(
-        unsafe {
-            stopdividingbyfour_encode(idx, text.as_ptr(), text.len(), ptr::null_mut(), 0, &mut len)
-        },
-        StopDividingByFourStatus::BufferTooSmall
-    );
-    assert_eq!(len, 4);
-
-    let mut ids = vec![0u32; len];
-    assert_eq!(
-        unsafe {
-            stopdividingbyfour_encode(
-                idx,
-                text.as_ptr(),
-                text.len(),
-                ids.as_mut_ptr(),
-                ids.len(),
-                &mut len,
-            )
-        },
-        StopDividingByFourStatus::Ok
-    );
-    assert_eq!(ids, [13225, 11, 2375, 0]);
-
-    // Invalid UTF-8 fails cleanly.
-    let bad_utf8 = [0xff, 0xfe];
-    assert_eq!(
-        unsafe {
-            stopdividingbyfour_count_exact(idx, bad_utf8.as_ptr(), bad_utf8.len(), &mut count)
-        },
-        StopDividingByFourStatus::InvalidUtf8
-    );
 }
 
 #[rstest]
