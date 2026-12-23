@@ -5,26 +5,16 @@ are never changed unless named with --replace.
 """
 
 import argparse
-import hashlib
 import json
 import random
 import sys
-from pathlib import Path
 
+from corpus import DATA, stable, text_key
 from groups import GROUPS
 
-PATH = Path(__file__).resolve().parents[1] / "data" / "corpus"
+PATH = DATA / "corpus"
 FIELDS = ("source", "domain", "split", "samples")
 SPLIT_SIZES = {"train": 60, "validation": 12, "calibration": 12, "test": 12}
-
-
-def stable(value):
-    return hashlib.sha256(value.encode()).hexdigest()
-
-
-def text_key(text):
-    """Match stopdividingbyfour_dataset::key: samples with the same key are duplicates."""
-    return " ".join(text.split()).lower()
 
 
 def document_line(document):

@@ -9,8 +9,9 @@ import json
 import os
 import sys
 import tomllib
-import urllib.request
 from pathlib import Path
+
+from provider_api import post_json
 
 FAMILIES = Path(__file__).resolve().parents[2] / "stopdividingbyfour-registry/families"
 # Each starts with a letter and ends in a digit. BPE tokenizers split between the two, so the
@@ -29,17 +30,17 @@ def request(provider, model, text):
         url = "https://api.openai.com/v1/responses/input_tokens"
         body = {"model": model, "input": message}
         headers = {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"}
-    else:
+    elif provider == "anthropic":
         url = "https://api.anthropic.com/v1/messages/count_tokens"
         body = {"model": model, "messages": message}
         headers = {"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"}
-    headers["Content-Type"] = "application/json"
-    return urllib.request.Request(url, json.dumps(body).encode(), headers)
+    else:
+        raise ValueError(f"unknown provider: {provider}")
+    return url, body, headers
 
 
 def count(provider, model, text):
-    with urllib.request.urlopen(request(provider, model, text), timeout=30) as response:
-        return json.load(response)["input_tokens"]
+    return post_json(*request(provider, model, text))["input_tokens"]
 
 
 def measure(count_text):

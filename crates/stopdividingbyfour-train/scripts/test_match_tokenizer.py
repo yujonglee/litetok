@@ -1,24 +1,13 @@
-import hashlib
-import json
 import unittest
 
-from match_tokenizer import rank, split_samples, spread, stratified
+from corpus import DATA
+from match_tokenizer import rank, read_labels, spread, stratified
 
 
 class MatchTokenizerTest(unittest.TestCase):
-    def test_texts_follow_the_label_order(self):
-        sources = ["a", "b", "c", "d"]
-        lines = [
-            json.dumps({
-                "source": s,
-                "domain": "code",
-                "split": "train" if s == "d" else "test",
-                "samples": [["x", s + "1"], ["x", s + "2"]],
-            })
-            for s in sources
-        ]
-        ordered = sorted("abc", key=lambda s: hashlib.sha256(s.encode()).hexdigest())
-        self.assertEqual(split_samples(lines), [("code", s + n) for s in ordered for n in "12"])
+    def test_rejects_labels_from_another_corpus(self):
+        with self.assertRaisesRegex(ValueError, "o200k_base.json: corpus_sha256 mismatch"):
+            read_labels(DATA / "labels/o200k_base.json", "0" * 64)
 
     def test_stratified_preserves_indices_and_handles_small_domains(self):
         samples = [("code", "abc"), ("prompt", "x"), ("code", "éé"), ("code", "a"), ("code", "ab")]
