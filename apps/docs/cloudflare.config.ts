@@ -12,6 +12,8 @@ export default defineConfig({
       SHARES: bindings.d1({ id: manifest.config.sharesDatabaseId }),
       SHARE_WRITES: bindings.rateLimit({ namespace: '7410', simple: { limit: 10, period: 60 } }),
       EXACT_COUNTS: bindings.rateLimit({ namespace: '7411', simple: { limit: 60, period: 60 } }),
+      // A draft may render again when its exact count arrives, independently of creating a share.
+      SHARE_PREVIEWS: bindings.rateLimit({ namespace: '7412', simple: { limit: 60, period: 60 } }),
       TOKENIZER: bindings.worker({ worker: 'stopdividingbyfour-server' }),
     },
     observability: { enabled: true, traces: { enabled: true } },
