@@ -92,22 +92,18 @@ function CountBars({ naive, estimate }: { naive: number; estimate: number }) {
 }
 
 function ShareCard({ excerpt, chars, model, naive, estimate, exact }: SocialCardShare) {
+  // Omit the Hub owner only when the checkpoint name already includes it (e.g. nvidia/NVIDIA-…).
+  const [owner, repo] = model.split('/');
+  const modelName = owner && repo?.toLowerCase().startsWith(owner.toLowerCase()) ? repo : model;
+  const largeText = excerpt.length <= 40;
+
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div
+        style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}
+      >
         <Logo size={40} />
-        <div
-          style={{
-            display: 'block',
-            lineClamp: 2,
-            wordBreak: 'break-word',
-            textAlign: 'right',
-            maxWidth: 560,
-            fontSize: model.length > 22 ? 30 : 38,
-          }}
-        >
-          {model}
-        </div>
+        <div style={{ display: 'block', lineClamp: 1, maxWidth: '100%', fontSize: 38 }}>{modelName}</div>
       </div>
       <div style={{ display: 'flex', gap: 20, marginTop: 40 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: 200, paddingTop: 6, color: MUTED }}>
@@ -117,10 +113,10 @@ function ShareCard({ excerpt, chars, model, naive, estimate, exact }: SocialCard
         <div
           style={{
             display: 'block',
-            lineClamp: 3,
+            lineClamp: largeText ? 2 : 3,
             wordBreak: 'break-word',
             width: 836,
-            fontSize: excerpt.length > 40 ? 42 : 64,
+            fontSize: largeText ? 64 : 42,
             lineHeight: 1.25,
           }}
         >
