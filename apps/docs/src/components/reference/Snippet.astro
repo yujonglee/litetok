@@ -1,0 +1,20 @@
+---
+import { highlight } from '@stopdividingbyfour/notebook-markdown/highlight';
+import { CodeBlock } from '@stopdividingbyfour/notebook-react/code-block';
+
+interface Props {
+  lang: 'ts' | 'python';
+  code: string;
+  install?: string;
+}
+
+const { lang, code, install } = Astro.props;
+const html = await highlight(code, lang);
+---
+<figure class="mt-4 overflow-hidden rounded-lg border border-border bg-background">
+  <figcaption class="border-b border-border px-4 py-2 text-sm font-medium">
+    {lang === 'python' ? 'Python' : 'TypeScript'}
+  </figcaption>
+  {install && <pre class="overflow-x-auto border-b border-border px-4 py-3 text-sm"><code>{install}</code></pre>}
+  <CodeBlock html={html} className="px-4 py-3" />
+</figure>

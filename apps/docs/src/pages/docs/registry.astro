@@ -1,0 +1,123 @@
+---
+import Snippet from '../../components/reference/Snippet.astro';
+import Docs from '../../layouts/Docs.astro';
+
+export const prerender = true;
+
+const title = 'Model registry';
+const description = 'Fetch the latest model catalog, pin a revision for offline use, or configure a private mirror.';
+const nav = [{
+  title: 'On this page',
+  links: [
+    { label: 'Fetch the latest data', href: '#fetch' },
+    { label: 'Pin a snapshot', href: '#pin' },
+    { label: 'Configure downloads', href: '#downloads' },
+    { label: 'Model lookup and versions', href: '#versions' },
+  ],
+}];
+const snapshot = 'https://registry.stopdividingbyfour.com/v1/latest.json';
+---
+<Docs title={title} description={description} nav={nav}>
+  <h1>{title}</h1>
+  <p class="mt-3">
+    Each SDK release bundles a catalog of model IDs, tokenizer mappings, estimator weights,
+    message overhead and media rules. The registry publishes updates as a complete
+    <a href={snapshot}>JSON snapshot</a>. Downloads are opt-in. Your prompts stay local.
+  </p>
+
+  <h2 id="fetch">Fetch the latest data</h2>
+  <p>
+    Call <code>Estimator.fetch()</code> once at startup and reuse the returned estimator for each
+    request. If the download or validation fails, the estimator uses bundled data and records the
+    error. Check the revision to see which snapshot loaded.
+  </p>
+  <Snippet lang="python" code={`from stopdividingbyfour import Estimator
+
+estimator = Estimator.fetch()
+if estimator.registry_error:
+    print("Using bundled data:", estimator.registry_error)
+print(estimator.registry_version)
+print(estimator.count_estimate("gpt-4o", "Hello, world!"))`} />
+  <Snippet lang="ts" code={`import { Estimator } from 'stopdividingbyfour';
+
+const estimator = await Estimator.fetch();
+if (estimator.registryError) {
+  console.warn('Using bundled data:', estimator.registryError);
+}
+console.log(estimator.registryVersion);
+console.log(estimator.countEstimate('gpt-4o', 'Hello, world!'));`} />
+  <p class="mt-4">
+    The revision is <code>None</code> in <a href="/docs/python/#Estimator.fetch">Python</a> or
+    <code>null</code> in <a href="/docs/typescript/#Estimator.fetch">TypeScript</a> when the estimator
+    uses only bundled data. Fetch again to create a new estimator. Existing instances keep their
+    original data.
+  </p>
+
+  <h2 id="pin">Pin a snapshot</h2>
+  <p>
+    The public registry serves only the latest revision. To reproduce counts, pin the SDK version
+    and save the snapshot alongside your application. <code>Registry.fetch()</code> raises an
+    exception in <a href="/docs/python/#Registry.fetch">Python</a> or rejects the promise in
+    <a href="/docs/typescript/#Registry.fetch">TypeScript</a> if it cannot load a valid snapshot.
+  </p>
+  <Snippet lang="python" code={`from pathlib import Path
+from stopdividingbyfour import Estimator, Registry
+
+# Save once during the build.
+path = Path("registry.json")
+path.write_text(Registry.fetch().json, encoding="utf-8")
+
+# Load at startup, even offline.
+registry = Registry.from_json(path.read_text(encoding="utf-8"))
+estimator = Estimator(registry=registry)
+print(registry.version)`} />
+  <Snippet lang="ts" code={`import { readFile, writeFile } from 'node:fs/promises';
+import { Estimator, Registry } from 'stopdividingbyfour';
+
+// Save once during the build.
+const snapshot = await Registry.fetch();
+await writeFile('registry.json', snapshot.json);
+
+// Load at startup, even offline.
+const registry = Registry.fromJson(await readFile('registry.json', 'utf8'));
+const estimator = new Estimator({ registry });
+console.log(registry.version);`} />
+  <p class="mt-4">
+    <a href="/docs/python/#Registry.from_json">Registry.from_json</a> and
+    <a href="/docs/typescript/#Registry.fromJson">Registry.fromJson</a> validate the entire JSON
+    string before use. In a browser, pass the snapshot as a bundled string.
+  </p>
+
+  <h2 id="downloads">Configure downloads</h2>
+  <p>Both fetch methods request <a href={snapshot}><code>{snapshot}</code></a> by default.</p>
+  <ul class="mt-3 list-disc space-y-3 pl-5">
+    <li>
+      For a mirror, pass a base <code>url</code> such as <code>https://models.example.com/v1</code>.
+      The SDK appends <code>/latest.json</code>. Set <code>STOPDIVIDINGBYFOUR_REGISTRY_URL</code>
+      to supply a default when callers omit the URL.
+    </li>
+    <li>
+      The default client times out after three seconds. To configure authentication, timeouts or
+      retries, pass an <code>http_client</code> with a synchronous <code>get(url)</code> in Python
+      or a <code>fetch</code> function in TypeScript.
+    </li>
+    <li>
+      A nonempty <code>STOPDIVIDINGBYFOUR_OFFLINE</code> value other than <code>0</code> blocks
+      downloads, including requests through a custom client. Environment variables apply in
+      Python and Node.js. Browsers use the options passed in code.
+    </li>
+  </ul>
+
+  <h2 id="versions">Model lookup and versions</h2>
+  <p>
+    Custom models on an estimator take precedence over the downloaded catalog. A missing model ID
+    falls back to the bundled catalog. A disabled assignment stops fallback. Support varies by
+    operation, so a model with text estimates may lack an image or audio rule.
+  </p>
+  <p class="mt-3">
+    <code>version</code> identifies the data revision. <code>schema_major</code> identifies the
+    snapshot format, currently <code>1</code> under <code>/v1</code>. New counting algorithms
+    require SDK support. If the SDK rejects a newer format or rule, upgrade it or load a
+    compatible saved snapshot.
+  </p>
+</Docs>

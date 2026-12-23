@@ -37,6 +37,9 @@ const nav = sections.map(({ group, symbols }) => ({
 <Docs title={title} description={description} nav={nav}>
   <h1>{title}</h1>
   <p class="mt-3">{description} The package is on <a href={registry.href}>{registry.name}</a>.</p>
+  <p class="mt-3">
+    See the <a href="/docs/registry/">model registry guide</a> to update model data or pin a revision.
+  </p>
   {language === 'typescript' && (
     <p class="mt-3">
       <code>{packageName}</code> and <code>{packageName}/wasm</code> load the WebAssembly build.{' '}

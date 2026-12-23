@@ -8,7 +8,17 @@ interface Props {
   nav: NavGroup[];
 }
 
-const { nav } = Astro.props;
+const pages: NavGroup = {
+  title: 'Documentation',
+  links: [
+    { label: 'Getting started', href: '/docs/' },
+    { label: 'Model registry', href: '/docs/registry/' },
+    { label: 'Python', href: '/docs/python/' },
+    { label: 'JavaScript and TypeScript', href: '/docs/typescript/' },
+  ],
+};
+const path = Astro.url.pathname.replace(/\/?$/, '/');
+const nav = [pages, ...Astro.props.nav];
 ---
 {nav.map((group) => (
   <div class="mb-6">
@@ -16,7 +26,7 @@ const { nav } = Astro.props;
     <ul class="space-y-1">
       {group.links.map((link) => (
         <li>
-          <a href={link.href}>{link.label}</a>
+          <a href={link.href} aria-current={path === link.href ? 'page' : undefined} class="aria-[current=page]:font-medium aria-[current=page]:text-primary">{link.label}</a>
           {link.children && link.children.length > 0 && (
             <ul class="my-1 ml-1.5 space-y-1 border-l border-border pl-4">
               {link.children.map((child) => <li><a href={child.href}>{child.label}</a></li>)}

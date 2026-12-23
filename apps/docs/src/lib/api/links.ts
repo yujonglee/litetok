@@ -4,7 +4,7 @@ const attributes = (html: string, name: string) =>
   [...html.matchAll(new RegExp(`<[a-z][^<>]*?\\s${name}="([^"]*)"`, 'g'))].map(([, value = '']) => value);
 
 /**
- * The links between `pages` that lead nowhere. `pages` maps a path such as `/api/python` to its
+ * The links between `pages` that lead nowhere. `pages` maps a path such as `/docs/python` to its
  * HTML. Only links into `sections` are checked, since other routes are not collected.
  */
 export function brokenLinks(pages: ReadonlyMap<string, string>, sections: readonly string[]) {

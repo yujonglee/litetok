@@ -23,7 +23,7 @@ let displayed = defaults;
 let requested = defaults;
 
 async function fetchSnippets(key: string): Promise<Snippets> {
-  const response = await fetch(`/api/examples/${key}.json`);
+  const response = await fetch(`/docs/examples/${key}.json`);
   if (!response.ok) throw new Error(`Examples returned ${response.status}`);
   const snippets = (await response.json()) as Snippets;
   for (const example of document.querySelectorAll<ApiExample>('api-example')) {

@@ -1,13 +1,21 @@
-/api/python/
+/docs/
   Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: public, max-age=300
 
-/api/typescript/
+/docs/registry/
   Cache-Control: no-store
   Cloudflare-CDN-Cache-Control: public, max-age=300
 
-/api/*.md
+/docs/python/
+  Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: public, max-age=300
+
+/docs/typescript/
+  Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: public, max-age=300
+
+/docs/*.md
   Content-Type: text/markdown; charset=utf-8
 
-/api/*.mdx
+/docs/*.mdx
   Content-Type: text/markdown; charset=utf-8
