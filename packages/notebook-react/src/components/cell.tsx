@@ -143,6 +143,8 @@ export function RunButton({ className, ...props }: CellRunButtonProps) {
       className={cn(
         'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/85 disabled:cursor-progress disabled:opacity-60 aria-disabled:cursor-progress aria-disabled:opacity-60 aria-disabled:hover:bg-primary',
         focusRing,
+        // The ring has the button's own color, so a gap keeps it visible.
+        'focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         className,
       )}
       {...props}
