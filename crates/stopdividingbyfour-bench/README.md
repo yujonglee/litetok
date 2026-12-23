@@ -4,10 +4,10 @@ Choose the measurement first. Run commands from the repository root.
 
 | Question | Entry point | Result |
 | --- | --- | --- |
-| Did a change affect stopdividingbyfour? | `cargo bench-regressions` or `npx nx run stopdividingbyfour-bench:criterion` | Criterion wall time for the fixed regression suite |
+| Did a change affect stopdividingbyfour? | `cargo bench-regressions` or `mise exec -- pnpm nx run stopdividingbyfour-bench:criterion` | Criterion wall time for the fixed regression suite |
 | What changed on a PR? | [CodSpeed](https://app.codspeed.io/yujonglee/stopdividingbyfour) | Simulated CPU cost and heap allocations for the same suite |
 | How do engines compare on warm inputs? | `cargo bench --locked -p stopdividingbyfour-bench --bench count` | Configurable Criterion comparison |
-| How do first passes, cache reuse and load affect requests? | `npx nx run stopdividingbyfour-bench:bench` | Native JSON Lines with process CPU, throughput and latency |
+| How do first passes, cache reuse and load affect requests? | `mise exec -- pnpm nx run stopdividingbyfour-bench:bench` | Native JSON Lines with process CPU, throughput and latency |
 
 ## Regression suite
 
@@ -40,7 +40,7 @@ cargo codspeed-build
 cargo codspeed run -p stopdividingbyfour-bench --bench api --bench count 'repeat::1024$'
 ```
 
-For instrumented local measurements, install the [CodSpeed CLI](https://codspeed.io/docs/cli) and run `npx nx run stopdividingbyfour-bench:codspeed` on a host that supports both instruments.
+For instrumented local measurements, install the [CodSpeed CLI](https://codspeed.io/docs/cli) and run `mise exec -- pnpm nx run stopdividingbyfour-bench:codspeed` on a host that supports both instruments.
 
 ### Adding or changing a case
 
@@ -164,9 +164,9 @@ Process CPU includes all threads and the simulated work. `cpu_pct_one_core` is 1
 
 ## Refresh the docs snapshots
 
-- `npx nx run @stopdividingbyfour/docs:microbench` captures the fixed regression suite as local Criterion wall times in `apps/docs/data/microbench.json`. Capture checks group membership and medians before replacing the snapshot.
-- `npx nx run @stopdividingbyfour/docs:size` writes package measurements to `apps/docs/data/size.json`.
-- `npx nx run @stopdividingbyfour/docs:bench` captures native comparisons in `apps/docs/data/bench.json` on a quiet host with the inputs below.
+- `mise exec -- pnpm nx run @stopdividingbyfour/docs:microbench` captures the fixed regression suite as local Criterion wall times in `apps/docs/data/microbench.json`. Capture checks group membership and medians before replacing the snapshot.
+- `mise exec -- pnpm nx run @stopdividingbyfour/docs:size` writes package measurements to `apps/docs/data/size.json`.
+- `mise exec -- pnpm nx run @stopdividingbyfour/docs:bench` captures native comparisons in `apps/docs/data/bench.json` on a quiet host with the inputs below.
 
 The script builds the stable and nightly release binaries, reads the registry-pinned Llama 3 tokenizer from the training cache, and runs the engines sequentially. Set `STOPDIVIDINGBYFOUR_BENCH_MODEL` to use another local copy of that same tokenizer.json. The script verifies its SHA-256 before measuring.
 

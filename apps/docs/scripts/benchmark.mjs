@@ -216,7 +216,7 @@ const snapshot = {
   versions,
   tokenizer,
   source,
-  estimator: '23-weight model',
+  estimator: `${report.fit.weights}-weight model`,
   protocol: {
     rounds,
     requests,

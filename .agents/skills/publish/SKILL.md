@@ -5,12 +5,12 @@ description: Prepare and verify a stopdividingbyfour release PR, rebuild artifac
 
 - Run commands from the repository root. Check the requested version and which steps the user authorized. Keep credentials, login prompts, and two-factor codes on the maintainer’s machine.
 - **Prepare the version PR**
-  - Start from the latest `main` with full Git history. Use the tool versions in `mise.toml`. Install the locked workspace dependencies as described in the [contributing skill](../contributing/SKILL.md).
+  - Start from the latest `main` with full Git history. Use the tool versions in `mise.toml`. Install the locked workspace dependencies with `mise exec -- pnpm install --frozen-lockfile`.
   - For a higher version, preview `mise exec -- pnpm nx run @stopdividingbyfour/workspace:prepare-release <version> --output-style=static`. This calls only the version phase of Nx Release. Use a stable version without the `v` prefix. Append `--write` to apply an approved bump. Leave tagging and publishing to the steps below.
   - Check `Cargo.toml`, `Cargo.lock`, `bindings/node/package.json`, and `bindings/node/native.js`. Python inherits the Cargo version. For a rebuild of the current version, skip the bump.
   - Run `mise exec -- pnpm nx run @stopdividingbyfour/workspace:check` and commit the intended changes. Open the release PR against `main` before tagging anything.
 - **Verify the artifacts**
-  - Run `mise exec -- pnpm nx run @stopdividingbyfour/workspace:package-crates --output-style=static` from the clean commit. Review the eight dry-run archives in `target/package/tmp-crate/`, including source and generated model data.
+  - Run `mise exec -- pnpm nx run @stopdividingbyfour/workspace:package-crates --output-style=static` from the clean commit. Expect one dry-run archive per entry in the [release catalog’s `crates` list](../../../tools/lib/catalog.mts). Review the source and generated model data in `target/package/tmp-crate/`.
   - Check the PR head and the Check workflow in `.github/workflows/check.yaml`. Verify five wheel installation tests and five npm installation tests covering both WASM and native bindings.
   - Download `npm-tarballs` and the five `wheel-*` artifacts from that run. Confirm the wheel versions and use `verifiedTarballs` in `tools/lib/packages.mts` to verify all six npm packages against the release catalog.
   - For a PR or build-only request, stop here. Report the commit, checks, and artifact locations. Do not merge, stage packages, dispatch Publish, push a tag, or create a GitHub Release.

@@ -1,5 +1,4 @@
 # Trainer and benchmark output: collapsed in GitHub diffs and left out of language statistics.
-crates/stopdividingbyfour-registry/tokenizers/generated/** linguist-generated
 crates/stopdividingbyfour-registry/tokenizers/*/generated/** linguist-generated
 apps/docs/data/bench.json linguist-generated
 

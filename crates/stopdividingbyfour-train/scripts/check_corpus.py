@@ -90,7 +90,7 @@ def check(directory: Path, *, write=False):
                 remember(samples, text_key(text), "sample", f"{location} samples[{i}]")
             if needs_format and not write:
                 raise ValueError(
-                    f"{location}: noncanonical JSONL. Run npx nx run stopdividingbyfour-train:fmt-corpus"
+                    f"{location}: noncanonical JSONL. Run mise exec -- pnpm nx run stopdividingbyfour-train:fmt-corpus"
                 )
             changed |= needs_format
             formatted.extend(line)

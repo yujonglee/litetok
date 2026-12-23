@@ -11,7 +11,6 @@ include = [
     "families/*/*.toml",
     "families/sources*.toml",
     "media/*/*.toml",
-    "tokenizers/generated/**",
     "tokenizers/*/tokenizer.toml",
     "tokenizers/*/generated/**",
     "/README.md",

@@ -174,4 +174,4 @@ The package is estimate-only. Exact encoding is in the Rust crate, behind its `e
 
 ## Develop
 
-From the repository root, run `pnpm install --frozen-lockfile` and `pnpm exec nx run stopdividingbyfour-node:build`. The build needs the `wasm32-unknown-unknown` Rust target. The WebAssembly module is built without `std`, an allocator or panic messages, then optimized with Binaryen. `pnpm exec nx run stopdividingbyfour-node:test` runs the same tests against each entry and checks that they agree. `pnpm exec nx run stopdividingbyfour-node:bench` times both entries across text shapes and sizes.
+From the repository root, run `mise exec -- pnpm install --frozen-lockfile` and `mise exec -- pnpm nx run stopdividingbyfour-node:build`. The build needs the `wasm32-unknown-unknown` Rust target. The WebAssembly module is built without `std`, an allocator or panic messages, then optimized with Binaryen. `mise exec -- pnpm nx run stopdividingbyfour-node:test` runs the same tests against each entry and checks that they agree. `mise exec -- pnpm nx run stopdividingbyfour-node:bench` times both entries across text shapes and sizes.

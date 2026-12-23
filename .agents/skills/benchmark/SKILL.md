@@ -7,14 +7,14 @@ Run commands from the repository root with the tool versions in [mise.toml](../.
 
 ## Entry points
 
-- **Rust regression suite (Criterion wall time)**: `cargo bench-regressions` or `mise exec -- npx nx run stopdividingbyfour-bench:criterion`
+- **Rust regression suite (Criterion wall time)**: `cargo bench-regressions` or `mise exec -- pnpm nx run stopdividingbyfour-bench:criterion`
 - **Rust CodSpeed build & discovery check**: `cargo codspeed-build && cargo codspeed run -p stopdividingbyfour-bench --bench api --bench count`
-- **Rust CodSpeed instrumented local run**: `mise exec -- npx nx run stopdividingbyfour-bench:codspeed`
-- **Node & WASM bindings (`tinybench` + `@codspeed/tinybench-plugin`)**: `mise exec -- npx nx run stopdividingbyfour-node:bench`
+- **Rust CodSpeed instrumented local run**: `mise exec -- pnpm nx run stopdividingbyfour-bench:codspeed`
+- **Node & WASM bindings (`tinybench` + `@codspeed/tinybench-plugin`)**: `mise exec -- pnpm nx run stopdividingbyfour-node:bench`
 - **Python bindings (`pytest-codspeed`)**:
   ```sh
   mise exec -- python -m pip install --group bindings/python/pyproject.toml:bench
-  mise exec -- npx nx run stopdividingbyfour-python:bench
+  mise exec -- pnpm nx run stopdividingbyfour-python:bench
   ```
 - **Cross-engine comparisons and docs snapshots**: see [crates/stopdividingbyfour-bench/README.md](../../../crates/stopdividingbyfour-bench/README.md)
 
