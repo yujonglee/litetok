@@ -390,7 +390,7 @@ pub unsafe extern "C" fn sniff_audio(mp3: bool, ptr: *const u8, len: usize) -> f
     }
 }
 
-/// Estimates a static clip, using the same resolution codes as the C ABI.
+/// Estimates a video clip using the same resolution codes as the C ABI.
 #[no_mangle]
 pub extern "C" fn count_video(
     spec: usize,
