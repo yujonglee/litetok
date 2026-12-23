@@ -3,13 +3,13 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import type { CorpusSample } from '../../src/lib/corpus-samples.ts';
-import { readCorpus } from '../corpus.ts';
+import { readCorpus, summarizeCorpus } from '../corpus.ts';
 import { readEstimatorCatalog } from './estimator-models.ts';
 
 const data = fileURLToPath(new URL('../../../../crates/stopdividingbyfour-train/data/', import.meta.url));
 const suffix = '?samples';
 const targetChars = 250;
-const labels: Record<string, string> = { javascript: 'JavaScript', json: 'JSON' };
+const labels: Record<string, string> = { javascript: 'JavaScript', json: 'JSON', rst: 'reStructuredText' };
 
 /** `data/labels/*.json`. */
 interface CorpusLabels {
@@ -88,6 +88,11 @@ export function corpusSamples(): Plugin {
     name: 'corpus-samples',
     enforce: 'pre',
     async load(id) {
+      if (id.endsWith('corpus-samples.ts?summary')) {
+        const { documents, files, digest } = await readCorpus(join(data, 'corpus'));
+        for (const file of files) this.addWatchFile(file);
+        return 'export default ' + JSON.stringify({ ...summarizeCorpus(documents), digest });
+      }
       if (!id.endsWith('corpus-samples.ts' + suffix)) return;
       const { samples, files } = await readCorpusSamples();
       for (const file of files) this.addWatchFile(file);

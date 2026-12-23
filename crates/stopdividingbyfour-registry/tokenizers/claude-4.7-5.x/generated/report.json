@@ -5,9 +5,25 @@
   "source": {
     "type": "single_user_counts",
     "model": "claude-sonnet-5-5",
+    "trained": {
+      "per_message": 2,
+      "per_name": 0,
+      "reply": 6,
+      "system": 1,
+      "tools": {
+        "present": 286,
+        "present_serial": 286,
+        "choice_any": 120,
+        "choice_tool": 122,
+        "single_call": 24,
+        "parallel_turn": 7,
+        "parallel_call": 42,
+        "per_input": 15
+      }
+    },
     "sha256": "d0d2aed461e12c4b2fe78b77a0d1171c3f7f4a87b8918249dc5c63b49615b885"
   },
-  "corpus": "78406cb71b73c37c655ea652eba53cad105776d79ede87c53b63ee4a24eb8c0f",
+  "corpus": "cc89ec45ac594c3ce6329fd3566e440f8781240de46add2c369ae3cca6e62541",
   "train_rows": 240,
   "calibration": {
     "javascript": {

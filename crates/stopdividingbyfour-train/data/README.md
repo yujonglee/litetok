@@ -28,8 +28,12 @@ A group is one file in `corpus/` with one `domain`, such as a language or a kind
    mise exec -- pnpm nx run stopdividingbyfour-train:evaluate --all
    mise exec -- pnpm nx run stopdividingbyfour-train:train --all
    ```
-   The `importance` function in [`training.rs`](../src/training.rs) gives English, code and prompts more weight in raw-text fits only. Single-user request fits give each labeled training row equal weight because the sample is balanced across domains.
-4. Rebuild the raw-text labels as described below.
+   The `importance` function in [`training.rs`](../src/training.rs) gives English Wikipedia, Python, JavaScript and JSON samples triple weight and standalone prompts tenfold weight in raw-text fits. Single-user request fits give each labeled training row equal weight because the sample is balanced across domains.
+4. Rebuild the raw-text labels as described below, including the hosted counts. Refresh the [catalog probes](../../stopdividingbyfour-registry/families/README.md#adding-a-model) and verify that checkpoints sharing an estimator still agree on the expanded corpus.
+
+   ```sh
+   mise exec -- cargo run --locked --release -p stopdividingbyfour-train -- sources
+   ```
 
 Models fitted from provider request counts only use samples listed in their `counts.json`, so a new group has no effect on them until its samples are counted.
 
@@ -96,8 +100,8 @@ cargo build --locked --release -p stopdividingbyfour-runtime
 The frozen corpus contains 96 documents from each group in [`scripts/groups.py`](../scripts/groups.py). Each JSONL record stores the original source URL (with an archive member or row number where applicable), split, domain, and sampled text. The records include excerpts, Wikipedia page titles, and whole Dolly instructions. The sampled text is UTF-8. For Wikipedia and code, different-length excerpts of a given document can overlap within its split.
 
 - Every `wikipedia(...)` group draws articles from the [November 2023 Wikimedia Wikipedia snapshot](https://huggingface.co/datasets/wikimedia/wikipedia). The source URL on each record credits the article and links to its contributor history. The snapshot lists CC BY-SA 3.0 and GFDL.
-- English instructions come from [Databricks Dolly 15k](https://huggingface.co/datasets/databricks/databricks-dolly-15k), licensed CC BY-SA 3.0. The sample uses standalone brainstorming, open QA, and creative writing instructions.
-- Python source comes from the top-level standard library in [CPython 3.13.1](https://www.python.org/downloads/release/python-3131/) under the PSF license.
+- English instructions come from [Databricks Dolly 15k](https://huggingface.co/datasets/databricks/databricks-dolly-15k), licensed CC BY-SA 3.0. Standalone prompts use brainstorming, open QA and creative writing instructions. For summarization, the collector joins the instruction and its complete context with a blank line. It takes the first instruction for each distinct normalized context and excludes responses. These prompts can exceed the 950-code-point excerpt limit.
+- [CPython 3.13.1](https://www.python.org/downloads/release/python-3131/) supplies three groups under the PSF license. Python files come from the top-level standard library, C files from Modules, Objects, Python and Parser, and reStructuredText from the library reference.
 - JavaScript source comes from [npm CLI 11.4.2](https://github.com/npm/cli/tree/v11.4.2). JSON records are individual bundled dependency manifests from the same release. Source member names identify the packages and their upstream license notices.
 
 The builder samples article IDs from five fixed blocks per language, orders candidate documents by SHA-256 of the source ID, assigns the split within each domain, and draws seeded excerpts of up to 950 Unicode code points. It removes normalized exact duplicates. Each domain contributes 60 training documents and 12 each for validation, calibration, and test. The [collection script](../scripts/collect_corpus.py) reproduces these files from an empty `corpus/`. To reproduce the shipped models, use the exact corpus named by the `corpus` digest in each tokenizer's `crates/stopdividingbyfour-registry/tokenizers/<name>/generated/report.json`.

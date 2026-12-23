@@ -1,6 +1,5 @@
 @import "@stopdividingbyfour/ui/styles.css";
 @import "@stopdividingbyfour/notebook-react/styles.css";
-@import "./math.css";
 @import "./theme.css";
 
 @source "../";
