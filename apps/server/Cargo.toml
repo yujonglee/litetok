@@ -15,6 +15,7 @@ axum = { workspace = true }
 axum-extra = { workspace = true }
 backon = { workspace = true }
 envy = { workspace = true }
+futures-util = { workspace = true }
 headers = { workspace = true }
 moka = { workspace = true }
 sentencepiece.workspace = true

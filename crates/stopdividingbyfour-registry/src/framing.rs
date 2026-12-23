@@ -14,14 +14,20 @@ pub struct GeminiFraming {
 
 /// Roles of text turns in a Gemini request.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[cfg_attr(
-    feature = "wire",
-    derive(serde::Deserialize),
-    serde(rename_all = "lowercase")
-)]
 pub enum GeminiRole {
     User,
     Model,
+}
+
+#[cfg(feature = "wire")]
+impl<'de> serde::Deserialize<'de> for GeminiRole {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        match String::deserialize(deserializer)?.as_str() {
+            "user" => Ok(Self::User),
+            "model" => Ok(Self::Model),
+            other => Err(serde::de::Error::unknown_variant(other, &["user", "model"])),
+        }
+    }
 }
 
 impl GeminiFraming {

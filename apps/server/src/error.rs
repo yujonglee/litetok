@@ -158,7 +158,9 @@ impl IntoResponse for FormattedError {
             }
             ErrorFormat::Gemini => {
                 let reason = match status {
-                    StatusCode::BAD_REQUEST => "INVALID_ARGUMENT",
+                    StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY => {
+                        "INVALID_ARGUMENT"
+                    }
                     StatusCode::NOT_FOUND => "NOT_FOUND",
                     StatusCode::PAYLOAD_TOO_LARGE => "RESOURCE_EXHAUSTED",
                     StatusCode::REQUEST_TIMEOUT => "DEADLINE_EXCEEDED",

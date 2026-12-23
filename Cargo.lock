@@ -2716,6 +2716,7 @@ dependencies = [
  "axum-extra",
  "backon",
  "envy",
+ "futures-util",
  "headers",
  "moka",
  "rstest",

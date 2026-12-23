@@ -1,18 +1,30 @@
 //! Native counting inputs and hosted request bodies. Transport and credentials belong to the caller.
 
+use serde::Deserialize;
 use serde_json::json;
 use stopdividingbyfour_runtime::{
     AudioCounter, ContentPart, CountProvider, Framing, ImageCounter, Item, Message, ModelSpec,
     Request,
 };
 
+use crate::json::Object;
+
 /// A simple text turn from the native counting API.
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug)]
 pub struct ChatMessage {
     pub role: String,
     pub content: String,
     pub name: Option<String>,
+}
+
+impl ChatMessage {
+    fn as_message(&self) -> Message<'_> {
+        Message {
+            role: &self.role,
+            name: self.name.as_deref(),
+            content: &self.content,
+        }
+    }
 }
 
 /// Independent raw texts or one conversation in the generic chat format.
@@ -22,6 +34,13 @@ pub enum CountInput {
 }
 
 impl Request for CountInput {
+    fn raw_texts(&self) -> Option<&[String]> {
+        match self {
+            Self::Texts(texts) => Some(texts),
+            Self::Messages(_) => None,
+        }
+    }
+
     fn framing(&self) -> Framing {
         match self {
             Self::Texts(_) => Framing::NONE,
@@ -37,15 +56,37 @@ impl Request for CountInput {
                 }
             }
             Self::Messages(messages) => {
-                for message in messages {
-                    each(Item::Message {
-                        role: &message.role,
-                        name: message.name.as_deref(),
-                    });
-                    each(Item::Part(ContentPart::Text(&message.content)));
-                }
+                Message::visit_all(messages.iter().map(ChatMessage::as_message), false, each);
             }
         }
+    }
+
+    fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
+        match self {
+            Self::Texts(_) => self.visit(each),
+            Self::Messages(messages) => {
+                Message::visit_all(messages.iter().map(ChatMessage::as_message), true, each);
+            }
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for ChatMessage {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Fields {
+            role: String,
+            content: String,
+            name: Option<String>,
+        }
+
+        let Object(fields) = Object::<Fields>::deserialize(deserializer)?;
+        Ok(Self {
+            role: fields.role,
+            content: fields.content,
+            name: fields.name,
+        })
     }
 }
 
@@ -87,10 +128,7 @@ pub fn count_messages_body(
         }
         CountProvider::Gemini => return None,
         CountProvider::Anthropic => {
-            let system_count = messages
-                .iter()
-                .take_while(|message| message.role == "system")
-                .count();
+            let system_count = Message::leading_system_count(messages.iter().copied());
             let (system, turns) = messages.split_at(system_count);
             let mut body = json!({"model": model, "messages": list(turns)});
             if !system.is_empty() {

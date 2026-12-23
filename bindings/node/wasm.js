@@ -1,6 +1,6 @@
 import core from './core.js'
 
-export { Estimator, Registry } from './providers.js'
+export { Estimator, Registry, estimateChatCompletions, estimateMessages, estimateResponses } from './providers.js'
 
 export const {
   AudioCounter,
@@ -11,9 +11,6 @@ export const {
   TextTokenizer,
   audioSpecs,
   videoSpecs,
-  estimateChatCompletions,
-  estimateMessages,
-  estimateResponses,
   estimateText,
   imageDimensions,
   imageSpecs,
