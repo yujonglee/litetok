@@ -1,9 +1,9 @@
 use stopdividingbyfour_runtime::{
     binding::{self, messages},
-    request_models as models, sniff_step, Audio, AudioCounter, AudioFormat, BundledCatalog,
+    request_models as models, sniff_step, Audio, AudioCounter, AudioFormat, BundledCatalog, Error,
     FramedItems, Framing, Image, ImageCounter, ImageDetail, ImageFormat, Item, JointEstimate,
     ModelId, ModelResolver, PrefixEstimate, RequestModel, SniffError, SniffStep, Text,
-    TextTokenizer, ToolChoice, Video, VideoCounter, VideoInput, VideoResolution, SNIFF_WINDOW,
+    TextTokenizer, ToolChoice, Video, VideoCounter, VideoResolution, SNIFF_WINDOW,
 };
 
 macro_rules! statuses {
@@ -45,7 +45,7 @@ statuses! {
     InvalidAudio = -11 => messages::INVALID_AUDIO,
     InvalidVideoFps = -12 => messages::INVALID_VIDEO_FPS,
     InvalidVideoResolution = -13 => messages::INVALID_VIDEO_RESOLUTION,
-    InvalidVideo = -14 => "missing or invalid video metadata or unsupported sampling options",
+    InvalidVideo = -14 => "",
 }
 
 impl From<SniffError> for Status {
@@ -166,6 +166,25 @@ fn push_lines(ptr: *mut u8, cap: usize, lines: impl Iterator<Item = &'static str
     out.len
 }
 
+static mut ERROR_DETAIL: &str = "";
+
+fn with_detail(status: Status, detail: &'static str) -> i32 {
+    // SAFETY: as for SNIFF_RESULT, one thread and no calls back to the host.
+    unsafe { ERROR_DETAIL = detail };
+    status as i32
+}
+
+/// Writes the tokenizer ID for TextUncompiled or the reason for InvalidVideo.
+/// Read immediately after either status, before another lookup or count.
+///
+/// # Safety
+///
+/// The host owns `cap` bytes at `ptr`.
+#[no_mangle]
+pub unsafe extern "C" fn error_detail(ptr: *mut u8, cap: usize) -> usize {
+    push_lines(ptr, cap, core::iter::once(ERROR_DETAIL))
+}
+
 /// Writes one `code name message` line per status, as [`tokenizers`] does.
 ///
 /// # Safety
@@ -210,6 +229,23 @@ pub unsafe extern "C" fn image_details(ptr: *mut u8, cap: usize) -> usize {
     )
 }
 
+/// Writes one resolution per line in the order of the codes [`count_video`] takes.
+///
+/// # Safety
+///
+/// The host owns `cap` bytes at `ptr`.
+#[no_mangle]
+pub unsafe extern "C" fn video_resolutions(ptr: *mut u8, cap: usize) -> usize {
+    push_lines(
+        ptr,
+        cap,
+        VideoResolution::ALL
+            .iter()
+            .copied()
+            .map(VideoResolution::as_str),
+    )
+}
+
 /// Writes one image spec name per line, in index order.
 ///
 /// # Safety
@@ -240,6 +276,17 @@ pub unsafe extern "C" fn video_specs(ptr: *mut u8, cap: usize) -> usize {
     push_lines(ptr, cap, VideoCounter::all().map(|spec| spec.name()))
 }
 
+/// # Safety
+///
+/// See [`bytes`].
+unsafe fn model_id<'a>(ptr: *const u8, len: usize) -> Option<ModelId<'a>> {
+    ModelId::new(core::str::from_utf8(bytes(ptr, len)).ok()?)
+}
+
+fn index_or(index: Option<usize>, missing: Status) -> i32 {
+    index.map_or(missing as i32, |i| i as i32)
+}
+
 /// Returns the tokenizer index with two low bits reserved for the fallback reason.
 ///
 /// # Safety
@@ -248,13 +295,10 @@ pub unsafe extern "C" fn video_specs(ptr: *mut u8, cap: usize) -> usize {
 #[no_mangle]
 pub unsafe extern "C" fn text_estimator_for_model(ptr: *const u8, len: usize) -> i32 {
     use stopdividingbyfour_runtime::TextFallback;
-    let Some((index, fallback)) = core::str::from_utf8(bytes(ptr, len))
-        .ok()
-        .and_then(ModelId::new)
-        .and_then(binding::text_estimator_index)
-    else {
+    let Some((index, fallback)) = model_id(ptr, len).and_then(binding::text_estimator_index) else {
         return Status::Unsupported as i32;
     };
+    // Keep these two-bit codes in sync with fallbackReasons in glue.js.
     let reason = match fallback {
         None => 0,
         Some(TextFallback::NoEstimator) => 1,
@@ -263,17 +307,14 @@ pub unsafe extern "C" fn text_estimator_for_model(ptr: *const u8, len: usize) ->
     ((index as i32) << 2) | reason
 }
 
-/// Resolves a model ID to a compiled-in text tokenizer index, or [`Status::Unsupported`].
+/// Resolves a model ID to a tokenizer index, [`Status::TextUncompiled`] or [`Status::Unsupported`].
 ///
 /// # Safety
 ///
 /// See [`bytes`].
 #[no_mangle]
 pub unsafe extern "C" fn text_tokenizer_for_model(ptr: *const u8, len: usize) -> i32 {
-    let Ok(model) = core::str::from_utf8(bytes(ptr, len)) else {
-        return Status::Unsupported as i32;
-    };
-    let Some(id) = ModelId::new(model) else {
+    let Some(id) = model_id(ptr, len) else {
         return Status::Unsupported as i32;
     };
     let Some(tok_id) = ModelResolver::<Text>::resolve(&BundledCatalog, id) else {
@@ -281,7 +322,7 @@ pub unsafe extern "C" fn text_tokenizer_for_model(ptr: *const u8, len: usize) ->
     };
     match TextTokenizer::index_of(tok_id.as_str()) {
         Some(idx) => idx as i32,
-        None => Status::TextUncompiled as i32,
+        None => with_detail(Status::TextUncompiled, tok_id.as_str()),
     }
 }
 
@@ -292,19 +333,10 @@ pub unsafe extern "C" fn text_tokenizer_for_model(ptr: *const u8, len: usize) ->
 /// See [`bytes`].
 #[no_mangle]
 pub unsafe extern "C" fn image_spec_for_model(ptr: *const u8, len: usize) -> i32 {
-    let Ok(model) = core::str::from_utf8(bytes(ptr, len)) else {
-        return Status::Unsupported as i32;
-    };
-    let Some(id) = ModelId::new(model) else {
-        return Status::Unsupported as i32;
-    };
-    let Some(spec_id) = ModelResolver::<Image>::resolve(&BundledCatalog, id) else {
-        return Status::Unsupported as i32;
-    };
-    match ImageCounter::index_of(spec_id.as_str()) {
-        Some(idx) => idx as i32,
-        None => Status::Unsupported as i32,
-    }
+    let index = model_id(ptr, len)
+        .and_then(|id| ModelResolver::<Image>::resolve(&BundledCatalog, id))
+        .and_then(|spec| ImageCounter::index_of(spec.as_str()));
+    index_or(index, Status::Unsupported)
 }
 
 /// Resolves a model ID to a compiled-in audio spec index, or [`Status::Unsupported`].
@@ -314,19 +346,10 @@ pub unsafe extern "C" fn image_spec_for_model(ptr: *const u8, len: usize) -> i32
 /// See [`bytes`].
 #[no_mangle]
 pub unsafe extern "C" fn audio_spec_for_model(ptr: *const u8, len: usize) -> i32 {
-    let Ok(model) = core::str::from_utf8(bytes(ptr, len)) else {
-        return Status::Unsupported as i32;
-    };
-    let Some(id) = ModelId::new(model) else {
-        return Status::Unsupported as i32;
-    };
-    let Some(spec_id) = ModelResolver::<Audio>::resolve(&BundledCatalog, id) else {
-        return Status::Unsupported as i32;
-    };
-    match AudioCounter::index_of(spec_id.as_str()) {
-        Some(idx) => idx as i32,
-        None => Status::Unsupported as i32,
-    }
+    let index = model_id(ptr, len)
+        .and_then(|id| ModelResolver::<Audio>::resolve(&BundledCatalog, id))
+        .and_then(|spec| AudioCounter::index_of(spec.as_str()));
+    index_or(index, Status::Unsupported)
 }
 
 /// Resolves a model ID to a compiled-in video spec index, or [`Status::Unsupported`].
@@ -336,19 +359,10 @@ pub unsafe extern "C" fn audio_spec_for_model(ptr: *const u8, len: usize) -> i32
 /// See [`bytes`].
 #[no_mangle]
 pub unsafe extern "C" fn video_spec_for_model(ptr: *const u8, len: usize) -> i32 {
-    let Ok(model) = core::str::from_utf8(bytes(ptr, len)) else {
-        return Status::Unsupported as i32;
-    };
-    let Some(id) = ModelId::new(model) else {
-        return Status::Unsupported as i32;
-    };
-    let Some(spec_id) = ModelResolver::<Video>::resolve(&BundledCatalog, id) else {
-        return Status::Unsupported as i32;
-    };
-    match VideoCounter::index_of(spec_id.as_str()) {
-        Some(idx) => idx as i32,
-        None => Status::Unsupported as i32,
-    }
+    let index = model_id(ptr, len)
+        .and_then(|id| ModelResolver::<Video>::resolve(&BundledCatalog, id))
+        .and_then(|spec| VideoCounter::index_of(spec.as_str()));
+    index_or(index, Status::Unsupported)
 }
 
 /// Counts tokens for an image using the image spec at `spec` and the detail at `detail` in
@@ -409,31 +423,24 @@ pub extern "C" fn count_video(
     let Ok(ms) = binding::duration_from_f64(duration_ms) else {
         return Status::InvalidDuration as i32;
     };
-    let Some(resolution) = VideoResolution::from_u8(resolution) else {
-        return Status::InvalidVideoResolution as i32;
-    };
-    let mut input = VideoInput::from_ms(ms)
-        .with_resolution(resolution)
-        .with_audio(include_audio);
-    if fps != 0.0 {
-        let Some(updated) = input.with_fps(fps) else {
-            return Status::InvalidVideoFps as i32;
-        };
-        input = updated;
-    }
-    let field = |n| (n != 0).then_some(n);
-    let Ok(input) = binding::video_metadata(
-        input,
-        field(width),
-        field(height),
-        field(source_frames),
-        field(sampled_frames),
-    ) else {
-        return Status::InvalidVideo as i32;
-    };
-    match counter.count(input) {
+    let input = binding::video_input_from_codes(
+        ms,
+        resolution,
+        fps,
+        include_audio,
+        width,
+        height,
+        source_frames,
+        sampled_frames,
+    );
+    match input.and_then(|input| counter.count(input).map_err(Into::into)) {
         Ok(tokens) => binding::js_count(tokens),
-        Err(_) => Status::InvalidVideo as i32,
+        Err(binding::Error::InvalidVideoResolution) => Status::InvalidVideoResolution as i32,
+        Err(binding::Error::InvalidVideoFps) => Status::InvalidVideoFps as i32,
+        Err(binding::Error::Runtime(Error::InvalidVideo(reason))) => {
+            with_detail(Status::InvalidVideo, reason)
+        }
+        Err(_) => unreachable!(),
     }
 }
 
