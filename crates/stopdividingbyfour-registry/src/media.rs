@@ -813,7 +813,7 @@ mod tests {
                 assert_eq!(video.resolve(qualified), video.resolve(base), "{model}");
             }
         };
-        // Include Gemini 2.5, whose image rules use only prefixes.
+        // Check all namespaces for every bare Gemini video model.
         for (model, _) in video.models() {
             if model.starts_with("gemini-") && model != "gemini-embedding-2" {
                 for ns in namespaces {
@@ -828,8 +828,10 @@ mod tests {
             if !bare.starts_with("gemini-") {
                 continue;
             }
-            // Batch uses the same media rules. These dated image IDs exist only on Google.
+            // Gemini 2.5 batch IDs have their own image and audio rules and no video rule.
+            // These dated image IDs exist only on Google.
             let bare = match bare.strip_suffix(":batch").unwrap_or(bare) {
+                _ if bare.starts_with("gemini-2.5-") => bare,
                 "gemini-helium-20261218" => "gemini-helium",
                 "gemini-nano-banana-2.1-20261006" => "gemini-nano-banana-2.1",
                 "gemini-nano-banana-3-20261208" => "gemini-nano-banana-3",
