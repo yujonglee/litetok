@@ -7,7 +7,7 @@ import { type Language, type Reference, referenceSchema } from '@stopdividingbyf
 import { markdownToHtml } from 'satteri';
 import type { Plugin } from 'vite';
 import type { ApiDocs, ApiExample, ApiSymbol } from '../../src/data/api.ts';
-import { groupNames, languageNames, linkCode, referenceSections } from '../../src/lib/api/reference.ts';
+import { groupNames, introduction, languageNames, linkCode, referenceSections } from '../../src/lib/api/reference.ts';
 
 const suffix = '?api';
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -24,10 +24,10 @@ async function readReference(language: Language) {
 
 type SourceExample = { api: string[]; code: string };
 
-function renderMarkdown(reference: Reference, examples: Record<string, SourceExample> = {}) {
+function renderMarkdown(reference: Reference, intro: string, examples: Record<string, SourceExample> = {}) {
   const { language } = reference;
   const fence = (code: string) => `\`\`\`${language}\n${code}\n\`\`\``;
-  const blocks = [`# ${languageNames[language]} API`, `Package: \`${reference.package}\``];
+  const blocks = [`# ${languageNames[language]} API`, intro];
   for (const { group, symbols } of referenceSections(reference.symbols, examples)) {
     blocks.push(`## ${groupNames[group]}`);
     for (const symbol of symbols) {
@@ -104,10 +104,16 @@ export function apiDocs(): Plugin {
         examples[key] = await renderExample(key, code, example);
         sources[key] = { api: examples[key].api, code };
       }
+      const py = introduction('python', python.package);
+      const ts = introduction('typescript', typescript.package);
       const docs: ApiDocs = {
+        introductions: {
+          python: { description: py.description, html: markdownToHtml(py.markdown).html },
+          typescript: { description: ts.description, html: markdownToHtml(ts.markdown).html },
+        },
         markdown: {
-          python: renderMarkdown(python),
-          typescript: renderMarkdown(typescript, sources),
+          python: renderMarkdown(python, py.markdown),
+          typescript: renderMarkdown(typescript, ts.markdown, sources),
         },
         references: {
           python: await renderReference(python),

@@ -12,7 +12,7 @@
   },
   "targets": {
     "build": {
-      "command": "astro build && node scripts/api-links.mjs",
+      "command": "astro build",
       "options": { "cwd": "{projectRoot}" },
       "dependsOn": ["^generate", "^build:wasm", "cf-types"],
       "cache": true,
@@ -55,7 +55,15 @@
     },
     "test": {
       "dependsOn": ["^build:wasm"],
-      "inputs": ["default", "^production", "corpusSamples", "jsRuntime", { "dependentTasksOutputFiles": "**/*" }]
+      "inputs": [
+        "default",
+        "^production",
+        "corpusSamples",
+        "jsRuntime",
+        "{workspaceRoot}/README.md",
+        "{workspaceRoot}/assets/charts.json",
+        { "dependentTasksOutputFiles": "**/*" }
+      ]
     },
     "dev": {
       "command": "astro dev",
@@ -106,10 +114,9 @@
     "charts": {
       "dependsOn": ["build"],
       "cache": false,
-      "outputs": ["{workspaceRoot}/assets", "{projectRoot}/dist/charts.json"]
+      "outputs": ["{workspaceRoot}/assets"]
     },
     "readme": {
-      "dependsOn": ["charts"],
       "cache": false,
       "outputs": ["{workspaceRoot}/README.md"]
     }

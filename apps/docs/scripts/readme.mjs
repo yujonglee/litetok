@@ -7,7 +7,7 @@ import { notebookSections } from '../plugins/markdown/notebook-sections.ts';
 import { site } from '../project.mjs';
 
 const { values } = parseArgs({
-  options: { 'base-url': { type: 'string', default: site } },
+  options: { 'base-url': { type: 'string', default: site }, check: { type: 'boolean' } },
 });
 const base = new URL(values['base-url']);
 if (!base.pathname.endsWith('/')) base.pathname += '/';
@@ -26,13 +26,14 @@ if (!title || !description || !sections?.length)
   throw new Error('Expected a title, description and notebook sections.');
 const links = sections.map(({ id, label }) => `- [${label}](${new URL('#' + encodeURIComponent(id), base)})`);
 
-const chartsManifest = new URL('../dist/charts.json', import.meta.url);
+const chartsManifest = new URL('../../../assets/charts.json', import.meta.url);
 let charts;
 try {
   charts = JSON.parse(await readFile(chartsManifest, 'utf8'));
-} catch {
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
   throw new Error(
-    'Missing apps/docs/dist/charts.json. Run `pnpm nx run @stopdividingbyfour/docs:readme` to generate charts first.',
+    'Missing assets/charts.json. Run `pnpm nx run @stopdividingbyfour/docs:charts` to refresh the chart images and manifest.',
   );
 }
 
@@ -60,4 +61,11 @@ ${links.join('\n')}
 ${chartBlocks.join('\n\n')}
 `;
 
-await writeFile(new URL('../../../README.md', import.meta.url), readme);
+const output = new URL('../../../README.md', import.meta.url);
+if (values.check) {
+  if ((await readFile(output, 'utf8')) !== readme) {
+    throw new Error('README.md is out of date. Run `pnpm readme` to regenerate it.');
+  }
+} else {
+  await writeFile(output, readme);
+}

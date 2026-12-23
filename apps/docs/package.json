@@ -6,9 +6,9 @@
     "sharesDatabaseId": "8e2acb1f-9133-4cdd-b8ab-d17f6a0ada0b"
   },
   "scripts": {
-    "build": "astro build && node scripts/api-links.mjs",
+    "build": "astro build",
     "typecheck": "astro check",
-    "test": "node --test 'src/**/*.test.ts'",
+    "test": "node --test 'src/**/*.test.ts' && node scripts/readme.mjs --check",
     "bench": "node scripts/benchmark.mjs",
     "microbench": "node scripts/microbench.mjs",
     "size": "python ../../tools/size/measure.py --docs",

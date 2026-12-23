@@ -1,5 +1,5 @@
-import { audioSpecs, imageSpecs, requestModels, tokenizers } from 'stopdividingbyfour';
+import { audioSpecs, imageSpecs, requestModels, tokenizers, videoSpecs } from 'stopdividingbyfour';
 
 console.log(tokenizers());
 console.log(requestModels().length);
-console.log(imageSpecs().length, audioSpecs().length);
+console.log(imageSpecs().length, audioSpecs().length, videoSpecs().length);

@@ -77,6 +77,7 @@ describe('docs Worker routes', () => {
 
     const typescript = await source('typescript.md');
     expect(typescript).toContain('# JavaScript and TypeScript API');
+    expect(typescript).toContain('stopdividingbyfour/node');
     expect(typescript).toContain('#### TextTokenizer.countEstimate');
     expect(typescript).toContain('```typescript\ncountEstimate(');
     expect(typescript.match(/const byName = new TextTokenizer/g)).toHaveLength(1);
