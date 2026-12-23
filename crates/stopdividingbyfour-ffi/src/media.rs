@@ -13,6 +13,27 @@ pub enum StopDividingByFourImageDetail {
     High = 2,
 }
 
+/// Per-frame resolution for C ABI video token counting.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StopDividingByFourVideoResolution {
+    Default = 0,
+    Low = 1,
+    Medium = 2,
+    High = 3,
+}
+
+// cbindgen needs literal discriminants. Keep them aligned with the core codes.
+const _: () = {
+    assert!(StopDividingByFourImageDetail::Auto as u8 == ImageDetail::Auto.as_u8());
+    assert!(StopDividingByFourImageDetail::Low as u8 == ImageDetail::Low.as_u8());
+    assert!(StopDividingByFourImageDetail::High as u8 == ImageDetail::High.as_u8());
+    assert!(StopDividingByFourVideoResolution::Default as u8 == VideoResolution::Default as u8);
+    assert!(StopDividingByFourVideoResolution::Low as u8 == VideoResolution::Low as u8);
+    assert!(StopDividingByFourVideoResolution::Medium as u8 == VideoResolution::Medium as u8);
+    assert!(StopDividingByFourVideoResolution::High as u8 == VideoResolution::High as u8);
+};
+
 impl From<StopDividingByFourImageDetail> for ImageDetail {
     #[inline]
     fn from(value: StopDividingByFourImageDetail) -> Self {
@@ -141,11 +162,8 @@ pub unsafe extern "C" fn stopdividingbyfour_image_count(
     if out_tokens.is_null() {
         return StopDividingByFourStatus::NullPointer;
     }
-    let detail = match detail {
-        0 => ImageDetail::Auto,
-        1 => ImageDetail::Low,
-        2 => ImageDetail::High,
-        _ => return StopDividingByFourStatus::InvalidDetail,
+    let Some(detail) = ImageDetail::from_u8(detail) else {
+        return StopDividingByFourStatus::InvalidDetail;
     };
     let Some(counter) = ImageCounter::by_index(spec_index) else {
         return StopDividingByFourStatus::UnknownImageSpec;
@@ -374,10 +392,11 @@ pub unsafe extern "C" fn stopdividingbyfour_video_spec_name(
     StopDividingByFourStatus::Ok
 }
 
-/// Estimates static video tokens for the clipped duration in milliseconds.
-/// Resolution codes are 0 default, 1 low, 2 medium, 3 high. Pass 1.0 FPS and
-/// include_audio=true for standard sampling. Supported FPS is 0.001 to 24
-/// in steps of 0.001.
+/// Estimates video tokens for the clipped duration in milliseconds.
+/// Use a `StopDividingByFourVideoResolution` code for `resolution`. Pass 0 for
+/// `fps` to use the model default. Models that support a fixed rate accept
+/// a subset of 0.001 to 24 FPS in steps of 0.001. For models that require
+/// dimensions or frame counts, use `stopdividingbyfour_video_count_with_metadata`.
 ///
 /// # Safety
 ///
@@ -391,9 +410,6 @@ pub unsafe extern "C" fn stopdividingbyfour_video_count(
     include_audio: bool,
     out_tokens: *mut usize,
 ) -> StopDividingByFourStatus {
-    if fps == 0.0 {
-        return StopDividingByFourStatus::InvalidVideo;
-    }
     stopdividingbyfour_video_count_with_metadata(
         spec_index,
         duration_ms,
@@ -408,8 +424,9 @@ pub unsafe extern "C" fn stopdividingbyfour_video_count(
     )
 }
 
-/// Estimates a clip with optional frame metadata. Zero means absent for FPS,
-/// dimensions and frame counts. Supply both dimensions together.
+/// Estimates a clip with optional frame metadata. Use a `StopDividingByFourVideoResolution`
+/// code for `resolution` and pass 0 for `fps` to use the model default.
+/// Zero omits a dimension or frame count. Supply both dimensions together.
 ///
 /// # Safety
 ///

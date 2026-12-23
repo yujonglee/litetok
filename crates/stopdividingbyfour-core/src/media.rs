@@ -141,7 +141,7 @@ impl AudioInput {
     }
 }
 
-/// Per-frame budget for a statically sampled video.
+/// Per-frame budget for video token counting.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 #[repr(u8)]
 pub enum VideoResolution {
@@ -202,7 +202,7 @@ impl VideoInput {
     }
 
     /// Fixed sample rate in frames per second, from 0.001 through 24
-    /// in steps of 0.001 (for example, 0.5 samples every two seconds).
+    /// in steps of 0.001 (for example, 0.5 is one sample every two seconds).
     pub fn with_fps(mut self, fps: f64) -> Option<Self> {
         if !(0.001..=24.0).contains(&fps) {
             return None;

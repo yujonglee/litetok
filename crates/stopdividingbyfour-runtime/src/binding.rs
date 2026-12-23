@@ -92,7 +92,7 @@ pub enum ErrorKind {
     UnsupportedModality,
     /// An image side is zero or not an integer in range.
     InvalidDimensions,
-    /// Invalid static sampling rate or resolution.
+    /// Video metadata is missing or invalid, or the options are unsupported by this model.
     InvalidVideo,
     /// A media duration is not an integer in range.
     InvalidDuration,

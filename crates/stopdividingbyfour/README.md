@@ -126,8 +126,9 @@ assert_eq!(astra.count(read).unwrap(), 1656);
 Use the clipped duration. For a file, `source_frames` is the number of frames before
 sampling. For a frame array or tool read, set `sampled_frames` and omit both FPS and
 `source_frames`. Supply width and height together. Incomplete inputs return an error.
-The C entry point `stopdividingbyfour_video_count_with_metadata` uses zero for omitted
-FPS, dimensions or frame counts.
+In C, pass zero for FPS to use the model default in both `stopdividingbyfour_video_count`
+and `stopdividingbyfour_video_count_with_metadata`. Use the latter for models that
+require dimensions or frame counts, with zero for each omitted field.
 
 | Model or processor | Inputs and estimate |
 | --- | --- |

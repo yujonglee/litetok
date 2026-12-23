@@ -22,34 +22,12 @@ fn o200k_index() -> usize {
 }
 
 #[rstest]
-fn status_messages_are_nonempty(
-    #[values(
-        StopDividingByFourStatus::Ok,
-        StopDividingByFourStatus::NullPointer,
-        StopDividingByFourStatus::UnknownTokenizer,
-        StopDividingByFourStatus::UnknownModel,
-        StopDividingByFourStatus::TextTooLong,
-        StopDividingByFourStatus::EmptyMessage,
-        StopDividingByFourStatus::InvalidUtf8,
-        StopDividingByFourStatus::ExactUnavailable,
-        StopDividingByFourStatus::BufferTooSmall,
-        StopDividingByFourStatus::UnknownImageSpec,
-        StopDividingByFourStatus::UnknownAudioSpec,
-        StopDividingByFourStatus::UnknownVideoSpec,
-        StopDividingByFourStatus::InvalidVideo,
-        StopDividingByFourStatus::UnsupportedModality,
-        StopDividingByFourStatus::InvalidDimensions,
-        StopDividingByFourStatus::InvalidImage,
-        StopDividingByFourStatus::InvalidDetail,
-        StopDividingByFourStatus::TruncatedImage,
-        StopDividingByFourStatus::InvalidRequest
-    )]
-    status: StopDividingByFourStatus,
-) {
-    let msg = unsafe { CStr::from_ptr(stopdividingbyfour_status_message(status)) }
-        .to_str()
-        .unwrap();
-    assert!(!msg.is_empty());
+#[case(StopDividingByFourStatus::InvalidVideo as i32, c"missing or invalid video metadata or unsupported sampling options")]
+#[case(1, c"unknown status")]
+#[case(-999, c"unknown status")]
+fn status_message_accepts_integer_codes(#[case] status: i32, #[case] expected: &CStr) {
+    let message = unsafe { CStr::from_ptr(stopdividingbyfour_status_message(status)) };
+    assert_eq!(message, expected);
 }
 
 #[rstest]
@@ -524,13 +502,37 @@ fn video_ffi_counts_static_and_preserves_output_on_error() {
             StopDividingByFourStatus::Ok
         );
         assert_eq!(tokens, 285);
-        for (resolution, fps) in [(4, 1.0), (0, 0.0)] {
+        for (resolution, fps) in [(4, 1.0), (0, -1.0)] {
             assert_eq!(
                 stopdividingbyfour_video_count(index, 2000, resolution, fps, true, &mut tokens),
                 StopDividingByFourStatus::InvalidVideo
             );
             assert_eq!(tokens, 285);
         }
+    }
+}
+
+#[test]
+fn video_ffi_uses_model_default_for_zero_fps() {
+    let id = b"marengo3.5";
+    let resolution = StopDividingByFourVideoResolution::Default as u8;
+    let mut spec = usize::MAX;
+    let mut tokens = 0;
+    unsafe {
+        assert_eq!(
+            stopdividingbyfour_video_spec_find_for_model(id.as_ptr(), id.len(), &mut spec),
+            StopDividingByFourStatus::Ok
+        );
+        assert_eq!(
+            stopdividingbyfour_video_count(spec, 60_000, resolution, 0.0, true, &mut tokens),
+            StopDividingByFourStatus::Ok
+        );
+        assert_eq!(tokens, 200_000);
+        assert_eq!(
+            stopdividingbyfour_video_count(spec, 60_000, resolution, 1.0, true, &mut tokens),
+            StopDividingByFourStatus::InvalidVideo
+        );
+        assert_eq!(tokens, 200_000);
     }
 }
 
