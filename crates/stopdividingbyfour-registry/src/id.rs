@@ -69,162 +69,83 @@ const fn is_valid_model_id(name: &str) -> bool {
     true
 }
 
-/// A provider or checkpoint model identifier, such as `"gpt-4o"` or `"Qwen/Qwen3-8B"`.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct ModelId<'a>(pub(crate) &'a str);
+macro_rules! borrowed_id {
+    ($(#[$doc:meta])* $name:ident, $validate:path, $new_doc:literal, $as_str_doc:literal) => {
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+        pub struct $name<'a>(pub(crate) &'a str);
 
-impl<'a> ModelId<'a> {
-    /// Accepts a non-empty, case-sensitive identifier with no whitespace or control characters.
-    pub const fn new(name: &'a str) -> Option<Self> {
-        if is_valid_model_id(name) {
-            Some(Self(name))
-        } else {
-            None
+        impl<'a> $name<'a> {
+            #[doc = $new_doc]
+            pub const fn new(name: &'a str) -> Option<Self> {
+                if $validate(name) {
+                    Some(Self(name))
+                } else {
+                    None
+                }
+            }
+
+            #[doc = $as_str_doc]
+            pub const fn as_str(self) -> &'a str {
+                self.0
+            }
         }
-    }
 
-    /// The model identifier.
-    pub const fn as_str(self) -> &'a str {
-        self.0
-    }
-}
-
-impl fmt::Display for ModelId<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0)
-    }
-}
-
-/// A tokenizer name, independent of whether a model has been trained for it.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct TokenizerId<'a>(pub(crate) &'a str);
-
-impl<'a> TokenizerId<'a> {
-    /// Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.
-    /// A valid name is not necessarily registered.
-    pub const fn new(name: &'a str) -> Option<Self> {
-        if is_safe_stem(name) {
-            Some(Self(name))
-        } else {
-            None
+        impl fmt::Display for $name<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str(self.0)
+            }
         }
-    }
-
-    /// The name.
-    pub const fn as_str(self) -> &'a str {
-        self.0
-    }
+    };
 }
 
-impl fmt::Display for TokenizerId<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0)
-    }
-}
+borrowed_id!(
+    /// A provider or checkpoint model identifier, such as `"gpt-4o"` or `"Qwen/Qwen3-8B"`.
+    ModelId,
+    is_valid_model_id,
+    "Accepts a non-empty, case-sensitive identifier with no whitespace or control characters.",
+    "The model identifier."
+);
 
-/// An estimator name, identifying a trained weight set under `tokenizers/<name>/`.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct EstimatorId<'a>(pub(crate) &'a str);
+borrowed_id!(
+    /// A tokenizer name, independent of whether a model has been trained for it.
+    TokenizerId,
+    is_safe_stem,
+    "Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`. A valid name is not necessarily registered.",
+    "The name."
+);
 
-impl<'a> EstimatorId<'a> {
-    /// Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.
-    pub const fn new(name: &'a str) -> Option<Self> {
-        if is_safe_stem(name) {
-            Some(Self(name))
-        } else {
-            None
-        }
-    }
+borrowed_id!(
+    /// An estimator name, identifying a trained weight set under `tokenizers/<name>/`.
+    EstimatorId,
+    is_safe_stem,
+    "Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.",
+    "The estimator name."
+);
 
-    /// The estimator name.
-    pub const fn as_str(self) -> &'a str {
-        self.0
-    }
-}
+borrowed_id!(
+    /// An image token-counting specification name, such as `"openai-tile-85-170"`.
+    ImageSpecId,
+    is_safe_stem,
+    "Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.",
+    "The image spec name."
+);
 
-impl fmt::Display for EstimatorId<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0)
-    }
-}
+borrowed_id!(
+    /// An audio token-counting specification name, such as `"gemini-audio-32tps"`.
+    AudioSpecId,
+    is_safe_stem,
+    "Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.",
+    "The audio spec name."
+);
 
-/// An image token-counting specification name, such as `"openai-tile-85-170"`.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct ImageSpecId<'a>(pub(crate) &'a str);
-
-impl<'a> ImageSpecId<'a> {
-    /// Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.
-    pub const fn new(name: &'a str) -> Option<Self> {
-        if is_safe_stem(name) {
-            Some(Self(name))
-        } else {
-            None
-        }
-    }
-
-    /// The image spec name.
-    pub const fn as_str(self) -> &'a str {
-        self.0
-    }
-}
-
-impl fmt::Display for ImageSpecId<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0)
-    }
-}
-
-/// An audio token-counting specification name, such as `"gemini-audio-32tps"`.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct AudioSpecId<'a>(pub(crate) &'a str);
-
-impl<'a> AudioSpecId<'a> {
-    /// Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.
-    pub const fn new(name: &'a str) -> Option<Self> {
-        if is_safe_stem(name) {
-            Some(Self(name))
-        } else {
-            None
-        }
-    }
-
-    /// The audio spec name.
-    pub const fn as_str(self) -> &'a str {
-        self.0
-    }
-}
-
-impl fmt::Display for AudioSpecId<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0)
-    }
-}
-
-/// A video token-counting specification name, such as `"gemini-video-2"`.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct VideoSpecId<'a>(pub(crate) &'a str);
-
-impl<'a> VideoSpecId<'a> {
-    /// Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.
-    pub const fn new(name: &'a str) -> Option<Self> {
-        if is_safe_stem(name) {
-            Some(Self(name))
-        } else {
-            None
-        }
-    }
-
-    /// The video spec name.
-    pub const fn as_str(self) -> &'a str {
-        self.0
-    }
-}
-
-impl fmt::Display for VideoSpecId<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0)
-    }
-}
+borrowed_id!(
+    /// A video token-counting specification name, such as `"gemini-video-2"`.
+    VideoSpecId,
+    is_safe_stem,
+    "Accepts a name of lowercase letters, digits, `_`, `-` and `.`, other than `.` and `..`.",
+    "The video spec name."
+);
 
 /// Input modality supported by a model.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -275,6 +196,9 @@ mod tests {
     ) {
         assert!(TokenizerId::new(invalid).is_none());
         assert!(EstimatorId::new(invalid).is_none());
+        assert!(ImageSpecId::new(invalid).is_none());
+        assert!(AudioSpecId::new(invalid).is_none());
+        assert!(VideoSpecId::new(invalid).is_none());
     }
 
     #[rstest]

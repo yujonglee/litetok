@@ -3,19 +3,16 @@
 use super::*;
 use crate::{
     AudioCatalog, BuiltInEncoding, CountApi, ImageCatalog, LabelSource, ModelCatalog,
-    ModelResolver, Scope, Source,
+    ModelResolver, ResolvedText, Scope, Source,
 };
 
 impl From<CountApi> for Provider {
     fn from(api: CountApi) -> Self {
         Self {
-            provider: match api.provider {
-                crate::CountProvider::Anthropic => CountProvider::Anthropic,
-                crate::CountProvider::OpenAi => CountProvider::OpenAi,
-            },
-            single_message_overhead: api
-                .single_message_overhead
-                .map(|value| value.try_into().unwrap()),
+            provider: api.provider,
+            single_message_overhead: api.single_message_overhead.map(|value| {
+                u16::try_from(value).expect("catalog validated the provider overhead")
+            }),
         }
     }
 }
@@ -61,16 +58,17 @@ impl Fit {
     }
 }
 
-fn exact(entry: &crate::CatalogEntry, sources: &[LabelSource], allows_exact: bool) -> Exact {
+fn exact(resolved: &ResolvedText<'_>) -> Exact {
+    let entry = resolved.tokenizer;
     if !entry.complete {
         return Exact::Unsupported;
     }
-    if allows_exact && BuiltInEncoding::from_name(entry.id().as_str()).is_some() {
+    if resolved.allows_exact() && BuiltInEncoding::from_name(entry.id().as_str()).is_some() {
         return Exact::BuiltIn {
             encoding: entry.id().to_string(),
         };
     }
-    let source = sources.first().or_else(|| {
+    let source = resolved.sources.first().or_else(|| {
         entry
             .label_source
             .as_ref()
@@ -125,37 +123,23 @@ impl Snapshot {
             })
             .collect();
         let mut models = Vec::new();
-        for (id, _) in catalog.models() {
-            let resolved = catalog.resolve_text(ModelId::new(id).unwrap()).unwrap();
+        let mut add_rule = |id: &str, prefix, resolved: ResolvedText<'_>| {
             models.push(TextRule {
                 id: id.into(),
-                prefix: false,
+                prefix,
                 reason: resolved.reason,
                 tokenizer: resolved.tokenizer.id().to_string(),
-                exact: exact(
-                    resolved.tokenizer,
-                    resolved.sources,
-                    resolved.allows_exact(),
-                ),
+                exact: exact(&resolved),
                 framing: resolved.framing.map(TargetFrame),
                 provider: resolved.api.map(Provider::from),
             });
+        };
+        for (id, _) in catalog.models() {
+            let resolved = catalog.resolve_text(ModelId::new(id).unwrap()).unwrap();
+            add_rule(id, false, resolved);
         }
-        for (prefix, id) in catalog.prefixes() {
-            let tokenizer = catalog.get(id.as_str()).unwrap();
-            models.push(TextRule {
-                id: prefix.into(),
-                prefix: true,
-                reason: catalog.prefix_reason(prefix),
-                tokenizer: id.to_string(),
-                exact: exact(
-                    tokenizer,
-                    catalog.prefix_sources(prefix),
-                    catalog.prefix_allows_exact(prefix),
-                ),
-                framing: None,
-                provider: None,
-            });
+        for (prefix, _) in catalog.prefixes() {
+            add_rule(prefix, true, catalog.resolve_prefix(prefix).unwrap());
         }
         let images = images
             .entries()

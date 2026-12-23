@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "catalog")]
 use crate::{
-    Audio, AudioSpecId, Error, Image, ImageSpecId, ModelId, ModelResolver, Result, Video,
-    VideoSpecId,
+    sources::read_toml, Audio, AudioSpecId, Error, Image, ImageSpecId, ModelId, ModelResolver,
+    Result, Video, VideoSpecId,
 };
 
 /// Deterministic analytical formula for image token counts.
@@ -287,20 +287,6 @@ struct MediaManifest<F> {
 }
 
 #[cfg(feature = "catalog")]
-impl<F: serde::de::DeserializeOwned> MediaManifest<F> {
-    fn read(path: &Path) -> Result<Self> {
-        let text = fs::read_to_string(path).map_err(|source| Error::Io {
-            path: path.to_owned(),
-            source,
-        })?;
-        toml::from_str(&text).map_err(|source| Error::Toml {
-            path: path.to_owned(),
-            source,
-        })
-    }
-}
-
-#[cfg(feature = "catalog")]
 fn insert_rules(
     path: &Path,
     rules: &mut BTreeMap<String, String>,
@@ -372,7 +358,7 @@ impl ImageCatalog {
             .ok_or_else(|| Error::InvalidId {
                 path: path.to_owned(),
             })?;
-        let manifest = MediaManifest::read(path)?;
+        let manifest = read_toml::<MediaManifest<_>>(path)?;
         insert_rules(
             path,
             &mut self.models,
@@ -483,7 +469,7 @@ impl AudioCatalog {
             .ok_or_else(|| Error::InvalidId {
                 path: path.to_owned(),
             })?;
-        let manifest = MediaManifest::read(path)?;
+        let manifest = read_toml::<MediaManifest<_>>(path)?;
         insert_rules(
             path,
             &mut self.models,
@@ -594,7 +580,7 @@ impl VideoCatalog {
             .ok_or_else(|| Error::InvalidId {
                 path: path.to_owned(),
             })?;
-        let manifest = MediaManifest::read(path)?;
+        let manifest = read_toml::<MediaManifest<_>>(path)?;
         insert_rules(
             path,
             &mut self.models,

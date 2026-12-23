@@ -343,7 +343,9 @@ fn generate(target: &Path, options: &Options) {
     // Strict lookups retain a disabled ID only when it blocks a runnable prefix.
     let covered = |name: &str| {
         catalog.prefixes().any(|(prefix, id)| {
-            prefix != name && name.starts_with(prefix) && runnable.contains(id.as_str())
+            prefix != name
+                && stopdividingbyfour_registry::prefix_matches(name, prefix)
+                && runnable.contains(id.as_str())
         })
     };
     // Best-effort estimation also needs to distinguish a missing estimator from
