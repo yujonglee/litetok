@@ -91,8 +91,9 @@ Long clips and subsecond timestamps can cost more. Auto routing, agentic samplin
 transcripts require information beyond the clip duration.
 [Google's video processing guide](https://ai.google.dev/gemini-api/docs/video-understanding)
 
-`VideoCounter::from_model` resolves supported IDs in the bundled SDK. The v1 downloadable
-registry has no video field. A custom `ModelSpec` can opt into a counter with `with_video`.
+`VideoCounter::from_model` resolves supported IDs in the bundled SDK. Video counting uses
+the SDK's bundled rules even with a fetched registry, because v1 has no video field.
+A custom `ModelSpec` can opt into a counter with `with_video`.
 Partial frames and fractional audio tokens round up independently.
 
 | Gemini | Default | Low | Medium | High | Soundtrack per second |
@@ -205,7 +206,8 @@ let estimator = builder.build()?;
 A successful fetch selects one complete v1 catalog. `estimator.count_estimate("gpt-4o", "Hello world")`
 uses that revision's tokenizer mapping and weights. `estimator.model(id)` returns an owned handle
 with the same framing, exact selection and media formulas, even after a later fetch.
-Models added with `model` take precedence. Only a missing ID falls back to the bundled catalog. `Registry::fetch` uses `ureq` and blocks for up to
+Models added with `model` take precedence. For capabilities covered by v1, only a missing ID
+falls back to the bundled catalog. `Registry::fetch` uses `ureq` and blocks for up to
 3 seconds. `Registry::request` chooses the base URL and HTTP client:
 
 ```rust
@@ -251,11 +253,13 @@ Today `cl100k_base` and `o200k_base` have one. Check once with `supports_exact()
 is `encode(text).len()` for each text, and special-token strings such as `<|endoftext|>` are encoded as plain
 text, the same rule the estimate uses.
 
-Use `TextTokenizer::all()` for raw-text models. For one nonempty Claude user message with default settings, the provider estimator includes message overhead:
+Use `TextTokenizer::all()` for raw-text models. For one nonempty Claude user message with default
+settings, use `request_model` to include the requested model's message overhead.
+`request_estimator` uses the training model's overhead, which can differ across Claude models.
 
 ```rust
-let model = stopdividingbyfour::request_estimator("claude-sonnet-5-5").unwrap();
-let input_tokens = model.estimate("Summarize this paragraph.").unwrap();
+let model = stopdividingbyfour::request_model("claude-opus-4-7").unwrap();
+let input_tokens = model.try_estimate_bytes(b"Summarize this paragraph.").unwrap();
 ```
 
 Building the Rust library requires Rust 1.89 or newer. On x86-64, `fearless_simd` selects 32-byte ASCII blocks when it detects its AVX2 or AVX-512 level and 16-byte blocks otherwise. AArch64 NEON uses 16 bytes. The scalar path handles mixed UTF-8 blocks and short inputs.
