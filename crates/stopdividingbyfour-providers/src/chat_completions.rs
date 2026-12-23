@@ -21,6 +21,12 @@ impl RequestBody for ChatCompletions {
     }
 
     fn into_request(self, frame: RequestFrame) -> Result<ProviderRequest> {
+        self.request(Some(frame))
+    }
+}
+
+impl ChatCompletions {
+    fn request(self, frame: Option<RequestFrame>) -> Result<ProviderRequest> {
         let Self(Object(body)) = self;
         let mut request = ProviderRequest::chat(body.model, frame);
         request.tools(body.tools, "tools")?;
@@ -136,8 +142,7 @@ impl TryFrom<ChatCompletions> for ProviderRequest {
     type Error = Error;
 
     fn try_from(body: ChatCompletions) -> Result<Self> {
-        let frame = RequestFrame::for_model(body.model());
-        body.into_request(frame)
+        body.request(None)
     }
 }
 

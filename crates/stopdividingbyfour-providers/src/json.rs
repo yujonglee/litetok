@@ -64,10 +64,11 @@ pub(crate) fn to_string(value: &Value) -> String {
 }
 
 /// Mistral templates render a single array of nested functions, with spaces
-/// after separators. Responses supplies the function fields at the top level.
-pub(crate) fn mistral_tools(mut tools: Vec<Value>) -> String {
+/// after separators. Responses supplies the function fields at the top level,
+/// and legacy Chat functions omit the type tag altogether.
+pub(crate) fn mistral_tools(mut tools: Vec<Value>, legacy: bool) -> String {
     for tool in &mut tools {
-        if tool["type"] != "function" {
+        if !legacy && tool["type"] != "function" {
             continue;
         }
         let function = tool.get("function").unwrap_or(tool);
