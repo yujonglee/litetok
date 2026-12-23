@@ -1,9 +1,12 @@
 import { languages } from '@stopdividingbyfour/doc-typescript/schema';
 import { languageNames } from './api/reference.ts';
 
-/** The pages of the docs section. The navigation, the link check and the route tests all use this list. */
-export const docsPages = [
+export const guidePages = [
   { label: 'Getting started', href: '/docs/' },
   { label: 'Model registry', href: '/docs/registry/' },
-  ...languages.map((language) => ({ label: languageNames[language], href: `/docs/${language}/` })),
 ];
+
+export const sdkPages = languages.map((language) => ({ label: languageNames[language], href: `/docs/${language}/` }));
+
+/** Local pages checked by the link checker and route tests. */
+export const docsPages = [...guidePages, ...sdkPages];
