@@ -14,6 +14,7 @@ const nav = [{
     { label: 'Counting turns', href: '#turns' },
     { label: 'Adding tools', href: '#tools' },
     { label: 'Checking an estimate', href: '#checks' },
+    { label: 'Proposed request profiles', href: '#profiles' },
   ],
 }];
 ---
@@ -98,5 +99,25 @@ const nav = [{
     single-user training example. A multi-turn estimate can match the provider with
     <code>calibrated</code> set to <code>false</code>. To reproduce a local count,
     keep the SDK version and <a href="/docs/registry#pin">pin the registry snapshot</a>.
+  </p>
+
+  <h2 id="profiles">Proposed request profiles</h2>
+  <p>
+    The <a href="/docs/registry#proposal">proposed registry schema</a> gives each request
+    shape a named set of costs. For the <a href="#turns">three turns above</a>, the SDK
+    would look up <code>gpt-6.3-astra</code>, follow <code>requests.responses</code> to
+    <code>oai-compact</code> and apply three fields from that profile.
+  </p>
+  <ul class="mt-3 list-disc space-y-3 pl-5">
+    <li><code>first_user</code> adds 6 tokens once.</li>
+    <li><code>next_turn</code> adds 4 tokens for each of the two later messages.</li>
+    <li><code>assistant_extra</code> adds 2 tokens for the one assistant message.</li>
+  </ul>
+  <p class="mt-3">
+    That gives <code>6 + 2 × 4 + 2 = 16</code> tokens of overhead and 31 tokens with the text.
+    To compare the first user message with a raw text count, the SDK would subtract the same
+    <code>first_user</code> value from the provider’s 11-token total, leaving 5 text tokens.
+    Sharing this value prevents the local estimate and the provider comparison from using
+    different costs for the same message.
   </p>
 </Docs>

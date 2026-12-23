@@ -17,9 +17,19 @@ const nav = [{
     { label: 'Configure downloads', href: '#downloads' },
     { label: 'Model lookup and versions', href: '#versions' },
     { label: 'Snapshot schema', href: '#schema' },
+    { label: 'Proposed schema changes', href: '#proposal' },
   ],
 }];
 const snapshot = 'https://registry.stopdividingbyfour.com/v1/latest.json';
+const proposal = `https://github.com/${__NOTEBOOK_PROJECT__.repository}/blob/main/apps/registry/SCHEMA.md`;
+const proposedModel = `{
+  "id": "gpt-6.3-astra",
+  "tokenizer": "o200k_base",
+  "reason": "matching_raw_counts",
+  "exact": "unsupported",
+  "requests": { "chat": "oai-compact", "responses": "oai-compact" },
+  "count_api": { "provider": "openai", "probe": "measured" }
+}`;
 const example = `{
   "schema_major": 1,
   "version": 13,
@@ -190,4 +200,44 @@ const example = `{
     The excerpt omits the fit and media arrays. Use the <a href={snapshot}>complete snapshot</a>
     for loading. The SDK rejects the entire file if a reference is missing or a rule is unsupported.
   </p>
+
+  <h2 id="proposal">Proposed schema changes</h2>
+  <p>
+    The <a href={proposal}>registry proposal</a> keeps the same <code>/v1/latest.json</code>
+    URL and <code>schema_major</code> of 1. It introduces two rules,
+    <code>provider-events-v3</code> and <code>media-v3</code>. Both require a future SDK.
+    Use the <a href="#schema">revision 13 format</a> with the current SDK.
+  </p>
+  <figure class="my-4 overflow-hidden rounded-lg border border-border bg-background">
+    <figcaption class="border-b border-border px-4 py-2 text-sm font-medium">
+      Proposed model record for GPT-6.3 Astra
+    </figcaption>
+    <pre class="overflow-x-auto px-4 py-3 text-sm"><code>{proposedModel}</code></pre>
+  </figure>
+  <p>
+    Follow <code>requests.responses</code> to the entry in <code>profiles</code> with
+    <code>id</code> equal to <code>oai-compact</code>. Its <code>params.first_user</code>
+    adds six tokens for the first user message. Chat points to the same profile. If only
+    Chat changes, the registry can point <code>requests.chat</code> to a different profile.
+    See <a href="/docs/framing#profiles">how the profile counts three turns</a>.
+  </p>
+  <ul class="mt-3 list-disc space-y-3 pl-5">
+    <li>
+      <strong>Hosted counts.</strong> <code>count_api</code> identifies the provider and the
+      evidence for its single-message overhead. Here <code>measured</code> means we verified
+      the six-token cost through OpenAI Responses. A <code>borrowed</code> value comes from
+      another model. With <code>none</code>, only the full request count is available.
+    </li>
+    <li>
+      <strong>Training data.</strong> <code>fit_sha256</code> covers the weights and the
+      training record, including the original message costs. The SDK can detect a change to
+      the overhead it subtracts at inference time even when all 23 weights stay the same.
+    </li>
+    <li>
+      <strong>Media lookup.</strong> A separate <code>video</code> collection lets the SDK
+      find a video rule even when a model has no text, image or audio entry.
+      A <code>masks</code> entry can exclude one model from an audio prefix while preserving
+      its image and video rules.
+    </li>
+  </ul>
 </Docs>
