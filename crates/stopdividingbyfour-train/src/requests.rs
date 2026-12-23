@@ -78,7 +78,7 @@ fn score(spec: &SingleUserEstimator<'_>, rows: &[(&Row, usize)]) -> Metrics {
     )
 }
 
-fn estimator(entry: &Entry, weights: [f32; FEATURE_COUNT]) -> SingleUserEstimator<'_> {
+fn estimator(entry: &Entry, weights: LinearV1Weights) -> SingleUserEstimator<'_> {
     SingleUserEstimator {
         id: entry
             .request_model()
@@ -86,7 +86,7 @@ fn estimator(entry: &Entry, weights: [f32; FEATURE_COUNT]) -> SingleUserEstimato
         family: entry.family,
         source_sha256: entry.source.sha256(),
         trained: entry.trained_frame().unwrap(),
-        weights: LinearV1Weights::new(weights).expect("finite coefficients"),
+        weights,
     }
 }
 
@@ -97,7 +97,10 @@ pub fn evaluate(
     corpus: &Corpus,
     weights: [f32; FEATURE_COUNT],
 ) -> Result<Metrics> {
-    let spec = estimator(entry, weights);
+    let spec = estimator(
+        entry,
+        LinearV1Weights::new(weights).expect("finite coefficients"),
+    );
     Ok(score(&spec, &label(entry, pin, corpus)?["test"]))
 }
 
@@ -112,8 +115,9 @@ pub fn train<'a>(entry: &'a Entry, pin: &str, corpus: &'a Corpus) -> Result<Targ
         }
     }
     let ys = Array1::from_iter(train.iter().map(|(_, n)| *n as f64));
+    // The request sample is balanced across domains, so each row has equal importance.
     let coeffs = fit::fit(&xs, &ys);
-    let spec = estimator(entry, std::array::from_fn(|i| coeffs[i] as f32));
+    let spec = estimator(entry, fit::linear_weights(&coeffs));
     let evaluate = |split: &str| score(&spec, &splits[split]);
     let test = evaluate("test");
     let passed = passes_mape_gate(test.mape());

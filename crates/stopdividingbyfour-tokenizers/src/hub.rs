@@ -30,6 +30,7 @@ fn request(url: &str, token: Option<&str>) -> Result<RequestBuilder<WithoutBody>
                 .authority()
                 .is_some_and(|a| a.as_str() == "huggingface.co")
     });
+    let request = request.header("User-Agent", "stopdividingbyfour");
     let Some(token) = token.map(str::trim).filter(|t| hub && !t.is_empty()) else {
         return Ok(request);
     };
@@ -39,15 +40,23 @@ fn request(url: &str, token: Option<&str>) -> Result<RequestBuilder<WithoutBody>
     Ok(request.header("Authorization", header))
 }
 
-fn download(url: &str, limit: u64) -> Result<Vec<u8>, Error> {
+fn discovery_timeout(request: RequestBuilder<WithoutBody>) -> RequestBuilder<WithoutBody> {
+    request
+        .config()
+        .timeout_global(Some(Duration::from_secs(30)))
+        .build()
+}
+
+pub(crate) fn download(
+    url: &str,
+    limit: u64,
+    timeouts: fn(RequestBuilder<WithoutBody>) -> RequestBuilder<WithoutBody>,
+) -> Result<Vec<u8>, Error> {
     let failure = |source| Error::Fetch {
         url: url.into(),
         source,
     };
-    get(url)?
-        .config()
-        .timeout_global(Some(Duration::from_secs(30)))
-        .build()
+    timeouts(get(url)?)
         .call()
         .map_err(failure)?
         .body_mut()
@@ -85,11 +94,13 @@ impl Checkpoint {
         let metadata: Value = serde_json::from_slice(&download(
             &format!("https://huggingface.co/api/models/{repo}"),
             METADATA_LIMIT,
+            discovery_timeout,
         )?)?;
         let revision = public_revision(&metadata)?;
         let bytes = download(
             &format!("https://huggingface.co/{repo}/resolve/{revision}/tokenizer.json"),
             TOKENIZER_LIMIT,
+            discovery_timeout,
         )?;
         let base = &metadata["cardData"]["base_model"];
         let bases = base
@@ -164,7 +175,7 @@ fn parse_config(response: Result<Vec<u8>, Error>) -> Result<Config, Error> {
 
 fn fetch_config(repo: &str, revision: &str) -> Result<Config, Error> {
     let url = format!("https://huggingface.co/{repo}/resolve/{revision}/config.json");
-    parse_config(download(&url, METADATA_LIMIT))
+    parse_config(download(&url, METADATA_LIMIT, discovery_timeout))
 }
 
 /// Retain the verified revision and probe results while config is unavailable.
@@ -247,7 +258,6 @@ impl HuggingFace<'_> {
                 file: "tokenizer.json".into(),
                 sha256: hash,
             }],
-            framing: None,
             api: None,
             loaded: None,
             file_bytes: bytes.len() as u32,
@@ -288,6 +298,10 @@ mod tests {
             "https://huggingface.co/org/model/resolve/main/tokenizer.json",
         ] {
             let req = request(url, Some(" example ")).unwrap();
+            assert_eq!(
+                req.headers_ref().unwrap()["user-agent"],
+                "stopdividingbyfour"
+            );
             let auth = &req.headers_ref().unwrap()["authorization"];
             assert_eq!(auth, "Bearer example");
             assert!(auth.is_sensitive());

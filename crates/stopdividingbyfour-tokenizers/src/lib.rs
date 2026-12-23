@@ -10,9 +10,12 @@ pub mod tiktoken;
 use std::{fs, io::Write, path::Path, time::Duration};
 
 use sha2::{Digest, Sha256};
+use ureq::{typestate::WithoutBody, RequestBuilder};
 
 pub use hf::{count_raw, raw_options};
 pub use tiktoken::{encoding as tiktoken, CoreBPE, Encoding};
+
+const PINNED_LIMIT: u64 = 1 << 30;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -40,50 +43,62 @@ pub enum Error {
     },
 }
 
-/// Try another pin for the same file when a repository is private or unavailable.
+/// Try another mirror when a repository is unavailable or serves the wrong file.
 pub fn fetch_from_mirrors(cache: &Path, urls: &[String], sha256: &str) -> Result<Vec<u8>, Error> {
+    try_mirrors(urls, |url| fetch(cache, url, sha256))
+}
+
+fn try_mirrors(
+    urls: &[String],
+    mut fetch: impl FnMut(&str) -> Result<Vec<u8>, Error>,
+) -> Result<Vec<u8>, Error> {
     let Some((last, others)) = urls.split_last() else {
         return Err(std::io::Error::from(std::io::ErrorKind::InvalidInput).into());
     };
     for url in others {
-        match fetch(cache, url, sha256) {
-            Err(Error::Fetch {
-                source: ureq::Error::StatusCode(401 | 403 | 404),
-                ..
-            }) => continue,
+        // Stop on timeouts so one load permit cannot be tied up for 120 s per mirror.
+        match fetch(url) {
+            Err(
+                Error::DigestMismatch { .. }
+                | Error::Fetch {
+                    source: ureq::Error::StatusCode(401 | 403 | 404 | 500..=599),
+                    ..
+                },
+            ) => continue,
             result => return result,
         }
     }
-    fetch(cache, last, sha256)
+    fetch(last)
 }
 
 /// Read a registry-pinned file, atomically replacing missing or corrupt cache entries.
 pub fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>, Error> {
     let path = cache.join(sha256);
     if let Ok(data) = fs::read(&path) {
-        if format!("{:x}", Sha256::digest(&data)) == sha256 {
+        if verify(&data, url, sha256).is_ok() {
             return Ok(data);
         }
     }
-    let fetch_error = |source| Error::Fetch {
-        url: url.to_owned(),
-        source,
-    };
-    let data = hub::get(url)?
-        .header("User-Agent", "stopdividingbyfour")
+    let data = hub::download(url, PINNED_LIMIT, pinned_timeouts)?;
+    verify(&data, url, sha256)?;
+    fs::create_dir_all(cache)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(cache)?;
+    tmp.write_all(&data)?;
+    tmp.persist(path).map_err(|e| e.error)?;
+    Ok(data)
+}
+
+fn pinned_timeouts(request: RequestBuilder<WithoutBody>) -> RequestBuilder<WithoutBody> {
+    request
         .config()
         .timeout_global(Some(Duration::from_secs(120)))
         .timeout_connect(Some(Duration::from_secs(10)))
         .timeout_per_read(Some(Duration::from_secs(15)))
         .build()
-        .call()
-        .map_err(fetch_error)?
-        .body_mut()
-        .with_config()
-        .limit(1 << 30)
-        .read_to_vec()
-        .map_err(fetch_error)?;
-    let actual = format!("{:x}", Sha256::digest(&data));
+}
+
+fn verify(data: &[u8], url: &str, sha256: &str) -> Result<(), Error> {
+    let actual = format!("{:x}", Sha256::digest(data));
     if actual != sha256 {
         return Err(Error::DigestMismatch {
             url: url.to_owned(),
@@ -91,9 +106,61 @@ pub fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>, Error> {
             expected: sha256.to_owned(),
         });
     }
-    fs::create_dir_all(cache)?;
-    let mut tmp = tempfile::NamedTempFile::new_in(cache)?;
-    tmp.write_all(&data)?;
-    tmp.persist(path).map_err(|e| e.error)?;
-    Ok(data)
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fetch_error(source: ureq::Error) -> Error {
+        Error::Fetch {
+            url: "first".into(),
+            source,
+        }
+    }
+
+    #[test]
+    fn unavailable_or_incorrect_mirrors_fall_back_in_order() {
+        let urls = ["missing", "unavailable", "corrupt", "valid", "unused"].map(String::from);
+        let mut attempts = Vec::new();
+        let data = try_mirrors(&urls, |url| {
+            attempts.push(url.to_owned());
+            match url {
+                "missing" => Err(fetch_error(ureq::Error::StatusCode(404))),
+                "unavailable" => Err(fetch_error(ureq::Error::StatusCode(503))),
+                "corrupt" => Err(Error::DigestMismatch {
+                    url: url.into(),
+                    actual: "wrong".into(),
+                    expected: "pinned".into(),
+                }),
+                "valid" => Ok(b"verified".to_vec()),
+                _ => panic!("unexpected mirror {url}"),
+            }
+        })
+        .unwrap();
+        assert_eq!(attempts, urls[..4]);
+        assert_eq!(data, b"verified");
+    }
+
+    #[test]
+    fn timeout_rate_limit_and_local_failures_stop_immediately() {
+        let urls = ["first", "second"].map(String::from);
+        for error in [
+            fetch_error(ureq::Error::Timeout(ureq::Timeout::Global)),
+            fetch_error(ureq::Error::Timeout(ureq::Timeout::Connect)),
+            fetch_error(ureq::Error::Timeout(ureq::Timeout::PerRead)),
+            fetch_error(ureq::Error::StatusCode(429)),
+            Error::Io(std::io::ErrorKind::PermissionDenied.into()),
+            Error::InvalidHubToken,
+        ] {
+            let expected = error.to_string();
+            let mut first = Some(error);
+            let result = try_mirrors(&urls, |url| {
+                assert_eq!(url, "first");
+                Err(first.take().unwrap())
+            });
+            assert_eq!(result.unwrap_err().to_string(), expected);
+        }
+    }
 }

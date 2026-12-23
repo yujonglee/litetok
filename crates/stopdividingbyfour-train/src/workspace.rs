@@ -1,6 +1,5 @@
 //! Resolve repository inputs and install verified models into the registry.
 
-use fs2::FileExt;
 use serde::Deserialize;
 use std::{
     collections::BTreeSet,
@@ -180,15 +179,7 @@ struct Stage<'a> {
 impl<'a> Stage<'a> {
     fn open(workspace: &'a Workspace) -> Result<Self> {
         // Keep the staged snapshot current until installation, even with two trainers running.
-        let cache = workspace.training.join("cache");
-        fs::create_dir_all(&cache)?;
-        let lock = fs::File::options()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .open(cache.join("training.lock"))?;
-        lock.lock_exclusive()?;
+        let lock = files::lock(&workspace.training.join("cache"), "training.lock")?;
         // A staged registry on the same filesystem, holding every trained tokenizer.
         let scratch = tempfile::tempdir_in(
             workspace

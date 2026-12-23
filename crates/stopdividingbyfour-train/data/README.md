@@ -28,7 +28,7 @@ A group is one file in `corpus/` with one `domain`, such as a language or a kind
    mise exec -- pnpm nx run stopdividingbyfour-train:evaluate --all
    mise exec -- pnpm nx run stopdividingbyfour-train:train --all
    ```
-   English, code and prompts count more than other groups in the fit. To weigh a group differently, edit `importance` in [`training.rs`](../src/training.rs).
+   The `importance` function in [`training.rs`](../src/training.rs) gives English, code and prompts more weight in raw-text fits only. Single-user request fits give each labeled training row equal weight because the sample is balanced across domains.
 4. Rebuild the raw-text labels as described below.
 
 Models fitted from provider request counts only use samples listed in their `counts.json`, so a new group has no effect on them until its samples are counted.
