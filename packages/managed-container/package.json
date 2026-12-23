@@ -9,7 +9,7 @@
     "test": "node --test 'src/**/*.test.ts'"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261216.1",
+    "@cloudflare/workers-types": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }

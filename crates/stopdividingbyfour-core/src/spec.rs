@@ -124,7 +124,7 @@ impl<'a> Spec<'a> {
 
 impl PartialEq for Spec<'_> {
     fn eq(&self, other: &Self) -> bool {
-        core::ptr::eq(self, other)
+        self.id == other.id && self.weights.bits() == other.weights.bits()
     }
 }
 

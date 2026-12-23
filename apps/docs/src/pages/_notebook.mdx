@@ -19,10 +19,13 @@ import { TrainingDiagram } from '../components/notebook/TrainingDiagram';
 import { TryEstimator } from '../components/notebook/TryEstimator';
 import { bench, cheapestExactPassage, firstPassAtCacheSize, passages, peakLoad } from '../data/bench';
 import { microbench, shapes16k } from '../data/microbench';
+import { snapshotStatus } from '../data/provenance';
 import { modelSizes, totalModelBytes } from '../data/models';
 import { requestReports, tokenizerReports } from '../data/reports';
 import { packageSize } from '../data/size';
 
+export const benchStatus = snapshotStatus(bench, __BENCHMARK_INPUTS__.bench);
+export const microbenchStatus = snapshotStatus(microbench, __BENCHMARK_INPUTS__.microbench);
 export const stopdividingbyfourPassage = passages.find(row => row.engine === 'stopdividingbyfour');
 export const selectedReport = tokenizerReports.find(report => report.tokenizer === bench.tokenizer);
 export const accuracyDomains = [
@@ -65,6 +68,8 @@ Most servers only need a token budget—for routing, rate limiting, prompt trimm
 <ProseCell id="load">
 
 ### What counting adds to request latency
+
+{benchStatus.stale && <p>{benchStatus.note}</p>}
 
 - **Setup**: 1 simulated worker, {byteLimit(bench.protocol.loadBytes)} varied prompts, {bench.protocol.workUs} µs of other CPU work per request (network and inference excluded).
 - **At {number(peakLoad.rps)} req/s**: p99 is **{number(peakLoad.control.p99Ms, 2)} ms** with counting off vs **{number(peakLoad.stopdividingbyfour.p99Ms, 2)} ms** with stopdividingbyfour.
@@ -253,6 +258,8 @@ Media has no text to scan, so the 23 features and `len / 4` do not apply. Provid
 - **Images**: pixels and detail level set the cost, not file size. [OpenAI](https://developers.openai.com/api/docs/guides/images-vision#calculating-costs) and [Claude](https://platform.claude.com/docs/en/build-with-claude/vision#evaluate-image-size) count tiles or patches. [Gemini 3](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts) charges about the same for any size.
 - **Limits**: these counts follow the published rules and are not checked against billed usage. OpenAI says rounding can move a bill by one token.
 
+The SDK reads image dimensions as stored in the file, without applying EXIF orientation. The preview below uses the dimensions your browser displays.
+
 </ProseCell>
 
 <ContentCell id="image-tokens" body={{ variant: 'editable' }}>
@@ -286,6 +293,8 @@ table({
 <ProseCell id="performance" data-nav>
 
 ## Performance
+
+<p>{benchStatus.note}</p>
 
 ### Cold-text CPU cost
 
@@ -366,8 +375,10 @@ table({
 
 ### Throughput by UTF-8 shape
 
+<p>{microbenchStatus.note}</p>
+
 - **16 KiB `o200k_base`**: **{number(shapes16k.ascii.mbPerSecond, 0)} MB/s** ASCII (SIMD fast path), **{number(shapes16k.latin1.mbPerSecond, 0)} MB/s** Latin-1, **{number(shapes16k.cjk.mbPerSecond, 0)} MB/s** CJK and emoji.
-- **Method**: Criterion wall-time medians on {microbench.host.cpu} ({microbench.rustc}, {microbench.measuredAt.slice(0, 10)} UTC), setup and warm-up excluded.
+- **Method**: Criterion wall-time medians on {microbench.host.cpu} ({microbench.rustc}), setup and warm-up excluded.
 - **PR tracking**: [CodSpeed](https://app.codspeed.io/yujonglee/stopdividingbyfour) runs the same suite with CPU simulation and memory instrumentation.
 
 </ProseCell>

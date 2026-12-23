@@ -6,6 +6,11 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+/* Before including this header, define STOPDIVIDINGBYFOUR_ESTIMATE,
+ * STOPDIVIDINGBYFOUR_EXACT and STOPDIVIDINGBYFOUR_SNIFF for the corresponding
+ * Cargo features enabled in the linked library (estimate, exact and sniff).
+ * Default builds enable estimate and sniff. */
+
 
 /**
  * Status code returned by fallible `stopdividingbyfour_*` C ABI functions.
@@ -36,7 +41,7 @@ enum StopDividingByFourStatus
    */
   STOP_DIVIDING_BY_FOUR_STATUS_TEXT_TOO_LONG = -4,
   /**
-   * Single-user-message estimate was called with empty text.
+   * Reserved for empty single-user messages. Currently unused by the C ABI.
    */
   STOP_DIVIDING_BY_FOUR_STATUS_EMPTY_MESSAGE = -5,
   /**
@@ -88,7 +93,7 @@ enum StopDividingByFourStatus
    */
   STOP_DIVIDING_BY_FOUR_STATUS_UNKNOWN_VIDEO_SPEC = -17,
   /**
-   * Unsupported video resolution or frame rate.
+   * Video metadata is missing or invalid, or the options are unsupported by this model.
    */
   STOP_DIVIDING_BY_FOUR_STATUS_INVALID_VIDEO = -18,
 };
@@ -128,6 +133,47 @@ typedef int32_t StopDividingByFourTextFallback;
 #endif // __cplusplus
 #endif
 
+/**
+ * Image detail mode for C ABI image token counting.
+ */
+enum StopDividingByFourImageDetail
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint8_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+  STOP_DIVIDING_BY_FOUR_IMAGE_DETAIL_AUTO = 0,
+  STOP_DIVIDING_BY_FOUR_IMAGE_DETAIL_LOW = 1,
+  STOP_DIVIDING_BY_FOUR_IMAGE_DETAIL_HIGH = 2,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum StopDividingByFourImageDetail StopDividingByFourImageDetail;
+#else
+typedef uint8_t StopDividingByFourImageDetail;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+/**
+ * Per-frame resolution for C ABI video token counting.
+ */
+enum StopDividingByFourVideoResolution
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint8_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+  STOP_DIVIDING_BY_FOUR_VIDEO_RESOLUTION_DEFAULT = 0,
+  STOP_DIVIDING_BY_FOUR_VIDEO_RESOLUTION_LOW = 1,
+  STOP_DIVIDING_BY_FOUR_VIDEO_RESOLUTION_MEDIUM = 2,
+  STOP_DIVIDING_BY_FOUR_VIDEO_RESOLUTION_HIGH = 3,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum StopDividingByFourVideoResolution StopDividingByFourVideoResolution;
+#else
+typedef uint8_t StopDividingByFourVideoResolution;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
 #if defined(STOPDIVIDINGBYFOUR_ESTIMATE)
 /**
  * Raw text without message overhead. The estimator ID is a static UTF-8 slice.
@@ -162,9 +208,10 @@ extern "C" {
 #endif // __cplusplus
 
 /**
- * Returns a static, NUL-terminated English description for `status`.
+ * Returns a static, NUL-terminated English description for `status`,
+ * or "unknown status" for an unrecognized integer.
  */
-const char *stopdividingbyfour_status_message(StopDividingByFourStatus status);
+const char *stopdividingbyfour_status_message(int32_t status);
 
 /**
  * Number of compiled-in text tokenizers. Valid tokenizer indices are
@@ -366,10 +413,11 @@ StopDividingByFourStatus stopdividingbyfour_video_spec_name(size_t index,
                                                             size_t *out_len);
 
 /**
- * Estimates static video tokens for the clipped duration in milliseconds.
- * Resolution codes are 0 default, 1 low, 2 medium, 3 high. Pass 1.0 FPS and
- * include_audio=true for standard sampling. Supported FPS is 0.001 to 24
- * in steps of 0.001.
+ * Estimates video tokens for the clipped duration in milliseconds.
+ * Use a `StopDividingByFourVideoResolution` code for `resolution`. Pass 0 for
+ * `fps` to use the model default. Models that support a fixed rate accept
+ * a subset of 0.001 to 24 FPS in steps of 0.001. For models that require
+ * dimensions or frame counts, use `stopdividingbyfour_video_count_with_metadata`.
  *
  * # Safety
  *
@@ -383,8 +431,9 @@ StopDividingByFourStatus stopdividingbyfour_video_count(size_t spec_index,
                                                         size_t *out_tokens);
 
 /**
- * Estimates a clip with optional frame metadata. Zero means absent for FPS,
- * dimensions and frame counts. Supply both dimensions together.
+ * Estimates a clip with optional frame metadata. Use a `StopDividingByFourVideoResolution`
+ * code for `resolution` and pass 0 for `fps` to use the model default.
+ * Zero omits a dimension or frame count. Supply both dimensions together.
  *
  * # Safety
  *
