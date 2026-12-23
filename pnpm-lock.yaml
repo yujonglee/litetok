@@ -442,6 +442,9 @@ importers:
       cf:
         specifier: ^1.2.0
         version: 1.2.0(@types/node@24.19.5)
+      smol-toml:
+        specifier: 'catalog:'
+        version: 1.9.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
