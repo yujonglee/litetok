@@ -171,7 +171,7 @@ impl Snapshot {
         let snapshot = Self {
             schema_major: SCHEMA_MAJOR,
             version: 1,
-            request_rule: "provider-events-v1".into(),
+            request_rule: REQUEST_RULE.into(),
             media_rule: MEDIA_RULE.into(),
             fits,
             tokenizers,

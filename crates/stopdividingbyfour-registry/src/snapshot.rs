@@ -15,6 +15,8 @@ use std::{
 mod publish;
 
 pub const SCHEMA_MAJOR: u32 = 1;
+const REQUEST_RULE: &str = "provider-events-v1";
+// Bump MEDIA_RULE when formula results change or a new media variant goes on the wire.
 const MEDIA_RULE: &str = "media-v2";
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_RECORDS: usize = 16_384;
@@ -284,7 +286,7 @@ impl Snapshot {
     pub fn validate(self) -> Result<Catalog, String> {
         if self.schema_major != SCHEMA_MAJOR
             || self.version == 0
-            || self.request_rule != "provider-events-v1"
+            || self.request_rule != REQUEST_RULE
             || self.media_rule != MEDIA_RULE
         {
             return Err("unsupported schema, version or counting rules".into());

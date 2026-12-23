@@ -27,6 +27,10 @@
         "^production",
         "rust",
         "jsRuntime",
+        "{workspaceRoot}/bindings/node/registry.js",
+        "{workspaceRoot}/bindings/node/build-types.js",
+        "{workspaceRoot}/crates/stopdividingbyfour-providers/src/registry.rs",
+        "{workspaceRoot}/crates/stopdividingbyfour-registry/src/snapshot.rs",
         "{workspaceRoot}/crates/stopdividingbyfour-runtime/examples/snapshot.rs"
       ]
     },
