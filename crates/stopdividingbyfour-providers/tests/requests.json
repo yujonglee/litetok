@@ -28,7 +28,7 @@
         {"type": "function", "function": {"name": "city_0", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}}
       ]
     },
-    "estimate": {"text": 55, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
+    "estimate": {"text": 54, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
   },
   {
     "api": "chat_completions",
@@ -45,7 +45,7 @@
         {"type": "function", "function": {"name": "city_1", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}}
       ]
     },
-    "estimate": {"text": 100, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
+    "estimate": {"text": 99, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
   },
   {
     "api": "responses",
@@ -62,7 +62,7 @@
         {"type": "function", "name": "city_1", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}
       ]
     },
-    "estimate": {"text": 100, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
+    "estimate": {"text": 99, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
   },
   {
     "api": "chat_completions",
@@ -86,7 +86,7 @@
         {"type": "function", "function": {"name": "city_7", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}}
       ]
     },
-    "estimate": {"text": 372, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
+    "estimate": {"text": 369, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
   },
   {
     "api": "messages",
