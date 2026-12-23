@@ -15,6 +15,16 @@ pub struct ChatMessage {
     pub name: Option<String>,
 }
 
+impl ChatMessage {
+    fn as_message(&self) -> Message<'_> {
+        Message {
+            role: &self.role,
+            name: self.name.as_deref(),
+            content: &self.content,
+        }
+    }
+}
+
 /// Independent raw texts or one conversation in the generic chat format.
 pub enum CountInput {
     Texts(Vec<String>),
@@ -22,6 +32,13 @@ pub enum CountInput {
 }
 
 impl Request for CountInput {
+    fn raw_texts(&self) -> Option<&[String]> {
+        match self {
+            Self::Texts(texts) => Some(texts),
+            Self::Messages(_) => None,
+        }
+    }
+
     fn framing(&self) -> Framing {
         match self {
             Self::Texts(_) => Framing::NONE,
@@ -37,13 +54,16 @@ impl Request for CountInput {
                 }
             }
             Self::Messages(messages) => {
-                for message in messages {
-                    each(Item::Message {
-                        role: &message.role,
-                        name: message.name.as_deref(),
-                    });
-                    each(Item::Part(ContentPart::Text(&message.content)));
-                }
+                Message::visit_all(messages.iter().map(ChatMessage::as_message), false, each);
+            }
+        }
+    }
+
+    fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
+        match self {
+            Self::Texts(_) => self.visit(each),
+            Self::Messages(messages) => {
+                Message::visit_all(messages.iter().map(ChatMessage::as_message), true, each);
             }
         }
     }
@@ -87,10 +107,7 @@ pub fn count_messages_body(
         }
         CountProvider::Gemini => return None,
         CountProvider::Anthropic => {
-            let system_count = messages
-                .iter()
-                .take_while(|message| message.role == "system")
-                .count();
+            let system_count = Message::leading_system_count(messages.iter().copied());
             let (system, turns) = messages.split_at(system_count);
             let mut body = json!({"model": model, "messages": list(turns)});
             if !system.is_empty() {

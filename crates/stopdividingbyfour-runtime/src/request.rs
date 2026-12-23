@@ -119,7 +119,10 @@ impl Model {
 
     /// Estimates the input tokens of a whole request.
     ///
-    /// A model with a [`single_user`](Self::single_user) estimator scores all the texts together,
+    /// [`Request::raw_texts`] are counted independently with no framing. Models with only
+    /// a request fit use substitute raw weights for these batches, as in [`crate::estimate_text`].
+    ///
+    /// For conversations, a [`single_user`](Self::single_user) estimator scores the texts together,
     /// and adds the model's own [`RequestModel::framing`]. Any other model counts each text with its
     /// tokenizer and applies its [`crate::RequestFrame`], defaulting to [`Request::framing`].
     ///
@@ -130,6 +133,21 @@ impl Model {
         self.estimate_request_with_frame(request, self.request_frame)
     }
 
+    fn raw_batch_spec(&self) -> Result<crate::Spec<'_>> {
+        // Only a request-only fit needs substitute weights. Keep strict lookup for
+        // all other assignments, including explicitly disabled estimation.
+        if self.request_model().is_some() && self.raw_spec().is_none() {
+            #[cfg(feature = "snapshot")]
+            let tokenizer = self.tokenizer_id();
+            #[cfg(not(feature = "snapshot"))]
+            let tokenizer = None;
+            if let Some((weights, _)) = crate::fallback_text_estimator(tokenizer) {
+                return Ok(*weights.model);
+            }
+        }
+        self.require_raw_spec()
+    }
+
     /// Estimate with the caller's resolved catalog frame. Joint fits retain
     /// their own calibrated training and target framing.
     pub fn estimate_request_with_frame(
@@ -137,6 +155,19 @@ impl Model {
         request: impl Request,
         frame: crate::RequestFrame,
     ) -> Result<RequestEstimate> {
+        if let Some(texts) = request.raw_texts() {
+            let spec = self.raw_batch_spec()?;
+            let text = texts.iter().fold(0usize, |total, text| {
+                total.saturating_add(spec.estimate_bytes(text.as_bytes()))
+            });
+            return Ok(RequestEstimate {
+                tokens: TokenBreakdown {
+                    text,
+                    ..TokenBreakdown::default()
+                },
+                calibrated: false,
+            });
+        }
         match self.request_model() {
             Some(model) => self.estimate_joint(&model, request),
             None => Ok(RequestEstimate {
@@ -167,14 +198,14 @@ impl Model {
                 .expect("text is longer than the estimator accepts");
         });
 
+        let eligible = request.calibration_eligible();
         let total = joint.total();
-        let text = total.saturating_sub(joint.framing());
         let framing = self.custom_framing().unwrap_or(model.framing);
+        let reframed = model.reframe_as(framing, total, &shape.framed);
+        let text = total.saturating_sub(joint.framing()).min(reframed);
         let mut tokens = TokenBreakdown {
             text,
-            overhead: model
-                .reframe_as(framing, total, &shape.framed)
-                .saturating_sub(text),
+            overhead: reframed - text,
             ..TokenBreakdown::default()
         };
         self.add_media(&Flattened(request), &mut tokens)?;
@@ -183,7 +214,8 @@ impl Model {
             calibrated: self.custom_framing().is_none()
                 && self.id() == model.estimator.id.as_str()
                 && model.matches_training()
-                && shape.is_single_user_text(),
+                && shape.is_single_user_text()
+                && eligible,
         })
     }
 }
