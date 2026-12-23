@@ -20,7 +20,15 @@ const next = parseNextVersion(rawNext, current)
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 assert.equal(git('rev-parse', '--is-shallow-repository'), 'false', 'Fetch full history to preview release notes')
-const start = git('log', '--first-parent', '-1', '--format=%H', '-Sversion = "' + current + '"', '--', 'Cargo.toml')
+const start = git(
+  'log',
+  '--first-parent',
+  '-1',
+  '--format=%H',
+  '-S[workspace.package]\nversion = "' + current + '"',
+  '--',
+  'Cargo.toml',
+)
 assert(start, 'Fetch the history containing the current workspace version')
 const notes = git('log', '--first-parent', '--format=- %s (%h)', start + '..HEAD')
 const { workspaceVersion } = await releaseVersion({ specifier: next, dryRun: !values.write })

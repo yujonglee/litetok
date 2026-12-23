@@ -19,6 +19,7 @@ import { verify } from '../../tools/lib/packages.mts'
 const { TARGET: target, VERSION: version } = z.object({ TARGET: Platform, VERSION: Version }).parse(process.env)
 
 const pack = (dir: string, name: PackageName) => {
+  copyFileSync('../../LICENSE', dir + '/LICENSE')
   execFileSync('npm', ['pack', dir, '--ignore-scripts', '--pack-destination', 'artifacts'], {
     stdio: 'inherit',
     shell: process.platform === 'win32',

@@ -9,6 +9,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 keywords = ["tokenizer", "tokens", "llm", "tiktoken", "estimate"]
 license = "MIT"
+license-files = ["LICENSE"]
 classifiers = [
     "Programming Language :: Rust",
     "Programming Language :: Python :: Implementation :: CPython",
@@ -25,6 +26,6 @@ addopts = ["--import-mode=importlib"]
 empty_parameter_set_mark = "fail_at_collect"
 
 [dependency-groups]
-test = ["pytest>=8"]
+test = ["pytest>=8", "tomli>=2; python_version < '3.11'"]
 bench = [{ include-group = "test" }, "pytest-codspeed>=4.3.0"]
 typecheck = ["mypy==2.4.1"]

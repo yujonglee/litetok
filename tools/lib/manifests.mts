@@ -11,7 +11,7 @@ export const files = ['Cargo.toml', 'Cargo.lock', nodeManifest, loader]
 
 const Cargo = z.looseObject({
   workspace: z.looseObject({
-    package: z.looseObject({ version: Version, repository: z.string() }),
+    package: z.looseObject({ version: Version, repository: z.string(), 'rust-version': z.string() }),
     dependencies: z.record(z.string(), z.union([z.string(), z.looseObject({ version: z.string().optional() })])),
   }),
 })
@@ -20,11 +20,13 @@ const Node = z.looseObject({
   repository: z.string().regex(/^github:[\w.-]+\/[\w.-]+$/),
   version: Version,
   files: z.array(z.string()),
+  engines: z.object({ node: z.string().regex(/^>=\d+$/) }),
   napi: z.looseObject({ binaryName: z.literal(packageName), targets: z.array(z.string()) }),
 })
 const Python = z.object({
   project: z.object({
     name: z.literal(packageName),
+    'requires-python': z.string().regex(/^>=\d+\.\d+$/),
     dynamic: z
       .array(z.string())
       .refine((fields) => fields.includes('version'), 'Python must inherit the Cargo version'),
@@ -50,7 +52,7 @@ export function manifests(root = '.') {
   assert(node.files.includes(wasmFile), `Missing ${wasmFile} in npm files`)
   assert.equal(node.version, version, 'npm and Cargo versions must match')
   assert.deepEqual(node.napi.targets.toSorted(), platforms.map((p) => p.triple).sort(), 'Unexpected native targets')
-  Python.parse(parse(read('bindings/python/pyproject.toml')))
+  const python = Python.parse(parse(read('bindings/python/pyproject.toml')))
   const binding = read(loader)
   for (const { target } of platforms) {
     assert(binding.includes(`require('${nativeName(target)}')`), `Missing package for ${target} in ${loader}`)
@@ -61,5 +63,5 @@ export function manifests(root = '.') {
     versions.length && versions.every((match) => match[1] === version),
     'Regenerate the native loader before releasing',
   )
-  return { version, source, cargo, node, binding }
+  return { version, source, cargo, node, python, binding }
 }

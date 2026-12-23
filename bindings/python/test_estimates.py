@@ -407,7 +407,10 @@ def test_fetch_variables(registry_url, monkeypatch):
 
 @pytest.mark.parametrize("name", stopdividingbyfour.tokenizers())
 def test_golden_parity(name):
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:
+        import tomli as tomllib
 
     texts_path = REPO_ROOT / "crates/stopdividingbyfour-runtime/tests/golden.toml"
     golden_path = REPO_ROOT / "crates/stopdividingbyfour-registry/tokenizers" / name / "generated/golden.toml"
