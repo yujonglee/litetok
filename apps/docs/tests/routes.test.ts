@@ -130,6 +130,8 @@ describe('docs Worker routes', () => {
   });
 
   it.each([
+    ['/inference', '/docs/inference'],
+    ['/inference/', '/docs/inference'],
     ['/api', '/docs'],
     ['/api/', '/docs'],
     ['/api/python', '/docs/python'],
@@ -174,6 +176,19 @@ describe('docs Worker routes', () => {
           'id="splits"',
           'id="training-math"',
           'katex-display',
+        ],
+      },
+    ],
+    [
+      '/docs/inference',
+      {
+        has: [
+          'id="extractor"',
+          'data-node-id="estimate"',
+          'id="simd"',
+          'id="dispatch"',
+          'id="estimate"',
+          'pair_surprise',
         ],
       },
     ],
