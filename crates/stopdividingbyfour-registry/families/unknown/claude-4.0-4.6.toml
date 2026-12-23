@@ -29,3 +29,48 @@ models = [
 "claude-opus-4-5-20251101" = 7
 "claude-opus-4-6" = 7
 "claude-sonnet-4-6" = 7
+
+# 2026-12-23, Messages count_tokens. Subtract raw text, compact schema, name and input counts.
+[[raw_frame]]
+models = [
+    "claude-haiku-4-5-20251001",
+    "claude-opus-4-5-20251101",
+]
+
+[raw_frame.frame.anthropic]
+per_message = 3
+per_name = 0
+reply = 4
+system = 0
+
+[raw_frame.frame.anthropic.tools]
+present = 503
+present_serial = 295
+choice_any = 92
+choice_tool = 95
+single_call = 39
+parallel_turn = 25
+parallel_call = 38
+per_input = 13
+
+[[raw_frame]]
+models = [
+    "claude-opus-4-6",
+    "claude-sonnet-4-6",
+]
+
+[raw_frame.frame.anthropic]
+per_message = 3
+per_name = 0
+reply = 4
+system = 1
+
+[raw_frame.frame.anthropic.tools]
+present = 504
+present_serial = 296
+choice_any = 92
+choice_tool = 95
+single_call = 39
+parallel_turn = 25
+parallel_call = 38
+per_input = 13

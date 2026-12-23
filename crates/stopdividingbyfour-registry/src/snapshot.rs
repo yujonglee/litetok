@@ -15,7 +15,7 @@ use std::{
 mod publish;
 
 pub const SCHEMA_MAJOR: u32 = 1;
-const REQUEST_RULE: &str = "provider-events-v1";
+const REQUEST_RULE: &str = "provider-events-v2";
 // Bump MEDIA_RULE when formula results change or a new media variant goes on the wire.
 const MEDIA_RULE: &str = "media-v2";
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
@@ -119,6 +119,8 @@ pub struct TextRule {
     pub exact: Exact,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub framing: Option<TargetFrame>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub raw_frame: Option<crate::RawFrame>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provider: Option<Provider>,
 }
@@ -384,6 +386,9 @@ impl Snapshot {
                 || !exact
                 || request != rule.framing.is_some()
                 || rule.framing.is_some_and(|f| !f.is_valid())
+                || rule
+                    .raw_frame
+                    .is_some_and(|frame| request || rule.prefix || !frame.is_valid())
                 || (rule.prefix && rule.provider.is_some())
             {
                 return Err(format!("invalid capabilities for {:?}", rule.id));

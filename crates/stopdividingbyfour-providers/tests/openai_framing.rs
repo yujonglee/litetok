@@ -72,6 +72,8 @@ fn downloaded_models_can_replace_or_remove_the_bundled_measurement() {
     let mut file: Value = serde_json::from_str(PUBLISHED).unwrap();
     let models = file["models"].as_array_mut().unwrap();
     let rule = models.iter_mut().find(|m| m["id"] == MODEL).unwrap();
+    // A record with just a provider measurement retains the single-user path.
+    rule.as_object_mut().unwrap().remove("raw_frame");
     let mut alias = rule.clone();
     alias["id"] = json!("private/chat");
     alias["provider"]["single_message_overhead"] = json!(11);
@@ -86,18 +88,95 @@ fn downloaded_models_can_replace_or_remove_the_bundled_measurement() {
 }
 
 #[test]
+fn measured_role_controls_scale_with_turns() {
+    for estimator in [Estimator::default(), downloaded(PUBLISHED)] {
+        for (id, expected) in [
+            (MODEL, 211),
+            ("gpt-5", 211),
+            ("gpt-4o", 192),
+            ("gpt-4.1", 192),
+        ] {
+            let messages: Vec<_> = (0..21)
+                .map(|i| {
+                    let role = if i % 2 == 0 { "user" } else { "assistant" };
+                    json!({"role":role,"content":"Hello, world 7"})
+                })
+                .collect();
+            let body = json!({"model":id,"input":messages});
+            let estimate = estimator.estimate_responses(&body.to_string()).unwrap();
+            assert_eq!(estimate.total(), expected, "{id}");
+            assert_eq!(estimate.tokens.text, 105);
+            let chat = json!({"model":id,"messages":messages,"reasoning_effort":"high"});
+            assert_eq!(
+                estimator
+                    .estimate_chat_completions(&chat.to_string())
+                    .unwrap(),
+                estimate
+            );
+        }
+    }
+}
+
+#[test]
+fn flat_function_schemas_follow_the_selected_template() {
+    for estimator in [Estimator::default(), downloaded(PUBLISHED)] {
+        for (model, totals) in [(MODEL, [41, 56]), ("gpt-6-astra", [51, 76])] {
+            let mut tools = Vec::new();
+            let mut chat_tools = Vec::new();
+            for (index, total) in totals.into_iter().enumerate() {
+                let function = json!({
+                    "name": format!("city_{index}"),
+                    "parameters": {"type":"object","properties":{"city":{"type":"string"}}}
+                });
+                chat_tools.push(json!({"type":"function","function":function}));
+                let mut tool = function;
+                tool["type"] = json!("function");
+                tools.push(tool);
+                let body = json!({"model":model,"tools":tools,"input":"Hello, world 7"});
+                let chat = json!({"model":model,"tools":chat_tools,"messages":[{"role":"user","content":"Hello, world 7"}]});
+                let estimate = estimator.estimate_responses(&body.to_string()).unwrap();
+                assert_eq!(estimate.total(), total);
+                assert_eq!(
+                    estimator
+                        .estimate_chat_completions(&chat.to_string())
+                        .unwrap(),
+                    estimate
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn nested_additional_properties_keep_the_full_schema() {
+    let estimator = Estimator::default();
+    let count = |description: &str| {
+        let body = json!({
+            "model": MODEL, "input": "Hello",
+            "tools": [{"type":"function","name":"f","parameters":{
+                "type":"object","properties":{},
+                "additionalProperties":{"type":"string","description":description}
+            }}]
+        });
+        estimator
+            .estimate_responses(&body.to_string())
+            .unwrap()
+            .total()
+    };
+    assert!(count(&"extra data ".repeat(100)) > count("") + 100);
+}
+
+#[test]
 fn other_shapes_keep_the_generic_role_and_framing_costs() {
     let estimator = Estimator::default();
     // Same tokenizer, without a measured wrapper.
-    let generic = "gpt-4o";
+    let generic = "o3";
     let user = json!({"role": "user", "content": "Hello"});
     for body in [
-        json!({"messages": [user, user]}),
         json!({"messages": [{"role": "user", "name": "Ada", "content": "Hello"}]}),
         json!({"messages": [{"role": "assistant", "content": "Hello"}]}),
         json!({"messages": [user], "tools": [{"type": "function", "name": "f"}]}),
         json!({"messages": [user], "response_format": {"type": "json_object"}}),
-        json!({"messages": [user, user], "reasoning_effort": "high"}),
         json!({"messages": [user], "reasoning_effort": "high", "tools": [{"type": "function", "name": "f"}]}),
         json!({"messages": [{"role": "user", "content": [
             {"type": "text", "text": "Hello"}, {"type": "text", "text": "world"}

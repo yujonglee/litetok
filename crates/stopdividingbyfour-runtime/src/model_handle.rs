@@ -92,11 +92,13 @@ impl Model {
         Self {
             id: id.to_string(),
             text_disabled: binding.disabled(),
+            request_frame: crate::RequestFrame {
+                raw: binding.raw_frame,
+            },
             binding: Some(alloc::boxed::Box::new(binding)),
             text: None,
             request: None,
             custom_framing: None,
-            request_frame: crate::RequestFrame::default(),
             image: None,
             audio: None,
             // A v1 snapshot cannot assign video. Keep this handle generation-local.

@@ -252,7 +252,9 @@ impl Shape {
             }
             shape.see(item);
             let text = match item {
-                Item::Part(ContentPart::Text(text)) | Item::Tool(text) => text,
+                Item::Part(ContentPart::Text(text))
+                | Item::Tool(text)
+                | Item::FunctionField { text, .. } => text,
                 Item::Message {
                     name: Some(name), ..
                 } => name,

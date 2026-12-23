@@ -207,8 +207,8 @@ def test_provider_bodies():
     estimate = stopdividingbyfour.estimate_chat_completions(chat)
     assert estimate == stopdividingbyfour.estimate_responses(responses)
     tokenizer = stopdividingbyfour.TextTokenizer("o200k_base")
-    assert estimate.text == tokenizer.count_estimate("user") + tokenizer.count_estimate("안녕 🐾")
-    assert estimate.overhead == 6
+    assert estimate.text == tokenizer.count_estimate("안녕 🐾")
+    assert estimate.overhead == 7
     assert not estimate.calibrated
 
     proxy = MappingProxyType({**chat, "messages": [MappingProxyType(chat["messages"][0])]})

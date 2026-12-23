@@ -1,0 +1,102 @@
+---
+import { ModelFrameDiagram, ToolFrameDiagram, TurnsDiagram } from '../../components/reference/FramingDiagrams';
+import Snippet from '../../components/reference/Snippet.astro';
+import Docs from '../../layouts/Docs.astro';
+
+export const prerender = true;
+
+const title = 'Framing';
+const description = 'See how model-specific message boundaries, roles and tools affect input token estimates.';
+const nav = [{
+  title: 'On this page',
+  links: [
+    { label: 'Choosing a frame', href: '#selection' },
+    { label: 'Counting turns', href: '#turns' },
+    { label: 'Adding tools', href: '#tools' },
+    { label: 'Checking an estimate', href: '#checks' },
+  ],
+}];
+---
+<Docs title={title} description={description} nav={nav}>
+  <h1>{title}</h1>
+  <p class="mt-3">
+    The text <code>Hello, world 7</code> takes five tokens on <code>gpt-6.3-astra</code>.
+    Send it as one user message and the input takes eleven. The extra six tokens come from
+    <strong>framing</strong>, the controls a provider adds to mark roles, separate messages
+    and prepare the model to reply.
+  </p>
+  <figure class="my-6">
+    <figcaption class="text-sm font-medium">One user message through the SDK</figcaption>
+    <ModelFrameDiagram />
+  </figure>
+  <p>
+    Use <code>total</code> for the input budget. It already includes <code>text</code>,
+    <code>overhead</code> and any <a href="/docs/modality#requests">supported media</a>.
+    Reserve space for generated output separately.
+  </p>
+
+  <h2 id="selection">Choosing a frame</h2>
+  <p>
+    The SDK looks up the model ID in the <a href="/docs/registry#versions">model registry</a>.
+    Two models can share a tokenizer and still wrap the same message differently.
+    For example, <code>gpt-4o</code> uses the same <code>o200k_base</code> text weights
+    as <code>gpt-6.3-astra</code> and adds seven tokens to this message.
+  </p>
+  <p class="mt-3">
+    With a raw text estimator, the SDK counts the content and adds the selected frame.
+    If the model uses substitute text weights, it can still keep its own frame.
+    For a model trained on whole requests, the SDK removes the training example’s framing
+    before it applies the rules for your request. A request shape without a measured
+    template can use a generic approximation that counts role names as text.
+  </p>
+
+  <h2 id="turns">Counting turns</h2>
+  <p>
+    Repeat the same five tokens in three messages. On <code>gpt-6.3-astra</code>,
+    each message after the first adds four tokens for the boundary. An assistant message
+    adds two more. The second user message therefore costs nine tokens.
+  </p>
+  <figure class="my-6">
+    <figcaption class="text-sm font-medium">Running input count for a single Responses request</figcaption>
+    <TurnsDiagram />
+  </figure>
+  <p>Both examples print <code>15 16 31</code> for text, overhead and total.</p>
+  <Snippet name="guides/estimate-framing" />
+  <p class="mt-4">
+    The same three messages on <code>grok-4.7</code> used 1,274 tokens in our live check.
+    Its first message included 1,251 tokens of overhead. Switching to the assistant added
+    five control tokens and switching back to the user added three.
+  </p>
+
+  <h2 id="tools">Adding tools</h2>
+  <p>
+    A tool can cost tokens before the model calls it. On <code>claude-sonnet-4-6</code>,
+    we sent the same user message with one tool named <code>f</code>, an input schema of
+    <code>{'{"type":"object"}'}</code> and automatic tool choice.
+  </p>
+  <figure class="my-6">
+    <figcaption class="text-sm font-medium">Claude Messages with one tool and parallel calls allowed</figcaption>
+    <ToolFrameDiagram />
+  </figure>
+  <p>
+    The SDK estimated 13 tokens for the definition. The provider’s count implies 15,
+    which explains the two-token difference. Setting <code>disable_parallel_tool_use</code>
+    to <code>true</code> with automatic choice reduced the tool framing from 504 to 296.
+    The provider total fell from 531 to 323. Tool calls and results in the conversation
+    add their own content and framing.
+  </p>
+
+  <h2 id="checks">Checking an estimate</h2>
+  <p>
+    These examples use counts measured on December 23, 2026. To check a different model,
+    send the same body to the SDK and the provider’s input counting endpoint.
+    Start with one user message, then add a system prompt, a second turn or a tool
+    one at a time. Compare the change in each total to isolate the cost of that addition.
+  </p>
+  <p class="mt-3">
+    <code>calibrated</code> indicates whether the request matches the conditions of a
+    single-user training example. A multi-turn estimate can match the provider with
+    <code>calibrated</code> set to <code>false</code>. To reproduce a local count,
+    keep the SDK version and <a href="/docs/registry#pin">pin the registry snapshot</a>.
+  </p>
+</Docs>

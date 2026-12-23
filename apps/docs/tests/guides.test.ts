@@ -18,6 +18,7 @@ const { version } = JSON.parse(snapshot.toString()) as { version: number };
 const output: Record<string, { online: RegExp; offline: RegExp }> = {
   'count-media': { online: /^910\n1500\n6000\n9000\n$/, offline: /^910\n1500\n6000\n9000\n$/ },
   'custom-model': { online: /^\d+\n$/, offline: /^\d+\n$/ },
+  'estimate-framing': { online: /^15 16 31\n$/, offline: /^15 16 31\n$/ },
   'estimate-text': { online: /^\d+ o200k_base null\n$/, offline: /^\d+ o200k_base null\n$/ },
   'fetch-registry': {
     online: new RegExp(`^${version}\\n\\d+\\n$`),

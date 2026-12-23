@@ -20,11 +20,36 @@ pub struct ModelSpec {
 
 /// Measured local rendering for a raw tokenizer, independent of hosted API access.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "wire", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(
+    feature = "wire",
+    serde(rename_all = "snake_case", deny_unknown_fields)
+)]
 pub enum RawFrame {
     /// First user turn of the Mistral role and tool template.
     Mistral(u16),
+    /// xAI Chat and Responses, including the model's default system prompt.
+    Grok(u16),
+    /// Anthropic Messages with raw or substitute text weights.
+    Anthropic(Framing),
+    /// Plain OpenAI conversations with measured role controls.
+    OpenAiChat {
+        first_user: u16,
+        assistant_extra: u16,
+        tool_prefix: u16,
+        expanded_properties: bool,
+    },
     /// Entire wrapper around a single OpenAI user text.
     OpenAi(u16),
+}
+
+impl RawFrame {
+    pub fn is_valid(self) -> bool {
+        match self {
+            Self::Anthropic(frame) => frame.is_valid(),
+            _ => true,
+        }
+    }
 }
 
 /// Unbound aliases defer to the receiving registry. A resolved assignment

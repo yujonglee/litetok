@@ -312,6 +312,8 @@ pub enum Item<'a> {
     Part(ContentPart<'a>),
     /// A tool definition, as JSON.
     Tool(&'a str),
+    /// A field in a rendered function definition and its surrounding controls.
+    FunctionField { text: &'a str, overhead: usize },
     /// A limit on how the model may use the tools.
     ToolChoice(ToolChoice),
     /// Starts a tool call in the message that started last. Its name and input follow as text
@@ -359,7 +361,7 @@ impl FramedItems {
                 self.names += usize::from(name.is_some());
                 self.calls = 0;
             }
-            Item::Tool(_) => self.tools = true,
+            Item::Tool(_) | Item::FunctionField { .. } => self.tools = true,
             Item::ToolChoice(choice) => self.choice = Some(choice),
             Item::ToolCall { inputs } => {
                 self.inputs += inputs;
@@ -580,7 +582,9 @@ fn visit_texts(request: &impl Request, roles: bool, each: &mut dyn FnMut(&str)) 
                 each(name);
             }
         }
-        Item::Part(ContentPart::Text(text)) | Item::Tool(text) => each(text),
+        Item::Part(ContentPart::Text(text))
+        | Item::Tool(text)
+        | Item::FunctionField { text, .. } => each(text),
         Item::System | Item::Part(_) | Item::ToolChoice(_) | Item::ToolCall { .. } => {}
     });
 }
@@ -596,7 +600,8 @@ impl<R: Request> Request for Rendered<R> {
     }
 
     fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
-        self.request.visit_framed(self.frame, false, each);
+        self.request
+            .visit_framed(self.frame, self.frame.is_anthropic(), each);
     }
 }
 
@@ -610,15 +615,12 @@ pub struct RequestFrame {
 impl RequestFrame {
     /// Select the measured framing of a bundled model, if available.
     pub fn for_model(model: &str) -> Self {
-        Self {
-            raw: Self::bundled(model).map(|(_, frame)| frame),
-        }
-    }
-
-    pub(crate) fn bundled(model: &str) -> Option<(&'static str, RawFrame)> {
         let frames = crate::model::RAW_FRAMINGS;
-        let i = frames.binary_search_by_key(&model, |&(id, _, _)| id).ok()?;
-        Some((frames[i].1, frames[i].2))
+        let raw = frames
+            .binary_search_by_key(&model, |&(id, _)| id)
+            .ok()
+            .map(|i| frames[i].1);
+        Self { raw }
     }
 
     /// Preserve an explicit catalog selection, including aliases with no provider.
@@ -633,14 +635,31 @@ impl RequestFrame {
         matches!(self.raw, Some(RawFrame::Mistral(_)))
     }
 
+    /// Anthropic uses one system prompt and groups parallel calls into one turn.
+    pub fn is_anthropic(self) -> bool {
+        matches!(self.raw, Some(RawFrame::Anthropic(_)))
+    }
+
+    /// Fixed function-list prefix and whether the template expands object properties.
+    pub fn openai_functions(self) -> Option<(usize, bool)> {
+        match self.raw {
+            Some(RawFrame::OpenAiChat {
+                tool_prefix,
+                expanded_properties,
+                ..
+            }) => Some((usize::from(tool_prefix), expanded_properties)),
+            _ => None,
+        }
+    }
+
     /// Expose the text and overhead of a request to a counter.
     pub fn flatten<R: Request>(mut self, request: R) -> impl Countable {
-        // The OpenAI probe includes the role and reply. It gives no per-turn
-        // increment for longer conversations or other request formats.
-        if matches!(self.raw, Some(RawFrame::OpenAi(_)))
-            && (request.framing() != Framing::OPENAI
-                || request.has_prompt_settings()
-                || !single_user_text(&request))
+        if matches!(
+            self.raw,
+            Some(RawFrame::OpenAi(_) | RawFrame::OpenAiChat { .. })
+        ) && (request.framing() != Framing::OPENAI
+            || request.has_prompt_settings()
+            || !measured_openai_request(&request, self))
         {
             self.raw = None;
         }
@@ -655,19 +674,104 @@ impl RequestFrame {
     }
 }
 
-fn single_user_text(request: &impl Request) -> bool {
-    let mut messages = 0;
-    let mut texts = 0;
-    let mut other = false;
-    request.visit(&mut |item| match item {
+// Only apply measured controls to unnamed text turns and supported functions.
+// A single-user measurement alone cannot predict a conversation.
+fn measured_openai_request(request: &impl Request, frame: RequestFrame) -> bool {
+    let single = matches!(frame.raw, Some(RawFrame::OpenAi(_)));
+    let mut needs_text = false;
+    let mut user = false;
+    let mut valid = true;
+    request.visit_framed(frame, false, &mut |item| match item {
+        Item::FunctionField { .. } if !single => {}
         Item::Message {
-            role: "user",
+            role: role @ ("user" | "assistant" | "system" | "developer"),
             name: None,
-        } if texts == 0 => messages += 1,
-        Item::Part(ContentPart::Text(text)) if !text.is_empty() => texts += 1,
-        _ => other = true,
+        } if !needs_text && (!single || (!user && role == "user")) => {
+            needs_text = true;
+            user |= role == "user";
+        }
+        Item::Part(ContentPart::Text(text)) if needs_text && !text.is_empty() => needs_text = false,
+        _ => valid = false,
     });
-    messages == 1 && texts == 1 && !other
+    valid && user && !needs_text
+}
+
+fn openai_overhead(request: &impl Request, first_user: u16, assistant_extra: u16) -> usize {
+    let mut total = usize::from(first_user);
+    let mut first = true;
+    request.visit(&mut |item| match item {
+        Item::FunctionField { overhead, .. } => total += overhead,
+        Item::Message { role, .. } => {
+            if !first {
+                total += 4;
+            }
+            if role == "assistant" {
+                total += usize::from(assistant_extra);
+            }
+            first = false;
+        }
+        _ => {}
+    });
+    total
+}
+
+fn grok_overhead(request: &impl Request, first_user: u16) -> usize {
+    let mut total = 0;
+    let mut previous = None;
+    let mut in_calls = false;
+    request.visit(&mut |item| {
+        let role = match item {
+            Item::Message { role, .. } => role,
+            Item::System => "system",
+            Item::ToolCall { .. } => {
+                // Each extra Chat call adds two controls around its name and input.
+                total += 2 * usize::from(in_calls);
+                in_calls = true;
+                return;
+            }
+            _ => return,
+        };
+        in_calls = false;
+        let assistant = role == "assistant";
+        total += match previous {
+            None => usize::from(first_user) + 2 * usize::from(assistant),
+            Some("tool") if role == "tool" => 4,
+            Some(last) if last == role => 1,
+            Some(_) if assistant => 5,
+            Some(_) => 3,
+        };
+        previous = Some(match role {
+            "assistant" => "assistant",
+            "user" => "user",
+            "system" => "system",
+            "tool" => "tool",
+            _ => "other",
+        });
+    });
+    total
+}
+
+fn anthropic_overhead(request: &impl Request, framing: Framing) -> usize {
+    let mut items = FramedItems::default();
+    let mut previous = None;
+    let mut continuation = false;
+    let mut separators = 0;
+    request.visit(&mut |item| {
+        if let Item::Message { role, .. } = item {
+            let user = role == "user";
+            if previous == Some(user) {
+                // Preserve the turn's parallel call count across message boundaries.
+                continuation = items.calls == 0;
+                return;
+            }
+            previous = Some(user);
+        } else if continuation && matches!(item, Item::Part(ContentPart::Text(_))) {
+            separators += 1;
+        }
+        continuation = false;
+        items.see(item);
+    });
+    items.overhead(&framing).saturating_add(separators)
 }
 
 struct FramedRequest<R> {
@@ -696,6 +800,13 @@ impl<R: Request> Countable for FramedRequest<R> {
         let first_user = match self.frame.raw {
             None => return Flattened(&self.request).overhead(),
             Some(RawFrame::OpenAi(cost)) => return usize::from(cost),
+            Some(RawFrame::OpenAiChat {
+                first_user,
+                assistant_extra,
+                ..
+            }) => return openai_overhead(&self.request, first_user, assistant_extra),
+            Some(RawFrame::Grok(cost)) => return grok_overhead(&self.request, cost),
+            Some(RawFrame::Anthropic(frame)) => return anthropic_overhead(&self.request, frame),
             Some(RawFrame::Mistral(cost)) => cost,
         };
         // Responses probes: two user controls, one assistant terminator.

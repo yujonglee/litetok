@@ -97,3 +97,35 @@ id = "o200k_base"
 scope = "raw_text"
 train_on = "o200k_base"
 reuse = "matching_raw_counts"
+
+# 2026-12-23, Responses input_tokens. Plain turns and flat function schemas.
+# Some models add an expanded properties block even for an empty object.
+[[raw_frame]]
+models = ["gpt-4o", "gpt-4.1"]
+frame = { open_ai_chat = { first_user = 7, assistant_extra = 0, tool_prefix = 10, expanded_properties = false } }
+
+[[raw_frame]]
+models = [
+    "gpt-5",
+    "gpt-6-astra-healthcare",
+    "gpt-6-luna",
+    "gpt-6-luna-healthcare",
+    "gpt-6-sol",
+    "gpt-6.1-sol",
+    "gpt-6.1-sol-healthcare",
+    "gpt-6.1-terra",
+    "gpt-6.1-terra-healthcare",
+    "gpt-6.3-astra",
+    "gpt-6.3-astra-healthcare",
+]
+frame = { open_ai_chat = { first_user = 6, assistant_extra = 2, tool_prefix = 15, expanded_properties = false } }
+
+[[raw_frame]]
+models = [
+    "gpt-6-astra",
+    "gpt-6.2-astra",
+    "gpt-6.2-astra-healthcare",
+    "gpt-6.2-sol",
+    "gpt-6.2-sol-healthcare",
+]
+frame = { open_ai_chat = { first_user = 6, assistant_extra = 2, tool_prefix = 15, expanded_properties = true } }

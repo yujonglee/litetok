@@ -210,17 +210,18 @@ fn generate(target: &Path, options: &Options) {
 
     writeln!(
         out,
-        "pub static RAW_FRAMINGS: &[(&str, &str, crate::RawFrame)] = &["
+        "pub static RAW_FRAMINGS: &[(&str, crate::RawFrame)] = &["
     )
     .unwrap();
-    for (model, tokenizer) in catalog.models() {
-        if let Some(frame) = catalog.count_api(model).and_then(|api| api.raw_frame()) {
-            writeln!(
-                out,
-                "({model:?}, {:?}, crate::RawFrame::{frame:?}),",
-                tokenizer.as_str()
-            )
-            .unwrap();
+    for (model, _) in catalog.models() {
+        if let Some(frame) = catalog.raw_frame(model) {
+            let template = match frame {
+                stopdividingbyfour_registry::RawFrame::Anthropic(f) => {
+                    format!("Anthropic({})", format_framing(f))
+                }
+                _ => format!("{frame:?}"),
+            };
+            writeln!(out, "({model:?}, crate::RawFrame::{template}),").unwrap();
         }
     }
     writeln!(out, "];").unwrap();
