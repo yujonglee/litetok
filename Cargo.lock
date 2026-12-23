@@ -2599,7 +2599,6 @@ dependencies = [
  "fearless_simd",
  "rstest",
  "stopdividingbyfour-registry",
- "stopdividingbyfour-text",
  "strum",
 ]
 
@@ -2740,13 +2739,6 @@ dependencies = [
  "tokio",
  "tower",
  "ureq",
-]
-
-[[package]]
-name = "stopdividingbyfour-text"
-version = "0.0.1"
-dependencies = [
- "rstest",
 ]
 
 [[package]]
