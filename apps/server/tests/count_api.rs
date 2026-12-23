@@ -187,6 +187,11 @@ async fn codestral_uses_mistral_responses_and_only_subtracts_framing_for_text(
 }
 
 #[rstest]
+#[case::positional_request(json!(["gemini-4-carbon", null, "auto", "Hello", null, null]), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::positional_message(json!({"model":"gpt-api","messages":[["user","Hello",null]]}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::object_mode(json!({"model":"gpt-api","mode":{"auto":null},"text":"Hello"}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::numeric_mode(json!({"model":"gpt-api","mode":0,"text":"Hello"}), StatusCode::UNPROCESSABLE_ENTITY)]
+#[case::unknown_message_field(json!({"model":"gpt-api","messages":[{"role":"user","content":"Hello","unknown":null}]}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::gemini_exact(json!({"model": "gemini-4-carbon", "mode": "exact", "text": "hi"}), StatusCode::UNPROCESSABLE_ENTITY)]
 #[case::gemini_estimate(json!({"model": "gemini-4-carbon", "mode": "estimate", "text": "hi"}), StatusCode::OK)]
 #[case::gemini_messages_stay_local(json!({"model": "gemini-4-carbon", "messages": [{"role":"user","content":"hi"}]}), StatusCode::OK)]
@@ -212,6 +217,19 @@ async fn other_requests_never_reach_the_provider(
 ) {
     let (status, _) = request(&server.app, body).await;
     assert_eq!(status, expected);
+    assert!(server.bodies().is_empty());
+}
+
+#[rstest]
+#[tokio::test]
+async fn object_roles_are_rejected_before_gemini_counting(#[future(awt)] server: Server) {
+    let body = json!({"contents":[{"role":{"model":null},"parts":[{"text":"Hello"}]}]});
+    for version in ["v1", "v1beta"] {
+        let path = format!("/{version}/models/gemini-4-carbon:countTokens");
+        let (status, _, reply) = post_json(&server.app, &path, body.clone(), &[]).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(reply["error"]["status"], "INVALID_ARGUMENT");
+    }
     assert!(server.bodies().is_empty());
 }
 

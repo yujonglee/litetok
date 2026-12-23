@@ -1,14 +1,16 @@
 //! Native counting inputs and hosted request bodies. Transport and credentials belong to the caller.
 
+use serde::Deserialize;
 use serde_json::json;
 use stopdividingbyfour_runtime::{
     AudioCounter, ContentPart, CountProvider, Framing, ImageCounter, Item, Message, ModelSpec,
     Request,
 };
 
+use crate::json::Object;
+
 /// A simple text turn from the native counting API.
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug)]
 pub struct ChatMessage {
     pub role: String,
     pub content: String,
@@ -46,6 +48,25 @@ impl Request for CountInput {
                 }
             }
         }
+    }
+}
+
+impl<'de> Deserialize<'de> for ChatMessage {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Fields {
+            role: String,
+            content: String,
+            name: Option<String>,
+        }
+
+        let Object(fields) = Object::<Fields>::deserialize(deserializer)?;
+        Ok(Self {
+            role: fields.role,
+            content: fields.content,
+            name: fields.name,
+        })
     }
 }
 

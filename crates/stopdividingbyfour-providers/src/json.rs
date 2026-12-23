@@ -13,7 +13,7 @@ use serde_json::{ser::Formatter, Map, Serializer, Value};
 
 /// A `T` written as an object.
 #[derive(Clone, Debug)]
-pub(crate) struct Object<T>(pub T);
+pub struct Object<T>(pub T);
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {

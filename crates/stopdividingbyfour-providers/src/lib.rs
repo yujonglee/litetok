@@ -25,6 +25,7 @@ pub use definition::FieldCase;
 pub use error::{Error, Result};
 pub use estimator::{Estimator, EstimatorBuilder};
 pub use gemini::GenerateContent;
+pub use json::Object as JsonObject;
 pub use messages::Messages;
 pub use registry::{
     HttpClient, Registry, RegistryRequest, MAX_REGISTRY_BYTES, OFFLINE_VARIABLE, REGISTRY_URL,
