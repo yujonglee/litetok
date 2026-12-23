@@ -1,8 +1,10 @@
 import tomllib
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from calibrate_overhead import PROBES, add_overhead, count, measure, request, uncalibrated
+from calibrate_overhead import PROBES, add_overhead, count, main, measure, request, uncalibrated
 
 MANIFEST = """evidence = "documented"
 
@@ -20,6 +22,33 @@ models = ["a", "b"]
 provider = "anthropic"
 reference = "https://example.com"
 models = ["c"]
+"""
+
+MISTRAL = """evidence = "documented"
+[[source]]
+kind = "provider"
+reference = "https://example.com"
+models = ["a", "b", "c", "d"]
+
+[[count_api]]
+provider = "mistral"
+reference = "https://example.com"
+models = ["a"]
+
+# Already calibrated.
+[[count_api]]
+provider = "mistral"
+reference = "https://example.com"
+models = ["c"]
+[count_api.single_message_overhead]
+"c" = 8 # keep this comment
+
+[[count_api]]
+provider = "mistral"
+reference = "https://example.com"
+models = ["b", "d"]
+[count_api.single_message_overhead]
+"d" = 3
 """
 
 
@@ -58,6 +87,39 @@ class CalibrateOverheadTest(unittest.TestCase):
     def test_mapping_framing_is_enough(self):
         manifest = tomllib.loads(MANIFEST.replace('["a", "b"]\n', '["a", "b"]\nframing = {}\n', 1))
         self.assertEqual(list(uncalibrated(manifest)), [("anthropic", "c")])
+
+    @patch("sys.argv", ["calibrate_overhead.py", "--write"])
+    @patch.dict("os.environ", MISTRAL_API_KEY="test-key")
+    def calibrate(self, costs):
+        with TemporaryDirectory() as root:
+            path = Path(root) / "bpe" / "test.toml"
+            path.parent.mkdir()
+            path.write_text(MISTRAL, encoding="utf-8")
+            with patch("calibrate_overhead.FAMILIES", Path(root)), patch(
+                "calibrate_overhead.count", side_effect=lambda provider, model, text: costs[model] + len(text)
+            ):
+                failed = main()
+            return failed, path.read_text(encoding="utf-8")
+
+    def test_write_splits_measurements_between_tables_for_the_same_provider(self):
+        failed, text = self.calibrate({"a": 15, "b": 3})
+        self.assertFalse(failed)
+        expected = MISTRAL.replace(
+            'models = ["a"]\n', 'models = ["a"]\n\n[count_api.single_message_overhead]\n"a" = 15\n'
+        ).replace('"d" = 3', '"b" = 3\n"d" = 3')
+        self.assertEqual(text, expected)
+
+    def test_invalid_overhead_leaves_the_entire_file_untouched(self):
+        failed, text = self.calibrate({"a": 15, "b": 65536})
+        self.assertTrue(failed)
+        self.assertEqual(text, MISTRAL)
+
+    def test_misplaced_entries_in_valid_toml_prevent_replacement(self):
+        misplaced = MISTRAL.replace('"d" = 3', '"a" = 15\n"b" = 3\n"d" = 3')
+        with patch("calibrate_overhead.insert_overheads", return_value=misplaced):
+            failed, text = self.calibrate({"a": 15, "b": 3})
+        self.assertTrue(failed)
+        self.assertEqual(text, MISTRAL)
 
     def test_gemini_calibration_skips_groups_with_role_framing(self):
         text = """[[count_api]]
