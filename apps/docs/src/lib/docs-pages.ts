@@ -5,7 +5,7 @@ import { languageNames } from './api/reference.ts';
 type Link = { label: string; href: string };
 export type NavGroup = {
   title: string;
-  links: (Link & { external?: boolean; children?: Link[] })[];
+  links: (Link & { markdownHref?: string; external?: boolean; children?: Link[] })[];
 };
 
 export const docsNav: NavGroup[] = [
@@ -20,7 +20,11 @@ export const docsNav: NavGroup[] = [
   {
     title: 'SDK',
     links: [
-      ...languages.map((language) => ({ label: languageNames[language], href: `/docs/${language}` })),
+      ...languages.map((language) => ({
+        label: languageNames[language],
+        href: `/docs/${language}`,
+        markdownHref: `/docs/${language}.md`,
+      })),
       {
         label: 'Rust',
         href: rustDocsLive
