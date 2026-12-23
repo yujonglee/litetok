@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { site } from '../project.mjs';
 import { docsPages } from '../src/lib/docs-pages.ts';
+import { notebookUrl } from '../src/lib/share-links.ts';
 
 const docsDir = fileURLToPath(new URL('..', import.meta.url));
 const preview = (process.env.PREVIEW_ORIGIN || 'http://127.0.0.1:4321').replace(/\/$/, '');
@@ -218,9 +219,8 @@ describe('docs Worker routes', () => {
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(await second.json()).toEqual({ id });
 
-    const legacy = await fetch(`${preview}/s/${id}`, { redirect: 'manual' });
-    expect(legacy.status).toBe(301);
-    const link = new URL(legacy.headers.get('location')!, preview);
+    await get(`/s/${id}`, { status: 404 });
+    const link = notebookUrl(new URL(preview), id);
     expect(link.href).toBe(`${preview}/?state=${id}#try`);
     const shareRes = await fetch(link);
     expect(shareRes.status).toBe(200);
@@ -276,7 +276,7 @@ describe('docs Worker routes', () => {
     expect(sharedDraft(html)).toEqual({ text: 'Count tokens in any language.', model: 'gpt-5', exactTokens: 6 });
   });
 
-  it.each(['/s/nonexistent', '/?state=', '/?state=bad', '/?state=bad&state=other', `/?state=${crypto.randomUUID()}`])(
+  it.each(['/?state=', '/?state=bad', '/?state=bad&state=other', `/?state=${crypto.randomUUID()}`])(
     'returns 404 with no-store headers for %s',
     async (path) => {
       await get(path, { status: 404, ...uncached });
