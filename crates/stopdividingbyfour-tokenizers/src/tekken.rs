@@ -60,10 +60,6 @@ impl Tekken {
     pub fn count_ordinary(&self, text: &str) -> usize {
         self.encode_ordinary(text).len()
     }
-
-    pub fn token_bytes(&self, token: u32) -> Option<Vec<u8>> {
-        self.bpe.decode_bytes(&[token]).ok()
-    }
 }
 
 /// Mistral applies the rank offset for special tokens after ordinary encoding.

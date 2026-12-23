@@ -37,7 +37,6 @@ impl Dataset {
         layout: Layout,
         expected_sha256: Option<&str>,
     ) -> Result<Self> {
-        assert!(layout.folds > 0, "a layout needs at least one fold");
         if expected_sha256
             .is_some_and(|pin| pin.len() != 64 || !pin.bytes().all(|b| b.is_ascii_hexdigit()))
         {
@@ -111,7 +110,7 @@ impl Dataset {
                 });
             };
             let count = docs.entry((doc.split, doc.domain.clone())).or_default();
-            let fold = *count % layout.folds;
+            let index = *count;
             *count += 1;
             for (_, text) in doc.samples {
                 if !seen.insert(key(&text)) {
@@ -120,7 +119,7 @@ impl Dataset {
                 rows.push(Row {
                     text,
                     domain: doc.domain.clone(),
-                    fold,
+                    doc: index,
                 });
             }
         }
@@ -153,7 +152,6 @@ mod tests {
 
     const LAYOUT: Layout = Layout {
         splits: &["train", "test"],
-        folds: 2,
     };
 
     fn line((source, split, text): &(&str, &str, &str)) -> String {
@@ -186,7 +184,7 @@ mod tests {
     }
 
     #[rstest]
-    fn reads_folds_and_checks_the_pin(temp_dir: tempfile::TempDir) {
+    fn numbers_documents_and_checks_the_pin(temp_dir: tempfile::TempDir) {
         let docs = [
             ("a", "train", "one"),
             ("b", "train", "two"),
@@ -196,14 +194,15 @@ mod tests {
         write(temp_dir.path(), &[("one.jsonl", &docs)]);
         let mut data = read(temp_dir.path(), None).unwrap();
         let pin = data.sha256.clone();
-        let folds: Vec<_> = data.split("train").iter().map(|r| r.fold).collect();
-        assert_eq!(folds, [0, 1, 0]);
+        let docs_of = |split| -> Vec<_> { data.split(split).iter().map(|r| r.doc).collect() };
+        assert_eq!(docs_of("train"), [0, 1, 2]);
+        assert_eq!(docs_of("test"), [0]);
         assert_eq!(data.split("test")[0].text, "four");
         data.require_nonempty().unwrap();
         let row = |text: &str| Row {
             text: text.into(),
             domain: "x".into(),
-            fold: 0,
+            doc: 0,
         };
         assert_eq!(data.extend("test", [row("ONE "), row("five")]), 1);
         assert!(matches!(
@@ -231,6 +230,21 @@ mod tests {
         );
         let moved = read(temp_dir.path(), Some(&pin)).unwrap();
         assert_eq!(texts(&moved), expected);
+    }
+
+    #[rstest]
+    fn samples_share_the_number_of_their_document(temp_dir: tempfile::TempDir) {
+        let doc = |source: &str, domain: &str| {
+            format!(
+                r#"{{"source":"{source}","split":"train","domain":"{domain}","samples":[["s","{source} 1"],["s","{source} 2"]]}}"#
+            ) + "\n"
+        };
+        let text = doc("a", "ko") + &doc("b", "ko") + &doc("c", "en");
+        fs::write(temp_dir.path().join("a.jsonl"), text).unwrap();
+        let data = read(temp_dir.path(), None).unwrap();
+        let docs_of = |group| -> Vec<_> { data.group(group, "train").map(|r| r.doc).collect() };
+        assert_eq!(docs_of("ko"), [0, 0, 1, 1]);
+        assert_eq!(docs_of("en"), [0, 0]);
     }
 
     #[rstest]

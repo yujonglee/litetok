@@ -1,47 +1,48 @@
 //! Fit request totals without a tokenizer vocabulary or token boundaries.
 use std::collections::{BTreeMap, HashMap};
 
-use ndarray::{Array1, Array2};
 use serde::Serialize;
-use stopdividingbyfour_core::{features, LinearV1Weights, SingleUserEstimator, FEATURE_COUNT};
+use stopdividingbyfour_core::{LinearV1Weights, SingleUserEstimator};
 use stopdividingbyfour_registry::{Entry, Source, TokenizerFamily};
 
 use crate::{
     dataset::{sha256_hex, Corpus, Row},
     error::{Error, Result},
-    eval::{metrics, passes_mape_gate, GateReport, Metrics, MAX_TEST_MAPE},
+    eval::{gate, metrics, Metrics, MAX_TEST_MAPE},
+    files::{self, Generated, GoldenTexts},
     fit,
-    training::{ArtifactBundle, TargetOutcome, TrainedArtifact},
+    training::{self, Design},
 };
 
-#[derive(Debug, Serialize)]
-pub struct RequestReport<'a> {
-    pub model: &'a str,
-    pub family: TokenizerFamily,
-    pub count: &'static str,
-    pub source: &'a Source,
-    pub corpus: &'a str,
-    pub train_rows: usize,
-    pub calibration: Metrics,
-    pub test: Metrics,
-    pub gate: GateReport,
+#[derive(Serialize)]
+struct GateReport {
+    max_test_mape: f64,
+    passed: bool,
+}
+
+#[derive(Serialize)]
+struct Report<'a> {
+    model: &'a str,
+    family: TokenizerFamily,
+    count: &'static str,
+    source: &'a Source,
+    corpus: &'a str,
+    train_rows: usize,
+    calibration: Metrics,
+    test: Metrics,
+    gate: GateReport,
 }
 
 type Labeled<'a> = BTreeMap<&'static str, Vec<(&'a Row, usize)>>;
 
-/// The corpus rows that have a recorded request count. The others are skipped.
-pub(crate) fn label<'a>(entry: &Entry, pin: &str, corpus: &'a Corpus) -> Result<Labeled<'a>> {
+/// The corpus rows that have a count in `counts`, the entry's label file. The others are skipped.
+pub(crate) fn label<'a>(entry: &Entry, counts: &[u8], corpus: &'a Corpus) -> Result<Labeled<'a>> {
     let id = entry.id();
-    let path = entry.counts_path();
-    let bytes = match std::fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(source) => return Err(Error::RequestFile { path, source }),
-    };
-    if sha256_hex(&bytes) != pin {
+    if sha256_hex(counts) != entry.source.sha256() {
         return Err(Error::RequestDigest { id: id.to_string() });
     }
     let mut counts: HashMap<String, usize> =
-        serde_json::from_slice(&bytes).map_err(|source| Error::RequestJson {
+        serde_json::from_slice(counts).map_err(|source| Error::RequestJson {
             id: id.to_string(),
             source,
         })?;
@@ -90,63 +91,81 @@ fn estimator(entry: &Entry, weights: LinearV1Weights) -> SingleUserEstimator<'_>
     }
 }
 
-/// Scores installed weights on the labeled test rows.
-pub fn evaluate(
-    entry: &Entry,
-    pin: &str,
-    corpus: &Corpus,
-    weights: [f32; FEATURE_COUNT],
-) -> Result<Metrics> {
-    let spec = estimator(
-        entry,
-        LinearV1Weights::new(weights).expect("finite coefficients"),
-    );
-    Ok(score(&spec, &label(entry, pin, corpus)?["test"]))
+/// Fits labeled request totals.
+pub fn fit(rows: &[(&Row, usize)]) -> LinearV1Weights {
+    let design = Design::new(rows.iter().map(|&(row, _)| row), &fit::REQUEST);
+    let counts: Vec<_> = rows.iter().map(|&(_, count)| count).collect();
+    training::train(&design, &fit::REQUEST, &counts)
 }
 
-pub fn train<'a>(entry: &'a Entry, pin: &str, corpus: &'a Corpus) -> Result<TargetOutcome<'a>> {
-    let id = entry.id();
-    let splits = label(entry, pin, corpus)?;
+/// The generated files of one entry. `counts` is its label file.
+pub fn generate(
+    entry: &Entry,
+    counts: &[u8],
+    corpus: &Corpus,
+    golden: &GoldenTexts,
+) -> Result<Generated> {
+    let splits = label(entry, counts, corpus)?;
     let train = &splits["train"];
-    let mut xs = Array2::zeros((train.len(), FEATURE_COUNT));
-    for (mut x, (row, _)) in xs.rows_mut().into_iter().zip(train) {
-        for (out, feature) in x.iter_mut().zip(features(row.raw())) {
-            *out = f64::from(feature);
-        }
-    }
-    let ys = Array1::from_iter(train.iter().map(|(_, n)| *n as f64));
-    // The request sample is balanced across domains, so each row has equal importance.
-    let coeffs = fit::fit(&xs, &ys);
-    let spec = estimator(entry, fit::linear_weights(&coeffs));
-    let evaluate = |split: &str| score(&spec, &splits[split]);
-    let test = evaluate("test");
-    let passed = passes_mape_gate(test.mape());
-    eprintln!(
-        "[{id}] single-user-message test MAPE {:.2}% -> {}",
-        test.mape() * 100.0,
-        if passed { "pass" } else { "FAIL" }
-    );
-    test.print_groups();
-    if !passed {
-        return Ok(TargetOutcome::FailedGate);
-    }
-    let report = Box::new(RequestReport {
+    let spec = estimator(entry, fit(train));
+    let test = score(&spec, &splits["test"]);
+    gate(entry.id().as_str(), "test", test.mape(), MAX_TEST_MAPE)?;
+    let report = Report {
         model: spec.id.as_str(),
         family: entry.family,
         count: "one nonempty user text message, default settings",
         source: &entry.source,
         corpus: &corpus.sha256,
         train_rows: train.len(),
-        calibration: evaluate("calibration"),
+        calibration: score(&spec, &splits["calibration"]),
         test,
         gate: GateReport {
             max_test_mape: MAX_TEST_MAPE,
             passed: true,
         },
-    });
-    Ok(TargetOutcome::Passed(Box::new(ArtifactBundle {
-        id,
-        source: &entry.source,
-        artifact: TrainedArtifact::Request { spec, report },
-    })))
+    };
+    files::request(golden, &entry.source, &spec, &report)
+}
+
+#[cfg(test)]
+mod tests {
+    use stopdividingbyfour_registry::Registry;
+
+    use super::*;
+    use crate::{dataset, workspace};
+
+    #[test]
+    fn test_error_and_the_pinned_digest_gate_request_fits() {
+        const ID: &str = "claude-4.7-5.x";
+        let corpus = dataset::committed().unwrap();
+        let golden = GoldenTexts::load(workspace::root()).unwrap();
+        let read = |file| std::fs::read_to_string(Registry::bundled_dir().join(ID).join(file));
+        let (manifest, counts) = (
+            read("tokenizer.toml").unwrap(),
+            read("counts.json").unwrap(),
+        );
+        let run = |manifest: &str, counts: &str| {
+            let registry = Registry::from_manifests(&[(ID, manifest)]).unwrap();
+            generate(&registry.entries()[0], counts.as_bytes(), &corpus, &golden)
+        };
+        run(&manifest, &counts).unwrap();
+
+        let mut wrong: BTreeMap<String, usize> = serde_json::from_str(&counts).unwrap();
+        for row in corpus.split("test") {
+            if let Some(count) = wrong.get_mut(&sha256_hex(row.raw())) {
+                *count *= 10;
+            }
+        }
+        let wrong = serde_json::to_string(&wrong).unwrap();
+        assert!(matches!(
+            run(&manifest, &wrong),
+            Err(Error::RequestDigest { .. })
+        ));
+        let pin = |counts: &str| sha256_hex(counts.as_bytes());
+        let manifest = manifest.replace(&pin(&counts), &pin(&wrong));
+        assert!(matches!(
+            run(&manifest, &wrong),
+            Err(Error::Gate { split: "test", max, .. }) if max == 25.0
+        ));
+    }
 }

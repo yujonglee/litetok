@@ -4,22 +4,22 @@
 | --- | --- |
 | `corpus/*.jsonl` | The frozen corpus, one file per language or kind of text, listed in [`groups.py`](../scripts/groups.py). |
 | `fixtures.jsonl` | The original handwritten samples, added to the corpus after it is read. |
-| `labels/<tokenizer_id>.json` | Exact raw-text counts for one measured tokenizer ID across all splits. |
+| `labels/<tokenizer_id>.json` | Exact raw-text counts for one measured tokenizer ID across all splits. Raw-text weights are fitted from the corpus and these files, without the tokenizer. |
 
 Provider-reported single-user request counts live with their registry entry in `crates/stopdividingbyfour-registry/tokenizers/<name>/counts.json`. Hosted raw-text counts use the same split order and label directory as local encodings.
 
-The trainer reads every `*.jsonl` file in `corpus/`. Ordinary Cargo builds and tests use the packaged weights and never read it. The docs build shows one `test` sample per file with its exact counts, and fails if a label file does not match the corpus.
+The trainer reads every `*.jsonl` file in `corpus/`. Its tests refit every bundled model and require the committed weights, golden results and reports byte for byte. A change to the corpus, the labels or the recipe therefore fails the tests until you [train](#train). Ordinary Cargo builds and the tests of other crates use the packaged weights and never read the corpus. The docs build shows one `test` sample per file with its exact counts, and fails if a label file does not match the corpus.
 
 ## Reproduce the feature selection study
 
-Run the offline refits from the repository root with the default corpus. The ignored test verifies the corpus and fixture hashes, reads the bundled raw label vectors and pinned request totals, and checks the full refits against every installed coefficient bit. It writes the [training guide’s feature selection data](../../../apps/docs/src/components/reference/FeatureSelection.astro) to the build directory. Review the comparison before refreshing the docs copy.
+Run the offline refits from the repository root. They always use the checked-in corpus. The study covers the 14 raw-text tokenizers listed in `STUDIED` in the [experiment](../research/ablation.rs) and the request fit. The ignored test verifies the corpus and fixture hashes, reads the label files and pinned request totals, and checks each full refit against the installed coefficient bits. It writes the [training guide’s feature selection data](../../../apps/docs/src/components/reference/FeatureSelection.astro) to the build directory. Review the comparison before refreshing the docs copy.
 
 ```sh
 mise exec -- cargo test --locked --release -p stopdividingbyfour-train feature_ablation -- --ignored
 diff -u apps/docs/data/feature-ablation.json target/feature-ablation.json
 ```
 
-The [experiment](../research/ablation.rs) omits one column at a time and refits on training rows only. It also tests joint removals and shared script coefficients. Each split reports ordinary MAPE in percent, averaged equally over bundled tokenizers. `check` uses validation for raw counts and calibration for request totals. `worstValidation` is the largest increase across individual tokenizer and domain pairs. `worstTest` first averages across tokenizers within each domain. Both changes use percentage points.
+The experiment omits one column at a time and refits on training rows only. It also tests joint removals and shared script coefficients. Each split reports ordinary MAPE in percent, averaged equally over the studied tokenizers. `check` uses validation for raw counts and calibration for request totals. `worstValidation` is the largest increase across individual tokenizer and domain pairs. `worstTest` first averages across tokenizers within each domain. Both changes use percentage points.
 
 ## Add a group
 
@@ -31,46 +31,68 @@ A group is one file in `corpus/` with one `domain`, such as a language or a kind
    ```sh
    mise exec -- pnpm nx run stopdividingbyfour-train:collect-corpus
    ```
-3. Score the installed weights on the test split, then retrain. Both commands print the error of each group, worst first.
-
-   The pair table is frozen under `linear-v1`. Keep it when the corpus changes. A new table requires a new contract ID, SDK support and retraining.
-
-   ```sh
-   mise exec -- pnpm nx run stopdividingbyfour-train:evaluate --all
-   mise exec -- pnpm nx run stopdividingbyfour-train:train --all
-   ```
-   The `importance` function in [`training.rs`](../src/training.rs) gives English Wikipedia, Python, JavaScript and JSON samples triple weight and standalone prompts tenfold weight in raw-text fits. Single-user request fits give each labeled training row equal weight because the sample is balanced across domains.
-4. Rebuild the raw-text labels as described below, including the hosted counts. Refresh the [catalog probes](../../stopdividingbyfour-registry/families/README.md#adding-a-model) and verify that checkpoints sharing an estimator still agree on the expanded corpus.
-
-   ```sh
-   mise exec -- cargo run --locked --release -p stopdividingbyfour-train -- sources
-   ```
+3. Follow the steps for a [changed corpus](#refresh). The diff of each `generated/report.json` shows the error of every group.
 
 Models fitted from provider request counts only use samples listed in their `counts.json`, so a new group has no effect on them until its samples are counted.
 
-## Rebuild the raw-text labels
-
-The offline `labels` command verifies and copies pinned hosted counts. To refresh either Grok label file, supply `GROK_API_KEY` in the environment and run the collector with `grok-4.20` or `grok-4.7`. It sends each frozen sample to xAI's `/v1/tokenize-text` and verifies that the returned bytes reproduce the input.
+## Train
 
 ```sh
-mise exec -- python crates/stopdividingbyfour-train/scripts/collect_grok.py grok-4.7 --out target/labels
+mise exec -- pnpm nx run stopdividingbyfour-train:train --output-style=static [OWNER/REPO[=TOKENIZER_ID] ...]
 ```
 
-Review the counts, copy the new file to `data/labels/`, pin the printed SHA-256 in the corresponding `tokenizer.toml` and retrain the estimator.
+One command brings every generated file up to date. The [catalog guide](../../stopdividingbyfour-registry/families/README.md#adding-a-model) explains when to name repositories. The command:
 
-The trainer needs CMake and a C++ compiler for SentencePiece. Run from the repository root with `STOPDIVIDINGBYFOUR_CORPUS` and `STOPDIVIDINGBYFOUR_CORPUS_SHA256` unset to reproduce the checked-in files.
+1. Counts the corpus with each local tokenizer whose labels are missing or stale.
+2. Pins the given Hugging Face repositories.
+3. Decides which tokenizers [share weights](#sharing).
+4. Counts pinned files that have not been compared with their tokenizer's labels yet.
+5. Fits all weights, checks the error limits, and writes the changed files.
+6. Updates the published snapshot, the Cargo features and the feature list in the facade README.
 
-```sh
-cargo run --locked --release -p stopdividingbyfour-train -- labels --out crates/stopdividingbyfour-train/data/labels --all
-```
+A raw-text fit needs a validation MAPE of at most 20%. Its test error is reported and decides nothing. A request fit has no validation samples and needs a test MAPE of at most 25%.
 
-`--all` selects the [catalog](../../stopdividingbyfour-registry/families/README.md) entries with a measured label source. To generate a subset, replace `--all` with tokenizer IDs or `--model` followed by full model IDs. An explicit selection that includes an unknown or unmeasured entry fails before generation. Each output file is replaced atomically. An interrupted batch can be resumed by naming the remaining IDs. Use a separate output directory for a different corpus.
+A failure before the files are written leaves the working tree unchanged. If the command is interrupted while it writes, undo its changes to `crates/stopdividingbyfour-registry` and `data/labels` with Git and run it again.
+
+The trainer needs CMake and a C++ compiler for SentencePiece. It verifies the SHA-256 of each downloaded tokenizer file before it caches it.
+
+### Sharing
+
+A tokenizer reuses the weights of another one if this costs at most 0.25 percentage points of error overall and 1 point in every domain. Otherwise it gets its own weights. The rule is in [`sharing.rs`](../src/sharing.rs).
+
+- The cost is the increase in error on training documents that neither fit has seen, from three document folds. Both limits apply to the upper end of a one-sided 95% interval, so an uncertain result leads to separate weights.
+- The overall figure weights samples by `METRIC` in [`eval.rs`](../src/eval.rs). English Wikipedia, Python, JavaScript and JSON samples count three times, and standalone prompts ten times.
+- Tokenizers with equal counts can always share, but a local tokenizer never uses weights trained on hosted counts.
+- A tokenizer with its own weights keeps them. If it could now reuse others, the command prints a note, and [deleting its row](../../stopdividingbyfour-registry/families/README.md#shared-weights) has it decided again.
+
+### Refresh
+
+Every run refits all tokenizers with one recipe per kind of label, so the committed labels reproduce every shipped weight. Unchanged inputs give unchanged files. Changed inputs replace the weights even where the error rises, as long as it stays within the limits. Review the old and new error that the command prints for each changed fit, and the reports by domain.
+
+- **Changed corpus or fixtures.** Run `check-corpus`, [collect](#hosted-labels) the counts of every hosted tokenizer again, then train once.
+- **Changed recipe.** Change only `RAW` in [`fit.rs`](../src/fit.rs), on unchanged data, and compare the error of each domain. `RAW` weights samples by `METRIC`. To change those weights, give `RAW` its own table, because `METRIC` also decides which tokenizers share. Request fits use `REQUEST`, which counts every sample once.
+
+The pair table is frozen under `linear-v1`. A new table requires a new contract ID, SDK support and retraining.
+
+## Raw-text labels
 
 Each file records `tokenizer_id`, the source, `corpus_sha256`, `fixtures_sha256`, and `counts`. Within each split, `counts[split][i]` labels `corpus.split(split)[i]` from the trainer. The frozen corpus comes first, then the supplemental fixtures in file order after duplicate removal. The two hashes cover the corpus snapshot and the exact fixture file respectively. A zero count is valid if the tokenizer normalizes a sample away.
 
-The generator uses the encoding bundled with tiktoken-rs or verifies the SHA-256 of a downloaded tokenizer before caching it. It encodes each sample independently without padding, truncation, added BOS/EOS, or chat formatting. It preserves the trainer's handling of literal special strings in Hugging Face tokenizers. The [survey](../../stopdividingbyfour-registry/families/probes.toml) has separate edge cases and control probes, which are excluded from the training files.
+The trainer encodes each sample independently without padding, truncation, added BOS/EOS, or chat formatting. It counts literal special strings such as `<|endoftext|>` as plain text, and stops if a tokenizer adds special tokens or a count is impossible for its text. The [survey](../../stopdividingbyfour-registry/families/probes.toml) has separate edge cases and control probes, which are excluded from the training files.
 
-This command only generates counts. The existing `tokenizer` command still labels its inputs, fits weights, and checks accuracy separately.
+### Hosted labels
+
+The trainer never contacts a provider. It stops before counting anything if hosted labels are missing or belong to another corpus, and prints the command for each one. The [collector](../scripts/collect_hosted.py) takes the tokenizer ID, reads `label_source` from the family file and sends each corpus and fixture text to the provider in its own request, about 17,000 in total.
+
+```sh
+mise exec -- python crates/stopdividingbyfour-train/scripts/collect_hosted.py grok-4.7
+```
+
+Grok models need `GROK_API_KEY`. The collector counts them with xAI's `/v1/tokenize-text` and verifies that the returned bytes reproduce the input.
+
+Other models need a [`[[count_api]]`](../../stopdividingbyfour-registry/families/README.md#provider-counting) entry with a measured overhead, which the collector subtracts from the endpoint's total. Anthropic models are rejected because their counts train request fits. Before trusting the first file from an endpoint, compare a sample of its counts, including texts with outer whitespace. Nobody has verified that the overhead is the same for every text.
+
+The collector writes to `data/labels/`. If the file exists, every text that has not changed must keep its count. Otherwise the collector saves nothing and prints how many counts differ and their mean ratio. Pass `--replace` to accept the new counts, then train.
 
 ## Corpus format
 
@@ -87,22 +109,20 @@ Each file must contain at least one document. Use one UTF-8 JSON object per line
 {"source": "doc-42", "domain": "support", "split": "train", "samples": [["excerpt", "How do I change my account settings?"]]}
 ```
 
-Use non-blank strings for `source`, `domain`, and both parts of each `[kind, text]` pair. Every document needs at least one sample. Across all files, sources must be unique and sample texts must be unique after collapsing whitespace and lowercasing. Every domain needs documents in all four splits (`train`, `validation`, `calibration`, `test`). The check and the trainer both reject a corpus where one is missing.
+Use non-blank strings for `source`, `domain`, and both parts of each `[kind, text]` pair. Every document needs at least one sample. Across all files, sources must be unique and sample texts must be unique after collapsing whitespace and lowercasing. Every domain needs documents in all four splits (`train`, `validation`, `calibration`, `test`). The check and the trainer both reject a corpus where one is missing. The check also requires 20 training documents in every domain, so that errors can be compared domain by domain.
 
 `fmt-corpus` validates the whole corpus before rewriting any files. It uses the collection script's field order, spacing and escaping, preserving sample text and record order. Review the diff before committing because the digest includes JSON formatting.
 
 File names only organize the documents: the `domain` field is what reports group by. The trainer orders documents by the SHA-256 of their `source` and digests their lines in that order, so moving documents between files changes neither the fit nor the digest. Adding, removing or editing a document changes both.
 
-After a corpus or fixture change, `evaluate --all`, `tokenizer --all` and `labels --all` skip hosted raw counts collected for a different snapshot and print the affected IDs. Explicit selections require matching counts. Refresh and pin both Grok label files before rebuilding the docs, then retrain those estimators.
-
 ## Training on another corpus
 
-Set `STOPDIVIDINGBYFOUR_CORPUS` to a directory of JSONL files or to an `s3://bucket/prefix` holding them, and optionally `STOPDIVIDINGBYFOUR_CORPUS_SHA256` to the expected digest. S3 uses the AWS CLI with the job's credentials and removes the temporary download afterwards.
+Set `STOPDIVIDINGBYFOUR_CORPUS` to a directory of JSONL files or to an `s3://bucket/prefix` holding them, and optionally `STOPDIVIDINGBYFOUR_CORPUS_SHA256` to the expected digest. S3 uses the AWS CLI with the job's credentials and removes the temporary download afterwards. The command replaces the label files of local tokenizers and the registry's generated files in the working tree. Fits of provider counts that do not cover the corpus stay as they are.
 
 ```sh
 export STOPDIVIDINGBYFOUR_CORPUS="s3://${CORPUS_BUCKET}/snapshots/${CORPUS_REVISION}/"
 export STOPDIVIDINGBYFOUR_CORPUS_SHA256="${CORPUS_SHA256:?set the expected corpus digest}"
-cargo run --locked --release -p stopdividingbyfour-train -- tokenizer --all
+cargo run --locked --release -p stopdividingbyfour-train -- train
 cargo build --locked --release -p stopdividingbyfour-runtime
 ```
 

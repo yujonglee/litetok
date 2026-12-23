@@ -1,8 +1,0 @@
-family = "unigram"
-
-[source]
-type = "huggingface"
-repo = "FacebookAI/xlm-roberta-base"
-revision = "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089"
-file = "tokenizer.json"
-sha256 = "a898ea75433890f6610f4e470b8ebeb0c21dce5c8dd61f892eb09eb5919d2e2c"

@@ -12,18 +12,24 @@ and independent video rules for `provider-events-v3` and `media-v3`.
 
 - **Data revision** (`version`). The publisher increments this number when the catalog changes. Callers can use it to identify the data in memory.
 - **Wire schema** (`schema_major`). The current schema is **1** at `/v1`. A breaking format needs a new major, a separate URL namespace and readers for that major. Readers reject unknown fields, incompatible required rules and invalid references atomically.
-- **SDK behavior**. Revision 13 uses `linear-v1`, `provider-events-v2` and `media-v2`. A profile snapshot requires a reader that supports both v3 rules. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support.
+- **SDK behavior**. The current snapshot uses `linear-v1`, `provider-events-v2` and `media-v2`. A profile snapshot requires a reader that supports both v3 rules. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support.
 
 ## How the profile schema binds
+
+This section describes the specified format. The current snapshot still stores framing on each model
+and has `coefficients_sha256`, a digest of the coefficients alone, in place of `fit_sha256`.
 
 Each exact model ID selects a tokenizer and maps request shapes to named profiles. For example,
 Astra selects `o200k_base` for text and `oai-compact` for Chat and Responses. The profile supplies
 the first-user cost for both local estimation and the measured Responses baseline.
 
 The Rust build validates the training artifacts and generates both the bundled tables and
-the wire snapshot. Each learned assignment references one fit. A raw fit can be reused
-across tokenizers with matching corpus count digests. A single-user fit fixes its training
-model, source digest and original frame for one nonempty user message at default settings.
+the wire snapshot. Each learned assignment references one fit. The trainer decides which
+tokenizers [reuse weights](../../crates/stopdividingbyfour-registry/families/README.md#shared-weights).
+Those with matching corpus count digests reference the same raw fit. Without matching digests,
+the snapshot repeats the `bits` in a fit under the tokenizer's own ID, and `training` names the source
+that was counted. A single-user fit fixes its training model, source digest and original frame
+for one nonempty user message at default settings.
 Edit the target frame separately. The runtime subtracts the original message and reply
 overhead before applying the target, and checks both frames when reporting calibration.
 
@@ -40,11 +46,12 @@ bytes for digest verification. Exact counting requires an available local encode
 
 ## Publish a revision
 
-Regenerate after changing the catalog and commit `public/v1/latest.json`.
+[Training](../../crates/stopdividingbyfour-train/data/README.md#train) also updates the snapshot. After any
+other change to the catalog or the media rules, regenerate it and commit `public/v1/latest.json`.
 The same command syncs the per-tokenizer Cargo features in the runtime, facade and
 FFI crates and the feature list in the facade README. Commit those changes when
 adding or removing a bundled estimator under `crates/stopdividingbyfour-registry/tokenizers/`.
-CI compares it with the Rust projection and checks that the revision advances when
+CI compares the snapshot with the Rust projection and checks that the revision advances when
 the catalog changes. A push to main deploys the Worker.
 
 ```sh

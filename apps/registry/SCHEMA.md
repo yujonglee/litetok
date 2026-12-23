@@ -231,6 +231,7 @@ The target profile and current model membership can change independently.
 
 - Raw assignments require a raw fit. Cross-tokenizer reuse requires a matching corpus digest on
   both sides. Same-ID assignments omit that proof. Count equivalence grants estimation only.
+  `training` names the labels that produced the weights, which may belong to another tokenizer.
 - Single-user assignments require a same-ID request fit and an exact model with a Messages target.
   Score text jointly, add target event overhead, subtract the trained one-user baseline once and
   clamp to at least one. Apply media separately. Opus 4.7 replaces Sonnet's 2 + 6 with 5 + 6.

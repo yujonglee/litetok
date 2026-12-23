@@ -1,10 +1,5 @@
 evidence = "measured"
-
-[estimator]
-id = "mistral-large-4"
-scope = "raw_text"
-train_on = "mistralai/Mistral-Large-4-1T-A52B"
-reuse = "matching_raw_counts"
+label_source = "mistralai/Mistral-Large-4-1T-A52B"
 
 [[source]]
 kind = "tekken"

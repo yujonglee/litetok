@@ -61,8 +61,11 @@ CodSpeed includes the registration file, Criterion macro and function names, gro
 Compare file-backed engines using the same tokenizer.json. Supply its name with `--tokenizer` so the result records which file you used. Use plain text without special-token markers for exact-count comparisons. Chat templates and automatic BOS/EOS insertion are outside the benchmark.
 
 ```sh
-# A Llama 3 training run caches the registry-pinned tokenizer here.
-model=crates/stopdividingbyfour-train/cache/76e48799b099d43365bd24ccd8ecc5aedac831718da780552f03b0a6eb4412aa
+# The file that the registry pins for llama3.
+model=target/llama3.json
+curl --fail --location --create-dirs --output "$model" \
+  https://huggingface.co/NousResearch/Meta-Llama-3.1-8B/resolve/1f47e50cdbe801ad8a5174156ec3a0655108fb9f/tokenizer.json
+echo "76e48799b099d43365bd24ccd8ecc5aedac831718da780552f03b0a6eb4412aa  $model" | shasum -a 256 -c -
 for engine in hf tokie; do
   cargo run --locked --release -p stopdividingbyfour-bench -- \
     --engine "$engine" --tokenizer llama3 --model "$model"

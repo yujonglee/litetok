@@ -16,9 +16,3 @@ sha256 = "1948e2d48b0e7377f1bb5f1210f1ae5f984934e75713fc07e2452729b8365316"
 controls_sha256 = "2b7fd51a6f7c3026bf386fc24bff9ced417ca30ee39623a4a482c30f51ef0fde"
 reference = "https://github.com/mistralai/mistral-common/blob/v1.11.2/src/mistral_common/tokens/tokenizers/mistral.py#L440-L457"
 models = ["pixtral-12b-2409"]
-
-[estimator]
-id = "mistral-nemo"
-scope = "raw_text"
-train_on = "mistralai/Ministral-3-14B-Instruct-2512"
-reuse = "matching_raw_counts"

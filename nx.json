@@ -124,7 +124,6 @@
     "charts": { "cache": false },
     "readme": { "cache": false },
     "train": { "cache": false },
-    "evaluate": { "cache": false },
     "collect-corpus": { "cache": false },
     "clean": { "cache": false }
   },

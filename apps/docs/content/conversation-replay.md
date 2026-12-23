@@ -88,6 +88,8 @@ Median single-thread CPU time across seven measured rounds after one warm-up. Th
 
 ## Reproduce
 
+The study code was removed after commit `393a9a0`. Check out `5ab02ab`, the last commit with the corpus pinned below, and run from the workspace root.
+
 Use Python 3.12 with PyArrow, NumPy and Transformers 4.57.6 for data preparation. The scripts download immutable revisions; WildChat, SWE-agent and LongBench inputs are SHA-256 checked. The Rust harness runs on the host for which CPU results are needed. The directory argument holds large local artifacts and must be mounted read/write when running inside a container.
 
 ```sh
@@ -102,4 +104,4 @@ STOPDIVIDINGBYFOUR_CORPUS_SHA256=541a0a101cfd8f53097861174e108df24bc7ffb2a096352
 python3 "$study/report.py" "$workdir"
 ```
 
-The report includes results for every measured head, the 2,048 through 131,072 input budgets, length and language strata, and fallback decisions. [Preparation](../../../crates/stopdividingbyfour-train/research/conversations/prepare.py) · [Native scorer](../../../crates/stopdividingbyfour-train/research/conversations/replay.rs) · [Evaluation](../../../crates/stopdividingbyfour-train/research/conversations/report.py)
+The report includes results for every measured head, the 2,048 through 131,072 input budgets, length and language strata, and fallback decisions. [Preparation](https://github.com/yujonglee/stopdividingbyfour/blob/393a9a0/crates/stopdividingbyfour-train/research/conversations/prepare.py) · [Native scorer](https://github.com/yujonglee/stopdividingbyfour/blob/393a9a0/crates/stopdividingbyfour-train/research/conversations/replay.rs) · [Evaluation](https://github.com/yujonglee/stopdividingbyfour/blob/393a9a0/crates/stopdividingbyfour-train/research/conversations/report.py)

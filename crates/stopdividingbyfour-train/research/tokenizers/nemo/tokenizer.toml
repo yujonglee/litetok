@@ -1,7 +1,0 @@
-family = "bpe"
-[source]
-type = "huggingface"
-repo = "mistralai/Mistral-Nemo-Base-2407"
-revision = "a4477a2f977929a969745b69bbd62e03043551a5"
-file = "tokenizer.json"
-sha256 = "e11c71726323d33da7b8d6f6f269f1988931c0a52b7122bcdd8c05042974e0db"

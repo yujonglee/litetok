@@ -1,8 +1,0 @@
-family = "wordpiece"
-
-[source]
-type = "huggingface"
-repo = "google-bert/bert-base-multilingual-cased"
-revision = "3f076fdb1ab68d5b2880cb87a0886f315b8146f8"
-file = "tokenizer.json"
-sha256 = "f4a4d5bf7301717e261fafbe26e1eb967f6ba4cb3ae0ab7a29f4642ec229f386"

@@ -1,7 +1,0 @@
-family = "bpe"
-[source]
-type = "huggingface"
-repo = "tiiuae/falcon-7b"
-revision = "ec89142b67d748a1865ea4451372db8313ada0d8"
-file = "tokenizer.json"
-sha256 = "d6c5cdac1421ea998722aa88ea1cb630b2a9ec63bf8a85331bb3d9d321507186"

@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "mistralai/NemoChonk-Flash-422B-A24B-Preview"
 
 [[source]]
 kind = "huggingface"
@@ -11,11 +12,6 @@ models = ["mistral-5-flash", "mistral-5-0-flash", "mistral-5-nano", "mistral-5-0
 [source.checkpoints]
 "mistralai/NemoChonk-Flash-422B-A24B-Preview" = "5941d164b2d55751022d52304750b9878eafac29"
 "mistralai/NemoChonk-Nano-95B-A7B-Preview" = "8b1fcd46eae2d962c3ccdab0d1dc929990ac2a07"
-
-[estimator]
-id = "nemochonk"
-scope = "raw_text"
-train_on = "mistralai/NemoChonk-Flash-422B-A24B-Preview"
 
 # Responses input_tokens with "x" in each turn: 16 for user, 21 for user/assistant/user.
 [[count_api]]

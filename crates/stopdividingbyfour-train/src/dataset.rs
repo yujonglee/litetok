@@ -4,16 +4,13 @@
 use std::{ffi::OsString, path::Path};
 
 use serde::Deserialize;
-use stopdividingbyfour_dataset::{
-    fold_of,
-    source::{self, LocalDir},
-    Layout, Source,
-};
 pub use stopdividingbyfour_dataset::{sha256_hex, Dataset as Corpus, Row};
+use stopdividingbyfour_dataset::{
+    source::{self, LocalDir},
+    tag_hash, Layout, Source,
+};
 
 use crate::error::{Error, Result};
-
-pub const FOLDS: usize = 3;
 
 /// Every corpus group has documents in each of these. The other splits hold only fixtures.
 const GROUP_SPLITS: [&str; 4] = ["train", "validation", "calibration", "test"];
@@ -27,14 +24,27 @@ const LAYOUT: Layout = Layout {
         "legacy_short",
         "legacy_long",
     ],
-    folds: FOLDS,
 };
+
+const FIXTURES: &str = include_str!("../data/fixtures.jsonl");
 
 #[derive(Deserialize)]
 struct Fixture {
     split: String,
     tag: String,
     text: String,
+}
+
+/// The digest that label files record next to the corpus digest.
+pub fn fixtures_sha256() -> String {
+    sha256_hex(FIXTURES.as_bytes())
+}
+
+/// The committed corpus, whatever the environment says.
+#[cfg(test)]
+pub fn committed() -> Result<Corpus> {
+    let default = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/corpus");
+    load(source(None, &default)?.as_ref(), None)
 }
 
 /// `location` is a local directory or `s3://bucket/prefix`; without one, the corpus is `default`.
@@ -51,13 +61,12 @@ pub fn source(location: Option<OsString>, default: &Path) -> Result<Box<dyn Sour
 pub fn load(source: &dyn Source, expected_digest: Option<&str>) -> Result<Corpus> {
     let mut corpus = Corpus::read(source, LAYOUT, expected_digest)?;
     corpus.require_group_splits(&GROUP_SPLITS)?;
-    // Supplemental fixtures keep their original folds, derived from each tag.
-    for line in include_str!("../data/fixtures.jsonl").lines() {
+    for line in FIXTURES.lines() {
         let Fixture { split, tag, text } = serde_json::from_str(line)?;
         let row = Row {
             text,
+            doc: tag_hash(&tag),
             domain: format!("fixture-{tag}"),
-            fold: fold_of(&tag, FOLDS),
         };
         corpus.extend(&split, [row]);
     }

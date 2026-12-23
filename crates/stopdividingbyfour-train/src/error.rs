@@ -5,49 +5,6 @@ use stopdividingbyfour_registry::TokenizerFamily;
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
-/// Tokenizer-eligibility rejections: non-fatal for the rest of a multi-tokenizer batch.
-#[derive(Debug, thiserror::Error)]
-pub enum EligibilityError {
-    #[error("{name}: stored counts have no token boundaries")]
-    NoTokenBoundaries { name: String },
-    #[error("{name}: no split pattern for tiktoken encoding {encoding}")]
-    NoSplitPattern { name: String, encoding: String },
-    #[error("{name}: invalid tokenizer file: {source}")]
-    InvalidTokenizerFile {
-        name: String,
-        source: tokenizers::Error,
-    },
-    #[error("{name}: registry declares {declared}, tokenizer file contains {actual}")]
-    FamilyMismatch {
-        name: String,
-        declared: TokenizerFamily,
-        actual: TokenizerFamily,
-    },
-    #[error("{name}: no trainer for tokenizer family {family}")]
-    UnsupportedFamily {
-        name: String,
-        family: TokenizerFamily,
-    },
-    #[error("{name}: invalid source byte range {start}..{end}")]
-    InvalidOffsets {
-        name: String,
-        start: usize,
-        end: usize,
-    },
-    #[error("{name}: token {id} has no byte form in {preview:?}")]
-    NoByteForm {
-        name: String,
-        id: u32,
-        preview: String,
-    },
-    #[error("{name}: a token covers no bytes in {preview:?}")]
-    EmptyToken { name: String, preview: String },
-    #[error("{name}: tokens do not reproduce the input bytes of {preview:?}")]
-    BytesMismatch { name: String, preview: String },
-    #[error("{name}: tokens do not cover the input {preview:?}")]
-    Uncovered { name: String, preview: String },
-}
-
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
@@ -61,14 +18,7 @@ pub enum Error {
     #[error(transparent)]
     Env(#[from] envy::Error),
     #[error(transparent)]
-    Eligibility(#[from] EligibilityError),
-
-    #[error("source discovery: {0}")]
-    Discovery(String),
-    #[error("{0}: hosted raw counts need refreshing for this corpus or fixture set")]
-    UnmeasuredCorpus(String),
-    #[error(transparent)]
-    Lock(#[from] toml::ser::Error),
+    Toml(#[from] toml::ser::Error),
 
     // Inputs.
     #[error(
@@ -76,37 +26,75 @@ pub enum Error {
         .0.display()
     )]
     MissingCorpus(PathBuf),
-    #[error("no registered tokenizers in family {0}")]
-    EmptyFamily(TokenizerFamily),
     #[error(
-        "add crates/stopdividingbyfour-registry/tokenizers/{0}/tokenizer.toml to register {0}"
+        "unknown model ID {0:?}: neither the catalog nor a public Hub repository with a \
+        tokenizer.json has it"
     )]
-    Unregistered(String),
-
-    #[error("unknown model ID {0:?}")]
     UnknownModel(String),
-    #[error("unknown catalog tokenizer ID {0:?}")]
-    UnknownTokenizer(String),
-    #[error("{0} has no verified raw-text label source")]
-    NoLabelSource(String),
-    #[error(transparent)]
-    SentencePiece(#[from] sentencepiece::SentencePieceError),
 
-    // Labeling operational / integrity failures (hard errors).
+    // Tokenizer files.
+    #[error("{repo}: {reason}")]
+    Pin { repo: String, reason: String },
+    #[error("{0} has no pinned file that the trainer can read")]
+    NoTokenizerFile(String),
     #[error(transparent)]
     TokenizerFile(#[from] stopdividingbyfour_tokenizers::Error),
-    #[error("{name}: invalid tiktoken rank file: {message}")]
-    TiktokenRankFile { name: String, message: String },
-    #[error("{encoding}: failed to load tiktoken-rs reference: {message}")]
-    TiktokenReferenceLoad { encoding: String, message: String },
-    #[error("{encoding}: pinned file and pattern disagree with tiktoken-rs on {preview:?}")]
-    TiktokenReferenceMismatch { encoding: String, preview: String },
+    #[error(transparent)]
+    SentencePiece(#[from] sentencepiece::SentencePieceError),
+    #[error("{name}: invalid tokenizer file: {source}")]
+    InvalidTokenizerFile {
+        name: String,
+        source: tokenizers::Error,
+    },
+    #[error("{name}: catalog declares {declared}, tokenizer file contains {actual}")]
+    FamilyMismatch {
+        name: String,
+        declared: TokenizerFamily,
+        actual: TokenizerFamily,
+    },
+    #[error("unsupported tiktoken encoding {0}")]
+    UnsupportedEncoding(String),
     #[error("{0}")]
     Tokenizer(tokenizers::Error),
 
-    // Request-count models.
+    // Labels.
     #[error("{}: {source}", path.display())]
-    RequestFile { path: PathBuf, source: io::Error },
+    CountFile { path: PathBuf, source: io::Error },
+    #[error("{}: {source}", path.display())]
+    LabelJson {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
+    #[error(
+        "{0}: the raw-text labels are missing or count other texts or another tokenizer; run the \
+        train command"
+    )]
+    StaleLabels(String),
+    #[error(
+        "{0}: the hosted raw-text labels are missing or count other texts or another model; run \
+        crates/stopdividingbyfour-train/scripts/collect_hosted.py {0}"
+    )]
+    UncollectedLabels(String),
+    #[error("{0}: no family file declares a label_source for this label file")]
+    UndeclaredLabels(String),
+    #[error("{id}: invalid raw-text labels: {reason}")]
+    InvalidLabels { id: String, reason: &'static str },
+    #[error(
+        "{id}: no count evidence that the pinned file {sha256} agrees with the labels; run the \
+        train command"
+    )]
+    UnverifiedFile { id: String, sha256: String },
+    #[error(
+        "{id}: the pinned file {sha256} ({location}) disagrees with the labels; remove its pin, \
+        then add it with OWNER/REPO=ID as a new tokenizer"
+    )]
+    OtherCounts {
+        id: String,
+        sha256: String,
+        location: String,
+    },
+
+    // Request-count models.
     #[error("{id}: request count file does not match registry SHA-256")]
     RequestDigest { id: String },
     #[error("{id}: {source}")]
@@ -119,15 +107,46 @@ pub enum Error {
     #[error("{id}: labels must match corpus texts and cover train, calibration and test")]
     RequestCoverage { id: String },
 
-    // Installation.
-    #[error("{}: {message}", path.display())]
-    ModelFile { path: PathBuf, message: String },
+    // Generated files.
     #[error("{}: {message}", path.display())]
     GoldenFile { path: PathBuf, message: String },
-    #[error("cargo test -p stopdividingbyfour-runtime failed against the staged data; nothing installed")]
-    StagedTestFailed,
-    #[error("install failed: {0}")]
-    Install(#[source] io::Error),
-    #[error("kept the previous data (if any) for: {}", .0.join(", "))]
-    Kept(Vec<String>),
+    #[error("{id}: {split} MAPE is {mape:.2}%, above the limit of {max}%")]
+    Gate {
+        id: String,
+        split: &'static str,
+        mape: f64,
+        max: f64,
+    },
+    /// A missed gate of a tokenizer that is not in the repository yet.
+    #[error("{gate}\nTo keep its labels without a fit, save this as {}:\n\n{file}", path.display())]
+    NewGate {
+        gate: Box<Self>,
+        path: PathBuf,
+        file: String,
+    },
+    #[error("{id}: [fits] shares the fit of {donor}, which costs more than the limits allow")]
+    Share { id: String, donor: String },
+    #[error("{id}: generated weights: {reason}")]
+    Weights { id: String, reason: String },
+    #[error("registry snapshot: {0}")]
+    Snapshot(String),
+    #[error("{}", .0.iter().map(Self::to_string).collect::<Vec<_>>().join("\n"))]
+    Several(Vec<Self>),
+}
+
+/// Every value, or every error together.
+pub fn all<T>(results: impl IntoIterator<Item = Result<T>>) -> Result<Vec<T>> {
+    let (mut values, mut errors) = (Vec::new(), Vec::new());
+    for result in results {
+        match result {
+            Ok(value) => values.push(value),
+            Err(Error::Several(several)) => errors.extend(several),
+            Err(error) => errors.push(error),
+        }
+    }
+    if errors.is_empty() {
+        Ok(values)
+    } else {
+        Err(Error::Several(errors))
+    }
 }

@@ -1,9 +1,3 @@
 evidence = "measured"
-label_source = "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16"
-
 # The trainer counts literal <ref> as ordinary text. The survey digest includes special tokens.
-[estimator]
-id = "mistral-nemo"
-scope = "raw_text"
-train_on = "mistralai/Ministral-3-14B-Instruct-2512"
-reuse = "matching_raw_counts"
+label_source = "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16"

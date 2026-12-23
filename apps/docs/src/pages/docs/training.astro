@@ -30,7 +30,7 @@ const fixtures = `${repository}/blob/main/crates/stopdividingbyfour-train/data/f
 const number = (n: number) => n.toLocaleString('en-US');
 const purposes: Record<string, string> = {
   train: 'Fit the weights',
-  validation: 'Compare raw text fits',
+  validation: 'Accept or reject raw text fits',
   calibration: 'Check single-user request estimates',
   test: 'Measure held-out error',
 };
@@ -93,9 +93,8 @@ const purposes: Record<string, string> = {
     </table>
   </div>
   <p>
-    The trainer adds <a href={fixtures}>handwritten examples</a> to
-    the training split and uses others for separate checks on short and long inputs.
-    The table counts corpus samples only.
+    The trainer adds <a href={fixtures}>handwritten examples</a> to the training split. The table
+    counts corpus samples only.
   </p>
 
   <h2 id="fit">Fitting and evaluation</h2>
@@ -108,9 +107,17 @@ const purposes: Record<string, string> = {
   <div class="my-4"><TrainingDiagram /></div>
   <p>
     Single-user request estimators learn from the subset of messages with recorded provider
-    counts. Each labeled training message has equal weight. Both kinds of estimator must reach
-    a test MAPE of 25% or less to pass the training gate.
+    counts. Each labeled training message has equal weight.
+  </p>
+  <p class="mt-3">
+    A raw text estimator ships only if its validation MAPE is 20% or less. Request counts have no
+    validation samples, so a request estimator needs a test MAPE of 25% or less.
     Check the <a href="/#accuracy">errors by group</a> for the kinds of text you use.
+  </p>
+  <p class="mt-3">
+    Some tokenizers share weights. A tokenizer reuses the weights of another one if this adds at
+    most 0.25 percentage points of error overall and 1 point in every group. Otherwise it gets
+    its own. See <a href={`${training}/data#sharing`}>how sharing is decided</a>.
   </p>
 
   <FeatureSelection />
@@ -125,8 +132,8 @@ const purposes: Record<string, string> = {
   <h2 id="expand">Adding a group</h2>
   <p>
     Start with a separate corpus directory. Add a group with stable source URLs, keep the
-    original splits fixed and compare the installed and refitted weights on both the original
-    and new test groups. A lower overall error can hide a regression in one language.
+    original splits fixed, retrain and compare the error of each group in the old and new
+    training reports. A lower overall error can hide a regression in one language.
   </p>
   <p class="mt-3">
     The <a href={`${training}/data`}>collection and labeling guide</a> lists the sources,

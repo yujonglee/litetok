@@ -256,10 +256,10 @@ Local tokenizers like [tiktoken](https://github.com/openai/tiktoken) work for pl
 </DocsExcerpt>
 
 ```ts cell id=accuracy-table
-import { fmt, table } from 'notebook';
+import { dataTable, fmt } from 'notebook';
 import { tokenizerReports } from './data/reports';
 
-table({
+dataTable({
   caption: 'Mean absolute percentage error on held-out text, stopdividingbyfour against characters divided by four',
   data: tokenizerReports,
   columns: [
@@ -270,6 +270,7 @@ table({
     { label: 'all', value: r => r.test.all.mape, format: fmt.percent(2), tone: 'primary' },
     { label: 'chars ÷ 4', value: r => r.test_chars_per_4.all.mape, format: fmt.percent(2), tone: 'subtle' },
   ],
+  rowsPerPage: 10,
 });
 ```
 
@@ -433,20 +434,6 @@ display(
 - **Total**: all {modelSizes.length} bundled models take **{number(totalModelBytes)} B** (runtime code and binary overhead excluded).
 
 </ProseCell>
-
-```ts cell id=model-size-table
-import { fmt, table } from 'notebook';
-import { modelSizes } from './data/models';
-
-table({
-  caption: 'Model size by tokenizer',
-  data: modelSizes,
-  columns: [
-    { label: 'tokenizer', value: 'name' },
-    { label: 'model', value: 'bytes', format: fmt.unit('B', 0) },
-  ],
-});
-```
 
 <ProseCell id="package-size">
 

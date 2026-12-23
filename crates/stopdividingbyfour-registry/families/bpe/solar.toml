@@ -1,8 +1,2 @@
 evidence = "measured"
 label_source = "upstage/SOLAR-10.7B-v1.0"
-
-[estimator]
-id = "mistral-sp-v1"
-scope = "raw_text"
-train_on = "https://raw.githubusercontent.com/mistralai/mistral-common/c356c3e907551ef028c4db6ecbed4ff64441e334/src/mistral_common/data/tokenizer.model.v1"
-reuse = "matching_raw_counts"

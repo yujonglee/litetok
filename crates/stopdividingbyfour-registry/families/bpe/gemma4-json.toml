@@ -1,10 +1,5 @@
 evidence = "measured"
-
-[estimator]
-id = "gemma4-json"
-scope = "raw_text"
-train_on = "google/gemma-4-26B-A4B-it"
-reuse = "matching_raw_counts"
+label_source = "google/gemma-4-26B-A4B-it"
 
 [[source]]
 kind = "huggingface"

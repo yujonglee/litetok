@@ -40,7 +40,7 @@ def test_exported_class_modules():
     "model, estimator, fallback",
     [
         ("grok-4.3-latest", "grok-4.20", None),
-        ("gemini-2.5-pro", "o200k_base", "no_estimator"),
+        ("amazon.nova-2-lite-v1:0", "o200k_base", "no_estimator"),
         ("qwen3.7-plus", "o200k_base", "unknown_model"),
     ],
 )

@@ -4,18 +4,17 @@ use sha2::{Digest, Sha256};
 
 use crate::{Error, Result};
 
-/// The splits a snapshot may use and how many folds each split's documents are dealt into.
+/// The splits a snapshot may use.
 #[derive(Clone, Copy, Debug)]
 pub struct Layout {
     pub splits: &'static [&'static str],
-    pub folds: usize,
 }
 
 pub struct Row {
     pub text: String,
     pub domain: String,
-    /// Document-level fold in `0..Layout::folds`, dealt round-robin per split and domain.
-    pub fold: usize,
+    /// The document's index within its split and domain. Samples of one document share it.
+    pub doc: usize,
 }
 
 impl Row {
@@ -120,8 +119,18 @@ pub fn sha256_hex(data: &[u8]) -> String {
         .collect()
 }
 
-/// A stable fold for an item outside the snapshot, derived from its name.
-pub fn fold_of(name: &str, folds: usize) -> usize {
+/// A stable document number for an item outside the snapshot, derived from its name.
+pub fn tag_hash(name: &str) -> usize {
     let digest = sha256_hex(name.as_bytes());
-    u32::from_str_radix(&digest[..8], 16).unwrap() as usize % folds
+    u32::from_str_radix(&digest[..8], 16).unwrap() as usize
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tag_hash_is_stable() {
+        assert_eq!(tag_hash("prose"), 2_391_590_311);
+    }
 }

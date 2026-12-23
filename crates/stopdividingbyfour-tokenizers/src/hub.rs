@@ -40,6 +40,8 @@ fn request(url: &str, token: Option<&str>) -> Result<RequestBuilder<WithoutBody>
     Ok(request.header("Authorization", header))
 }
 
+type Timeouts = fn(RequestBuilder<WithoutBody>) -> RequestBuilder<WithoutBody>;
+
 fn discovery_timeout(request: RequestBuilder<WithoutBody>) -> RequestBuilder<WithoutBody> {
     request
         .config()
@@ -47,11 +49,7 @@ fn discovery_timeout(request: RequestBuilder<WithoutBody>) -> RequestBuilder<Wit
         .build()
 }
 
-pub(crate) fn download(
-    url: &str,
-    limit: u64,
-    timeouts: fn(RequestBuilder<WithoutBody>) -> RequestBuilder<WithoutBody>,
-) -> Result<Vec<u8>, Error> {
+pub(crate) fn download(url: &str, limit: u64, timeouts: Timeouts) -> Result<Vec<u8>, Error> {
     let failure = |source| Error::Fetch {
         url: url.into(),
         source,
@@ -68,6 +66,8 @@ pub(crate) fn download(
 
 pub struct Checkpoint {
     pub revision: String,
+    /// The path of the fetched file in the repository.
+    pub file: &'static str,
     pub bytes: Vec<u8>,
     bases: Vec<String>,
 }
@@ -86,8 +86,28 @@ fn public_revision(metadata: &Value) -> Result<&str, Error> {
         .ok_or(Error::InvalidCheckpoint)
 }
 
+/// The first of `files` that the repository has.
+fn first_file(
+    files: &[&'static str],
+    mut fetch: impl FnMut(&str) -> Result<Vec<u8>, Error>,
+) -> Result<(&'static str, Vec<u8>), Error> {
+    let (last, others) = files.split_last().ok_or(Error::InvalidCheckpoint)?;
+    for file in others {
+        match fetch(file) {
+            Err(Error::Fetch {
+                source: ureq::Error::StatusCode(404),
+                ..
+            }) => continue,
+            result => return Ok((file, result?)),
+        }
+    }
+    Ok((last, fetch(last)?))
+}
+
 impl Checkpoint {
-    pub fn fetch(repo: &str) -> Result<Self, Error> {
+    /// Fetches the first of `files` that the repository has at its current revision. `timeouts`
+    /// apply to the file only.
+    pub fn fetch(repo: &str, files: &[&'static str], timeouts: Timeouts) -> Result<Self, Error> {
         if !repository(repo) {
             return Err(Error::InvalidCheckpoint);
         }
@@ -97,11 +117,10 @@ impl Checkpoint {
             discovery_timeout,
         )?)?;
         let revision = public_revision(&metadata)?;
-        let bytes = download(
-            &format!("https://huggingface.co/{repo}/resolve/{revision}/tokenizer.json"),
-            TOKENIZER_LIMIT,
-            discovery_timeout,
-        )?;
+        let (file, bytes) = first_file(files, |file| {
+            let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");
+            download(&url, TOKENIZER_LIMIT, timeouts)
+        })?;
         let base = &metadata["cardData"]["base_model"];
         let bases = base
             .as_array()
@@ -113,6 +132,7 @@ impl Checkpoint {
             .collect();
         Ok(Self {
             revision: revision.into(),
+            file,
             bytes,
             bases,
         })
@@ -126,7 +146,7 @@ impl ModelRegistry<ResolvedModel, Error> for HuggingFace<'_> {
         if !repository(repo) {
             return Ok(None);
         }
-        let checkpoint = match Checkpoint::fetch(repo) {
+        let checkpoint = match Checkpoint::fetch(repo, &["tokenizer.json"], discovery_timeout) {
             Err(Error::RestrictedCheckpoint) => return Ok(None),
             // Anonymous Hub requests also return 401 for nonexistent or private IDs.
             Err(Error::Fetch {
@@ -225,6 +245,7 @@ impl HuggingFace<'_> {
         config: impl FnOnce(&str) -> Result<Config, Error>,
     ) -> Result<ResolvedModel, Error> {
         let Checkpoint {
+            file,
             bytes,
             bases,
             revision,
@@ -255,7 +276,7 @@ impl HuggingFace<'_> {
             sources: vec![LabelSource::HuggingFace {
                 repo: repo.into(),
                 revision: revision.clone(),
-                file: "tokenizer.json".into(),
+                file: file.into(),
                 sha256: hash,
             }],
             api: None,
@@ -285,10 +306,6 @@ impl HuggingFace<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use stopdividingbyfour_registry::{
-        sources::{Artifact, SourceLock},
-        TokenizerFamily,
-    };
 
     #[test]
     fn hub_token_is_optional_sensitive_and_scoped_to_the_hub() {
@@ -346,24 +363,46 @@ mod tests {
     }
 
     #[test]
+    fn only_a_missing_file_falls_back_to_the_next() {
+        let failure = |status| Error::Fetch {
+            url: "file".into(),
+            source: ureq::Error::StatusCode(status),
+        };
+        let fetch = |status| {
+            first_file(&["tokenizer.json", "tekken.json"], |file| match file {
+                "tekken.json" => Ok(b"tekken".to_vec()),
+                _ if status == 200 => Ok(b"json".to_vec()),
+                _ => Err(failure(status)),
+            })
+        };
+        assert_eq!(fetch(200).unwrap(), ("tokenizer.json", b"json".to_vec()));
+        assert_eq!(fetch(404).unwrap(), ("tekken.json", b"tekken".to_vec()));
+        assert!(fetch(503).is_err());
+        assert!(first_file(&["tokenizer.json"], |_| Err(failure(404))).is_err());
+    }
+
+    #[test]
     fn discovery_keeps_the_requested_file_and_skips_config_for_known_bytes() {
         let bytes = br#"{"version":"1.0","pre_tokenizer":{"type":"WhitespaceSplit"},"model":{"type":"WordLevel","vocab":{"[UNK]":0,"hello":1},"unk_token":"[UNK]"}}"#;
         let hash = format!("{:x}", Sha256::digest(bytes));
-        let tokenizer = format!("hf-{hash}");
-        let mut lock = SourceLock::default();
-        lock.artifact.push(Artifact {
-            tokenizer: tokenizer.clone(),
-            family: TokenizerFamily::WordLevel,
-            sha256: hash,
-            reason: MatchReason::ExactOnly,
-            controls_sha256: None,
-            checkpoints: [("org/original".into(), "a".repeat(40))].into(),
-        });
-        let dir = tempfile::tempdir().unwrap();
-        let catalog = ModelCatalog::from_lock(dir.path(), lock).unwrap();
+        let tokenizer = "example";
+        let family = format!(
+            r#"evidence = "file"
+[[source]]
+kind = "huggingface"
+file = "tokenizer.json"
+sha256 = "{hash}"
+[source.checkpoints]
+"org/original" = "{}"
+"#,
+            "a".repeat(40)
+        );
+        let families = [("wordlevel/example.toml".into(), family)].into();
+        let catalog = ModelCatalog::parse("".as_ref(), &families, Default::default()).unwrap();
         let hub = HuggingFace(&catalog);
         assert!(hub.lookup("not/a/repo").unwrap().is_none());
         let checkpoint = |bytes| Checkpoint {
+            file: "tokenizer.json",
             bytes,
             revision: "b".repeat(40),
             bases: vec![],

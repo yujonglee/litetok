@@ -3,8 +3,9 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from check_corpus import check, check_fixtures
+from check_corpus import check, check_fixtures, main
 from collect_corpus import SPLIT_SIZES, collect, document_line
 from corpus import DATA, labelled_texts, read_corpus
 from groups import Candidate, Group
@@ -12,6 +13,16 @@ from groups import Candidate, Group
 
 def document(split):
     return dict(source=split, domain="example", split=split, samples=[["excerpt", split]])
+
+
+def domain_lines(domain, train_documents):
+    lines = []
+    for split in SPLIT_SIZES:
+        for i in range(train_documents if split == "train" else 1):
+            name = f"{domain} {split} {i}"
+            samples = [["title", f"{name} title"], ["excerpt", f"{name} excerpt"]]
+            lines.append(document_line(document(split) | dict(source=name, domain=domain, samples=samples)))
+    return b"".join(lines)
 
 
 class LabelOrderTest(unittest.TestCase):
@@ -125,6 +136,23 @@ class CorpusTest(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "lone: missing splits: calibration, test, validation"):
             check(self.directory)
+
+    def test_too_few_train_documents_in_one_group(self):
+        self.train.write_bytes(domain_lines("big", 3))
+        self.other.write_bytes(domain_lines("small", 2))
+        check(self.directory, min_train=2)
+        with self.assertRaisesRegex(ValueError, "small: 2 train documents, need 3"):
+            check(self.directory, min_train=3)
+
+    @patch("sys.argv", ["check_corpus.py"])
+    def test_script_requires_20_train_documents_per_domain(self):
+        self.train.write_bytes(domain_lines("big", 20))
+        with patch("check_corpus.PATH", self.directory):
+            self.other.write_bytes(domain_lines("small", 19))
+            with self.assertRaisesRegex(SystemExit, "small: 19 train documents, need 20"):
+                main()
+            self.other.write_bytes(domain_lines("small", 20))
+            main()
 
     def test_adding_a_group_keeps_existing_files(self):
         def group(name):

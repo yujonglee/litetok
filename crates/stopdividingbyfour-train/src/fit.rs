@@ -1,12 +1,48 @@
 //! The linear model's weights: minimize training MAPE, sum |y - x.w| / max(1, y), by iteratively
 //! reweighted least squares. Every round is an exact weighted ridge solve, so the result is
 //! deterministic. Sums run in row order.
+//!
+//! Only `+ - * /`, `sqrt` and comparisons, one element at a time, so every platform gets the same
+//! bits. Matrix products such as ndarray's `dot` would pick a kernel for the CPU at run time.
 
 use ndarray::{s, Array1, Array2, Axis};
+use serde::{Serialize, Serializer};
 use stopdividingbyfour_core::{LinearV1Weights, FEATURE_COUNT};
 
+use crate::eval::METRIC;
+
+/// How weights are fitted. Every tokenizer uses the same recipe.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Recipe {
+    /// Ridge penalty on columns scaled to unit weighted RMS.
+    pub lam: f64,
+    pub steps: usize,
+    /// Residuals are floored at this fraction of the label, to keep the weights bounded.
+    pub floor: f64,
+    /// How many times a row's error counts, by domain. Domains not listed count once.
+    #[serde(serialize_with = "by_domain")]
+    pub importance: &'static [(&'static str, f64)],
+}
+
+fn by_domain<S: Serializer>(table: &[(&str, f64)], serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_map(table.iter().copied())
+}
+
+pub const RAW: Recipe = Recipe {
+    lam: 0.01,
+    steps: 60,
+    floor: 0.05,
+    importance: METRIC,
+};
+
+/// Request samples are balanced across domains, so every row counts once.
+pub const REQUEST: Recipe = Recipe {
+    importance: &[],
+    ..RAW
+};
+
 /// Gauss-Jordan elimination with partial pivoting. The last column holds the right-hand side.
-pub(super) fn solve(mut system: Array2<f64>) -> Array1<f64> {
+fn solve(mut system: Array2<f64>) -> Array1<f64> {
     let n = system.nrows();
     for col in 0..n {
         let pivot = (col..n)
@@ -52,6 +88,7 @@ fn weighted_ridge(
     ys: &Array1<f64>,
     weights: &Array1<f64>,
     free: &Array1<bool>,
+    lam: f64,
 ) -> Array1<f64> {
     let d = free.len();
     // Accumulate the Gram matrix and right-hand side together, in corpus order.
@@ -80,28 +117,25 @@ fn weighted_ridge(
         row.slice_mut(s![..d])
             .zip_mut_with(&scale, |v, &s| *v /= scale[i] * s);
         if !free[i] {
-            row[i] += LAMBDA;
+            row[i] += lam;
         }
         row[d] /= scale[i];
     }
     solve(system) / scale
 }
 
-pub const LAMBDA: f64 = 0.01;
-pub const STEPS: usize = 60;
-
 pub fn linear_weights(coeffs: &Array1<f64>) -> LinearV1Weights {
     assert_eq!(coeffs.len(), FEATURE_COUNT);
     LinearV1Weights::new(std::array::from_fn(|i| coeffs[i] as f32)).expect("finite coefficients")
 }
 
-/// Residuals are floored at 5% of the label to keep the weights bounded.
-pub fn fit(xs: &Array2<f64>, ys: &Array1<f64>) -> Array1<f64> {
-    fit_weighted(xs, ys, &Array1::ones(ys.len()))
-}
-
-/// [`fit`] with each row's error counted `importance` times.
-pub fn fit_weighted(xs: &Array2<f64>, ys: &Array1<f64>, importance: &Array1<f64>) -> Array1<f64> {
+/// Each row's error counts `importance` times.
+pub fn fit(
+    recipe: &Recipe,
+    xs: &Array2<f64>,
+    ys: &Array1<f64>,
+    importance: &Array1<f64>,
+) -> Array1<f64> {
     assert_eq!(xs.nrows(), ys.len());
     assert_eq!(xs.nrows(), importance.len());
     // A column with no support has an independent ridge equation with solution zero.
@@ -110,9 +144,9 @@ pub fn fit_weighted(xs: &Array2<f64>, ys: &Array1<f64>, importance: &Array1<f64>
         .filter(|&i| i == 0 || xs.column(i).iter().any(|&v| v != 0.0))
         .collect();
     if active.len() == xs.ncols() {
-        return irls(xs, ys, importance);
+        return irls(recipe, xs, ys, importance);
     }
-    let fitted = irls(&xs.select(Axis(1), &active), ys, importance);
+    let fitted = irls(recipe, &xs.select(Axis(1), &active), ys, importance);
     let mut coeffs = Array1::zeros(xs.ncols());
     for (i, value) in active.into_iter().zip(fitted) {
         coeffs[i] = value;
@@ -120,8 +154,13 @@ pub fn fit_weighted(xs: &Array2<f64>, ys: &Array1<f64>, importance: &Array1<f64>
     coeffs
 }
 
-fn irls(xs: &Array2<f64>, ys: &Array1<f64>, importance: &Array1<f64>) -> Array1<f64> {
-    // Cache the nonzero terms once for all 61 solves, preserving feature order.
+fn irls(
+    recipe: &Recipe,
+    xs: &Array2<f64>,
+    ys: &Array1<f64>,
+    importance: &Array1<f64>,
+) -> Array1<f64> {
+    // Cache the nonzero terms once for every solve, preserving feature order.
     let rows: Vec<Vec<_>> = xs
         .rows()
         .into_iter()
@@ -139,14 +178,14 @@ fn irls(xs: &Array2<f64>, ys: &Array1<f64>, importance: &Array1<f64>) -> Array1<
     });
     let scale = ys.mapv(|y| y.max(1.0));
     let mut weights = importance / &scale.mapv(|s| s * s);
-    let mut coeffs = weighted_ridge(&rows, ys, &weights, &free);
-    for _ in 0..STEPS {
+    let mut coeffs = weighted_ridge(&rows, ys, &weights, &free, recipe.lam);
+    for _ in 0..recipe.steps {
         for (i, x) in rows.iter().enumerate() {
             let prediction: f64 = x.iter().map(|&(j, value)| value * coeffs[j]).sum();
-            let residual = (ys[i] - prediction).abs().max(0.05 * scale[i]);
+            let residual = (ys[i] - prediction).abs().max(recipe.floor * scale[i]);
             weights[i] = importance[i] / (scale[i] * residual);
         }
-        coeffs = weighted_ridge(&rows, ys, &weights, &free);
+        coeffs = weighted_ridge(&rows, ys, &weights, &free, recipe.lam);
     }
     coeffs
 }
@@ -162,8 +201,9 @@ mod tests {
     fn importance_repeats_a_row() {
         let xs = array![[1.0, 1.0], [1.0, 2.0], [1.0, 4.0], [1.0, 4.0]];
         let ys = array![2.0, 5.0, 6.0, 6.0];
-        let repeated = fit(&xs, &ys);
-        let weighted = fit_weighted(
+        let repeated = fit(&RAW, &xs, &ys, &Array1::ones(4));
+        let weighted = fit(
+            &RAW,
             &xs.slice(s![..3, ..]).to_owned(),
             &ys.slice(s![..3]).to_owned(),
             &array![1.0, 1.0, 2.0],
@@ -193,8 +233,8 @@ mod tests {
         linear_samples: (Array2<f64>, Array1<f64>),
     ) {
         let (xs, ys) = linear_samples;
-        let first = fit(&xs, &ys);
-        let second = fit(&xs, &ys);
+        let first = fit(&RAW, &xs, &ys, &Array1::ones(60));
+        let second = fit(&RAW, &xs, &ys, &Array1::ones(60));
         assert_eq!(first, second);
 
         for (row, &y) in xs.rows().into_iter().zip(&ys) {
@@ -218,8 +258,8 @@ mod tests {
         let ys = array![12.0, 22.0, 42.0, 82.0];
         let importance = array![1.0, 3.0, 10.0, 1.0];
         assert_eq!(
-            fit_weighted(&xs, &ys, &importance),
-            irls(&xs, &ys, &importance)
+            fit(&RAW, &xs, &ys, &importance),
+            irls(&RAW, &xs, &ys, &importance)
         );
     }
 
@@ -233,7 +273,7 @@ mod tests {
         ];
         let ys = array![12.0, 22.0, 42.0, 82.0];
 
-        let coeffs = fit(&xs, &ys);
+        let coeffs = fit(&RAW, &xs, &ys, &Array1::ones(4));
         assert!(coeffs.iter().all(|v| v.is_finite()));
         assert_eq!(coeffs[2], 0.0);
     }

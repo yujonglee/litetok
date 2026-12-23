@@ -32,7 +32,7 @@ mod estimate {
     #[cfg(feature = "all-tokenizers")]
     #[rstest]
     #[case("gpt-6-astra", "o200k_base", None)]
-    #[case("gemini-2.5-pro", "o200k_base", Some("no_estimator"))]
+    #[case("gemini-2.5-pro", "gemma3-sp", None)]
     #[case("gemini-3.5-flash", "gemma4-json", None)]
     #[case("grok-3", "grok-4.20", None)]
     #[case("grok-4.20-multi-agent-latest", "grok-4.20", None)]

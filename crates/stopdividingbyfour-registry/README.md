@@ -1,27 +1,20 @@
 # Tokenizer registry
 
-The [model catalog](families/README.md) maps model IDs (`ModelId`) to tokenizer IDs (`TokenizerId`) for both runtime `TextTokenizer::from_model` lookup and raw-text data generation. The trainer writes [one count file per measured tokenizer ID](../stopdividingbyfour-train/data/labels). The `[estimator]` tables in `families/*/*.toml` assign estimators (`EstimatorId`) to tokenizer IDs. The published crate packages these files alongside the trained weights in `tokenizers/`.
+The [model catalog](families/README.md) in `families/` maps model IDs (`ModelId`) to tokenizer IDs (`TokenizerId`) and assigns their estimators (`EstimatorId`). The trained weights are in `tokenizers/`, with one directory per published fit. The `stopdividingbyfour-registry` crate packages both. It owns the ID types, `TokenizerFamily`, and the `ModelResolver` and `EstimatorAssignment` traits. Its `catalog` feature gives the runtime build script and the trainer the validated entries and their sources.
 
-The `stopdividingbyfour-registry` crate owns `ModelId`, `TokenizerId`, `EstimatorId`, `TokenizerFamily`, the `ModelResolver` and `EstimatorAssignment` boundary traits, and one directory per estimator, `tokenizers/<name>/`. Its hand-written `tokenizer.toml` pins the source, and the trainer writes the weights into `tokenizers/<name>/generated/`. For raw text, the directory name is the encoding or model family that callers pass to
-`TextTokenizer::from_name`, so adding a tokenizer never edits a shared list and two additions
-cannot conflict. The crate’s `catalog` feature exposes the validated entries and their source types to the runtime build script and trainer. Training can discover a new entry before its model exists.
+| Path in `tokenizers/<id>/` | Contents |
+|---|---|
+| `tokenizer.toml` | The tokenizer's algorithm, and the pinned source whose counts trained the weights. |
+| `generated/model.toml` | The weights. |
+| `generated/golden.toml` | The expected estimates for the runtime's fixed test texts. |
+| `generated/report.json` | The error on the held-out splits, by domain and text length. Not in the crate. |
+| `counts.json` | The labels of a request fit. Not in the crate. |
 
-Raw-text entries use tokenizer names. Single-user-message entries live in the tokenizer family’s directory. Their `source.model` identifies the provider model used to collect the counts and select the estimator in Rust or Python. For example, `claude-4.7-5.x` covers the vocabulary family introduced with Opus 4.7. Its request estimator is calibrated for `claude-sonnet-5-5`. The other models in the family use the same weights and report `calibrated: false`. The fixed tokens each model adds around messages, a system prompt and tools are under `[source.framing]` in the [family file](families/unknown/claude-4.7-5.x.toml).
+[Training](../stopdividingbyfour-train/data/README.md#train) adds, updates and removes these directories. Do not edit them, except for the `tokenizer.toml` and `counts.json` of a [request fit](#request-fits).
 
-A tiktoken encoding:
+For raw text, the directory name is the tokenizer ID that callers pass to `TextTokenizer::from_name`. A tokenizer that [reuses another one's weights](families/README.md#shared-weights) has a directory only if their counts differ. Its `tokenizer.toml` then pins the other tokenizer's source, and its report measures the weights on its own counts.
 
-```toml
-# One line on what uses this tokenizer.
-family = "bpe"
-
-[source]
-type = "tiktoken"
-encoding = "o200k_base"
-url = "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken"
-sha256 = "…"
-```
-
-A Hugging Face `tokenizer.json`, pinned to a commit:
+A Hugging Face source looks like this:
 
 ```toml
 family = "bpe"
@@ -34,16 +27,16 @@ file = "tokenizer.json"
 sha256 = "…"
 ```
 
-The raw-text trainer reads byte pieces for BPE and original byte offsets for WordPiece and Unigram. It checks the declared family against the pinned artifact. WordLevel is available as registry metadata. Legacy `backend = "specialized"` entries resolve to BPE.
+The other source types are `tiktoken`, `sentencepiece`, `raw_text_counts` for hosted raw counts, and `single_user_counts` for request totals.
 
-For a model with an undisclosed algorithm, use request totals as in the [Claude manifest](tokenizers/claude-4.7-5.x/tokenizer.toml). A `single_user_counts` source requires `[source.trained]` to record the framing used when collecting the labels.
+The runtime build fails if a directory has no weights, or if `source.sha256` differs from the `source_sha256` recorded with them.
 
-Put the labels next to the manifest as `tokenizers/<family-name>/counts.json`. Its keys are SHA-256 hashes of exact UTF-8 corpus texts and its values are positive integer input counts for one nonempty user message, default settings, no system prompt, tools or media. The trainer verifies the pin, joins labels to the corpus's existing document splits, fits on train, calibrates on the calibration split and evaluates on test. The runtime uses one weight per SDK feature, in [`FEATURE_NAMES`](../stopdividingbyfour-core/src/features/class.rs) order. The Sonnet file is the 440 individual-document examples from the [counting experiment](../stopdividingbyfour-train/research/claude_counts/README.md).
+Use `Registry::by_family(TokenizerFamily::Bpe)` for family-specific experiments. Embedded tokenizers expose the same classification through Rust’s `TextTokenizer::family()` and Python’s `TextTokenizer.family`.
 
-Use `Registry::by_family(TokenizerFamily::Bpe)` for family-specific experiments or `stopdividingbyfour-train tokenizer --family bpe` to train that group. Embedded tokenizers expose the same classification through Rust’s `TextTokenizer::family()` and Python’s `TextTokenizer.family`.
+## Request fits
 
-Names use lowercase letters, digits, `_`, `-` and `.`. Training (`cargo run --release -p stopdividingbyfour-train --
-tokenizer <name>`) downloads the source, checks its sha256 and writes `model.toml`, `golden.toml` and `report.json` into `tokenizers/<name>/generated/`. The build fails if a
-registered tokenizer has no data or if a
-tokenizer's `source.sha256` no longer matches the `source_sha256` its weights were trained from.
-Record other releases with matching counts in the model catalog.
+A model with an undisclosed algorithm can use request totals instead of raw-text counts, as in the [Claude manifest](tokenizers/claude-4.7-5.x/tokenizer.toml). A `single_user_counts` source names the provider model that was counted in `model` and records the framing of the counted requests in `[source.trained]`. Rust and Python select the estimator by that model ID.
+
+`claude-4.7-5.x` covers the vocabulary family introduced with Opus 4.7 and is calibrated for `claude-sonnet-5-5`. The other models in the family use the same weights and report `calibrated: false`. The fixed tokens each model adds around messages, a system prompt and tools are under `[source.framing]` in the [family file](families/unknown/claude-4.7-5.x.toml).
+
+The keys of `counts.json` are SHA-256 hashes of exact UTF-8 corpus texts. Its values are positive input counts for one nonempty user message with default settings and no system prompt, tools or media. The trainer verifies the pin, joins the counts to the corpus splits, fits on train and reports the error on calibration and test. The Sonnet file has the 440 individual-document examples from the [counting experiment](../stopdividingbyfour-train/research/claude_counts/README.md).

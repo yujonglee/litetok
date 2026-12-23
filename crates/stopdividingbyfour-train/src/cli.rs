@@ -1,53 +1,32 @@
-use std::path::PathBuf;
-
 use pico_args::Arguments;
-use stopdividingbyfour_registry::TokenizerFamily;
 
 pub const USAGE: &str = "usage:
-  stopdividingbyfour-train sources [OWNER/REPO[=TOKENIZER]...]
-  stopdividingbyfour-train identify TOKENIZER_JSON
-  stopdividingbyfour-train resolve MODEL_ID...
-  stopdividingbyfour-train labels --out DIR (TOKENIZER_ID... | --model MODEL_ID... | --all)
-  stopdividingbyfour-train tokenizer (NAME... | --all | --family FAMILY)
-  stopdividingbyfour-train evaluate (NAME... | --all | --family FAMILY)";
+  stopdividingbyfour-train train [OWNER/REPO[=TOKENIZER_ID]...]
+  stopdividingbyfour-train resolve MODEL_ID...";
 
 pub enum Command {
-    Train(Selection),
-    Evaluate(Selection),
-    Sources(Vec<String>),
-    Identify(PathBuf),
+    Train(Vec<Pin>),
     Resolve(Vec<String>),
-    Labels { targets: Targets, out: PathBuf },
 }
 
-pub enum Selection {
-    AllTokenizers,
-    Family(TokenizerFamily),
-    Tokenizers(Vec<String>),
+/// A Hub repository to pin, and the tokenizer it belongs to if that was given.
+#[derive(Debug, PartialEq)]
+pub struct Pin {
+    pub repo: String,
+    pub id: Option<String>,
 }
 
-impl Selection {
-    fn parse(names: &[String]) -> Option<Self> {
-        Some(match names {
-            [flag] if flag == "--all" => Self::AllTokenizers,
-            [flag, family] if flag == "--family" => Self::Family(family.parse().ok()?),
-            ids if valid_names(ids) => Self::Tokenizers(ids.to_vec()),
-            _ => return None,
-        })
+impl Pin {
+    pub fn parse(arg: &str) -> Self {
+        let (repo, id) = match arg.split_once('=') {
+            Some((repo, id)) => (repo, Some(id.to_owned())),
+            None => (arg, None),
+        };
+        Self {
+            repo: repo.to_owned(),
+            id,
+        }
     }
-}
-
-pub enum Targets {
-    AllMeasured,
-    Models(Vec<String>),
-    Tokenizers(Vec<String>),
-}
-
-fn valid_names(names: &[String]) -> bool {
-    !names.is_empty()
-        && names
-            .iter()
-            .all(|name| !name.is_empty() && !name.starts_with('-'))
 }
 
 impl Command {
@@ -58,28 +37,17 @@ impl Command {
             .into_iter()
             .map(|s| s.into_string().ok())
             .collect::<Option<Vec<_>>>()?;
-        match (command.as_str(), args.as_slice()) {
-            ("sources", pins) if pins.is_empty() || valid_names(pins) => Some(Self::Sources(args)),
-            ("identify", [path]) if valid_names(&args) => Some(Self::Identify(path.into())),
-            ("resolve", models) if valid_names(models) => Some(Self::Resolve(args)),
-            ("labels", [flag, out, names @ ..])
-                if flag == "--out" && !out.is_empty() && !out.starts_with('-') =>
-            {
-                let targets = match names {
-                    [flag] if flag == "--all" => Targets::AllMeasured,
-                    [flag, models @ ..] if flag == "--model" && valid_names(models) => {
-                        Targets::Models(models.to_vec())
-                    }
-                    ids if valid_names(ids) => Targets::Tokenizers(ids.to_vec()),
-                    _ => return None,
-                };
-                Some(Self::Labels {
-                    targets,
-                    out: out.into(),
-                })
-            }
-            ("tokenizer", names) => Selection::parse(names).map(Self::Train),
-            ("evaluate", names) => Selection::parse(names).map(Self::Evaluate),
+        if args
+            .iter()
+            .any(|arg| arg.is_empty() || arg.starts_with('-'))
+        {
+            return None;
+        }
+        match command.as_str() {
+            "train" => Some(Self::Train(
+                args.iter().map(|arg| Pin::parse(arg)).collect(),
+            )),
+            "resolve" if !args.is_empty() => Some(Self::Resolve(args)),
             _ => None,
         }
     }
@@ -96,63 +64,34 @@ mod tests {
     }
 
     #[rstest]
-    fn catalog_selection() {
-        let command = parse(&["labels", "--out", "dir", "--model", "a", "b"]);
-        let Some(Command::Labels {
-            targets: Targets::Models(ids),
-            out,
-        }) = command
-        else {
-            panic!("expected a model selection");
+    fn train_takes_repositories_with_optional_tokenizer_ids() {
+        assert!(matches!(parse(&["train"]), Some(Command::Train(pins)) if pins.is_empty()));
+        let Some(Command::Train(pins)) = parse(&["train", "org/a", "org/b=new-id"]) else {
+            panic!("expected pins");
         };
-        assert_eq!(ids, ["a", "b"]);
-        assert_eq!(out, std::path::Path::new("dir"));
-        let command = parse(&["labels", "--out", "dir", "a"]);
+        let pin = |repo: &str, id: Option<&str>| Pin {
+            repo: repo.into(),
+            id: id.map(Into::into),
+        };
+        assert_eq!(pins, [pin("org/a", None), pin("org/b", Some("new-id"))]);
+    }
+
+    #[rstest]
+    fn resolve_takes_model_ids() {
         assert!(
-            matches!(command, Some(Command::Labels { targets: Targets::Tokenizers(ids), .. }) if ids == ["a"])
+            matches!(parse(&["resolve", "b", "a"]), Some(Command::Resolve(ids)) if ids == ["b", "a"])
         );
     }
 
     #[rstest]
-    fn tokenizer_selection() {
-        assert!(matches!(
-            parse(&["tokenizer", "--all"]),
-            Some(Command::Train(Selection::AllTokenizers))
-        ));
-        assert!(
-            matches!(parse(&["tokenizer", "b", "a"]), Some(Command::Train(Selection::Tokenizers(names))) if names == ["b", "a"])
-        );
-        assert!(matches!(
-            parse(&["tokenizer", "--family", "wordpiece"]),
-            Some(Command::Train(Selection::Family(
-                TokenizerFamily::WordPiece
-            )))
-        ));
-    }
-
-    #[rstest]
-    fn evaluate_selection() {
-        assert!(
-            matches!(parse(&["evaluate", "a"]), Some(Command::Evaluate(Selection::Tokenizers(names))) if names == ["a"])
-        );
-    }
-
-    #[rstest]
-    #[case::evaluate_empty(&["evaluate"])]
-    #[case::resolve(&["resolve"])]
-    #[case::labels_all_without_out(&["labels", "--all"])]
-    #[case::labels_model_empty(&["labels", "--out", "dir", "--model"])]
-    #[case::labels_all_with_extra(&["labels", "--out", "dir", "--all", "a"])]
-    #[case::tokenizer_empty(&["tokenizer"])]
+    #[case::no_command(&[])]
+    #[case::unknown_command(&["tokenizer", "llama3"])]
+    #[case::resolve_nothing(&["resolve"])]
     #[case::help(&["--help"])]
-    #[case::short_help(&["-h"])]
-    #[case::tokenizer_help(&["tokenizer", "--help"])]
-    #[case::tokenizer_short_help(&["tokenizer", "-h"])]
-    #[case::tokenizer_unknown(&["tokenizer", "--unknown"])]
-    #[case::tokenizer_name_unknown(&["tokenizer", "cl100k_base", "--unknown"])]
-    #[case::tokenizer_family_missing(&["tokenizer", "--family"])]
-    #[case::tokenizer_family_invalid(&["tokenizer", "--family", "invalid"])]
-    #[case::tokenizer_all_and_family(&["tokenizer", "--all", "--family", "bpe"])]
+    #[case::train_help(&["train", "--help"])]
+    #[case::train_flag(&["train", "org/a", "--all"])]
+    #[case::resolve_short_help(&["resolve", "-h"])]
+    #[case::empty_argument(&["train", ""])]
     fn rejects_invalid_or_help_flags(#[case] flags: &[&str]) {
         assert!(parse(flags).is_none(), "expected None for {flags:?}");
     }

@@ -9,16 +9,25 @@
     "sha256": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
   },
   "corpus": "cc89ec45ac594c3ce6329fd3566e440f8781240de46add2c369ae3cca6e62541",
+  "labels_sha256": "3cdaa39a7dce382f6c95ea028130608adcb9b4099e5999d6d587f8d75b615434",
   "count": "raw text; no BOS/EOS or template; special-token strings counted as text",
   "rows": 17243,
   "fit": {
     "objective": "MAPE by IRLS",
     "lam": 0.01,
     "steps": 60,
+    "floor": 0.05,
+    "importance": {
+      "prompt": 10.0,
+      "wiki-en": 3.0,
+      "python": 3.0,
+      "javascript": 3.0,
+      "json": 3.0
+    },
     "weights": 23
   },
   "gate": {
-    "max_test_mape": 0.25,
+    "max_validation_mape": 0.2,
     "passed": true
   },
   "test": {
@@ -325,8 +334,7 @@
       "p90_ape": 0.285714,
       "bias_tokens": -1.816582,
       "over_rate": 0.343214
-    },
-    "score": 0.109099
+    }
   },
   "test_chars_per_4": {
     "c": {
@@ -632,8 +640,7 @@
       "p90_ape": 0.6121,
       "bias_tokens": -23.637332,
       "over_rate": 0.106068
-    },
-    "score": 0.299968
+    }
   },
   "validation": {
     "c": {
@@ -939,197 +946,6 @@
       "p90_ape": 0.285714,
       "bias_tokens": -2.330394,
       "over_rate": 0.34478
-    },
-    "score": 0.1103
-  },
-  "legacy_short": {
-    "fixture-digits": {
-      "n": 1,
-      "mae": 0.0,
-      "mape": 0.0,
-      "p90_ape": 0.0,
-      "bias_tokens": 0.0,
-      "over_rate": 0.0
-    },
-    "fixture-emoji": {
-      "n": 1,
-      "mae": 1.0,
-      "mape": 0.166667,
-      "p90_ape": 0.166667,
-      "bias_tokens": -1.0,
-      "over_rate": 0.0
-    },
-    "fixture-en": {
-      "n": 3,
-      "mae": 2.0,
-      "mape": 0.321429,
-      "p90_ape": 0.714286,
-      "bias_tokens": 2.0,
-      "over_rate": 0.666667
-    },
-    "fixture-ja": {
-      "n": 1,
-      "mae": 2.0,
-      "mape": 2.0,
-      "p90_ape": 2.0,
-      "bias_tokens": 2.0,
-      "over_rate": 1.0
-    },
-    "fixture-ko": {
-      "n": 1,
-      "mae": 1.0,
-      "mape": 0.333333,
-      "p90_ape": 0.333333,
-      "bias_tokens": 1.0,
-      "over_rate": 1.0
-    },
-    "fixture-ru": {
-      "n": 1,
-      "mae": 0.0,
-      "mape": 0.0,
-      "p90_ape": 0.0,
-      "bias_tokens": 0.0,
-      "over_rate": 0.0
-    },
-    "fixture-zh": {
-      "n": 1,
-      "mae": 1.0,
-      "mape": 0.5,
-      "p90_ape": 0.5,
-      "bias_tokens": 1.0,
-      "over_rate": 1.0
-    },
-    "short": {
-      "n": 9,
-      "mae": 1.222222,
-      "mape": 0.440476,
-      "p90_ape": 2.0,
-      "bias_tokens": 1.0,
-      "over_rate": 0.555556
-    },
-    "all": {
-      "n": 9,
-      "mae": 1.222222,
-      "mape": 0.440476,
-      "p90_ape": 2.0,
-      "bias_tokens": 1.0,
-      "over_rate": 0.555556
-    },
-    "score": 0.181633
-  },
-  "legacy_long": {
-    "fixture-ar": {
-      "n": 1,
-      "mae": 4.0,
-      "mape": 0.285714,
-      "p90_ape": 0.285714,
-      "bias_tokens": 4.0,
-      "over_rate": 1.0
-    },
-    "fixture-code": {
-      "n": 1,
-      "mae": 5.0,
-      "mape": 0.089286,
-      "p90_ape": 0.089286,
-      "bias_tokens": 5.0,
-      "over_rate": 1.0
-    },
-    "fixture-digits": {
-      "n": 1,
-      "mae": 4.0,
-      "mape": 0.129032,
-      "p90_ape": 0.129032,
-      "bias_tokens": -4.0,
-      "over_rate": 0.0
-    },
-    "fixture-emoji": {
-      "n": 1,
-      "mae": 3.0,
-      "mape": 0.096774,
-      "p90_ape": 0.096774,
-      "bias_tokens": -3.0,
-      "over_rate": 0.0
-    },
-    "fixture-en": {
-      "n": 1,
-      "mae": 1.0,
-      "mape": 0.020833,
-      "p90_ape": 0.020833,
-      "bias_tokens": 1.0,
-      "over_rate": 1.0
-    },
-    "fixture-ja": {
-      "n": 1,
-      "mae": 1.0,
-      "mape": 0.04,
-      "p90_ape": 0.04,
-      "bias_tokens": -1.0,
-      "over_rate": 0.0
-    },
-    "fixture-json": {
-      "n": 1,
-      "mae": 1.0,
-      "mape": 0.027027,
-      "p90_ape": 0.027027,
-      "bias_tokens": 1.0,
-      "over_rate": 1.0
-    },
-    "fixture-ko": {
-      "n": 1,
-      "mae": 1.0,
-      "mape": 0.034483,
-      "p90_ape": 0.034483,
-      "bias_tokens": -1.0,
-      "over_rate": 0.0
-    },
-    "fixture-ru": {
-      "n": 1,
-      "mae": 6.0,
-      "mape": 0.222222,
-      "p90_ape": 0.222222,
-      "bias_tokens": 6.0,
-      "over_rate": 1.0
-    },
-    "fixture-zh": {
-      "n": 1,
-      "mae": 2.0,
-      "mape": 0.086957,
-      "p90_ape": 0.086957,
-      "bias_tokens": 2.0,
-      "over_rate": 1.0
-    },
-    "short": {
-      "n": 1,
-      "mae": 3.0,
-      "mape": 0.096774,
-      "p90_ape": 0.096774,
-      "bias_tokens": -3.0,
-      "over_rate": 0.0
-    },
-    "medium": {
-      "n": 7,
-      "mae": 2.714286,
-      "mape": 0.117919,
-      "p90_ape": 0.285714,
-      "bias_tokens": 1.0,
-      "over_rate": 0.571429
-    },
-    "long": {
-      "n": 2,
-      "mae": 3.0,
-      "mape": 0.05506,
-      "p90_ape": 0.089286,
-      "bias_tokens": 3.0,
-      "over_rate": 1.0
-    },
-    "all": {
-      "n": 10,
-      "mae": 2.8,
-      "mape": 0.103233,
-      "p90_ape": 0.222222,
-      "bias_tokens": 1.0,
-      "over_rate": 0.6
-    },
-    "score": 0.103233
+    }
   }
 }

@@ -1,4 +1,5 @@
-evidence = "file"
+evidence = "measured"
+label_source = "mistralai/Devstral-Small-2507"
 
 [[source]]
 kind = "huggingface"
@@ -9,9 +10,3 @@ models = ["devstral-small-2507"]
 
 [source.checkpoints]
 "mistralai/Devstral-Small-2507" = "bd165ab26cebbcc2eea2c4ecbfc07f3ac42b3c39"
-
-[estimator]
-id = "mistral-nemo"
-scope = "raw_text"
-train_on = "mistralai/Ministral-3-14B-Instruct-2512"
-reuse = "matching_raw_counts"

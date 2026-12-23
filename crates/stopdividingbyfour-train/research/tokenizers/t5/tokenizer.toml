@@ -1,8 +1,0 @@
-family = "unigram"
-
-[source]
-type = "huggingface"
-repo = "google-t5/t5-small"
-revision = "df1b051c49625cf57a3d0d8d3863ed4d13564fe4"
-file = "tokenizer.json"
-sha256 = "d2acde0d8d71dd30a711834b07781b9c89feaac33fd332f60507699282740066"

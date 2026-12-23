@@ -12,7 +12,7 @@ use std::{fs, io::Write, path::Path, time::Duration};
 use sha2::{Digest, Sha256};
 use ureq::{typestate::WithoutBody, RequestBuilder};
 
-pub use hf::{count_raw, raw_options};
+pub use hf::count_raw;
 pub use tiktoken::{encoding as tiktoken, CoreBPE, Encoding};
 
 const PINNED_LIMIT: u64 = 1 << 30;
@@ -41,6 +41,19 @@ pub enum Error {
         actual: String,
         expected: String,
     },
+}
+
+impl Error {
+    /// The URL and HTTP status of a request that the server refused.
+    pub fn status(&self) -> Option<(&str, u16)> {
+        match self {
+            Self::Fetch {
+                url,
+                source: ureq::Error::StatusCode(status),
+            } => Some((url, *status)),
+            _ => None,
+        }
+    }
 }
 
 /// Try another mirror when a repository is unavailable or serves the wrong file.
@@ -72,7 +85,7 @@ fn try_mirrors(
 }
 
 /// Read a registry-pinned file, atomically replacing missing or corrupt cache entries.
-pub fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>, Error> {
+fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>, Error> {
     let path = cache.join(sha256);
     if let Ok(data) = fs::read(&path) {
         if verify(&data, url, sha256).is_ok() {
@@ -88,7 +101,8 @@ pub fn fetch(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>, Error> {
     Ok(data)
 }
 
-fn pinned_timeouts(request: RequestBuilder<WithoutBody>) -> RequestBuilder<WithoutBody> {
+/// Leaves enough time to download a large file on a slow connection.
+pub fn pinned_timeouts(request: RequestBuilder<WithoutBody>) -> RequestBuilder<WithoutBody> {
     request
         .config()
         .timeout_global(Some(Duration::from_secs(120)))

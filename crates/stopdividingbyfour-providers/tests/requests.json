@@ -1234,9 +1234,15 @@
   },
   {
     "api": "responses",
-    "name": "model without a tokenizer",
-    "body": {"model": "gemini-2.5-flash", "input": "Hi"},
-    "estimate": {"text": 2, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
+    "name": "model with a shared estimator",
+    "body": {"model": "gemini-2.5-flash", "input": "Hello, 세계!"},
+    "estimate": {"text": 7, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
+  },
+  {
+    "api": "responses",
+    "name": "model without an estimator",
+    "body": {"model": "amazon.nova-2-lite-v1:0", "input": "Hello, 세계!"},
+    "estimate": {"text": 6, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
   },
   {
     "api": "messages",

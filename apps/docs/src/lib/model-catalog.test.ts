@@ -91,6 +91,34 @@ test('groups list every model once', () => {
   assert.deepEqual(groups.flatMap((group) => group.models).toSorted(), Object.keys(catalog.models).toSorted());
 });
 
+test('legacy OpenAI IDs join the OpenAI group without claiming similar names', () => {
+  const legacy = [
+    'ada',
+    'babbage',
+    'code-cushman-001',
+    'code-davinci-002',
+    'code-davinci-edit-001',
+    'code-search-ada-code-001',
+    'curie',
+    'cushman-codex',
+    'davinci',
+    'davinci-codex',
+    'gpt2',
+    'text-ada-001',
+    'text-babbage-001',
+    'text-curie-001',
+    'text-davinci-003',
+    'text-search-curie-doc-001',
+    'text-similarity-davinci-001',
+  ];
+  const others = ['adapter', 'code-llama', 'curie-next', 'gpt2-clone', 'text-bison'];
+  const models = Object.fromEntries([...legacy, ...others].map((model) => [model, 'o200k_base']));
+  assert.deepEqual(groupModels({ ...catalog, models }), [
+    { label: 'OpenAI', models: legacy },
+    { label: 'Other', models: others },
+  ]);
+});
+
 test('namespaced IDs take priority over provider prefixes and unknown providers fall back to Other', () => {
   const models = { 'gpt-labs/checkpoint': 'o200k_base', 'new-provider': 'o200k_base' };
   assert.deepEqual(groupModels({ ...catalog, models }), [
@@ -106,10 +134,10 @@ test('Grok aliases resolve to hosted text fits and public checkpoints use the to
   assert.equal(catalog.estimators['llama3.3']?.kind, 'text');
 });
 
-test('exactly the registered hosted-text models have a passthrough provider', () => {
+test('only registered hosted-text Grok models have a passthrough provider', () => {
   for (const [model, tokenizer] of Object.entries(catalog.models)) {
-    const hosted = catalog.estimators[tokenizer]?.kind === 'hosted-text';
-    assert.equal(hostedProvider(catalog, model), hosted ? 'grok' : undefined, model);
+    const hostedGrok = model.startsWith('grok-') && catalog.estimators[tokenizer]?.kind === 'hosted-text';
+    assert.equal(hostedProvider(catalog, model), hostedGrok ? 'grok' : undefined, model);
   }
   const models = { 'grok-local': 'llama3', 'other-host': 'grok-4.7' };
   const prefixes = { 'grok-': 'grok-4.7' };

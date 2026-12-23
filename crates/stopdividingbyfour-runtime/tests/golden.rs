@@ -166,7 +166,7 @@ fn golden_tokenizers(golden_fixture: GoldenFixture) {
         assert_eq!(
             golden["texts"].as_str(),
             Some(golden_fixture.hash.as_str()),
-            "{}: tests/golden.toml changed; retrain with `cargo run -p stopdividingbyfour-train -- tokenizer --all`",
+            "{}: tests/golden.toml changed; run `mise exec -- pnpm nx run stopdividingbyfour-train:train`",
             path.display()
         );
         let expected: Vec<i64> = golden["estimates"]
@@ -183,8 +183,8 @@ fn golden_tokenizers(golden_fixture: GoldenFixture) {
             .collect();
         let message = format!(
             "{}: output differs from training. For deliberate semantic changes, introduce a new \
-             LinearV1Weights::CONTRACT ID, add SDK support and retrain with \
-             `cargo run -p stopdividingbyfour-train -- tokenizer --all`",
+             LinearV1Weights::CONTRACT ID, add SDK support and run \
+             `mise exec -- pnpm nx run stopdividingbyfour-train:train`",
             tokenizer.name()
         );
         let actual: Vec<i64> = golden_fixture

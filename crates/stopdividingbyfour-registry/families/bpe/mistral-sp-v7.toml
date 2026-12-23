@@ -10,9 +10,3 @@ controls_sha256 = "399ab29994d578791997f5567dd574f4088eabf18be75b3d2976c15a4b418
 reference = "https://github.com/mistralai/mistral-common/blob/v1.11.2/src/mistral_common/tokens/tokenizers/mistral.py#L440-L457"
 # Both Pixtral API IDs name the same release: https://docs.mistral.ai/llms/models/pixtral-large-24-11/llms.txt
 models = ["mistral-large-2411", "pixtral-large-2411", "pixtral-large-latest"]
-
-[estimator]
-id = "mistral-sp-v1"
-scope = "raw_text"
-train_on = "https://raw.githubusercontent.com/mistralai/mistral-common/c356c3e907551ef028c4db6ecbed4ff64441e334/src/mistral_common/data/tokenizer.model.v1"
-reuse = "matching_raw_counts"
