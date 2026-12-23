@@ -165,10 +165,10 @@ impl ProviderRequest {
         let choice = choice.unwrap_or(Value::Null);
         if choice == "required" {
             self.tool_choice(ToolChoice::Any);
-        } else if choice["type"] == "function"
-            && (choice["name"].is_string() || choice["function"]["name"].is_string())
-        {
-            self.tool_choice(ToolChoice::Tool);
+        } else if let Some(kind @ ("function" | "custom")) = choice["type"].as_str() {
+            if choice["name"].is_string() || choice[kind]["name"].is_string() {
+                self.tool_choice(ToolChoice::Tool);
+            }
         } else if (choice.is_null() || choice == "auto") && parallel == Some(Value::Bool(false)) {
             self.tool_choice(ToolChoice::Serial);
         }

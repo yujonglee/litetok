@@ -411,6 +411,17 @@
   },
   {
     "api": "chat_completions",
+    "name": "named custom tool",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "tools": [{"type": "custom", "custom": {"name": "f"}}],
+      "tool_choice": {"type": "custom", "custom": {"name": "f"}},
+      "messages": [{"role": "user", "content": "Hi"}]
+    },
+    "estimate": {"text": 15, "image": 0, "audio": 0, "overhead": 416, "calibrated": false}
+  },
+  {
+    "api": "chat_completions",
     "name": "JSON response format",
     "body": {"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": "Hi"}], "response_format": {"type": "json_object"}},
     "estimate": {"text": 1, "image": 0, "audio": 0, "overhead": 8, "calibrated": false}
@@ -564,6 +575,17 @@
       "parallel_tool_calls": false
     },
     "estimate": {"text": 13, "image": 0, "audio": 0, "overhead": 416, "calibrated": false}
+  },
+  {
+    "api": "responses",
+    "name": "named custom tool with one JSON input key",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "input": [{"type": "custom_tool_call", "name": "run", "input": "{\"a\": 1}"}],
+      "tools": [{"type": "custom", "name": "run"}],
+      "tool_choice": {"type": "custom", "name": "run"}
+    },
+    "estimate": {"text": 19, "image": 0, "audio": 0, "overhead": 455, "calibrated": false}
   },
   {
     "api": "responses",

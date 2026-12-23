@@ -127,8 +127,8 @@ class ProviderRequest {
     if (choice === 'required') {
       this.push({ kind: 'any' })
     } else if (
-      choice?.type === 'function' &&
-      (typeof choice.name === 'string' || typeof choice.function?.name === 'string')
+      (choice?.type === 'function' || choice?.type === 'custom') &&
+      (typeof choice.name === 'string' || typeof choice[choice.type]?.name === 'string')
     ) {
       this.push({ kind: 'named' })
     } else if ((choice == null || choice === 'auto') && body.parallel_tool_calls === false) {
