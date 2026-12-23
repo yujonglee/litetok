@@ -6,6 +6,7 @@ Estimate token counts from UTF-8 text with 92 bytes per tokenizer.
 
 - [Why](https://stopdividingbyfour.com/#why)
 - [How it works](https://stopdividingbyfour.com/#how)
+- [Beyond text](https://stopdividingbyfour.com/#beyond-text)
 - [Performance](https://stopdividingbyfour.com/#performance)
 - [Size](https://stopdividingbyfour.com/#size)
 - [Install](https://stopdividingbyfour.com/#install)

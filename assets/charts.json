@@ -1,0 +1,23 @@
+[
+  {
+    "id": "first-pass-chart",
+    "sectionId": "first-pass-chart",
+    "title": "First-pass process CPU by prompt size",
+    "light": "assets/first-pass-chart-light.png",
+    "dark": "assets/first-pass-chart-dark.png"
+  },
+  {
+    "id": "microbench-chart",
+    "sectionId": "microbench-chart",
+    "title": "Estimated counting throughput by UTF-8 shape",
+    "light": "assets/microbench-chart-light.png",
+    "dark": "assets/microbench-chart-dark.png"
+  },
+  {
+    "id": "package-size-chart",
+    "sectionId": "package-size-chart",
+    "title": "Download size",
+    "light": "assets/package-size-chart-light.png",
+    "dark": "assets/package-size-chart-dark.png"
+  }
+]
