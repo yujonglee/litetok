@@ -19,13 +19,20 @@ function manifestWithFeatures(manifest: string, crate: string, ids: string[]) {
     ['# BEGIN generated tokenizer features', ...lines, '# END generated tokenizer features'].join(newline),
   );
 
-  // Cargo exposes both a-b and a_b as CARGO_FEATURE_A_B to the runtime build script.
+  const previous = parse(manifest).features as Record<string, string[]>;
   const { features } = parse(updated) as { features: Record<string, string[]> };
   const names = new Set<string>();
-  for (const key of Object.keys(features)) {
+  for (const [key, dependencies] of Object.entries(features)) {
+    // Cargo exposes both a-b and a_b as CARGO_FEATURE_A_B to the runtime build script.
     const name = key.toUpperCase().replaceAll('-', '_');
     if (names.has(name)) throw new Error(`Ambiguous Cargo feature ${key} in ${crate}`);
     names.add(name);
+    for (const dependency of dependencies) {
+      const target = dependency.startsWith(`${runtime}/`) ? dependency.slice(runtime.length + 1) : dependency;
+      if (Object.hasOwn(previous, target) && !Object.hasOwn(features, target)) {
+        throw new Error(`${crate} feature ${key} still references removed feature ${target}`);
+      }
+    }
   }
   return updated;
 }

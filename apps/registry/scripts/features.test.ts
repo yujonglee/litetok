@@ -48,4 +48,7 @@ alias = ["new-1.5"]
 
   mkdirSync(join(tokenizers, 'new_1.5'));
   assert.throws(() => tokenizerFeatureUpdates(crates), /Ambiguous Cargo feature/);
+
+  rmSync(join(tokenizers, 'new-1.5'), { recursive: true });
+  assert.throws(() => tokenizerFeatureUpdates(crates), /alias still references removed feature new-1\.5/);
 });
