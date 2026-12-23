@@ -69,6 +69,29 @@ async fn gemini_counts_use_the_selected_catalog_for_aliases_and_overrides() {
 }
 
 #[rstest]
+#[case("gemini-2.5-pro", "no_estimator")]
+#[case("gemini-unlisted", "unknown_model")]
+#[tokio::test]
+async fn unmeasured_gemini_messages_share_the_count_tokens_frame(
+    server: (Router, TempDir),
+    #[case] model: &str,
+    #[case] fallback: &str,
+) {
+    let (app, _dir) = server;
+    let path = format!("/v1/models/{model}:countTokens");
+    let body = json!({"contents":[{"parts":[{"text":"Hello"}]}]});
+    let (_, _, gemini) = post_json(&app, &path, body, &[]).await;
+    assert_eq!(gemini["totalTokens"], 2);
+    for mode in ["estimate", "auto"] {
+        let body =
+            json!({"model":model,"mode":mode,"messages":[{"role":"user","content":"Hello"}]});
+        let (_, _, native) = post_json(&app, "/count", body, &[]).await;
+        assert_eq!(native["count"], gemini["totalTokens"], "{native}");
+        assert_eq!(native["fallback"], fallback);
+    }
+}
+
+#[rstest]
 #[case("gemini-4-carbon", 35, 53)]
 #[case("gemini-3.8-flash", 2, 7)]
 #[tokio::test]

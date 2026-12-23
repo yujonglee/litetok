@@ -193,6 +193,21 @@ pub(crate) enum TextInput {
 }
 
 impl Selection {
+    /// Local Gemini framing applies only when we estimate the conversation.
+    pub(crate) fn uses_gemini_messages(&self, id: &str, mode: Mode) -> bool {
+        match self {
+            Self::Strict(_) | Self::Missing(_, TextFallback::NoEstimator) => false,
+            Self::Missing(_, TextFallback::UnknownModel) => {
+                CountProvider::default_message_provider(id) == Some(CountProvider::Gemini)
+            }
+            Self::Bound(model) => {
+                model.message_provider == Some(CountProvider::Gemini)
+                    && (mode == Mode::Estimate
+                        || plan(model, Selector::Model(id), Mode::Exact).is_err())
+            }
+        }
+    }
+
     // Attach media after Hub verification, without copying shared models
     // that have no bundled media rules.
     fn attach_media(&mut self, id: &str) {

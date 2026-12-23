@@ -50,15 +50,17 @@ async fn count(
     permit: OwnedSemaphorePermit,
 ) -> Result<CountResponse, ApiError> {
     let selection = app.select(selector, mode).await?;
-    if let (Selector::Model(model), Selection::Bound(resolved)) = (selector, &selection) {
-        if mode != Mode::Exact && resolved.api.is_some_and(|api| api.gemini_framing.is_some()) {
-            if let Input::Messages(messages) = input {
-                let body = GenerateContent::from_messages(messages)
-                    .map_err(|err| ApiError::UnsupportedContent(err.to_string().into()))?;
-                return super::gemini::estimate(app, model.to_owned(), &selection, body, permit)
-                    .await;
-            }
+    let input = match (selector, input) {
+        (Selector::Model(model), Input::Messages(messages))
+            if selection.uses_gemini_messages(model, mode) =>
+        {
+            let body = GenerateContent::from_messages(messages)
+                .map_err(|err| ApiError::UnsupportedContent(err.to_string().into()))?;
+            return super::gemini::estimate(app, model.to_owned(), &selection, body, permit).await;
         }
+        (_, input) => input,
+    };
+    if let (Selector::Model(model), Selection::Bound(resolved)) = (selector, &selection) {
         if let Some(counter) = ApiCounter::resolve(app, resolved, model, mode)
             .filter(|api| matches!(input, Input::Texts(_)) || api.supports_messages())
         {

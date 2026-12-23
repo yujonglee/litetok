@@ -1,8 +1,8 @@
 //! Model lookup shared by the trainer and the counting server.
 use crate::{hf, hub::HuggingFace, Error};
 use stopdividingbyfour_registry::{
-    sources::MatchReason, CountApi, EstimatorPolicy, Framing, LabelSource, ModelCatalog, ModelId,
-    ModelRegistry, ModelSpec, Scope, TokenizerFamily,
+    sources::MatchReason, CountApi, CountProvider, EstimatorPolicy, Framing, LabelSource,
+    ModelCatalog, ModelId, ModelRegistry, ModelSpec, Scope, TokenizerFamily,
 };
 
 /// Query pinned and provider sources first, then public Hub repositories.
@@ -24,6 +24,7 @@ pub struct ResolvedModel {
     /// Partial evidence still identifies the family and its pins for inspection.
     pub(crate) complete: bool,
     pub sources: Vec<LabelSource>,
+    pub message_provider: Option<CountProvider>,
     pub api: Option<CountApi>,
     /// Discovery has already parsed the requested file. Use it for exact counts.
     pub loaded: Option<hf::Tokenizer>,
@@ -93,6 +94,7 @@ impl Local<'_> {
             reason: MatchReason::Explicit,
             complete: entry.is_complete(),
             sources,
+            message_provider: None,
             api: None,
             loaded: None,
             pending: None,
@@ -113,6 +115,7 @@ impl ModelRegistry<ResolvedModel, Error> for Local<'_> {
                 reason: resolved.reason,
                 complete: resolved.tokenizer.is_complete(),
                 sources: resolved.sources.to_vec(),
+                message_provider: resolved.message_provider,
                 api: resolved.api,
                 loaded: None,
                 pending: None,

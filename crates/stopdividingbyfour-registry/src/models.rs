@@ -113,6 +113,8 @@ pub struct ResolvedText<'a> {
     pub sources: &'a [LabelSource],
     pub reason: MatchReason,
     pub framing: Option<Framing>,
+    /// Local message format, independent of hosted counting availability.
+    pub message_provider: Option<CountProvider>,
     pub api: Option<CountApi>,
 }
 
@@ -181,6 +183,14 @@ impl CatalogEntry {
     }
 }
 
+impl CountProvider {
+    /// Default local message format for a model without an explicit provider.
+    /// This never grants access to an upstream counting endpoint.
+    pub fn default_message_provider(model: &str) -> Option<Self> {
+        model.starts_with("gemini-").then_some(Self::Gemini)
+    }
+}
+
 /// How to count a model's tokens with its provider's endpoint.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct CountApi {
@@ -243,6 +253,7 @@ pub struct ModelCatalog {
 #[derive(Debug)]
 struct ModelTarget {
     tokenizer: String,
+    message_provider: Option<CountProvider>,
     checkpoints: Option<Arc<[LabelSource]>>,
     reason: MatchReason,
 }
@@ -586,6 +597,7 @@ impl ModelCatalog {
                             model,
                             ModelTarget {
                                 tokenizer: tokenizer.clone(),
+                                message_provider: None,
                                 checkpoints: None,
                                 reason: MatchReason::Explicit,
                             },
@@ -782,6 +794,7 @@ impl ModelCatalog {
             }
             let target = ModelTarget {
                 tokenizer: id.as_str().to_owned(),
+                message_provider: CountProvider::default_message_provider(&key),
                 checkpoints,
                 reason,
             };
@@ -1097,6 +1110,7 @@ impl ModelCatalog {
                 .unwrap_or(&tokenizer.default_sources),
             reason: target.reason,
             framing,
+            message_provider: api.map(|api| api.provider).or(target.message_provider),
             api,
         })
     }
@@ -1285,6 +1299,27 @@ sha256 = "{}"
             ModelCatalog::read(dir.path()),
             Err(Error::InvalidReuse { .. })
         ));
+    }
+
+    #[test]
+    fn raw_alias_removes_native_messages_even_with_the_same_tokenizer() {
+        let catalog = ModelCatalog::read(ModelCatalog::bundled_dir()).unwrap();
+        let id = ModelId::new("gemini-3.1-pro-preview").unwrap();
+        let original = catalog.resolve_text(id).unwrap();
+        assert_eq!(original.message_provider, Some(CountProvider::Gemini));
+        assert!(original.api.is_none());
+        let file = tempfile::NamedTempFile::new().unwrap();
+        fs::write(
+            file.path(),
+            format!(
+                "[[source]]\nkind='alias'\nmodels=['{}']\ntokenizer='{}'",
+                id.as_str(),
+                original.tokenizer.id().as_str()
+            ),
+        )
+        .unwrap();
+        let catalog = catalog.with_sources(file.path()).unwrap();
+        assert_eq!(catalog.resolve_text(id).unwrap().message_provider, None);
     }
 
     #[test]
