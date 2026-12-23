@@ -63,7 +63,8 @@ ${chartBlocks.join('\n\n')}
 
 const output = new URL('../../../README.md', import.meta.url);
 if (values.check) {
-  if ((await readFile(output, 'utf8')) !== readme) {
+  const current = await readFile(output, 'utf8');
+  if (current.replaceAll('\r\n', '\n') !== readme) {
     throw new Error('README.md is out of date. Run `pnpm readme` to regenerate it.');
   }
 } else {
