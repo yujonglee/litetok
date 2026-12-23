@@ -17,29 +17,11 @@ import {
   subscribeEstimatorDraft,
   validateShareText,
 } from '../../lib/estimator-draft';
-import { estimateTokens, includesMessageFraming, tokenizerForModel } from '../../lib/model-estimates';
-import { computeNaiveErrorPercent, formatNaiveDelta, naiveTokens } from '../../lib/naive';
+import { computeLiveEstimate } from '../../lib/model-estimates';
+import { formatNaiveDelta } from '../../lib/naive';
 import { MAX_TEXT_BYTES, TEXT_LIMIT, TEXT_TOO_LONG } from '../../lib/shares';
 import { ModelSelect } from './ModelSelect';
 import { SampleSelect } from './SampleSelect';
-
-const ENCODER = new TextEncoder();
-
-function computeLiveEstimate(text: string, model: string, savedCount?: number | null) {
-  const bytes = ENCODER.encode(text).byteLength;
-  const chars = Array.from(text).length;
-  const naive = naiveTokens(chars);
-  const nonEmpty = text.trim().length > 0;
-
-  const tokenizer = tokenizerForModel(model);
-  const tokens = nonEmpty && tokenizer ? estimateTokens(model, tokenizer, text) : 0;
-  const framed = tokenizer !== undefined && includesMessageFraming(tokenizer);
-  const sample = findSample(text);
-  const exact = savedCount ?? (tokenizer === undefined ? undefined : sample?.exact[tokenizer]);
-  const deltaPercent = nonEmpty ? computeNaiveErrorPercent(tokens, naive, exact) : 0;
-
-  return { bytes, chars, naive, tokens, framed, sample, exact, deltaPercent, nonEmpty };
-}
 
 /** `saved` is the share a page was rendered for. It must be a prop, since the Worker serves many visitors. */
 export function TryEstimator({ saved }: { saved?: SavedDraft }) {
@@ -47,8 +29,9 @@ export function TryEstimator({ saved }: { saved?: SavedDraft }) {
   const draft = useSyncExternalStore(subscribeEstimatorDraft, getEstimatorDraft, () => renderedDraft);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const estimate = computeLiveEstimate(draft.text, draft.model, draft.exactTokens);
-  const { sample, exact } = estimate;
+  const sample = findSample(draft.text);
+  const estimate = computeLiveEstimate(draft, sample);
+  const { exact } = estimate;
   const validationError = validateShareText(draft.text);
   const canShare = !validationError;
   const significantDrift = estimate.nonEmpty && Math.round(Math.abs(estimate.deltaPercent)) >= 15;
