@@ -90,13 +90,6 @@ fn exact(entry: &crate::CatalogEntry, sources: &[LabelSource], builtin: bool) ->
     }
 }
 
-impl crate::ResolvedText<'_> {
-    /// The exact capability published for this binding, independent of server policy.
-    pub fn published_exact(&self) -> Exact {
-        exact(self.tokenizer, self.sources, self.allows_exact())
-    }
-}
-
 impl Snapshot {
     pub fn bundled(
         catalog: &ModelCatalog,
@@ -138,7 +131,11 @@ impl Snapshot {
                 prefix: false,
                 reason: resolved.reason,
                 tokenizer: resolved.tokenizer.id().to_string(),
-                exact: resolved.published_exact(),
+                exact: exact(
+                    resolved.tokenizer,
+                    resolved.sources,
+                    resolved.allows_exact(),
+                ),
                 framing: resolved.framing.map(TargetFrame),
                 provider: resolved.api.map(Provider::from),
             });

@@ -9,20 +9,10 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 use crate::{
     models::{hex, valid_path},
-    CatalogEntry, Error, LabelSource, Result, TokenizerFamily, TokenizerId,
+    Error, Result, TokenizerFamily, TokenizerId,
 };
 
 pub const LOCK: &str = "sources.lock.toml";
-
-/// Files eligible for the Hub JSON tokenizer parser, including renamed files.
-/// Mistral's tekken.json uses a different format.
-pub fn tokenizer_json(file: &str) -> bool {
-    file.ends_with(".json") && !tekken_json(file)
-}
-
-pub fn tekken_json(file: &str) -> bool {
-    file.rsplit('/').next() == Some("tekken.json")
-}
 
 /// Parser and digest for a pinned tokenizer. Hub JSON errors identify the repository.
 #[derive(Debug, PartialEq, Eq)]
@@ -32,7 +22,7 @@ pub enum TokenizerFile<'a> {
     SentencePiece { sha256: &'a str },
 }
 
-impl LabelSource {
+impl crate::LabelSource {
     /// Formats the server accepts from a complete family's checkpoint list.
     /// Direct SentencePiece URLs only enter that list with `serve = true`.
     pub fn served_file(&self) -> Option<TokenizerFile<'_>> {
@@ -59,14 +49,24 @@ impl LabelSource {
     }
 }
 
-impl CatalogEntry {
+impl crate::CatalogEntry {
     /// A Hub `.model` can contain just ranks. Only complete families can use it for labels.
-    pub fn tokenizer_file<'a>(&self, pin: &'a LabelSource) -> Option<TokenizerFile<'a>> {
+    pub fn tokenizer_file<'a>(&self, pin: &'a crate::LabelSource) -> Option<TokenizerFile<'a>> {
         if !self.complete {
             return None;
         }
         pin.classify(true)
     }
+}
+
+/// Files eligible for the Hub JSON tokenizer parser, including renamed files.
+/// Mistral's tekken.json uses a different format.
+pub fn tokenizer_json(file: &str) -> bool {
+    file.ends_with(".json") && !tekken_json(file)
+}
+
+pub fn tekken_json(file: &str) -> bool {
+    file.rsplit('/').next() == Some("tekken.json")
 }
 
 pub fn repository(id: &str) -> bool {

@@ -364,7 +364,30 @@ fn text_bytes(input: &impl Request) -> usize {
 mod tests {
     use super::*;
     use stopdividingbyfour::{Framing, VideoInput};
-    use stopdividingbyfour_registry::{snapshot::Exact, ModelCatalog, ModelResolver};
+    use stopdividingbyfour_registry::{
+        snapshot::{Exact, Fit, Snapshot},
+        AudioCatalog, ImageCatalog, ModelCatalog, Registry,
+    };
+
+    fn published_catalog(catalog: &ModelCatalog) -> Snapshot {
+        // Exact capabilities depend on pins, so the projection only needs placeholder weights.
+        let registry = Registry::read(Registry::bundled_dir()).unwrap();
+        let fits = registry
+            .entries()
+            .iter()
+            .map(|entry| {
+                Fit::from_entry(
+                    catalog,
+                    entry,
+                    stopdividingbyfour::LinearV1Weights::CONTRACT,
+                    [0; stopdividingbyfour::FEATURE_COUNT],
+                )
+            })
+            .collect();
+        let images = ImageCatalog::read(ImageCatalog::bundled_dir()).unwrap();
+        let audio = AudioCatalog::read(AudioCatalog::bundled_dir()).unwrap();
+        Snapshot::decode(&Snapshot::bundled(catalog, fits, &images, &audio)).unwrap()
+    }
 
     #[test]
     fn exact_plan_covers_the_bundled_catalog_except_unserved_sentencepiece() {
@@ -380,14 +403,15 @@ mod tests {
             "internlm/internlm2_5-7b-chat",
             "microsoft/deberta-v3-base",
         ]);
-        let models = catalog.models().map(|(id, _)| id.to_owned());
-        let prefixes = catalog
-            .prefixes()
-            .map(|(prefix, _)| format!("{prefix}probe"));
-        for model in models.chain(prefixes) {
-            let id = ModelId::new(&model).unwrap();
-            let advertised = catalog.resolve_text(id).unwrap().published_exact();
+        for rule in published_catalog(&catalog).models {
+            let model = if rule.prefix {
+                format!("{}probe", rule.id)
+            } else {
+                rule.id
+            };
+            let advertised = rule.exact;
             let resolved = local.lookup(&model).unwrap().unwrap();
+            assert_eq!(resolved.tokenizer, rule.tokenizer, "{model}");
             let label_only = unserved.remove(model.as_str())
                 || matches!(resolved.tokenizer.as_str(), "gemma2-sp" | "gemma3-sp");
             let selected = plan(&resolved, Selector::Model(&model), Mode::Exact);
