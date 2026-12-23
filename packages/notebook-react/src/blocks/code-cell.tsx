@@ -99,7 +99,7 @@ export function CodeCell({
                 className={cn(
                   'pointer-events-none absolute top-2 right-3 hidden items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] transition-opacity select-none sm:inline-flex',
                   'group-hover/cell:opacity-0 group-focus-within/cell:opacity-0',
-                  modified ? 'bg-primary/12 text-primary' : 'text-muted-foreground/70',
+                  modified ? 'bg-primary/12 text-primary' : 'text-muted-foreground',
                 )}
               >
                 <Pencil className="size-3" />

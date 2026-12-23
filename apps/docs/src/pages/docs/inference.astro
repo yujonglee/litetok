@@ -94,24 +94,26 @@ const model = `${crates}/stopdividingbyfour-registry/tokenizers/o200k_base/gener
     at runtime. WebAssembly and native builds without <code>std</code> use the compiler’s
     target features.
   </p>
-  <table class="my-5 w-full text-left text-sm">
-    <thead class="text-muted-foreground">
-      <tr>
-        <th scope="col" class="py-2 font-medium">SIMD level</th>
-        <th scope="col" class="py-2 pl-4 text-right font-medium">Bytes per block</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr class="border-t border-border">
-        <th scope="row" class="py-2 font-normal">x86-64 AVX2 or AVX-512</th>
-        <td class="pl-4 text-right font-mono">32</td>
-      </tr>
-      <tr class="border-t border-border">
-        <th scope="row" class="py-2 font-normal">x86-64 SSE2 or SSE4.2, AArch64 NEON, WebAssembly SIMD128</th>
-        <td class="pl-4 text-right font-mono">16</td>
-      </tr>
-    </tbody>
-  </table>
+  <div class="my-5 overflow-x-auto">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">SIMD level</th>
+          <th scope="col" class="pl-4 text-right">Bytes per block</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">x86-64 AVX2 or AVX-512</th>
+          <td class="pl-4 text-right font-mono">32</td>
+        </tr>
+        <tr>
+          <th scope="row">x86-64 SSE2 or SSE4.2, AArch64 NEON, WebAssembly SIMD128</th>
+          <td class="pl-4 text-right font-mono">16</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
   <p>
     In this example either width covers 32 ASCII bytes. The remaining seven bytes,
     a space and <code>東京</code>, go to the scalar decoder. On longer ASCII stretches,
@@ -139,32 +141,34 @@ const model = `${crates}/stopdividingbyfour-registry/tokenizers/o200k_base/gener
     of 92 bytes. Only eight features contribute here. A negative weight offsets part of
     the contribution from other features.
   </p>
-  <table class="my-5 w-full text-left text-xs tabular-nums sm:text-sm">
-    <thead class="text-muted-foreground">
-      <tr>
-        <th scope="col" class="py-2 font-medium">Feature</th>
-        <th scope="col" class="text-right font-medium">Value</th>
-        <th scope="col" class="text-right font-medium">Weight</th>
-        <th scope="col" class="text-right font-medium">Product</th>
-      </tr>
-    </thead>
-    <tbody class="font-mono">
-      {contributions.map(({ name, value, weight, product }) => (
-        <tr class="border-t border-border">
-          <th scope="row" class="py-2 font-normal">{name}</th>
-          <td class="text-right">{value}</td>
-          <td class="text-right">{weight.toFixed(4)}</td>
-          <td class="text-right">{product.toFixed(4)}</td>
+  <div class="my-5 overflow-x-auto">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Feature</th>
+          <th scope="col" class="text-right">Value</th>
+          <th scope="col" class="text-right">Weight</th>
+          <th scope="col" class="text-right">Product</th>
         </tr>
-      ))}
-    </tbody>
-    <tfoot>
-      <tr class="border-t border-border font-medium">
-        <th scope="row" colspan="3" class="py-2">Sum</th>
-        <td class="text-right font-mono">{score.toFixed(4)}</td>
-      </tr>
-    </tfoot>
-  </table>
+      </thead>
+      <tbody class="font-mono">
+        {contributions.map(({ name, value, weight, product }) => (
+          <tr>
+            <th scope="row">{name}</th>
+            <td class="text-right">{value}</td>
+            <td class="text-right">{weight.toFixed(4)}</td>
+            <td class="text-right">{product.toFixed(4)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr class="font-medium">
+          <th scope="row" colspan="3" class="font-medium">Sum</th>
+          <td class="text-right font-mono">{score.toFixed(4)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
   <p>
     The SDK multiplies and adds in feature order at <code>f32</code> precision. The table
     rounds weights and products for display. The <a href={`${core}/spec.rs`}>raw text estimator</a> rounds

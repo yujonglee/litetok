@@ -286,10 +286,7 @@ function DataTable<TData, TValue = unknown>({
                         ) : sorted === "desc" ? (
                           <ArrowDown aria-hidden="true" className="size-3" />
                         ) : (
-                          <ArrowUpDown
-                            aria-hidden="true"
-                            className="size-3 opacity-40"
-                          />
+                          <ArrowUpDown aria-hidden="true" className="size-3" />
                         )}
                       </button>
                     ) : (

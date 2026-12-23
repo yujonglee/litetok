@@ -1,7 +1,9 @@
 import * as Cell from '@stopdividingbyfour/notebook-react/cell';
 import { useState } from 'react';
 import type { framing } from '../../data/framing';
-import { NumberChoice, TokenBar, TokenLegend } from './TokenBar';
+import { tokenCount } from '../../lib/naive';
+import { LiveSummary } from './LiveSummary';
+import { Choice, TokenBar, TokenLegend } from './TokenBar';
 
 const text = 61;
 const counts = [1, 3, 5] as const;
@@ -14,11 +16,19 @@ export function FramingComparison({ models }: { models: typeof framing }) {
   return (
     <Cell.Content data-slot="framing-comparison" className="@container text-xs tabular-nums">
       <Cell.Header>
-        <NumberChoice label="Messages" options={counts} value={count} onChange={setCount} />
+        <Choice label="Messages" options={counts} value={count} onChange={setCount} />
         <TokenLegend primary="Text" extra="Framing" />
       </Cell.Header>
 
-      <div aria-live="polite" className="space-y-4 p-3.5 sm:p-5">
+      <LiveSummary>
+        {models
+          .flatMap(({ model, overhead }) => {
+            const cost = overhead[count];
+            return cost === undefined ? [] : `${model}: ${tokenCount(text + cost)}`;
+          })
+          .join('. ')}
+      </LiveSummary>
+      <div className="space-y-4 p-3.5 sm:p-5">
         <p className="font-medium">{roles.slice(0, count).join(' → ')}</p>
         {models.map(({ model, rule, overhead }) => {
           const cost = overhead[count];

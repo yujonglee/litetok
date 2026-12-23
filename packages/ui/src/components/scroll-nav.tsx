@@ -11,9 +11,10 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react"
-import { MotionProvider, scrollBehavior, snappySpring } from "../lib/motion"
+import { MotionProvider, scrollBehavior } from "../lib/motion"
 import { pillNav, pillNavLink } from "../lib/styles"
 import { cn, mergeRefs } from "../lib/utils"
+import { PillIndicator } from "./pill-indicator"
 
 type ScrollNavContextValue = {
   active: string | undefined
@@ -99,18 +100,12 @@ export function ControlledRoot({
   )
 }
 
-export function Indicator({ className, transition, ...props }: IndicatorProps) {
+export function Indicator(props: IndicatorProps) {
   const { indicatorId } = useScrollNavContext()
   return (
-    <m.span
+    <PillIndicator
       data-slot="scroll-nav-indicator"
       layoutId={indicatorId}
-      transition={transition ?? snappySpring}
-      aria-hidden="true"
-      className={cn(
-        "pointer-events-none absolute inset-0 rounded-full bg-primary/15",
-        className
-      )}
       {...props}
     />
   )

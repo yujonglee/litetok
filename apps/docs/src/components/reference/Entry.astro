@@ -12,7 +12,7 @@ const { id, level, entry } = Astro.props;
 const Heading = `h${level}` as const;
 ---
 <div>
-  <Heading id={id}><a href={`#${id}`}>{entry.name}</a></Heading>
+  <Heading id={id} class="font-mono"><a href={`#${id}`}>{entry.name}</a></Heading>
   <CodeBlock html={entry.signature} className="mt-2 rounded-md bg-background px-3 py-2" />
   {entry.doc && <div class="mt-2 space-y-2" set:html={entry.doc} />}
 </div>

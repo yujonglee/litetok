@@ -12,6 +12,7 @@
 @source "../../../../packages/notebook-react/src/components/cell.tsx";
 @source "../../../../packages/ui/src/generated/input.tsx";
 @source "../../../../packages/ui/src/components/diagram.tsx";
+@source "../../../../packages/ui/src/components/pill-indicator.tsx";
 @source "../../../../packages/ui/src/components/scroll-nav.tsx";
 
 @supports not selector(:popover-open) {
@@ -24,18 +25,17 @@
 
 @layer components {
   [data-slot="docs-content"] :is(h1, h2, h3, h4) { @apply scroll-mt-3; }
-  [data-slot="docs-content"] :is(h1, h2)::before { @apply mr-[0.3em] font-mono text-[0.85em] font-normal text-muted-foreground/50 select-none; }
-  [data-slot="docs-content"] h1::before { content: "#"; }
-  [data-slot="docs-content"] h2::before { content: "##"; }
-  [data-slot="docs-content"] h1 { @apply font-heading text-3xl font-semibold tracking-tight sm:text-4xl; }
-  [data-slot="docs-content"] h2 { @apply mt-12 mb-4 font-heading text-2xl leading-tight font-semibold tracking-tight sm:text-3xl; }
-  [data-slot="docs-content"] h3 { @apply font-mono text-lg font-semibold; }
-  [data-slot="docs-content"] h4 { @apply font-mono text-sm font-semibold; }
+  [data-slot="docs-content"] h2 { @apply mt-12 mb-4; }
+  [data-slot="docs-content"] h3 { @apply text-lg; }
+  [data-slot="docs-content"] h4 { @apply text-sm font-semibold; }
   /* 80ch in Geist. Keep the line width stable while the fallback font is in use. */
   [data-slot="docs-content"] :is(p, li) { @apply max-w-[53rem] leading-relaxed; }
-  [data-slot="docs-content"] :is(p, li, td) a { @apply text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary; }
-  [data-slot="docs-content"] :not(pre) > code { @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] break-words; }
   [data-slot="docs-content"] :is(h3, h4):target { @apply text-primary; }
+  [data-slot="docs-content"] table { @apply w-full text-left text-sm tabular-nums; }
+  [data-slot="docs-content"] :is(th, td) { @apply py-2; }
+  [data-slot="docs-content"] thead th { @apply font-medium text-muted-foreground; }
+  [data-slot="docs-content"] tbody th { @apply font-normal; }
+  [data-slot="docs-content"] :is(tbody, tfoot) tr { @apply border-t border-border; }
   :is([data-slot="docs-sidebar"], [data-slot="docs-nav"]) a { @apply break-words text-muted-foreground hover:text-foreground; }
 
   .twoslash-hover { @apply border-b border-dotted border-transparent; }

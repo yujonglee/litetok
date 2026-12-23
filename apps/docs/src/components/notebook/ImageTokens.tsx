@@ -15,10 +15,15 @@ import {
   imageGrid,
   type Size,
 } from '../../lib/image-grid';
+import { tokenCount } from '../../lib/naive';
 import rules from '../../lib/image-grid.ts?rules';
+import { LiveSummary } from './LiveSummary';
+import { Choice } from './TokenBar';
 
 const MAX_SIDE = 20_000;
 const OPENAI_MAX_PATCHES = 30_000;
+const REJECTED = 'The API rejects images above 30,000 patches.';
+const rejected = ({ columns, rows }: ImageGrid) => columns * rows > OPENAI_MAX_PATCHES;
 const MODELS = IMAGE_MODELS.map((model) => ({ model, formula: imageFormula(rules, model) }));
 
 function validSide(side: string): number | undefined {
@@ -88,6 +93,7 @@ export function ImageTokens() {
   const shown = hovered ?? model;
   const grids = MODELS.map(({ model, formula }) => ({ model, grid: imageGrid(formula, lastSize, detail) }));
   const { grid } = grids.find(({ model }) => model === shown)!;
+  const { grid: selected } = grids.find((entry) => entry.model === model)!;
   const largest = Math.max(...grids.map(({ grid }) => grid.tokens));
   const resized = grid.size.width !== lastSize.width || grid.size.height !== lastSize.height;
 
@@ -139,24 +145,7 @@ export function ImageTokens() {
             px
           </div>
         </div>
-        <fieldset className="flex items-center gap-1 text-xs">
-          <legend className="sr-only">Detail level</legend>
-          {DETAILS.map((value) => (
-            <label
-              key={value}
-              className="cursor-pointer rounded-full px-2.5 py-1 text-muted-foreground has-checked:bg-muted has-checked:font-medium has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
-            >
-              <input
-                type="radio"
-                name={`${id}-detail`}
-                checked={detail === value}
-                onChange={() => setDetail(value)}
-                className="sr-only"
-              />
-              {value}
-            </label>
-          ))}
-        </fieldset>
+        <Choice label="Detail" options={DETAILS} value={detail} onChange={setDetail} />
       </Cell.Header>
 
       {(invalid || error) && (
@@ -168,13 +157,14 @@ export function ImageTokens() {
       <div className="grid gap-4 p-3.5 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
           <GridPreview grid={grid} preview={preview} />
-          <div aria-live="polite" className="text-xs tabular-nums">
+          <LiveSummary>{`${model}: ${tokenCount(selected.tokens)}${rejected(selected) ? `. ${REJECTED}` : ''}`}</LiveSummary>
+          <div className="text-xs tabular-nums">
             <p data-slot="image-tokens-formula" className="font-mono text-foreground">
               {gridSum(grid)}
             </p>
             <p className="mt-1 text-muted-foreground">
-              {grid.columns * grid.rows > OPENAI_MAX_PATCHES
-                ? 'The API rejects images above 30,000 patches.'
+              {rejected(grid)
+                ? REJECTED
                 : resized
                   ? `Resized to ${grid.size.width} × ${grid.size.height} first`
                   : 'Counted at full size'}

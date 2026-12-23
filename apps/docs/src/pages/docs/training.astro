@@ -67,29 +67,31 @@ const purposes: Record<string, string> = {
     The collector assigns each document to a split before sampling. Two excerpts from one document
     can overlap, but they always stay in the same split.
   </p>
-  <table class="my-5 w-full text-left text-sm tabular-nums">
-    <thead class="text-muted-foreground">
-      <tr>
-        <th scope="col" class="py-2 font-medium">Split</th>
-        <th scope="col" class="text-right font-medium">Documents</th>
-        <th scope="col" class="text-right font-medium">Samples</th>
-        <th scope="col" class="hidden pl-6 font-medium sm:table-cell">Use</th>
-      </tr>
-    </thead>
-    <tbody>
-      {corpus.splits.map(({ name, documents, samples }) => (
-        <tr class="border-t border-border">
-          <th scope="row" class="py-2 font-normal">
-            <span class="capitalize">{name}</span>
-            <span class="block text-xs text-muted-foreground sm:hidden">{purposes[name]}</span>
-          </th>
-          <td class="text-right font-mono">{number(documents)}</td>
-          <td class="text-right font-mono">{number(samples)}</td>
-          <td class="hidden pl-6 sm:table-cell">{purposes[name]}</td>
+  <div class="my-5 overflow-x-auto">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Split</th>
+          <th scope="col" class="text-right">Documents</th>
+          <th scope="col" class="text-right">Samples</th>
+          <th scope="col" class="hidden pl-6 sm:table-cell">Use</th>
         </tr>
-      ))}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {corpus.splits.map(({ name, documents, samples }) => (
+          <tr>
+            <th scope="row">
+              <span class="capitalize">{name}</span>
+              <span class="block text-xs text-muted-foreground sm:hidden">{purposes[name]}</span>
+            </th>
+            <td class="text-right font-mono">{number(documents)}</td>
+            <td class="text-right font-mono">{number(samples)}</td>
+            <td class="hidden pl-6 sm:table-cell">{purposes[name]}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
   <p>
     The trainer adds <a href={fixtures}>handwritten examples</a> to
     the training split and uses others for separate checks on short and long inputs.
