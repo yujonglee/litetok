@@ -18,6 +18,29 @@ use tempfile::TempDir;
 
 const CHAT_COUNT: &str = "/v1/chat/completions/input_tokens";
 
+#[tokio::test]
+async fn gemini_counts_use_the_selected_catalog_for_aliases_and_overrides() {
+    let dir = tempfile::tempdir().unwrap();
+    let families = dir.path().join("unknown");
+    std::fs::create_dir(&families).unwrap();
+    let manifest = std::fs::read_to_string(ModelCatalog::bundled_dir().join("unknown/gemini.toml"))
+        .unwrap()
+        .replace("gemini-helium", "custom-gemini")
+        .replace("first_user = 34", "first_user = 17");
+    std::fs::write(families.join("gemini.toml"), manifest).unwrap();
+    let catalog = ModelCatalog::read(dir.path()).unwrap();
+    let app = router(Arc::new(common::app(catalog, &dir)));
+    for model in ["gemini-4-carbon", "custom-gemini"] {
+        let chat = json!({"model":model, "messages":[{"role":"user","content":"Hello"}]});
+        let (_, _, native) = post_json(&app, "/count", chat, &[]).await;
+        assert_eq!(native["count"], 18, "{native}");
+        let path = format!("/v1/models/{model}:countTokens");
+        let body = json!({"contents":[{"parts":[{"text":"Hello"}]}]});
+        let (_, _, reply) = post_json(&app, &path, body, &[]).await;
+        assert_eq!(reply["totalTokens"], native["count"], "{reply}");
+    }
+}
+
 #[rstest]
 #[case("gemini-4-carbon", 35, 53)]
 #[case("gemini-3.8-flash", 2, 7)]

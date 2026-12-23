@@ -1,7 +1,10 @@
 //! Native counting inputs and hosted request bodies. Transport and credentials belong to the caller.
 
 use serde_json::json;
-use stopdividingbyfour_runtime::{ContentPart, CountProvider, Framing, Item, Message, Request};
+use stopdividingbyfour_runtime::{
+    AudioCounter, ContentPart, CountProvider, Framing, ImageCounter, Item, Message, ModelSpec,
+    Request,
+};
 
 /// A simple text turn from the native counting API.
 #[derive(Debug, serde::Deserialize)]
@@ -98,4 +101,60 @@ pub fn count_messages_body(
         }
     };
     Some(body.to_string().into_bytes())
+}
+
+/// Count media independently of the text engine, rejecting unsupported parts.
+pub fn media_tokens(request: &impl Request, spec: &ModelSpec) -> Result<usize, &'static str> {
+    let images = spec
+        .image()
+        .and_then(|name| ImageCounter::from_name(name).ok());
+    let audio = spec
+        .audio()
+        .and_then(|name| AudioCounter::from_name(name).ok());
+    let mut total = Ok(0usize);
+    request.visit(&mut |item| {
+        let Ok(count) = total else { return };
+        let tokens = match item {
+            Item::Part(ContentPart::Image(input)) => images
+                .map(|counter| counter.count(input))
+                .ok_or("images cannot be counted for this model"),
+            Item::Part(ContentPart::Audio(input)) => audio
+                .map(|counter| counter.count(input))
+                .ok_or("audio cannot be counted for this model"),
+            Item::Part(ContentPart::Video(_)) => Err("video cannot be counted for this model"),
+            Item::Part(ContentPart::Text(_))
+            | Item::System
+            | Item::Message { .. }
+            | Item::Tool(_)
+            | Item::ToolChoice(_)
+            | Item::ToolCall { .. } => return,
+        };
+        total = tokens.map(|n| count.saturating_add(n));
+    });
+    total
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stopdividingbyfour_runtime::VideoInput;
+
+    #[test]
+    fn video_rejects_the_entire_request() {
+        struct WithVideo;
+        impl Request for WithVideo {
+            fn framing(&self) -> Framing {
+                Framing::NONE
+            }
+
+            fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
+                each(Item::Part(ContentPart::Video(VideoInput::from_secs(1))));
+                each(Item::Part(ContentPart::Text("describe this clip")));
+            }
+        }
+        assert!(matches!(
+            media_tokens(&WithVideo, &ModelSpec::default()),
+            Err(message) if message.contains("video")
+        ));
+    }
 }

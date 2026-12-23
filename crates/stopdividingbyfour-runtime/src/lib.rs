@@ -66,7 +66,8 @@ pub use custom::{CustomModel, CustomModelError};
 pub use error::{Error, Result};
 #[cfg(feature = "estimate")]
 pub use estimate::{
-    estimate_text, fallback_text_estimator, text_estimator, TextEstimate, TextFallback,
+    estimate_text, fallback_text_estimator, text_estimator, text_estimator_for_spec, TextEstimate,
+    TextFallback,
 };
 pub use media::{AudioCounter, ImageCounter, VideoCounter};
 pub use model_handle::{Model, ResolveError, TokenBreakdown};

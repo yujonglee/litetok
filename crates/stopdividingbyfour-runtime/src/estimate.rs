@@ -117,3 +117,23 @@ pub fn text_estimator(model: &str) -> crate::Result<(TextTokenizer, Option<TextF
     })?;
     Ok((model::TOKENIZERS[index], fallback))
 }
+
+/// Select raw weights from a resolved catalog assignment without looking up the
+/// model ID again. A request fit cannot estimate unframed text.
+pub fn text_estimator_for_spec(
+    spec: &crate::ModelSpec,
+) -> Option<(TextTokenizer, Option<TextFallback>)> {
+    if let Some(name) = spec.tokenizer() {
+        let weights = match spec.estimator() {
+            Some(id) => TextTokenizer::all().find(|t| t.estimator().as_str() == id),
+            None => TextTokenizer::from_name(name)
+                .ok()
+                .filter(|t| spec.accepts_estimator(t.estimator().as_str())),
+        };
+        if let Some(weights) = weights {
+            return Some((weights, None));
+        }
+    }
+    let (weights, reason) = fallback_text_estimator(Some(spec.tokenizer().unwrap_or_default()))?;
+    Some((weights, Some(reason)))
+}

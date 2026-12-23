@@ -110,10 +110,9 @@ impl<'a> ApiCounter<'a> {
         texts: &[String],
         permit: OwnedSemaphorePermit,
     ) -> Result<CountResult, ApiError> {
-        let overhead = self
-            .api
-            .single_message_overhead
-            .ok_or(ApiError::Uncalibrated)?;
+        if self.api.single_message_overhead.is_none() {
+            return Err(ApiError::Uncalibrated);
+        }
         if texts.len() > MAX_TEXTS {
             return Err(ApiError::InvalidRequest(
                 format!("provider counting accepts at most {MAX_TEXTS} texts").into(),
@@ -126,7 +125,10 @@ impl<'a> ApiCounter<'a> {
             let count = self
                 .send(body, AnthropicHeaders::default(), permit.clone())
                 .await?;
-            total += count.saturating_sub(overhead);
+            total += self
+                .api
+                .raw_text_tokens(count)
+                .ok_or(ApiError::Uncalibrated)?;
         }
         Ok(self.result(total))
     }

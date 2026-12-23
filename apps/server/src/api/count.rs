@@ -82,7 +82,7 @@ async fn count(
             if let Input::Messages(messages) = input {
                 let body = GenerateContent::from_messages(messages)
                     .map_err(|err| ApiError::UnsupportedContent(err.to_string().into()))?;
-                return super::gemini::estimate(model.to_owned(), body, permit).await;
+                return super::gemini::estimate(model.to_owned(), &resolved, body, permit).await;
             }
         }
         if let Some(counter) = ApiCounter::resolve(app, &resolved, model, mode)

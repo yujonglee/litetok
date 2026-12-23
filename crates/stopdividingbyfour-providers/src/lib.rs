@@ -20,7 +20,7 @@ mod request;
 mod responses;
 
 pub use chat_completions::ChatCompletions;
-pub use count::{count_messages_body, count_text_body, ChatMessage, CountInput};
+pub use count::{count_messages_body, count_text_body, media_tokens, ChatMessage, CountInput};
 pub use definition::FieldCase;
 pub use error::{Error, Result};
 pub use estimator::{Estimator, EstimatorBuilder};

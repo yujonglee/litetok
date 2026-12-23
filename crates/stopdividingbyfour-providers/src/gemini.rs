@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use serde::{de::IgnoredAny, Deserialize};
-use stopdividingbyfour_runtime::{gemini_framing, GeminiRole, RequestEstimate, TokenBreakdown};
+use stopdividingbyfour_runtime::{
+    gemini_framing, GeminiFraming, GeminiRole, RequestEstimate, TextTokenizer, TokenBreakdown,
+};
 
 use crate::{json::Object, ChatMessage, Error, Result};
 
@@ -92,6 +94,21 @@ impl GenerateContent {
 
     /// Count each text part independently. Role labels are accounted for in the frame.
     pub fn estimate(&self, model: &str) -> Result<RequestEstimate> {
+        let frame = gemini_framing(model).ok_or_else(|| Error::Unsupported {
+            path: "model".into(),
+            reason: "missing Gemini framing for this model",
+        })?;
+        let (tokenizer, _) = stopdividingbyfour_runtime::text_estimator(model)?;
+        self.estimate_with(model, frame, tokenizer)
+    }
+
+    /// Use the role table and raw weights selected by the caller's catalog.
+    pub fn estimate_with(
+        &self,
+        model: &str,
+        frame: GeminiFraming,
+        tokenizer: TextTokenizer,
+    ) -> Result<RequestEstimate> {
         let Object(body) = match &self.0 {
             Payload::Wrapped { request } | Payload::Direct(request) => request,
         };
@@ -121,10 +138,6 @@ impl GenerateContent {
                 }
             }
         }
-        let frame = gemini_framing(model).ok_or_else(|| Error::Unsupported {
-            path: "model".into(),
-            reason: "missing Gemini framing for this model",
-        })?;
         let roles = body
             .contents
             .iter()
@@ -135,7 +148,6 @@ impl GenerateContent {
                 path: "contents".into(),
                 reason: "expected at least one turn",
             })?;
-        let (tokenizer, _) = stopdividingbyfour_runtime::text_estimator(model)?;
         let mut text = 0usize;
         let contents = body.system_instruction.iter().chain(&body.contents);
         for Object(content) in contents {

@@ -190,6 +190,13 @@ pub struct CountApi {
     pub gemini_framing: Option<GeminiFraming>,
 }
 
+impl CountApi {
+    /// Remove the measured single-user frame from a hosted raw-text probe.
+    pub fn raw_text_tokens(self, total: usize) -> Option<usize> {
+        Some(total.saturating_sub(self.single_message_overhead?))
+    }
+}
+
 /// The ways to count a known model's text tokens. All can be missing.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub struct CountSupport {
