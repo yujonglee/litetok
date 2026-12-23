@@ -377,7 +377,8 @@ describe('docs Worker routes', () => {
     expect(exactTokens).toBeGreaterThan(0);
     const estimator = estimatorHtml(shared!);
     expect(estimator).toContain('>Count tokens in any language. &lt;b&gt;&amp;amp;&lt;/b&gt;</textarea>');
-    expect(estimator).toMatch(/<option[^>]* selected=""[^>]*>gpt-4o</);
+    // React Aria switches the hidden form control to an input for large collections.
+    expect(estimator).toMatch(/<button[^>]*aria-label="Model"[^>]*>(?:<span[^>]*>)+gpt-4o<\/span>/);
     expect(estimator.replace(/<[^>]*>/g, '')).toContain(`Exact count ${exactTokens} tokens`);
 
     // Only the estimator and the share's metadata differ from the prerendered notebook.
