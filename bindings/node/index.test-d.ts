@@ -18,6 +18,8 @@ export const _prefix: PrefixEstimate = tokenizer.prefix()
 
 declare const model: Model
 export const _imgTokens: number = model.countImage(1024, 1024, 'high')
+// @ts-expect-error Image detail does not support the medium video resolution.
+model.countImage(1024, 1024, 'medium')
 export const _audTokens: number = model.countAudio(1000)
 
 export const _videoTokens: number = model.countVideo(2000, 'high', 0.5, false)
@@ -35,6 +37,7 @@ declare const image: ImageCounter
 declare const sniff: typeof imageDimensions
 const png = new Uint8Array()
 export const _imageBytes = [image.countBytes(png), model.countImageBytes(png), sniff(png).width]
+export const _imageFormat: 'png' | 'jpeg' | 'webp' | 'gif' = sniff(png).format
 // @ts-expect-error Image data is bytes only.
 image.countBytes('image')
 // @ts-expect-error Image data is bytes only.
