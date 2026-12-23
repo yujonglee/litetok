@@ -76,6 +76,49 @@ fn status_for(kind: ErrorKind) -> StopDividingByFourStatus {
     }
 }
 
+/// The input must be readable for `len` bytes and non-null output must be writable.
+pub(crate) unsafe fn write_index(
+    ptr: *const u8,
+    len: usize,
+    out_index: *mut usize,
+    missing: StopDividingByFourStatus,
+    find: impl FnOnce(&str) -> Option<usize>,
+) -> StopDividingByFourStatus {
+    if out_index.is_null() {
+        return StopDividingByFourStatus::NullPointer;
+    }
+    let bytes = match slice_from_raw(ptr, len) {
+        Ok(bytes) => bytes,
+        Err(status) => return status,
+    };
+    let Ok(name) = core::str::from_utf8(bytes) else {
+        return StopDividingByFourStatus::InvalidUtf8;
+    };
+    let Some(index) = find(name) else {
+        return missing;
+    };
+    *out_index = index;
+    StopDividingByFourStatus::Ok
+}
+
+/// Both non-null output pointers must be writable.
+pub(crate) unsafe fn write_str(
+    out_ptr: *mut *const u8,
+    out_len: *mut usize,
+    value: Option<&'static str>,
+    missing: StopDividingByFourStatus,
+) -> StopDividingByFourStatus {
+    if out_ptr.is_null() || out_len.is_null() {
+        return StopDividingByFourStatus::NullPointer;
+    }
+    let Some(value) = value else {
+        return missing;
+    };
+    *out_ptr = value.as_ptr();
+    *out_len = value.len();
+    StopDividingByFourStatus::Ok
+}
+
 #[inline]
 pub(crate) unsafe fn slice_from_raw<'a>(
     ptr: *const u8,
@@ -102,7 +145,7 @@ const MESSAGES: &[(Status, &CStr)] = &[
         c"text is longer than the estimator accepts",
     ),
     (Status::EmptyMessage, c"expected a nonempty user message"),
-    (Status::InvalidUtf8, c"text is not valid UTF-8"),
+    (Status::InvalidUtf8, c"input is not valid UTF-8"),
     (Status::ExactUnavailable, c"tokenizer has no exact encoder"),
     (Status::BufferTooSmall, c"buffer is smaller than required"),
     (Status::UnknownImageSpec, c"unknown image spec"),

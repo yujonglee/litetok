@@ -2,7 +2,9 @@ use stopdividingbyfour_runtime::{
     binding, AudioCounter, ImageCounter, ImageDetail, VideoCounter, VideoInput, VideoResolution,
 };
 
-use crate::status::{map_error, slice_from_raw, StopDividingByFourStatus};
+#[cfg(feature = "sniff")]
+use crate::status::slice_from_raw;
+use crate::status::{map_error, write_index, write_str, StopDividingByFourStatus};
 
 /// Image detail mode for C ABI image token counting.
 #[repr(u8)]
@@ -63,23 +65,13 @@ pub unsafe extern "C" fn stopdividingbyfour_image_spec_find(
     name_len: usize,
     out_index: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_index.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let bytes = match slice_from_raw(name, name_len) {
-        Ok(b) => b,
-        Err(status) => return status,
-    };
-    let Ok(name_str) = core::str::from_utf8(bytes) else {
-        return StopDividingByFourStatus::UnknownImageSpec;
-    };
-    match ImageCounter::index_of(name_str) {
-        Some(index) => {
-            *out_index = index;
-            StopDividingByFourStatus::Ok
-        }
-        None => StopDividingByFourStatus::UnknownImageSpec,
-    }
+    write_index(
+        name,
+        name_len,
+        out_index,
+        StopDividingByFourStatus::UnknownImageSpec,
+        ImageCounter::index_of,
+    )
 }
 
 /// Resolves an image spec index for a provider model ID.
@@ -94,29 +86,16 @@ pub unsafe extern "C" fn stopdividingbyfour_image_spec_find_for_model(
     model_len: usize,
     out_index: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_index.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let bytes = match slice_from_raw(model, model_len) {
-        Ok(b) => b,
-        Err(status) => return status,
-    };
-    let Ok(model_str) = core::str::from_utf8(bytes) else {
-        return StopDividingByFourStatus::UnsupportedModality;
-    };
-    match ImageCounter::from_model(model_str).and_then(|c| {
-        ImageCounter::index_of(c.name()).ok_or_else(|| {
-            stopdividingbyfour_runtime::Error::UnknownImageSpec {
-                name: c.name().into(),
-            }
-        })
-    }) {
-        Ok(index) => {
-            *out_index = index;
-            StopDividingByFourStatus::Ok
-        }
-        Err(err) => map_error(binding::Error::Runtime(err)),
-    }
+    write_index(
+        model,
+        model_len,
+        out_index,
+        StopDividingByFourStatus::UnsupportedModality,
+        |id| {
+            let counter = ImageCounter::from_model(id).ok()?;
+            ImageCounter::index_of(counter.name())
+        },
+    )
 }
 
 /// Writes a static UTF-8 slice `(out_ptr, out_len)` for the image spec name at `index`.
@@ -130,16 +109,12 @@ pub unsafe extern "C" fn stopdividingbyfour_image_spec_name(
     out_ptr: *mut *const u8,
     out_len: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_ptr.is_null() || out_len.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let Some(counter) = ImageCounter::by_index(index) else {
-        return StopDividingByFourStatus::UnknownImageSpec;
-    };
-    let name = counter.name();
-    *out_ptr = name.as_ptr();
-    *out_len = name.len();
-    StopDividingByFourStatus::Ok
+    write_str(
+        out_ptr,
+        out_len,
+        ImageCounter::by_index(index).map(ImageCounter::name),
+        StopDividingByFourStatus::UnknownImageSpec,
+    )
 }
 
 /// Counts tokens for an image of `(width, height, detail)` using the image spec at `spec_index`.
@@ -195,23 +170,13 @@ pub unsafe extern "C" fn stopdividingbyfour_audio_spec_find(
     name_len: usize,
     out_index: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_index.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let bytes = match slice_from_raw(name, name_len) {
-        Ok(b) => b,
-        Err(status) => return status,
-    };
-    let Ok(name_str) = core::str::from_utf8(bytes) else {
-        return StopDividingByFourStatus::UnknownAudioSpec;
-    };
-    match AudioCounter::index_of(name_str) {
-        Some(index) => {
-            *out_index = index;
-            StopDividingByFourStatus::Ok
-        }
-        None => StopDividingByFourStatus::UnknownAudioSpec,
-    }
+    write_index(
+        name,
+        name_len,
+        out_index,
+        StopDividingByFourStatus::UnknownAudioSpec,
+        AudioCounter::index_of,
+    )
 }
 
 /// Resolves an audio spec index for a provider model ID.
@@ -226,29 +191,16 @@ pub unsafe extern "C" fn stopdividingbyfour_audio_spec_find_for_model(
     model_len: usize,
     out_index: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_index.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let bytes = match slice_from_raw(model, model_len) {
-        Ok(b) => b,
-        Err(status) => return status,
-    };
-    let Ok(model_str) = core::str::from_utf8(bytes) else {
-        return StopDividingByFourStatus::UnsupportedModality;
-    };
-    match AudioCounter::from_model(model_str).and_then(|c| {
-        AudioCounter::index_of(c.name()).ok_or_else(|| {
-            stopdividingbyfour_runtime::Error::UnknownAudioSpec {
-                name: c.name().into(),
-            }
-        })
-    }) {
-        Ok(index) => {
-            *out_index = index;
-            StopDividingByFourStatus::Ok
-        }
-        Err(err) => map_error(binding::Error::Runtime(err)),
-    }
+    write_index(
+        model,
+        model_len,
+        out_index,
+        StopDividingByFourStatus::UnsupportedModality,
+        |id| {
+            let counter = AudioCounter::from_model(id).ok()?;
+            AudioCounter::index_of(counter.name())
+        },
+    )
 }
 
 /// Writes a static UTF-8 slice `(out_ptr, out_len)` for the audio spec name at `index`.
@@ -262,16 +214,12 @@ pub unsafe extern "C" fn stopdividingbyfour_audio_spec_name(
     out_ptr: *mut *const u8,
     out_len: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_ptr.is_null() || out_len.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let Some(counter) = AudioCounter::by_index(index) else {
-        return StopDividingByFourStatus::UnknownAudioSpec;
-    };
-    let name = counter.name();
-    *out_ptr = name.as_ptr();
-    *out_len = name.len();
-    StopDividingByFourStatus::Ok
+    write_str(
+        out_ptr,
+        out_len,
+        AudioCounter::by_index(index).map(AudioCounter::name),
+        StopDividingByFourStatus::UnknownAudioSpec,
+    )
 }
 
 /// Counts tokens for audio of `duration_ms` milliseconds using the audio spec at `spec_index`.
@@ -313,23 +261,13 @@ pub unsafe extern "C" fn stopdividingbyfour_video_spec_find(
     name_len: usize,
     out_index: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_index.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let bytes = match slice_from_raw(name, name_len) {
-        Ok(b) => b,
-        Err(status) => return status,
-    };
-    let Ok(name_str) = core::str::from_utf8(bytes) else {
-        return StopDividingByFourStatus::UnknownVideoSpec;
-    };
-    match VideoCounter::index_of(name_str) {
-        Some(index) => {
-            *out_index = index;
-            StopDividingByFourStatus::Ok
-        }
-        None => StopDividingByFourStatus::UnknownVideoSpec,
-    }
+    write_index(
+        name,
+        name_len,
+        out_index,
+        StopDividingByFourStatus::UnknownVideoSpec,
+        VideoCounter::index_of,
+    )
 }
 
 /// Resolves a video spec index for a provider model ID.
@@ -344,29 +282,16 @@ pub unsafe extern "C" fn stopdividingbyfour_video_spec_find_for_model(
     model_len: usize,
     out_index: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_index.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let bytes = match slice_from_raw(model, model_len) {
-        Ok(b) => b,
-        Err(status) => return status,
-    };
-    let Ok(model_str) = core::str::from_utf8(bytes) else {
-        return StopDividingByFourStatus::UnsupportedModality;
-    };
-    match VideoCounter::from_model(model_str).and_then(|c| {
-        VideoCounter::index_of(c.name()).ok_or_else(|| {
-            stopdividingbyfour_runtime::Error::UnknownVideoSpec {
-                name: c.name().into(),
-            }
-        })
-    }) {
-        Ok(index) => {
-            *out_index = index;
-            StopDividingByFourStatus::Ok
-        }
-        Err(err) => map_error(binding::Error::Runtime(err)),
-    }
+    write_index(
+        model,
+        model_len,
+        out_index,
+        StopDividingByFourStatus::UnsupportedModality,
+        |id| {
+            let counter = VideoCounter::from_model(id).ok()?;
+            VideoCounter::index_of(counter.name())
+        },
+    )
 }
 
 /// Writes a static UTF-8 slice `(out_ptr, out_len)` for the video spec name at `index`.
@@ -380,16 +305,12 @@ pub unsafe extern "C" fn stopdividingbyfour_video_spec_name(
     out_ptr: *mut *const u8,
     out_len: *mut usize,
 ) -> StopDividingByFourStatus {
-    if out_ptr.is_null() || out_len.is_null() {
-        return StopDividingByFourStatus::NullPointer;
-    }
-    let Some(counter) = VideoCounter::by_index(index) else {
-        return StopDividingByFourStatus::UnknownVideoSpec;
-    };
-    let name = counter.name();
-    *out_ptr = name.as_ptr();
-    *out_len = name.len();
-    StopDividingByFourStatus::Ok
+    write_str(
+        out_ptr,
+        out_len,
+        VideoCounter::by_index(index).map(VideoCounter::name),
+        StopDividingByFourStatus::UnknownVideoSpec,
+    )
 }
 
 /// Estimates video tokens for the clipped duration in milliseconds.
