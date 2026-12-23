@@ -251,12 +251,11 @@ table({
 
 ## Beyond text
 
-### Text is estimated. Images and audio are calculated.
+For text, stopdividingbyfour estimates tokens from 23 features. For images, audio, and video, it applies the model's rules locally using media metadata. These estimates can differ from billed usage.
 
-Media has no text to scan, so the 23 features and `len / 4` do not apply. Providers publish a rule for each model, and stopdividingbyfour runs it locally from the image size or audio length.
+### Images by size and detail
 
-- **Images**: pixels and detail level set the cost, not file size. [OpenAI](https://developers.openai.com/api/docs/guides/images-vision#calculating-costs) and [Claude](https://platform.claude.com/docs/en/build-with-claude/vision#evaluate-image-size) count tiles or patches. [Gemini 3](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts) charges about the same for any size.
-- **Limits**: these counts follow the published rules and are not checked against billed usage. OpenAI says rounding can move a bill by one token.
+[OpenAI](https://developers.openai.com/api/docs/guides/images-vision#calculating-costs) and [Claude](https://platform.claude.com/docs/en/build-with-claude/vision#evaluate-image-size) divide images into tiles or patches. Try changing the width below to see where the count jumps. [Gemini 3](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts) uses a fixed token budget at each detail level.
 
 The SDK reads image dimensions as stored in the file, without applying EXIF orientation. The preview below uses the pixel dimensions after your browser applies that orientation.
 
@@ -268,9 +267,9 @@ The SDK reads image dimensions as stored in the file, without applying EXIF orie
 
 <ProseCell id="audio-tokens">
 
-### Audio is duration × rate
+### Audio by duration
 
-[Gemini 2.5](https://ai.google.dev/gemini-api/docs/audio#technical-details) uses 32 tokens per second, [Gemini 3](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts) uses 25, and [OpenAI](https://developers.openai.com/api/docs/guides/realtime-costs) uses 10 for user audio.
+[Gemini 2.5](https://ai.google.dev/gemini-api/docs/audio#technical-details) uses 32 tokens per second, [Gemini 3](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts) uses 25, and [OpenAI Realtime](https://developers.openai.com/api/docs/guides/realtime-costs) uses 10 for user audio. `countAudio` takes the duration in milliseconds.
 
 </ProseCell>
 
@@ -286,6 +285,48 @@ table({
   columns: [
     { label: 'model', value: model => model },
     { label: 'tokens', value: model => new Model(model).countAudio(seconds * 1000), format: fmt.number(0) },
+  ],
+});
+```
+
+<ProseCell id="video-tokens">
+
+### Video by frame rate and resolution
+
+[Gemini](https://ai.google.dev/gemini-api/docs/video-understanding) samples one frame per second by default. Each frame costs tokens for the image and its timestamp. The soundtrack adds tokens for the duration of the clip.
+
+For Gemini 3.8 Flash at default resolution, the SDK estimates 70 tokens per frame and 5 per timestamp. A one-minute clip uses 60 × (70 + 5) = **4,500 tokens**, plus **1,500** for audio. Change `fps` to 2 below to double the frame count while keeping the audio cost fixed.
+
+</ProseCell>
+
+```ts cell id=video-tokens-table
+import { fmt, table } from 'notebook';
+import { Model } from 'stopdividingbyfour';
+
+const seconds = 60;
+const fps = 1;
+const durationMs = seconds * 1000;
+
+const data = ['gemini-2.5-flash', 'gemini-3.8-flash'].flatMap(id => {
+  const model = new Model(id);
+  return [false, true].map(includeAudio => ({
+    model: id,
+    audio: includeAudio ? 'yes' : 'no',
+    low: model.countVideo(durationMs, 'low', fps, includeAudio),
+    default: model.countVideo(durationMs, 'default', fps, includeAudio),
+    high: model.countVideo(durationMs, 'high', fps, includeAudio),
+  }));
+});
+
+table({
+  caption: `Input tokens by resolution for ${seconds} seconds of video at ${fps} fps`,
+  data,
+  columns: [
+    'model',
+    'audio',
+    { label: 'low', value: 'low', format: fmt.number(0) },
+    { label: 'default', value: 'default', format: fmt.number(0) },
+    { label: 'high', value: 'high', format: fmt.number(0) },
   ],
 });
 ```
