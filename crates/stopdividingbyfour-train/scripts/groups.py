@@ -12,6 +12,8 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from corpus import text_key
+
 WIKI = "https://datasets-server.huggingface.co/rows"
 DOLLY = "https://huggingface.co/datasets/databricks/databricks-dolly-15k/resolve/bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a/databricks-dolly-15k.jsonl"
 NPM = "https://registry.npmjs.org/npm/-/npm-11.4.2.tgz"
@@ -86,6 +88,20 @@ def dolly():
             yield Candidate(DOLLY + "#" + str(index), "", row["instruction"])
 
 
+def summaries():
+    """Keep the instruction and passage together, using each passage only once."""
+    contexts = set()
+    for index, line in enumerate(fetch(DOLLY).splitlines()):
+        row = json.loads(line)
+        if row["category"] != "summarization":
+            continue
+        key = text_key(row["context"])
+        if key and key not in contexts:
+            contexts.add(key)
+            text = row["instruction"] + "\n\n" + row["context"]
+            yield Candidate(f"{DOLLY}#{index}", "", text)
+
+
 GROUPS = (
     Group("english", "wiki-en", wikipedia("en")),
     Group("korean", "wiki-ko", wikipedia("ko")),
@@ -120,4 +136,10 @@ GROUPS = (
     Group("javascript", "javascript", archive(NPM, r"package/lib/.+\.js")),
     Group("json", "json", archive(NPM, r"package/node_modules/(?:@[^/]+/)?[^/]+/package\.json")),
     Group("prompts", "prompt", dolly, excerpts=None),
+    Group("c", "c", archive(PYTHON, r"Python-3\.13\.1/(Modules|Objects|Python|Parser)/[^/]+\.c")),
+    Group("rst", "rst", archive(PYTHON, r"Python-3\.13\.1/Doc/library/[^/]+\.rst")),
+    Group("summaries", "summary", summaries, excerpts=None),
+    Group("marathi", "wiki-mr", wikipedia("mr")),
+    Group("urdu", "wiki-ur", wikipedia("ur")),
+    Group("swahili", "wiki-sw", wikipedia("sw")),
 )

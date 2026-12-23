@@ -1,12 +1,12 @@
 @import "katex/dist/katex.min.css";
 
 @layer components {
-  [data-slot="cell-prose"] .katex {
+  [data-slot="docs-content"] .katex {
     font-size: 1.04em;
     color: var(--foreground);
   }
 
-  [data-slot="cell-prose"] .katex-display {
+  [data-slot="docs-content"] .katex-display {
     margin: 0.9rem 0;
     padding: 0.85rem 1rem;
     overflow-x: auto;
@@ -16,7 +16,7 @@
     background: var(--card);
   }
 
-  [data-slot="cell-prose"] .katex-display > .katex {
+  [data-slot="docs-content"] .katex-display > .katex {
     font-size: 1.05em;
   }
 }

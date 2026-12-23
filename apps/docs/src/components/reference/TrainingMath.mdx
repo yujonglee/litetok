@@ -1,0 +1,54 @@
+For a text $s$, one UTF-8 scan produces $\phi(s) \in \mathbb{R}^{23}$.
+The features include a constant $\phi_0 = 1$, 17 character and script counts,
+four counts of runs and transitions, and a score for how unusual neighboring
+letter pairs are in English.
+
+### Weighted percentage error
+
+For sample $i$, let $\mathbf{x}_i = \phi(s_i)$, $y_i$ be the exact count,
+and $a_i$ be the sample’s importance. The fit targets weighted absolute
+percentage error with a denominator of at least one token.
+
+$$
+\min_{\mathbf{w} \in \mathbb{R}^{23}} \sum_{i=1}^{n} a_i \frac{|y_i - \mathbf{x}_i^\top \mathbf{w}|}{d_i},
+\qquad d_i = \max(1, y_i)
+$$
+
+### Iteratively reweighted least squares
+
+The first ridge solve uses $\alpha_i^{(0)} = a_i / d_i^2$.
+Each of the next 60 rounds updates the sample weights from the previous
+prediction. A 5% floor keeps the weight bounded even for an exact prediction.
+
+$$
+\alpha_i^{(t)} = \frac{a_i}{d_i \cdot \max\!\left(|y_i - \mathbf{x}_i^\top \mathbf{w}^{(t-1)}|,\; 0.05\,d_i\right)}
+$$
+
+Each round solves a $23 \times 23$ linear system. The ridge penalty uses
+$\lambda = 0.01$ and leaves the intercept $w_0$ unpenalized.
+
+$$
+\mathbf{w}^{(t)} = \arg\min_{\mathbf{w} \in \mathbb{R}^{23}}
+\sum_{i=1}^{n} \alpha_i^{(t)} \bigl(y_i - \mathbf{x}_i^\top \mathbf{w}\bigr)^2
++ \lambda \sum_{j=1}^{22} \bigl(\sigma_j^{(t)} w_j\bigr)^2
+$$
+
+The scale $\sigma_j^{(t)}$ is the weighted root mean square of feature $j$.
+If the feature is zero throughout the training set, the trainer uses a scale of one.
+
+$$
+\sigma_j^{(t)} = \sqrt{\frac{\sum_i \alpha_i^{(t)} x_{ij}^2}{\sum_i \alpha_i^{(t)}}}
+$$
+
+### From weights to a token count
+
+The trainer stores the 23 fitted weights as 32-bit floats, taking $23 \times 4 = 92$ bytes.
+At runtime the raw text estimator returns zero for empty input. Otherwise it
+rounds the dot product to the nearest integer, rounding halves up, and clamps the result.
+
+$$
+\hat{y}(s) = \begin{cases}
+0 & s = \varepsilon \\
+\operatorname{clamp}\!\left(\left\lfloor \mathbf{w}^\top \phi(s) + \tfrac{1}{2} \right\rfloor,\, 1,\, 2^{31}-1\right) & s \neq \varepsilon
+\end{cases}
+$$

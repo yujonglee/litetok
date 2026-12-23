@@ -43,6 +43,11 @@ declare module '*.ts?samples' {
   export default samples;
 }
 
+declare module '*.ts?summary' {
+  const summary: ReturnType<typeof import('../plugins/corpus').summarizeCorpus> & { digest: string };
+  export default summary;
+}
+
 declare module '*.ts?estimators' {
   const catalog: import('./lib/model-catalog').EstimatorCatalog;
   export default catalog;
