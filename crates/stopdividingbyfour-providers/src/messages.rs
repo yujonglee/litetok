@@ -5,7 +5,7 @@ use stopdividingbyfour_runtime::{Framing, ImageDetail, ToolChoice};
 use crate::{
     json::{Object, Tagged},
     request::{Path, IMAGE_NOT_INLINE},
-    Error, ProviderRequest, Result,
+    Error, ProviderRequest, RequestBody, Result,
 };
 
 /// An approximation, used when the model has no estimator for whole requests.
@@ -16,7 +16,18 @@ const FRAMING: Framing = Framing {
 
 /// An Anthropic Messages body (`POST /v1/messages` or `/v1/messages/count_tokens`).
 #[derive(Clone, Debug, Deserialize)]
-pub struct Messages {
+#[serde(transparent)]
+pub struct Messages(Object<Body>);
+
+impl RequestBody for Messages {
+    fn model(&self) -> &str {
+        let Self(Object(body)) = self;
+        &body.model
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct Body {
     model: String,
     system: Option<Content>,
     messages: Vec<Object<Message>>,
@@ -75,7 +86,7 @@ enum ImageSource {
 impl TryFrom<Messages> for ProviderRequest {
     type Error = Error;
 
-    fn try_from(body: Messages) -> Result<Self> {
+    fn try_from(Messages(Object(body)): Messages) -> Result<Self> {
         let mut request = Self::new(body.model, FRAMING);
         if body.thinking.is_some() || body.output_config.is_some() {
             request.uses_settings();

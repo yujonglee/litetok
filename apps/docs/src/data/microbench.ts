@@ -1,8 +1,10 @@
 import type { Series } from '@stopdividingbyfour/notebook-core';
 import snapshot from '../../data/microbench.json';
 import { groupBenchmarks } from '../microbench.mjs';
+import { Provenance } from './provenance';
 
-export const microbench = snapshot;
+const provenance = Provenance.safeParse('provenance' in snapshot ? snapshot.provenance : undefined).data;
+export const microbench = { ...snapshot, provenance };
 export const sections = groupBenchmarks(snapshot.benchmarks);
 
 const byId = new Map(snapshot.benchmarks.map((row) => [row.fullId, row]));

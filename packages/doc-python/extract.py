@@ -1,4 +1,4 @@
-"""Joins a package's type stub with the docstrings of the installed build."""
+"""Joins extension signatures and Python types with the installed package's docstrings."""
 
 import ast
 import inspect
@@ -42,17 +42,22 @@ class Extractor:
     def __init__(self, module):
         self.module = module
         root = Path(module.__file__).parent
-        self.stub_source = (root / "__init__.pyi").read_text(encoding="utf-8")
-        self.stub = ast.parse(self.stub_source)
-        self.runtime = ast.parse((root / "__init__.py").read_text(encoding="utf-8"))
         self.definitions = {}
-        for node in self.stub.body:
+        self.sources = {}
+        self.problems = []
+        self.load(root / f"_{module.__name__}.pyi")
+        self.aliases = attribute_docs(self.load(root / "__init__.py"))
+
+    def load(self, path):
+        source = path.read_text(encoding="utf-8")
+        tree = ast.parse(source, filename=str(path))
+        self.sources.update((node, source) for node in ast.walk(tree))
+        for node in tree.body:
             if isinstance(node, (ast.ClassDef, ast.FunctionDef)):
                 self.definitions[node.name] = node
             elif isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
                 self.definitions[node.targets[0].id] = node
-        self.runtime_classes = {node.name: node for node in self.runtime.body if isinstance(node, ast.ClassDef)}
-        self.problems = []
+        return tree.body
 
     def doc(self, value, name):
         doc = inspect.cleandoc(value or "")
@@ -61,7 +66,7 @@ class Extractor:
         return doc
 
     def source(self, node):
-        return dedent(ast.get_source_segment(self.stub_source, node), node.col_offset)
+        return dedent(ast.get_source_segment(self.sources[node], node), node.col_offset)
 
     def function_signature(self, node, name=None):
         text = re.sub(r":\s*\.\.\.$", "", self.source(node))
@@ -92,7 +97,7 @@ class Extractor:
         attribute = getattr(getattr(self.module, owner), node.name, None)
         doc = self.doc(attribute.__doc__ if attribute is not None else None, name)
         if is_property(node):
-            signature = f"{node.name}: {ast.get_source_segment(self.stub_source, node.returns)}"
+            signature = f"{node.name}: {self.source(node.returns)}"
             return {"name": node.name, "kind": "property", "signature": signature, "doc": doc}
         signature = self.function_signature(node)
         if is_static(node):
@@ -102,8 +107,7 @@ class Extractor:
     def class_symbol(self, node):
         members = []
         for owner in self.bases(node):
-            runtime = self.runtime_classes.get(owner.name)
-            fields = attribute_docs(runtime.body) if runtime else {}
+            fields = attribute_docs(owner.body)
             optional = any(keyword.arg == "total" and not keyword.value.value for keyword in owner.keywords)
             for item in owner.body:
                 if isinstance(item, ast.FunctionDef):
@@ -113,7 +117,7 @@ class Extractor:
                     doc = self.doc(fields.get(name), f"{node.name}.{name}")
                     signature = self.source(item)
                     if optional:
-                        signature = f"{name}: NotRequired[{ast.get_source_segment(self.stub_source, item.annotation)}]"
+                        signature = f"{name}: NotRequired[{self.source(item.annotation)}]"
                     members.append({"name": name, "kind": "property", "signature": signature, "doc": doc})
         typed_dict = hasattr(getattr(self.module, node.name), "__total__")
         return {
@@ -124,10 +128,10 @@ class Extractor:
             "members": members,
         }
 
-    def symbol(self, name, aliases):
+    def symbol(self, name):
         node = self.definitions.get(name)
-        if node is None:
-            self.problems.append(f"{name} is in __all__ but not in the type stub")
+        if node is None or not hasattr(self.module, name):
+            self.problems.append(f"{name} is in __all__ but lacks a definition or runtime export")
             return None
         if isinstance(node, ast.ClassDef):
             return self.class_symbol(node)
@@ -135,23 +139,12 @@ class Extractor:
             group, signature = "functions", self.function_signature(node)
             doc = getattr(self.module, name).__doc__
         else:
-            group, signature, doc = "types", self.source(node), aliases.get(name)
+            group, signature, doc = "types", self.source(node), self.aliases.get(name)
         return {"name": name, "group": group, "signature": signature, "doc": self.doc(doc, name), "members": []}
 
 
 def extract(module):
     """The reference of `module`, and what is wrong with it."""
     extractor = Extractor(module)
-    declared = ast.literal_eval(
-        next(
-            node.value
-            for node in extractor.stub.body
-            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "__all__"
-        )
-    )
-    for name in sorted(set(declared) ^ set(module.__all__)):
-        extractor.problems.append(f"{name} is not in both the type stub and the built package")
-    aliases = attribute_docs(extractor.runtime.body)
-    names = [name for name in declared if hasattr(module, name)]
-    symbols = [symbol for name in names if (symbol := extractor.symbol(name, aliases))]
+    symbols = [symbol for name in module.__all__ if (symbol := extractor.symbol(name))]
     return {"language": "python", "package": module.__name__, "symbols": symbols}, extractor.problems

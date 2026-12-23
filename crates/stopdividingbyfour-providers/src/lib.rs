@@ -31,7 +31,10 @@ pub use responses::Responses;
 use serde::de::DeserializeOwned;
 use stopdividingbyfour_runtime::RequestEstimate;
 
-use json::Object;
+/// A provider body whose model can be resolved before validating content for local counting.
+pub trait RequestBody: TryInto<ProviderRequest, Error = Error> {
+    fn model(&self) -> &str;
+}
 
 /// Estimates the input tokens of an Anthropic Messages body (`POST /v1/messages`).
 pub fn estimate_messages(json: &str) -> Result<RequestEstimate> {
@@ -60,6 +63,6 @@ where
     T: DeserializeOwned + TryInto<ProviderRequest, Error = Error>,
 {
     // Through a `Value`, serde_json's nesting limit of 127 also covers the fields `T` ignores.
-    let Object(body) = serde_json::from_value::<Object<T>>(serde_json::from_str(json)?)?;
+    let body = serde_json::from_value::<T>(serde_json::from_str(json)?)?;
     body.try_into()
 }

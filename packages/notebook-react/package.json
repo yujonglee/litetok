@@ -26,7 +26,6 @@
     "@lezer/highlight": "^1.2.5",
     "@stopdividingbyfour/notebook-core": "workspace:*",
     "@stopdividingbyfour/ui": "workspace:*",
-    "@tanstack/hotkeys": "^1.0.1",
     "@tanstack/react-form": "catalog:",
     "@tanstack/react-hotkeys": "^1.0.1",
     "@uiw/codemirror-themes": "^4.25.14",
