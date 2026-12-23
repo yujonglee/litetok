@@ -1,7 +1,8 @@
 use rstest::rstest;
 use serde_json::{json, Value};
 use stopdividingbyfour_providers::{
-    estimate_chat_completions, estimate_messages, estimate_responses, Error, GenerateContent,
+    estimate_chat_completions, estimate_messages, estimate_responses, Error, Estimator,
+    GenerateContent,
 };
 use stopdividingbyfour_runtime::{ImageInput, Model};
 
@@ -106,6 +107,7 @@ fn messages_counts_images_and_tool_results() {
 #[case("mistral-5-nano", 15)]
 #[case("codestral-2508", 3)]
 fn mistral_counts_roles_as_controls(#[case] model: &str, #[case] first: usize) {
+    let estimator = Estimator::default();
     let raw = stopdividingbyfour_runtime::estimate_text(model, "x").unwrap();
     assert_eq!(raw.count, 1);
     let user = json!({"role":"user","content":"x"});
@@ -119,6 +121,10 @@ fn mistral_counts_roles_as_controls(#[case] model: &str, #[case] first: usize) {
     ] {
         let body = json!({"model": model, "input": input});
         let result = estimate_responses(&body.to_string()).unwrap();
+        assert_eq!(
+            estimator.estimate_responses(&body.to_string()).unwrap(),
+            result
+        );
         assert_eq!(result.tokens.text, texts);
         assert_eq!(result.tokens.overhead, overhead);
         assert!(!result.calibrated);
@@ -126,6 +132,12 @@ fn mistral_counts_roles_as_controls(#[case] model: &str, #[case] first: usize) {
             let chat = json!({"model":model, "messages":input});
             assert_eq!(
                 estimate_chat_completions(&chat.to_string()).unwrap(),
+                result
+            );
+            assert_eq!(
+                estimator
+                    .estimate_chat_completions(&chat.to_string())
+                    .unwrap(),
                 result
             );
         }

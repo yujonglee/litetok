@@ -64,16 +64,7 @@ impl ProviderRequest {
 
     /// Estimates the request's input tokens with its own model.
     pub fn estimate(&self) -> Result<RequestEstimate> {
-        self.estimate_with(|id| match Model::from_id(id) {
-            Err(error @ stopdividingbyfour_runtime::Error::UnknownModel { .. }) => {
-                let spec = self
-                    .substitute_estimator()
-                    .and_then(|weights| ModelSpec::text(weights.name()))
-                    .ok_or(error)?;
-                Model::from_spec(id, &spec)
-            }
-            result => result,
-        })
+        self.estimate_with(Model::from_id)
     }
 
     // Chat Completions and Responses share the OpenAI-compatible request format.
@@ -97,7 +88,17 @@ impl ProviderRequest {
         resolve: impl FnOnce(&str) -> stopdividingbyfour_runtime::Result<Model>,
     ) -> Result<RequestEstimate> {
         self.check_text_size(i32::MAX as usize)?;
-        let mut estimate = resolve(&self.model)?.estimate_request(self)?;
+        let model = match resolve(&self.model) {
+            Err(error @ stopdividingbyfour_runtime::Error::UnknownModel { .. }) => {
+                let spec = self
+                    .substitute_estimator()
+                    .and_then(|weights| ModelSpec::text(weights.name()))
+                    .ok_or(error)?;
+                Model::from_spec(&self.model, &spec)?
+            }
+            result => result?,
+        };
+        let mut estimate = model.estimate_request(self)?;
         estimate.calibrated &= self.default_settings;
         Ok(estimate)
     }
