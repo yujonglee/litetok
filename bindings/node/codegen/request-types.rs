@@ -1,4 +1,4 @@
-//! Export the input bodies hidden behind the addon's JSON string arguments.
+//! build-types.js runs this exporter to recover the input bodies behind the addon's JSON strings.
 use specta::{ts, DefOpts, Type, TypeDefs};
 use stopdividingbyfour::providers::{ChatCompletions, Messages, Responses};
 
