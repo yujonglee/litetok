@@ -21,7 +21,7 @@ import { Input } from '@stopdividingbyfour/ui/components/input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@stopdividingbyfour/ui/components/tooltip';
 import { cn } from '@stopdividingbyfour/ui/lib/utils';
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
-import { Check, Link2, LoaderCircle, Pencil, Share2, X } from 'lucide-react';
+import { Check, Link2, Pencil, Share2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { useMediaQuery } from 'usehooks-ts';
 import {
@@ -80,30 +80,6 @@ export function Share(props: { worker: string; className?: string }) {
   );
 }
 
-/** Traces the card layout: header, excerpt, then error bars. */
-function CardSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-label="Rendering preview card"
-      className="flex size-full animate-pulse flex-col justify-between p-[6%] pb-[10%] motion-reduce:animate-none"
-    >
-      <div className="flex justify-between">
-        <div className="h-4 w-2/5 rounded bg-muted" />
-        <div className="h-4 w-1/5 rounded bg-muted" />
-      </div>
-      <div className="flex flex-col gap-2.5">
-        <div className="h-3 w-full rounded bg-muted sm:h-5" />
-        <div className="h-3 w-3/4 rounded bg-muted sm:h-5" />
-      </div>
-      <div className="flex flex-col gap-2.5">
-        <div className="h-4 w-3/5 rounded bg-muted sm:h-6" />
-        <div className="h-4 w-1/4 rounded bg-muted sm:h-6" />
-      </div>
-    </div>
-  );
-}
-
 function CountStatus({ notice, onRetry }: { notice: CountNotice; onRetry: () => void }) {
   return (
     <div data-slot="share-count-status" className="flex min-h-7 items-center gap-2 text-sm text-muted-foreground">
@@ -151,11 +127,11 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
   const creating = isCurrent && create.isPending;
   const savedCard = useQuery(queries.savedCard(saved?.id, exactTokens));
   const cardUrl = savedCard.data ?? card.data?.url;
-  const cardLoading = previewing && !cardUrl && (card.isFetching || savedCard.isFetching);
+  const cardLoading = previewing && (savedCard.isFetching || (!savedCard.data && card.isFetching));
+  const previewError = !cardUrl && !cardLoading ? (validationError ?? card.error?.message) : null;
   const notice = previewing && (canCount || exactTokens !== null) ? countNotice(exact, model) : null;
-  // The estimate-only image stays visible while the exact comparison renders.
-  const updatingCard = (savedCard.data ? savedCard : card).isPlaceholderData;
-  const progress = notice?.busy ? notice.text : updatingCard && 'Updating preview…';
+  const cardProgress = cardLoading && (cardUrl ? 'Updating preview…' : 'Preparing preview…');
+  const progress = creating ? 'Copying link…' : notice?.busy ? notice.text : cardProgress;
 
   const handleCopy = async () => {
     setCopyState('idle');
@@ -249,31 +225,23 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
             data-slot="notebook-share-og-preview"
             className="relative aspect-[1200/630] w-full overflow-hidden rounded-xl border border-border bg-card shadow-sm"
           >
-            {cardUrl ? (
+            {cardUrl && (
               <img
                 src={cardUrl}
                 alt={`Link preview card for the ${model} token estimate`}
                 className="block size-full object-cover"
               />
-            ) : cardLoading ? (
-              <CardSkeleton />
-            ) : (
-              <div className="flex size-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
-                {validationError ?? card.error?.message}
-              </div>
             )}
             <div
               role="status"
-              className={
-                progress
-                  ? 'absolute bottom-[2%] left-[6%] flex items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-xs text-foreground sm:bottom-[5%] sm:py-1'
-                  : 'sr-only'
-              }
-            >
-              {progress && (
-                <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
+              className={cn(
+                previewError || progress
+                  ? 'absolute inset-0 grid place-items-center px-4 text-center text-muted-foreground'
+                  : 'sr-only',
+                previewError ? 'text-sm' : progress && 'bg-muted/85 text-xs shadow-inner backdrop-blur-xs',
               )}
-              {progress || (exactTokens !== null && notice?.text)}
+            >
+              {previewError || progress || (exactTokens !== null && notice?.text)}
             </div>
           </div>
 
@@ -334,17 +302,12 @@ function ShareDialog({ worker, className }: { worker: string; className?: string
             <Button
               type="button"
               disabled={Boolean(validationError) || creating}
+              aria-busy={creating}
               onClick={() => void handleCopy()}
               className="h-11 gap-2 rounded-full px-5 sm:h-10 sm:min-w-36"
             >
-              {creating ? (
-                <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-              ) : copyState === 'copied' ? (
-                <Check aria-hidden="true" />
-              ) : (
-                <Link2 aria-hidden="true" />
-              )}
-              <span aria-live="polite">{creating ? 'Copying…' : copyState === 'copied' ? 'Copied' : 'Copy link'}</span>
+              {copyState === 'copied' ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
+              <span aria-live="polite">{copyState === 'copied' ? 'Copied' : 'Copy link'}</span>
             </Button>
           </div>
         </div>

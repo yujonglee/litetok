@@ -253,6 +253,8 @@ Media has no text to scan, so the 23 features and `len / 4` do not apply. Provid
 - **Images**: pixels and detail level set the cost, not file size. [OpenAI](https://developers.openai.com/api/docs/guides/images-vision#calculating-costs) and [Claude](https://platform.claude.com/docs/en/build-with-claude/vision#evaluate-image-size) count tiles or patches. [Gemini 3](https://ai.google.dev/gemini-api/docs/media-resolution#token-counts) charges about the same for any size.
 - **Limits**: these counts follow the published rules and are not checked against billed usage. OpenAI says rounding can move a bill by one token.
 
+The SDK reads image dimensions as stored in the file, without applying EXIF orientation. The preview below uses the dimensions your browser displays.
+
 </ProseCell>
 
 <ContentCell id="image-tokens" body={{ variant: 'editable' }}>

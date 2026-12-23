@@ -8,6 +8,7 @@ import { codeFences } from '@stopdividingbyfour/notebook-markdown/code-fences';
 import { math } from '@stopdividingbyfour/notebook-markdown/math';
 import tailwindcss from '@tailwindcss/vite';
 import { apiDocs } from './plugins/vite/api-docs.ts';
+import { apiLinks } from './plugins/astro/api-links.ts';
 import { clientParsed } from './plugins/astro/client-parsed.ts';
 import { corpusSamples } from './plugins/vite/corpus-samples.ts';
 import { estimatorModels } from './plugins/vite/estimator-models.ts';
@@ -45,6 +46,7 @@ export default defineConfig({
   },
   session: false,
   integrations: [
+    apiLinks(),
     clientParsed(),
     react(),
     mdx({
