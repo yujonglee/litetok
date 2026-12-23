@@ -6,6 +6,15 @@ import { test } from 'node:test';
 import { parse } from 'smol-toml';
 import { tokenizerFeatureUpdates } from './features.ts';
 
+test('checked-in Cargo features and README match the bundled fits', () => {
+  const changes = tokenizerFeatureUpdates(join(import.meta.dirname, '../../../crates'));
+  assert.deepEqual(
+    [...changes.keys()],
+    [],
+    'run mise exec -- pnpm nx run @stopdividingbyfour/registry-worker:snapshot',
+  );
+});
+
 test('a new bundled fit updates the three feature lists and README once', (t) => {
   const crates = mkdtempSync(join(tmpdir(), 'tokenizer-features-'));
   t.after(() => rmSync(crates, { recursive: true, force: true }));
