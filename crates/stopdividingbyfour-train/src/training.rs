@@ -112,10 +112,7 @@ impl<'a> Trainer<'a> {
         let coeffs = fit::fit_weighted(&xs, &ys, &importance);
         let spec = Spec {
             id: EstimatorId::new(id.as_str()).unwrap(),
-            weights: stopdividingbyfour_core::LinearV1Weights::new(std::array::from_fn(|j| {
-                coeffs[j] as f32
-            }))
-            .expect("finite coefficients"),
+            weights: fit::linear_weights(&coeffs),
         };
         let scores = Evaluation::measure(&spec, &labels);
         scores.print(id.as_str());

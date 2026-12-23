@@ -23,7 +23,6 @@ stopdividingbyfour-registry = { workspace = true, features = ["catalog"] }
 stopdividingbyfour-tokenizers = { workspace = true }
 base64.workspace = true
 envy.workspace = true
-fs2.workspace = true
 ndarray.workspace = true
 pico-args.workspace = true
 rayon.workspace = true

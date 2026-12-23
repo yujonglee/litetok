@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 
 use base64::Engine as _;
 use stopdividingbyfour_registry::{Entry, Source, TokenizerFamily, TokenizerId};
-use stopdividingbyfour_tokenizers::{count_raw, fetch, raw_options};
+use stopdividingbyfour_tokenizers::{count_raw, fetch, raw_options, tiktoken};
 use tiktoken_rs::CoreBPE;
 use tokenizers::decoders::Decoder;
 
@@ -161,8 +161,8 @@ pub fn label_corpus<'a>(
 }
 
 /// tiktoken's split patterns, by encoding. The rank file alone does not define a tokenizer.
-/// Copied from tiktoken_ext/openai_public.py (tiktoken 0.14.0); `check_tiktoken` compares the
-/// result with tiktoken-rs's own copy of the encoding on every corpus row.
+/// Copied from tiktoken_ext/openai_public.py (tiktoken 0.14.0). `TiktokenLabeler::verify_corpus`
+/// compares the result with tiktoken-rs's own copy of the encoding on every corpus row.
 fn tiktoken_pattern(encoding: &str) -> Option<&'static str> {
     match encoding {
         "cl100k_base" => Some(
@@ -493,14 +493,9 @@ impl TokenLabeler for TiktokenLabeler {
 
     /// For tiktoken encodings, tiktoken-rs ships its own copy; both must count alike.
     fn verify_corpus(&self, texts: &mut dyn Iterator<Item = &str>) -> Result<()> {
-        let reference = match self.encoding.as_str() {
-            "cl100k_base" => tiktoken_rs::cl100k_base(),
-            "o200k_base" => tiktoken_rs::o200k_base(),
-            _ => return Ok(()),
-        }
-        .map_err(|e| Error::TiktokenReferenceLoad {
+        let reference = tiktoken(&self.encoding).ok_or_else(|| Error::TiktokenReferenceLoad {
             encoding: self.encoding.clone(),
-            message: e.to_string(),
+            message: "unsupported encoding".into(),
         })?;
         for text in texts {
             if self.bpe.encode_ordinary(text) != reference.encode_ordinary(text) {
@@ -649,6 +644,19 @@ mod tests {
             "{err}"
         );
         assert!(err.to_string().contains(reason), "{err}");
+    }
+
+    #[test]
+    fn tiktoken_cross_check_requires_a_reference_encoding() {
+        let labeler = TiktokenLabeler {
+            encoding: "unknown".into(),
+            bpe: Box::new(CoreBPE::new(HashMap::default(), HashMap::default(), ".").unwrap()),
+            pieces: Vec::new(),
+        };
+        assert!(matches!(
+            labeler.verify_corpus(&mut std::iter::empty()),
+            Err(Error::TiktokenReferenceLoad { encoding, .. }) if encoding == "unknown"
+        ));
     }
 
     #[rstest]

@@ -3,6 +3,7 @@
 //! deterministic. Sums run in row order.
 
 use ndarray::{s, Array1, Array2, Zip};
+use stopdividingbyfour_core::{LinearV1Weights, FEATURE_COUNT};
 
 /// Gauss-Jordan elimination with partial pivoting. The last column holds the right-hand side.
 pub(super) fn solve(mut system: Array2<f64>) -> Array1<f64> {
@@ -85,6 +86,11 @@ fn weighted_ridge(
 
 pub const LAMBDA: f64 = 0.01;
 pub const STEPS: usize = 60;
+
+pub fn linear_weights(coeffs: &Array1<f64>) -> LinearV1Weights {
+    assert_eq!(coeffs.len(), FEATURE_COUNT);
+    LinearV1Weights::new(std::array::from_fn(|i| coeffs[i] as f32)).expect("finite coefficients")
+}
 
 /// Residuals are floored at 5% of the label to keep the weights bounded.
 pub fn fit(xs: &Array2<f64>, ys: &Array1<f64>) -> Array1<f64> {

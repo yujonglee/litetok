@@ -1,7 +1,6 @@
 //! Extend the reviewed source lock. Network access is confined to new pins.
 use std::{collections::BTreeMap, fs, io::Write, path::Path};
 
-use fs2::FileExt;
 use serde::Deserialize;
 use stopdividingbyfour_registry::{
     sources::{repository, tokenizer_json, Artifact, MatchReason, Probes, SourceLock, LOCK},
@@ -12,7 +11,7 @@ use crate::{
     counts::{raw_counts, HuggingFace},
     dataset::{self, sha256_hex},
     error::{Error, Result},
-    labels,
+    files, labels,
 };
 
 fn checkpoint(repo: &str) -> Result<(String, Vec<u8>)> {
@@ -273,13 +272,7 @@ fn update(
     fetch: impl Fn(&str) -> Result<(String, Vec<u8>)>,
 ) -> Result<()> {
     let cache = Path::new(env!("CARGO_MANIFEST_DIR")).join("cache");
-    fs::create_dir_all(&cache)?;
-    let guard = fs::File::options()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(cache.join("sources.lock"))?;
-    guard.lock_exclusive()?;
+    let _guard = files::lock(&cache, "sources.lock")?;
     let mut lock = SourceLock::read(root)?;
     lock.probes = probes()?;
     let catalog = ModelCatalog::for_measurement(root, lock.clone())?;
