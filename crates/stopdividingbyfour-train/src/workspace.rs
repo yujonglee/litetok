@@ -570,10 +570,14 @@ pub fn train(root: &Path, corpus: Corpus, alternate: bool, pins: &[Pin], hub: Hu
 #[cfg(test)]
 mod tests {
     use rstest::rstest;
-    use stopdividingbyfour_registry::ModelId;
+    use stopdividingbyfour_core::{LinearV1Weights, Spec, FEATURE_NAMES};
+    use stopdividingbyfour_registry::{EstimatorId, ModelId, Registry};
 
     use super::*;
-    use crate::testing::*;
+    use crate::{
+        fit::{MinCost, RAW},
+        testing::*,
+    };
 
     fn build_all(root: &Path) -> Result<Files> {
         build(&inputs(root))
@@ -586,6 +590,29 @@ mod tests {
             stale.is_empty(),
             "run `mise exec -- pnpm nx run stopdividingbyfour-train:train`: {stale:?}"
         );
+    }
+
+    /// The weights are stored as `f32`, after the solver that enforces the minimum.
+    #[rstest]
+    fn shipped_weights_count_repeated_camel_case() {
+        let MinCost { text, tokens } = RAW.min_cost;
+        let registry = Registry::read(Registry::bundled_dir()).unwrap();
+        for entry in registry.entries() {
+            let weights = entry
+                .read_weights(LinearV1Weights::CONTRACT, &FEATURE_NAMES)
+                .unwrap();
+            let spec = Spec {
+                id: EstimatorId::new(entry.id().as_str()).unwrap(),
+                weights: LinearV1Weights::new(weights).unwrap(),
+            };
+            let added = spec.raw(text.repeat(100).as_bytes()) - spec.raw(text.as_bytes());
+            assert!(
+                added / 99.0 > tokens - 1e-3,
+                "{}: {}",
+                entry.id(),
+                added / 99.0
+            );
+        }
     }
 
     #[rstest]

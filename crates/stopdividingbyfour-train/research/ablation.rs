@@ -10,7 +10,8 @@ use stopdividingbyfour_registry::{Entry, EstimatorId, Registry, Source};
 use crate::{
     dataset::{self, Row},
     eval::{ape, weight},
-    fit, requests,
+    fit::{self, Bound},
+    requests,
     workspace::{self, Inputs},
 };
 
@@ -146,11 +147,19 @@ fn measure(entry: &Entry, splits: &Samples) -> Trials {
             .iter()
             .map(|(row, _)| weight(recipe.importance, &row.domain)),
     );
+    let bound = recipe.min_cost.bound();
     let refit = |groups: &Groups| {
         let matrix = Array2::from_shape_fn((xs.len(), groups.len()), |(row, col)| {
             groups[col].iter().map(|&i| f64::from(xs[row][i])).sum()
         });
-        let coeffs = fit::fit(&recipe, &matrix, &ys, &importance);
+        let grouped = Bound {
+            row: groups
+                .iter()
+                .map(|group| group.iter().map(|&i| bound.row[i]).sum())
+                .collect(),
+            min: bound.min,
+        };
+        let coeffs = fit::fit(&recipe, &matrix, &ys, &importance, &grouped);
         let mut weights = [0.0; FEATURE_COUNT];
         for (group, coeff) in groups.iter().zip(coeffs) {
             for &i in group {

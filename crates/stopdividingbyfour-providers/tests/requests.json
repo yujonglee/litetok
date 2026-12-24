@@ -20,7 +20,7 @@
       "messages": [{"role": "user", "content": "Hello, world 7"}],
       "tools": [{"name": "f", "input_schema": {"type": "object"}}]
     },
-    "estimate": {"text": 18, "image": 0, "audio": 0, "overhead": 511, "calibrated": false}
+    "estimate": {"text": 17, "image": 0, "audio": 0, "overhead": 511, "calibrated": false}
   },
   {
     "api": "chat_completions",
@@ -109,7 +109,7 @@
         {"type": "function", "function": {"name": "city_7", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}}
       ]
     },
-    "estimate": {"text": 369, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
+    "estimate": {"text": 366, "image": 0, "audio": 0, "overhead": 20, "calibrated": false}
   },
   {
     "api": "messages",
@@ -1236,7 +1236,7 @@
     "api": "responses",
     "name": "model with a shared estimator",
     "body": {"model": "gemini-2.5-flash", "input": "Hello, 세계!"},
-    "estimate": {"text": 7, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
+    "estimate": {"text": 6, "image": 0, "audio": 0, "overhead": 6, "calibrated": false}
   },
   {
     "api": "responses",

@@ -70,6 +70,7 @@ A tokenizer reuses the weights of another one if this costs at most 0.25 percent
 Every run refits all tokenizers with one recipe per kind of label, so the committed labels reproduce every shipped weight. Unchanged inputs give unchanged files. Changed inputs replace the weights even where the error rises, as long as it stays within the limits. Review the old and new error that the command prints for each changed fit, and the reports by domain.
 
 - **Changed corpus or fixtures.** Run `check-corpus`, [collect](#hosted-labels) the counts of every hosted tokenizer again, then train once.
+- **Minimum cost.** `RAW.min_cost` makes every fit charge at least 3 tokens for each repeat of `getUserNameById`. The corpus has little camelCase, so its error alone does not show when identifiers are undercounted. Other names at the same rate can cost far more accuracy, so measure on real identifiers before changing the text or the number.
 - **Changed recipe.** Change only `RAW` in [`fit.rs`](../src/fit.rs), on unchanged data, and compare the error of each domain. `RAW` weights samples by `METRIC`. To change those weights, give `RAW` its own table, because `METRIC` also decides which tokenizers share. Request fits use `REQUEST`, which counts every sample once.
 
 The pair table is frozen under `linear-v1`. A new table requires a new contract ID, SDK support and retraining.

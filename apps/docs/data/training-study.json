@@ -24,10 +24,20 @@
     "tokenizer": "glm-4",
     "donor": "glm-5",
     "changes": [
-      { "label": "All groups", "change": 0.52 },
-      { "label": "Bengali", "change": 16.88 },
-      { "label": "Hindi", "change": 8.03 },
+      { "label": "All groups", "change": 0.61 },
+      { "label": "Bengali", "change": 16.9 },
+      { "label": "Hindi", "change": 5.67 },
       { "label": "Marathi", "change": 4.87 }
+    ]
+  },
+  "camelCase": {
+    "tokenizers": 38,
+    "texts": 169,
+    "cost": 0.078,
+    "errors": [
+      { "group": "All camelCase text", "before": 22.5, "after": 14.7 },
+      { "group": "One name repeated", "before": 33.2, "after": 23.5 },
+      { "group": "Lists of names", "before": 26.4, "after": 10.9 }
     ]
   },
   "unseenScript": [

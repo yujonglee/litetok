@@ -94,58 +94,58 @@
     ],
     "results": {
       "arabic": {
-        "train": 16.2712,
-        "check": 16.8166,
-        "test": 16.458,
+        "train": 16.3209,
+        "check": 16.8772,
+        "test": 16.5444,
         "worstValidation": {
           "change": 77.4147,
           "tokenizer": "mistral-sp-v1",
           "domain": "wiki-fa"
         },
         "worstTest": {
-          "change": 47.1397,
+          "change": 47.16,
           "domain": "wiki-ar"
         }
       },
       "bengali": {
-        "train": 11.6268,
-        "check": 11.8184,
-        "test": 11.6443,
+        "train": 11.6634,
+        "check": 11.8911,
+        "test": 11.7225,
         "worstValidation": {
-          "change": 3.3926,
+          "change": 3.4186,
           "tokenizer": "gemma4-json",
           "domain": "wiki-zh"
         },
         "worstTest": {
-          "change": 1.2379,
+          "change": 1.2211,
           "domain": "wiki-zh"
         }
       },
       "bias": {
-        "train": 12.5533,
-        "check": 12.7329,
-        "test": 12.4552,
+        "train": 12.583,
+        "check": 12.7802,
+        "test": 12.498,
         "worstValidation": {
-          "change": 5.6767,
+          "change": 5.6967,
           "tokenizer": "qwen3",
           "domain": "wiki-ar"
         },
         "worstTest": {
-          "change": 3.3289,
+          "change": 3.2399,
           "domain": "summary"
         }
       },
       "byte_corrections": {
-        "train": 13.8486,
-        "check": 14.0564,
-        "test": 13.8779,
+        "train": 13.8837,
+        "check": 14.1293,
+        "test": 13.9471,
         "worstValidation": {
-          "change": 53.3125,
+          "change": 53.428,
           "tokenizer": "llama3",
           "domain": "wiki-he"
         },
         "worstTest": {
-          "change": 22.9408,
+          "change": 22.9396,
           "domain": "wiki-he"
         }
       },
@@ -154,35 +154,35 @@
         "check": 11.8812,
         "test": 11.6764,
         "worstValidation": {
-          "change": 2.6098,
-          "tokenizer": "llama3",
+          "change": 1.6442,
+          "tokenizer": "cl100k_base",
           "domain": "javascript"
         },
         "worstTest": {
-          "change": 1.2348,
-          "domain": "c"
+          "change": 0.2715,
+          "domain": "wiki-sw"
         }
       },
       "cyrillic": {
-        "train": 15.189,
-        "check": 15.2334,
-        "test": 14.9573,
+        "train": 15.2232,
+        "check": 15.3016,
+        "test": 15.0449,
         "worstValidation": {
-          "change": 64.4021,
+          "change": 64.5103,
           "tokenizer": "cl100k_base",
           "domain": "wiki-uk"
         },
         "worstTest": {
-          "change": 50.3826,
+          "change": 50.3379,
           "domain": "wiki-uk"
         }
       },
       "devanagari": {
-        "train": 11.647,
-        "check": 11.8259,
-        "test": 11.6647,
+        "train": 11.678,
+        "check": 11.9075,
+        "test": 11.7327,
         "worstValidation": {
-          "change": 4.7164,
+          "change": 4.7282,
           "tokenizer": "mistral-large-4",
           "domain": "wiki-zh"
         },
@@ -192,38 +192,38 @@
         }
       },
       "digit_groups": {
-        "train": 13.9393,
-        "check": 13.9315,
-        "test": 14.0647,
+        "train": 13.9909,
+        "check": 14.0613,
+        "test": 14.1497,
         "worstValidation": {
-          "change": 9.8738,
+          "change": 9.9072,
           "tokenizer": "gemma4-json",
           "domain": "wiki-ko"
         },
         "worstTest": {
-          "change": 6.5536,
-          "domain": "wiki-id"
+          "change": 6.6415,
+          "domain": "wiki-ru"
         }
       },
       "emoji": {
-        "train": 11.5496,
-        "check": 11.7503,
-        "test": 11.5511,
+        "train": 11.5762,
+        "check": 11.8276,
+        "test": 11.6372,
         "worstValidation": {
-          "change": 1.3889,
-          "tokenizer": "mistral-sp-v1",
-          "domain": "prompt"
+          "change": 0.5208,
+          "tokenizer": "qwen3",
+          "domain": "wiki-en"
         },
         "worstTest": {
-          "change": 0.046,
-          "domain": "wiki-vi"
+          "change": 0.0453,
+          "domain": "wiki-tr"
         },
         "legacyEmoji": 78.0603
       },
       "full": {
-        "train": 11.5351,
-        "check": 11.7582,
-        "test": 11.5508,
+        "train": 11.5613,
+        "check": 11.8272,
+        "test": 11.6316,
         "worstValidation": {
           "change": 0.0,
           "tokenizer": "cl100k_base",
@@ -233,201 +233,201 @@
           "change": 0.0,
           "domain": "wiki-zh"
         },
-        "legacyEmoji": 13.1408
+        "legacyEmoji": 12.8007
       },
       "greek": {
-        "train": 11.5947,
-        "check": 11.8046,
-        "test": 11.6147,
+        "train": 11.6232,
+        "check": 11.8739,
+        "test": 11.6937,
         "worstValidation": {
-          "change": 3.1824,
+          "change": 2.8424,
           "tokenizer": "grok-4.20",
           "domain": "wiki-zh"
         },
         "worstTest": {
-          "change": 0.9768,
+          "change": 0.9413,
           "domain": "wiki-zh"
         }
       },
       "group16": {
-        "train": 12.2892,
-        "check": 12.4669,
-        "test": 12.311,
+        "train": 12.3202,
+        "check": 12.5317,
+        "test": 12.397,
         "worstValidation": {
-          "change": 28.584,
+          "change": 29.1814,
           "tokenizer": "qwen4-compat",
           "domain": "wiki-th"
         },
         "worstTest": {
-          "change": 7.9489,
+          "change": 8.0186,
           "domain": "wiki-th"
         }
       },
       "group18": {
-        "train": 11.7921,
-        "check": 11.9914,
-        "test": 11.8062,
+        "train": 11.8231,
+        "check": 12.0657,
+        "test": 11.8782,
         "worstValidation": {
-          "change": 7.7567,
+          "change": 7.9012,
           "tokenizer": "llama3",
           "domain": "wiki-th"
         },
         "worstTest": {
-          "change": 1.9753,
+          "change": 2.0558,
           "domain": "wiki-th"
         }
       },
       "han": {
-        "train": 13.3675,
-        "check": 13.447,
-        "test": 13.1986,
+        "train": 13.3971,
+        "check": 13.5175,
+        "test": 13.2675,
         "worstValidation": {
-          "change": 52.2677,
+          "change": 52.1236,
           "tokenizer": "cl100k_base",
           "domain": "wiki-zh"
         },
         "worstTest": {
-          "change": 38.0649,
+          "change": 38.0341,
           "domain": "wiki-zh"
         }
       },
       "hangul": {
-        "train": 13.2615,
-        "check": 13.4226,
-        "test": 13.1451,
+        "train": 13.3207,
+        "check": 13.5096,
+        "test": 13.2344,
         "worstValidation": {
-          "change": 67.2459,
+          "change": 67.2501,
           "tokenizer": "cl100k_base",
           "domain": "wiki-ko"
         },
         "worstTest": {
-          "change": 51.8918,
+          "change": 51.8433,
           "domain": "wiki-ko"
         }
       },
       "hebrew": {
-        "train": 11.6006,
-        "check": 11.8082,
-        "test": 11.6344,
+        "train": 11.6293,
+        "check": 11.8734,
+        "test": 11.7005,
         "worstValidation": {
-          "change": 2.9164,
+          "change": 2.9647,
           "tokenizer": "grok-4.20",
           "domain": "wiki-zh"
         },
         "worstTest": {
-          "change": 1.01,
+          "change": 1.0004,
           "domain": "wiki-zh"
         }
       },
       "hiragana": {
-        "train": 11.8716,
-        "check": 12.1447,
-        "test": 12.0106,
+        "train": 11.8968,
+        "check": 12.2072,
+        "test": 12.0945,
         "worstValidation": {
-          "change": 18.1606,
+          "change": 18.1351,
           "tokenizer": "mistral-sp-v1",
           "domain": "wiki-ja"
         },
         "worstTest": {
-          "change": 12.7883,
+          "change": 12.8134,
           "domain": "wiki-ja"
         }
       },
       "kana": {
-        "train": 11.5362,
-        "check": 11.7608,
-        "test": 11.5626,
+        "train": 11.5632,
+        "check": 11.8289,
+        "test": 11.644,
         "worstValidation": {
-          "change": 0.8744,
-          "tokenizer": "qwen3.5",
+          "change": 1.0416,
+          "tokenizer": "qwen4-compat",
           "domain": "wiki-ja"
         },
         "worstTest": {
-          "change": 0.2772,
+          "change": 0.2766,
           "domain": "wiki-ja"
         }
       },
       "katakana": {
-        "train": 11.7979,
-        "check": 12.0356,
-        "test": 11.8199,
+        "train": 11.8278,
+        "check": 12.1263,
+        "test": 11.9015,
         "worstValidation": {
-          "change": 14.6356,
+          "change": 14.6204,
           "tokenizer": "mistral-sp-v1",
           "domain": "wiki-ja"
         },
         "worstTest": {
-          "change": 7.6656,
+          "change": 7.6993,
           "domain": "wiki-ja"
         }
       },
       "latin_other": {
-        "train": 11.7711,
-        "check": 11.9732,
-        "test": 11.6606,
+        "train": 11.7927,
+        "check": 12.0359,
+        "test": 11.7022,
         "worstValidation": {
-          "change": 13.5269,
+          "change": 13.5588,
           "tokenizer": "qwen3",
           "domain": "wiki-vi"
         },
         "worstTest": {
-          "change": 3.6471,
+          "change": 3.6773,
           "domain": "wiki-vi"
         }
       },
       "lower": {
-        "train": 11.7442,
-        "check": 11.9356,
-        "test": 11.6048,
+        "train": 11.8068,
+        "check": 12.0457,
+        "test": 11.6641,
         "worstValidation": {
-          "change": 6.7782,
-          "tokenizer": "mistral-sp-v1",
+          "change": 6.8139,
+          "tokenizer": "cl100k_base",
           "domain": "wiki-sw"
         },
         "worstTest": {
-          "change": 3.7659,
+          "change": 3.8115,
           "domain": "wiki-sw"
         }
       },
       "newlines": {
-        "train": 12.0974,
-        "check": 12.3275,
-        "test": 12.1963,
+        "train": 12.1115,
+        "check": 12.3847,
+        "test": 12.2432,
         "worstValidation": {
           "change": 6.6924,
           "tokenizer": "mistral-sp-v1",
           "domain": "prompt"
         },
         "worstTest": {
-          "change": 2.4123,
+          "change": 2.4569,
           "domain": "wiki-hi"
         }
       },
       "other_bytes": {
-        "train": 11.7936,
-        "check": 11.971,
-        "test": 11.7969,
+        "train": 11.8481,
+        "check": 12.0679,
+        "test": 11.8849,
         "worstValidation": {
-          "change": 6.6213,
+          "change": 6.5788,
           "tokenizer": "mistral-large-4",
           "domain": "wiki-zh"
         },
         "worstTest": {
-          "change": 3.3465,
+          "change": 3.3199,
           "domain": "wiki-zh"
         }
       },
       "pair_surprise": {
-        "train": 13.1734,
-        "check": 13.5,
-        "test": 13.0231,
+        "train": 13.2045,
+        "check": 13.5526,
+        "test": 13.0277,
         "worstValidation": {
-          "change": 18.3616,
+          "change": 18.2871,
           "tokenizer": "llama3",
           "domain": "wiki-sw"
         },
         "worstTest": {
-          "change": 11.7538,
+          "change": 11.8774,
           "domain": "wiki-sw"
         }
       },
@@ -436,12 +436,12 @@
         "check": 19.5041,
         "test": 19.1617,
         "worstValidation": {
-          "change": 47.3999,
+          "change": 47.4951,
           "tokenizer": "gemma4-json",
           "domain": "json"
         },
         "worstTest": {
-          "change": 39.3877,
+          "change": 39.1267,
           "domain": "json"
         }
       },
@@ -450,68 +450,68 @@
         "check": 14.2463,
         "test": 14.0474,
         "worstValidation": {
-          "change": 29.4806,
+          "change": 29.3788,
           "tokenizer": "grok-4.7",
           "domain": "json"
         },
         "worstTest": {
-          "change": 20.9805,
+          "change": 20.7196,
           "domain": "json"
         }
       },
       "space_runs": {
-        "train": 11.8304,
-        "check": 12.1076,
-        "test": 11.8176,
+        "train": 11.8666,
+        "check": 12.1748,
+        "test": 11.8829,
         "worstValidation": {
-          "change": 4.6058,
-          "tokenizer": "muse-spark",
-          "domain": "python"
+          "change": 4.6989,
+          "tokenizer": "grok-4.20",
+          "domain": "javascript"
         },
         "worstTest": {
-          "change": 1.8069,
-          "domain": "wiki-fr"
+          "change": 1.7719,
+          "domain": "javascript"
         }
       },
       "tamil": {
-        "train": 11.6379,
-        "check": 11.8321,
-        "test": 11.6727,
+        "train": 11.673,
+        "check": 11.9054,
+        "test": 11.746,
         "worstValidation": {
-          "change": 4.8028,
+          "change": 4.7362,
           "tokenizer": "mistral-large-4",
           "domain": "wiki-zh"
         },
         "worstTest": {
-          "change": 1.5012,
+          "change": 1.5092,
           "domain": "wiki-zh"
         }
       },
       "thai": {
-        "train": 11.6478,
-        "check": 11.842,
-        "test": 11.6609,
+        "train": 11.6731,
+        "check": 11.9145,
+        "test": 11.7332,
         "worstValidation": {
-          "change": 2.9876,
+          "change": 3.0967,
           "tokenizer": "grok-4.20",
           "domain": "wiki-zh"
         },
         "worstTest": {
-          "change": 1.5962,
+          "change": 1.5465,
           "domain": "wiki-zh"
         }
       },
       "without_scripts": {
-        "train": 26.0441,
-        "check": 26.3536,
-        "test": 25.9083,
+        "train": 26.1027,
+        "check": 26.4377,
+        "test": 25.9997,
         "worstValidation": {
-          "change": 71.0433,
+          "change": 70.3615,
           "tokenizer": "cl100k_base",
           "domain": "wiki-ja"
         },
         "worstTest": {
-          "change": 60.6598,
+          "change": 60.6956,
           "domain": "wiki-ja"
         }
       }
@@ -583,9 +583,9 @@
         "test": 7.1094
       },
       "bias": {
-        "train": 21.7998,
-        "check": 21.2712,
-        "test": 19.1822
+        "train": 21.9896,
+        "check": 20.9842,
+        "test": 18.9827
       },
       "case_changes": {
         "train": 6.7109,

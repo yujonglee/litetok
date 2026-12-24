@@ -1,4 +1,5 @@
 import * as Diagram from '@stopdividingbyfour/ui/components/diagram';
+import type { toolExample } from '../../data/framing';
 
 export function ModelFrameDiagram() {
   return (
@@ -57,20 +58,22 @@ export function TurnsDiagram() {
   );
 }
 
-export function ToolFrameDiagram() {
+export function ToolFrameDiagram({ message, request, definition, frame, counted }: typeof toolExample) {
   return (
-    <Diagram.Root label="For Claude Sonnet 4.6, a 12-token user message plus 13 estimated tool definition tokens and 504 tool overhead tokens gives a local estimate of 529. Anthropic counted 531.">
-      <Diagram.Node id="base" title="User message" note="5 text + 7 overhead">
-        <Diagram.Stat value="12" caption="without tools" />
+    <Diagram.Root
+      label={`For Claude Sonnet 4.6, a ${message.total}-token user message plus ${definition} estimated tool definition tokens and ${frame} tool overhead tokens gives a local estimate of ${request.total}. Anthropic counted ${counted}.`}
+    >
+      <Diagram.Node id="base" title="User message" note={`${message.text} text + ${message.overhead} overhead`}>
+        <Diagram.Stat value={String(message.total)} caption="without tools" />
       </Diagram.Node>
       <Diagram.Node id="definition" title="Tool definition" note="estimated text">
-        <Diagram.Stat value="+13" caption="name and schema" />
+        <Diagram.Stat value={`+${definition}`} caption="name and schema" />
       </Diagram.Node>
       <Diagram.Node id="tool-frame" title="Tool framing" note="once per request">
-        <Diagram.Stat value="+504" caption="auto choice" />
+        <Diagram.Stat value={`+${frame}`} caption="auto choice" />
       </Diagram.Node>
-      <Diagram.Node id="with-tools" title="Local estimate" tone="accent" note="531 at the provider">
-        <Diagram.Stat value="529" caption="18 + 511" />
+      <Diagram.Node id="with-tools" title="Local estimate" tone="accent" note={`${counted} at the provider`}>
+        <Diagram.Stat value={String(request.total)} caption={`${request.text} + ${request.overhead}`} />
       </Diagram.Node>
       <Diagram.Flow />
     </Diagram.Root>

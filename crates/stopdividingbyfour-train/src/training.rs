@@ -85,7 +85,9 @@ impl<'a> Design<'a> {
 /// Fits one count per row of `design`.
 pub fn train(design: &Design, recipe: &Recipe, counts: &[usize]) -> LinearV1Weights {
     let ys = counts.iter().map(|&count| count as f64).collect();
-    fit::linear_weights(&fit::fit(recipe, &design.xs, &ys, &design.importance))
+    let bound = recipe.min_cost.bound();
+    let coeffs = fit::fit(recipe, &design.xs, &ys, &design.importance, &bound);
+    fit::linear_weights(&coeffs)
 }
 
 const FOLDS: usize = 3;
