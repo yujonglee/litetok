@@ -1,2 +1,8 @@
 evidence = "measured"
 label_source = "google-bert/bert-base-uncased"
+
+[estimator]
+id = "cohere-embed-english-v3"
+scope = "raw_text"
+train_on = "https://storage.googleapis.com/cohere-public/tokenizers/embed-english-light-v3.0.json"
+reuse = "matching_raw_counts"

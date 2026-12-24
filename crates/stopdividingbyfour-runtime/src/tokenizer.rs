@@ -94,7 +94,7 @@ impl TextTokenizer {
     }
 
     #[inline]
-    fn from_estimator_id(id: EstimatorId<'_>) -> Option<Self> {
+    pub(crate) fn from_estimator_id(id: EstimatorId<'_>) -> Option<Self> {
         #[cfg(feature = "estimate")]
         {
             Self::index_of(id.as_str())

@@ -442,11 +442,21 @@ impl Size {
             u64::from(min.get()),
             u64::from(max.get()),
         );
-        let round =
-            |side| round_half_even(side, patch).max(u64::from(small_side == SmallSide::Clamp));
+        let round = |side| match small_side {
+            SmallSide::Cohere => (side + patch / 2) / patch,
+            SmallSide::Clamp => round_half_even(side, patch).max(1),
+            _ => round_half_even(side, patch),
+        };
         let (columns, rows) = (round(size.w), round(size.h));
         let cells = columns * rows;
-        if cells > max {
+        if cells > max && small_side == SmallSide::Cohere {
+            // The order matters at exact boundaries. For 2048² the scaled side
+            // is just below 1568, dropping a row and a column on both models.
+            let pixels = max as f64 * (patch * patch) as f64;
+            let scale = libm::sqrt((size.w * size.h) as f64 / pixels);
+            let fit = |side: u64| ((side as f64 / scale / patch as f64) as u64).clamp(1, max);
+            (fit(size.w), fit(size.h))
+        } else if cells > max {
             size.budget_grid(max)
         } else if cells < min {
             // ceil(sqrt(n / d)) = 1 + floor(sqrt((n - 1) / d)) for positive integers.
@@ -846,6 +856,23 @@ pub fn count_image_formula(formula: ImageFormula, input: ImageInput) -> usize {
                     .cells(tile_size)
             };
             (1 + u128::from(tiles)) * u128::from(tile_tokens.get())
+        }
+        ImageFormula::CohereVision {
+            tile_size,
+            max_tiles,
+            aspect_grid,
+        } => {
+            let tiles = if low {
+                1
+            } else if aspect_grid {
+                let (columns, rows) = size.aspect_grid(tile_size, 1, max_tiles.get());
+                columns * rows
+            } else {
+                size.best_fit_tiles(tile_size, max_tiles.get())
+            };
+            // Each view has 256 patches and a newline. A multi-tile grid adds
+            // one global view, with start/end tokens around the entire image.
+            u128::from(tiles + u64::from(tiles > 1)) * 257 + 2
         }
         ImageFormula::BestFitTile {
             tile_size,

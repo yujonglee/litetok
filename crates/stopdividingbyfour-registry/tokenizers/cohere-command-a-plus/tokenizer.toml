@@ -1,0 +1,6 @@
+family = "bpe"
+
+[source]
+type = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-plus-05-2026.json"
+sha256 = "67009e52af8883bb082714c191bad70dc158f5314dd14bcfe1e2fef57a96b42c"

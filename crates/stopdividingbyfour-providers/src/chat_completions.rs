@@ -1,7 +1,7 @@
 use macro_rules_attribute::apply;
 use serde::Deserialize;
 use serde_json::Value;
-use stopdividingbyfour_runtime::RequestFrame;
+use stopdividingbyfour_runtime::{CoherePrompt, RequestFrame};
 
 use crate::{
     json::{Object, Tagged},
@@ -32,9 +32,22 @@ impl ChatCompletions {
         request.tools(body.tools, "tools")?;
         request.tools(body.functions, "functions")?;
         request.openai_choice(body.tool_choice, body.parallel_tool_calls);
-        request.openai_settings(body.response_format.as_ref(), body.reasoning_effort);
         for (i, Object(message)) in body.messages.into_iter().enumerate() {
             push(&mut request, message, &Path::new(None, "messages", i))?;
+        }
+        // TryFrom has no resolved frame. Keep both interpretations until
+        // the caller selects a model, which may come from a downloaded registry.
+        if frame.is_none_or(|frame| !frame.is_cohere()) {
+            request.openai_settings(body.response_format.as_ref(), body.reasoning_effort);
+        }
+        if frame.is_none_or(RequestFrame::is_cohere) {
+            cohere_settings(
+                &mut request,
+                body.documents,
+                body.safety_mode,
+                body.thinking,
+                body.response_format,
+            );
         }
         Ok(request)
     }
@@ -55,6 +68,59 @@ struct Body {
     #[cfg_attr(feature = "schemars", schemars(with = "crate::types::Effort"))]
     reasoning_effort: Option<Value>,
     functions: Option<Vec<Value>>,
+    // Recognize Cohere prompt changes when a Chat body is submitted through
+    // the common message format. These fields are outside the OpenAI schema.
+    #[cfg_attr(feature = "schemars", schemars(skip))]
+    documents: Option<Value>,
+    #[cfg_attr(feature = "schemars", schemars(skip))]
+    safety_mode: Option<Value>,
+    #[cfg_attr(feature = "schemars", schemars(skip))]
+    thinking: Option<Value>,
+}
+
+// Only isolated settings have measured wrappers. Preserve document text even
+// when a combined setting or richer schema needs generic message framing.
+fn cohere_settings(
+    request: &mut ProviderRequest,
+    documents: Option<Value>,
+    safety: Option<Value>,
+    thinking: Option<Value>,
+    format: Option<Value>,
+) {
+    let documents = documents.filter(|docs| !docs.as_array().is_some_and(Vec::is_empty));
+    let mut count = 0;
+    if let Some(Value::Array(docs)) = &documents {
+        for doc in docs {
+            if let Some(text) = doc["data"]["text"].as_str().filter(|_| {
+                doc.as_object().is_some_and(|o| o.len() == 1)
+                    && doc["data"].as_object().is_some_and(|o| o.len() == 1)
+            }) {
+                request.cohere_document(text.to_owned());
+                count += 1;
+            } else {
+                request.cohere_document(crate::json::to_string(doc));
+            }
+        }
+    }
+    let only_type = |value: &Value, kind: &str| {
+        value["type"] == kind && value.as_object().is_some_and(|o| o.len() == 1)
+    };
+    let format = format.filter(|f| !only_type(f, "text"));
+    let prompt = match (documents, safety, thinking, format) {
+        (None, None, None, None) => return,
+        (Some(Value::Array(docs)), None, None, None) if count == docs.len() => {
+            CoherePrompt::Documents(count)
+        }
+        (None, Some(mode), None, None) if mode == "STRICT" => CoherePrompt::Strict,
+        (None, None, Some(mode), None) if only_type(&mode, "disabled") => {
+            CoherePrompt::ThinkingDisabled
+        }
+        (None, None, None, Some(mode)) if only_type(&mode, "json_object") => {
+            CoherePrompt::JsonObject
+        }
+        _ => CoherePrompt::Unmeasured,
+    };
+    request.cohere_prompt = Some(prompt);
 }
 
 /// A message in a Chat Completions request.

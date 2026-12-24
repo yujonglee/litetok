@@ -129,6 +129,12 @@ pub enum ImageFormula {
         tile_size: NonZeroU32,
         tile_tokens: NonZeroU32,
     },
+    /// Hosted Cohere Chat. Aya matches aspect ratios and Command minimizes downscaling.
+    CohereVision {
+        tile_size: NonZeroU32,
+        max_tiles: NonZeroU8,
+        aspect_grid: bool,
+    },
     /// Llama 4 and Command A+ select a tiled canvas, adding one global view when an image spans several tiles.
     BestFitTile {
         tile_size: NonZeroU32,
@@ -157,6 +163,8 @@ pub enum ImageFormula {
 pub enum SmallSide {
     /// Allow rounding to zero to trigger the minimum area rule (Qwen).
     Round,
+    /// Cohere Embed uses half-up rounding and a floating-point downscale factor.
+    Cohere,
     /// First enlarge both sides proportionally until the short side fills a patch (GLM).
     Scale,
     /// Round each side to at least one patch (MiniMax).

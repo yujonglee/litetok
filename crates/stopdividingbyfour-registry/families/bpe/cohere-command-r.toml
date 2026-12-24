@@ -1,0 +1,30 @@
+evidence = "measured"
+label_source = "https://storage.googleapis.com/cohere-public/tokenizers/command-r-08-2024.json"
+
+[estimator]
+id = "cohere-command-a"
+scope = "raw_text"
+train_on = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-03-2025.json"
+reuse = "matching_raw_counts"
+
+[[source]]
+kind = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/command-r-08-2024.json"
+sha256 = "5e07ab012ff6144f924acb0c46e8462ade9119d6375a7712a170dc7620291493"
+models = [
+    "c4ai-aya-expanse-32b",
+    "command-r-08-2024",
+    "command-r-plus-08-2024",
+]
+
+[[raw_frame]]
+models = ["c4ai-aya-expanse-32b"]
+frame = { cohere = { first_user = 79, system_user = 9, next_user = 3, assistant = 3, thinking_disabled_user = 79 } }
+
+[[raw_frame]]
+models = ["command-r-08-2024"]
+frame = { cohere = { first_user = 200, system_user = 159, next_user = 3, assistant = 3, tool_user = 843, next_tool = 0, strict_user = 203, thinking_disabled_user = 200, document_user = 682, next_document = 9 } }
+
+[[raw_frame]]
+models = ["command-r-plus-08-2024"]
+frame = { cohere = { first_user = 201, system_user = 159, next_user = 3, assistant = 3, tool_user = 843, next_tool = 0, strict_user = 204, thinking_disabled_user = 201, document_user = 682, next_document = 9, json_user = 212 } }

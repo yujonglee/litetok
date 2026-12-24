@@ -317,38 +317,44 @@ fn load_labeler(entry: &Entry, cache: &Path) -> Result<Box<dyn TokenLabeler>> {
             if stopdividingbyfour_registry::sources::tekken_json(file) {
                 return Ok(Box::new(stopdividingbyfour_tokenizers::tekken(&data)?));
             }
-            let tokenizer = raw_tokenizer(&name, &data)?;
-            let actual = family(&tokenizer);
-            if actual != entry.family {
-                return Err(EligibilityError::FamilyMismatch {
-                    name,
-                    declared: entry.family,
-                    actual,
-                }
-                .into());
-            }
-            match actual {
-                TokenizerFamily::Bpe if tokenizer.get_decoder().is_some_and(uses_byte_level) => {}
-                // Gemma's BPE uses whitespace markers and byte fallback. Like WordPiece
-                // and Unigram, its vocabulary pieces need source offsets for boundaries.
-                TokenizerFamily::Bpe | TokenizerFamily::WordPiece | TokenizerFamily::Unigram => {
-                    return Ok(Box::new(OffsetLabeler(offset_tokenizer(&name, &data)?)));
-                }
-                family => return Err(EligibilityError::UnsupportedFamily { name, family }.into()),
-            }
-            let decoder = byte_decoder();
-            let mut pieces = vec![None; tokenizer.get_vocab_size(true)];
-            for (token, id) in tokenizer.get_vocab(true) {
-                if id as usize >= pieces.len() {
-                    pieces.resize(id as usize + 1, None);
-                }
-                // Added tokens written as plain text have no byte form; they are never
-                // emitted while special tokens are encoded as text.
-                pieces[id as usize] = token.chars().map(|c| decoder.get(&c).copied()).collect();
-            }
-            Ok(Box::new(HuggingFaceByteLabeler { tokenizer, pieces }))
+            json_labeler(entry, &data)
         }
+        Source::TokenizerJson { url, sha256 } => json_labeler(entry, &fetch(cache, url, sha256)?),
     }
+}
+
+fn json_labeler(entry: &Entry, data: &[u8]) -> Result<Box<dyn TokenLabeler>> {
+    let name = entry.id().to_string();
+    let tokenizer = raw_tokenizer(&name, data)?;
+    let actual = family(&tokenizer);
+    if actual != entry.family {
+        return Err(EligibilityError::FamilyMismatch {
+            name,
+            declared: entry.family,
+            actual,
+        }
+        .into());
+    }
+    match actual {
+        TokenizerFamily::Bpe if tokenizer.get_decoder().is_some_and(uses_byte_level) => {}
+        // Gemma's BPE uses whitespace markers and byte fallback. Like WordPiece
+        // and Unigram, its vocabulary pieces need source offsets for boundaries.
+        TokenizerFamily::Bpe | TokenizerFamily::WordPiece | TokenizerFamily::Unigram => {
+            return Ok(Box::new(OffsetLabeler(offset_tokenizer(&name, data)?)));
+        }
+        family => return Err(EligibilityError::UnsupportedFamily { name, family }.into()),
+    }
+    let decoder = byte_decoder();
+    let mut pieces = vec![None; tokenizer.get_vocab_size(true)];
+    for (token, id) in tokenizer.get_vocab(true) {
+        if id as usize >= pieces.len() {
+            pieces.resize(id as usize + 1, None);
+        }
+        // Added tokens written as plain text have no byte form; they are never
+        // emitted while special tokens are encoded as text.
+        pieces[id as usize] = token.chars().map(|c| decoder.get(&c).copied()).collect();
+    }
+    Ok(Box::new(HuggingFaceByteLabeler { tokenizer, pieces }))
 }
 
 fn verify_pieces<B: AsRef<[u8]>>(

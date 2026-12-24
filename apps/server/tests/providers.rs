@@ -618,6 +618,7 @@ fn openai_provider_error() -> Value {
 #[rstest]
 #[case::openai("/v1/passthrough/responses/input_tokens", openai_provider_error())]
 #[case::mistral(MISTRAL_PASSTHROUGH, openai_provider_error())]
+#[case::cohere("/v1/passthrough/tokenize", json!({"error": PROVIDER_ERROR}))]
 #[case::grok("/v1/passthrough/tokenize-text", json!({"error": PROVIDER_ERROR}))]
 #[case::anthropic(
     "/v1/passthrough/messages/count_tokens",
@@ -636,6 +637,7 @@ async fn passthrough_reports_provider_outage(#[case] path: &str, #[case] expecte
     let app = passthrough_app(Upstreams {
         openai: Some(upstream(&base_url, "test-openai-key")),
         mistral: Some(upstream(&base_url, "test-mistral-key")),
+        cohere: Some(upstream(&base_url, "test-cohere-key")),
         grok: Some(upstream(&base_url, "test-grok-key")),
         anthropic: Some(upstream(&base_url, "test-anthropic-key")),
         gemini: Some(upstream(&base_url, "test-gemini-key")),
@@ -817,6 +819,48 @@ fn passthrough_app(upstreams: Upstreams) -> Router {
     let mut app = common::app(catalog);
     app.upstreams = upstreams;
     router(Arc::new(app))
+}
+
+#[rstest]
+#[tokio::test]
+async fn cohere_tokenize_is_opt_in_and_preserves_token_ids(server: Router) {
+    let path = "/v1/passthrough/tokenize";
+    let body = json!({"model": "command-a-03-2025", "text": "Hello"});
+    assert_eq!(
+        post_json(&server, path, body.clone(), &[]).await.0,
+        StatusCode::NOT_FOUND
+    );
+
+    let requests = Requests::default();
+    let mock = Router::new().route(
+        "/v1/tokenize",
+        record(&requests, |_| {
+            (
+                StatusCode::OK,
+                json!({"tokens": [28339], "token_strings": ["Hello"]}),
+            )
+        }),
+    );
+    let app = passthrough_app(Upstreams {
+        cohere: Some(upstream(&serve(mock).await, "test-cohere-key")),
+        ..Default::default()
+    });
+    let (status, headers, reply) = post_json(
+        &app,
+        path,
+        body.clone(),
+        &[("authorization", "Bearer caller-key")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-token-count-engine"], "passthrough");
+    assert_eq!(
+        reply,
+        json!({"tokens": [28339], "token_strings": ["Hello"]})
+    );
+    let sent = requests.lock().unwrap();
+    assert_eq!(sent[0].0["authorization"], "Bearer test-cohere-key");
+    assert_eq!(sent[0].1, body);
 }
 
 #[tokio::test]

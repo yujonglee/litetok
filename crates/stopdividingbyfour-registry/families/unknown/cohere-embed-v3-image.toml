@@ -1,0 +1,12 @@
+evidence = "documented"
+note = "These image-only catalog entries have no tokenizer_url. Embed v3 reports images as units, so a raw token count cannot represent the cost of an image."
+
+[[source]]
+kind = "provider"
+reference = "https://docs.cohere.com/reference/list-models"
+models = [
+    "embed-english-light-v3.0-image",
+    "embed-english-v3.0-image",
+    "embed-multilingual-light-v3.0-image",
+    "embed-multilingual-v3.0-image",
+]

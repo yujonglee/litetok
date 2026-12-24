@@ -24,6 +24,20 @@ test('a missing tokenizer is unsupported', async () => {
   }
 });
 
+test('Cohere passthrough counts token IDs and rejects malformed results', async () => {
+  const cohere = { model: 'command-a-03-2025', text: 'Hello!', passthrough: 'cohere' as const };
+  const server = {
+    async fetch(sent: Request) {
+      assert.equal(new URL(sent.url).pathname, '/v1/passthrough/tokenize');
+      assert.deepEqual(await sent.json(), { model: cohere.model, text: cohere.text });
+      return Response.json({ tokens: [28339, 8], token_strings: ['Hello', '!'] });
+    },
+  };
+  assert.deepEqual(await count(server, cohere), { status: 'counted', tokens: 2 });
+  const malformed = { fetch: async () => Response.json({ tokens: ['Hello'] }) };
+  assert.deepEqual(await count(malformed, cohere), { status: 'failed' });
+});
+
 test('Grok passthrough sends the alias and counts tokens even across a split UTF-8 character', async () => {
   const grok = { model: 'grok-build-latest', text: '☕', passthrough: 'grok' as const };
   const server = {

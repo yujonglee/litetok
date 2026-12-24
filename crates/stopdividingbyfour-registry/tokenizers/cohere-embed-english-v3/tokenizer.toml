@@ -1,0 +1,6 @@
+family = "wordpiece"
+
+[source]
+type = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/embed-english-light-v3.0.json"
+sha256 = "243655762254d2a961c98b2b8b9d5783dfdb66ff0be4dee94207fb94b35938a0"

@@ -30,6 +30,33 @@ pub enum RawFrame {
     Mistral(u16),
     /// xAI Chat and Responses, including the model's default system prompt.
     Grok(u16),
+    /// Cohere v2 Chat defaults. A leading system message may replace the default prompt.
+    Cohere {
+        first_user: u16,
+        system_user: u16,
+        next_user: u16,
+        assistant: u16,
+        #[cfg_attr(feature = "wire", serde(default))]
+        per_image: u16,
+        #[cfg_attr(feature = "wire", serde(default))]
+        first_image_extra: u16,
+        /// Wrapper for a single user turn with compact function schemas.
+        #[cfg_attr(feature = "wire", serde(default))]
+        tool_user: u16,
+        #[cfg_attr(feature = "wire", serde(default))]
+        next_tool: u16,
+        /// Alternative wrappers measured one setting at a time, on one user turn.
+        #[cfg_attr(feature = "wire", serde(default))]
+        strict_user: u16,
+        #[cfg_attr(feature = "wire", serde(default))]
+        thinking_disabled_user: u16,
+        #[cfg_attr(feature = "wire", serde(default))]
+        json_user: u16,
+        #[cfg_attr(feature = "wire", serde(default))]
+        document_user: u16,
+        #[cfg_attr(feature = "wire", serde(default))]
+        next_document: u16,
+    },
     /// Anthropic Messages with raw or substitute text weights.
     Anthropic(Framing),
     /// Plain OpenAI conversations with measured role controls.
@@ -47,6 +74,27 @@ impl RawFrame {
     pub fn is_valid(self) -> bool {
         match self {
             Self::Anthropic(frame) => frame.is_valid(),
+            Self::Cohere {
+                first_user,
+                system_user,
+                next_user,
+                assistant,
+                per_image,
+                first_image_extra,
+                tool_user,
+                next_tool,
+                document_user,
+                next_document,
+                ..
+            } => {
+                first_user > 0
+                    && system_user > 0
+                    && next_user > 0
+                    && assistant > 0
+                    && (first_image_extra == 0 || per_image > 0)
+                    && (next_tool == 0 || tool_user > 0)
+                    && (next_document == 0 || document_user > 0)
+            }
             _ => true,
         }
     }

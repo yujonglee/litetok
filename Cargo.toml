@@ -34,6 +34,7 @@ envy = "0.4"
 fearless_simd = { version = "1.3", default-features = false, features = ["libm"] }
 flate2 = "1"
 futures-util = { version = "0.3", default-features = false }
+libm = "0.2"
 macro_rules_attribute = "0.2.2"
 napi = { version = "3", default-features = false }
 napi-build = "2"

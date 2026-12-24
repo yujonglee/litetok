@@ -15,9 +15,11 @@ use std::{
 mod publish;
 
 pub const SCHEMA_MAJOR: u32 = 1;
-const REQUEST_RULE: &str = "provider-events-v2";
+const REQUEST_RULE: &str = "provider-events-v2-cohere";
+const PREVIOUS_REQUEST_RULE: &str = "provider-events-v2";
 // Bump MEDIA_RULE when formula results change or a new media variant goes on the wire.
-const MEDIA_RULE: &str = "media-v2";
+const MEDIA_RULE: &str = "media-v2-cohere";
+const PREVIOUS_MEDIA_RULE: &str = "media-v2";
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_RECORDS: usize = 16_384;
 const MAX_ID_BYTES: usize = 512;
@@ -288,8 +290,11 @@ impl Snapshot {
     pub fn validate(self) -> Result<Catalog, String> {
         if self.schema_major != SCHEMA_MAJOR
             || self.version == 0
-            || self.request_rule != REQUEST_RULE
-            || self.media_rule != MEDIA_RULE
+            || !matches!(
+                self.request_rule.as_str(),
+                REQUEST_RULE | PREVIOUS_REQUEST_RULE
+            )
+            || !matches!(self.media_rule.as_str(), MEDIA_RULE | PREVIOUS_MEDIA_RULE)
         {
             return Err("unsupported schema, version or counting rules".into());
         }
@@ -386,9 +391,13 @@ impl Snapshot {
                 || !exact
                 || request != rule.framing.is_some()
                 || rule.framing.is_some_and(|f| !f.is_valid())
-                || rule
-                    .raw_frame
-                    .is_some_and(|frame| request || rule.prefix || !frame.is_valid())
+                || rule.raw_frame.is_some_and(|frame| {
+                    request
+                        || rule.prefix
+                        || !frame.is_valid()
+                        || (self.request_rule == PREVIOUS_REQUEST_RULE
+                            && matches!(frame, crate::RawFrame::Cohere { .. }))
+                })
                 || (rule.prefix && rule.provider.is_some())
             {
                 return Err(format!("invalid capabilities for {:?}", rule.id));
@@ -404,6 +413,19 @@ impl Snapshot {
         }
         // Training IDs describe historical labels. Current model rules can move
         // to another tokenizer while siblings still use the original fit.
+        if self.media_rule == PREVIOUS_MEDIA_RULE
+            && self.images.iter().any(|entry| {
+                matches!(
+                    entry.formula,
+                    ImageFormula::SmartResize {
+                        small_side: crate::SmallSide::Cohere,
+                        ..
+                    } | ImageFormula::CohereVision { .. }
+                )
+            })
+        {
+            return Err("unsupported Cohere image rule".into());
+        }
         let images = media(self.images, |name| ImageSpecId::new(name).is_some())?;
         let audio = media(self.audio, |name| AudioSpecId::new(name).is_some())?;
         if text.is_empty() && images.is_empty() && audio.is_empty() {

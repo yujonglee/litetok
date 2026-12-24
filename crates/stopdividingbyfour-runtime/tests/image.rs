@@ -31,6 +31,20 @@ fn registry_image_counts() {
         ("phi4-tile-448", 6001, 3840, Auto, 6287),
         ("phi4-tile-448", 3840, 6001, Auto, 6321),
         ("phi4-tile-448", 1, 20_000, Auto, 1425),
+        // /v2/chat usage.tokens.image_tokens.
+        ("cohere-aya-vision", 1024, 768, Auto, 3343),
+        ("cohere-command-vision", 1024, 768, Auto, 1287),
+        ("cohere-command-vision", 1024, 768, Low, 259),
+        ("cohere-aya-vision", 512, 512, High, 259),
+        // /v2/embed meta.billed_units.image_tokens, including half-patch ties.
+        ("cohere-embed-v4", 2048, 2048, Auto, 3027),
+        ("cohere-embed-v5-pro", 2048, 2048, Auto, 2306),
+        ("cohere-embed-v5-fast", 2049, 2049, Auto, 2405),
+        ("cohere-embed-v4", 224, 224, Auto, 66),
+        ("cohere-embed-v4", 2400, 1200, Auto, 3083),
+        ("cohere-embed-v5-pro", 80, 80, Auto, 11),
+        ("cohere-embed-v5-fast", 100, 400, Auto, 43),
+        ("cohere-embed-v5-fast", 36, 36, Auto, 8),
         ("cohere-tile-256", 768, 768, Auto, 256),
         ("cohere-tile-256", 769, 768, Auto, 1280),
         // https://docs.cohere.com/docs/image-inputs uses eight tiles plus a preview.

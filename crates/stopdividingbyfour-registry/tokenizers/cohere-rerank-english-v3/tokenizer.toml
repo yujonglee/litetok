@@ -1,0 +1,6 @@
+family = "unigram"
+
+[source]
+type = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/rerank-english-v3.0.json"
+sha256 = "a86f883318afa11c8c10466f1bf4efaeb6ded28a52cbe57217a8fa0d0a2a87df"

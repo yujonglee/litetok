@@ -119,13 +119,14 @@ pub async fn responses(
     .await
 }
 
-pub async fn grok(
+pub async fn tokenize(
+    path: &str,
     upstream: &UpstreamConfig,
     body: Bytes,
     permit: Arc<OwnedSemaphorePermit>,
 ) -> Result<UpstreamReply, ApiError> {
     let headers = vec![("Authorization", format!("Bearer {}", upstream.api_key))];
-    send(upstream, "/v1/tokenize-text", headers, body, permit).await
+    send(upstream, path, headers, body, permit).await
 }
 
 pub async fn anthropic(

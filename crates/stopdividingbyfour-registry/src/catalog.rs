@@ -43,6 +43,14 @@ pub enum Source {
         #[serde(deserialize_with = "sha256")]
         sha256: String,
     },
+    /// A Hugging Face tokenizer JSON distributed directly by its provider.
+    #[serde(rename = "tokenizer_json")]
+    TokenizerJson {
+        #[serde(deserialize_with = "nonempty")]
+        url: String,
+        #[serde(deserialize_with = "sha256")]
+        sha256: String,
+    },
     /// Native SentencePiece model with original text byte offsets.
     SentencePiece {
         #[serde(deserialize_with = "nonempty")]
@@ -73,6 +81,7 @@ impl Source {
         match self {
             Self::RawTextCounts { sha256, .. }
             | Self::SingleUserCounts { sha256, .. }
+            | Self::TokenizerJson { sha256, .. }
             | Self::SentencePiece { sha256, .. }
             | Self::Tiktoken { sha256, .. }
             | Self::HuggingFace { sha256, .. } => sha256,
