@@ -69,6 +69,7 @@ fn describe(resolved: &ResolvedModel, catalog: &ModelCatalog, media: &[&str]) ->
         (None, Some(RawFrame::Mistral(_))) => "mistral",
         (None, Some(RawFrame::Grok(_))) => "grok",
         (None, Some(RawFrame::Anthropic(_))) => "anthropic",
+        (None, Some(RawFrame::Cohere { .. })) => "cohere",
         (None, Some(RawFrame::OpenAi(_) | RawFrame::OpenAiChat { .. })) => "openai",
         (None, None) if resolved.api.is_some_and(|api| api.gemini_framing.is_some()) => "gemini",
         (None, None) => "none",

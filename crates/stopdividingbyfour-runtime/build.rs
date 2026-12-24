@@ -479,6 +479,7 @@ macro_rules! formula_literals {
 
 formula_literals!(SmallSide {
     Round,
+    Cohere,
     Scale,
     Clamp,
 });
@@ -499,6 +500,7 @@ formula_literals!(ImageFormula {
     BudgetGrid { patch_size, max_patches },
     GeminiTile { small_threshold, small_tokens, tile_size, tile_tokens },
     CohereTile { auto_threshold, max_dim, short_side, tile_size, tile_tokens },
+    CohereVision { tile_size, max_tiles, aspect_grid },
     BestFitTile { tile_size, max_tiles, tile_tokens, boundary_tokens },
     PixelArea { min_pixels, max_pixels, pixels_per_token },
     Fixed { tokens, low_tokens },

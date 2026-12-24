@@ -12,7 +12,25 @@ and independent video rules for `provider-events-v3` and `media-v3`.
 
 - **Data revision** (`version`). The publisher increments this number when the catalog changes. Callers can use it to identify the data in memory.
 - **Wire schema** (`schema_major`). The current schema is **1** at `/v1`. A breaking format needs a new major, a separate URL namespace and readers for that major. Readers reject unknown fields, incompatible required rules and invalid references atomically.
-- **SDK behavior**. The current snapshot uses `linear-v1`, `provider-events-v2` and `media-v2`. A profile snapshot requires a reader that supports both v3 rules. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support.
+- **SDK behavior**. The current snapshot uses `linear-v1`, `provider-events-v2-cohere` and `media-v2-cohere`. The SDK also accepts snapshots with the original v2 rules. A profile snapshot requires a reader that supports both v3 rules. Changing feature meanings or order, the pair table, numerical rules, request interpretation or media algorithms requires a new contract ID and SDK support.
+
+## Cohere rules
+
+The [model catalog](https://docs.cohere.com/reference/list-models) supplies direct Hugging Face
+Tokenizers JSON files. Each `tokenizer_json` source pins the bytes by SHA-256. Families with the
+same raw counts across the corpus can share an estimator while retaining distinct exact digests.
+
+The `cohere` raw frame selects `first_user` or `system_user` for the first turn, then adds
+`next_user` and `assistant` for subsequent messages. Images add `first_image_extra` once and
+`per_image` per image. On a single text user turn with tools, `tool_user` replaces the first-turn
+wrapper and `next_tool` applies to each additional tool. Zero disables the corresponding optional
+image or tool frame. `strict_user`, `thinking_disabled_user`, `json_user` and `document_user`
+select alternate single-turn wrappers. Each extra text document adds `next_document`.
+See the [server guide](../server/README.md#cohere) for measurement limits.
+
+`cohere_vision` selects an aspect-ratio grid for Aya or a best-fit canvas for Command.
+Embed uses `smart_resize` with `small_side = "cohere"` for half-up rounding and the provider's
+floating-point downscale. The reader rejects these extensions under the original v2 contracts.
 
 ## How the profile schema binds
 

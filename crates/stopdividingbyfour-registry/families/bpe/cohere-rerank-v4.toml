@@ -1,0 +1,11 @@
+evidence = "measured"
+label_source = "https://storage.googleapis.com/cohere-public/tokenizers/rerank-v4.0-fast.json"
+
+[[source]]
+kind = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/rerank-v4.0-fast.json"
+sha256 = "742070173edd1d9fbf1a6c9135828398c90076ffdd417d7fd4274806e9ddbdc5"
+models = [
+    "rerank-v4.0-fast",
+    "rerank-v4.0-pro",
+]

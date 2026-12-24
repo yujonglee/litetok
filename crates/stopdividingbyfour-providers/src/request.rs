@@ -8,9 +8,9 @@ use base64::{
 use macro_rules_attribute::apply;
 use serde_json::Value;
 use stopdividingbyfour_runtime::{
-    binding::messages, image_dimensions, AudioFormat, AudioInput, ContentPart, Framing,
-    ImageDetail, ImageInput, Item, Model, Request, RequestEstimate, RequestFrame, TextTokenizer,
-    ToolChoice,
+    binding::messages, image_dimensions, AudioFormat, AudioInput, CoherePrompt, ContentPart,
+    Framing, ImageDetail, ImageInput, Item, Model, Request, RequestEstimate, RequestFrame,
+    TextTokenizer, ToolChoice,
 };
 
 use crate::{json, Error, Result};
@@ -38,6 +38,7 @@ pub struct ProviderRequest {
     items: Vec<Entry>,
     default_settings: bool,
     has_prompt_settings: bool,
+    pub(crate) cohere_prompt: Option<CoherePrompt>,
 }
 
 #[derive(Clone, Debug)]
@@ -46,6 +47,7 @@ enum Entry {
     Message { role: String, name: Option<String> },
     ResponseCall,
     Text(String),
+    CohereDocument(String),
     Image(ImageInput),
     Audio(AudioInput),
     Tool(String),
@@ -178,6 +180,7 @@ impl ProviderRequest {
             items: Vec::new(),
             default_settings: true,
             has_prompt_settings: false,
+            cohere_prompt: None,
         }
     }
 
@@ -273,6 +276,10 @@ impl ProviderRequest {
 
     pub(crate) fn text(&mut self, text: String) {
         self.items.push(Entry::Text(text));
+    }
+
+    pub(crate) fn cohere_document(&mut self, text: String) {
+        self.items.push(Entry::CohereDocument(text));
     }
 
     pub(crate) fn content<P>(
@@ -446,6 +453,10 @@ impl Request for ProviderRequest {
         self.has_prompt_settings
     }
 
+    fn cohere_prompt(&self) -> Option<CoherePrompt> {
+        self.cohere_prompt
+    }
+
     fn visit(&self, each: &mut dyn FnMut(Item<'_>)) {
         self.visit_framed(self.frame(), false, each);
     }
@@ -475,7 +486,10 @@ impl Request for ProviderRequest {
                         name: None,
                     }
                 }
-                Entry::Text(text) => Item::Part(ContentPart::Text(text)),
+                Entry::CohereDocument(_) if !frame.is_cohere() => continue,
+                Entry::Text(text) | Entry::CohereDocument(text) => {
+                    Item::Part(ContentPart::Text(text))
+                }
                 Entry::Image(image) => Item::Part(ContentPart::Image(*image)),
                 Entry::Audio(audio) => Item::Part(ContentPart::Audio(*audio)),
                 Entry::Tool(tool) => Item::Tool(tool),

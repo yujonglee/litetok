@@ -129,7 +129,7 @@ pub fn text_estimator_for_spec(
     }
     if let Some(name) = spec.tokenizer() {
         let weights = match spec.estimator() {
-            Some(id) => TextTokenizer::all().find(|t| t.estimator().as_str() == id),
+            Some(id) => crate::EstimatorId::new(id).and_then(TextTokenizer::from_estimator_id),
             None => TextTokenizer::from_name(name)
                 .ok()
                 .filter(|t| spec.accepts_estimator(t.estimator().as_str())),

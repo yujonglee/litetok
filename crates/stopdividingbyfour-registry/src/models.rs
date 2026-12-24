@@ -32,6 +32,11 @@ pub enum LabelSource {
         file: String,
         sha256: String,
     },
+    #[serde(rename = "tokenizer_json")]
+    TokenizerJson {
+        url: String,
+        sha256: String,
+    },
     Tekken {
         url: String,
         sha256: String,
@@ -96,6 +101,7 @@ impl LabelSource {
                 sha256,
             },
             Self::SentencePiece { url, sha256 } => Source::SentencePiece { url, sha256 },
+            Self::TokenizerJson { url, sha256 } => Source::TokenizerJson { url, sha256 },
             Self::Tekken { .. } => {
                 return Err("a fit cannot pin a direct tekken.json URL; use the file on the Hub")
             }
@@ -109,6 +115,7 @@ impl LabelSource {
             Self::Tiktoken { encoding } => Some(encoding),
             Self::HuggingFace { sha256, .. }
             | Self::SentencePiece { sha256, .. }
+            | Self::TokenizerJson { sha256, .. }
             | Self::Tekken { sha256, .. } => Some(sha256),
         }
     }
@@ -124,7 +131,9 @@ impl LabelSource {
             } => Some(format!(
                 "https://huggingface.co/{repo}/resolve/{revision}/{file}"
             )),
-            Self::Tekken { url, .. } | Self::SentencePiece { url, .. } => Some(url.clone()),
+            Self::TokenizerJson { url, .. }
+            | Self::Tekken { url, .. }
+            | Self::SentencePiece { url, .. } => Some(url.clone()),
             Self::RawTextCounts { .. } | Self::Tiktoken { .. } => None,
         }
     }
@@ -364,6 +373,8 @@ enum SourceKind {
     Tiktoken,
     SentencePiece,
     Tekken,
+    #[serde(rename = "tokenizer_json")]
+    TokenizerJson,
     Provider,
     /// Measured text counts authorize estimator reuse without inheriting an encoder.
     #[serde(rename = "count_match")]
@@ -434,9 +445,12 @@ impl SourceSpec {
                     && self.git_blob.as_ref().is_none_or(|s| hex(s, 40))
             }
             _ if !self.checkpoints.is_empty() || self.git_blob.is_some() => false,
-            (SourceKind::SentencePiece | SourceKind::Tekken, None, None, Some(url)) => {
-                self.sha256.is_some() && url.starts_with("https://")
-            }
+            (
+                SourceKind::SentencePiece | SourceKind::Tekken | SourceKind::TokenizerJson,
+                None,
+                None,
+                Some(url),
+            ) => self.sha256.is_some() && url.starts_with("https://"),
             (SourceKind::Tiktoken, None, Some(encoding), None) => {
                 self.sha256.is_none() && TokenizerId::new(encoding).is_some()
             }
@@ -456,6 +470,7 @@ impl SourceSpec {
         let sha256 = self.sha256.clone()?;
         match self.kind {
             SourceKind::SentencePiece => Some(LabelSource::SentencePiece { url, sha256 }),
+            SourceKind::TokenizerJson => Some(LabelSource::TokenizerJson { url, sha256 }),
             SourceKind::Tekken => Some(LabelSource::Tekken { url, sha256 }),
             _ => None,
         }
@@ -2038,6 +2053,9 @@ reference = 'https://example.com'
     #[case::hosted_raw_alias("grok-build-latest", false, true, None)]
     #[case::checkpoint_and_estimator("Qwen/Qwen3-8B", true, true, None)]
     #[case::shared_estimator("gemini-2.5-pro", true, true, None)]
+    #[case::cohere_direct("command-a-03-2025", true, true, None)]
+    #[case::cohere_shared_fit("embed-v4.0", true, true, None)]
+    #[case::cohere_image_only("embed-english-v3.0-image", false, false, None)]
     #[case::ranks_only("moonshotai/Kimi-K2-Instruct", false, false, None)]
     #[case::estimator_and_api("claude-sonnet-5-5", false, true, Some((CountProvider::Anthropic, Some(8))))]
     #[case::api("claude-sonnet-4-6", false, false, Some((CountProvider::Anthropic, Some(7))))]

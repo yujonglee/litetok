@@ -16,7 +16,7 @@ export type CountResult = z.infer<typeof countResult>;
 export interface CountRequest {
   text: string;
   model: string;
-  passthrough?: 'grok';
+  passthrough?: 'grok' | 'cohere';
 }
 
 /** The RPC methods of the `stopdividingbyfour-server` Worker, called through a service binding. */

@@ -59,6 +59,27 @@ fn preconverted_requests_follow_the_resolved_model() {
 }
 
 #[test]
+fn chat_documents_and_settings_follow_the_resolved_frame() {
+    let cohere = Model::from_id("command-a-03-2025").unwrap();
+    let openai = Model::from_id("gpt-4o").unwrap();
+    for (id, resolved) in [("gpt-4o", &cohere), ("command-a-03-2025", &openai)] {
+        for mut chat in [
+            json!({"documents":[{"data":{"text":"Several words of context."}}]}),
+            json!({"documents":[{"data":{"text":"Context","title":"Title"}}]}),
+            json!({"response_format":{"type":"json_object"}}),
+            json!({"safety_mode":"STRICT"}),
+        ] {
+            chat["model"] = json!(id);
+            chat["messages"] = json!([{"role":"user","content":"Hello"}]);
+            check_resolution(
+                serde_json::from_value::<ChatCompletions>(chat).unwrap(),
+                resolved,
+            );
+        }
+    }
+}
+
+#[test]
 fn explicit_frame_overrides_the_model() {
     let body: Responses = serde_json::from_value(json!({"model":MODEL,"input":"x"})).unwrap();
     let request = body.into_request(RequestFrame::default()).unwrap();

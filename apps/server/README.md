@@ -41,6 +41,36 @@ curl -H 'Content-Type: application/json' \
 
 The server reads complete WAV sample frames or MP3 frame headers and rounds each clip up to milliseconds. For WAV clips piped from tools such as ffmpeg, `0xffffffff` in the RIFF or `data` size field means the chunk extends to the end of the clip. The model's audio rule applies once per clip. For example, one second adds 10 tokens for `gpt-4o-audio-preview`. The body limit includes the base64 encoding. Invalid clips, unsupported formats, stored audio IDs and models without an audio counter return `422`.
 
+#### Cohere
+
+Use `/count` for raw text and `/v1/chat/completions/input_tokens` for a Cohere model ID with
+`messages`. The local estimate targets [Chat](https://docs.cohere.com/reference/chat)
+`usage.tokens.input_tokens` plus `usage.tokens.image_tokens`. Billing uses separate
+`usage.billed_units`. The hosted [Tokenize](https://docs.cohere.com/reference/tokenize) endpoint
+only takes text.
+
+- A single `Hello` yielded 496 input tokens on Command A and 26 on Command A+. A leading
+  system message replaces the first-turn wrapper. The estimate supports unnamed turns ending
+  with a user message. Whitespace and adjacent text parts can change token boundaries.
+- For a single text user turn with function definitions, Command A, A+, A Reasoning, R,
+  R+, R7B and North Mini Code use measured wrappers plus the compact tool JSON. This
+  approximates schema rendering.
+- On a single user turn, the counter also recognizes one measured setting at a time on supported
+  models. These include `safety_mode: "STRICT"`, `thinking: {"type":"disabled"}`, schema-free
+  `response_format: {"type":"json_object"}`, and `documents` containing only `data.text`.
+  On Command A, adding one `Hello` document to `Hello` raised the input count to 1,646.
+  On A Reasoning, disabling thinking dropped it from 1,387 to 496.
+  Combined settings, tool histories and unmeasured shapes use generic framing, which can miss
+  substantial overhead. Tiny Aya and Aya Vision reported the same input count with and without
+  documents in our probes.
+- For [vision](https://docs.cohere.com/docs/image-inputs), send an inline image or use its
+  dimensions with `/count`. A 1024 × 768 image in auto detail measured 1,287 image tokens
+  on Command A Vision and 3,343 on Aya Vision 32B. Low detail measured 259 on both.
+- [Embed](https://docs.cohere.com/docs/embeddings) v4 and v5 use separate image patch budgets.
+  Embed v3 reports image units. The four image-only v3 IDs have no text checkpoint.
+  Rerank, Parse and Transcribe text counts cover supplied strings only. They exclude document
+  chunking, pages and audio duration.
+
 ### `POST /v1/responses/input_tokens` (OpenAI Responses shape)
 
 Accepts a `POST /v1/responses` body: `input` (string or items), `instructions`, and `tools`. A string `input` counts as one user message, framing included. Returns `{"object":"response.input_tokens","input_tokens":N}` with `X-Tokenizer` and `X-Token-Count-Engine` response headers.
@@ -99,6 +129,8 @@ curl -H 'Content-Type: application/json' \
 
 The response preserves Google's status, content type and body, including `totalTokens` and any modality breakdown. The server adds `X-Token-Count-Engine: passthrough`.
 
+With `COHERE_API_KEY`, `POST /v1/passthrough/tokenize` forwards `{"model":"command-a-03-2025","text":"Hello"}` to [Cohere Tokenize](https://docs.cohere.com/reference/tokenize) at `/v1/tokenize` on `COHERE_BASE_URL` (default `https://api.cohere.com`). Count the returned `tokens` array for the exact text length. Cohere accepts 1–65,536 characters and can recognize literal special tokens. Use this route for provider token IDs. Local raw estimates treat control strings as plain text.
+
 With `GROK_API_KEY`, `POST /v1/passthrough/tokenize-text` forwards the JSON body to `GROK_BASE_URL` (default `https://api.x.ai`) at `/v1/tokenize-text`. For example, `{"model":"grok-build-latest","text":"hello"}` returns xAI's response including the `token_ids` array. The server preserves the requested alias and upstream status.
 
 ## Configuration
@@ -134,7 +166,7 @@ mise exec -- pnpm nx run @stopdividingbyfour/server-worker:dev
 mise exec -- pnpm nx run @stopdividingbyfour/server-worker:deploy
 ```
 
-[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker. It uploads the `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` Actions secrets and the optional `GEMINI_API_KEY`, `MISTRAL_API_KEY`, and `GROK_API_KEY`. Removing an optional secret from Actions clears its value on the next deployment. The Worker passes these secrets to the container at startup. A running container picks up a changed key the next time it starts.
+[`server.yaml`](../../.github/workflows/server.yaml) deploys it when a push to `main` changes the server, its crates, or the Worker. It uploads the `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` Actions secrets and the optional `COHERE_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, and `GROK_API_KEY`. Removing an optional secret from Actions clears its value on the next deployment. The Worker passes these secrets to the container at startup. A running container picks up a changed key the next time it starts.
 
 While the container starts, HTTP requests wait up to 25 seconds and then get a `503` with `Retry-After`. The startup continues for the next request. A container that is still unhealthy after 60 seconds is stopped, and the next request starts a new one. The Worker logs each startup with its duration and image, and each failure with its reason.
 
@@ -144,7 +176,7 @@ Call it from another Worker in the same account by adding a service binding to t
 env: { TOKENIZER: bindings.worker({ worker: 'stopdividingbyfour-server' }) }
 ```
 
-The binding has a typed RPC method for text estimates and explicit Grok passthrough. Its types are in [`packages/tokenizer-contract`](../../packages/tokenizer-contract/src/index.ts):
+The binding has a typed RPC method for text estimates and explicit Grok or Cohere passthrough. Its types are in [`packages/tokenizer-contract`](../../packages/tokenizer-contract/src/index.ts):
 
 ```ts
 const result = await env.TOKENIZER.count({ model: 'Qwen/Qwen3-8B', text }, { startupWaitMs: 2000 });

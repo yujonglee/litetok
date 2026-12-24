@@ -1,0 +1,11 @@
+evidence = "measured"
+label_source = "https://storage.googleapis.com/cohere-public/tokenizers/rerank-multilingual-v3.0.json"
+
+[[source]]
+kind = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/rerank-multilingual-v3.0.json"
+sha256 = "6f06fc3bbcbbc8f07be861b9a6a69e177247bc549b2bcbf0483e4dd98c06b6f6"
+models = [
+    "rerank-multilingual-v3.0",
+    "rerank-v3.5",
+]

@@ -1,0 +1,24 @@
+evidence = "measured"
+label_source = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-plus-05-2026.json"
+
+[[source]]
+kind = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-plus-05-2026.json"
+sha256 = "67009e52af8883bb082714c191bad70dc158f5314dd14bcfe1e2fef57a96b42c"
+models = [
+    "command-a-plus-05-2026",
+    "north-mini-code-1.0",
+    "north-small-translate-1.0",
+]
+
+[[raw_frame]]
+models = ["command-a-plus-05-2026"]
+frame = { cohere = { first_user = 25, system_user = 30, next_user = 5, assistant = 7, per_image = 1, first_image_extra = 0, tool_user = 199, next_tool = 12, strict_user = 25, document_user = 442, next_document = 9, json_user = 55 } }
+
+[[raw_frame]]
+models = ["north-mini-code-1.0"]
+frame = { cohere = { first_user = 25, system_user = 30, next_user = 5, assistant = 7, tool_user = 36, next_tool = 12, strict_user = 25, thinking_disabled_user = 26, document_user = 279, next_document = 9 } }
+
+[[raw_frame]]
+models = ["north-small-translate-1.0"]
+frame = { cohere = { first_user = 26, system_user = 31, next_user = 5, assistant = 7, strict_user = 26, thinking_disabled_user = 26, document_user = 280, next_document = 9 } }

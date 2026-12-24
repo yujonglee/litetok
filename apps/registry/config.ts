@@ -3,8 +3,8 @@ export const domain = `registry.${zone}`;
 export const snapshotPath = '/v1';
 export const snapshotContract = {
   schema_major: 1,
-  request_rule: 'provider-events-v2',
-  media_rule: 'media-v2',
+  request_rule: 'provider-events-v2-cohere',
+  media_rule: 'media-v2-cohere',
   tokenizerFamilies: ['bpe', 'unigram', 'unknown', 'wordlevel', 'wordpiece'],
   framing: {
     fields: ['per_message', 'per_name', 'reply', 'system', 'tools'],
@@ -25,6 +25,7 @@ export const snapshotContract = {
     'best_fit_tile',
     'budget_grid',
     'cohere_tile',
+    'cohere_vision',
     'deep_seek_v41',
     'fixed',
     'gemini_crop',

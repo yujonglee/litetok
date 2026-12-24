@@ -33,6 +33,7 @@ async fn server() -> Server {
         anthropic: target.clone(),
         gemini: target.clone(),
         mistral: target.clone(),
+        cohere: target.clone(),
         grok: target,
     };
     Server {

@@ -407,6 +407,18 @@ impl FramedItems {
     }
 }
 
+/// The prompt selected by Cohere Chat settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CoherePrompt {
+    Strict,
+    ThinkingDisabled,
+    JsonObject,
+    /// Number of text documents emitted as separate text parts.
+    Documents(usize),
+    /// An unsupported setting or combination requires generic framing.
+    Unmeasured,
+}
+
 /// A whole provider request: system prompt, messages and tools, with their boundaries kept.
 ///
 /// Unlike [`Countable`], a counter can tell framing from content, so a model whose estimate
@@ -431,6 +443,11 @@ pub trait Request {
     /// Whether settings add prompt content beyond the items emitted by `visit`.
     fn has_prompt_settings(&self) -> bool {
         false
+    }
+
+    /// A provider-specific alternative to the default Cohere prompt.
+    fn cohere_prompt(&self) -> Option<CoherePrompt> {
+        None
     }
 
     /// Visits items grouped into turns for a whole-request estimator. A provider may
@@ -471,6 +488,10 @@ impl<T: Request + ?Sized> Request for &T {
 
     fn has_prompt_settings(&self) -> bool {
         (**self).has_prompt_settings()
+    }
+
+    fn cohere_prompt(&self) -> Option<CoherePrompt> {
+        (**self).cohere_prompt()
     }
 
     fn visit_joint(&self, each: &mut dyn FnMut(Item<'_>)) {
@@ -630,6 +651,11 @@ impl RequestFrame {
         }
     }
 
+    /// Whether this frame uses Cohere Chat defaults.
+    pub fn is_cohere(self) -> bool {
+        matches!(self.raw, Some(RawFrame::Cohere { .. }))
+    }
+
     /// Mistral renders roles as controls and wraps function definitions in an array.
     pub fn is_mistral(self) -> bool {
         matches!(self.raw, Some(RawFrame::Mistral(_)))
@@ -664,10 +690,21 @@ impl RequestFrame {
             self.raw = None;
         }
 
+        // Keep rendering Cohere documents even when the overhead must
+        // fall back to generic framing.
+        let render_frame = self;
+        let mut cohere_overhead = None;
+        if self.is_cohere() {
+            cohere_overhead = measured_cohere_overhead(&request, self);
+            if cohere_overhead.is_none() {
+                self.raw = None;
+            }
+        }
         FramedRequest {
+            cohere_overhead,
             request: Rendered {
                 request,
-                frame: self,
+                frame: render_frame,
             },
             frame: self,
         }
@@ -694,6 +731,102 @@ fn measured_openai_request(request: &impl Request, frame: RequestFrame) -> bool 
         _ => valid = false,
     });
     valid && user && !needs_text
+}
+
+// Cohere measures the whole system + first user wrapper separately. A system
+// prompt can replace hundreds of default tokens, so an additive cost is insufficient.
+fn measured_cohere_overhead(request: &impl Request, frame: RequestFrame) -> Option<usize> {
+    let Some(RawFrame::Cohere {
+        first_user,
+        system_user,
+        next_user,
+        assistant,
+        per_image,
+        first_image_extra,
+        tool_user,
+        next_tool,
+        strict_user,
+        thinking_disabled_user,
+        json_user,
+        document_user,
+        next_document,
+    }) = frame.raw
+    else {
+        return None;
+    };
+    let prompt = request.cohere_prompt();
+    if request.framing() != Framing::OPENAI || (prompt.is_none() && request.has_prompt_settings()) {
+        return None;
+    }
+
+    let mut total = usize::from(first_user);
+    let mut users = 0;
+    let mut messages = 0;
+    let mut images = 0;
+    let mut tools = 0;
+    let mut user_turn = false;
+    let mut needs_content = false;
+    let mut valid = true;
+    request.visit_framed(frame, false, &mut |item| match item {
+        Item::Message { role, name: None } if !needs_content => {
+            match role {
+                "system" if messages == 0 => total = usize::from(system_user),
+                "user" => {
+                    if users > 0 {
+                        total += usize::from(next_user);
+                    }
+                    users += 1;
+                }
+                "assistant" if user_turn => total += usize::from(assistant),
+                _ => valid = false,
+            }
+            user_turn = role == "user";
+            messages += 1;
+            needs_content = true;
+        }
+        Item::Part(ContentPart::Text(text)) if messages > 0 && !text.is_empty() => {
+            needs_content = false;
+        }
+        Item::Part(ContentPart::Image(_)) if user_turn && per_image > 0 => {
+            images += 1;
+            needs_content = false;
+        }
+        Item::Tool(_) => tools += 1,
+        _ => valid = false,
+    });
+    if !valid || !user_turn || needs_content {
+        return None;
+    }
+    if let Some(prompt) = prompt {
+        if messages != 1 || tools > 0 || images > 0 {
+            return None;
+        }
+        let wrapper = match prompt {
+            CoherePrompt::Unmeasured => return None,
+            CoherePrompt::Strict => strict_user,
+            CoherePrompt::ThinkingDisabled => thinking_disabled_user,
+            CoherePrompt::JsonObject => json_user,
+            CoherePrompt::Documents(count) => {
+                let additional = count
+                    .checked_sub(1)?
+                    .checked_mul(usize::from(next_document))?;
+                return usize::from(document_user)
+                    .checked_add(additional)
+                    .filter(|_| document_user > 0);
+            }
+        };
+        return (wrapper > 0).then_some(usize::from(wrapper));
+    }
+    if tools > 0 {
+        // Only the first text-only user turn was probed with function definitions.
+        // Their compact JSON is counted separately as text.
+        return (tool_user > 0 && messages == 1 && images == 0)
+            .then(|| usize::from(tool_user) + (tools - 1) * usize::from(next_tool));
+    }
+    if images > 0 {
+        total += usize::from(first_image_extra) + images * usize::from(per_image);
+    }
+    Some(total)
 }
 
 fn openai_overhead(request: &impl Request, first_user: u16, assistant_extra: u16) -> usize {
@@ -775,6 +908,7 @@ fn anthropic_overhead(request: &impl Request, framing: Framing) -> usize {
 }
 
 struct FramedRequest<R> {
+    cohere_overhead: Option<usize>,
     request: R,
     frame: RequestFrame,
 }
@@ -805,6 +939,7 @@ impl<R: Request> Countable for FramedRequest<R> {
                 assistant_extra,
                 ..
             }) => return openai_overhead(&self.request, first_user, assistant_extra),
+            Some(RawFrame::Cohere { .. }) => return self.cohere_overhead.unwrap_or_default(),
             Some(RawFrame::Grok(cost)) => return grok_overhead(&self.request, cost),
             Some(RawFrame::Anthropic(frame)) => return anthropic_overhead(&self.request, frame),
             Some(RawFrame::Mistral(cost)) => cost,

@@ -1,0 +1,11 @@
+evidence = "measured"
+label_source = "https://storage.googleapis.com/cohere-public/tokenizers/embed-multilingual-light-v3.0.json"
+
+[[source]]
+kind = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/embed-multilingual-light-v3.0.json"
+sha256 = "96628b7704b1f281a45df5d9feb0ef79e2c058130bf55a20bedd465146416746"
+models = [
+    "embed-multilingual-light-v3.0",
+    "embed-multilingual-v3.0",
+]

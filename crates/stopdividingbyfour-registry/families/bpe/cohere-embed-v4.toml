@@ -1,0 +1,10 @@
+evidence = "measured"
+label_source = "https://storage.googleapis.com/cohere-public/tokenizers/embed-v4.0.json"
+
+[[source]]
+kind = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/embed-v4.0.json"
+sha256 = "091aa7594dc2fcfbfa06b9e3c22a5f0562ac14f30375c13af7309407a0e67b8a"
+models = [
+    "embed-v4.0",
+]

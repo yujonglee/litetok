@@ -317,6 +317,7 @@ mod tests {
     #[rstest]
     #[case::hub_file("llama3")]
     #[case::sentencepiece_file("mistral-sp-v1")]
+    #[case::provider_json("cohere-command-a")]
     #[case::rank_file("o200k_base")]
     fn labels_must_count_the_declared_source(corpus: &Corpus, #[case] id: &str) {
         let labels = BTreeMap::from([(id.to_owned(), stored(id))]);
@@ -324,9 +325,9 @@ mod tests {
         assert!(current(&labels, id, &declared, corpus).is_ok());
         let mut other = declared.clone();
         match &mut other {
-            LabelSource::HuggingFace { sha256, .. } | LabelSource::SentencePiece { sha256, .. } => {
-                *sha256 = "0".repeat(64)
-            }
+            LabelSource::HuggingFace { sha256, .. }
+            | LabelSource::SentencePiece { sha256, .. }
+            | LabelSource::TokenizerJson { sha256, .. } => *sha256 = "0".repeat(64),
             LabelSource::Tiktoken { encoding } => *encoding = "cl100k_base".into(),
             _ => unreachable!(),
         }

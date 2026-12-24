@@ -47,7 +47,7 @@ impl Fit {
             Source::Tiktoken { encoding, .. } => raw_text(encoding),
             Source::HuggingFace { repo, .. } => raw_text(repo),
             // Published snapshots carry no URLs.
-            Source::SentencePiece { .. } => {
+            Source::SentencePiece { .. } | Source::TokenizerJson { .. } => {
                 raw_text(trained_on.expect("validated assignment").id().as_str())
             }
         };
@@ -81,6 +81,7 @@ fn exact(resolved: &ResolvedText<'_>) -> Exact {
     match source {
         Some(
             LabelSource::HuggingFace { sha256, .. }
+            | LabelSource::TokenizerJson { sha256, .. }
             | LabelSource::Tekken { sha256, .. }
             | LabelSource::SentencePiece { sha256, .. },
         ) => Exact::Checkpoint {

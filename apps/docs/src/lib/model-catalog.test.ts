@@ -83,11 +83,14 @@ test('groups list every model once', () => {
   const groups = groupModels(catalog);
   assert.deepEqual(
     groups.map((group) => group.label),
-    ['OpenAI', 'Anthropic', 'Google', 'xAI', 'Mistral', 'Open models'],
+    ['OpenAI', 'Anthropic', 'Google', 'xAI', 'Mistral', 'Cohere', 'Open models'],
   );
   assert(groups.find((group) => group.label === 'Google')?.models.includes('gemini-3.5-flash'));
   assert(groups.find((group) => group.label === 'xAI')?.models.includes('grok-4.7'));
   assert(groups.find((group) => group.label === 'Mistral')?.models.includes('mistral-large-latest'));
+  const cohere = groups.find((group) => group.label === 'Cohere')!.models;
+  assert.equal(cohere.length, 36);
+  assert(cohere.every((model) => catalog.models[model]!.startsWith('cohere-')));
   assert.deepEqual(groups.flatMap((group) => group.models).toSorted(), Object.keys(catalog.models).toSorted());
 });
 

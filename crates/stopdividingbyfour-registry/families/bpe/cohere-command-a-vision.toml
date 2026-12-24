@@ -1,0 +1,17 @@
+evidence = "measured"
+label_source = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-vision-07-2025.json"
+
+[[source]]
+kind = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-vision-07-2025.json"
+sha256 = "529206d750616ff395afc89b963989a4a1083812a8bff3cf9d2b14eea9182ed4"
+models = [
+    "cohere-transcribe-03-2026",
+    "cohere-transcribe-2.0",
+    "cohere-transcribe-2.0-nano",
+    "command-a-vision-07-2025",
+]
+
+[[raw_frame]]
+models = ["command-a-vision-07-2025"]
+frame = { cohere = { first_user = 495, system_user = 529, next_user = 3, assistant = 5, per_image = 1, first_image_extra = 0, strict_user = 502, thinking_disabled_user = 495, document_user = 1644, next_document = 9 } }

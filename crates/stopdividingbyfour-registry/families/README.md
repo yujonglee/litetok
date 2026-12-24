@@ -17,7 +17,7 @@ claude-sonnet-5-5  claude-4.7-5.x  estimator=claude-4.7-5.x  framing=request  co
 
 ## Raw counts
 
-`label_source` names the source whose raw counts are in the tokenizer's [label file](../../stopdividingbyfour-train/data/README.md#raw-text-labels). It is a checkpoint, a tiktoken encoding, a native SentencePiece or Tekken URL, or a hosted model. A second model that uses the tokenizer needs only a mapping. A tokenizer without a `label_source` can resolve model IDs, but has no raw-text estimator.
+`label_source` names the source whose raw counts are in the tokenizer's [label file](../../stopdividingbyfour-train/data/README.md#raw-text-labels). It is a checkpoint, a tiktoken encoding, the URL of a SentencePiece, Tekken or `tokenizer.json` file, or a hosted model. A second model that uses the tokenizer needs only a mapping. A tokenizer without a `label_source` can resolve model IDs, but has no raw-text estimator.
 
 This catalog drives runtime model-to-tokenizer lookup (`TextTokenizer::from_model`), but stays separate from the [shipped weights](../tokenizers). The runtime embeds only the models its build can count. The build checks each estimator against its pinned training source.
 
@@ -60,6 +60,7 @@ If a new tokenizer misses the error limit, nothing is written. The message has a
 Some files need a family file written by hand, followed by `train` without arguments:
 
 - **A Hub `.model` file or a direct SentencePiece URL.** Set `evidence = "measured"`, pin the SHA-256 (and the revision of a Hub file), and name the source in `label_source`, as in [mT5](unigram/mt5.toml) and [Gemma](bpe/gemma3-sp.toml). An existing tokenizer without labels needs the same fields.
+- **A `tokenizer.json` that the provider hosts itself.** Use `kind = "tokenizer_json"` with the `url` and `sha256`, set `label_source` to the URL, and list the model IDs, as in [Command A](bpe/cohere-command-a.toml).
 - **A gated or private repository.** `train` refuses it. Use a public mirror, as in [Muse Spark](bpe/muse-spark.toml).
 
 Files that hold only ranks, such as [Kimi's](bpe/kimi-k2.toml), cannot be counted.
@@ -119,7 +120,7 @@ A snapshot’s `exact.checkpoint` identifies a complete tokenizer by digest. The
 
 To mark a SentencePiece file as servable, set `serve = true` on a direct `sentencepiece` URL, as in [Mistral](bpe/mistral-sp-v7.toml). The [Gemma](bpe/gemma3-sp.toml) URLs are for labels only. The trainer uses the Tekken file’s split pattern and reserves the configured number of special tokens before selecting ordinary ranks.
 
-Each `[[source]]` declares a `kind`. Use `tiktoken` for an encoding, `sentencepiece` or `tekken` for a direct URL, `huggingface` for repository files, and `provider` for documented model IDs. `sha256` hashes file bytes. `git_blob` is the Git object ID for metadata-only evidence.
+Each `[[source]]` declares a `kind`. Use `tiktoken` for an encoding, `sentencepiece`, `tekken` or `tokenizer_json` for a direct URL, `huggingface` for repository files, and `provider` for documented model IDs. `sha256` hashes file bytes. `git_blob` is the Git object ID for metadata-only evidence.
 
 Declare explicit `models` and a `reference` for a `provider` source. Use `prefixes` on a `tiktoken` source for SDK prefix rules. Group models with the same request overhead under one `[source.framing]`. A `single_user_request` estimator trains on an explicit provider model and keeps each model’s framing separate.
 
@@ -158,6 +159,7 @@ For OpenAI and Mistral models, `single_message_overhead` also supplies the frami
 - Grok models, as in [Grok 4.7](unknown/grok-4.7.toml).
 - Anthropic models without a request estimator, as in [Claude 4.0–4.6](unknown/claude-4.0-4.6.toml).
 - OpenAI conversations and tools, with `open_ai_chat`, as in [o200k_base](bpe/o200k_base.toml).
+- Cohere Chat models, with `cohere`, as in [Command A](bpe/cohere-command-a.toml).
 
 Never copy these values from a sibling model without measuring.
 

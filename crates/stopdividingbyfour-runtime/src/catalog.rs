@@ -220,9 +220,9 @@ mod tests {
     #[case("OpenGVLab/InternVL3-8B", 1024, 1024, ImageDetail::Auto, 2560)]
     #[case("LiquidAI/LFM2-VL-450M", 128, 128, ImageDetail::Auto, 64)]
     #[case("LiquidAI/LFM2-VL-450M", 1024, 1024, ImageDetail::Auto, 1280)]
-    #[case("command-a-vision-07-2025", 768, 768, ImageDetail::Auto, 256)]
-    #[case("command-a-vision-07-2025", 769, 768, ImageDetail::Auto, 1280)]
-    #[case("command-a-vision-07-2025", 10000, 20000, ImageDetail::High, 2304)]
+    #[case("command-a-vision-07-2025", 768, 768, ImageDetail::Auto, 1287)]
+    #[case("command-a-vision-07-2025", 769, 768, ImageDetail::Auto, 1287)]
+    #[case("command-a-vision-07-2025", 10000, 20000, ImageDetail::High, 2315)]
     #[case(
         "CohereLabs/command-a-plus-05-2026-bf16",
         512,
@@ -412,7 +412,12 @@ mod tests {
             }
         }
 
-        let Some(first) = TextTokenizer::all().next() else {
+        // An alias may sort before the tokenizer that owns the weights.
+        #[cfg(feature = "estimate")]
+        let first = TextTokenizer::all().find(|t| t.estimator().as_str() == t.name());
+        #[cfg(not(feature = "estimate"))]
+        let first = TextTokenizer::all().next();
+        let Some(first) = first else {
             return;
         };
         let custom = CustomCatalog {

@@ -1,0 +1,17 @@
+evidence = "measured"
+label_source = "https://storage.googleapis.com/cohere-public/tokenizers/tiny-aya-earth.json"
+
+[[source]]
+kind = "tokenizer_json"
+url = "https://storage.googleapis.com/cohere-public/tokenizers/tiny-aya-earth.json"
+sha256 = "d59b2865e7b4c338f98d7fb8678b5cc5d1c16a082c7301076a9f45e56390e4e3"
+models = [
+    "tiny-aya-earth",
+    "tiny-aya-fire",
+    "tiny-aya-global",
+    "tiny-aya-water",
+]
+
+[[raw_frame]]
+models = ["tiny-aya-earth", "tiny-aya-fire", "tiny-aya-global", "tiny-aya-water"]
+frame = { cohere = { first_user = 364, system_user = 397, next_user = 3, assistant = 5, strict_user = 364, thinking_disabled_user = 364 } }
