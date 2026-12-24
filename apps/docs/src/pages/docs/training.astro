@@ -1,9 +1,13 @@
 ---
-import { TrainingDiagram } from '../../components/notebook/TrainingDiagram';
+import ChangeBars from '../../components/reference/ChangeBars.astro';
 import { DatasetDistributions } from '../../components/reference/DatasetDistributions';
 import { DatasetDiagram } from '../../components/reference/DatasetDiagram';
 import FeatureSelection from '../../components/reference/FeatureSelection.astro';
+import { PipelineDiagram } from '../../components/reference/PipelineDiagram';
+import SharingCurve from '../../components/reference/SharingCurve.astro';
 import TrainingMath from '../../components/reference/TrainingMath.mdx';
+import study from '../../../data/training-study.json';
+import { own, shared, tokenizers } from '../../data/sharing';
 import Docs from '../../layouts/Docs.astro';
 import corpus from '../../lib/corpus-samples.ts?summary';
 import '../../styles/math.css';
@@ -11,23 +15,25 @@ import '../../styles/math.css';
 export const prerender = true;
 
 const title = 'Training';
-const description = 'Explore the dataset, feature selection experiments and offline fit behind each token count estimator.';
+const description = 'How each token count estimator is trained, when tokenizers share weights, and what our experiments found.';
 const sections = [
+  { id: 'pipeline', label: 'Pipeline' },
+  { id: 'findings', label: 'What we learned' },
+  { id: 'sharing', label: 'Sharing weights' },
+  { id: 'fit', label: 'Fitting and checks' },
   { id: 'dataset', label: 'Dataset' },
-  { id: 'distributions', label: 'Distributions' },
-  { id: 'splits', label: 'Document splits' },
-  { id: 'fit', label: 'Fitting and evaluation' },
   { id: 'feature-selection', label: 'Feature selection' },
-  { id: 'arabic-experiment', label: 'Arabic script experiment' },
-  { id: 'features', label: 'Individual features' },
-  { id: 'requests', label: 'Single-user requests' },
   { id: 'training-math', label: 'Training equations' },
-  { id: 'expand', label: 'Adding a group' },
+  { id: 'expand', label: 'Adding a tokenizer or group' },
 ];
 const repository = `https://github.com/${__NOTEBOOK_PROJECT__.repository}`;
 const training = `${repository}/tree/main/crates/stopdividingbyfour-train`;
 const fixtures = `${repository}/blob/main/crates/stopdividingbyfour-train/data/fixtures.jsonl`;
+const guide = `${repository}/blob/main/crates/stopdividingbyfour-train/data/README.md`;
 const number = (n: number) => n.toLocaleString('en-US');
+const signed = (n: number, digits: number) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(digits);
+const { coverage, hiddenByAverage: hidden } = study;
+const groupFailures = study.sharing.find((row) => row.groupOver5 !== undefined)!;
 const purposes: Record<string, string> = {
   train: 'Fit the weights',
   validation: 'Accept or reject raw text fits',
@@ -38,34 +44,176 @@ const purposes: Record<string, string> = {
 <Docs title={title} description={description} sections={sections}>
   <h1>{title}</h1>
   <p class="mt-3">
-    Each tokenizer counts the same texts differently. We use its exact counts to fit a small
-    set of weights that estimates token counts from patterns in the text.
+    Tokenizers count the same text differently. We fit sets of 23 weights that estimate each
+    tokenizer’s counts from patterns in the text. Training happens offline, and only the weights ship.
+  </p>
+
+  <h2 id="pipeline">Pipeline</h2>
+  <p>
+    One command runs every step. If any check fails, the trainer writes nothing. Only counts from
+    hosted APIs, such as Grok and Claude, are collected separately.
+  </p>
+  <div class="my-4"><PipelineDiagram samples={corpus.samples} tokenizers={tokenizers} own={own} /></div>
+  <pre class="overflow-x-auto rounded-md bg-muted p-3 text-sm"><code>mise exec -- pnpm nx run stopdividingbyfour-train:train OWNER/REPO=ID</code></pre>
+  <p class="mt-3">
+    <code>OWNER/REPO</code> is a Hugging Face repository and <code>ID</code> names the new tokenizer.
+    Every run refits all tokenizers from the saved counts, so leave the argument out after changing
+    the data. Tests repeat the fit and fail if a shipped file differs by one byte.
+  </p>
+
+  <h2 id="findings">What we learned</h2>
+  <p>
+    In December 2026 we ran about 90 offline experiments. Changing the fit barely helped.
+    Giving more tokenizers their own weights helped most, and we shipped that. New features also
+    helped, but they need a new weight format and have not shipped.
+  </p>
+  <ChangeBars
+    caption="Change in average error, in percentage points. Blue (−) is better, orange (+) is worse."
+    measure="Change in error"
+    rows={study.changes.map(({ group, label, change }) => ({
+      group,
+      label,
+      value: change,
+      text: signed(change, Math.abs(change) < 0.1 ? 3 : 2),
+      tone: change > 0 ? 'baseline' : 'primary',
+    }))}
+  />
+  <p class="text-sm text-muted-foreground">
+    We compared {study.baseline.tokenizers} tokenizers of current models, counting those with identical counts once.
+    Their validation error averages {study.baseline.error.toFixed(1)}%. The last bar covers the {coverage.tokenizers} that had no weights
+    before. Some samples count more than others, <a href="#fit">as in the fit</a>.
+  </p>
+  <ul class="mt-4 list-disc space-y-3 pl-5">
+    <li>
+      <strong>Cover every tokenizer.</strong> Borrowing the closest weights gave
+      {coverage.borrowed.toFixed(1)}% error on average. Own weights gave {coverage.own.toFixed(1)}%.
+      On the held-out test split the gain was {Math.abs(coverage.test).toFixed(1)} points.
+    </li>
+    <li>
+      <strong>Keep one recipe.</strong> Tuning each tokenizer looked slightly better here, but the gain
+      halved on new document splits. Tuning by family did no better than tuning
+      random sets of tokenizers.
+    </li>
+    <li>
+      <strong>Better features are the next step.</strong> Ten more counts and a small table of
+      byte pairs cut the most error. Our first version scanned text at about half the speed, and in
+      one test it failed badly on Hebrew when training had none.
+    </li>
+    <li>
+      <strong>A script needs examples, but not many.</strong> Ten samples are nearly enough.
+      With none, the estimate is useless.
+    </li>
+  </ul>
+  <ChangeBars
+    caption="Error on a script by number of its training samples, averaged over five scripts"
+    measure="Error"
+    rows={study.unseenScript.map(({ samples, error }) => ({
+      label: samples === 'All' ? 'All samples' : `${samples} samples`,
+      value: error,
+      text: `${error.toFixed(1)}%`,
+    }))}
+  />
+
+  <details class="my-5">
+    <summary class="cursor-pointer"><h3 class="m-0 inline text-base font-medium">Ideas we tested and did not ship</h3></summary>
+    <div class="overflow-x-auto">
+      <table class="mt-3 [&_td]:align-top [&_th]:pr-4 [&_th]:align-top">
+        <thead><tr><th scope="col">Idea</th><th scope="col">Result</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Treat errors under half a token as equal</th><td>0.03 points better on average, but Russian got about 0.9 points worse.</td></tr>
+          <tr><th scope="row">Adjust weights for rounding</th><td>0.06 points better, for one more training stage.</td></tr>
+          <tr><th scope="row">Separate weights for short text</th><td>0.35 points better on average. It needs a new format and three times the weights.</td></tr>
+          <tr><th scope="row">Count long samples more</th><td>0.17 points worse.</td></tr>
+          <tr><th scope="row">Store each weight in one byte</th><td>No change on average, but one tokenizer got 1.8 points worse on one group. It saves 69 bytes per set.</td></tr>
+          <tr><th scope="row">Share by vendor</th><td>3.1 points worse with one set per vendor, 21 in all. Choosing 21 sets from the data cost 0.5.</td></tr>
+          <tr><th scope="row">Fit a new tokenizer from few labels</th><td>0.9 points worse with 128 texts and 0.1 with 1,024, even when starting from existing weights. Local counts are free, so we label everything.</td></tr>
+          <tr><th scope="row">Accept a refresh only if it is clearly better</th><td>In a simulation, always accepting ended with the lowest error as the corpus grew, although about 4 in 10 single refreshes made things slightly worse.</td></tr>
+          <tr><th scope="row">Features that change the rate of the whole text</th><td>Better on single-language samples. On documents that mix English with another Latin-script language, error rose from 3.6% to between 5.4% and 8.1%.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <h3 id="limits">Known limits</h3>
+  <p>
+    Unusual text can break a linear estimate. For Llama 3, 2,000 characters of repeated
+    <code>getUserNameById</code> are estimated as one token instead of hundreds, because lowercase
+    letters and case changes both have negative weights. Use an exact tokenizer when a limit must hold. Emoji estimates rest on only seven training samples.
+  </p>
+
+  <h2 id="sharing">Sharing weights</h2>
+  <p>
+    A set of weights takes only 92 bytes, so accuracy comes first and tokenizers share where it costs
+    almost nothing. A tokenizer reuses other weights if that adds at most 0.25 percentage points of
+    error overall and 1 point in every group, meaning each language or kind of text. Otherwise it gets its own. The trainer measures this on training documents that neither
+    fit has seen, and uses the upper end of a one-sided 95% interval.
+  </p>
+  <p class="mt-3">
+    We hoped to share more, but fewer sets fail in single languages. With {groupFailures.estimators} sets for {study.baseline.tokenizers} tokenizers,
+    the average error rises by only {groupFailures.average.toFixed(1)} points, yet {groupFailures.groupOver5} tokenizers get more than 5 points worse in
+    at least one group.
+  </p>
+  <SharingCurve />
+  <p>
+    Each set above is refitted to every tokenizer that shares it. Reusing one tokenizer’s weights
+    unchanged costs more, and the average can hide where. The weights of <code class="whitespace-nowrap">{hidden.donor}</code> add
+    only {hidden.changes[0]!.change.toFixed(1)} points to <code class="whitespace-nowrap">{hidden.tokenizer}</code> overall, but {hidden.changes[1]!.change.toFixed(1)} on Bengali. Both limits reject this pair.
+  </p>
+  <ChangeBars
+    caption={`Error added to ${hidden.tokenizer} by the weights of ${hidden.donor}, in percentage points`}
+    measure="Added error"
+    rows={hidden.changes.map(({ label, change }, index) => ({
+      label,
+      value: change,
+      text: signed(change, 1),
+      tone: index === 0 ? 'primary' : 'baseline',
+    }))}
+  />
+  <p>
+    Today {own} of {tokenizers} tokenizers have their own weights. The others share:
+  </p>
+  <div class="my-5 overflow-x-auto">
+    <table class="[&_:is(td,th)]:pr-4 [&_:is(td,th)]:align-top">
+      <thead><tr>
+        <th scope="col">Weights from</th><th scope="col">Same counts</th><th scope="col">Close enough</th>
+      </tr></thead>
+      <tbody>
+        {shared.map(({ donor, equal, close }) => (
+          <tr>
+            <th scope="row"><code>{donor}</code></th>
+            <td>{equal.join(', ') || '—'}</td>
+            <td>{close.join(', ') || '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="fit">Fitting and checks</h2>
+  <p>
+    The fit minimizes mean absolute percentage error (MAPE) with iteratively reweighted least
+    squares. English Wikipedia, Python, JavaScript and JSON samples count three times, and
+    standalone prompts ten times.
+  </p>
+  <p class="mt-3">
+    Raw text weights ship only if their validation MAPE is 20% or less. Here every sample counts
+    once. Weights for single-user requests learn from messages with recorded provider counts. They
+    have no validation samples, so their test MAPE must be 25% or less.
+  </p>
+  <p class="mt-3">
+    Check the <a href="/#accuracy">errors by group</a> for the kinds of text you use.
   </p>
 
   <h2 id="dataset">Dataset</h2>
   <p>
-    The <a href={`${training}/data/corpus`}>frozen corpus</a> contains <strong>{number(corpus.samples)} samples</strong> from {number(corpus.documents)} documents.
-    A Wikipedia article can supply a title and several
-    excerpts. Each Dolly prompt contains either a standalone instruction or a summarization
-    request with the full passage to summarize.
+    The <a href={`${training}/data/corpus`}>frozen corpus</a> has <strong>{number(corpus.samples)} samples</strong> from {number(corpus.documents)} documents.
+    {corpus.documentsPerGroup && ` Each language or kind of text contributes ${corpus.documentsPerGroup} documents.`} Excerpts
+    span up to {corpus.excerptLimit} Unicode code points, and complete prompts can be longer.
   </p>
   <div class="my-4"><DatasetDiagram /></div>
-
-  <p class="mt-4">
-    {corpus.documentsPerGroup && `Each group contributes ${corpus.documentsPerGroup} documents. `}
-    The collector draws excerpts of different lengths from
-    articles and files, so groups can contribute different numbers of samples. It removes duplicate
-    texts after collapsing whitespace and lowercasing. Excerpts span up to {corpus.excerptLimit} Unicode code
-    points. Complete prompts can be longer.
-  </p>
-
-  <h2 id="distributions">Distributions</h2>
-  <DatasetDistributions client:visible />
-
-  <h2 id="splits">Document splits</h2>
-  <p>
-    The collector assigns each document to a split before sampling. Two excerpts from one document
-    can overlap, but they always stay in the same split.
+  <p id="splits" class="scroll-mt-3">
+    Each document belongs to one split, so excerpts of the same article never appear in both
+    training and test. The trainer adds a few <a href={fixtures}>handwritten examples</a> to the training split.
   </p>
   <div class="my-5 overflow-x-auto">
     <table>
@@ -92,33 +240,10 @@ const purposes: Record<string, string> = {
       </tbody>
     </table>
   </div>
-  <p>
-    The trainer adds <a href={fixtures}>handwritten examples</a> to the training split. The table
-    counts corpus samples only.
-  </p>
-
-  <h2 id="fit">Fitting and evaluation</h2>
-  <p>
-    For raw text, the exact tokenizer counts each sample without chat formatting. The trainer
-    uses iteratively reweighted least squares (IRLS) to minimize mean absolute percentage error
-    (MAPE). English Wikipedia, Python, JavaScript and JSON samples get three times the usual
-    weight. Standalone prompts get ten times the weight.
-  </p>
-  <div class="my-4"><TrainingDiagram /></div>
-  <p>
-    Single-user request estimators learn from the subset of messages with recorded provider
-    counts. Each labeled training message has equal weight.
-  </p>
-  <p class="mt-3">
-    A raw text estimator ships only if its validation MAPE is 20% or less. Request counts have no
-    validation samples, so a request estimator needs a test MAPE of 25% or less.
-    Check the <a href="/#accuracy">errors by group</a> for the kinds of text you use.
-  </p>
-  <p class="mt-3">
-    Some tokenizers share weights. A tokenizer reuses the weights of another one if this adds at
-    most 0.25 percentage points of error overall and 1 point in every group. Otherwise it gets
-    its own. See <a href={`${training}/data#sharing`}>how sharing is decided</a>.
-  </p>
+  <details class="my-5">
+    <summary class="cursor-pointer"><h3 class="m-0 inline text-base font-medium">Sources, lengths and languages</h3></summary>
+    <div id="distributions" class="mt-4 scroll-mt-12"><DatasetDistributions client:visible /></div>
+  </details>
 
   <FeatureSelection />
 
@@ -126,20 +251,19 @@ const purposes: Record<string, string> = {
   <div class="[&_h3]:mt-7 [&_h3]:mb-2"><TrainingMath /></div>
   <p class="mt-3">
     Follow a <a href="/docs/inference">worked inference example</a> from the first block of
-    UTF-8 bytes through the feature extractor to the rounded estimate.
+    UTF-8 bytes to the rounded estimate.
   </p>
 
-  <h2 id="expand">Adding a group</h2>
+  <h2 id="expand">Adding a tokenizer or group</h2>
   <p>
-    Start with a separate corpus directory. Add a group with stable source URLs, keep the
-    original splits fixed, retrain and compare the error of each group in the old and new
-    training reports. A lower overall error can hide a regression in one language.
+    For a tokenizer, run the <a href="#pipeline">command above</a> with its Hugging Face repository.
+    The <a href={`${repository}/blob/main/crates/stopdividingbyfour-registry/families/README.md`}>catalog guide</a> covers
+    new model IDs, local files and provider counts.
   </p>
   <p class="mt-3">
-    The <a href={`${training}/data`}>collection and labeling guide</a> lists the sources,
-    licenses and commands. Changing the corpus requires new raw text labels, including fresh
-    counts for hosted tokenizers. Match the <code>corpus</code> field in a training report to
-    this snapshot’s SHA-256 digest.
+    To add a language or kind of text, follow the <a href={`${guide}#add-a-group`}>corpus guide</a>.
+    A new group changes every raw text label and fit, so compare the errors of each group before and
+    after. Reports name the corpus they used by its SHA-256 digest.
   </p>
   <p class="mt-3 break-all"><code>{corpus.digest}</code></p>
 </Docs>

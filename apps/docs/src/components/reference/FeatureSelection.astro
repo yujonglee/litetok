@@ -5,7 +5,7 @@ import corpus from '../../lib/corpus-samples.ts?summary';
 
 const source = `https://github.com/${__NOTEBOOK_PROJECT__.repository}/tree/main/crates`;
 const { raw, request } = study;
-const { full, emoji, kana, group18, without_scripts, patterns, pair_surprise } = raw.results;
+const { full, emoji, patterns, pair_surprise } = raw.results;
 const variants = [
   ['full', 'Full fit', 23],
   ['kana', 'Share one kana weight', 22],
@@ -43,24 +43,10 @@ const domain = (name: string) => name.startsWith('wiki-') ? languages.of(name.sl
     Removing <code>hangul</code> raises average test error by {(raw.results.hangul.test - full.test).toFixed(3)} percentage
     points overall and {raw.results.hangul.worstTest.change.toFixed(3)} points on Korean Wikipedia.
   </p>
-  <p class="mt-3">
-    The trainer reuses each row’s nonzero terms across all 61 solves.
-    During <a href="/docs/inference#estimate">inference</a>, the SDK scores each input once
-    using all 23 weights stored in 92 bytes.
-  </p>
-  <p class="mt-3">
-    We tested skipping a group when its counts were all zero. The two groups covered Han
-    through Arabic and emoji through Thai. Across {number(raw.test[0]!)} raw test texts,
-    1,176 could skip both groups, 980 could skip one and three needed both. That reduced
-    the average to 12.95 products per text. Checking the groups still took time. On a local
-    Node.js WebAssembly benchmark, median time for 16 ASCII characters rose from 120 to 129 ns.
-    We kept the simpler fixed loop.
-  </p>
-
   <h3 id="refits">Comparing smaller feature sets</h3>
   <p>
-    We refitted each of the {raw.models.length} raw tokenizers in the study on the same training texts
-    with fewer independent weights. Lower MAPE is better. The last column shows the
+    This earlier study refitted {raw.models.length} tokenizers on the same training texts with fewer weights.
+    It counts every sample once, so do not compare its errors with <a href="#findings">What we learned</a>. Lower MAPE is better. The last column shows the
     largest increase for any one tokenizer and validation group, in percentage points.
   </p>
   <div class="my-5 overflow-x-auto">
@@ -91,13 +77,9 @@ const domain = (name: string) => name.startsWith('wiki-') ? languages.of(name.sl
   </div>
   <ul class="list-disc space-y-3 pl-5">
     <li>
-      <strong>Writing systems.</strong> Removing the named script and symbol counts raises
-      test MAPE from {percent(full.test)} to {percent(without_scripts.test)}.
-      Sharing one kana weight comes closest to the full fit. Test error rose
-      by {(kana.test - full.test).toFixed(3)} points overall and {kana.worstTest.change.toFixed(3)} points
-      on Japanese. We kept separate weights because the SDK already distinguishes
-      both scripts and stores both slots. The 18-weight fit raises validation error
-      by {group18.worstValidation.change.toFixed(3)} points on {domain(group18.worstValidation.domain)} for <code>{group18.worstValidation.tokenizer}</code>.
+      <strong>Writing systems.</strong> Removing the named script and symbol counts more than doubles
+      test MAPE. Sharing one kana weight costs almost nothing, but the SDK already stores both slots,
+      so we kept them separate.
     </li>
     <li>
       <strong>Formatting and numbers.</strong> Separators and digit runs help distinguish
@@ -110,7 +92,9 @@ const domain = (name: string) => name.startsWith('wiki-') ? languages.of(name.sl
     </li>
   </ul>
 
-  <h3 id="arabic-experiment">When one script count is too coarse</h3>
+  <details class="my-4">
+    <summary class="cursor-pointer"><h3 class="inline text-base font-medium">When one script count is too coarse</h3></summary>
+    <div id="arabic-experiment" class="mt-3 scroll-mt-12">
   <p>
     <strong>Experimental alternative for <code>qwen3</code>.</strong> The shipped 23-feature
     model gives the same weight to every character in U+0600–U+06FF.
@@ -160,8 +144,12 @@ const domain = (name: string) => name.startsWith('wiki-') ? languages.of(name.sl
     rose from 12.049% to 12.477%. The two counters remain experimental. Shipping them
     would require a new inference contract and SDK support.
   </p>
+    </div>
+  </details>
 
-  <h3 id="features">Individual features</h3>
+  <details class="my-4">
+    <summary class="cursor-pointer"><h3 class="inline text-base font-medium">Effect of each feature</h3></summary>
+    <div id="features" class="mt-3 scroll-mt-12">
   <p>
     Each row shows a fresh fit with just that feature removed. Positive changes mean more error
     without it. Changes are in percentage points relative to the full fit. Coverage counts texts
@@ -185,7 +173,7 @@ const domain = (name: string) => name.startsWith('wiki-') ? languages.of(name.sl
         {names.map((name, i) => {
           const result = raw.results[name];
           return (
-            <tr id={name}>
+            <tr id={name} class="scroll-mt-12">
               <th scope="row" class="min-w-64">
                 <code>{name}</code>
                 <span class="mt-1 block text-muted-foreground">{rationale[name]}</span>
@@ -210,8 +198,12 @@ const domain = (name: string) => name.startsWith('wiki-') ? languages.of(name.sl
     emoji fixtures, removing it takes mean error from {percent(full.legacyEmoji)} to {percent(emoji.legacyEmoji)}.
     Two examples give limited evidence about other emoji sequences.
   </p>
+    </div>
+  </details>
 
-  <h3 id="requests">Single-user requests</h3>
+  <details class="my-4">
+    <summary class="cursor-pointer"><h3 class="inline text-base font-medium">Single-user requests</h3></summary>
+    <div id="requests" class="mt-3 scroll-mt-12">
   <p>
     The Claude fit uses {request.train[0]} labeled training messages and {request.test[0]} test messages.
     The training data has no examples for {names.filter((_, i) => request.train[i] === 0).join(', ')}.
@@ -246,9 +238,26 @@ const domain = (name: string) => name.startsWith('wiki-') ? languages.of(name.sl
       </table>
     </div>
   </details>
+    </div>
+  </details>
 
-  <h3 id="method">Reproduce the study</h3>
+  <details class="my-4">
+    <summary class="cursor-pointer"><h3 class="inline text-base font-medium">Reproduce the feature study</h3></summary>
+    <div id="method" class="mt-3 scroll-mt-12">
   <p>
+    The trainer reuses each row’s nonzero terms across all 61 solves.
+    During <a href="/docs/inference#estimate">inference</a>, the SDK scores each input once
+    using all 23 weights stored in 92 bytes.
+  </p>
+  <p class="mt-3">
+    We tested skipping a group when its counts were all zero. The two groups covered Han
+    through Arabic and emoji through Thai. Across {number(raw.test[0]!)} raw test texts,
+    1,176 could skip both groups, 980 could skip one and three needed both. That reduced
+    the average to 12.95 products per text. Checking the groups still took time. On a local
+    Node.js WebAssembly benchmark, median time for 16 ASCII characters rose from 120 to 129 ns.
+    We kept the simpler fixed loop.
+  </p>
+  <p class="mt-3">
     The <a href={`${source}/stopdividingbyfour-train/research/ablation.rs`}>offline experiment</a> verifies
     that fitting all columns reproduces the bundled weights bit for bit.
     It uses the <a href="#fit">production training weights</a> on {number(raw.train[0]!)} training
@@ -271,10 +280,14 @@ const domain = (name: string) => name.startsWith('wiki-') ? languages.of(name.sl
     inspect the <a href={`${source}/stopdividingbyfour-core/src/text/script.rs`}>script ranges</a> and
     the <a href={`${source}/stopdividingbyfour-train/scripts/pair_table.py`}>pair table calculation</a>.
   </p>
+    </div>
+  </details>
+
 </section>
 
 <style>
   h3 { margin: 1.75rem 0 0.5rem; }
+  summary h3 { margin: 0; }
   th, td {
     padding-inline: 0.5rem;
     vertical-align: top;
