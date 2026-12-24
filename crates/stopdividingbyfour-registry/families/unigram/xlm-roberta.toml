@@ -1,12 +1,6 @@
 evidence = "measured"
 label_source = "FacebookAI/xlm-roberta-base"
 
-[estimator]
-id = "cohere-embed-multilingual-v3"
-scope = "raw_text"
-train_on = "https://storage.googleapis.com/cohere-public/tokenizers/embed-multilingual-light-v3.0.json"
-reuse = "matching_raw_counts"
-
 [[source]]
 kind = "huggingface"
 file = "sentencepiece.bpe.model"

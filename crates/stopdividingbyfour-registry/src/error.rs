@@ -38,17 +38,30 @@ pub enum Error {
         /// The parse error.
         source: toml::de::Error,
     },
-    /// Tokenizer files lack matching reference counts for this assignment.
+    /// A raw-text fit that breaks a rule of the lock, lacks count evidence or is missing.
     #[cfg(feature = "catalog")]
-    #[error("cannot assign {estimator} to {tokenizer}: every tokenizer file must match the pinned training counts")]
-    InvalidReuse {
+    #[error("raw-text fit of {tokenizer}: {reason}")]
+    InvalidFit {
+        /// The tokenizer whose fit is invalid or missing.
         tokenizer: String,
-        estimator: String,
+        /// The rule it breaks.
+        reason: &'static str,
     },
     /// A catalog model cannot bind to the compiled request estimator.
     #[cfg(feature = "catalog")]
     #[error("request model {0:?} cannot bind to the compiled estimators")]
     UncompiledRequestModel(String),
+    /// A model ID or prefix that two family files or sources declare.
+    #[cfg(feature = "catalog")]
+    #[error("{}: model ID or prefix {model:?} is already declared for {other}", path.display())]
+    DuplicateModel {
+        /// The family file that was read last.
+        path: PathBuf,
+        /// The model ID or prefix.
+        model: String,
+        /// The tokenizer that declared it first.
+        other: String,
+    },
     /// A manifest that parses but breaks a registry rule.
     #[cfg(feature = "catalog")]
     #[error("{}: {reason}", path.display())]

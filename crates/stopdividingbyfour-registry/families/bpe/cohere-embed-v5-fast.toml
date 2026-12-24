@@ -1,12 +1,6 @@
 evidence = "measured"
 label_source = "https://storage.googleapis.com/cohere-public/tokenizers/embed-v5.0-fast.json"
 
-[estimator]
-id = "mistral-nemo"
-scope = "raw_text"
-train_on = "mistralai/Ministral-3-14B-Instruct-2512"
-reuse = "matching_raw_counts"
-
 [[source]]
 kind = "tokenizer_json"
 url = "https://storage.googleapis.com/cohere-public/tokenizers/embed-v5.0-fast.json"

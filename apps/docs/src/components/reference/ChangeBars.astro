@@ -1,0 +1,37 @@
+---
+interface Props {
+  caption: string;
+  /** Heading of the value column. */
+  measure: string;
+  rows: readonly { group?: string; label: string; value: number; text: string; tone?: 'primary' | 'baseline' }[];
+}
+const { caption, measure, rows } = Astro.props;
+const largest = Math.max(...rows.map(({ value }) => Math.abs(value)));
+---
+<table class="relative my-5">
+  <caption class="mb-2 text-left text-sm font-medium">{caption}</caption>
+  <thead class="sr-only"><tr><th scope="col">Case</th><th scope="col">{measure}</th></tr></thead>
+  <tbody>
+    {rows.map(({ group, label, value, text, tone = 'primary' }, index) => (
+      <tr>
+        <th scope="row" class="w-1/2 pr-3 align-middle sm:w-2/5">
+          {group && (
+            <span class:list={['block text-xs text-muted-foreground', group === rows[index - 1]?.group && 'sr-only']}>{group}</span>
+          )}
+          {label}
+        </th>
+        <td>
+          <span class="flex items-center gap-2">
+            <span aria-hidden="true" class="h-2.5 flex-1">
+              <span
+                class:list={['block h-full min-w-px rounded-r-sm', tone === 'primary' ? 'bg-primary' : 'bg-chart-3']}
+                style={`width:${(100 * Math.abs(value)) / largest}%`}
+              />
+            </span>
+            <span class="w-14 text-right font-mono">{text}</span>
+          </span>
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</table>

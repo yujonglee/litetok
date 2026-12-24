@@ -1,0 +1,11 @@
+evidence = "measured"
+label_source = "deepseek-ai/deepseek-llm-7b-base"
+note = "Its counts differ from deepseek-v2 on 309 of the 17,243 labeled samples."
+
+[[source]]
+kind = "huggingface"
+file = "tokenizer.json"
+sha256 = "a08b02921f08548065a7b2ec13b2ffeed873231add60f9c3c7b08b04f2cc212a"
+
+[source.checkpoints]
+"deepseek-ai/deepseek-llm-7b-base" = "7683fea62db869066ddaff6a41d032262c490d4f"

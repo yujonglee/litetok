@@ -1,9 +1,5 @@
 evidence = "provider_counts"
-
-[estimator]
-id = "grok-4.7"
-scope = "raw_text"
-train_on = "grok-4.7"
+label_source = "grok-4.7"
 
 # 22 December 2026. /v1/tokenize-text returned identical token ID sequences
 # within this group on 112 stratified test texts. Checked each /v1/models

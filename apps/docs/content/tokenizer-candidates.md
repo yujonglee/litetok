@@ -1,9 +1,9 @@
 # Tokenizer candidates
 
 Inputs for adding tokenizers to the registry, kept from the 3 December 2026 survey (the raw
-`research/` folder was removed afterwards). Nothing here is shipped or trusted by the build: a
-candidate becomes supported only through a `crates/stopdividingbyfour-registry/tokenizers/<name>/tokenizer.toml` entry, a successful
-`train tokenizer <name>` (eligibility, digit rule, MAPE gate) and its golden data.
+`research/` folder was removed afterwards). The build does not read this page. Every repository under
+[Pinned revisions](#pinned-revisions) now has a raw-text estimator. Other candidates become supported
+only by running the `train` target with `OWNER/REPO=ID` and passing its MAPE gate. See [Adding a model](../../../crates/stopdividingbyfour-registry/families/README.md#adding-a-model).
 
 ## Hosted model tokenizer survey
 
@@ -15,7 +15,7 @@ Checked 3 December 2026. These are representative text model IDs a gateway might
 | OpenAI `gpt-6.2-astra` | Unverified. The tiktoken mapping checked lists no GPT-6 entry or prefix. | OpenAI documents request totals for this exact model. [tiktoken mapping](https://github.com/openai/tiktoken/blob/main/tiktoken/model.py) · [API example](https://developers.openai.com/api/reference/python/resources/responses/subresources/input_tokens/methods/count) |
 | Anthropic `claude-sonnet-5-5` | Family and current local tokenizer unverified. Anthropic describes its published tokenizer as inaccurate for Claude 3 and later. | `count_tokens` returns an estimated request total. The [Sonnet experiment](../../../crates/stopdividingbyfour-train/research/claude_counts/README.md) used single-user-message counts. [Legacy tokenizer](https://github.com/anthropics/anthropic-tokenizer-typescript) · [Counting API](https://platform.claude.com/docs/en/build-with-claude/token-counting) |
 | Google `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.5-flash-lite` | The SDK maps all three to its Gemma 3 SentencePiece file. Its SHA-256 matched the SDK pin, and its serialized trainer field specifies BPE. | Local text IDs and pieces. The three model names share one pinned tokenizer artifact. [SDK loader](https://github.com/googleapis/python-genai/blob/3a01abf80df8a3f81afb987dea035d4eac33d3a3/google/genai/_local_tokenizer_loader.py) · [SentencePiece enum](https://github.com/google/sentencepiece/blob/master/src/sentencepiece_model.proto) |
-| Google `gemini-3.5-flash`, `gemini-3.1-flash-lite`, `gemini-3.1-pro-preview` | The SDK maps these to `google/gemma-4-E4B-it`. Its tokenizer JSON declares BPE. | Local text IDs. Verify normalization and alignment with original input bytes before fitting the boundary table. [SDK loader](https://github.com/googleapis/python-genai/blob/3a01abf80df8a3f81afb987dea035d4eac33d3a3/google/genai/_local_tokenizer_loader.py) · [Tokenizer](https://huggingface.co/google/gemma-4-E4B-it/blob/main/tokenizer.json) |
+| Google `gemini-3.5-flash`, `gemini-3.1-flash-lite`, `gemini-3.1-pro-preview` | The SDK maps these to `google/gemma-4-E4B-it`. Its tokenizer JSON declares BPE. | Local text IDs. [SDK loader](https://github.com/googleapis/python-genai/blob/3a01abf80df8a3f81afb987dea035d4eac33d3a3/google/genai/_local_tokenizer_loader.py) · [Tokenizer](https://huggingface.co/google/gemma-4-E4B-it/blob/main/tokenizer.json) |
 | Google `gemini-3.6-flash`, `gemini-3.8-flash` | Local mappings unverified in the same SDK loader. | Google Cloud lists these models for hosted token listing. Its `computeTokens` example returns token IDs and bytes for text. The Gemini Developer API offers `countTokens`. [Cloud token listing](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/capabilities/list-token) · [Developer API](https://ai.google.dev/api/tokens) |
 | xAI `grok-4.20-non-reasoning` | Local mapping and algorithm unverified. xAI publishes a separate Grok 2 vocabulary. | The official SDK example returns IDs and byte pieces for this exact Grok 4.20 model. [SDK example](https://github.com/xai-org/xai-sdk-python/blob/main/examples/sync/tokenizer.py) · [Grok 2 artifact](https://huggingface.co/xai-org/grok-2/blob/main/tokenizer.tok.json) |
 | Amazon `amazon.nova-2-lite-v1:0` | Local tokenizer and algorithm unverified. | Bedrock marks preflight token counting unsupported on the model card. Completed Converse requests report `usage.inputTokens`, so existing inference records can supply request-total labels. [Model capabilities](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.md) · [Usage field](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_TokenUsage.html) |
@@ -23,7 +23,7 @@ Checked 3 December 2026. These are representative text model IDs a gateway might
 | Meta Llama 3, Qwen3-8B, DeepSeek-V3.2, Mistral NeMo 2407 | Each publisher provides a local tokenizer. Llama 3 uses tiktoken BPE, Qwen3 uses byte-level BPE, DeepSeek's JSON declares BPE, and NeMo uses Tekken BPE. | Use the artifact for the named checkpoint. Several related checkpoints already have measured count-equivalence results below. [Meta](https://github.com/meta-llama/llama3/blob/main/llama/tokenizer.py) · [Qwen](https://qwen.readthedocs.io/en/latest/getting_started/concepts.html#byte-level-byte-pair-encoding) · [DeepSeek](https://huggingface.co/deepseek-ai/DeepSeek-V3.2/blob/main/tokenizer.json) · [Mistral](https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407) |
 | Moonshot Kimi K2.5 | Public tiktoken ranks plus model-specific preprocessing. | Run the published wrapper to obtain local labels. Reusing only the ranks can change counts. [Model files](https://huggingface.co/moonshotai/Kimi-K2.5/tree/main) |
 
-On 22 December 2026 we measured two Grok groups. Grok 4.20 and 4.3 shared token IDs across 112 test texts, as did 4.5, 4.6 and 4.7 within their group. The [collector](../../../crates/stopdividingbyfour-train/scripts/collect_grok.py) verifies that nonempty token pieces reconstruct the original UTF-8 and saves raw counts for offline estimation. Gemini 3.6 Flash remains a candidate for the same check.
+On 22 December 2026 we measured two Grok groups. Grok 4.20 and 4.3 shared token IDs across 112 test texts, as did 4.5, 4.6 and 4.7 within their group. The [collector](../../../crates/stopdividingbyfour-train/scripts/collect_hosted.py) verifies that nonempty token pieces reconstruct the original UTF-8 and saves raw counts for offline estimation. Gemini 3.6 Flash remains a candidate for the same check.
 
 ## Count-equivalence groups
 
@@ -66,23 +66,22 @@ from picking the nearest shipped tokenizer instead of the right one, before any 
 | `gpt2`, `r50k_base` | 114,263 | 43.4% | tiktoken | — | — |
 
 The `llama3` registry entry (`NousResearch/Meta-Llama-3.1-8B`) was pinned after this survey and
-is not in the table. R1-Distill-Llama-8B and SmolLM3-3B are expected to share its counts; check
-before aliasing.
+is not in the table. R1-Distill-Llama-8B is listed under it. SmolLM3-3B differs on one text, so it
+is a separate tokenizer that reuses the `llama3` weights.
 
 ## Eligibility, as observed
 
-The original BPE labeler requires pieces that reproduce the input bytes. The current trainer also supports a Hugging Face offset labeler and a provider request-count source. The survey found these cases:
+When this survey was made, training required token pieces that reproduce the input bytes. The trainer now needs only a token count for each text, so it can use any tokenizer file it can load. The survey found these cases:
 
-- BERT WordPiece and T5 Unigram train through the offset labeler but are not in the registry. Their pinned tokenizers can drop or rewrite text. A single space counts as zero.
+- BERT WordPiece and T5 Unigram: the pinned tokenizers can drop or rewrite text. A single space counts as zero.
 - SentencePiece-style BPE with `Prepend`/`Replace` normalizers and no ByteLevel step
   (Mistral-7B-v0.1, Starling, SOLAR, Arctic, ERNIE 4.5). Gemma 4 also uses `Replace` + `Split`
-  without ByteLevel, so it needs a byte-offset labeler before it can train.
+  without ByteLevel.
 - Kimi K2/K2.5: a tiktoken rank file plus a custom Python wrapper that pre-processes text. Needs
   the full wrapper reproduced (or a label-file contract), not the rank file alone. Reference:
   `moonshotai/Kimi-K2-Instruct@fd1984e2b7a3350dbf7305fe73a4ede25c14de50/tokenization_kimi.py`.
 
-Digit handling differs widely (`0123456789`: o200k 4, Qwen3 10, GLM-5 7, Mistral-7B 11), which is
-why the digit rule is proven per tokenizer.
+Digit handling differs widely (`0123456789`: o200k 4, Qwen3 10, GLM-5 7, Mistral-7B 11).
 
 ## Pinned revisions
 

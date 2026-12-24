@@ -2,9 +2,29 @@
 
 use std::collections::BTreeMap;
 
-use crate::{dataset::Row, labels::LabeledCorpus};
 use serde::Serialize;
-use stopdividingbyfour_core::Spec;
+
+use crate::{dataset::Row, error::Result};
+
+/// How many times each domain's error counts in raw-text fits. Most domains are Wikipedia in other
+/// languages, which would otherwise outweigh English, code and prompts. It is separate from the
+/// recipe so that a recipe change can be judged by an unchanged metric. The reported MAPE and the
+/// gates count every row once.
+pub const METRIC: &[(&str, f64)] = &[
+    ("prompt", 10.0),
+    ("wiki-en", 3.0),
+    ("python", 3.0),
+    ("javascript", 3.0),
+    ("json", 3.0),
+];
+
+/// A domain's entry in `table`, or 1.
+pub fn weight(table: &[(&str, f64)], domain: &str) -> f64 {
+    table
+        .iter()
+        .find(|(name, _)| *name == domain)
+        .map_or(1.0, |&(_, weight)| weight)
+}
 
 /// Rounded to six decimals so reports stay readable and stable.
 fn round6(v: f64) -> f64 {
@@ -24,16 +44,63 @@ fn mean(values: impl Iterator<Item = f64>) -> f64 {
     }
 }
 
-#[derive(Clone, Copy)]
-struct Error {
-    tokens: usize,
-    difference: f64,
+/// The absolute error of an estimate, as a fraction of the count.
+pub fn ape(estimate: usize, count: usize) -> f64 {
+    estimate.abs_diff(count) as f64 / count.max(1) as f64
 }
 
-impl Error {
-    fn relative(self, floor: usize) -> f64 {
-        self.difference.abs() / self.tokens.max(floor) as f64
+/// One-sided 95% upper bounds on a mean difference between two estimators.
+pub struct Bounds {
+    /// Weighted by [`METRIC`], over every row.
+    pub overall: f64,
+    /// Over the rows of each corpus group. Fixture domains are too small to bound.
+    pub domains: BTreeMap<String, f64>,
+}
+
+/// Bounds the mean of `diff`, which has one value per row. The samples of a document are not
+/// independent, so the variance is that of the documents.
+pub fn paired(rows: &[Row], diff: &[f64]) -> Bounds {
+    assert_eq!(rows.len(), diff.len());
+    let mut domains = BTreeMap::<&str, Vec<_>>::new();
+    let mut all = Vec::with_capacity(rows.len());
+    for (row, &value) in rows.iter().zip(diff) {
+        let document = (row.domain.as_str(), row.doc);
+        all.push((document, weight(METRIC, &row.domain), value));
+        if !row.domain.starts_with("fixture-") {
+            let domain = domains.entry(&row.domain).or_default();
+            domain.push((document, 1.0, value));
+        }
     }
+    Bounds {
+        overall: upper_bound(&all),
+        domains: domains
+            .into_iter()
+            .map(|(name, rows)| (name.to_owned(), upper_bound(&rows)))
+            .collect(),
+    }
+}
+
+/// The bound on the weighted mean of `(document, weight, value)` rows. Fewer than two documents
+/// have no bound.
+fn upper_bound<D: Ord + Copy>(rows: &[(D, f64, f64)]) -> f64 {
+    let total: f64 = rows.iter().map(|(_, weight, _)| weight).sum();
+    let mean = rows.iter().map(|(_, w, value)| w * value).sum::<f64>() / total;
+    let mut residuals = BTreeMap::<D, f64>::new();
+    for &(document, weight, value) in rows {
+        *residuals.entry(document).or_default() += weight * (value - mean);
+    }
+    let n = residuals.len() as f64;
+    if n < 2.0 {
+        return f64::INFINITY;
+    }
+    let squares: f64 = residuals.values().map(|r| r * r).sum();
+    mean + 1.645 * (n / (n - 1.0) * squares).sqrt() / total
+}
+
+#[derive(Clone, Copy)]
+struct Error {
+    difference: f64,
+    relative: f64,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -75,7 +142,7 @@ fn summarize(errors: &[Error]) -> Summary {
             over_rate: 0.0,
         };
     }
-    let mut relative: Vec<_> = errors.iter().map(|e| e.relative(1)).collect();
+    let mut relative: Vec<_> = errors.iter().map(|e| e.relative).collect();
     relative.sort_by(f64::total_cmp);
     let n = errors.len();
     Summary {
@@ -95,7 +162,6 @@ pub struct Metrics {
     #[serde(flatten)]
     bands: BTreeMap<LengthBand, Summary>,
     all: Summary,
-    score: f64,
 }
 
 pub fn metrics<'a>(samples: impl Iterator<Item = (&'a Row, usize, usize)>) -> Metrics {
@@ -104,8 +170,8 @@ pub fn metrics<'a>(samples: impl Iterator<Item = (&'a Row, usize, usize)>) -> Me
     let errors: Vec<_> = samples
         .map(|(row, count, prediction)| {
             let error = Error {
-                tokens: count,
                 difference: prediction as f64 - count as f64,
+                relative: ape(prediction, count),
             };
             domains.entry(&row.domain).or_default().push(error);
             bands
@@ -115,12 +181,6 @@ pub fn metrics<'a>(samples: impl Iterator<Item = (&'a Row, usize, usize)>) -> Me
             error
         })
         .collect();
-    // Validation score gives each domain equal weight, with a five-token denominator floor.
-    let score = mean(
-        domains
-            .values()
-            .map(|members| mean(members.iter().map(|e| e.relative(5)))),
-    );
     Metrics {
         domains: domains
             .into_iter()
@@ -131,87 +191,30 @@ pub fn metrics<'a>(samples: impl Iterator<Item = (&'a Row, usize, usize)>) -> Me
             .map(|(k, members)| (k, summarize(&members)))
             .collect(),
         all: summarize(&errors),
-        score: round6(score),
     }
 }
 
+/// The highest validation error of a raw-text fit that ships.
+pub const MAX_VALIDATION_MAPE: f64 = 0.20;
+/// The highest test error of a request fit that ships. Request counts have no validation split.
 pub const MAX_TEST_MAPE: f64 = 0.25;
 
-pub fn passes_mape_gate(mape: f64) -> bool {
-    mape.is_finite() && mape <= MAX_TEST_MAPE
-}
-
-#[derive(Debug, Serialize)]
-pub struct GateReport {
-    pub max_test_mape: f64,
-    pub passed: bool,
-}
-
-pub struct Evaluation {
-    pub test: Metrics,
-    pub baseline: Metrics,
-    pub validation: Metrics,
-    pub legacy_short: Metrics,
-    pub legacy_long: Metrics,
+/// Fails unless the fit's error on `split` is a number no larger than `max`.
+pub fn gate(id: &str, split: &'static str, mape: f64, max: f64) -> Result<()> {
+    if mape.is_finite() && mape <= max {
+        return Ok(());
+    }
+    Err(crate::error::Error::Gate {
+        id: id.to_owned(),
+        split,
+        mape: 100.0 * mape,
+        max: 100.0 * max,
+    })
 }
 
 impl Metrics {
     pub fn mape(&self) -> f64 {
         self.all.mape
-    }
-
-    /// Prints the error of each group, worst first.
-    pub fn print_groups(&self) {
-        let mut groups: Vec<_> = self.domains.iter().collect();
-        groups.sort_by(|(_, a), (_, b)| b.mape.total_cmp(&a.mape));
-        for (name, group) in groups {
-            eprintln!(
-                "  {name:<16} MAPE {:>6.2}%  bias {:>+7.2} tokens  n {}",
-                100.0 * group.mape,
-                group.bias_tokens,
-                group.n
-            );
-        }
-    }
-}
-
-impl Evaluation {
-    pub fn measure(spec: &Spec<'_>, labels: &LabeledCorpus<'_>) -> Self {
-        let score = |split| {
-            metrics(
-                labels
-                    .split(split)
-                    .iter()
-                    .map(|s| (s.row, s.count, spec.estimate_bytes(s.row.raw()))),
-            )
-        };
-        Self {
-            test: score("test"),
-            baseline: metrics(labels.split("test").iter().map(|s| {
-                (
-                    s.row,
-                    s.count,
-                    (s.row.text.chars().count() as f64 / 4.0 + 0.5) as usize,
-                )
-            })),
-            validation: score("validation"),
-            legacy_short: score("legacy_short"),
-            legacy_long: score("legacy_long"),
-        }
-    }
-
-    pub fn passed(&self) -> bool {
-        passes_mape_gate(self.test.mape())
-    }
-
-    pub fn print(&self, name: &str) {
-        eprintln!(
-            "[{name}] test MAPE {:.2}% (chars/4 {:.2}%) -> {}",
-            100.0 * self.test.all.mape,
-            100.0 * self.baseline.all.mape,
-            if self.passed() { "pass" } else { "FAIL" }
-        );
-        self.test.print_groups();
     }
 }
 
@@ -225,7 +228,7 @@ mod tests {
         Row {
             text: text.to_owned(),
             domain: domain.to_owned(),
-            fold: 0,
+            doc: 0,
         }
     }
 
@@ -237,14 +240,61 @@ mod tests {
     #[case::pos_inf(f64::INFINITY, false)]
     #[case::neg_inf(f64::NEG_INFINITY, false)]
     fn gate_rejects_nan_inf_and_above_threshold(#[case] value: f64, #[case] expected: bool) {
-        assert_eq!(passes_mape_gate(value), expected);
+        let result = gate("example", "test", value, MAX_TEST_MAPE);
+        assert_eq!(result.is_ok(), expected);
+    }
+
+    #[rstest]
+    #[case::over(12, 10, 0.2)]
+    #[case::under(8, 10, 0.2)]
+    #[case::no_tokens(3, 0, 3.0)]
+    fn ape_is_relative_to_the_count(
+        #[case] estimate: usize,
+        #[case] count: usize,
+        #[case] expected: f64,
+    ) {
+        assert_eq!(ape(estimate, count), expected);
+    }
+
+    #[rstest]
+    fn paired_bounds_cluster_by_document_and_weight_domains() {
+        let rows = [
+            ("prompt", 0),
+            ("prompt", 0),
+            ("prompt", 1),
+            ("wiki-xx", 0),
+            ("fixture-emoji", 7),
+        ]
+        .map(|(domain, doc)| Row {
+            doc,
+            ..row(domain, "text")
+        });
+        let bounds = paired(&rows, &[0.1, 0.3, 0.2, 0.4, 0.0]);
+
+        // Two documents with means 0.2 and 0.2: their residuals cancel within the first one.
+        assert!((bounds.domains["prompt"] - 0.2).abs() < 1e-12);
+        // One document says nothing about others.
+        assert_eq!(bounds.domains["wiki-xx"], f64::INFINITY);
+        assert!(!bounds.domains.contains_key("fixture-emoji"));
+
+        // Weights 10, 10, 10, 1, 1. Mean (1 + 3 + 2 + 0.4) / 32 = 0.2. Document residuals
+        // 0, 0, 0.2 and -0.2, so the bound is 0.2 + 1.645 * sqrt(4 / 3 * 0.08) / 32.
+        let expected = 0.2 + 1.645 * (0.32_f64 / 3.0).sqrt() / 32.0;
+        assert!((bounds.overall - expected).abs() < 1e-12);
+
+        // Without clusters, 0.1 and 0.3 would widen the bound. Apart, they do.
+        let apart = [("wiki-xx", 0), ("wiki-xx", 1)].map(|(domain, doc)| Row {
+            doc,
+            ..row(domain, "text")
+        });
+        let bound = paired(&apart, &[0.1, 0.3]).domains["wiki-xx"];
+        assert!((bound - (0.2 + 1.645 * 0.04_f64.sqrt() / 2.0)).abs() < 1e-12);
     }
 
     #[rstest]
     fn metrics_handles_empty_and_preserves_absent_bands() {
         let empty = metrics(std::iter::empty());
         assert_eq!(empty.all.n, 0);
-        assert_eq!(empty.score, 0.0);
 
         let short_row = row("prose", "hello world");
         let m = metrics(std::iter::once((&short_row, 2, 2)));
@@ -255,6 +305,12 @@ mod tests {
         assert!(!obj.contains_key("medium"));
         assert!(!obj.contains_key("long"));
         assert!(obj.contains_key("all"));
-        assert!(obj.contains_key("score"));
+    }
+
+    #[rstest]
+    fn the_gated_error_counts_every_row_once() {
+        let (prose, code) = (row("prose", "hi"), row("code", "x"));
+        let m = metrics([(&prose, 1, 2), (&prose, 1, 2), (&code, 1, 1)].into_iter());
+        assert_eq!(m.mape(), 0.666667);
     }
 }

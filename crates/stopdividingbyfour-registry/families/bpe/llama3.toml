@@ -1,8 +1,3 @@
 evidence = "measured"
-note = "SmolLM3 differs on one corpus sample and is listed separately."
-
-[estimator]
-id = "llama3"
-scope = "raw_text"
-train_on = "NousResearch/Meta-Llama-3.1-8B"
-reuse = "matching_raw_counts"
+label_source = "NousResearch/Meta-Llama-3.1-8B"
+note = "Meta's repositories are gated. This mirror's tokenizer.json has the same Git blob ID (f916e71031fa08f3c6ef1680a590c15b52d3cdd9) as meta-llama/Llama-3.1-8B, so it is byte-identical. SmolLM3 differs on one corpus sample and is listed separately."

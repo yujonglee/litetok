@@ -63,7 +63,7 @@ for (const [entry, stopdividingbyfour] of Object.entries({ node, wasm })) {
   test(`${entry}: best-effort estimation reports the actual weights and reason`, () => {
     for (const [model, estimator, fallback] of [
       ['grok-4.3-latest', 'grok-4.20', null],
-      ['gemini-2.5-pro', 'o200k_base', 'no_estimator'],
+      ['amazon.nova-2-lite-v1:0', 'o200k_base', 'no_estimator'],
       ['qwen3.7-plus', 'o200k_base', 'unknown_model'],
     ]) {
       const tokenizer = new stopdividingbyfour.TextTokenizer(estimator)

@@ -4,8 +4,13 @@ The [conversation replay](conversation-replay.md) tests table-free heads and div
 
 The [byte-pattern and nonlinear study](feature-candidates.md) compares five estimators on accuracy, undercounts, CPU time and parameter size.
 
+The [training study](https://stopdividingbyfour.com/docs/training#findings) of December 2026 covers tuning, sharing, features and coverage. Its [chart values](../data/training-study.json) are recorded, but its scripts were not kept.
+
+The code of the first two studies, and of the [weight sharing](https://github.com/yujonglee/stopdividingbyfour/blob/393a9a0/crates/stopdividingbyfour-train/research/weight_sharing.rs), [linear adapter](https://github.com/yujonglee/stopdividingbyfour/blob/393a9a0/crates/stopdividingbyfour-train/research/linear_adapters.rs) and [reference selection](https://github.com/yujonglee/stopdividingbyfour/blob/393a9a0/crates/stopdividingbyfour-train/research/reference_selection.rs)
+experiments, was removed after commit `393a9a0`.
+
 The historical sections below cover experiments run before the Rust trainer. The scripts and raw results were
-removed with `research/`; they targeted earlier layouts and no longer ran.
+removed; they targeted earlier layouts and no longer ran.
 
 ## Estimator kind
 

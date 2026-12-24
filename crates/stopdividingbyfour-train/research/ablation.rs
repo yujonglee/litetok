@@ -5,38 +5,51 @@ use ndarray::{Array1, Array2};
 use rayon::prelude::*;
 use serde_json::{json, Value};
 use stopdividingbyfour_core::{features, LinearV1Weights, Spec, FEATURE_COUNT, FEATURE_NAMES};
-use stopdividingbyfour_registry::{Entry, EstimatorId, Source};
+use stopdividingbyfour_registry::{Entry, EstimatorId, Registry, Source};
 
 use crate::{
-    cli::Selection,
-    dataset::{Corpus, Row},
-    fit, requests,
-    sources::Reference,
-    training::importance,
-    workspace::Workspace,
+    dataset::{self, Row},
+    eval::{ape, weight},
+    fit::{self, Bound},
+    requests,
+    workspace::{self, Inputs},
 };
+
+/// The raw-text fits in the published study. Each is trained on its own tokenizer's labels.
+const STUDIED: [&str; 14] = [
+    "cl100k_base",
+    "gemma4-json",
+    "grok-4.20",
+    "grok-4.7",
+    "llama3",
+    "mistral-large-4",
+    "mistral-nemo",
+    "mistral-sp-v1",
+    "muse-spark",
+    "nemochonk",
+    "o200k_base",
+    "qwen3",
+    "qwen3.5",
+    "qwen4-compat",
+];
 
 type Samples<'a> = BTreeMap<&'static str, Vec<(&'a Row, usize)>>;
 type Scores = BTreeMap<String, f64>;
 type Trials = BTreeMap<&'static str, BTreeMap<&'static str, Scores>>;
 
-fn samples<'a>(entry: &Entry, corpus: &'a Corpus) -> Samples<'a> {
-    if let Source::SingleUserCounts { sha256, .. } = &entry.source {
-        return requests::label(entry, sha256, corpus).unwrap();
+fn samples<'a>(entry: &Entry, inputs: &'a Inputs) -> Samples<'a> {
+    let corpus = &inputs.corpus;
+    if let Source::SingleUserCounts { .. } = entry.source {
+        let id = entry.id();
+        let mut requests = inputs.requests.iter();
+        let request = requests.find(|request| request.id == id.as_str()).unwrap();
+        return requests::label(entry, &request.counts, corpus).unwrap();
     }
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("data/labels/{}.json", entry.id()));
-    let reference = Reference::parse(&path, &fs::read(&path).unwrap(), corpus).unwrap();
+    let labels = &inputs.labels[entry.id().as_str()];
+    labels.check(corpus).unwrap();
     corpus
         .splits()
-        .map(|(split, rows)| {
-            (
-                split,
-                rows.iter()
-                    .zip(reference.counts[split].iter().copied())
-                    .collect(),
-            )
-        })
+        .map(|(split, _)| (split, labels.rows(corpus, split).collect()))
         .collect()
 }
 
@@ -48,7 +61,7 @@ fn score(rows: &[(&Row, usize)], weights: LinearV1Weights) -> Scores {
     };
     let mut groups = BTreeMap::<&str, (f64, usize)>::new();
     for &(row, count) in rows {
-        let error = spec.estimate_bytes(row.raw()).abs_diff(count) as f64 / count.max(1) as f64;
+        let error = ape(spec.estimate_bytes(row.raw()), count);
         for group in ["all", row.domain.as_str()] {
             let (sum, n) = groups.entry(group).or_default();
             *sum += error;
@@ -128,18 +141,25 @@ fn measure(entry: &Entry, splits: &Samples) -> Trials {
     let train = &splits["train"];
     let xs: Vec<_> = train.iter().map(|(row, _)| features(row.raw())).collect();
     let ys = Array1::from_iter(train.iter().map(|(_, count)| *count as f64));
-    let importance = Array1::from_iter(train.iter().map(|(row, _)| {
-        if request {
-            1.0
-        } else {
-            importance(&row.domain)
-        }
-    }));
+    let recipe = if request { fit::REQUEST } else { fit::RAW };
+    let importance = Array1::from_iter(
+        train
+            .iter()
+            .map(|(row, _)| weight(recipe.importance, &row.domain)),
+    );
+    let bound = recipe.min_cost.bound();
     let refit = |groups: &Groups| {
         let matrix = Array2::from_shape_fn((xs.len(), groups.len()), |(row, col)| {
             groups[col].iter().map(|&i| f64::from(xs[row][i])).sum()
         });
-        let coeffs = fit::fit_weighted(&matrix, &ys, &importance);
+        let grouped = Bound {
+            row: groups
+                .iter()
+                .map(|group| group.iter().map(|&i| bound.row[i]).sum())
+                .collect(),
+            min: bound.min,
+        };
+        let coeffs = fit::fit(&recipe, &matrix, &ys, &importance, &grouped);
         let mut weights = [0.0; FEATURE_COUNT];
         for (group, coeff) in groups.iter().zip(coeffs) {
             for &i in group {
@@ -274,28 +294,30 @@ fn summarize(models: &BTreeMap<String, Trials>, samples: &Samples, check: &str) 
 }
 
 #[test]
-#[ignore = "refit every bundled model, offline"]
+#[ignore = "refit every studied model, offline"]
 fn feature_ablation() {
-    let workspace = Workspace::local().unwrap();
-    let corpus = workspace.corpus().unwrap();
-    let entries = workspace.tokenizers(&Selection::AllTokenizers).unwrap();
-    let mut report = json!({"corpus": corpus.sha256, "features": FEATURE_NAMES});
+    let inputs = Inputs::read(workspace::root(), dataset::committed().unwrap()).unwrap();
+    let registry = Registry::read(Registry::bundled_dir()).unwrap();
+    let mut report = json!({"corpus": inputs.corpus.sha256, "features": FEATURE_NAMES});
     for (kind, check) in [("raw", "validation"), ("request", "calibration")] {
-        let subset: Vec<_> = entries
+        let subset: Vec<_> = registry
+            .entries()
             .iter()
-            .copied()
-            .filter(|e| matches!(e.source, Source::SingleUserCounts { .. }) == (kind == "request"))
+            .filter(|entry| match entry.source {
+                Source::SingleUserCounts { .. } => kind == "request",
+                _ => kind == "raw" && STUDIED.contains(&entry.id().as_str()),
+            })
             .collect();
         let results: BTreeMap<_, _> = subset
             .par_iter()
             .map(|entry| {
                 (
                     entry.id().to_string(),
-                    measure(entry, &samples(entry, &corpus)),
+                    measure(entry, &samples(entry, &inputs)),
                 )
             })
             .collect();
-        report[kind] = summarize(&results, &samples(subset[0], &corpus), check);
+        report[kind] = summarize(&results, &samples(subset[0], &inputs), check);
     }
     let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/feature-ablation.json");
     fs::create_dir_all(out.parent().unwrap()).unwrap();

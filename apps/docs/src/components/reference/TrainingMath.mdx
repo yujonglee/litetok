@@ -34,6 +34,14 @@ $$
 + \lambda \sum_{j=1}^{22} \bigl(\sigma_j^{(t)} w_j\bigr)^2
 $$
 
+Every fit must also charge at least three tokens for each further repeat of
+`getUserNameById`. Let $\mathbf{g}$ be the features that one more repeat adds. If a round
+breaks this limit, the trainer moves its solution to the best one that meets it.
+
+$$
+\mathbf{g}^\top \mathbf{w}^{(t)} \ge 3
+$$
+
 The scale $\sigma_j^{(t)}$ is the weighted root mean square of feature $j$.
 If a feature is zero throughout training, the trainer drops its equation and restores
 a zero weight in the original position. Within a row, only nonzero terms enter the sums.

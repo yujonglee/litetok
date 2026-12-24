@@ -38,7 +38,7 @@ test('saved model counts take precedence over sample eligibility and tokenizer t
 });
 
 for (const [model, framed, spaces, newlines] of [
-  ['gpt-5', false, 1, 130],
+  ['gpt-5', false, 1, 128],
   ['claude-sonnet-5-5', true, 9, 210],
 ] as const) {
   test(`live counts preserve spaces and newlines but skip empty text for ${model}`, () => {

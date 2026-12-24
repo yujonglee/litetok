@@ -1,7 +1,0 @@
-family = "bpe"
-[source]
-type = "huggingface"
-repo = "zai-org/GLM-4.5"
-revision = "cbb2c7cfb52fa128a9660cb1a7a78e017899e115"
-file = "tokenizer.json"
-sha256 = "9340665016419c825c4bdabbcc9acc43b7ca2c68ce142724afa829abb1be5efd"

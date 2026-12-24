@@ -1,7 +1,7 @@
 //! Generates the tokenizer table from the registry, `crates/stopdividingbyfour-registry/tokenizers/`.
-//! `STOPDIVIDINGBYFOUR_REGISTRY_DIR` overrides the directory (training builds staged candidates with it).
 //!
-//! - `<name>/tokenizer.toml`: hand-written, the tokenizer's pinned source.
+//! - `<name>/tokenizer.toml`: the tokenizer's pinned source. The trainer writes it, except for
+//!   request fits.
 //! - `<name>/generated/model.toml`: written by the trainer. The source pin it was trained
 //!   against and one linear weight per feature, keyed by feature name.
 //!
@@ -12,21 +12,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::num::{NonZeroU32, NonZeroU64, NonZeroU8};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use serde::Deserialize;
 use stopdividingbyfour_core::FEATURE_NAMES;
 use stopdividingbyfour_registry::{
     AudioCatalog, AudioFormula, EstimatorAssignment, Framing, ImageCatalog, ImageFormula,
     ModelCatalog, ModelId, ModelResolver, PatchLimits, Registry, SmallSide, VideoCatalog,
     VideoFormula,
 };
-
-/// `STOPDIVIDINGBYFOUR_*` overrides for the build.
-#[derive(Deserialize)]
-struct Env {
-    registry_dir: Option<PathBuf>,
-}
 
 /// What the runtime was built with. Data is embedded only for what is switched on.
 struct Options<'a> {
@@ -38,15 +31,9 @@ struct Options<'a> {
 
 /// Generate the embedded model table for the runtime build script.
 fn generate(target: &Path, options: &Options) {
-    println!("cargo::rerun-if-env-changed=STOPDIVIDINGBYFOUR_REGISTRY_DIR");
-    let env: Env = envy::prefixed("STOPDIVIDINGBYFOUR_")
-        .from_env()
-        .unwrap_or_else(|e| panic!("STOPDIVIDINGBYFOUR_*: {e}"));
-    let registry = env
-        .registry_dir
-        .unwrap_or_else(|| Registry::bundled_dir().to_owned());
+    let registry = Registry::bundled_dir();
     let registry =
-        fs::canonicalize(&registry).unwrap_or_else(|e| panic!("{}: {e}", registry.display()));
+        fs::canonicalize(registry).unwrap_or_else(|e| panic!("{}: {e}", registry.display()));
     // Tests compare each tokenizer with the golden estimates stored next to its data.
     println!(
         "cargo::rustc-env=STOPDIVIDINGBYFOUR_RESOLVED_REGISTRY_DIR={}",
@@ -112,7 +99,7 @@ fn generate(target: &Path, options: &Options) {
         let path = entry.model_path();
         assert!(
             path.is_file(),
-            "tokenizer {name} is registered but has no trained data at {}; run `cargo run -p stopdividingbyfour-train -- tokenizer {name}`",
+            "tokenizer {name} is registered but has no trained data at {}; run `mise exec -- pnpm nx run stopdividingbyfour-train:train`",
             path.display()
         );
         let values = entry
@@ -378,7 +365,8 @@ fn generate(target: &Path, options: &Options) {
             fits,
             &image_catalog,
             &audio_catalog,
-        );
+        )
+        .unwrap();
         fs::write(target.with_file_name("snapshot.json"), json).unwrap();
     }
     fs::write(target, out).unwrap();

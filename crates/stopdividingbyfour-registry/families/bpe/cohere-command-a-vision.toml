@@ -1,12 +1,6 @@
 evidence = "measured"
 label_source = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-vision-07-2025.json"
 
-[estimator]
-id = "cohere-command-a"
-scope = "raw_text"
-train_on = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-03-2025.json"
-reuse = "matching_raw_counts"
-
 [[source]]
 kind = "tokenizer_json"
 url = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-vision-07-2025.json"

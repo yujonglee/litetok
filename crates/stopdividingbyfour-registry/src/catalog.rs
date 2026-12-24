@@ -4,12 +4,12 @@ use std::{
 };
 
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
-use strum::{IntoStaticStr, VariantArray};
+use strum::IntoStaticStr;
 
 use crate::{snapshot::hex, Error, ModelId, Result, TokenizerFamily, TokenizerId};
 
 /// The pinned inputs needed to reproduce the tokenizer's labels.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Source {
     /// Raw text tokenized by a hosted model, pinned to a frozen corpus label file.
@@ -51,7 +51,7 @@ pub enum Source {
         #[serde(deserialize_with = "sha256")]
         sha256: String,
     },
-    /// Native SentencePiece model with original text byte offsets.
+    /// A SentencePiece model file.
     SentencePiece {
         #[serde(deserialize_with = "nonempty")]
         url: String,
@@ -153,12 +153,12 @@ impl Entry {
         }
     }
 
-    /// The hand-written manifest for this tokenizer.
+    /// The manifest of this fit.
     pub fn manifest_path(&self) -> PathBuf {
         self.dir.join(MANIFEST)
     }
 
-    /// Where the trainer writes this tokenizer's model, next to its hand-written files.
+    /// Where the trainer writes this tokenizer's model.
     pub fn generated_dir(&self) -> PathBuf {
         self.dir.join(GENERATED_DIR)
     }
@@ -168,10 +168,21 @@ impl Entry {
         self.generated_dir().join(GeneratedFile::Model.into_str())
     }
 
-    /// Verify a generated fit against the pinned training source and the
-    /// caller's feature contract, then return coefficients in scoring order.
+    /// [`Self::parse_weights`] of the generated weights file.
     pub fn read_weights<const N: usize>(
         &self,
+        contract: &str,
+        names: &[&str; N],
+    ) -> std::result::Result<[f32; N], String> {
+        let text = fs::read_to_string(self.model_path()).map_err(|e| e.to_string())?;
+        self.parse_weights(&text, contract, names)
+    }
+
+    /// Verify a generated fit against the pinned training source and the
+    /// caller's feature contract, then return coefficients in scoring order.
+    pub fn parse_weights<const N: usize>(
+        &self,
+        text: &str,
         contract: &str,
         names: &[&str; N],
     ) -> std::result::Result<[f32; N], String> {
@@ -185,8 +196,7 @@ impl Entry {
             weights: toml::Table,
         }
 
-        let text = std::fs::read_to_string(self.model_path()).map_err(|e| e.to_string())?;
-        let file: ModelFile = toml::from_str(&text).map_err(|e| e.to_string())?;
+        let file: ModelFile = toml::from_str(text).map_err(|e| e.to_string())?;
         if file.contract != contract
             || file.source_sha256 != self.source.sha256()
             || file.training_model.as_deref() != self.request_model().map(|model| model.as_str())
@@ -222,19 +232,14 @@ impl Entry {
     pub fn report_path(&self) -> PathBuf {
         self.generated_dir().join(GeneratedFile::Report.into_str())
     }
-
-    /// The label file of a [`Source::SingleUserCounts`] entry, next to its manifest.
-    pub fn counts_path(&self) -> PathBuf {
-        self.dir.join(COUNTS)
-    }
 }
 
-/// The hand-written manifest in each tokenizer's directory.
+/// The manifest in each tokenizer's directory. The trainer writes it for raw-text fits.
 pub const MANIFEST: &str = "tokenizer.toml";
 /// The directory of trainer output in each tokenizer's directory, holding each [`GeneratedFile`].
 pub const GENERATED_DIR: &str = "generated";
 /// A file the trainer generates for each tokenizer. [`Self::into_str`] is its name.
-#[derive(Clone, Copy, Debug, Eq, IntoStaticStr, PartialEq, VariantArray)]
+#[derive(Clone, Copy, Debug, Eq, IntoStaticStr, PartialEq)]
 #[strum(const_into_str)]
 pub enum GeneratedFile {
     #[strum(serialize = "model.toml")]
@@ -244,7 +249,8 @@ pub enum GeneratedFile {
     #[strum(serialize = "report.json")]
     Report,
 }
-const COUNTS: &str = "counts.json";
+/// The label file of a [`Source::SingleUserCounts`] entry, next to its manifest.
+pub const COUNTS: &str = "counts.json";
 
 /// A snapshot of the registered tokenizers, sorted by ID.
 pub struct Registry {
@@ -317,10 +323,6 @@ impl Registry {
                     return Err(invalid("specify family or legacy backend, not both"))
                 }
             };
-            if matches!(manifest.source, Source::Tiktoken { .. }) && family != TokenizerFamily::Bpe
-            {
-                return Err(invalid("a tiktoken rank file requires family = \"bpe\""));
-            }
             if let Source::RawTextCounts { model, .. }
             | Source::SingleUserCounts {
                 model: Some(model), ..
@@ -447,8 +449,6 @@ mod tests {
         assert!(matches!(&registry.get("new.v2").unwrap().source,
             Source::Tiktoken { encoding, .. } if encoding == "cl100k_base"));
         assert!(registry.get("cl100k_base").is_none());
-        let counts = registry.get("new.v2").unwrap().counts_path();
-        assert_eq!(counts, dir.path().join("new.v2/counts.json"));
         let another = registry.get("another").unwrap();
         assert_eq!(
             another.manifest_path(),
@@ -473,8 +473,7 @@ mod tests {
     }
 
     #[rstest]
-    #[case::unknown_family(|m: &str| m.replace("family = \"bpe\"", "family = \"unknown\""))]
-    #[case::wrong_family(|m: &str| m.replace("family = \"bpe\"", "family = \"unigram\""))]
+    #[case::unknown_family(|m: &str| m.replace("family = \"bpe\"", "family = \"other\""))]
     #[case::missing_family(|m: &str| m.replace("family = \"bpe\"", ""))]
     #[case::legacy_and_family(|m: &str| format!("backend = \"specialized\"\n{m}"))]
     #[case::unknown_source_type(|m: &str| m.replace("type = \"tiktoken\"", "type = \"unknown\""))]
@@ -495,6 +494,34 @@ mod tests {
         let err = Registry::read(dir.path()).err().unwrap();
         assert!(matches!(err, Error::Toml { .. } | Error::Manifest { .. }));
         assert!(err.to_string().contains("new.v2"));
+    }
+
+    #[rstest]
+    #[case::unchanged("", "", None)]
+    #[case::contract("'linear-v1'", "'linear-v2'", Some("contract or training source"))]
+    #[case::digest("223921b7", "00000000", Some("contract or training source"))]
+    #[case::extra_weight("b = 1.0", "b = 1.0\nc = 1.0", Some("expected 2 weights"))]
+    #[case::other_name("b = 1.0", "c = 1.0", Some("missing float weight b"))]
+    #[case::infinite("1.0", "inf", Some("finite f32-exact"))]
+    #[case::inexact("1.0", "0.1", Some("finite f32-exact"))]
+    fn weights_must_fit_the_pin_and_contract(
+        tiktoken_manifest: &'static str,
+        #[case] from: &str,
+        #[case] to: &str,
+        #[case] error: Option<&str>,
+    ) {
+        let registry = Registry::from_manifests(&[("gpt", tiktoken_manifest)]).unwrap();
+        let entry = &registry.entries()[0];
+        let text = format!(
+            "contract = 'linear-v1'\nsource_sha256 = '{}'\n[weights]\na = 0.5\nb = 1.0",
+            entry.source.sha256()
+        );
+        assert!(text.contains(from));
+        let parsed = entry.parse_weights(&text.replace(from, to), "linear-v1", &["a", "b"]);
+        match error {
+            None => assert_eq!(parsed.unwrap(), [0.5, 1.0]),
+            Some(error) => assert!(parsed.unwrap_err().contains(error)),
+        }
     }
 
     #[rstest]

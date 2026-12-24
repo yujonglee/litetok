@@ -1,8 +1,2 @@
 evidence = "measured"
 label_source = "CohereLabs/command-a-plus-05-2026-bf16"
-
-[estimator]
-id = "cohere-command-a-plus"
-scope = "raw_text"
-train_on = "https://storage.googleapis.com/cohere-public/tokenizers/command-a-plus-05-2026.json"
-reuse = "matching_raw_counts"

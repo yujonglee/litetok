@@ -1,6 +1,0 @@
-family = "unigram"
-
-[source]
-type = "tokenizer_json"
-url = "https://storage.googleapis.com/cohere-public/tokenizers/embed-multilingual-light-v3.0.json"
-sha256 = "96628b7704b1f281a45df5d9feb0ef79e2c058130bf55a20bedd465146416746"

@@ -1,7 +1,2 @@
 evidence = "measured"
-
-[estimator]
-id = "qwen3.5"
-scope = "raw_text"
-train_on = "Qwen/Qwen3.5-9B"
-reuse = "matching_raw_counts"
+label_source = "Qwen/Qwen3.5-9B"

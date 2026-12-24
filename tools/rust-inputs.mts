@@ -27,12 +27,10 @@ const flags = Object.entries(process.env)
   .sort(([a], [b]) => a.localeCompare(b))
 hash.update(JSON.stringify(flags)).update('\0')
 
-for (const envName of ['STOPDIVIDINGBYFOUR_REGISTRY_DIR', 'STOPDIVIDINGBYFOUR_CORPUS'] as const) {
-  const dir = process.env[envName]
-  if (dir) {
-    hash.update(`${envName}=`)
-    hashPath(hash, dir)
-  }
+const corpus = process.env.STOPDIVIDINGBYFOUR_CORPUS
+if (corpus) {
+  hash.update('STOPDIVIDINGBYFOUR_CORPUS=')
+  hashPath(hash, corpus)
 }
 
 console.log(hash.digest('hex'))

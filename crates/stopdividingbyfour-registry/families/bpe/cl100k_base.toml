@@ -1,4 +1,5 @@
 evidence = "measured"
+label_source = "cl100k_base"
 note = "The more specific ft:gpt-4o and ft:gpt-4.1 prefixes take precedence over ft:gpt-4."
 
 [[source]]
@@ -26,9 +27,3 @@ prefixes = [
     "gpt-35-turbo-",
     "gpt-4-",
 ]
-
-[estimator]
-id = "cl100k_base"
-scope = "raw_text"
-train_on = "cl100k_base"
-reuse = "matching_raw_counts"

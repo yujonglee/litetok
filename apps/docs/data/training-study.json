@@ -1,0 +1,50 @@
+{
+  "measuredAt": "2026-12-24",
+  "baseline": { "tokenizers": 40, "error": 11.3 },
+  "changes": [
+    { "group": "Tune the fit", "label": "Tune each tokenizer separately", "change": -0.067 },
+    { "group": "Tune the fit", "label": "Tune each family separately", "change": 0.001 },
+    { "group": "Tune the fit", "label": "10 times stronger pull toward small weights", "change": 0.005 },
+    { "group": "Tune the fit", "label": "20 solver rounds instead of 60", "change": 0.001 },
+    { "group": "Tune the fit", "label": "Average many fits on random subsets", "change": 0.001 },
+    { "group": "Change the data", "label": "Half the training documents", "change": 0.029 },
+    { "group": "Add features (not shipped)", "label": "4 more counts", "change": -0.935 },
+    { "group": "Add features (not shipped)", "label": "10 more counts and a 2 KB byte-pair table", "change": -2.485 },
+    { "group": "Cover more tokenizers", "label": "Own weights instead of the closest shipped ones", "change": -3.584 }
+  ],
+  "coverage": { "tokenizers": 27, "borrowed": 14.74, "own": 11.15, "worst": 8.92, "worstTokenizer": "lfm2", "test": -3.525 },
+  "sharing": [
+    { "estimators": 10, "average": 1.7, "worst": 5.47 },
+    { "estimators": 15, "average": 1.1, "worst": 4.65 },
+    { "estimators": 20, "average": 0.59, "worst": 2.15 },
+    { "estimators": 25, "average": 0.31, "worst": 1.26, "groupOver5": 14 },
+    { "estimators": 30, "average": 0.16, "worst": 1.26 }
+  ],
+  "hiddenByAverage": {
+    "tokenizer": "glm-4",
+    "donor": "glm-5",
+    "changes": [
+      { "label": "All groups", "change": 0.61 },
+      { "label": "Bengali", "change": 16.9 },
+      { "label": "Hindi", "change": 5.67 },
+      { "label": "Marathi", "change": 4.87 }
+    ]
+  },
+  "camelCase": {
+    "tokenizers": 38,
+    "texts": 169,
+    "cost": 0.078,
+    "errors": [
+      { "group": "All camelCase text", "before": 22.5, "after": 14.7 },
+      { "group": "One name repeated", "before": 33.2, "after": 23.5 },
+      { "group": "Lists of names", "before": 26.4, "after": 10.9 }
+    ]
+  },
+  "unseenScript": [
+    { "samples": "0", "error": 72.47 },
+    { "samples": "3", "error": 11.46 },
+    { "samples": "10", "error": 9.58 },
+    { "samples": "30", "error": 9.08 },
+    { "samples": "All", "error": 8.96 }
+  ]
+}

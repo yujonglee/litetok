@@ -1,28 +1,23 @@
 //! Trains stopdividingbyfour's model data.
 //!
 //! ```text
-//! cargo run --release -p stopdividingbyfour-train -- tokenizer NAME [NAME ...]   label, fit, gate, install
-//! cargo run --release -p stopdividingbyfour-train -- tokenizer --family bpe
-//! cargo run --release -p stopdividingbyfour-train -- tokenizer --all
-//! cargo run --release -p stopdividingbyfour-train -- evaluate --all      score the installed weights by group
+//! cargo run --release -p stopdividingbyfour-train -- train [OWNER/REPO[=ID] ...]
+//! cargo run --release -p stopdividingbyfour-train -- resolve MODEL ...
 //! ```
 //!
-//! Every tokenizer is trained on its own, from the frozen corpus and its pinned source, and owns
-//! its folder (crates/stopdividingbyfour-registry/tokenizers/NAME/generated/): the source pin, one linear
-//! weight per feature, golden results and report.json. Training one tokenizer writes only its own
-//! folder, so it cannot change any other tokenizer's estimates.
+//! `train` pins the given Hub repositories, counts the frozen corpus with every tokenizer that has
+//! no current labels, decides which tokenizers share a fit, and rebuilds every generated file of
+//! crates/stopdividingbyfour-registry. If any step fails, nothing is written.
 //!
-//! The fit needs only each text's exact token count: local tokenizers supply it from their pinned
-//! files, and hosted request models from labeled totals. The model is evaluated in memory with
-//! `stopdividingbyfour_core::Spec`, so the numbers in the report are the shipped runtime's. Installation
-//! requires test MAPE at most `MAX_TEST_MAPE`. Before installing, `cargo test -p stopdividingbyfour-runtime`
-//! runs against the staged data: the embedded weights must reproduce the golden results this
-//! process computed.
+//! A raw-text fit needs only each text's exact token count, from data/labels. Request fits use
+//! labeled totals. The model is evaluated in memory with `stopdividingbyfour_core::Spec`, so the numbers in
+//! the report are the shipped runtime's. Raw-text fits need a validation MAPE of at most
+//! `MAX_VALIDATION_MAPE`, and request fits a test MAPE of at most `MAX_TEST_MAPE`.
+//!
+//! The generated files are a pure function of the repository's inputs, `workspace::build`. A test
+//! compares them with the committed files.
 
 mod cli;
-#[cfg(test)]
-#[path = "../research/boundary_table.rs"]
-mod context;
 mod counts;
 mod dataset;
 mod error;
@@ -31,7 +26,11 @@ mod files;
 mod fit;
 mod labels;
 mod requests;
+mod resolve;
+mod sharing;
 mod sources;
+#[cfg(test)]
+mod testing;
 mod training;
 mod workspace;
 
@@ -39,67 +38,22 @@ mod workspace;
 #[path = "../research/ablation.rs"]
 mod ablation;
 
-#[cfg(test)]
-#[path = "../research/weight_sharing.rs"]
-mod weight_sharing;
-
 use std::process::ExitCode;
 
 use cli::Command;
-use error::{Error, Result};
-use training::{TargetOutcome, Trainer};
-use workspace::Workspace;
-
-// A new corpus can be evaluated and fitted offline before hosted counts are refreshed.
-fn skip_unmeasured<T>(result: Result<T>, all: bool) -> Result<Option<T>> {
-    match result {
-        Err(error @ Error::UnmeasuredCorpus(_)) if all => {
-            eprintln!("skipping {error}");
-            Ok(None)
-        }
-        other => other.map(Some),
-    }
-}
+use error::Result;
+use workspace::Env;
 
 fn run(command: Command) -> Result<()> {
-    let (selection, train) = match command {
-        Command::Sources(pins) => return sources::generate(&pins),
-        Command::Identify(path) => return sources::identify(&path),
-        Command::Resolve(models) => return counts::resolve(&models),
-        Command::Labels { targets, out } => return counts::generate(targets, &out),
-        Command::Train(selection) => (selection, true),
-        Command::Evaluate(selection) => (selection, false),
-    };
-    let workspace = Workspace::local()?;
-    let entries = workspace.tokenizers(&selection)?;
-    let all = matches!(selection, cli::Selection::AllTokenizers);
-    let corpus = workspace.corpus()?;
-    if !train {
-        for entry in entries {
-            skip_unmeasured(training::evaluate(entry, &workspace, &corpus), all)?;
-        }
-        return Ok(());
-    }
-    let trainer = Trainer::new(&corpus);
-    let mut passed = Vec::new();
-    let mut failed = Vec::new();
-
-    for entry in entries {
-        let Some(outcome) = skip_unmeasured(trainer.train(entry, &workspace), all)? else {
-            continue;
-        };
-        match outcome {
-            TargetOutcome::Passed(bundle) => passed.push(*bundle),
-            TargetOutcome::FailedGate | TargetOutcome::Ineligible => {
-                failed.push(entry.id().as_str().to_owned());
-            }
+    match command {
+        Command::Resolve(models) => resolve::run(&models),
+        Command::Train(pins) => {
+            let env = Env::load()?;
+            let corpus = env.load_corpus()?;
+            let root = workspace::root();
+            workspace::train(root, corpus, env.alternate(), &pins, &sources::fetch)
         }
     }
-    workspace.commit(&passed)?;
-    if !failed.is_empty() {
-        return Err(Error::Kept(failed));
-    }
-    Ok(())
 }
 
 fn main() -> ExitCode {

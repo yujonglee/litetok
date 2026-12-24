@@ -1,10 +1,11 @@
 //! Hugging Face `tokenizers` raw-text encoding helpers.
 
 use stopdividingbyfour_registry::TokenizerFamily;
-pub use tokenizers::{EncodeOptions, Error, Result, Tokenizer};
+use tokenizers::EncodeOptions;
+pub use tokenizers::{Error, Result, Tokenizer};
 
 /// Count literal special-token strings as text, independent of the checkpoint's defaults.
-pub fn raw_options() -> EncodeOptions {
+fn raw_options() -> EncodeOptions {
     EncodeOptions::no_specials()
         .with_encode_special_tokens(true)
         .without_truncation()

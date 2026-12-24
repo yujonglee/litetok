@@ -1,12 +1,7 @@
 evidence = "measured"
+label_source = "mistralai/Ministral-3-14B-Instruct-2512"
 note = "Native Tekken pins and Hugging Face exports share the fit after full-corpus raw count verification."
 reference = "https://docs.mistral.ai/resources/cookbooks/concept-deep-dive-tokenization-templates"
-
-[estimator]
-id = "mistral-nemo"
-scope = "raw_text"
-train_on = "mistralai/Ministral-3-14B-Instruct-2512"
-reuse = "matching_raw_counts"
 
 [[source]]
 kind = "tekken"

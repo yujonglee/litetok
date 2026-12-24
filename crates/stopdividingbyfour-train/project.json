@@ -26,7 +26,19 @@
     },
     "fmt-corpus": { "command": "python crates/stopdividingbyfour-train/scripts/check_corpus.py --write" },
     "collect-corpus": { "command": "python crates/stopdividingbyfour-train/scripts/collect_corpus.py" },
-    "evaluate": { "command": "cargo run --locked --release -p stopdividingbyfour-train -- evaluate" },
-    "train": { "command": "cargo run --locked --release -p stopdividingbyfour-train -- tokenizer" }
+    "train": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "parallel": false,
+        "commands": [
+          {
+            "command": "cargo run --locked --release -p stopdividingbyfour-train -- train",
+            "forwardAllArgs": true
+          },
+          { "command": "node apps/registry/scripts/snapshot.ts", "forwardAllArgs": false }
+        ]
+      }
+    }
   }
 }

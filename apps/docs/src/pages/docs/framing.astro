@@ -1,6 +1,7 @@
 ---
 import { ModelFrameDiagram, ToolFrameDiagram, TurnsDiagram } from '../../components/reference/FramingDiagrams';
 import Snippet from '../../components/reference/Snippet.astro';
+import { toolExample } from '../../data/framing';
 import Docs from '../../layouts/Docs.astro';
 
 export const prerender = true;
@@ -76,11 +77,11 @@ const sections = [
   </p>
   <figure class="my-6">
     <figcaption class="text-sm font-medium">Claude Messages with one tool and parallel calls allowed</figcaption>
-    <ToolFrameDiagram />
+    <ToolFrameDiagram {...toolExample} />
   </figure>
   <p>
-    The SDK estimated 13 tokens for the definition. The provider’s count implies 15,
-    which explains the two-token difference. Setting <code>disable_parallel_tool_use</code>
+    The SDK estimated {toolExample.definition} tokens for the definition. The provider’s count implies
+    {toolExample.definition + toolExample.counted - toolExample.request.total}, which explains the difference of {toolExample.counted - toolExample.request.total} tokens. Setting <code>disable_parallel_tool_use</code>
     to <code>true</code> with automatic choice reduced the tool framing from 504 to 296.
     The provider total fell from 531 to 323. Tool calls and results in the conversation
     add their own content and framing.

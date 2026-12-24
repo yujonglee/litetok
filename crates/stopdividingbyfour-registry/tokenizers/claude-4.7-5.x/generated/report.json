@@ -137,8 +137,7 @@
       "p90_ape": 0.13253,
       "bias_tokens": -1.2,
       "over_rate": 0.45
-    },
-    "score": 0.063611
+    }
   },
   "test": {
     "javascript": {
@@ -252,8 +251,7 @@
       "p90_ape": 0.156863,
       "bias_tokens": -0.591667,
       "over_rate": 0.408333
-    },
-    "score": 0.071094
+    }
   },
   "gate": {
     "max_test_mape": 0.25,

@@ -12,7 +12,7 @@ include = [
     "families/sources*.toml",
     "media/*/*.toml",
     "tokenizers/*/tokenizer.toml",
-    "tokenizers/*/generated/**",
+    "tokenizers/*/generated/*.toml",
     "/README.md",
     "LICENSE",
 ]

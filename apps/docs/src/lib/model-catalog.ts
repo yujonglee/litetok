@@ -57,7 +57,10 @@ function lookup(catalog: ModelMap, model: string) {
 }
 
 const providers: [string, RegExp][] = [
-  ['OpenAI', /^(gpt-|o\d|text-embedding-|babbage-|davinci-)/],
+  [
+    'OpenAI',
+    /^(gpt-|o\d|text-(embedding|ada|babbage|curie|davinci|search|similarity)-|code-(cushman|davinci|search)-|babbage-|davinci-|(ada|babbage|curie|davinci|gpt2|cushman-codex)$)/,
+  ],
   ['Anthropic', /^claude-/],
   ['Google', /^gemini-/],
   ['xAI', /^grok-/],

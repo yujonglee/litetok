@@ -3,12 +3,15 @@
 import argparse
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from collect_corpus import FIELDS, PATH, SPLIT_SIZES, document_line, text_key
 
 SPLITS = tuple(SPLIT_SIZES)
+# With fewer, a sampling accident in one domain can hide a real loss there.
+MIN_TRAIN_DOCUMENTS = 20
 FIXTURES_PATH = PATH.parent / "fixtures.jsonl"
 FIXTURE_FIELDS = ("split", "tag", "text")
 FIXTURE_SPLITS = SPLITS + ("legacy_short", "legacy_long")
@@ -73,7 +76,7 @@ def documents(path):
             yield location, doc, line, line != raw
 
 
-def check(directory: Path, *, write=False):
+def check(directory: Path, *, write=False, min_train=1):
     files = sorted(directory.glob("*.jsonl"))
     if not files:
         raise ValueError(f"{directory}: no .jsonl files")
@@ -85,7 +88,7 @@ def check(directory: Path, *, write=False):
         changed = False
         for location, doc, line, needs_format in documents(path):
             remember(sources, doc["source"], "source", location)
-            groups.setdefault(doc["domain"], set()).add(doc["split"])
+            groups.setdefault(doc["domain"], Counter())[doc["split"]] += 1
             for i, (_, text) in enumerate(doc["samples"]):
                 remember(samples, text_key(text), "sample", f"{location} samples[{i}]")
             if needs_format and not write:
@@ -100,8 +103,12 @@ def check(directory: Path, *, write=False):
             changes[path] = formatted
 
     for group, splits in sorted(groups.items()):
-        if missing := set(SPLITS) - splits:
+        if missing := set(SPLITS) - splits.keys():
             raise ValueError(f"{directory}: {group}: missing splits: {', '.join(sorted(missing))}")
+        if splits["train"] < min_train:
+            raise ValueError(
+                f"{directory}: {group}: {splits['train']} train documents, need {min_train}"
+            )
 
     # Validate the entire corpus before replacing any file.
     if changes:
@@ -146,12 +153,16 @@ def check_fixtures(path: Path):
     print(f"Checked {count} fixtures in {path.name}")
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="fix formatting in place")
     args = parser.parse_args()
     try:
-        check(PATH, write=args.write)
+        check(PATH, write=args.write, min_train=MIN_TRAIN_DOCUMENTS)
         check_fixtures(FIXTURES_PATH)
     except (OSError, ValueError) as error:
         sys.exit(str(error))
+
+
+if __name__ == "__main__":
+    main()

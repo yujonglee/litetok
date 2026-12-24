@@ -31,7 +31,7 @@ pub use boundary::{
     Audio, EstimatorAssignment, Image, ModalityTarget, ModelRegistry, ModelResolver, Text, Video,
 };
 #[cfg(feature = "catalog")]
-pub use catalog::{Entry, GeneratedFile, Registry, Source, GENERATED_DIR, MANIFEST};
+pub use catalog::{Entry, GeneratedFile, Registry, Source, COUNTS, GENERATED_DIR, MANIFEST};
 pub use error::{Error, Result};
 pub use family::{BuiltInEncoding, TokenizerFamily};
 pub use framing::{Framing, GeminiFraming, GeminiRole, TargetFrame, ToolFraming, TrainedFrame};

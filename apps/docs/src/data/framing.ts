@@ -50,6 +50,18 @@ const perMessage = claudeCost(2) - claudeOverhead[1];
 const mistralOverhead = { 1: mistralCost(1), 3: mistralCost(3), 5: mistralCost(5) };
 const withAssistant = mistralCost(2);
 
+const greeting = { model: 'claude-sonnet-4-6', messages: [{ role: 'user', content: 'Hello, world 7' }] };
+const plain = estimateMessages(greeting);
+const withTool = estimateMessages({ ...greeting, tools: [{ name: 'f', input_schema: { type: 'object' } }] });
+/** Anthropic counted 531 tokens for the request with the tool. */
+export const toolExample = {
+  message: plain,
+  request: withTool,
+  definition: withTool.text - plain.text,
+  frame: withTool.overhead - plain.overhead,
+  counted: 531,
+};
+
 export const framing: { model: string; rule: string; overhead: { 1: number; 3?: number; 5?: number } }[] = [
   geminiRow('gemini-3.8-flash'),
   {

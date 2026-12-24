@@ -1,10 +1,5 @@
 evidence = "measured"
-
-[estimator]
-id = "cohere-embed-multilingual-v3"
-scope = "raw_text"
-train_on = "https://storage.googleapis.com/cohere-public/tokenizers/embed-multilingual-light-v3.0.json"
-reuse = "matching_raw_counts"
+label_source = "https://storage.googleapis.com/cohere-public/tokenizers/embed-multilingual-light-v3.0.json"
 
 [[source]]
 kind = "tokenizer_json"

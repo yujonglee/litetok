@@ -1,8 +1,3 @@
 evidence = "measured"
+label_source = "Qwen/Qwen3-8B"
 note = "Qwen2.5 and Qwen3 agree on text counts but differ on literal thinking tags."
-
-[estimator]
-id = "qwen3"
-scope = "raw_text"
-train_on = "Qwen/Qwen3-8B"
-reuse = "matching_raw_counts"
